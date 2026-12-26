@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.78.2](https://github.com/solidping/solidping/compare/v0.78.1...v0.78.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **checks:** copy the secrets when a check is cloned ([#1855](https://github.com/solidping/solidping/issues/1855)) ([f95855b](https://github.com/solidping/solidping/commit/f95855bf01f11325f196cb3e04cc710d95d9378d))
+* **incidents:** name the check by its name in incident titles ([#1856](https://github.com/solidping/solidping/issues/1856)) ([c5dd0f4](https://github.com/solidping/solidping/commit/c5dd0f403a76d93e8ec293316a6bb223dae64cf2))
+
+
+### Performance Improvements
+
+* **db:** stop indexing the last result time of checks ([#1853](https://github.com/solidping/solidping/issues/1853)) ([f9e51c2](https://github.com/solidping/solidping/commit/f9e51c27e22fdaccc60d06f40f836f56df6886fe))
+
 ## [0.78.1](https://github.com/solidping/solidping/compare/v0.78.0...v0.78.1) (2026-12-26)
 
 
