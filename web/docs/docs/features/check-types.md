@@ -245,9 +245,10 @@ such as "hacked by", with one `not_contains` assertion per phrase:
 
 1. In the form of a new HTTP check, click **Load sample…** and choose
    **Website defacement**.
-2. Replace the URL, the name and the slug with your own.
-3. Under the advanced options, remove the phrases your own pages use. A news
-   site or a security blog can legitimately write "hacked by".
+2. Replace the URL, the name and the slug (under **Organization**) with your
+   own.
+3. Under **Advanced**, remove the phrases your own pages use. A news site or a
+   security blog can legitimately write "hacked by".
 4. In the same group, add a `contains` assertion on a text that is always on
    your page, such as its footer. It catches a page replaced with something no
    phrase list knows.

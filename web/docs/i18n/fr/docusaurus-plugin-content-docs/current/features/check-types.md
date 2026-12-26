@@ -245,8 +245,8 @@ regarde que le code de statut reste disponible. L'exemple **Website defacement**
 
 1. Dans le formulaire d'un nouveau contrôle HTTP, cliquez sur **Charger un exemple…** et
    choisissez **Website defacement**.
-2. Remplacez l'URL, le nom et le slug par les vôtres.
-3. Dans les options avancées, retirez les phrases que vos propres pages utilisent. Un site
+2. Remplacez l'URL, le nom et le slug (sous **Organisation**) par les vôtres.
+3. Sous **Avancé**, retirez les phrases que vos propres pages utilisent. Un site
    d'actualité ou un blog de sécurité peut légitimement écrire « hacked by ».
 4. Dans le même groupe, ajoutez une assertion `contains` sur un texte toujours présent sur
    votre page, comme son pied de page. Elle détecte une page remplacée par un contenu
