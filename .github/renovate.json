@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigestsToSemver"],
   "prConcurrentLimit": 1,
   "postUpdateOptions": ["gomodTidyAll", "gomodUpdateImportPaths"],
   "packageRules": [
@@ -25,9 +25,17 @@
       "groupName": "npm dependencies (non-major)"
     },
     {
+      "description": "GitHub Actions are pinned to a commit SHA, with the version in a comment. Wait 7 days before a new version is proposed (and automerged), so that a compromised release has time to be spotted: these actions run with our release secrets.",
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "github-actions (non-major)"
+      "groupName": "github-actions (non-major)",
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "GitHub Actions digest update = an already released tag now points to another commit, which is what a hijacked tag looks like. Never automerge it: automerge would undo the SHA pinning. minimumReleaseAge does not help here, renovate ages it against the original release date. Must stay AFTER the minor/patch/digest automerge rule: the last match wins.",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["digest"],
+      "automerge": false
     },
     {
       "description": "Runtime base image, pinned by digest in Dockerfile and Dockerfile.sp. A new digest is how its Debian security fixes reach us: go ahead of the other updates (prConcurrentLimit is 1) and use `fix`, not the default `chore`, so that release-please releases the rebuilt image.",

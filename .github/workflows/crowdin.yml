@@ -62,7 +62,7 @@ jobs:
             echo "::notice::Crowdin secrets are not set; nothing to sync."
           fi
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.secrets.outputs.ok == 'true'
 
       - name: Add the missing languages to the Crowdin project
@@ -74,7 +74,7 @@ jobs:
 
       - name: Upload sources and translations
         if: steps.secrets.outputs.ok == 'true'
-        uses: crowdin/github-action@v3.6.1
+        uses: crowdin/github-action@c056ce8775da27bb0648edc1b2164349b2a25cc0 # v3.6.1
         with:
           upload_sources: true
           upload_translations: true
@@ -109,12 +109,12 @@ jobs:
             echo "::notice::Crowdin secrets (or CI_PAT) are not set; nothing to sync."
           fi
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.secrets.outputs.ok == 'true'
 
       - name: Download translations
         if: steps.secrets.outputs.ok == 'true'
-        uses: crowdin/github-action@v3.6.1
+        uses: crowdin/github-action@c056ce8775da27bb0648edc1b2164349b2a25cc0 # v3.6.1
         with:
           upload_sources: false
           upload_translations: false
@@ -134,7 +134,7 @@ jobs:
 
       - name: Open or update the pull request
         if: steps.secrets.outputs.ok == 'true'
-        uses: peter-evans/create-pull-request@v8.1.4
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.CI_PAT }}
           branch: l10n_crowdin
