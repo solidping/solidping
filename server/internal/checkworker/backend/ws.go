@@ -309,6 +309,8 @@ type RuntimeInfo struct {
 	ImageVersion string
 	// System is the system info of the host, sent with the runtime report.
 	System *sysinfo.Info
+	// StartedAt is when the agent started. Zero: not reported.
+	StartedAt time.Time
 }
 
 // WithRuntimeInfo sets the runtime report sent with the agent's version.

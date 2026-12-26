@@ -273,6 +273,19 @@
       "android": "Android 应用"
     }
   },
+  "agentUptime": {
+    "up": "已运行 {{duration}}",
+    "started": "启动时间：{{date}}",
+    "reason": "原因：{{reason}}",
+    "reasons": {
+      "power-on": "通电",
+      "restart": "重启",
+      "update": "更新",
+      "crash": "崩溃",
+      "watchdog": "停止响应（看门狗）",
+      "brownout": "供电电压骤降（掉电）"
+    }
+  },
   "analyticsConsent": {
     "title": "帮助我们改进 SolidPing？",
     "body": "经您同意，我们会统计控制台的使用情况并录制会话回放，您输入的内容会被遮盖。这会设置分析 Cookie。拒绝不会影响控制台的任何功能。",

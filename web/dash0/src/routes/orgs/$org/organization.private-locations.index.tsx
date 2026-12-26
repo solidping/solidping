@@ -67,6 +67,7 @@ import {
   browserCapability,
 } from "@/components/shared/browser-capability";
 import { AgentSystemCell } from "@/components/shared/agent-system";
+import { AgentUptime } from "@/components/shared/agent-uptime";
 import { AgentVersionCell, followsServerVersion, isAgentOutdated, isAgentUnsupported } from "@/components/shared/agent-version";
 import { LiveDurationAgo } from "@/components/shared/relative-time";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -720,6 +721,12 @@ function AgentsCard({ org }: { org: string }) {
                           )}
                         </span>
                       </div>
+                      <AgentUptime
+                        online={agent.online}
+                        startedAt={agent.startedAt}
+                        startReason={agent.startReason}
+                        data-testid={`agent-uptime-${agent.uid}`}
+                      />
                       {agent.maxIdleSeconds ? (
                         <div
                           className="mt-1 text-xs"

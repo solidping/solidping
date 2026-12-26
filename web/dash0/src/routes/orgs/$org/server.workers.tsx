@@ -20,6 +20,7 @@ import {
 import { regionDisplayLabel } from "@/lib/region-label";
 import { useSystemWorkers, useRegions, useVersion, type SystemWorker } from "@/api/hooks";
 import { AgentSystemCell } from "@/components/shared/agent-system";
+import { AgentUptime } from "@/components/shared/agent-uptime";
 import { AgentVersionCell } from "@/components/shared/agent-version";
 
 export const Route = createFileRoute("/orgs/$org/server/workers")({
@@ -124,6 +125,12 @@ function WorkersPage() {
                       >
                         {worker.online ? t("server:workers.online") : t("server:workers.offline")}
                       </Badge>
+                      <AgentUptime
+                        online={worker.online}
+                        startedAt={worker.startedAt}
+                        startReason={worker.startReason}
+                        data-testid={`worker-uptime-${worker.uid}`}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}

@@ -52,7 +52,7 @@ func (h *Handler) handleDescribe(
 func (h *Handler) recordAgentReport(ctx context.Context, state *connState, frame *agentcrypto.ClientFrame) {
 	h.recordAgentEgress(ctx, state, frame)
 	h.recordAgentPlugins(ctx, state, frame)
-	h.recordAgentPool(ctx, state, frame)
+	h.recordAgentCapacityAndStart(ctx, state, frame)
 }
 
 // dropStaleDescription forgets the description of a SolidPing agent that went
@@ -66,4 +66,6 @@ func (h *Handler) dropStaleDescription(ctx context.Context, state *connState, fr
 	if err := db.SetAgentDescription(ctx, h.dbService.DB(), state.agent, nil); err != nil {
 		h.logger.WarnContext(ctx, "could not drop the agent's description", "error", err, "agent", state.agent.UID)
 	}
+
+	h.forgetAgentStart(ctx, state)
 }

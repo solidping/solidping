@@ -542,7 +542,10 @@ quand l'un d'eux s'arrête.
 
 - **En ligne / Hors ligne.** La page Private Locations montre chaque agent comme en ligne s'il a
   été vu dans les 5 dernières minutes, et chaque localisation comme en ligne, dégradée
-  (certains agents hors ligne), hors ligne ou sans agent.
+  (certains agents hors ligne), hors ligne ou sans agent. Depuis la v0.79, elle montre aussi
+  depuis combien de temps un agent en ligne tourne, avec sa date de démarrage au survol. Une
+  petite carte dit aussi pourquoi elle a démarré : un plantage, un blocage ou une chute de
+  tension est écrit à côté de la durée.
 - **Un moniteur de vivacité par localisation.** Créer une localisation crée aussi un contrôle,
   `Private location: <name>`, qui passe down quand aucun des agents de la localisation n'est
   connecté, et qui avertit quand certains ne le sont pas. Il notifie via votre politique
