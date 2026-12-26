@@ -234,6 +234,33 @@ bodyAssertions:
     - { type: assertion, operator: not_contains, value: "at System." }
 ```
 
+##### Détecter une page défigurée {#detect-a-defaced-page}
+
+*Depuis v0.79.*
+
+Une page défigurée (*defacement*) répond en général toujours `200`, donc un contrôle qui ne
+regarde que le code de statut reste disponible. L'exemple **Website defacement** refuse
+15 phrases laissées par les attaquants, comme « hacked by », avec une assertion
+`not_contains` par phrase :
+
+1. Dans le formulaire d'un nouveau contrôle HTTP, cliquez sur **Charger un exemple…** et
+   choisissez **Website defacement**.
+2. Remplacez l'URL, le nom et le slug par les vôtres.
+3. Dans les options avancées, retirez les phrases que vos propres pages utilisent. Un site
+   d'actualité ou un blog de sécurité peut légitimement écrire « hacked by ».
+4. Dans le même groupe, ajoutez une assertion `contains` sur un texte toujours présent sur
+   votre page, comme son pied de page. Elle détecte une page remplacée par un contenu
+   qu'aucune liste de phrases ne connaît.
+
+Quand le contrôle passe en panne, le résultat montre quelle phrase a été trouvée, et la
+réponse est conservée comme preuve.
+
+Le contrôle ne voit pas :
+
+- le texte dans une image, ni le texte ajouté par JavaScript ;
+- une phrase coupée par des balises HTML ou écrite avec des entités HTML ;
+- les pages autres que celle qu'il demande.
+
 ##### Assertions JSONPath (`json_path_assertions`) {#jsonpath-assertions-json_path_assertions}
 
 Analyse le corps comme JSON et teste une valeur extraite avec une expression

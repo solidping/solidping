@@ -235,6 +235,32 @@ bodyAssertions:
     - { type: assertion, operator: not_contains, value: "at System." }
 ```
 
+##### Detect a defaced page {#detect-a-defaced-page}
+
+*Since v0.79.*
+
+A defaced page usually still answers `200`, so a check on the status code alone
+stays up. The **Website defacement** sample refuses 15 phrases attackers leave,
+such as "hacked by", with one `not_contains` assertion per phrase:
+
+1. In the form of a new HTTP check, click **Load sample…** and choose
+   **Website defacement**.
+2. Replace the URL, the name and the slug with your own.
+3. Under the advanced options, remove the phrases your own pages use. A news
+   site or a security blog can legitimately write "hacked by".
+4. In the same group, add a `contains` assertion on a text that is always on
+   your page, such as its footer. It catches a page replaced with something no
+   phrase list knows.
+
+When the check goes down, the result shows which phrase matched, and the
+response is kept as evidence.
+
+The check does not see:
+
+- text in an image, or text added by JavaScript;
+- a phrase split by HTML tags or written with HTML entities;
+- any page other than the one it requests.
+
 ##### JSONPath assertions (`json_path_assertions`)
 
 Parses the body as JSON and tests one value plucked out of it with a
