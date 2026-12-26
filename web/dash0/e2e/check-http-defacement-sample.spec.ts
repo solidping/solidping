@@ -1,4 +1,5 @@
 import { test, expect, API_BASE, uniqueStamp } from "./fixtures";
+import { expandSection } from "./section-helpers";
 
 // Spec 2026-12-26-02: the "Website defacement" sample of the HTTP check. It
 // has no code of its own in the dashboard, so what can break is the form
@@ -45,11 +46,8 @@ test("the website defacement sample loads its phrases and saves them", async ({
     "https://www.acme.com",
   );
 
-  const editor = page.getByTestId("body-assertion-editor");
-  if (!(await editor.isVisible())) {
-    await page.getByTestId("section-advanced-trigger").click();
-  }
-  await expect(editor).toBeVisible();
+  await expandSection(page, "section-advanced-trigger");
+  await expect(page.getByTestId("body-assertion-editor")).toBeVisible();
 
   const values = page.getByTestId("body-assertion-value");
   await expect(values).toHaveCount(PHRASES.length);
@@ -63,6 +61,7 @@ test("the website defacement sample loads its phrases and saves them", async ({
   // The slug is unique per organization: a retry needs its own.
   const stamp = uniqueStamp();
   await page.getByTestId("check-name-input").fill(`E2E Defacement ${stamp}`);
+  await expandSection(page, "section-organization-trigger");
   await page.getByTestId("check-slug-input").fill(`e2e-defacement-${stamp}`);
 
   await page.getByTestId("check-submit-button").click();
