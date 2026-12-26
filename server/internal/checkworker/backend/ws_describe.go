@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
@@ -68,6 +69,11 @@ func (b *WSBackend) writeDescription(ctx context.Context, conn *websocket.Conn, 
 	frame := descriptionFrame(ctx, caps)
 	frame.AutoUpgrade = b.autoUpgrade()
 	b.addRuntimeInfo(frame)
+
+	if startedAt := b.runtimeInfo.StartedAt; !startedAt.IsZero() {
+		uptime := int64(time.Since(startedAt) / time.Second)
+		frame.UptimeSeconds = &uptime
+	}
 
 	b.mu.Lock()
 	frame.Pool = b.pool

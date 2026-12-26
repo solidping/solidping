@@ -283,6 +283,25 @@ func TestListAgentsSurfacesRuntimeAndSelfUpdate(t *testing.T) {
 	r.Equal("linux", fleet.Data[0].System.OS)
 	r.Nil(fleet.Data[0].System.Wrapper, "no wrapper reported")
 
+	r.Nil(list.Data[0].StartedAt, "no start reported")
+
+	startedAt := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
+	_, err = env.dbSvc.DB().NewUpdate().Model((*models.Worker)(nil)).
+		Set("started_at = ?", startedAt).Set("start_reason = ?", models.StartReasonCrash).
+		Where("uid = ?", worker.UID).Exec(ctx)
+	r.NoError(err)
+
+	list, err = env.svc.ListAgents(ctx, env.org.Slug)
+	r.NoError(err)
+
+	fleet, err = env.svc.ListAllAgents(ctx)
+	r.NoError(err)
+
+	for _, item := range []handleragents.AgentResponse{list.Data[0], fleet.Data[0]} {
+		r.WithinDuration(startedAt, *item.StartedAt, 0)
+		r.Equal(models.StartReasonCrash, *item.StartReason)
+	}
+
 	// A wrapping app (spec 2026-12-09-02) shows up as its own block.
 	_, err = env.dbSvc.DB().NewUpdate().Model((*models.Worker)(nil)).
 		Set("agent_system = ?", &models.AgentSystem{

@@ -46,7 +46,8 @@ func TestDescribeIsTheFirstFrame(t *testing.T) {
 		keys, err := agents.GenerateAgentKeys()
 		r.NoError(err)
 
-		wsBackend := backend.NewWSBackend(fake.server.URL, "spe_token", "agent", &backend.Identity{AgentKeys: *keys}, nil)
+		wsBackend := backend.NewWSBackend(fake.server.URL, "spe_token", "agent", &backend.Identity{AgentKeys: *keys}, nil,
+			backend.WithRuntimeInfo(backend.RuntimeInfo{StartedAt: time.Now().Add(-time.Hour)}))
 		ctx := checkjobsvc.WithBuiltinTypes(t.Context(), []string{"http", "freebox_line"})
 
 		worker, err := wsBackend.Register(ctx, &models.Worker{PoolSize: new(25)})
@@ -81,6 +82,7 @@ func TestDescribeIsTheFirstFrame(t *testing.T) {
 	r.Contains(first.Capabilities, models.CapabilityStoredCredentials)
 	r.NotContains(first.Capabilities, "check-type-http")
 	r.Equal(25, first.Pool.Size)
+	r.InDelta(3600, *first.UptimeSeconds, 60)
 
 	r.Equal(agents.MsgTypeDescribe, got[2].Type)
 	r.Equal([]string{"http", "freebox_line", "x-acme"}, got[2].CheckTypes)

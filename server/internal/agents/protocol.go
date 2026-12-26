@@ -250,6 +250,11 @@ type ClientFrame struct {
 	Device     string   `json:"device,omitempty"`
 	Software   string   `json:"software,omitempty"`
 	CheckTypes []string `json:"checkTypes"`
+	// UptimeSeconds, on describe, is how long ago the agent started: a
+	// duration, so that it does not depend on the agent's clock. StartReason is
+	// why it started (models.StartReason*), when it knows. OPTIONAL.
+	UptimeSeconds *int64 `json:"uptimeSeconds,omitempty"`
+	StartReason   string `json:"startReason,omitempty"`
 	// AutoUpgrade is the agent's answer to the rolling upgrade (spec
 	// 2026-11-22-04), sent on the enroll frame and every claim. `false` means
 	// the agent is pinned (SP_AGENT_IGNORE_VERSION_DRIFT=true): it ignores any

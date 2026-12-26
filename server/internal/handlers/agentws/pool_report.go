@@ -2,6 +2,7 @@ package agentws
 
 import (
 	"context"
+	"time"
 
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -32,35 +33,52 @@ func sanePoolReport(report *agentcrypto.PoolReport) (agentcrypto.PoolReport, boo
 	return sane, true
 }
 
-// recordAgentPool stores the runner pool an agent reported on its workers
-// row (spec 2026-12-08-01), where the daily scheduling review reads the
-// capacity of every worker. Written once per connection and again when it
-// changes; a frame without one (an older agent, or a claim that does not
-// repeat it) leaves the row as it is. Best effort: a failure is logged.
-func (h *Handler) recordAgentPool(ctx context.Context, state *connState, frame *agentcrypto.ClientFrame) {
-	report, ok := sanePoolReport(frame.Pool)
-	if !ok || state.workerUID == "" {
+// recordAgentCapacityAndStart stores the runner pool an agent reported on its
+// workers row (spec 2026-12-08-01), where the daily scheduling review reads the
+// capacity of every worker, and when it started (agent_start.go), in one write.
+// The pool is written once per connection and again when it changes; a frame
+// without one (an older agent, or a claim that does not repeat it) leaves the
+// stored one as it is. Best effort: a failure is logged.
+func (h *Handler) recordAgentCapacityAndStart(
+	ctx context.Context, state *connState, frame *agentcrypto.ClientFrame,
+) {
+	if state.workerUID == "" {
 		return
 	}
 
-	if state.poolStored != nil && samePool(state.poolStored, &report) {
+	report, hasPool := sanePoolReport(frame.Pool)
+	writePool := hasPool && (state.poolStored == nil || !samePool(state.poolStored, &report))
+	writeStart := frame.Type == agentcrypto.MsgTypeDescribe && !state.startStored
+
+	if !writePool && !writeStart {
 		return
 	}
 
-	_, err := h.dbService.DB().NewUpdate().
-		Model((*models.Worker)(nil)).
-		Set("pool_size = ?", report.Size).
-		Set("fast_lane_reserved = ?", report.FastLaneReserved).
-		Set("max_pool_hint = ?", report.MaxPoolHint).
-		Where("uid = ?", state.workerUID).
-		Exec(ctx)
-	if err != nil {
-		h.logger.WarnContext(ctx, "could not record the agent's pool", logKeyAgent, state.agent.UID, "error", err)
+	query := h.dbService.DB().NewUpdate().Model((*models.Worker)(nil)).Where("uid = ?", state.workerUID)
+
+	if writePool {
+		query = query.Set("pool_size = ?", report.Size).
+			Set("fast_lane_reserved = ?", report.FastLaneReserved).
+			Set("max_pool_hint = ?", report.MaxPoolHint)
+	}
+
+	if writeStart {
+		startedAt, reason := agentStart(frame, time.Now())
+		query = query.Set("started_at = ?", startedAt).Set("start_reason = ?", reason)
+	}
+
+	if _, err := query.Exec(ctx); err != nil {
+		h.logger.WarnContext(ctx, "could not record the agent's pool and start",
+			logKeyAgent, state.agent.UID, "error", err)
 
 		return
 	}
 
-	state.poolStored = &report
+	if writePool {
+		state.poolStored = &report
+	}
+
+	state.startStored = state.startStored || writeStart
 }
 
 func samePool(stored, report *agentcrypto.PoolReport) bool {
