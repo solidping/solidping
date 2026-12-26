@@ -31,11 +31,11 @@ require (
 	github.com/crewjam/saml v0.6.5
 	github.com/dlclark/regexp2/v2 v2.16.2
 	github.com/docker/go-units v0.5.0
-	github.com/dop251/goja v0.0.0-20261224144934-61795315d335
+	github.com/dop251/goja v0.0.0-20261226145717-2ead0cb25135
 	github.com/dreamscached/minequery/v2 v2.5.0
 	github.com/dustin/go-humanize v1.1.0
 	github.com/eclipse/paho.mqtt.golang v1.5.2
-	github.com/emersion/go-msgauth v0.7.2
+	github.com/emersion/go-msgauth v0.7.3
 	github.com/fclairamb/solidping/server/third_party/grdp v0.42.0
 	github.com/fclairamb/vortex-go v0.5.0
 	github.com/fergusstrange/embedded-postgres/v2 v2.0.1
