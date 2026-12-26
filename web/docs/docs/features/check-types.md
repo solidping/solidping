@@ -2523,7 +2523,7 @@ All check types support these common options:
 | `description` | Description | - |
 | `enabled` | Enable/disable check | `true` |
 | `period` | Check interval | `60s` for most types (for example `5m` for DNS, `6h` for SSL) |
-| `timeout` | Request timeout | Depends on the type |
+| `timeout` | Request timeout, see [Timeout](#check-timeout) | Depends on the type |
 | `regions` | Worker regions to run from | Automatic placement on 2 regions, see [Region placement](./region-placement.md) |
 | `confirmationPeriodSeconds` | Seconds of failures before an incident opens (`0` = on the first failure) | `120` |
 | `recoveryPeriodSeconds` | Seconds of passing results before the incident resolves (`0` = on the first success) | `120` |
@@ -2533,6 +2533,20 @@ All check types support these common options:
 
 Escalation, checks with several regions (`failQuorum`) and flap backoff: see
 [Incidents](./incidents.md#thresholds).
+
+### Timeout {#check-timeout}
+
+A `timeout` that you set is applied as it is. Without one, SolidPing adapts the
+timeout to the check: 3 times its usual duration, at least 5 seconds and at most
+15 seconds.
+
+When a run is cut by an adapted timeout shorter than 15 seconds, the check runs
+again at once with the full 15 seconds, and only this second run is recorded. A
+target that is slower than usual is therefore not reported as failing. A failure
+that is not a timeout (connection refused, wrong value) is recorded at once.
+
+JavaScript, SMTP and ICMP checks, and the checks that keep a broker connection
+open, are not run a second time.
 
 ### IP version
 
