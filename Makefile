@@ -1,6 +1,6 @@
 .PHONY: test-upgrade docker-build check-image-icmp build build-backend build-dash0 build-status0 build-docs copy-dash0 copy-status0 embed-placeholders cloud-setup check-clean-clone \
 	build-cli install-cli clean clean-all run run-test dev dev-test dev-saas dev-browser dev-dash0 dev-status0 dev-docs dev-backend \
-	test test-cover test-postgres test-slow test-scenario test-dash0 test-docs lint lint-agent-docs lint-docs-media lint-i18n lint-migrations lint-back lint-dash0 lint-status0 fmt deps migrate help sync-brand-assets build-favicons \
+	test test-cover test-postgres test-slow test-scenario test-dash0 test-docs lint lint-agent-docs lint-action-pins lint-docs-media lint-i18n lint-migrations lint-back lint-dash0 lint-status0 fmt deps migrate help sync-brand-assets build-favicons \
 	showcase showcase-terminal showcase-cut showcase-take showcase-stills showcase-mqtt-listening \
 	build-loadgen bench-checks bench-checks-sqlite bench-checks-postgres bench-compare \
 	build-scenario scenario-test
@@ -522,6 +522,10 @@ lint-agent-docs: ## Check AGENTS.md size limits and CLAUDE.md stubs
 	@scripts/check-agent-docs_test.sh
 	@scripts/check-agent-docs.sh
 
+lint-action-pins: ## Check that GitHub Actions are pinned to an exact release tag
+	@scripts/check-action-pins_test.sh
+	@scripts/check-action-pins.sh
+
 lint-i18n: ## Check that every translation catalog follows en's key order
 	@node scripts/i18n-normalize.mjs --check
 
@@ -536,7 +540,7 @@ test-upgrade: build-backend ## Boot each released version, then HEAD on the data
 	if [ -s "$$failures" ]; then echo "Failed legs:"; cat "$$failures"; rm -f "$$failures"; exit 1; fi; \
 	rm -f "$$failures"
 
-lint: lint-agent-docs lint-docs-media lint-i18n lint-migrations lint-back lint-dash0 lint-status0 ## Run all linters
+lint: lint-agent-docs lint-action-pins lint-docs-media lint-i18n lint-migrations lint-back lint-dash0 lint-status0 ## Run all linters
 
 fmt: ## Format code
 	@echo "Formatting backend code..."
