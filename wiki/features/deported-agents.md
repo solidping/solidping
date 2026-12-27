@@ -180,6 +180,14 @@ The timestamp is RFC3339. The server enforces a ±5 minute clock-skew window
 Presence of `X-Sp-Agent-Uid` is what selects the signed path over the
 `Authorization: Bearer spe_…` enrollment path.
 
+A refused reconnect logs `agent connection refused` at WARN with the agent UID,
+the `reason` (`unknown`, `revoked`, `clock skew`, `replayed nonce`,
+`bad signature`, `malformed`) and the `status`: the first one at once, then at
+most one line per agent and reason per hour, with the `suppressed` count
+([`agentws/refusals.go`](../../server/internal/handlers/agentws/refusals.go)). A
+deleted agent is `unknown`. UIDs that name no agent are capped at 64 lines per
+hour, because anyone can send them.
+
 The agent also sends `X-Sp-Agent-Boot-Id` (and `bootId` in the enroll frame): a
 random ID generated once per process (spec 2026-11-14-03). It is not signed. The
 server stores it on the agent's `workers` row (`boot_id`) and, when it changes,
