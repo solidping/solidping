@@ -544,7 +544,10 @@ when one stops.
 
 - **Online / Offline.** The Private Locations page shows each agent as online
   when it was seen in the last 5 minutes, and each location as online, degraded
-  (some agents offline), offline or without agent.
+  (some agents offline), offline or without agent. Since v0.79, it also shows how
+  long an online agent has been running, with its start date on hover. A small
+  board also says why it started: a crash, a freeze or a dip of its power supply
+  is written next to the uptime.
 - **A liveness monitor per location.** Creating a location also creates a check,
   `Private location: <name>`, that goes down when none of the location's agents
   is connected, and warns when some are not. It pages through your escalation

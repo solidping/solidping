@@ -276,6 +276,19 @@
       "android": "Aplikacja Android"
     }
   },
+  "agentUptime": {
+    "up": "Działa od {{duration}}",
+    "started": "Uruchomiono: {{date}}",
+    "reason": "Powód: {{reason}}",
+    "reasons": {
+      "power-on": "włączenie zasilania",
+      "restart": "ponowne uruchomienie",
+      "update": "aktualizacja",
+      "crash": "awaria",
+      "watchdog": "przestał odpowiadać (watchdog)",
+      "brownout": "spadek napięcia (brownout)"
+    }
+  },
   "analyticsConsent": {
     "title": "Pomóż nam ulepszać SolidPing?",
     "body": "Za Twoją zgodą mierzymy sposób korzystania z pulpitu i nagrywamy anonimowe zapisy sesji z ukrytymi wpisywanymi danymi. Powoduje to ustawienie plików cookie analitycznych. Odmowa niczego nie zmienia w pulpicie.",

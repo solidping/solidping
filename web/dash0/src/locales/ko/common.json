@@ -273,6 +273,19 @@
       "android": "Android 앱"
     }
   },
+  "agentUptime": {
+    "up": "가동 시간 {{duration}}",
+    "started": "시작: {{date}}",
+    "reason": "이유: {{reason}}",
+    "reasons": {
+      "power-on": "전원 켜짐",
+      "restart": "재시작",
+      "update": "업데이트",
+      "crash": "비정상 종료",
+      "watchdog": "응답 없음(워치독)",
+      "brownout": "전압 강하(브라운아웃)"
+    }
+  },
   "analyticsConsent": {
     "title": "SolidPing 개선을 도와주시겠습니까?",
     "body": "동의하시면 대시보드 사용 방식을 측정하고 입력 내용이 가려진 익명 세션 리플레이를 기록합니다. 이를 위해 분석 쿠키를 설정합니다. 거부해도 대시보드는 전혀 달라지지 않습니다.",

@@ -273,6 +273,19 @@
       "android": "Android アプリ"
     }
   },
+  "agentUptime": {
+    "up": "稼働時間 {{duration}}",
+    "started": "起動日時: {{date}}",
+    "reason": "理由: {{reason}}",
+    "reasons": {
+      "power-on": "電源投入",
+      "restart": "再起動",
+      "update": "アップデート",
+      "crash": "クラッシュ",
+      "watchdog": "応答停止（ウォッチドッグ）",
+      "brownout": "電圧低下（ブラウンアウト）"
+    }
+  },
   "analyticsConsent": {
     "title": "SolidPing の改善にご協力いただけますか？",
     "body": "許可していただくと、ダッシュボードの利用状況を計測し、入力内容をマスクした匿名のセッションリプレイを記録します。この際、分析用 Cookie が設定されます。拒否してもダッシュボードの機能は一切変わりません。",

@@ -274,6 +274,19 @@
       "android": "Android-App"
     }
   },
+  "agentUptime": {
+    "up": "Läuft seit {{duration}}",
+    "started": "Gestartet: {{date}}",
+    "reason": "Grund: {{reason}}",
+    "reasons": {
+      "power-on": "Einschalten",
+      "restart": "Neustart",
+      "update": "Aktualisierung",
+      "crash": "Absturz",
+      "watchdog": "reagierte nicht mehr (Watchdog)",
+      "brownout": "Spannungseinbruch (Brownout)"
+    }
+  },
   "analyticsConsent": {
     "title": "Helfen Sie uns, SolidPing zu verbessern?",
     "body": "Mit Ihrer Zustimmung messen wir, wie das Dashboard genutzt wird, und zeichnen Sitzungswiedergaben auf, in denen Ihre Eingaben maskiert sind. Dabei werden Analyse-Cookies gesetzt. Eine Ablehnung ändert nichts am Dashboard.",

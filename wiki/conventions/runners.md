@@ -164,7 +164,10 @@ Pick the value based on:
 
 - **How many checks you have × their period.** With 600 checks running every
   60s and a 1s average duration, you need ~10 concurrent runners to keep up.
-- **How slow your slowest checks are.** A check has a 15s default execution timeout (`SP_SCHEDULING_CHECK_TIMEOUT_MS`).
+- **How slow your slowest checks are.** A check has a 15s default execution timeout (`SP_SCHEDULING_CHECK_TIMEOUT_MS`),
+  shortened to 3 times its usual duration (5s at least). A run cut by that shorter timeout runs again
+  at once with the full one, so a target that stops answering holds a runner for up to 30s, until its
+  usual duration has caught up (2 or 3 runs).
   If many of your checks are slow (DNS lookups against unreachable hosts,
   HTTP probes hitting 30s timeouts), size the pool so a wave of slow checks
   doesn't starve the fast ones.

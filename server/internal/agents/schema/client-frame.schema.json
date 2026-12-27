@@ -70,6 +70,12 @@
           },
           "type": "array"
         },
+        "uptimeSeconds": {
+          "type": "integer"
+        },
+        "startReason": {
+          "type": "string"
+        },
         "autoUpgrade": {
           "type": "boolean"
         },

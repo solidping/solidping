@@ -123,8 +123,8 @@
       "translatedHash": "sha256:be16bacf6e7ee6a4f8e7dfc00c47c8ebb324c7495e1a04d92dc23e1a63019e97"
     },
     "features/check-types.md": {
-      "sourceHash": "sha256:731e206e25cf5d595ce2ac4c3a4991261cc69bf467170d20822e9e848f19cc48",
-      "translatedHash": "sha256:0c4e0744fbc700ab62dc30a11d7271572a1682a7860ed67dc516c39adfccf08a"
+      "sourceHash": "sha256:62e29df1aec18c901e00ab96c4e000569d13d96afdff1ca0ceb033b099189027",
+      "translatedHash": "sha256:f4a2082b9f6bdc5baefbf287478241e844a43d79b0b3118ffb3a7b8ce72b0430"
     },
     "features/config-as-code.md": {
       "sourceHash": "sha256:028d860bd037570192ed19ddf839852a5b4e118e68b6eac505f776b24cb81cdc",
@@ -251,8 +251,8 @@
       "translatedHash": "sha256:e8cf1ecbc39dca91ee9f44c221a832604a3fd1d9f945b4a7ef21e5881378e0db"
     },
     "features/private-locations.md": {
-      "sourceHash": "sha256:032912a063fdb81756dfda55dc1c9498bef9031ecdc2d09d4a48a35c6ac201c8",
-      "translatedHash": "sha256:e2c539d365b99df15e8c4aec3c190433df7ab37123c1eb4ff8ddbf3e8bbddbe7"
+      "sourceHash": "sha256:6b7d43b1838afc681e59eea15a2af97f51416ec99069db2dfaf32e737a8793f2",
+      "translatedHash": "sha256:746c8343e49571061a516e1b89730ea7c36e0b092b61dd34e25e5245e3612512"
     },
     "features/region-placement.md": {
       "sourceHash": "sha256:6fe646ebc3ecf8a5ab917c135eae77aabdce2567db675f151de8d4271961279d",

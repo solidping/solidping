@@ -49,7 +49,6 @@ import (
 	"github.com/fclairamb/solidping/server/internal/handlers/incidents"
 	"github.com/fclairamb/solidping/server/internal/handlers/statussubscribers"
 	"github.com/fclairamb/solidping/server/internal/handlers/tracediag"
-	"github.com/fclairamb/solidping/server/internal/integrations/tunnel"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobtypes"
 	"github.com/fclairamb/solidping/server/internal/listingtask"
 	"github.com/fclairamb/solidping/server/internal/memlimit"
@@ -1727,12 +1726,14 @@ func (r *CheckWorker) executeJob(
 	// present in the config map. checkTimeout also becomes the execution
 	// context budget in step 4.
 	checkTimeout := r.schedParams.ExecutionTimeout(checkJob.CostEWMAMs)
+	clamped := checkTimeout < r.schedParams.EffectiveCheckTimeout()
 
 	checkerConfigMap := checkJob.Config
 	if perCheck, userSet := perCheckTimeout(checkJob.Config); userSet {
 		// Explicit user value: take precedence over the clamp and the global
 		// default (spec 2026-07-11-05); it is already in the config map.
 		checkTimeout = perCheck
+		clamped = false
 	} else {
 		// Unset: thread the resolved 15s (or cost-clamped) budget in so every
 		// checker honors the uniform default instead of its own short internal
@@ -1817,142 +1818,45 @@ func (r *CheckWorker) executeJob(
 	// ~16s global context; legacy over-cap values are clamped defensively at
 	// 30s inside perCheckTimeout so they can't buy a 61s context.
 	//
-	// The execution *context* deadline is checkTimeout + 1s + extraBudget
-	// (spec 2026-07-10-11, extraBudget added by spec 2026-09-25-35): the +1s
-	// margin lets a checker that honors its own timeout report a clean
-	// StatusTimeout result before the hard context cancellation, instead of
-	// the generic context-deadline-exceeded; extraBudget is the wall-clock a
-	// checker declared (via checkerdef.ExtraBudgeter) it needs AFTER that
-	// verdict — e.g. to photograph a session it is keeping alive past the
-	// probe. The budget handed down to the checker stays checkTimeout (no
-	// +1s, no extraBudget), so the checker-level timeout always fires first,
-	// and the watchdog below is sized off the SAME extended budget so it
-	// cannot abandon a checker that is legitimately using the extra time.
-	hardBudget := checkTimeout + extraBudget
-
-	execCtx, cancel := context.WithTimeout(context.Background(), hardBudget+time.Second)
-	defer cancel()
-
-	// Detaching from ctx above drops its values; carry the tunnel-resolver
-	// override across so a per-execution resolver is still honored.
-	execCtx = tunnel.CarryResolver(ctx, execCtx)
-
-	// Egress policy (spec 2026-09-25-19): every outbound connection of this
-	// execution — the SSH bastion included — goes through the worker's guard,
-	// and any refusal is recorded so the result reports it uniformly.
-	execCtx, egressDenials := r.withEgress(execCtx)
-
-	// Tunnel-capable checks (`tunnelCheckUid` in config) dial their probe
-	// through an SSH check's connection. A fresh session is established per
-	// execution — the dependency is config-level, not runtime-level — and torn
-	// down when this job finishes. Establishing it here (rather than inside the
-	// checker) is what keeps DB/credential concerns out of the checkers: they
-	// only see a dialer on their context.
+	// A run cut by the cost-aware clamp gets a second try with the full
+	// timeout (retryWithFullTimeout): only the clamp's own cut, never a
+	// timeout the user set.
 	//
 	// A broker check (spec 2026-12-13-07) keeps its connection between runs,
 	// and the tunnel with it: setupJobTunnel opens one only for a run that has
 	// no usable kept connection.
 	share := r.brokerShareFor(checkJob, storedConfig)
 
-	activeTun, tunnelErr := r.setupJobTunnel(execCtx, checkJob, share)
-	if tunnelErr != nil {
+	attempt := &checkAttempt{
+		job:           checkJob,
+		storedConfig:  storedConfig,
+		checker:       checker,
+		config:        checkConfig,
+		share:         share,
+		hardBudget:    checkTimeout + extraBudget,
+		extraBudget:   extraBudget,
+		forcedCapture: forcedCapture,
+		clamped:       clamped,
+		startTime:     startTime,
+	}
+
+	execStart := time.Now()
+	outcome := r.runAttempt(ctx, logger, attempt)
+
+	if r.shouldRetryWithFullTimeout(ctx, attempt, &outcome) {
+		outcome = r.retryWithFullTimeout(ctx, logger, attempt, outcome)
+	}
+
+	if outcome.tunnelErr != nil {
 		// The tunnel is the prerequisite: the target probe never runs, and the
 		// result says "tunnel failed" rather than blaming the target.
 		logger.WarnContext(ctx, "Tunnel setup failed; skipping probe",
-			"check_uid", checkJob.CheckUID, "error", tunnelErr)
+			"check_uid", checkJob.CheckUID, "error", outcome.tunnelErr)
 
-		return r.saveTunnelFailureResult(ctx, checkJob, tunnelErr, activeTun, egressDenials)
+		return r.saveTunnelFailureResult(ctx, checkJob, outcome.tunnelErr, outcome.tunnel, outcome.egressDenials)
 	}
 
-	if activeTun != nil {
-		defer closeJobTunnel(activeTun, share)
-
-		execCtx = checkerdef.WithTunnelDialer(execCtx, activeTun.dialer())
-	}
-
-	if share != nil {
-		execCtx = checkerdef.WithBrokerShare(execCtx, share)
-	}
-
-	// Address family pinning (`ipVersion` in config, spec 2026-08-09-02). Read
-	// generically off the raw config map like `timeout`/`tunnelCheckUid`, so no
-	// checker config struct carries the field, and handed to the checkers on the
-	// context — the same seam the tunnel dialer uses.
-	//
-	// Only an explicitly pinned family touches the context: an unset/auto check
-	// keeps IPVersionFrom returning IPVersionAuto and every checker's address
-	// pick stays byte-for-byte what it was. A malformed value cannot reach here
-	// (write-time validation rejects it), so a parse failure is treated as auto
-	// rather than failing a check that used to run.
-	if version, versionErr := checkerdef.IPVersionFromConfig(checkJob.Config); versionErr != nil {
-		logger.WarnContext(ctx, "Ignoring invalid ipVersion in check config",
-			"check_uid", checkJob.CheckUID, "error", versionErr)
-	} else if version.Explicit() {
-		execCtx = checkerdef.WithIPVersion(execCtx, version)
-	}
-
-	execCtx = applySMTPDeliveryContext(execCtx, checkJob)
-
-	if checkerdef.CheckType(checkType) == checkerdef.CheckTypeJS {
-		execCtx = checkjs.WithStoredRepairHold(execCtx, storedConfig)
-		execCtx = checkjs.WithStoredAllowedHosts(execCtx, storedConfig)
-	}
-
-	// "Capture now" (spec 2026-09-25-34): forcedCapture was resolved above,
-	// ahead of the execution-budget sizing that also depends on it.
-	if forcedCapture {
-		execCtx = checkerdef.WithForcedCapture(execCtx)
-	}
-
-	// The values the env/param references resolved to: a redirect to another
-	// origin withholds the headers carrying one (spec 2026-11-15-01).
-	execCtx = checkerdef.WithResolvedReferenceValues(execCtx, checkJob.ResolvedRefValues)
-
-	// The check's identity, for checkers that keep state per check across
-	// executions (the HTTP keep-alive pool, issue 1291).
-	execCtx = checkerdef.WithCheckUID(execCtx, checkJob.CheckUID)
-
-	// The owning organization, for checkers that resolve an org-scoped
-	// reference (a freebox or kubernetes connection): their resolvers refuse
-	// a connection of another organization.
-	execCtx = checkerdef.WithOrganizationUID(execCtx, checkJob.OrganizationUID)
-
-	execStart := time.Now()
-	result, err := r.runCheckerGuarded(execCtx, logger, checker, checkConfig, checkJob, hardBudget, startTime)
-	prommetrics.RecordCheckStage("execute", time.Since(execStart).Seconds())
-	if err != nil {
-		duration := time.Since(startTime)
-
-		// Distinguish timeout (check took too long) from other errors
-		if errors.Is(err, context.DeadlineExceeded) {
-			logger.WarnContext(ctx, "Check execution timed out", "duration_ms", duration.Milliseconds())
-			result = &checkerdef.Result{
-				Status:   checkerdef.StatusTimeout,
-				Duration: duration,
-				Output: map[string]any{
-					checkerdef.OutputKeyError: "check execution timed out",
-				},
-			}
-		} else {
-			logger.ErrorContext(ctx, "Check execution failed", "error", maskErrorText(checkJob, err.Error()))
-			result = &checkerdef.Result{
-				Status:   checkerdef.StatusError,
-				Duration: duration,
-				Output: map[string]any{
-					checkerdef.OutputKeyError: err.Error(),
-				},
-			}
-		}
-	}
-
-	// Tunnel bookkeeping: record setup time as its own metric (never folded into
-	// the check's Duration — the checker times only its own probe, so latency
-	// graphs stay about the target rather than about SSH handshakes), and
-	// re-classify a failure the bastion itself caused.
-	activeTun.annotate(result)
-
-	// A refused destination wins over whatever the checker made of it.
-	r.applyEgressDenial(ctx, checkJob, result, egressDenials)
+	result := outcome.result
 
 	// 5. Save result
 	// Use a fallback context for cleanup operations if the main context is canceled

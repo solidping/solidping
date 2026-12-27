@@ -77,6 +77,10 @@ type Worker struct {
 	ImageVersion *string `bun:"image_version"`
 	// The host the agent runs on (spec 2026-12-09-01). NULL = never reported.
 	AgentSystem *AgentSystem `bun:"agent_system,type:jsonb,nullzero"`
+	// StartedAt is when the agent started, from the uptime in its description,
+	// and StartReason why (a StartReason* value). nil: not reported.
+	StartedAt   *time.Time `bun:"started_at"`
+	StartReason *string    `bun:"start_reason"`
 	// VersionDriftedSince is when this agent first reported a version other
 	// than the server's (spec 2026-11-26-03); nil while it matches. The
 	// "still drifted 72 h later" rule of the outdated-agent notice reads it.
@@ -110,6 +114,29 @@ type Worker struct {
 	CreatedAt        time.Time  `bun:"created_at,notnull,default:current_timestamp"`
 	UpdatedAt        time.Time  `bun:"updated_at,notnull,default:current_timestamp"`
 	DeletedAt        *time.Time `bun:"deleted_at"`
+}
+
+// Why an agent started, as it reports it.
+const (
+	StartReasonPowerOn  = "power-on"
+	StartReasonRestart  = "restart"
+	StartReasonUpdate   = "update"
+	StartReasonCrash    = "crash"
+	StartReasonWatchdog = "watchdog"
+	// StartReasonBrownout is a restart caused by a dip of the power supply.
+	StartReasonBrownout = "brownout"
+	StartReasonUnknown  = "unknown"
+)
+
+// ValidStartReason reports whether reason is a StartReason* value.
+func ValidStartReason(reason string) bool {
+	switch reason {
+	case StartReasonPowerOn, StartReasonRestart, StartReasonUpdate, StartReasonCrash,
+		StartReasonWatchdog, StartReasonBrownout, StartReasonUnknown:
+		return true
+	default:
+		return false
+	}
 }
 
 // AgentWorkerSlugPrefix starts the workers.slug of every enrolled agent's row
