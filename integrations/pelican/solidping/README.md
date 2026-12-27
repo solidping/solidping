@@ -1,10 +1,5 @@
 # SolidPing for Pelican
 
-Monitor the servers of your [Pelican](https://pelican.dev) panel with
-[SolidPing](https://solidping.io), hosted or self-hosted. Connect the panel once:
-SolidPing then creates a check for each server, renames it with the server, and
-pauses it when the server is deleted.
-
 ## Remote services
 
 The plugin calls one remote service only: **the SolidPing server set in its
@@ -23,6 +18,13 @@ minutes. It reads the list of the servers with their names, nodes, addresses,
 eggs and state. The key has the rights of the administrator who pressed
 Connect: use a dedicated administrator for it, and restrict the key to the
 address of your SolidPing server if it has a fixed one.
+
+## What it does
+
+Monitor the servers of your [Pelican](https://pelican.dev) panel with
+[SolidPing](https://solidping.io), hosted or self-hosted. Connect the panel once:
+SolidPing then creates a check for each server, renames it with the server, and
+pauses it when the server is deleted.
 
 ## Requirements
 
