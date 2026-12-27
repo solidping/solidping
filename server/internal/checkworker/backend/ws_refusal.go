@@ -121,12 +121,8 @@ func (b *WSBackend) noteDialFailure(ctx context.Context, err error) error {
 		level, msg = slog.LevelError, b.refusalMessage(status)
 	}
 
-	b.logger.Log(ctx, level, msg, append([]any{
-		"agent_uid", agentUID,
-		"status", status,
-		"retry_in", retryIn.Round(time.Second),
-		"error", err,
-	}, b.elapsedAttrs("offline_for", b.disconnectedSince())...)...)
+	b.logger.With(b.elapsedAttrs("offline_for", b.disconnectedSince())...).Log(ctx, level, msg,
+		"agent_uid", agentUID, "status", status, "retry_in", retryIn.Round(time.Second), "error", err)
 
 	return &RefusedError{Status: status, RetryIn: retryIn, Err: err}
 }

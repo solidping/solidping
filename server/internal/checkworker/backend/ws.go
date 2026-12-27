@@ -1104,6 +1104,20 @@ func (b *WSBackend) readEnrollHello(ctx context.Context, conn *websocket.Conn) e
 	return nil
 }
 
+// readEnrolled reads the answer to the enroll frame.
+func readEnrolled(ctx context.Context, conn *websocket.Conn) (*agents.ServerFrame, error) {
+	var frame agents.ServerFrame
+	if err := wsjson.Read(ctx, conn, &frame); err != nil {
+		return nil, fmt.Errorf("read enrolled ack: %w", err)
+	}
+
+	if frame.Type != agents.MsgTypeEnrolled {
+		return nil, fmt.Errorf("%w: %s (%s)", ErrEnrollRejected, frame.Title, frame.Code)
+	}
+
+	return &frame, nil
+}
+
 // dialEnroll performs the first connection: enrollment bearer, keypair public
 // halves in the enroll frame, identity persisted on success.
 func (b *WSBackend) dialEnroll(ctx context.Context) error {
@@ -1152,15 +1166,11 @@ func (b *WSBackend) dialEnroll(ctx context.Context) error {
 
 	b.noteOutbound()
 
-	var enrolled agents.ServerFrame
-	if err := wsjson.Read(ctx, conn, &enrolled); err != nil || enrolled.Type != agents.MsgTypeEnrolled {
+	enrolled, ackErr := readEnrolled(ctx, conn)
+	if ackErr != nil {
 		_ = conn.Close(CloseProtocolError, "no enrolled ack")
 
-		if err == nil {
-			return fmt.Errorf("%w: %s (%s)", ErrEnrollRejected, enrolled.Title, enrolled.Code)
-		}
-
-		return fmt.Errorf("enrollment rejected: %w", err)
+		return ackErr
 	}
 
 	// Second hello carries the identity echo; consume it before the pump owns

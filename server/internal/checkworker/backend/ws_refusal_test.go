@@ -533,7 +533,7 @@ func TestNoAnswerEndsTheRefusal(t *testing.T) {
 		for range 3 {
 			_, err = ws.Register(t.Context(), nil)
 			r.ErrorIs(err, backend.ErrConnLost)
-			r.False(errors.As(err, &refused))
+			r.NotErrorAs(err, &refused)
 		}
 
 		requirePace(t, transport.dials, []time.Duration{time.Minute, 5 * time.Second, 5 * time.Second})

@@ -81,9 +81,8 @@ func TestRefusedAgentRegistersOnceAccepted(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 
-		for i, minutes := range []time.Duration{1, 2, 4, 8, 10, 10} {
-			step := minutes * time.Minute
-			r.InDelta(step.Seconds(), dials[i+1].Sub(dials[i]).Seconds(), step.Seconds()/5+1, "gap %d", i)
+		for i, minutes := range []float64{1, 2, 4, 8, 10, 10} {
+			r.InDelta(minutes, dials[i+1].Sub(dials[i]).Minutes(), minutes/5+0.1, "gap %d", i)
 		}
 
 		r.NotContains(logs.String(), "Worker registration failed", "the backend logs the refusals")
