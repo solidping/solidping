@@ -58,7 +58,7 @@ func TestCreateCheckDegradedDefaults(t *testing.T) {
 	r.Equal(60, created.DegradedFailuresWindow)
 	r.Equal(3, created.DegradedSlow)
 	r.Equal(6, created.DegradedSlowWindow)
-	r.Equal(0, created.SlowThresholdMs, "the slow rule stays inert until an operator picks a threshold")
+	r.Equal(0, created.SlowThresholdMs, "no fixed threshold by default: a new check compares with its usual time")
 	r.True(created.DegradedEnabled, "on for a new check")
 
 	// And the API's resolved numbers came from NULL columns, not from five

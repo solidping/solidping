@@ -359,11 +359,12 @@ type Check struct {
 	// Degraded detection — spec 2026-09-22-03. One rule primitive, "M of the
 	// last N countable probes match", applied to two populations on this check:
 	// failures (status not in up/warning) and slow successes (up/warning with
-	// duration above SlowThresholdMs). Evaluated by a periodic sweep, never by
-	// the worker; the result status is not touched.
+	// duration above SlowThresholdMs, or above the usual one with SlowAuto).
+	// Evaluated by a periodic sweep, never by the worker; the result status is
+	// not touched.
 	//
-	// M = 0 disables a rule. SlowThresholdMs = 0 disables the slow rule
-	// outright (there is no threshold a duration could exceed).
+	// M = 0 disables a rule. SlowThresholdMs = 0 disables the slow rule unless
+	// SlowAuto is set (there is no fixed threshold a duration could exceed).
 	//
 	// ALL FIVE ARE POINTERS, AND nil IS THE INTERESTING ONE: nil means "not
 	// configured", the column is NULL, and the code default

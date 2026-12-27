@@ -591,8 +591,8 @@ interface CheckFormProps {
   /**
    * Suggested slow-rule threshold in ms — about 2x the check's observed p95
    * (spec 2026-09-22-03). Shown beside the field with a one-click "use this";
-   * never applied automatically, because auto-baselining a latency threshold is
-   * an explicit non-goal and the operator is the one who commits to the number.
+   * never applied automatically: a fixed threshold is a number the operator
+   * commits to. The "slower than usual" mode is the one that needs no number.
    * Undefined when there is not enough history to suggest anything.
    */
   slowThresholdSuggestionMs?: number;
