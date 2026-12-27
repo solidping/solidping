@@ -723,7 +723,7 @@ func durationMs(measured, fallback time.Duration) int64 {
 
 func outputError(res *checkerdef.Result, details map[string]any) {
 	if msg, ok := res.Output[checkerdef.OutputKeyError].(string); ok && msg != "" {
-		details["error"] = msg
+		details["error"] = checkerdef.PlainErrorText(msg)
 	}
 }
 
