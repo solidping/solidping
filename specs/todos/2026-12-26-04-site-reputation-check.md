@@ -209,12 +209,8 @@ late here. A list lookup does not blip, and what may blip is a warning.
 
 These need real keys, one per provider. Try a clean site, a Google test page that is listed on purpose, and a wrong key.
 
-## Open questions
+## Resolved open questions
 
-1. **Should hosted users need their own Google key?** Getting one takes a Google Cloud project with billing, which
-   will stop many of them. A key of ours would cost little: about $0.06 a month per check beyond the free
-   quota. It would also make us answerable for the use of that key, and private locations could not use it.
-   Recommended: own key only in this version, then decide on ours from the demand and once the terms above
-   are confirmed.
-2. **Is a listing down or only a warning?** Recommended: down. A browser that blocks the page is an outage
-   for visitors, and a warning opens no incident.
+1. **Should hosted users need their own Google key?** Yes: own key only in this version. Do not add a
+   server-wide key. (autopilot: recommended answer)
+2. **Is a listing down or only a warning?** Down. (autopilot: recommended answer)
