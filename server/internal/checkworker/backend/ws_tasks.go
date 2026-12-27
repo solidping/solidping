@@ -140,8 +140,14 @@ func (c *HTTPTaskClient) Fail(ctx context.Context, uid, errorCode string) error 
 }
 
 // post sends one signed POST and maps the status: 404 is ErrNotSupported (an
-// old server), 410 ErrTaskGone, 413 ErrTooLarge, 422 ErrStepRejected.
+// old server), 410 ErrTaskGone, 413 ErrTooLarge, 422 ErrStepRejected. While the
+// server refuses this agent it would refuse these calls too: none is sent, and
+// they fail with tasks.ErrPaused.
 func (c *HTTPTaskClient) post(ctx context.Context, path string, body []byte) (int, []byte, error) {
+	if refused := c.backend.refused(); refused != nil {
+		return 0, nil, fmt.Errorf("%w: %w", tasks.ErrPaused, refused)
+	}
+
 	ctx, cancel := context.WithTimeout(ctx, taskRequestTimeout)
 	defer cancel()
 

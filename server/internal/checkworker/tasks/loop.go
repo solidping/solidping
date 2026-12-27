@@ -113,7 +113,7 @@ func (l *Loop) claimLoop(ctx context.Context, executor Executor) {
 
 		switch {
 		case err != nil && !errors.Is(err, ErrNotSupported) && ctx.Err() == nil:
-			l.Logger.WarnContext(ctx, "Worker task claim failed", "kind", executor.Kind(), "error", err)
+			l.warnUnlessPaused(ctx, err, "Worker task claim failed", "kind", executor.Kind())
 		case err == nil && claim != nil:
 			l.runClaim(ctx, executor, claim)
 
@@ -186,7 +186,7 @@ func (l *Loop) signaledSlot(ctx context.Context, executor Executor, disp *dispat
 		case err != nil && !errors.Is(err, ErrNotSupported):
 			// The signal stays pending: a transient failure must not lose it.
 			if ctx.Err() == nil {
-				l.Logger.WarnContext(ctx, "Worker task claim failed", "kind", executor.Kind(), "error", err)
+				l.warnUnlessPaused(ctx, err, "Worker task claim failed", "kind", executor.Kind())
 			}
 
 			wait(ctx, l.IdleDelay)
@@ -194,6 +194,16 @@ func (l *Loop) signaledSlot(ctx context.Context, executor Executor, disp *dispat
 			disp.drained(gen)
 		}
 	}
+}
+
+// warnUnlessPaused logs a failed call that is retried, unless the client is
+// paused (ErrPaused): it logged the cause once, for all its calls.
+func (l *Loop) warnUnlessPaused(ctx context.Context, err error, msg string, attrs ...any) {
+	if errors.Is(err, ErrPaused) {
+		return
+	}
+
+	l.Logger.WarnContext(ctx, msg, append(attrs, "error", err)...)
 }
 
 // dispatcher holds one executor's pending signal. gen counts the signals, so
@@ -362,7 +372,7 @@ func (l *Loop) heartbeat(ctx context.Context, cancel context.CancelFunc, rep *re
 			}
 
 			if err != nil && ctx.Err() == nil {
-				l.Logger.WarnContext(ctx, "Worker task heartbeat failed", "task", rep.uid, "error", err)
+				l.warnUnlessPaused(ctx, err, "Worker task heartbeat failed", "task", rep.uid)
 			}
 		}
 	}

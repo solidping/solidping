@@ -754,7 +754,11 @@ membership changes matter:
   check's credentials fixes it.
 - **An agent is revoked** — it loses access immediately (its live connection
   is closed and reconnects get 403), and mixed-mode checks are re-sealed
-  without it. **Honest caveat:** a revoked agent already saw the credentials
+  without it. An agent that is still running logs an error that says it was
+  revoked, then tries again after 1 minute, and less and less often, up to
+  every 10 minutes. Stop it, or remove its keys file and enroll it again with a
+  new token. A deleted agent does the same on a 401, unless it has an enrollment
+  token: it then enrolls again at once. **Honest caveat:** a revoked agent already saw the credentials
   that were sealed to it while it was active — treat them as exposed and
   rotate them.
 
