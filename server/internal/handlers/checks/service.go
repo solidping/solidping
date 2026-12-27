@@ -2078,6 +2078,8 @@ func (s *Service) CreateCheck(ctx context.Context, orgSlug string, req CreateChe
 
 	if req.ConfirmationPeriodSeconds != nil {
 		check.ConfirmationPeriodSeconds = *req.ConfirmationPeriodSeconds
+	} else if seconds, ok := defaultConfirmationForType(req.Type); ok {
+		check.ConfirmationPeriodSeconds = seconds
 	}
 	if req.RecoveryPeriodSeconds != nil {
 		check.RecoveryPeriodSeconds = *req.RecoveryPeriodSeconds
@@ -6351,6 +6353,11 @@ func (s *Service) applyConfigUpdate(
 	}
 
 	s.preserveAbsentRedactedFields(ctx, check, merged)
+
+	// A provider's key is never sent to another provider.
+	if keyErr := assertProviderKeyKept(check.Type, check.Config, merged, patch, sealed != nil); keyErr != nil {
+		return keyErr
+	}
 
 	if immutableErr := assertPrivateLocationRegionUnchanged(check, merged); immutableErr != nil {
 		return immutableErr

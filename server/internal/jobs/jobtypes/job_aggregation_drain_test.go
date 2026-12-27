@@ -2,6 +2,8 @@ package jobtypes
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"testing"
@@ -10,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/app/services"
+	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
@@ -185,4 +188,123 @@ func TestLogAggregationRun_BudgetWithoutLagIsNotBehind(t *testing.T) {
 	}, nil)
 	r.Contains(logBuf.String(), "Aggregation is behind its raw retention")
 	r.NotContains(logBuf.String(), "stopped on its run budget")
+}
+
+// drainDB wraps a real db.Service: it counts the discovery queries and fails
+// the compaction of one check.
+type drainDB struct {
+	db.Service
+
+	discoveries  int
+	failCheckUID string
+}
+
+var errForcedCompaction = errors.New("forced compaction failure")
+
+func (d *drainDB) ListOldestResultPerCheck(
+	ctx context.Context, filter *models.OldestResultsFilter,
+) ([]models.OldestResult, error) {
+	d.discoveries++
+
+	return d.Service.ListOldestResultPerCheck(ctx, filter)
+}
+
+func (d *drainDB) CompactResults(
+	ctx context.Context, filter *models.ListResultsFilter, aggregate models.AggregateResultsFunc,
+) (models.CompactResultsOutcome, error) {
+	if filter.CheckUIDs[0] == d.failCheckUID {
+		return models.CompactResultsOutcome{}, errForcedCompaction
+	}
+
+	return d.Service.CompactResults(ctx, filter, aggregate)
+}
+
+func newDrainJobContext(org *models.Organization, dbSvc db.Service, jobs *recordingJobService) *jobdef.JobContext {
+	return &jobdef.JobContext{
+		OrganizationUID: &org.UID,
+		DBService:       dbSvc,
+		Services:        &services.Registry{Jobs: jobs},
+		Logger:          slog.Default(),
+	}
+}
+
+// TestRun_OneDiscoveryListsManyBuckets pins the cost of finding work: one query
+// serves a bucket of every check, instead of one query per bucket.
+func TestRun_OneDiscoveryListsManyBuckets(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	dbSvc, org, check := newAggTestEnv(t)
+	slugs := []string{"second", "third", "fourth", "fifth"}
+	checks := append(make([]*models.Check, 0, len(slugs)+1), check)
+
+	for _, slug := range slugs {
+		other := models.NewCheck(org.UID, slug, "http")
+		r.NoError(dbSvc.CreateCheck(t.Context(), other))
+		checks = append(checks, other)
+	}
+
+	for _, c := range checks {
+		seedRawBacklog(t, dbSvc, org, c, 1)
+	}
+
+	counting := &drainDB{Service: dbSvc}
+	r.NoError((&AggregationJobRun{}).Run(t.Context(), newDrainJobContext(org, counting, &recordingJobService{})))
+
+	for _, c := range checks {
+		r.Len(listHourRows(t, dbSvc, org, c), 1)
+	}
+
+	r.Equal(4, counting.discoveries, "one query finds the 5 buckets, then one per stage finds nothing left")
+}
+
+// TestRun_OldestBucketsFirst pins the order: a run that stops early leaves the
+// newest buckets, not the oldest ones, which are the closest to being late.
+func TestRun_OldestBucketsFirst(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	dbSvc, org, check := newAggTestEnv(t)
+
+	seedRawBacklog(t, dbSvc, org, check, 4)
+
+	oldest := time.Now().UTC().Add(poisonPillOldOffset).Truncate(time.Hour).Add(-3 * time.Hour)
+
+	run := &AggregationJobRun{maxBuckets: 2}
+	r.NoError(run.Run(t.Context(), newDrainJobContext(org, dbSvc, &recordingJobService{})))
+
+	starts := make([]time.Time, 0, 2)
+	for _, row := range listHourRows(t, dbSvc, org, check) {
+		starts = append(starts, row.PeriodStart.UTC())
+	}
+
+	r.ElementsMatch([]time.Time{oldest, oldest.Add(time.Hour)}, starts)
+}
+
+// TestRun_FailingBucketDoesNotBlockTheOthers: the oldest bucket comes first, so
+// one that always fails must not keep the newer ones of the org from being
+// rolled up. The failure is still returned, and the next run waits an hour.
+func TestRun_FailingBucketDoesNotBlockTheOthers(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	dbSvc, org, failing := newAggTestEnv(t)
+
+	healthy := models.NewCheck(org.UID, "healthy", "http")
+	r.NoError(dbSvc.CreateCheck(t.Context(), healthy))
+
+	seedRawBacklog(t, dbSvc, org, failing, 3)
+	seedRawBacklog(t, dbSvc, org, healthy, 2)
+
+	jobs := &recordingJobService{}
+	jctx := newDrainJobContext(org, &drainDB{Service: dbSvc, failCheckUID: failing.UID}, jobs)
+
+	r.ErrorIs((&AggregationJobRun{}).Run(t.Context(), jctx), errForcedCompaction)
+
+	r.Len(listHourRows(t, dbSvc, org, healthy), 2)
+	r.Empty(listHourRows(t, dbSvc, org, failing))
+	r.Equal(3, countRawRows(t, dbSvc, org, failing), "a bucket that fails stays raw")
+
+	r.Len(jobs.scheduledAt, 1)
+	r.WithinDuration(time.Now().Add(time.Hour), jobs.scheduledAt[0], 2*time.Minute)
 }

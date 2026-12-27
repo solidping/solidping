@@ -25,6 +25,9 @@ type CheckTypeResponse struct {
 	MinPeriodSeconds     int    `json:"minPeriodSeconds,omitempty"`
 	MaxPeriodSeconds     int    `json:"maxPeriodSeconds,omitempty"`
 	DefaultPeriodSeconds int    `json:"defaultPeriodSeconds,omitempty"`
+	// DefaultConfirmationPeriodSeconds is set when the type is created with
+	// its own confirmation period instead of the usual one (0 is a value).
+	DefaultConfirmationPeriodSeconds *int `json:"defaultConfirmationPeriodSeconds,omitempty"`
 	// SupportsTunnel mirrors CheckTypeMeta.SupportsTunnel: the type can be run
 	// through a tunnel (`tunnelCheckUid` in its config: an ssh or socks5 check). The
 	// dashboard gates its tunnel selector on this flag rather than on a
@@ -214,29 +217,41 @@ func toResponse(statuses []checkerdef.CheckTypeStatus) ListCheckTypesResponse {
 
 	for idx := range statuses {
 		data = append(data, CheckTypeResponse{
-			Type:                 string(statuses[idx].Type),
-			Description:          statuses[idx].Description,
-			Labels:               statuses[idx].Labels,
-			Enabled:              statuses[idx].Enabled,
-			DisabledReason:       statuses[idx].DisabledReason,
-			Advisory:             statuses[idx].Advisory,
-			MinPeriodSeconds:     durationToSeconds(statuses[idx].MinPeriod),
-			MaxPeriodSeconds:     durationToSeconds(statuses[idx].MaxPeriod),
-			DefaultPeriodSeconds: durationToSeconds(statuses[idx].DefaultPeriod),
-			SupportsTunnel:       statuses[idx].SupportsTunnel,
-			SupportsDiscovery:    statuses[idx].SupportsDiscovery,
-			DefaultGoneAfter:     statuses[idx].DefaultGoneAfter,
-			SupportsAutoCreate:   statuses[idx].SupportsAutoCreate,
-			AutoCreateFromLabels: statuses[idx].AutoCreateFromLabels,
-			SupportsIPVersion:    statuses[idx].SupportsIPVersion,
-			SupportsLocalSocket:  statuses[idx].SupportsLocalSocket,
-			LocalSocketOnServer:  statuses[idx].LocalSocketOnServer,
-			ExcludedFromTally:    statuses[idx].ExcludedFromTally,
-			SecretFields:         secretFieldsFor(statuses[idx].Type),
-			TargetFields:         targetFieldsFor(statuses[idx].Type),
-			Plugin:               statuses[idx].Plugin,
+			Type:                             string(statuses[idx].Type),
+			Description:                      statuses[idx].Description,
+			Labels:                           statuses[idx].Labels,
+			Enabled:                          statuses[idx].Enabled,
+			DisabledReason:                   statuses[idx].DisabledReason,
+			Advisory:                         statuses[idx].Advisory,
+			MinPeriodSeconds:                 durationToSeconds(statuses[idx].MinPeriod),
+			MaxPeriodSeconds:                 durationToSeconds(statuses[idx].MaxPeriod),
+			DefaultPeriodSeconds:             durationToSeconds(statuses[idx].DefaultPeriod),
+			DefaultConfirmationPeriodSeconds: optionalSeconds(statuses[idx].DefaultConfirmationPeriod),
+			SupportsTunnel:                   statuses[idx].SupportsTunnel,
+			SupportsDiscovery:                statuses[idx].SupportsDiscovery,
+			DefaultGoneAfter:                 statuses[idx].DefaultGoneAfter,
+			SupportsAutoCreate:               statuses[idx].SupportsAutoCreate,
+			AutoCreateFromLabels:             statuses[idx].AutoCreateFromLabels,
+			SupportsIPVersion:                statuses[idx].SupportsIPVersion,
+			SupportsLocalSocket:              statuses[idx].SupportsLocalSocket,
+			LocalSocketOnServer:              statuses[idx].LocalSocketOnServer,
+			ExcludedFromTally:                statuses[idx].ExcludedFromTally,
+			SecretFields:                     secretFieldsFor(statuses[idx].Type),
+			TargetFields:                     targetFieldsFor(statuses[idx].Type),
+			Plugin:                           statuses[idx].Plugin,
 		})
 	}
 
 	return ListCheckTypesResponse{Data: data}
+}
+
+// optionalSeconds is a duration in seconds, nil when the duration is unset.
+func optionalSeconds(d *time.Duration) *int {
+	if d == nil {
+		return nil
+	}
+
+	seconds := int(d.Seconds())
+
+	return &seconds
 }

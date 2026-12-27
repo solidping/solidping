@@ -257,3 +257,22 @@ func TestUptimeComConvertEndpoint(t *testing.T) {
 	r.Equal(14, resp.Created, "%+v", resp.Errors)
 	r.Empty(resp.Errors)
 }
+
+func TestUptimeComConverterMalwareNamesTheReputationCheck(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	result, err := importers.NewUptimeComConverter(importers.UptimeComOptions{}).Convert([]byte(
+		`[{"pk":1,"name":"Acme malware","check_type":"MALWARE","msp_address":"acme.com"},` +
+			`{"pk":2,"name":"Acme web","check_type":"HTTP","msp_address":"https://acme.com"}]`))
+	r.NoError(err)
+	r.Len(result.Document.Checks, 1)
+
+	var joined strings.Builder
+	for _, warning := range result.Warnings {
+		joined.WriteString(warning.Message + "\n")
+	}
+
+	r.Contains(joined.String(), `"Site reputation"`)
+	r.Contains(joined.String(), "Google Web Risk")
+}

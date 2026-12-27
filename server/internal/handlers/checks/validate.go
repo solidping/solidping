@@ -29,6 +29,17 @@ var ErrDockerNotAvailableInSaaS = errors.New("docker checks are not available on
 // runs the check.
 var ErrSystemdNotAvailableInSaaS = errors.New("systemd checks are not available on this deployment")
 
+// ErrHostNotAvailableInSaaS is its twin for the host check, whose disk, memory
+// and CPU figures are those of the machine that runs it.
+var ErrHostNotAvailableInSaaS = errors.New(
+	"a host check measures the machine that runs it: " +
+		"select one of your private locations, and no shared region")
+
+// ruleHostPrivateOnly is the ConfigError rule carried by
+// ErrHostNotAvailableInSaaS. Like the ids of placementRuleOf, it is a wire
+// contract: the dashboard translates `checks:validation.placement.<rule>`.
+const ruleHostPrivateOnly = "hostPrivateOnly"
+
 // ErrHostLocalNotAvailableInSaaS is the generic sibling of
 // ErrDockerNotAvailableInSaaS for every other host-local check (a Unix socket
 // target, spec 2026-11-24-01): on SaaS it must be pinned to private regions.
@@ -184,6 +195,18 @@ func defaultPeriodForType(checkType string) time.Duration {
 	}
 
 	return meta.DefaultPeriod
+}
+
+// defaultConfirmationForType is the confirmation period, in seconds, a check
+// of this type is created with when the request omits it. ok is false for a
+// type that keeps the default of models.NewCheck.
+func defaultConfirmationForType(checkType string) (int, bool) {
+	meta := checkerdef.GetCheckTypeMeta(checkerdef.CheckType(checkType))
+	if meta == nil || meta.DefaultConfirmationPeriod == nil {
+		return 0, false
+	}
+
+	return int(meta.DefaultConfirmationPeriod.Seconds()), true
 }
 
 // requestFieldValues is the request-level field set both CreateCheck and
@@ -515,6 +538,10 @@ func (s *Service) orgFreeValidationErrors(checkType string, effective map[string
 		errs = append(errs, err)
 	}
 
+	if err := s.validateReputationProvider(checkType, effective); err != nil {
+		errs = append(errs, err)
+	}
+
 	// A plugin type this deployment's activation gate turns off (an unsafe
 	// exec/nagios type on a SaaS cloud node, spec 2026-10-17-05 §19) has no
 	// cloud worker to run it.
@@ -546,7 +573,7 @@ func validateMultiStepPlacement(checkType string, checkRegions []string) error {
 	}
 
 	if len(checkRegions) > 1 {
-		return checkerdef.NewConfigError("regions", ErrMultiStepSingleRegion.Error())
+		return checkerdef.NewConfigError(fieldRegions, ErrMultiStepSingleRegion.Error())
 	}
 
 	return nil
@@ -596,7 +623,12 @@ func (s *Service) validateHostLocalDeploymentConfig(
 	case checkerdef.CheckTypeSystemd:
 		return checkerdef.NewConfigError("unit", ErrSystemdNotAvailableInSaaS.Error())
 	case checkerdef.CheckTypeHost:
-		return checkerdef.NewConfigError("diskPath", ErrHostLocalNotAvailableInSaaS.Error())
+		// Reported on the regions: no field of a host config is at fault.
+		return &checkerdef.ConfigError{
+			Parameter: fieldRegions,
+			Message:   ErrHostNotAvailableInSaaS.Error(),
+			Rule:      ruleHostPrivateOnly,
+		}
 	}
 
 	if typ == checkerdef.CheckTypeKubernetes {

@@ -739,6 +739,7 @@ const (
 	CheckTypeRabbitmq        CheckType = "rabbitmq"
 	CheckTypeRdp             CheckType = "rdp"
 	CheckTypeRedis           CheckType = "redis"
+	CheckTypeReputation      CheckType = "reputation"
 	CheckTypeSftp            CheckType = "sftp"
 	CheckTypeSip             CheckType = "sip"
 	CheckTypeSleep           CheckType = "sleep"
@@ -833,6 +834,8 @@ func (e CheckType) Valid() bool {
 	case CheckTypeRdp:
 		return true
 	case CheckTypeRedis:
+		return true
+	case CheckTypeReputation:
 		return true
 	case CheckTypeSftp:
 		return true
@@ -1135,6 +1138,7 @@ const (
 	CheckListItemTypeRabbitmq        CheckListItemType = "rabbitmq"
 	CheckListItemTypeRdp             CheckListItemType = "rdp"
 	CheckListItemTypeRedis           CheckListItemType = "redis"
+	CheckListItemTypeReputation      CheckListItemType = "reputation"
 	CheckListItemTypeSftp            CheckListItemType = "sftp"
 	CheckListItemTypeSip             CheckListItemType = "sip"
 	CheckListItemTypeSleep           CheckListItemType = "sleep"
@@ -1229,6 +1233,8 @@ func (e CheckListItemType) Valid() bool {
 	case CheckListItemTypeRdp:
 		return true
 	case CheckListItemTypeRedis:
+		return true
+	case CheckListItemTypeReputation:
 		return true
 	case CheckListItemTypeSftp:
 		return true
@@ -1480,6 +1486,7 @@ const (
 	CreateCheckFromTemplateRequestTypeRabbitmq        CreateCheckFromTemplateRequestType = "rabbitmq"
 	CreateCheckFromTemplateRequestTypeRdp             CreateCheckFromTemplateRequestType = "rdp"
 	CreateCheckFromTemplateRequestTypeRedis           CreateCheckFromTemplateRequestType = "redis"
+	CreateCheckFromTemplateRequestTypeReputation      CreateCheckFromTemplateRequestType = "reputation"
 	CreateCheckFromTemplateRequestTypeSftp            CreateCheckFromTemplateRequestType = "sftp"
 	CreateCheckFromTemplateRequestTypeSip             CreateCheckFromTemplateRequestType = "sip"
 	CreateCheckFromTemplateRequestTypeSleep           CreateCheckFromTemplateRequestType = "sleep"
@@ -1574,6 +1581,8 @@ func (e CreateCheckFromTemplateRequestType) Valid() bool {
 	case CreateCheckFromTemplateRequestTypeRdp:
 		return true
 	case CreateCheckFromTemplateRequestTypeRedis:
+		return true
+	case CreateCheckFromTemplateRequestTypeReputation:
 		return true
 	case CreateCheckFromTemplateRequestTypeSftp:
 		return true
@@ -1687,6 +1696,7 @@ const (
 	CreateCheckRequestTypeRabbitmq        CreateCheckRequestType = "rabbitmq"
 	CreateCheckRequestTypeRdp             CreateCheckRequestType = "rdp"
 	CreateCheckRequestTypeRedis           CreateCheckRequestType = "redis"
+	CreateCheckRequestTypeReputation      CreateCheckRequestType = "reputation"
 	CreateCheckRequestTypeSftp            CreateCheckRequestType = "sftp"
 	CreateCheckRequestTypeSip             CreateCheckRequestType = "sip"
 	CreateCheckRequestTypeSleep           CreateCheckRequestType = "sleep"
@@ -1781,6 +1791,8 @@ func (e CreateCheckRequestType) Valid() bool {
 	case CreateCheckRequestTypeRdp:
 		return true
 	case CreateCheckRequestTypeRedis:
+		return true
+	case CreateCheckRequestTypeReputation:
 		return true
 	case CreateCheckRequestTypeSftp:
 		return true
@@ -5245,6 +5257,7 @@ const (
 	UpsertCheckRequestTypeRabbitmq        UpsertCheckRequestType = "rabbitmq"
 	UpsertCheckRequestTypeRdp             UpsertCheckRequestType = "rdp"
 	UpsertCheckRequestTypeRedis           UpsertCheckRequestType = "redis"
+	UpsertCheckRequestTypeReputation      UpsertCheckRequestType = "reputation"
 	UpsertCheckRequestTypeSftp            UpsertCheckRequestType = "sftp"
 	UpsertCheckRequestTypeSip             UpsertCheckRequestType = "sip"
 	UpsertCheckRequestTypeSleep           UpsertCheckRequestType = "sleep"
@@ -5339,6 +5352,8 @@ func (e UpsertCheckRequestType) Valid() bool {
 	case UpsertCheckRequestTypeRdp:
 		return true
 	case UpsertCheckRequestTypeRedis:
+		return true
+	case UpsertCheckRequestTypeReputation:
 		return true
 	case UpsertCheckRequestTypeSftp:
 		return true
@@ -8189,6 +8204,9 @@ type CheckTypeInfo struct {
 
 	// AutoCreateFromLabels `discovery.autoCreate` also accepts `labeled`, and `discovery.address` is available: what the type lists carries `solidping.*` labels. Otherwise only `off` and `all` are accepted.
 	AutoCreateFromLabels *bool `json:"autoCreateFromLabels,omitempty"`
+
+	// DefaultConfirmationPeriodSeconds Confirmation period a check of this type is created with when the request omits it. Absent: the usual default (120).
+	DefaultConfirmationPeriodSeconds *int `json:"defaultConfirmationPeriodSeconds,omitempty"`
 
 	// DefaultGoneAfter Default of `discovery.goneAfter` for the type. Absent on a type without discovery.
 	DefaultGoneAfter     *int    `json:"defaultGoneAfter,omitempty"`

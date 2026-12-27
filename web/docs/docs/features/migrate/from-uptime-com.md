@@ -47,7 +47,9 @@ place (they carry the `solidping-managed=uptime-com` label).
   [JavaScript or browser checks](../javascript-checks.md).
 - Group checks: use [check groups](/features/check-groups) and status page
   sections instead.
-- Page speed, malware, RUM and cloud status checks have no equivalent.
+- Malware checks are not imported: create a [Site reputation](../check-types.md#site-reputation)
+  check with a Google Web Risk key, which the export does not carry.
+- Page speed, RUM and cloud status checks have no equivalent.
 - Basic-auth credentials and mail server logins are **not** imported (a warning
   lists them): re-enter them on the check.
 - Status code rules other than a list of codes (`200,301`) or wildcards (`2XX`),

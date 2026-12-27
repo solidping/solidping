@@ -50,6 +50,7 @@ export type BuiltinCheckType =
   | "a2s"
   | "minecraft"
   | "pterodactyl"
+  | "reputation"
   | "rabbitmq"
   | "snmp"
   | "prometheus"

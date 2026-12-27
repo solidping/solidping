@@ -235,6 +235,7 @@ export interface Check {
     | "browser"
     | "freebox_line"
     | "dnsbl"
+    | "reputation"
     | "sip"
     | "ntp"
     | "rdp"
@@ -509,6 +510,7 @@ export interface CreateCheckRequest {
     | "browser"
     | "freebox_line"
     | "dnsbl"
+    | "reputation"
     | "sip"
     | "ntp"
     | "rdp"
@@ -7360,9 +7362,17 @@ export interface CheckTypeInfo {
   labels: string[];
   enabled: boolean;
   disabledReason?: string;
+  /**
+   * Set when an enabled type only runs once the org satisfies something: on a
+   * SaaS deployment, docker, systemd and host checks need a private location.
+   * English text: use its presence, not its content.
+   */
+  advisory?: string;
   minPeriodSeconds?: number;
   maxPeriodSeconds?: number;
   defaultPeriodSeconds?: number;
+  /** Set when the type has its own default confirmation period (0 is a value). */
+  defaultConfirmationPeriodSeconds?: number;
   /**
    * True when the type can be run through an SSH check's tunnel — i.e. its
    * config may carry `tunnelCheckUid`. Server-declared capability metadata, so

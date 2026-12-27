@@ -40,6 +40,8 @@ Options (à passer après `sh -s --` quand vous poussez par un tube) :
 | `--port <port>` | Port d'écoute du service |
 | `--admin-email <email>` | E-mail du compte admin initial |
 | `--method binary` | Installer le binaire de version plutôt que le paquet de la distribution |
+| `--agent-token <token>` | Installer l'[agent d'un emplacement privé](/features/private-locations#linux-without-docker) au lieu d'un serveur |
+| `--agent-server <url>` | Avec `--agent-token`, le serveur auquel il se connecte (`https://solidping.io` par défaut) |
 | `--uninstall` | Supprimer SolidPing |
 | `--purge` | Avec `--uninstall`, supprimer aussi ses données et sa configuration |
 

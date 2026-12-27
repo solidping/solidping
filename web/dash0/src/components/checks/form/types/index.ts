@@ -113,6 +113,7 @@ import { systemdModule } from "./systemd";
 import { hostModule } from "./host";
 import { mqttListenModule } from "./mqtt-listen";
 import { lanScanModule } from "./lan-scan";
+import { reputationModule } from "./reputation";
 
 // Widen a concrete `CheckTypeModule<S>` to the registry's `unknown` state type.
 // The form only ever pairs a module with the `configState` it produced, so the
@@ -148,6 +149,7 @@ const modules: CheckTypeModule[] = [
   entry(a2sModule),
   entry(minecraftModule),
   entry(pterodactylModule),
+  entry(reputationModule),
   entry(snmpModule),
   entry(prometheusModule),
   entry(dockerModule),

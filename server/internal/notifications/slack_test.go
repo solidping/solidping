@@ -487,6 +487,12 @@ func (m *mockDBService) DeleteResults(_ context.Context, _ string, _ []string) (
 	panic("not implemented")
 }
 
+func (m *mockDBService) ListOldestResultPerCheck(
+	_ context.Context, _ *models.OldestResultsFilter,
+) ([]models.OldestResult, error) {
+	panic("not implemented")
+}
+
 func (m *mockDBService) CompactResults(
 	_ context.Context, _ *models.ListResultsFilter, _ models.AggregateResultsFunc,
 ) (models.CompactResultsOutcome, error) {

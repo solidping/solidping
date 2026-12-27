@@ -32,6 +32,7 @@ var scenarios = map[string]func(*testing.T, db.Service){
 	"disabled":        testDisabled,
 	"truncated":       testTruncated,
 	"no_version":      testNoVersion,
+	"created_at_end":  testPeriodEndsAtCreation,
 	"empty_org":       testEmptyOrg,
 	"former_author":   testFormerAuthor,
 	"severity_routes": testSeverityConnections,
@@ -722,4 +723,31 @@ func testEmptyOrg(t *testing.T, svc db.Service) {
 	must.Len(report.Members, 1)
 	must.True(report.Members[0].Unreached)
 	must.False(report.Members[0].HasUnusedMethods)
+}
+
+// A period that ends right after a check was created, before the check was
+// disabled, must not read the later disable back into it.
+func testPeriodEndsAtCreation(t *testing.T, svc db.Service) {
+	t.Helper()
+
+	must := require.New(t)
+	f := newFixture(t, svc)
+	check := f.check("created-then-disabled", nil, nil)
+
+	off := false
+	must.NoError(svc.UpdateCheck(f.ctx, check.UID, &models.CheckUpdate{Enabled: &off}))
+
+	stored, err := svc.GetCheck(f.ctx, f.org.UID, check.UID)
+	must.NoError(err)
+
+	until := stored.CreatedAt.Add(time.Microsecond)
+	report, err := monitoringcoverage.Build(f.ctx, svc, f.org.UID,
+		monitoringcoverage.Period{From: until.Add(-day), To: until}, time.Now())
+	must.NoError(err)
+	must.Empty(report.DisabledChecks)
+
+	versions, err := svc.ListCheckVersions(f.ctx, check.UID, 10)
+	must.NoError(err)
+	must.Len(versions, 2)
+	must.WithinDuration(stored.CreatedAt, versions[1].CreatedAt, time.Microsecond)
 }

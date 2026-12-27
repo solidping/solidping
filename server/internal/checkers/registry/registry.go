@@ -43,6 +43,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/checkers/checkrabbitmq"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkrdp"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkredis"
+	"github.com/fclairamb/solidping/server/internal/checkers/checkreputation"
 	"github.com/fclairamb/solidping/server/internal/checkers/checksftp"
 	"github.com/fclairamb/solidping/server/internal/checkers/checksip"
 	"github.com/fclairamb/solidping/server/internal/checkers/checksleep"
@@ -122,6 +123,7 @@ var builtinCheckers = []struct {
 	{checkerdef.CheckTypeVendorStatus, func() checkerdef.Checker { return &checkvendorstatus.VendorStatusChecker{} }},
 	{checkerdef.CheckTypeSleep, func() checkerdef.Checker { return &checksleep.SleepChecker{} }},
 	{checkerdef.CheckTypePterodactyl, func() checkerdef.Checker { return &checkpterodactyl.PterodactylChecker{} }},
+	{checkerdef.CheckTypeReputation, func() checkerdef.Checker { return &checkreputation.ReputationChecker{} }},
 	{checkerdef.CheckTypeLANScan, func() checkerdef.Checker { return &checklanscan.LANScanChecker{} }},
 }
 

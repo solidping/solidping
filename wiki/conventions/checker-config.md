@@ -743,6 +743,23 @@ Uses Server List Ping (Java 1.7+ status protocol over TCP) or RakNet Unconnected
 
 ---
 
+### `reputation` -- Site listed as dangerous
+
+| Field | Type | Required | Default | Description |
+|-------|------|----------|---------|-------------|
+| `url` | string | R | | Page to look up; a bare host becomes `https://<host>/`. No credentials, `${...}`, private or loopback address, or host without a dot |
+| `provider` | string | O | `google-web-risk` | `google-web-risk` or `virustotal` (refused when `deployment.mode` is `saas`). The target field of the key |
+| `apiKey` | string | R | | Key of the provider, a secret field |
+| `minDetections` | int | O | 2 | VirusTotal only, 1-20 |
+| `timeout` | duration | O | 10s | Per call (max: 30s) |
+
+Minimum period 1h, default 6h, default confirmation period 0 (`CheckTypeMeta.DefaultConfirmationPeriod`).
+A provider that cannot be asked (429, 5xx, timeout, unreadable body) is a warning, never down. The key
+travels in a header (`X-Goog-Api-Key`, `x-apikey`), never in the URL, and redirects are not followed.
+Changing `provider` needs a new key (`assertProviderKeyKept`).
+
+---
+
 ### `pterodactyl` -- Pterodactyl panel and game server state
 
 | Field | Type | Required | Default | Description |

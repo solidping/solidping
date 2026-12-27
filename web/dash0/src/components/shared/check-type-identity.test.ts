@@ -58,6 +58,7 @@ const ALL_CHECK_TYPES: Record<CheckType, true> = {
   browser: true,
   freebox_line: true,
   dnsbl: true,
+  reputation: true,
   sip: true,
   ntp: true,
   rdp: true,

@@ -340,6 +340,9 @@ const (
 	// CheckTypeVendorStatus watches a vendor's public status page (Atlassian
 	// Statuspage v2 summary): the whole page or selected components.
 	CheckTypeVendorStatus CheckType = "vendor-status"
+	// CheckTypeReputation looks a page up on a list of dangerous sites
+	// (Google Web Risk, or VirusTotal on a self-hosted server).
+	CheckTypeReputation CheckType = "reputation"
 )
 
 // IsPassive reports whether the check type is passive — driven by an inbound
@@ -456,6 +459,11 @@ type CheckTypeMeta struct {
 	MinPeriod     time.Duration `json:"-"` // Minimum allowed check period (0 = use global default)
 	MaxPeriod     time.Duration `json:"-"` // Maximum allowed check period (0 = no limit)
 	DefaultPeriod time.Duration `json:"-"` // Default check period (0 = use global default)
+
+	// DefaultConfirmationPeriod is the confirmation period a check of this
+	// type is created with when the request omits it (nil: the default of
+	// models.NewCheck). 0 opens the incident on the first failing result.
+	DefaultConfirmationPeriod *time.Duration `json:"-"`
 
 	// SupportsTunnel reports whether the type honors a tunnel dialer
 	// (TunnelDialerFrom) and can therefore carry a `tunnelCheckUid` in its
@@ -602,6 +610,7 @@ var checkTypesRegistry = []CheckTypeMeta{
 	{Type: CheckTypeCrawl, Labels: []string{labelSafe, labelStandalone, labelCatNetwork}, Description: "Crawl a website for broken links, mixed content and sitemap errors", MinPeriod: time.Hour, DefaultPeriod: 24 * time.Hour, MultiStep: true},
 	{Type: CheckTypeLANScan, Labels: []string{labelUnsafe, labelCatNetwork}, Description: "List the hosts and open ports of a network range", DefaultPeriod: time.Hour, SupportsDiscovery: true, DefaultGoneAfter: 4, DiscoverySliceBudget: 10 * time.Minute},
 	{Type: CheckTypePterodactyl, Labels: []string{labelSafe, labelStandalone, labelCatOther}, Description: "Monitor a Pterodactyl game server panel and the state of its servers", DefaultPeriod: time.Minute, SupportsDiscovery: true, SupportsAutoCreate: true, DefaultGoneAfter: 2},
+	{Type: CheckTypeReputation, Labels: []string{labelSafe, labelStandalone, labelCatSecurity}, Description: "Alert when a site is listed as dangerous (malware, phishing)", MinPeriod: time.Hour, DefaultPeriod: 6 * time.Hour, DefaultConfirmationPeriod: durationPtr(0)},
 	{Type: CheckTypeSleep, Labels: []string{labelSafe, labelStandalone, labelCatOther}, Description: "Sleep for a fixed duration (synthetic/testing)", DefaultPeriod: 1 * time.Minute, ExcludedFromTally: true, SupportsDiscovery: true, DefaultGoneAfter: 2},
 }
 
@@ -801,5 +810,11 @@ func ListCheckTypes(_ *ListSampleOptions) []CheckType {
 		CheckTypeSleep,
 		CheckTypeLANScan,
 		CheckTypePterodactyl,
+		CheckTypeReputation,
 	}
+}
+
+// durationPtr is a pointer to d, for the optional duration fields of a meta.
+func durationPtr(d time.Duration) *time.Duration {
+	return &d
 }

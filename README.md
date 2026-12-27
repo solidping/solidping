@@ -5,7 +5,7 @@
 # SolidPing
 
 **Distributed, self-hostable uptime monitoring.**
-50 check types, multi-region workers, private agents, status pages,
+51 check types, multi-region workers, private agents, status pages,
 incidents and on-call escalation, in a single Go binary.
 
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/sdEQSynua8)
@@ -213,7 +213,7 @@ choco install solidping
 
 ## ✨ Highlights
 
-- **50 check types** — from a plain ping to PostgreSQL, Kafka, Kubernetes workloads and headless-browser flows ([full list below](#-check-types)).
+- **51 check types** — from a plain ping to PostgreSQL, Kafka, Kubernetes workloads and headless-browser flows ([full list below](#-check-types)).
 - **Monitor from where your users are** — run workers in multiple regions, and private agents behind NAT for hosts the internet cannot reach.
 - **More than pings** — incidents with timelines, on-call escalation, maintenance windows, and status pages with custom domains.
 - **Config as code** — a [Terraform provider](https://docs.solidping.io/terraform), an [Ansible collection](https://docs.solidping.io/ansible), a CLI, and [SDKs](https://docs.solidping.io/sdks) in four languages.
@@ -226,7 +226,7 @@ choco install solidping
 - **[The Tour](https://docs.solidping.io/tour)** — what SolidPing looks like, in 5 minutes
 - **[Installation](https://docs.solidping.io/category/installation)** — Linux, macOS, Windows, FreeBSD, Docker, Compose, Kubernetes, app stores
 - **[Configuration](https://docs.solidping.io/configuration)** — every `SP_` environment variable, PostgreSQL, reverse proxies
-- **[Check types](https://docs.solidping.io/features/check-types)** — the 50 checks and their options
+- **[Check types](https://docs.solidping.io/features/check-types)** — the 51 checks and their options
 - **[Status pages](https://docs.solidping.io/features/status-pages), [incidents](https://docs.solidping.io/features/incidents), [on-call](https://docs.solidping.io/features/on-call)**
 - **[Private locations & multi-region workers](https://docs.solidping.io/features/private-locations)**
 - **[REST API](https://docs.solidping.io/api) & [OpenAPI explorer](https://solidping.io/openapi)**
@@ -264,6 +264,7 @@ https://github.com/user-attachments/assets/fe207622-7957-4e85-8a3c-d33281799f4b
 | [SSL/TLS](https://docs.solidping.io/features/check-types#ssltls-certificate) | `ssl` | Certificate validity and expiration |
 | [Domain](https://docs.solidping.io/features/check-types#domain-expiration) | `domain` | Domain expiration (WHOIS/RDAP) |
 | [DNSBL](https://docs.solidping.io/features/check-types#dnsbl-dns-blocklist) | `dnsbl` | DNS blocklist membership |
+| [Site reputation](https://docs.solidping.io/features/check-types#site-reputation) | `reputation` | Page listed as dangerous (Google Web Risk) |
 | [PostgreSQL](https://docs.solidping.io/features/check-types#postgresql) | `postgresql` | Connection and query |
 | [MySQL/MariaDB](https://docs.solidping.io/features/check-types#mysql--mariadb) | `mysql` | Connection and query |
 | [MongoDB](https://docs.solidping.io/features/check-types#mongodb) | `mongodb` | Ping command |

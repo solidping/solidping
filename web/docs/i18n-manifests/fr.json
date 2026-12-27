@@ -123,8 +123,8 @@
       "translatedHash": "sha256:be16bacf6e7ee6a4f8e7dfc00c47c8ebb324c7495e1a04d92dc23e1a63019e97"
     },
     "features/check-types.md": {
-      "sourceHash": "sha256:679bdd756131d7c70d5d3b14319cbb4f5fa6732df53c574ffbc158b7d3a2b496",
-      "translatedHash": "sha256:f0123848e65e58bea4c151253d194241c212f0a2f7c9188d70a97ddd52281713"
+      "sourceHash": "sha256:2ed41e4cf1990171f28c0a943246a9a2005d24dd9a5e34e735615d5677c4efd5",
+      "translatedHash": "sha256:ececb5e361b98d27e5958fb4f9b315850ec94ed90179796bee75ca2db6d7741d"
     },
     "features/config-as-code.md": {
       "sourceHash": "sha256:028d860bd037570192ed19ddf839852a5b4e118e68b6eac505f776b24cb81cdc",
@@ -143,8 +143,8 @@
       "translatedHash": "sha256:48e90c9b74234f5a952494af883a4e08431164cdff9e60b11078e20e094b834f"
     },
     "features/discovery.md": {
-      "sourceHash": "sha256:20ea601d7a698a7255bbc6cf38088e10207981a41b1bd5f94ba2bbb2d685cbcf",
-      "translatedHash": "sha256:c9e5517326b0667bce071ccca0537ddf4f93767929219e97cdf4c04f1a1b954f"
+      "sourceHash": "sha256:b63cf876785f2fd40352aa49878d65e9e5dbed5062ce5efc76761c7734ad3b72",
+      "translatedHash": "sha256:7edeaeac70e2360fdc2a1bba7ce814438c9b77fa12d207e776f7e1460ff1ee22"
     },
     "features/embedded-push.md": {
       "sourceHash": "sha256:7d700d2f55347b4c3c95d8f0d00075c56134c3209a510ebdedbed7c5a12aa070",
@@ -215,8 +215,8 @@
       "translatedHash": "sha256:41ffcb46548587adc4252f128589c5beda631cdf3d4286f7965f3d4239a46d6f"
     },
     "features/migrate/from-uptime-com.md": {
-      "sourceHash": "sha256:dcf71d5dff106d713f921a7762e6eea5dc6fc311e20de0aa9882bf1ec85c316f",
-      "translatedHash": "sha256:b1d78e7564df81194ea17f3e52a63534e18f3ef118c388fee3caefb62ca65d24"
+      "sourceHash": "sha256:fbdd727277990f7d1620a5073fe585548acc323da0a1df230fe510e24483fa90",
+      "translatedHash": "sha256:077b8360e99cf8899728f42672b6bf86d07c5a037dac4e71a90646fc53a9315e"
     },
     "features/migrate/from-uptime-kuma.md": {
       "sourceHash": "sha256:c9678d60574b51bd5530c27d0164fd534825d60cc9e0fd470f83446e6676f195",
@@ -256,7 +256,7 @@
     },
     "features/private-locations.md": {
       "sourceHash": "sha256:6b7d43b1838afc681e59eea15a2af97f51416ec99069db2dfaf32e737a8793f2",
-      "translatedHash": "sha256:746c8343e49571061a516e1b89730ea7c36e0b092b61dd34e25e5245e3612512"
+      "translatedHash": "sha256:c5853ba47e73c060fc7ba83ff017daf8fdb51843653dc7dcaac60c70d8ba9aba"
     },
     "features/region-placement.md": {
       "sourceHash": "sha256:6fe646ebc3ecf8a5ab917c135eae77aabdce2567db675f151de8d4271961279d",
@@ -359,8 +359,8 @@
       "translatedHash": "sha256:b3d1148dab82be8cc53a94f24c61b277e345da18bf466c26d5ecbc283f3e4eec"
     },
     "installation/linux.md": {
-      "sourceHash": "sha256:72583b5ab5f66f030633aff13c513d1a6431365b4b75b80322836746aaf419e9",
-      "translatedHash": "sha256:f0263e6e2df6e5d9469f730639e555ab11b69e93a8d5633e4f6fa464c3c61738"
+      "sourceHash": "sha256:6ec89dcbcba85e00bfb450e852423d5d9038862b04478187ec335a3fa811315c",
+      "translatedHash": "sha256:49f01b5519b58ef7732103809bc91c9ff698945ce0fb92e1ae33d14591bcd9e4"
     },
     "installation/macos.md": {
       "sourceHash": "sha256:1eca94f62198ff56c558471d287d9a4c047eb17ec6ab403c6504ce30ddfa4f12",
@@ -384,7 +384,7 @@
     },
     "intro.md": {
       "sourceHash": "sha256:3d836e7e17722d93fc545e535d9ad7f60a1639bdea4edf08dfa72da73c6e4b8e",
-      "translatedHash": "sha256:450eae67696e1319ca6f72e2f41c441bd9bfe68e8cc82e08d8652d74fb85d73d"
+      "translatedHash": "sha256:4818642c776eecfb024776baaea477ae970635e5a9193af8024524bc32e2cd99"
     },
     "pricing.md": {
       "sourceHash": "sha256:64c18e5362cdc5571e3cde986e250e5f249633be0ce5b43d5a795291dfcaeabb",
