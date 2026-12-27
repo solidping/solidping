@@ -2863,7 +2863,7 @@ Tous les types de contrôles prennent en charge ces options communes :
 | `description` | Description | - |
 | `enabled` | Activer/désactiver le contrôle | `true` |
 | `period` | Intervalle du contrôle | `60s` pour la plupart des types (par exemple `5m` pour DNS, `6h` pour SSL) |
-| `timeout` | Délai d'expiration de la requête | Dépend du type |
+| `timeout` | Délai d'expiration de la requête, voir [Délai d'expiration](#check-timeout) | Dépend du type |
 | `regions` | Régions de workers d'où exécuter | Placement automatique sur 2 régions, voir [Placement régional](./region-placement.md) |
 | `confirmationPeriodSeconds` | Secondes d'échecs avant l'ouverture d'un incident (`0` = au premier échec) | `120` |
 | `recoveryPeriodSeconds` | Secondes de résultats réussis avant la résolution de l'incident (`0` = au premier succès) | `120` |
@@ -2873,6 +2873,21 @@ Tous les types de contrôles prennent en charge ces options communes :
 
 Escalade, contrôles avec plusieurs régions (`failQuorum`) et backoff de flapping : voir
 [Incidents](./incidents.md#thresholds).
+
+### Délai d'expiration {#check-timeout}
+
+Un `timeout` que vous réglez est appliqué tel quel. Sans réglage, SolidPing adapte le délai
+au contrôle : 3 fois sa durée habituelle, avec un minimum de 5 secondes et un maximum de
+15 secondes.
+
+Quand une exécution est coupée par un délai adapté de moins de 15 secondes, le contrôle est
+relancé aussitôt avec les 15 secondes complètes, et seule cette deuxième exécution est
+enregistrée. Une cible plus lente que d'habitude n'est donc pas signalée en échec. Un échec
+qui n'est pas un délai dépassé (connexion refusée, mauvaise valeur) est enregistré tout de
+suite.
+
+Les contrôles JavaScript, SMTP et ICMP, ainsi que ceux qui gardent une connexion ouverte
+avec un broker, ne sont pas relancés.
 
 ### Version d'IP {#ip-version}
 
