@@ -407,6 +407,7 @@
         "degradedFailures": "{{name}} ha prestazioni degradate: {{failures}} fallimenti nelle ultime {{probes}} sonde",
         "degradedFailuresAvailability": "{{name}} ha prestazioni degradate: {{failures}} fallimenti nelle ultime {{probes}} sonde ({{availability, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}% disponibile)",
         "degradedSlow": "{{name}} ha prestazioni degradate: {{slow}} delle ultime {{probes}} sonde erano più lente di {{thresholdMs}}ms",
+        "degradedSlowAuto": "{{name}} ha prestazioni degradate: {{slow}} delle ultime {{probes}} sonde erano molto più lente del solito (di solito {{usualMs}} ms)",
         "sloFastBurn": "Consumo rapido: budget di errore di {{name}} in consumo a {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x",
         "sloSlowBurn": "Consumo lento: budget di errore di {{name}} in consumo a {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x"
       }

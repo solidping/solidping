@@ -177,6 +177,10 @@ func buildDegradedSMSBody(jctx *jobdef.JobContext, payload *Payload, toNumbers [
 			return prefix + checkName + ": degraded detection turned off, episode closed." + footer
 		}
 
+		if degradedNewUsual(payload.Incident) {
+			return prefix + degradedResolvedTitle(payload.Incident, checkName) + "." + footer
+		}
+
 		return prefix + checkName + " is steady again." + footer
 	case eventTypeIncidentEscalated:
 		msg = prefix + checkName + " STILL DEGRADED (escalated): " + cause + "."

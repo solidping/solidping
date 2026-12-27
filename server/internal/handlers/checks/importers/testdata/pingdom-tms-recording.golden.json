@@ -21,6 +21,7 @@
         "enabled": false,
         "period": "5m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       }
     ]

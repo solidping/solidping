@@ -289,7 +289,8 @@ func (s *GoogleChatSender) buildWidgets(payload *Payload, checkName string) []go
 }
 
 func (s *GoogleChatSender) resolvedSubtitle(payload *Payload) string {
-	if closedWithoutRecovery(payload.Incident) || degradedTurnedOff(payload.Incident) {
+	if closedWithoutRecovery(payload.Incident) || degradedTurnedOff(payload.Incident) ||
+		degradedNewUsual(payload.Incident) {
 		return resolvedLeadSentence(payload.Incident)
 	}
 

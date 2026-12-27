@@ -28,6 +28,7 @@
         "enabled": true,
         "period": "1m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -47,6 +48,7 @@
         "enabled": false,
         "period": "5m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -60,6 +62,7 @@
         "enabled": true,
         "period": "1m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -78,6 +81,7 @@
         "enabled": true,
         "period": "5m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -94,6 +98,7 @@
         "enabled": true,
         "period": "10m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -106,6 +111,7 @@
         "enabled": true,
         "period": "1m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -121,6 +127,7 @@
         "enabled": true,
         "period": "2m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -134,6 +141,7 @@
         "enabled": true,
         "period": "5m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -147,6 +155,7 @@
         "enabled": true,
         "period": "5m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -162,6 +171,7 @@
         "enabled": true,
         "period": "5m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -176,6 +186,7 @@
         "enabled": true,
         "period": "5m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -190,6 +201,7 @@
         },
         "enabled": true,
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -202,6 +214,7 @@
         },
         "enabled": true,
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -212,6 +225,7 @@
         "enabled": true,
         "period": "24h",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       }
     ]

@@ -297,10 +297,39 @@ cooldown multiplier × the check period, kept between 2 and 30 minutes.
 
 A check that is up but fails now and then, or answers slowly, opens a
 **degraded** incident (amber) instead of an outage. By default it opens after
-5 failures in the last 60 probes, or 3 slow probes in the last 6 when a slow
-threshold is set. Both rules are set per check. No degraded incident opens while
-the check has an open outage, and the probes of an outage that already resolved
-are not counted.
+5 failures in the last 60 probes, or 3 slow probes in the last 6. Both rules are
+set per check. No degraded incident opens while the check has an open outage, and
+the probes of an outage that already resolved are not counted.
+
+What counts as a slow probe is a choice in the **Degraded detection** section of
+the check form:
+
+- **Slower than usual** (`slowAuto`, since v0.79): no number to choose. Each probe
+  is compared with the usual response time of the check in its own region, the
+  median of the last 24 hours. It is slow above 4 times the usual time, and at
+  least 1 second over it: a check that usually takes 200 ms is slow above 1.2 s,
+  one that usually takes 2 s above 8 s. New checks start in this mode; the checks
+  you had before v0.79 keep the mode they were in, turn it on per check.
+- **Fixed threshold** (`slowThresholdMs`): a successful probe over this number of
+  milliseconds is slow, whatever the region.
+- **Off**.
+
+"Slower than usual" needs 20 successful probes in the last 24 hours in a region
+before anything in it counts as slow, and it updates the usual time about once an
+hour. The form shows the usual time and the limit of each region, and the API
+returns them in `slowBaseline`. A check that runs less often than about every 70
+minutes never gets there: use a fixed threshold for it.
+
+Passive checks (heartbeat, email...) have no response time, so "slower than usual"
+never applies to them. The one duration they can have is the `durationMs` a
+heartbeat ping sends, the time your job took: a fixed threshold works on that. For
+the other passive checks, only the failure rule counts.
+
+If the check stays slow for longer than about 12 hours, that becomes its new usual
+response time: the incident resolves and the notification gives the new and the old
+time instead of saying the check is steady again. A target that is slow every night
+at the same time is reported every night: use a maintenance window, a fixed
+threshold, or turn the rule off.
 
 A degraded incident resolves on its own once the rule has been false for as many
 consecutive probes as its window. Any resolve, manual or automatic, restarts the

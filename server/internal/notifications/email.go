@@ -192,6 +192,12 @@ func degradedTemplateForEvent(incident *models.Incident, eventType string) (stri
 // applyDegradedViewModel adds the degraded-specific keys those templates render.
 func applyDegradedViewModel(viewModel map[string]any, loc i18n.Locale, payload *Payload, info *DegradedInfo) {
 	viewModel["DegradedTurnedOff"] = info.TurnedOff
+
+	if info.HasNewUsual() {
+		viewModel["DegradedNewUsualNow"] = responseTimeIn(loc, info.NewUsualMs)
+		viewModel["DegradedNewUsualBefore"] = responseTimeIn(loc, info.OldUsualMs)
+	}
+
 	viewModel["DegradedReason"] = info.reasonIn(loc)
 	viewModel["DegradedStatus"] = info.statusTextIn(loc)
 	viewModel["DegradedWindow"] = info.windowTextIn(loc)

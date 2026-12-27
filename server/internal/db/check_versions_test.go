@@ -196,6 +196,7 @@ func testVersionRuntimeOnlyWrite(t *testing.T, svc db.Service, org *models.Organ
 	r.NoError(svc.UpdateCheck(ctx, check.UID, &models.CheckUpdate{
 		Status: &status, StatusStreak: &streak, StatusChangedAt: &now,
 		FirstFailureAt: &now, DegradedEvaluatedAt: &now,
+		SlowBaseline: models.SlowBaseline{"eu": {UsualMs: 320, Samples: 60}}, SlowBaselineAt: &now,
 	}))
 
 	r.Len(versionsOf(t, svc, check.UID), 1, "runtime-only writes add no version")

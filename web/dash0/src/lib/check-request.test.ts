@@ -29,6 +29,7 @@ function formData(overrides: Partial<CheckFormData> = {}): CheckFormData {
     degradedSlow: 3,
     degradedSlowWindow: 6,
     slowThresholdMs: 900,
+    slowAuto: false,
     degradedEnabled: true,
     inverted: true,
     connectionUids: ["conn-1"],
@@ -44,6 +45,7 @@ const DEGRADED_KEYS = [
   "degradedSlow",
   "degradedSlowWindow",
   "slowThresholdMs",
+  "slowAuto",
   "degradedEnabled",
 ] as const;
 

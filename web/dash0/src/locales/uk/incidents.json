@@ -407,6 +407,7 @@
         "degradedFailures": "{{name}} зі зниженою продуктивністю: збої в останніх {{probes}} запитах: {{failures}}",
         "degradedFailuresAvailability": "{{name}} зі зниженою продуктивністю: збої в останніх {{probes}} запитах: {{failures}} (доступність: {{availability, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}%)",
         "degradedSlow": "{{name}} зі зниженою продуктивністю: {{slow}} з останніх {{probes}} запитів були повільнішими за {{thresholdMs}} мс",
+        "degradedSlowAuto": "{{name}} зі зниженою продуктивністю: {{slow}} з останніх {{probes}} запитів були значно повільнішими, ніж зазвичай (зазвичай {{usualMs}} мс)",
         "sloFastBurn": "Швидке витрачання: бюджет помилок {{name}} витрачається зі швидкістю {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x",
         "sloSlowBurn": "Повільне витрачання: бюджет помилок {{name}} витрачається зі швидкістю {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x"
       }

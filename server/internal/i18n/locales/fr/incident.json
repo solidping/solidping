@@ -214,6 +214,8 @@
     "failuresNoAvailability_other": "{count} échecs sur les {slots} dernières sondes",
     "slow_one": "{count} des {slots} dernières sondes a dépassé {ms} ms",
     "slow_other": "{count} des {slots} dernières sondes ont dépassé {ms} ms",
+    "slowAuto_one": "{count} des {slots} dernières sondes a été bien plus lente que d'habitude (d'habitude {usual})",
+    "slowAuto_other": "{count} des {slots} dernières sondes ont été bien plus lentes que d'habitude (d'habitude {usual})",
     "both": "{failures} et {slow}",
     "pattern": "un comportement intermittent a été détecté",
     "currentlyUp": "Actuellement opérationnel.",
@@ -240,6 +242,8 @@
     "lead": "Plus rien à faire.",
     "turnedOffText": "La détection de dégradation a été désactivée sur ce contrôle, l'épisode de dégradation en cours a donc été clos. Cela ne veut pas dire que le service est stable.",
     "textBody": "La condition de dégradation n'est plus remplie depuis assez longtemps pour clore l'épisode.",
+    "newUsualTitle": "{check} a un nouveau temps de réponse habituel : {now} (avant : {before})",
+    "newUsualText": "Le temps de réponse habituel est maintenant de {now} (avant : {before}), l'épisode de dégradation a donc été clos.",
     "historyKept": "Les échecs et les réponses lentes enregistrés restent dans l'historique du contrôle : seul le comportement intermittent a cessé."
   }
 }

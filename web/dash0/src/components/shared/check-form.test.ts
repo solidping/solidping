@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildDegradedPayload,
   degradedFieldsCustomized,
+  slowBaselineRows,
+  slowModeOf,
   buildIntervalOptions,
   canonicalPeriodHMS,
   formatPeriod,
@@ -169,6 +171,7 @@ const blankDegraded = {
   degradedSlow: "",
   degradedSlowWindow: "",
   slowThresholdMs: "",
+  slowMode: "auto" as const,
   degradedEnabled: true,
 };
 
@@ -176,6 +179,7 @@ describe("buildDegradedPayload", () => {
   it("omits every blank field and still sends the enabled flag", () => {
     expect(buildDegradedPayload(blankDegraded)).toEqual({
       degradedEnabled: true,
+      slowAuto: true,
     });
   });
 
@@ -184,6 +188,7 @@ describe("buildDegradedPayload", () => {
       ...blankDegraded,
       degradedFailures: "0",
       degradedSlow: "0",
+      slowMode: "fixed",
       slowThresholdMs: "0",
     });
 
@@ -202,6 +207,7 @@ describe("buildDegradedPayload", () => {
         degradedFailuresWindow: "60",
         degradedSlow: "3",
         degradedSlowWindow: "6",
+        slowMode: "fixed",
         slowThresholdMs: "900",
         degradedEnabled: true,
       }),
@@ -211,6 +217,7 @@ describe("buildDegradedPayload", () => {
       degradedSlow: 3,
       degradedSlowWindow: 6,
       slowThresholdMs: 900,
+      slowAuto: false,
       degradedEnabled: true,
     });
   });
@@ -222,21 +229,43 @@ describe("buildDegradedPayload", () => {
       buildDegradedPayload({ ...blankDegraded, degradedEnabled: false }),
     ).toEqual({
       degradedEnabled: false,
+      slowAuto: true,
     });
   });
 
   it("ignores an unparseable value instead of sending NaN", () => {
     const payload = buildDegradedPayload({
       ...blankDegraded,
+      slowMode: "fixed",
       slowThresholdMs: "abc",
     });
-    expect(payload).toEqual({ degradedEnabled: true });
+    expect(payload).toEqual({ degradedEnabled: true, slowAuto: false });
+  });
+
+  it("sends no threshold in automatic mode, even one left in the field", () => {
+    // Both together are refused by the server.
+    const payload = buildDegradedPayload({
+      ...blankDegraded,
+      slowThresholdMs: "900",
+    });
+    expect(payload.slowAuto).toBe(true);
+    expect(payload).not.toHaveProperty("slowThresholdMs");
+  });
+
+  it("turns both forms of the slow rule off", () => {
+    const payload = buildDegradedPayload({
+      ...blankDegraded,
+      slowMode: "off",
+      slowThresholdMs: "900",
+    });
+    expect(payload.slowAuto).toBe(false);
+    expect(payload.slowThresholdMs).toBe(0);
   });
 });
 
 describe("degradedFieldsCustomized", () => {
   it("is false for an untouched section", () => {
-    expect(degradedFieldsCustomized(blankDegraded, true)).toBe(false);
+    expect(degradedFieldsCustomized(blankDegraded, true, "auto")).toBe(false);
   });
 
   it("is true when any numeric override is set", () => {
@@ -244,6 +273,7 @@ describe("degradedFieldsCustomized", () => {
       degradedFieldsCustomized(
         { ...blankDegraded, slowThresholdMs: "900" },
         true,
+        "auto",
       ),
     ).toBe(true);
   });
@@ -255,13 +285,55 @@ describe("degradedFieldsCustomized", () => {
       degradedFieldsCustomized(
         { ...blankDegraded, degradedEnabled: true },
         false,
+        "auto",
       ),
     ).toBe(true);
     expect(
       degradedFieldsCustomized(
         { ...blankDegraded, degradedEnabled: false },
         false,
+        "auto",
       ),
     ).toBe(false);
+  });
+});
+
+describe("slow mode", () => {
+  it("is part of what makes the section customized", () => {
+    expect(
+      degradedFieldsCustomized(
+        { ...blankDegraded, slowMode: "off" },
+        true,
+        "auto",
+      ),
+    ).toBe(true);
+  });
+
+  it("reads the mode a check is in", () => {
+    expect(slowModeOf({ slowAuto: true, slowThresholdMs: 0 }, "edit")).toBe("auto");
+    expect(slowModeOf({ slowAuto: false, slowThresholdMs: 900 }, "edit")).toBe("fixed");
+    expect(slowModeOf({ slowAuto: false, slowThresholdMs: 0 }, "edit")).toBe("off");
+  });
+
+  it("starts a new check in automatic mode, and an unknown stored one off", () => {
+    expect(slowModeOf(undefined, "create")).toBe("auto");
+    expect(slowModeOf({}, "edit")).toBe("off");
+  });
+});
+
+describe("slowBaselineRows", () => {
+  const paris = { region: "eu-paris", usualMs: 320, limitMs: 1320 };
+
+  it("is empty until one region has a baseline", () => {
+    expect(slowBaselineRows(undefined, ["eu-paris"])).toEqual([]);
+    expect(slowBaselineRows([], ["eu-paris"])).toEqual([]);
+  });
+
+  it("lists the regions still learning after the known ones", () => {
+    expect(slowBaselineRows([paris], ["us-east", "eu-paris"])).toEqual([
+      paris,
+      { region: "us-east" },
+    ]);
+    expect(slowBaselineRows([paris], undefined)).toEqual([paris]);
   });
 });

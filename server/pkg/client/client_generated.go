@@ -3576,6 +3576,39 @@ func (e NotificationPagingCoverageCoveredBy) Valid() bool {
 	}
 }
 
+// Defines values for OrgAgentStartReason.
+const (
+	OrgAgentStartReasonBrownout OrgAgentStartReason = "brownout"
+	OrgAgentStartReasonCrash    OrgAgentStartReason = "crash"
+	OrgAgentStartReasonPowerOn  OrgAgentStartReason = "power-on"
+	OrgAgentStartReasonRestart  OrgAgentStartReason = "restart"
+	OrgAgentStartReasonUnknown  OrgAgentStartReason = "unknown"
+	OrgAgentStartReasonUpdate   OrgAgentStartReason = "update"
+	OrgAgentStartReasonWatchdog OrgAgentStartReason = "watchdog"
+)
+
+// Valid indicates whether the value is a known member of the OrgAgentStartReason enum.
+func (e OrgAgentStartReason) Valid() bool {
+	switch e {
+	case OrgAgentStartReasonBrownout:
+		return true
+	case OrgAgentStartReasonCrash:
+		return true
+	case OrgAgentStartReasonPowerOn:
+		return true
+	case OrgAgentStartReasonRestart:
+		return true
+	case OrgAgentStartReasonUnknown:
+		return true
+	case OrgAgentStartReasonUpdate:
+		return true
+	case OrgAgentStartReasonWatchdog:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrgResultStatus.
 const (
 	OrgResultStatusAbandoned OrgResultStatus = "abandoned"
@@ -4686,6 +4719,39 @@ func (e SystemWorkerKind) Valid() bool {
 	case SystemWorkerKindOrgAgent:
 		return true
 	case SystemWorkerKindSystemAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SystemWorkerStartReason.
+const (
+	SystemWorkerStartReasonBrownout SystemWorkerStartReason = "brownout"
+	SystemWorkerStartReasonCrash    SystemWorkerStartReason = "crash"
+	SystemWorkerStartReasonPowerOn  SystemWorkerStartReason = "power-on"
+	SystemWorkerStartReasonRestart  SystemWorkerStartReason = "restart"
+	SystemWorkerStartReasonUnknown  SystemWorkerStartReason = "unknown"
+	SystemWorkerStartReasonUpdate   SystemWorkerStartReason = "update"
+	SystemWorkerStartReasonWatchdog SystemWorkerStartReason = "watchdog"
+)
+
+// Valid indicates whether the value is a known member of the SystemWorkerStartReason enum.
+func (e SystemWorkerStartReason) Valid() bool {
+	switch e {
+	case SystemWorkerStartReasonBrownout:
+		return true
+	case SystemWorkerStartReasonCrash:
+		return true
+	case SystemWorkerStartReasonPowerOn:
+		return true
+	case SystemWorkerStartReasonRestart:
+		return true
+	case SystemWorkerStartReasonUnknown:
+		return true
+	case SystemWorkerStartReasonUpdate:
+		return true
+	case SystemWorkerStartReasonWatchdog:
 		return true
 	default:
 		return false
@@ -7376,7 +7442,7 @@ type Check struct {
 	// DegradedFailuresWindow Window of the failure rule, counted in countable probes (not seconds). Always the resolved value, never null.
 	DegradedFailuresWindow *int `json:"degradedFailuresWindow,omitempty"`
 
-	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Always the resolved value, never null.
+	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Always the resolved value, never null.
 	DegradedSlow *int `json:"degradedSlow,omitempty"`
 
 	// DegradedSlowWindow Window of the slow rule, counted in countable probes. Always the resolved value, never null.
@@ -7494,7 +7560,13 @@ type Check struct {
 	// Scheduling Read-only scheduling telemetry, derived from the check's per-region scheduler jobs (max across regions). Present only on the check DETAIL response (GET by uid/slug) — never on list responses — and omitted until the check's first run produces a cost signal.
 	Scheduling *CheckScheduling `json:"scheduling,omitempty"`
 
-	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point.
+	// SlowAuto The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. New checks are on; every check that predates the field is off. Never set together with a `slowThresholdMs` above 0.
+	SlowAuto *bool `json:"slowAuto,omitempty"`
+
+	// SlowBaseline What the automatic slow rule currently compares each region with. Read-only, refreshed about once an hour. Empty while learning (a region needs 20 successful probes in the last 24 hours) and when `slowAuto` is false.
+	SlowBaseline *[]SlowBaselineRegion `json:"slowBaseline,omitempty"`
+
+	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point.
 	SlowThresholdMs *int    `json:"slowThresholdMs,omitempty"`
 	Slug            *string `json:"slug,omitempty"`
 
@@ -7789,7 +7861,7 @@ type CheckListItem struct {
 	// DegradedFailuresWindow Window of the failure rule, counted in countable probes (not seconds). Always the resolved value, never null.
 	DegradedFailuresWindow *int `json:"degradedFailuresWindow,omitempty"`
 
-	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Always the resolved value, never null.
+	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Always the resolved value, never null.
 	DegradedSlow *int `json:"degradedSlow,omitempty"`
 
 	// DegradedSlowWindow Window of the slow rule, counted in countable probes. Always the resolved value, never null.
@@ -7907,7 +7979,13 @@ type CheckListItem struct {
 	// Scheduling Read-only scheduling telemetry, derived from the check's per-region scheduler jobs (max across regions). Present only on the check DETAIL response (GET by uid/slug) — never on list responses — and omitted until the check's first run produces a cost signal.
 	Scheduling *CheckScheduling `json:"scheduling,omitempty"`
 
-	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point.
+	// SlowAuto The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. New checks are on; every check that predates the field is off. Never set together with a `slowThresholdMs` above 0.
+	SlowAuto *bool `json:"slowAuto,omitempty"`
+
+	// SlowBaseline What the automatic slow rule currently compares each region with. Read-only, refreshed about once an hour. Empty while learning (a region needs 20 successful probes in the last 24 hours) and when `slowAuto` is false.
+	SlowBaseline *[]SlowBaselineRegion `json:"slowBaseline,omitempty"`
+
+	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point.
 	SlowThresholdMs *int    `json:"slowThresholdMs,omitempty"`
 	Slug            *string `json:"slug,omitempty"`
 
@@ -8380,7 +8458,7 @@ type CreateCheckFromTemplateRequest struct {
 	// DegradedFailuresWindow Window of the failure rule, counted in countable probes (not seconds). Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedFailures` (this request's value if sent, the default of 5 otherwise); send both together to move the pair.
 	DegradedFailuresWindow *int `json:"degradedFailuresWindow,omitempty"`
 
-	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this request's value if sent, the default of 6 otherwise).
+	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this request's value if sent, the default of 6 otherwise).
 	DegradedSlow *int `json:"degradedSlow,omitempty"`
 
 	// DegradedSlowWindow Window of the slow rule, counted in countable probes. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedSlow` (this request's value if sent, the default of 3 otherwise).
@@ -8448,7 +8526,10 @@ type CreateCheckFromTemplateRequest struct {
 	// Example: 3600
 	ReminderIntervalSeconds *int `json:"reminderIntervalSeconds"`
 
-	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point.
+	// SlowAuto The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. Defaults to true, or to false when `slowThresholdMs` is sent. `true` with a `slowThresholdMs` above 0 is rejected with `VALIDATION_ERROR`.
+	SlowAuto *bool `json:"slowAuto,omitempty"`
+
+	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point. Rejected with `VALIDATION_ERROR` when it is above 0 and `slowAuto` is true. Sending it without `slowAuto`, 0 included, creates the check with `slowAuto` false.
 	SlowThresholdMs *int `json:"slowThresholdMs,omitempty"`
 
 	// Slug URL-friendly identifier (auto-generated from URL if not provided)
@@ -8510,7 +8591,7 @@ type CreateCheckRequest struct {
 	// DegradedFailuresWindow Window of the failure rule, counted in countable probes (not seconds). Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedFailures` (this request's value if sent, the default of 5 otherwise); send both together to move the pair.
 	DegradedFailuresWindow *int `json:"degradedFailuresWindow,omitempty"`
 
-	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this request's value if sent, the default of 6 otherwise).
+	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this request's value if sent, the default of 6 otherwise).
 	DegradedSlow *int `json:"degradedSlow,omitempty"`
 
 	// DegradedSlowWindow Window of the slow rule, counted in countable probes. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedSlow` (this request's value if sent, the default of 3 otherwise).
@@ -8569,7 +8650,10 @@ type CreateCheckRequest struct {
 	// Example: 3600
 	ReminderIntervalSeconds *int `json:"reminderIntervalSeconds"`
 
-	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point.
+	// SlowAuto The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. Defaults to true, or to false when `slowThresholdMs` is sent. `true` with a `slowThresholdMs` above 0 is rejected with `VALIDATION_ERROR`.
+	SlowAuto *bool `json:"slowAuto,omitempty"`
+
+	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point. Rejected with `VALIDATION_ERROR` when it is above 0 and `slowAuto` is true. Sending it without `slowAuto`, 0 included, creates the check with `slowAuto` false.
 	SlowThresholdMs *int `json:"slowThresholdMs,omitempty"`
 
 	// Slug URL-friendly identifier (auto-generated from URL if not provided)
@@ -11498,15 +11582,21 @@ type OncallUserRef struct {
 
 // OrgAgent A deported agent. More fields (sealing, system, runtime) may be present.
 type OrgAgent struct {
-	EnrolledAt           *time.Time     `json:"enrolledAt,omitempty"`
-	Fingerprint          *string        `json:"fingerprint,omitempty"`
-	LastSeenAt           *time.Time     `json:"lastSeenAt,omitempty"`
-	MinVersion           string         `json:"minVersion"`
-	Name                 string         `json:"name"`
-	Online               bool           `json:"online"`
-	Outdated             bool           `json:"outdated"`
-	Region               string         `json:"region"`
-	RevokedAt            *time.Time     `json:"revokedAt,omitempty"`
+	EnrolledAt  *time.Time `json:"enrolledAt,omitempty"`
+	Fingerprint *string    `json:"fingerprint,omitempty"`
+	LastSeenAt  *time.Time `json:"lastSeenAt,omitempty"`
+	MinVersion  string     `json:"minVersion"`
+	Name        string     `json:"name"`
+	Online      bool       `json:"online"`
+	Outdated    bool       `json:"outdated"`
+	Region      string     `json:"region"`
+	RevokedAt   *time.Time `json:"revokedAt,omitempty"`
+
+	// StartReason Why the agent started, as it reported it. Absent when it did not
+	StartReason *OrgAgentStartReason `json:"startReason,omitempty"`
+
+	// StartedAt When the agent started. Absent when it did not report it
+	StartedAt            *time.Time     `json:"startedAt,omitempty"`
 	Status               string         `json:"status"`
 	Uid                  string         `json:"uid"`
 	Version              *string        `json:"version"`
@@ -11514,6 +11604,9 @@ type OrgAgent struct {
 	VersionSupported     bool           `json:"versionSupported"`
 	AdditionalProperties map[string]any `json:"-"`
 }
+
+// OrgAgentStartReason Why the agent started, as it reported it. Absent when it did not
+type OrgAgentStartReason string
 
 // OrgDefaultRegions defines model for OrgDefaultRegions.
 type OrgDefaultRegions struct {
@@ -12923,6 +13016,21 @@ type SigningKeysResponseKeysSource string
 // SigningKeysResponseKeysType session signs session tokens; link signs the links sent in mails and messages and the signed file URLs.
 type SigningKeysResponseKeysType string
 
+// SlowBaselineRegion The usual response time of a check in one region.
+type SlowBaselineRegion struct {
+	// LimitMs A probe that takes longer than this counts as slow, in milliseconds.
+	LimitMs int `json:"limitMs"`
+
+	// Region The region, empty when the probes carry none.
+	Region string `json:"region"`
+
+	// Samples How many successful probes the median stands on.
+	Samples int `json:"samples"`
+
+	// UsualMs Median response time over the last 24 hours, in milliseconds.
+	UsualMs int `json:"usualMs"`
+}
+
 // StatusCounts Tallies the page's resources per overallStatus category.
 type StatusCounts struct {
 	Degraded    int `json:"degraded"`
@@ -13545,6 +13653,12 @@ type SystemWorker struct {
 	SelfUpdated *bool   `json:"selfUpdated,omitempty"`
 	Slug        string  `json:"slug"`
 
+	// StartReason Why the agent started, as it reported it. Absent when it did not
+	StartReason *SystemWorkerStartReason `json:"startReason,omitempty"`
+
+	// StartedAt When the agent started. Absent when it did not report it
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+
 	// System The host the agent reports it runs on, agents only
 	System           *map[string]any `json:"system"`
 	Uid              string          `json:"uid"`
@@ -13555,6 +13669,9 @@ type SystemWorker struct {
 
 // SystemWorkerKind defines model for SystemWorker.Kind.
 type SystemWorkerKind string
+
+// SystemWorkerStartReason Why the agent started, as it reported it. Absent when it did not
+type SystemWorkerStartReason string
 
 // Team A named list of members of the organization, linked to entities with a right (spec 2026-12-08-03).
 type Team struct {
@@ -13896,7 +14013,7 @@ type UpdateCheckRequest struct {
 	// DegradedFailuresWindow Window of the failure rule, counted in countable probes (not seconds). Omit to leave unchanged. Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedFailures` (this request's value if sent, otherwise the check's stored value, or the default of 5) — shrinking the window alone would strand the M above it. Send both together to move the pair.
 	DegradedFailuresWindow *int `json:"degradedFailuresWindow,omitempty"`
 
-	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Omit to leave unchanged. Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this request's value if sent, otherwise the check's stored value, or the default of 6).
+	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Omit to leave unchanged. Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this request's value if sent, otherwise the check's stored value, or the default of 6).
 	DegradedSlow *int `json:"degradedSlow,omitempty"`
 
 	// DegradedSlowWindow Window of the slow rule, counted in countable probes. Omit to leave unchanged. Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedSlow` (this request's value if sent, otherwise the check's stored value, or the default of 3).
@@ -13959,7 +14076,10 @@ type UpdateCheckRequest struct {
 	// Sample `false` keeps a first-boot sample: it becomes an ordinary check (no-op on a check that is not a sample). `true` is a `VALIDATION_ERROR` on field `sample`: a check cannot be turned into a sample. Changing the stored config of a sample has the same effect as `false`; a rename does not.
 	Sample *bool `json:"sample,omitempty"`
 
-	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point. Omit to leave unchanged.
+	// SlowAuto The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. `true` resets `slowThresholdMs` to 0, and together with a `slowThresholdMs` above 0 is rejected with `VALIDATION_ERROR`. Omit to leave unchanged.
+	SlowAuto *bool `json:"slowAuto,omitempty"`
+
+	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point. Rejected with `VALIDATION_ERROR` when it is above 0 and `slowAuto` is true. Above 0 without `slowAuto`, it turns `slowAuto` off; 0 without `slowAuto` leaves it alone. Omit to leave unchanged.
 	SlowThresholdMs *int    `json:"slowThresholdMs,omitempty"`
 	Slug            *string `json:"slug,omitempty"`
 
@@ -16600,6 +16720,22 @@ func (a *OrgAgent) UnmarshalJSON(b []byte) error {
 		delete(object, "revokedAt")
 	}
 
+	if raw, found := object["startReason"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.StartReason)
+		if err != nil {
+			return fmt.Errorf("error reading 'startReason': %w", err)
+		}
+		delete(object, "startReason")
+	}
+
+	if raw, found := object["startedAt"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.StartedAt)
+		if err != nil {
+			return fmt.Errorf("error reading 'startedAt': %w", err)
+		}
+		delete(object, "startedAt")
+	}
+
 	if raw, found := object["status"]; found {
 		err = runtime.JSONUnmarshal(raw, &a.Status)
 		if err != nil {
@@ -16709,6 +16845,20 @@ func (a OrgAgent) MarshalJSON() ([]byte, error) {
 		object["revokedAt"], err = runtime.JSONMarshal(a.RevokedAt)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'revokedAt': %w", err)
+		}
+	}
+
+	if a.StartReason != nil {
+		object["startReason"], err = runtime.JSONMarshal(a.StartReason)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'startReason': %w", err)
+		}
+	}
+
+	if a.StartedAt != nil {
+		object["startedAt"], err = runtime.JSONMarshal(a.StartedAt)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'startedAt': %w", err)
 		}
 	}
 
@@ -18621,7 +18771,7 @@ type ClientInterface interface {
 
 	// CloneCheckWithBody Clone an existing check
 	//
-	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -18630,7 +18780,7 @@ type ClientInterface interface {
 
 	// CloneCheck Clone an existing check
 	//
-	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -24836,7 +24986,7 @@ func (c *Client) UpdateCheck(ctx context.Context, org OrgPath, checkUid CheckUid
 
 // CloneCheckWithBody Clone an existing check
 //
-// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 //
 // Takes any type of body and a specified content type.
 //
@@ -24855,7 +25005,7 @@ func (c *Client) CloneCheckWithBody(ctx context.Context, org OrgPath, checkUid C
 
 // CloneCheck Clone an existing check
 //
-// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -54985,7 +55135,7 @@ type ClientWithResponsesInterface interface {
 
 	// CloneCheckWithBodyWithResponse Clone an existing check
 	//
-	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -54994,7 +55144,7 @@ type ClientWithResponsesInterface interface {
 
 	// CloneCheckWithResponse Clone an existing check
 	//
-	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -85981,7 +86131,7 @@ func (c *ClientWithResponses) UpdateCheckWithResponse(ctx context.Context, org O
 
 // CloneCheckWithBodyWithResponse Clone an existing check
 //
-// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85996,7 +86146,7 @@ func (c *ClientWithResponses) CloneCheckWithBodyWithResponse(ctx context.Context
 
 // CloneCheckWithResponse Clone an existing check
 //
-// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
