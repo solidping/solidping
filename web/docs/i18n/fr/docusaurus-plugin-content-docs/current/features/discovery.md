@@ -327,7 +327,7 @@ champ `server` doit être vide.
 | Contrôle | Créé au premier listage où |
 |---|---|
 | Contrôle de serveur | Le panneau dit le serveur prêt : ni en installation, ni suspendu, ni en restauration de sauvegarde, et son installation n'a pas échoué |
-| Contrôle [Minecraft](./check-types.md#minecraft) ou [A2S](./check-types.md#a2s-game-server-source--steam) | Le serveur est prêt, et son adresse est une IP publique ou un nom d'hôte (son alias, ou son nœud). Sur une adresse privée, il reste une suggestion |
+| Contrôle [Minecraft](./check-types.md#minecraft) ou [A2S](./check-types.md#a2s-game-server-source--steam) | Le serveur est prêt, et son adresse est une IP publique ou un nom d'hôte (son alias, ou son nœud). Sur une adresse privée, il reste une suggestion, sauf si l'URL du panneau est aussi une IP privée |
 
 | Le serveur est | Ses contrôles automatiques |
 |---|---|

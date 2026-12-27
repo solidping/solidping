@@ -3,6 +3,7 @@ package discovery
 import (
 	"fmt"
 	"net/netip"
+	"net/url"
 	"strings"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
@@ -109,7 +110,7 @@ func SuggestPterodactylFinding(source *models.Check, _ string, finding checkerde
 	if game := pterodactylGameCheck(finding, name, egg, seen); game != nil {
 		game.Metadata = meta
 
-		if ready && expectedToAnswer(pterodactylGameHost(finding.Facts)) {
+		if ready && expectedToAnswer(pterodactylGameHost(finding.Facts), panelURL) {
 			game.AutoCreate = checkerdef.AutoCreateLabeled
 		}
 
@@ -132,8 +133,9 @@ func pterodactylReady(facts map[string]any) bool {
 var carrierGradeNAT = netip.MustParsePrefix("100.64.0.0/10")
 
 // expectedToAnswer reports whether a game address can be expected to answer
-// from where the source runs: a host name or a public IP.
-func expectedToAnswer(host string) bool {
+// from where the source runs: a host name, a public IP, or a private IP when the
+// panel itself is reached on one (a home or office network).
+func expectedToAnswer(host, panelURL string) bool {
 	addr, err := netip.ParseAddr(host)
 	if err != nil {
 		return host != ""
@@ -141,7 +143,24 @@ func expectedToAnswer(host string) bool {
 
 	addr = addr.Unmap()
 
-	return addr.IsGlobalUnicast() && !addr.IsPrivate() && !carrierGradeNAT.Contains(addr)
+	return addr.IsGlobalUnicast() && (!privateAddr(addr) || privatePanel(panelURL))
+}
+
+// privateAddr reports whether an address is only reachable inside a network.
+func privateAddr(addr netip.Addr) bool {
+	return addr.IsPrivate() || carrierGradeNAT.Contains(addr)
+}
+
+// privatePanel reports whether the URL of a panel names a private IP.
+func privatePanel(panelURL string) bool {
+	parsed, err := url.Parse(panelURL)
+	if err != nil {
+		return false
+	}
+
+	addr, err := netip.ParseAddr(parsed.Hostname())
+
+	return err == nil && privateAddr(addr.Unmap())
 }
 
 // pterodactylGameCheck is the game protocol check of a server, nil when the

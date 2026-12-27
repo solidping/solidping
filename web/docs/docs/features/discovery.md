@@ -314,7 +314,7 @@ label, and the panel gives its address. The `server` field must be empty.
 | Check | Created at the first listing where |
 |---|---|
 | Server check | The panel reports the server ready: not installing, not suspended, not restoring a backup, and its installation did not fail |
-| [Minecraft](./check-types.md#minecraft) or [A2S](./check-types.md#a2s-game-server-source--steam) check | The server is ready, and its address is a public IP or a host name (its alias, or its node). On a private address it stays a suggestion |
+| [Minecraft](./check-types.md#minecraft) or [A2S](./check-types.md#a2s-game-server-source--steam) check | The server is ready, and its address is a public IP or a host name (its alias, or its node). On a private address it stays a suggestion, unless the URL of the panel is a private IP too |
 
 | The server is | Its automatic checks |
 |---|---|

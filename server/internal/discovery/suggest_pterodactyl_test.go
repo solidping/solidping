@@ -178,6 +178,7 @@ func TestSuggestPterodactylAutoCreate(t *testing.T) {
 
 	cases := []struct {
 		name       string
+		panelURL   string
 		facts      map[string]any
 		wantServer bool
 		wantGame   bool
@@ -202,6 +203,18 @@ func TestSuggestPterodactylAutoCreate(t *testing.T) {
 		{name: "link-local IP", facts: map[string]any{"gameIp": "169.254.10.1"}, wantServer: true},
 		{name: "mapped private IP", facts: map[string]any{"gameIp": "::ffff:10.0.0.5"}, wantServer: true},
 		{name: "carrier-grade NAT", facts: map[string]any{"gameIp": "100.64.0.9"}, wantServer: true},
+		{
+			name: "private IP, panel on a private IP", panelURL: "http://10.0.0.2:8080",
+			facts: map[string]any{"gameIp": "192.168.1.20"}, wantServer: true, wantGame: true,
+		},
+		{
+			name: "carrier-grade NAT, panel on it too", panelURL: "https://100.64.0.2",
+			facts: map[string]any{"gameIp": "100.64.0.9"}, wantServer: true, wantGame: true,
+		},
+		{
+			name: "loopback IP, panel on a private IP", panelURL: "http://10.0.0.2:8080",
+			facts: map[string]any{"gameIp": "127.0.0.1"}, wantServer: true,
+		},
 		{name: "private alias", facts: map[string]any{"gameIpAlias": "10.0.0.5"}, wantServer: true},
 	}
 
@@ -218,7 +231,13 @@ func TestSuggestPterodactylAutoCreate(t *testing.T) {
 			t.Parallel()
 
 			r := require.New(t)
-			suggested := SuggestPterodactylFinding(pterodactylSource(""), "", pterodactylFinding(tc.facts))
+
+			source := pterodactylSource("")
+			if tc.panelURL != "" {
+				source.Config["url"] = tc.panelURL
+			}
+
+			suggested := SuggestPterodactylFinding(source, "", pterodactylFinding(tc.facts))
 			r.Len(suggested, 2, "the row is suggested in any case")
 			r.Equal(mode(tc.wantServer), suggested[0].AutoCreate)
 			r.Equal(mode(tc.wantGame), suggested[1].AutoCreate)
