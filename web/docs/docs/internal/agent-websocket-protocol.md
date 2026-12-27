@@ -184,12 +184,21 @@ is any random string, and is accepted once. An absent
 
 | Answer | Cause |
 |---|---|
-| `401` | Missing headers, unknown agent, timestamp out of the window, nonce already used, bad signature. |
-| `403` | The agent was deleted (revoked). Terminal: enroll again with a new token. |
+| `401` | Missing headers, unknown (deleted) agent, timestamp out of the window, nonce already used, bad signature. With an enrollment token, enroll again at once. Without one, or if the token is refused too, [slow down](#when-the-server-refuses-the-worker). |
+| `403` | The agent was revoked. Never enroll again on your own: it needs a new identity and a new token. [Slow down](#when-the-server-refuses-the-worker). |
 | `503` with `Retry-After` | The server could not check the credentials (database blip). Retry. |
 
 After the upgrade the server sends the identity `hello` and the connection is
 ready.
+
+#### When the server refuses the worker
+
+A `401` or a `403` rarely ends by itself, so do not retry it at the pace of a
+lost connection. Wait 1 minute after the first refusal, then double the wait up
+to 10 minutes, with ±20% of jitter, and share that wait between everything that
+dials. Keep trying at that pace: a clock that gets corrected or a restored
+server ends the refusal. A successful connection, no answer or a `5xx` goes
+back to the normal backoff. A restarted worker may dial at once.
 
 ```mermaid
 sequenceDiagram
@@ -231,12 +240,13 @@ leases. Optional: without it, leases simply expire.
 |---|---|---|
 | `4400` | Malformed or unknown frame type | Fix the worker; reconnect. |
 | `4401` | Enrollment failed | Read the `error` frame sent before it. |
-| `4403` | The agent was revoked during the connection | Stop. Enroll again with a new token. |
+| `4403` | The agent was revoked during the connection | Reconnects get `403`: [slow down](#when-the-server-refuses-the-worker). Enroll a new identity with a new token. |
 | `1001` | The server is shutting down | Reconnect with backoff. |
 | `1011` | Internal error | Reconnect with backoff. |
 
 Reconnect with an exponential backoff (the standard agent starts at 5 seconds
-and caps at 60).
+and caps at 60). A refused reconnect (`401`, `403`) has its own,
+[slower pace](#when-the-server-refuses-the-worker).
 
 ## Frames
 
