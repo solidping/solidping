@@ -123,8 +123,8 @@
       "translatedHash": "sha256:be16bacf6e7ee6a4f8e7dfc00c47c8ebb324c7495e1a04d92dc23e1a63019e97"
     },
     "features/check-types.md": {
-      "sourceHash": "sha256:1762771133a118b78906ed08886fafa0e515e90112787662e53816f1ae78ef0c",
-      "translatedHash": "sha256:1c2a3289693076279fa7447c0261d07ac568200472ba9daca06ef508344ea0f3"
+      "sourceHash": "sha256:0a30fe1c895d43014cd171d083f694ce14ebd61728983a933e5cf01667876206",
+      "translatedHash": "sha256:9cde774e657cd4f44a62f623af14fea61f402437f02fb8d5cf36b5551fdbf267"
     },
     "features/config-as-code.md": {
       "sourceHash": "sha256:028d860bd037570192ed19ddf839852a5b4e118e68b6eac505f776b24cb81cdc",
@@ -215,8 +215,8 @@
       "translatedHash": "sha256:41ffcb46548587adc4252f128589c5beda631cdf3d4286f7965f3d4239a46d6f"
     },
     "features/migrate/from-uptime-com.md": {
-      "sourceHash": "sha256:dcf71d5dff106d713f921a7762e6eea5dc6fc311e20de0aa9882bf1ec85c316f",
-      "translatedHash": "sha256:b1d78e7564df81194ea17f3e52a63534e18f3ef118c388fee3caefb62ca65d24"
+      "sourceHash": "sha256:fbdd727277990f7d1620a5073fe585548acc323da0a1df230fe510e24483fa90",
+      "translatedHash": "sha256:077b8360e99cf8899728f42672b6bf86d07c5a037dac4e71a90646fc53a9315e"
     },
     "features/migrate/from-uptime-kuma.md": {
       "sourceHash": "sha256:c9678d60574b51bd5530c27d0164fd534825d60cc9e0fd470f83446e6676f195",
@@ -380,7 +380,7 @@
     },
     "intro.md": {
       "sourceHash": "sha256:3d836e7e17722d93fc545e535d9ad7f60a1639bdea4edf08dfa72da73c6e4b8e",
-      "translatedHash": "sha256:450eae67696e1319ca6f72e2f41c441bd9bfe68e8cc82e08d8652d74fb85d73d"
+      "translatedHash": "sha256:4818642c776eecfb024776baaea477ae970635e5a9193af8024524bc32e2cd99"
     },
     "pricing.md": {
       "sourceHash": "sha256:64c18e5362cdc5571e3cde986e250e5f249633be0ce5b43d5a795291dfcaeabb",

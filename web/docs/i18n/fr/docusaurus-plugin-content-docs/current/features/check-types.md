@@ -1170,7 +1170,7 @@ heures, s'ils ne s'exécutent pas tous en même temps.
 | 401 ou 403 | **Erreur** |
 | 429, 5xx, délai dépassé, panne réseau, réponse illisible | **Avertissement** |
 
-#### Ce qu'il ne fait pas
+#### Ce qu'il ne fait pas {#what-it-does-not-do}
 
 Le contrôle n'analyse pas votre site. Il demande au fournisseur ce qu'il sait
 d'une URL, et une page d'accueil saine ne prouve pas que toutes les pages du site
