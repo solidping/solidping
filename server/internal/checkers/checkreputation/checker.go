@@ -363,7 +363,7 @@ func (l *lookup) virusTotal(ctx context.Context, base string) *checkerdef.Result
 
 	analyzed := time.Unix(attributes.AnalysisDate, 0).UTC()
 	if time.Since(analyzed) > analysisMaxAge {
-		l.requestAnalysis(ctx, base+"/api/v3/urls/"+identifier+"/analyse", nil)
+		l.requestAnalysis(ctx, base+"/api/v3/urls/"+identifier+"/analyse", nil) //nolint:misspell // VirusTotal path
 	}
 
 	return l.judge(attributes.Stats, analyzed)

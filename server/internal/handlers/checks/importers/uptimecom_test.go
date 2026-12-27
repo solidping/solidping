@@ -268,11 +268,11 @@ func TestUptimeComConverterMalwareNamesTheReputationCheck(t *testing.T) {
 	r.NoError(err)
 	r.Len(result.Document.Checks, 1)
 
-	joined := ""
+	var joined strings.Builder
 	for _, warning := range result.Warnings {
-		joined += warning.Message + "\n"
+		joined.WriteString(warning.Message + "\n")
 	}
 
-	r.Contains(joined, `"Site reputation"`)
-	r.Contains(joined, "Google Web Risk")
+	r.Contains(joined.String(), `"Site reputation"`)
+	r.Contains(joined.String(), "Google Web Risk")
 }

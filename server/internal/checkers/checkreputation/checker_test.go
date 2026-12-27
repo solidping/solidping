@@ -38,7 +38,7 @@ func newRecorder(t *testing.T, handler http.HandlerFunc) (*recorder, string) {
 		_ = r.ParseForm()
 
 		rec.mu.Lock()
-		rec.requests = append(rec.requests, r.Clone(context.Background()))
+		rec.requests = append(rec.requests, r.Clone(context.WithoutCancel(r.Context())))
 		rec.forms = append(rec.forms, r.PostForm.Encode())
 		rec.mu.Unlock()
 
@@ -63,7 +63,7 @@ func reply(code int, body string) http.HandlerFunc {
 	}
 }
 
-func run(t *testing.T, ctx context.Context, checker *ReputationChecker, cfg *ReputationConfig) *checkerdef.Result {
+func run(ctx context.Context, t *testing.T, checker *ReputationChecker, cfg *ReputationConfig) *checkerdef.Result {
 	t.Helper()
 
 	result, err := checker.Execute(ctx, cfg)
@@ -90,7 +90,7 @@ func TestWebRiskClean(t *testing.T) {
 	r := require.New(t)
 	rec, base := newRecorder(t, reply(http.StatusOK, "{}"))
 
-	result := run(t, t.Context(), &ReputationChecker{webRiskURL: base}, webRiskConfig())
+	result := run(t.Context(), t, &ReputationChecker{webRiskURL: base}, webRiskConfig())
 	r.Equal(checkerdef.StatusUp, result.Status)
 	r.Equal(checkconfig.ProviderGoogleWebRisk, result.Output[outputKeyProvider])
 
@@ -128,7 +128,7 @@ func TestWebRiskListed(t *testing.T) {
 			_, base := newRecorder(t, reply(http.StatusOK,
 				`{"threat":{"threatTypes":`+tc.types+`,"expireTime":"2027-01-01T00:00:00Z"}}`))
 
-			result := run(t, t.Context(), &ReputationChecker{webRiskURL: base}, webRiskConfig())
+			result := run(t.Context(), t, &ReputationChecker{webRiskURL: base}, webRiskConfig())
 			r.Equal(checkerdef.StatusDown, result.Status)
 			r.Equal("acme.com may be unsafe: Google lists it for "+tc.want+"."+advisory,
 				result.Output[checkerdef.OutputKeyMessage])
@@ -186,10 +186,12 @@ func TestWebRiskFailures(t *testing.T) {
 			cfg := webRiskConfig()
 			cfg.Timeout = 200 * time.Millisecond
 
-			result := run(t, t.Context(), &ReputationChecker{webRiskURL: base}, cfg)
+			result := run(t.Context(), t, &ReputationChecker{webRiskURL: base}, cfg)
 			r.Equal(tc.want, result.Status, "%v", result.Output)
 			r.NotEmpty(result.Output[checkerdef.OutputKeyError])
-			r.Less(len(result.Output[checkerdef.OutputKeyError].(string)), 500)
+			text, ok := result.Output[checkerdef.OutputKeyError].(string)
+			r.True(ok)
+			r.Less(len(text), 500)
 		})
 	}
 }
@@ -205,7 +207,7 @@ func TestWebRiskConnectionRefused(t *testing.T) {
 	base := "http://" + listener.Addr().String()
 	r.NoError(listener.Close())
 
-	result := run(t, t.Context(), &ReputationChecker{webRiskURL: base}, webRiskConfig())
+	result := run(t.Context(), t, &ReputationChecker{webRiskURL: base}, webRiskConfig())
 	r.Equal(checkerdef.StatusWarning, result.Status)
 }
 
@@ -218,7 +220,7 @@ func TestInvalidHeaderKeyStaysOut(t *testing.T) {
 	cfg := webRiskConfig()
 	cfg.APIKey = testKey + "\n"
 
-	result := run(t, t.Context(), &ReputationChecker{webRiskURL: base}, cfg)
+	result := run(t.Context(), t, &ReputationChecker{webRiskURL: base}, cfg)
 	r.Equal(checkerdef.StatusWarning, result.Status)
 }
 
@@ -226,10 +228,11 @@ func TestBadBaseURL(t *testing.T) {
 	t.Parallel()
 
 	r := require.New(t)
-	result := run(t, t.Context(), &ReputationChecker{webRiskURL: "http://[::1"}, webRiskConfig())
+	result := run(t.Context(), t, &ReputationChecker{webRiskURL: "http://[::1"}, webRiskConfig())
 	r.Equal(checkerdef.StatusWarning, result.Status)
 }
 
+//nolint:paralleltest // sets the global user agent
 func TestUserAgentAndDefaults(t *testing.T) {
 	r := require.New(t)
 
@@ -239,7 +242,7 @@ func TestUserAgentAndDefaults(t *testing.T) {
 	t.Cleanup(func() { version.UserAgent = previous })
 
 	rec, base := newRecorder(t, reply(http.StatusOK, "{}"))
-	run(t, t.Context(), &ReputationChecker{webRiskURL: base}, webRiskConfig())
+	run(t.Context(), t, &ReputationChecker{webRiskURL: base}, webRiskConfig())
 	r.Equal("SolidPing-test", rec.requests[0].Header.Get("User-Agent"))
 
 	r.Equal(defaultWebRiskURL, orDefault("", defaultWebRiskURL))
@@ -261,7 +264,7 @@ func TestEgressGuard(t *testing.T) {
 		cfg := webRiskConfig()
 		cfg.Provider = provider
 
-		result := run(t, enforcing, &ReputationChecker{webRiskURL: base, virusTotalURL: base}, cfg)
+		result := run(enforcing, t, &ReputationChecker{webRiskURL: base, virusTotalURL: base}, cfg)
 		r.Equal(checkerdef.StatusWarning, result.Status)
 		r.Contains(result.Output[checkerdef.OutputKeyError], egress.EnvAllowPrivate)
 	}
@@ -328,7 +331,10 @@ func TestVirusTotalVerdicts(t *testing.T) {
 		{"down", 4, 0, 0, checkerdef.StatusDown, "acme.com may be unsafe: 4 of 90 VirusTotal engines flag it."},
 		{"exactly min", 2, 0, 0, checkerdef.StatusDown, "acme.com may be unsafe: 2 of 90 VirusTotal engines flag it."},
 		{"one engine", 1, 0, 0, checkerdef.StatusWarning, "acme.com may be unsafe: 1 of 90 VirusTotal engines flag it."},
-		{"one engine at min 1", 1, 0, 1, checkerdef.StatusDown, "acme.com may be unsafe: 1 of 90 VirusTotal engines flag it."},
+		{
+			"one engine at min 1", 1, 0, 1, checkerdef.StatusDown,
+			"acme.com may be unsafe: 1 of 90 VirusTotal engines flag it.",
+		},
 		{
 			"suspicious only", 0, 3, 0, checkerdef.StatusWarning,
 			"acme.com may be unsafe: 3 of 90 VirusTotal engines find it suspicious.",
@@ -343,7 +349,7 @@ func TestVirusTotalVerdicts(t *testing.T) {
 			rec, base := virusTotalServer(t, http.StatusOK,
 				virusTotalReport(tc.malicious, tc.suspicious, fresh), http.StatusOK)
 
-			result := run(t, t.Context(), &ReputationChecker{virusTotalURL: base}, virusTotalConfig(tc.min))
+			result := run(t.Context(), t, &ReputationChecker{virusTotalURL: base}, virusTotalConfig(tc.min))
 			r.Equal(tc.want, result.Status)
 			r.Equal(tc.message, result.Output[checkerdef.OutputKeyMessage])
 			r.Equal(tc.malicious, result.Output[outputKeyMalicious])
@@ -357,7 +363,7 @@ func TestVirusTotalVerdicts(t *testing.T) {
 
 			identifier := base64.RawURLEncoding.EncodeToString([]byte("https://acme.com/"))
 			r.Equal("/api/v3/urls/"+identifier, rec.requests[0].URL.Path)
-			r.Equal(testKey, rec.requests[0].Header.Get(headerVirusTotalKey))
+			r.Equal(testKey, rec.requests[0].Header.Get(headerVirusTotalKey)) //nolint:canonicalheader // as sent
 			r.NotContains(rec.requests[0].URL.String(), testKey)
 			r.Equal("https://www.virustotal.com/gui/url/"+identifier, result.Output[outputKeyReportURL])
 		})
@@ -394,7 +400,7 @@ func TestVirusTotalNewAnalysis(t *testing.T) {
 			r := require.New(t)
 			rec, base := virusTotalServer(t, tc.getCode, tc.getBody, tc.postCode)
 
-			result := run(t, t.Context(), &ReputationChecker{virusTotalURL: base}, virusTotalConfig(0))
+			result := run(t.Context(), t, &ReputationChecker{virusTotalURL: base}, virusTotalConfig(0))
 			r.Equal(tc.want, result.Status)
 			r.Contains(result.Output[checkerdef.OutputKeyMessage], tc.message)
 			r.Contains(result.Output[outputKeyRefresh], tc.refresh)
@@ -403,7 +409,7 @@ func TestVirusTotalNewAnalysis(t *testing.T) {
 			assertNoGoogleWording(t, result)
 
 			if tc.getCode == http.StatusOK && tc.name != "no date" {
-				r.True(strings.HasSuffix(rec.requests[1].URL.Path, "/analyse"))
+				r.True(strings.HasSuffix(rec.requests[1].URL.Path, "/analyse")) //nolint:misspell // VirusTotal path
 			} else {
 				r.Equal("/api/v3/urls", rec.requests[1].URL.Path)
 				r.Equal("url=https%3A%2F%2Facme.com%2F", rec.forms[1])
@@ -425,7 +431,7 @@ func TestVirusTotalNewAnalysisNetworkFailure(t *testing.T) {
 		_, _ = w.Write([]byte(virusTotalReport(0, 0, time.Now().Add(-48*time.Hour))))
 	})
 
-	result := run(t, t.Context(), &ReputationChecker{virusTotalURL: base}, virusTotalConfig(0))
+	result := run(t.Context(), t, &ReputationChecker{virusTotalURL: base}, virusTotalConfig(0))
 	r.Equal(checkerdef.StatusUp, result.Status)
 	r.Contains(result.Output[outputKeyRefresh], "request failed")
 }
@@ -464,7 +470,7 @@ func TestVirusTotalFailures(t *testing.T) {
 			cfg := virusTotalConfig(0)
 			cfg.Timeout = 200 * time.Millisecond
 
-			result := run(t, t.Context(), &ReputationChecker{virusTotalURL: base}, cfg)
+			result := run(t.Context(), t, &ReputationChecker{virusTotalURL: base}, cfg)
 			r.Equal(tc.want, result.Status, "%v", result.Output)
 			r.Equal(1, rec.count())
 			assertNoGoogleWording(t, result)
@@ -474,7 +480,20 @@ func TestVirusTotalFailures(t *testing.T) {
 	t.Run("refused connection", func(t *testing.T) {
 		t.Parallel()
 
-		result := run(t, t.Context(), &ReputationChecker{virusTotalURL: "http://127.0.0.1:1"}, virusTotalConfig(0))
+		result := run(t.Context(), t, &ReputationChecker{virusTotalURL: "http://127.0.0.1:1"}, virusTotalConfig(0))
 		require.Equal(t, checkerdef.StatusWarning, result.Status)
 	})
+}
+
+func TestValidateAndMask(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	spec := &checkerdef.CheckSpec{Config: map[string]any{"url": "acme.com", "apiKey": "k"}}
+	r.NoError((&ReputationChecker{}).Validate(spec))
+	r.Equal("acme.com reputation", spec.Name)
+
+	// Without a key there is nothing to mask.
+	l := &lookup{cfg: &ReputationConfig{}}
+	r.Equal("text", l.mask("text"))
 }
