@@ -38,6 +38,7 @@ export const checkTypeDocsAnchors: Partial<Record<string, string>> = {
   ssl: "ssltls-certificate",
   domain: "domain-expiration",
   dnsbl: "dnsbl-dns-blocklist",
+  reputation: "site-reputation",
   postgresql: "postgresql",
   mysql: "mysql--mariadb",
   mongodb: "mongodb",

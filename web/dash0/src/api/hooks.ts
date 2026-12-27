@@ -226,6 +226,7 @@ export interface Check {
     | "browser"
     | "freebox_line"
     | "dnsbl"
+    | "reputation"
     | "sip"
     | "ntp"
     | "rdp"
@@ -495,6 +496,7 @@ export interface CreateCheckRequest {
     | "browser"
     | "freebox_line"
     | "dnsbl"
+    | "reputation"
     | "sip"
     | "ntp"
     | "rdp"
@@ -7345,6 +7347,8 @@ export interface CheckTypeInfo {
   minPeriodSeconds?: number;
   maxPeriodSeconds?: number;
   defaultPeriodSeconds?: number;
+  /** Set when the type has its own default confirmation period (0 is a value). */
+  defaultConfirmationPeriodSeconds?: number;
   /**
    * True when the type can be run through an SSH check's tunnel — i.e. its
    * config may carry `tunnelCheckUid`. Server-declared capability metadata, so

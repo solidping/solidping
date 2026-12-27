@@ -165,6 +165,7 @@ const defaultPeriodSeconds: Record<string, number> = {
   domain: 86400,
   ssl: 21600,
   dns: 300,
+  reputation: 21600,
 };
 const globalDefaultPeriodSeconds = 60;
 // Server-enforced global floor (spec 2026-07-01-04): heavy types carry their
@@ -231,6 +232,7 @@ export const checkTypes: {
   { value: "browser", label: "Browser", description: "Monitor pages with headless Chrome" },
   { value: "freebox_line", label: "Freebox Line", description: "Monitor xDSL/FTTH line quality via Freebox OS" },
   { value: "dnsbl", label: "DNSBL", description: "Check if an IP/domain is on DNS blocklists" },
+  { value: "reputation", label: "Site reputation", description: "Alert when a site is listed as dangerous (malware, phishing)" },
   { value: "sip", label: "SIP", description: "Check SIP server reachability and registration" },
   { value: "ntp", label: "NTP", description: "Monitor NTP time servers" },
   { value: "rdp", label: "RDP", description: "Monitor RDP (Remote Desktop) servers" },
@@ -2017,8 +2019,12 @@ const showSlugFromNameOffer =
     recoveryPeriodSeconds.trim() !== "" ||
     reminderInterval !== REMINDER_INHERIT ||
     (showFailQuorum && failQuorumModeValue !== "default");
+  // What the server applies when the field is left empty: some types (site
+  // reputation) open their incident on the first failing result.
+  const defaultConfirmationSeconds =
+    checkTypeInfoMap.get(type)?.defaultConfirmationPeriodSeconds ?? 120;
   const incidentSummary = t("form.summaryIncident", {
-    confirm: confirmationPeriodSeconds.trim() || "120",
+    confirm: confirmationPeriodSeconds.trim() || String(defaultConfirmationSeconds),
     recover: recoveryPeriodSeconds.trim() || "120",
   }) + (incidentCustomized ? "" : t("form.summaryDefaultsSuffix"));
 
@@ -3119,7 +3125,7 @@ const showSlugFromNameOffer =
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label htmlFor="confirmationPeriodSeconds" className="text-sm">{t("form.confirmationPeriod")}</Label>
-                <Input id="confirmationPeriodSeconds" data-testid="confirmation-period-input" type="number" min={0} max={2592000} placeholder={t("form.defaultPlaceholder", { value: 120 })} value={confirmationPeriodSeconds} onChange={(e) => setConfirmationPeriodSeconds(e.target.value)} />
+                <Input id="confirmationPeriodSeconds" data-testid="confirmation-period-input" type="number" min={0} max={2592000} placeholder={t("form.defaultPlaceholder", { value: defaultConfirmationSeconds })} value={confirmationPeriodSeconds} onChange={(e) => setConfirmationPeriodSeconds(e.target.value)} />
                 <p className="text-xs text-muted-foreground">{t("form.confirmationPeriodHelp")}</p>
                 {confirmationPeriodSeconds.trim() !== "" && (
                   <p className="text-xs text-muted-foreground break-words" data-testid="confirmation-period-estimate">

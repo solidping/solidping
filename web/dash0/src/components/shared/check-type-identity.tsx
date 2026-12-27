@@ -58,6 +58,7 @@ import {
   Send,
   Server,
   ShieldAlert,
+  ShieldCheck,
   Signpost,
   SquareTerminal,
   Waypoints,
@@ -133,6 +134,7 @@ export const CHECK_TYPE_IDENTITY: Partial<Record<string, CheckTypeIdentity>> = {
   dns: { label: "DNS", tone: TONE_AMBER, icon: Signpost },
   domain: { label: "Domain", tone: TONE_AMBER, icon: CalendarClock },
   dnsbl: { label: "DNSBL", tone: TONE_AMBER, icon: ShieldAlert },
+  reputation: { label: "Site reputation", tone: TONE_AMBER, icon: ShieldCheck },
 
   // Reachability — shipped purple.
   icmp: { label: "ICMP", tone: TONE_PURPLE, icon: Radar },
