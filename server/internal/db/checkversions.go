@@ -257,6 +257,13 @@ func insertNewVersion(
 	row.Version = version
 	applyChangeSource(row, source)
 
+	// The first version is the state the check was created with, so it is dated
+	// like the check. Dated later, a period ending between the two sees a check
+	// with no version and reads its current state back into the past.
+	if version == 1 && !check.CreatedAt.IsZero() {
+		row.CreatedAt = check.CreatedAt
+	}
+
 	if _, err := idb.NewInsert().Model(row).Exec(ctx); err != nil {
 		return fmt.Errorf("inserting check version: %w", err)
 	}
