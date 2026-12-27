@@ -26006,6 +26006,14 @@ components:
           format: date-time
         online:
           type: boolean
+        startedAt:
+          type: string
+          format: date-time
+          description: When the agent started. Absent when it did not report it
+        startReason:
+          type: string
+          enum: [power-on, restart, update, crash, watchdog, brownout, unknown]
+          description: Why the agent started, as it reported it. Absent when it did not
         agentUid:
           type: string
           description: The agent behind the row, agent kinds only
@@ -26040,6 +26048,14 @@ components:
         version:
           type: string
           nullable: true
+        startedAt:
+          type: string
+          format: date-time
+          description: When the agent started. Absent when it did not report it
+        startReason:
+          type: string
+          enum: [power-on, restart, update, crash, watchdog, brownout, unknown]
+          description: Why the agent started, as it reported it. Absent when it did not
         versionPinned:
           type: boolean
         versionSupported:

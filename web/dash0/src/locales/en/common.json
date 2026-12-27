@@ -274,6 +274,19 @@
       "android": "Android app"
     }
   },
+  "agentUptime": {
+    "up": "Up {{duration}}",
+    "started": "Started {{date}}",
+    "reason": "Reason: {{reason}}",
+    "reasons": {
+      "power-on": "power-on",
+      "restart": "restart",
+      "update": "update",
+      "crash": "crash",
+      "watchdog": "stopped responding (watchdog)",
+      "brownout": "power supply dip (brownout)"
+    }
+  },
   "analyticsConsent": {
     "title": "Help us improve SolidPing?",
     "body": "With your permission, we measure how the dashboard is used and record anonymised session replays, with what you type masked. This sets analytics cookies. Refusing changes nothing in the dashboard.",

@@ -39,6 +39,7 @@ import {
   type HeldWindow,
   type LoadedWindow,
 } from "@/lib/result-delta";
+import type { AgentStartReason } from "@/components/shared/agent-uptime";
 import { mergeResultTiers } from "@/lib/result-tiers";
 import { isStalePublication } from "@/lib/stale-publications";
 import type { LocalizedText, Translations } from "@/lib/localized-text";
@@ -10603,6 +10604,9 @@ export interface AgentInfo {
     /** The app that launched the binary (spec 2026-12-09-02); absent for a bare binary. */
     wrapper?: { name: string; version?: string };
   } | null;
+  /** When the agent started and why; absent when it did not report it. */
+  startedAt?: string;
+  startReason?: AgentStartReason;
   /** Asked to upgrade by the server, came back on its old version. */
   upgradeIgnored?: boolean;
   /** Active and seen within the liveness window — the same rule the
@@ -10751,6 +10755,8 @@ export interface SystemWorker {
   runtime?: AgentInfo["runtime"];
   selfUpdated?: boolean;
   system?: AgentInfo["system"];
+  startedAt?: string;
+  startReason?: AgentStartReason;
 }
 
 /** Every live worker (superadmin only): the built-in workers of each server

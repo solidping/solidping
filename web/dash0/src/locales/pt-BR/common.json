@@ -274,6 +274,19 @@
       "android": "Aplicativo Android"
     }
   },
+  "agentUptime": {
+    "up": "Ativo há {{duration}}",
+    "started": "Iniciado: {{date}}",
+    "reason": "Motivo: {{reason}}",
+    "reasons": {
+      "power-on": "energização",
+      "restart": "reinicialização",
+      "update": "atualização",
+      "crash": "falha",
+      "watchdog": "parou de responder (watchdog)",
+      "brownout": "queda de tensão (brownout)"
+    }
+  },
   "analyticsConsent": {
     "title": "Ajude a melhorar o SolidPing?",
     "body": "Com a sua permissão, medimos como o painel é usado e gravamos repetições de sessão anonimizadas, com o que você digita mascarado. Isso define cookies de análise. Recusar não muda nada no painel.",

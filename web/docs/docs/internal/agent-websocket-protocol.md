@@ -298,7 +298,9 @@ changes.
   "software": "acme-worker",
   "version": "1.4.0",
   "checkTypes": ["http", "tcp"],
-  "capabilities": ["ipv4", "stored-credentials"]
+  "capabilities": ["ipv4", "stored-credentials"],
+  "uptimeSeconds": 86400,
+  "startReason": "power-on"
 }
 ```
 
@@ -309,6 +311,8 @@ changes.
 | `device` | The hardware model, at most 64 characters. Display only, separate from the agent's name. Omit it when there is nothing to say. |
 | `checkTypes` | Required. The [check types](#check-types-config-and-results) it runs, with their API names (`freebox_line`) and plugin types (`x-…`) included. **It never receives a job of another type**, and no job at all with `[]`. |
 | `capabilities` | Required. What it can do on top of its checks. See [Capabilities](#capabilities). |
+| `uptimeSeconds` | Since v0.79. How long ago the worker started, a whole number. A duration, so that a wrong clock does not matter. The dashboard counts up from there: do not send it again on the same connection. Omit it when unknown: the server then forgets the previous one. |
+| `startReason` | Since v0.79. Why it started, with `uptimeSeconds`: `power-on`, `restart`, `update`, `crash`, `watchdog` (it had stopped responding), `brownout` (the power supply dipped) or `unknown`. Any other value is ignored. |
 | `autoUpgrade`, `runtime`, `system`, `pool`, `plugins` | Optional, as on `enroll` and `claim`. |
 
 Both lists are closed: a name that is missing is something the worker cannot do.

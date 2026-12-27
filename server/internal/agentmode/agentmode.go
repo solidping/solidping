@@ -33,6 +33,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/agentupdate"
@@ -224,6 +225,7 @@ func backendOptions(
 			SelfUpdated:  updater.SelfUpdated(),
 			ImageVersion: updater.ImageVersion,
 			System:       &system,
+			StartedAt:    time.Now(),
 		}),
 		// A downloaded binary that reached its server is healthy: reset its
 		// crash counter.
