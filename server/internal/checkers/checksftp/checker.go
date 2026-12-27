@@ -70,6 +70,10 @@ func (c *SFTPChecker) Execute(ctx context.Context, config checkerdef.Config) (*c
 
 	target := net.JoinHostPort(cfg.Host, strconv.Itoa(port))
 
+	if checkerdef.TunnelDialerFrom(ctx) != nil {
+		output["tunneled"] = true
+	}
+
 	// Build SSH auth methods
 	var authMethods []ssh.AuthMethod
 
@@ -102,9 +106,11 @@ func (c *SFTPChecker) Execute(ctx context.Context, config checkerdef.Config) (*c
 	// Establish SSH connection
 	connectStart := time.Now()
 
-	// Egress guard (spec 2026-09-25-19): refuses a non-public address under an
-	// enforcing policy; a plain *net.Dialer otherwise.
-	dialer := checkerdef.GuardDialerOr(ctx, &net.Dialer{Timeout: timeout})
+	// The tunnel dialer when the check is tunneled (the hostname is then
+	// resolved on the far side); otherwise the egress guard (spec
+	// 2026-09-25-19), which refuses a non-public address under an enforcing
+	// policy, or a plain *net.Dialer.
+	dialer := checkerdef.OutboundDialerOr(ctx, &net.Dialer{Timeout: timeout})
 
 	netConn, err := dialer.DialContext(ctx, "tcp", target)
 	if err != nil {
