@@ -4,6 +4,7 @@ namespace SolidPing\Pelican\Tests;
 
 use App\Models\Role;
 use App\Models\User;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Notifications\Livewire\Notifications;
 use Filament\Notifications\NotificationMailbox;
@@ -164,6 +165,10 @@ class SettingsAndPageTest extends SolidPingTestCase
             ->assertSee(trans('solidping::strings.page.not_connected'))
             ->assertSee('https://panel.acme.com')
             ->assertActionDisabled('sync')
+            // The panel makes actions icon buttons by default: without an icon they are blank.
+            ->assertActionExists('test', fn (Action $action) => !$action->isIconButton())
+            ->assertActionExists('connect', fn (Action $action) => !$action->isIconButton())
+            ->assertActionExists('sync', fn (Action $action) => !$action->isIconButton())
             ->callAction('test');
         $this->assertStringContainsString(trans('solidping::strings.notifications.test_ok'), $this->notifications());
 

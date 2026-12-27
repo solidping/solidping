@@ -76,8 +76,10 @@ class SolidPing extends Page
 
     protected function getHeaderActions(): array
     {
+        // ->button(): the panel turns actions into icon buttons, which would be blank here.
         return [
             Action::make('test')
+                ->button()
                 ->label(trans('solidping::strings.actions.test'))
                 ->color('gray')
                 ->extraAttributes(['data-testid' => 'solidping-test'])
@@ -86,6 +88,7 @@ class SolidPing extends Page
                     'test_ok',
                 )),
             Action::make('connect')
+                ->button()
                 ->label(trans('solidping::strings.actions.connect'))
                 ->requiresConfirmation()
                 ->modalDescription(fn () => trans('solidping::strings.page.before_connect', ['panel' => config('app.url')]))
@@ -95,6 +98,7 @@ class SolidPing extends Page
                     'connected',
                 )),
             Action::make('sync')
+                ->button()
                 ->label(trans('solidping::strings.actions.sync'))
                 ->color('gray')
                 ->disabled(fn () => !(new Settings())->isConnected())

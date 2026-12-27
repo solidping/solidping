@@ -92,7 +92,7 @@ class TestConnectionTest extends SolidPingTestCase
 
     public function test_the_secrets_the_server_echoes_are_removed(): void
     {
-        $this->solidping(['PUT checks/x' => fn () => [422, ['title' => 'bad ' . self::TOKEN . ' pacc_key', 'code' => 'VALIDATION_ERROR']]]);
+        $this->solidping(['PUT checks/x' => fn () => [422, ['title' => 'bad ' . self::TOKEN . ' pacc_key', 'detail' => 'bad ' . self::TOKEN . ' pacc_key', 'code' => 'VALIDATION_ERROR']]]);
         $client = new SolidPingClient(self::BASE, 'acme', self::TOKEN);
 
         try {
@@ -102,6 +102,7 @@ class TestConnectionTest extends SolidPingTestCase
             $this->assertStringNotContainsString(self::TOKEN, $exception->getMessage());
             $this->assertStringNotContainsString('pacc_key', $exception->getMessage());
             $this->assertStringContainsString('bad ***', $exception->getMessage());
+            $this->assertSame(1, substr_count($exception->getMessage(), 'bad ***'), 'said once');
         }
     }
 }

@@ -73,7 +73,8 @@ following, press **Connect** again.
 
 If SolidPing cannot reach the panel, run a
 [private location](https://docs.solidping.io/features/private-locations) near it
-and set its name in **Private location** (`@office`).
+and set its name in **Private location** (`@office`). An agent of the location
+must be running before you press **Connect**.
 
 **Limit:** the secrets of a check that only runs on a private location are
 sealed for its agents, so SolidPing cannot copy the panel's key to the server

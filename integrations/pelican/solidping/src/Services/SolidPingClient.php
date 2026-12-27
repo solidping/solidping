@@ -192,7 +192,8 @@ class SolidPingClient
             $parts[] = $field['message'] ?? null;
         }
 
-        $detail = implode(' ', array_filter($parts, 'is_string'));
+        // SolidPing often repeats the title in the detail.
+        $detail = implode(' ', array_unique(array_filter($parts, 'is_string')));
 
         $secrets = array_filter([$this->token, $json['config']['apiKey'] ?? null]);
 

@@ -164,7 +164,9 @@ class ConnectTest extends SolidPingTestCase
 
         config()->set('solidping.private_location', '');
         (new Connection())->connect($this->admin);
-        $this->assertSame([], $this->calls('PATCH')[0]['body']['regions']);
+        $this->assertSame('auto', $this->calls('PATCH')[0]['body']['placement']);
+        $this->assertSame(1, $this->calls('PATCH')[0]['body']['regionCount']);
+        $this->assertArrayNotHasKey('regions', $this->calls('PATCH')[0]['body']);
     }
 
     public function test_following_off_turns_automatic_creation_off(): void

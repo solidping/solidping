@@ -150,7 +150,9 @@ class Connection
             if ($location !== '') {
                 $body['regions'] = [$location];
             } elseif (config('solidping.applied_location')) {
-                $body['regions'] = [];
+                // Back to a default placement, in one region as creating checks needs.
+                $body['placement'] = 'auto';
+                $body['regionCount'] = 1;
             }
 
             $client->patchCheck((string) $check['uid'], $body);
