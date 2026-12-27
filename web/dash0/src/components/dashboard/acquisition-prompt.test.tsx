@@ -103,4 +103,29 @@ describe("AcquisitionPromptCard", () => {
     const button = screen.getByTestId("acquisition-prompt-submit") as HTMLButtonElement;
     expect(button.disabled).toBe(true);
   });
+
+  it("picks a first answer without a controlled/uncontrolled warning", () => {
+    // Radix's Select calls these when it opens; jsdom lacks them.
+    Element.prototype.scrollIntoView ??= () => {};
+    Element.prototype.hasPointerCapture ??= () => false;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const onSubmit = vi.fn();
+      render(<AcquisitionPromptCard onSubmit={onSubmit} />);
+      const trigger = screen.getByTestId("acquisition-prompt-source");
+      expect(trigger.textContent).toContain("acquisition.placeholder");
+
+      fireEvent.keyDown(trigger, { key: "Enter" });
+      fireEvent.keyDown(screen.getByTestId("acquisition-source-github"), { key: "Enter" });
+      fireEvent.click(screen.getByTestId("acquisition-prompt-submit"));
+
+      expect(onSubmit).toHaveBeenCalledWith("github", "", "");
+      const logged = [...warn.mock.calls, ...error.mock.calls].flat().join("\n");
+      expect(logged).not.toMatch(/uncontrolled/);
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
+  });
 });
