@@ -16,6 +16,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/fclairamb/solidping/server/internal/crypto/credentials"
+	"github.com/fclairamb/solidping/server/internal/secretref"
 )
 
 // Sealed secrets from the command line (spec 2026-11-10-03 §2 and §3).
@@ -55,6 +56,9 @@ type SealedSecrets struct {
 	// TargetFields is the target list the binding was digested over (spec
 	// 2026-11-12-02).
 	TargetFields []string `json:"targetFields,omitempty"`
+	// ParamRefs are the names of the `${param:NAME}` parameters the secrets
+	// reference: the server cannot read them from the ciphertext.
+	ParamRefs []string `json:"paramRefs,omitempty"`
 }
 
 // SealTarget is what the secrets are bound to: the check type, its target
@@ -95,7 +99,10 @@ func SealSecrets(recipients []string, secrets map[string]any, target *SealTarget
 		return nil, err
 	}
 
-	out := &SealedSecrets{Keys: keys, Fingerprints: fingerprints, CT: ciphertext, Bound: target != nil}
+	out := &SealedSecrets{
+		Keys: keys, Fingerprints: fingerprints, CT: ciphertext, Bound: target != nil,
+		ParamRefs: secretref.ParamNames(secrets),
+	}
 	if target != nil {
 		out.TargetFields = append([]string{}, target.TargetFields...)
 	}
@@ -113,7 +120,7 @@ func SealCommand() *cli.Command {
 			"--type http --config-json '{\"url\":\"https://db.acme.com\"}' < secrets.json",
 		Description: "Reads a JSON object of secret fields on stdin (e.g. {\"password\": \"…\"}), fetches the " +
 			"recipients of the regions from /orgs/<org>/sealing-recipients, seals the object to them with age " +
-			"and prints {\"keys\", \"fingerprints\", \"ct\", \"bound\"}: send it as `sealedSecrets` on a " +
+			"and prints {\"keys\", \"fingerprints\", \"ct\", \"bound\", \"paramRefs\"}: send it as `sealedSecrets` on a " +
 			"check write or in a config-as-code document. The secrets never leave this machine in plaintext. " +
 			"They are bound to the check's type and target (--type, and its public config in --config-json): " +
 			"the agents refuse them once the URL, host, port, database or tunnel changes.",

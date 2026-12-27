@@ -10,8 +10,10 @@ import (
 	"strings"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/checkers/configregistry"
 	"github.com/fclairamb/solidping/server/internal/crypto/credentials"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/paramkeys"
 	"github.com/fclairamb/solidping/server/internal/regions"
 	"github.com/fclairamb/solidping/server/internal/sealing"
 )
@@ -58,7 +60,15 @@ type SealedSecretsRequest struct {
 	// (spec 2026-11-12-02), stored next to Bound: the Re-seal page lists a
 	// blob whose list no longer gives the digest the agents compute.
 	TargetFields []string `json:"targetFields,omitempty"`
+	// ParamRefs are the names of the organization parameters the sealed
+	// secrets reference as `${param:NAME}` (issue #1885). The server cannot
+	// read them from the ciphertext, and sends their values to the agent with
+	// each run. Names only, never a value.
+	ParamRefs []string `json:"paramRefs,omitempty"`
 }
+
+// maxSealedParamRefs bounds SealedSecretsRequest.ParamRefs.
+const maxSealedParamRefs = 100
 
 // SealingRecipientsChangedError carries the current recipients, so the client
 // can re-seal and retry without a second lookup.
@@ -261,6 +271,10 @@ func validateSealedSecretsShape(
 		return invalidSealed("%s must not also be sent in plaintext in config", strings.Join(inConfig, ", "))
 	}
 
+	if err := validateParamRefs(sealed.ParamRefs); err != nil {
+		return err
+	}
+
 	if len(sealed.Fingerprints) == 0 {
 		return invalidSealed("fingerprints must not be empty")
 	}
@@ -281,6 +295,22 @@ func validateSealedSecretsShape(
 
 	if err := credentials.ValidateSealedCiphertext(sealed.CT, kind, len(sealed.Fingerprints)); err != nil {
 		return invalidSealed("%v", err)
+	}
+
+	return nil
+}
+
+// validateParamRefs checks the parameter names a client-sealed secret map
+// says it references.
+func validateParamRefs(names []string) error {
+	if len(names) > maxSealedParamRefs {
+		return invalidSealed("paramRefs lists more than %d parameters", maxSealedParamRefs)
+	}
+
+	for _, name := range names {
+		if err := paramkeys.Validate(name); err != nil {
+			return invalidSealed("paramRefs: %v", err)
+		}
 	}
 
 	return nil
@@ -385,7 +415,18 @@ func (s *Service) applyClientSealing(
 		}
 	}
 
+	if envelope, err = credentials.MarkSealedParamRefs(envelope, sealed.ParamRefs); err != nil {
+		return err
+	}
+
 	public, _ := credentials.SplitConfig(effective, secretFields)
+
+	// The agents refuse this one at every run: say it at the save.
+	if sealed.Bound &&
+		configregistry.TargetHasParamRef(s.targetFieldsForType(ctx, check.OrganizationUID, check.Type), public) {
+		return invalidSealed("%v", configregistry.ErrParamInSealedTarget)
+	}
+
 	check.Config = public
 	check.ConfigPrivate = nil
 	check.ConfigSealed = &envelope

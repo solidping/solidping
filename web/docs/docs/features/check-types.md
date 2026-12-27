@@ -2771,7 +2771,7 @@ itself be tunneled, up to 4 hops ([chained tunnels](./tunnels.md#chained-tunnels
 This covers the classic bastion use cases (a database or broker on a private
 network): `http`, `tcp`, `ssl`, `websocket`, `grpc`, `postgresql`, `mysql`,
 `mssql`, `oracle`, `clickhouse`, `redis`, `mongodb`, `rabbitmq`, `kafka`, `mqtt`,
-`smtp`, `imap`, `pop3`, `ftp`, and the tunnel checks themselves, `ssh` and
+`smtp`, `imap`, `pop3`, `ftp`, `sftp`, and the tunnel checks themselves, `ssh` and
 `socks5`.
 A [`js` check](./javascript-checks.md#running-through-an-ssh-tunnel) can tunnel
 too: its `http.*` and socket handles are dialed through the tunnel, but a

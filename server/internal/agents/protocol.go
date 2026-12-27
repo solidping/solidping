@@ -128,6 +128,12 @@ const (
 // cannot save a new identity, its operator runs `solidping agent keys rotate`).
 const RotateKeyCapability = "rotate-key"
 
+// ParamsCapability is what an agent able to fill in the `${param:…}`
+// references of its jobs from AgentJob.ParamsSealed reports in its capability
+// set (issue #1885). A job that references a parameter is never dispatched to
+// an organization's agent without it.
+const ParamsCapability = "params"
+
 // RotationChallengeTTL is how long the server waits for a rotate-key-proof.
 const RotationChallengeTTL = 60 * time.Second
 
@@ -379,6 +385,14 @@ type AgentJob struct {
 	// LeaseToken names this claim of the job: the agent sends it back with the
 	// result. Set at dispatch only. An agent predating the field ignores it.
 	LeaseToken *string `json:"leaseToken,omitempty"`
+	// ParamsSealed carries the organization parameters this job references
+	// (`${param:NAME}`, in Config or inside ConfigSealed) to an organization's
+	// own agent: a sealed envelope of a flat {name: value} object, sealed to
+	// this agent's key at claim (issue #1885). The agent replaces the
+	// references itself, because the server cannot open ConfigSealed to do it.
+	// Absent when the job references none. Set at dispatch only, and only for
+	// an agent reporting ParamsCapability.
+	ParamsSealed *string `json:"paramsSealed,omitempty"`
 }
 
 // AgentJobTunnel is the SSH-tunnel endpoint attached to a dispatched job. It
@@ -404,6 +418,9 @@ type AgentJobTunnel struct {
 	// plaintext self-hosted fallback), in which case Config alone must carry the
 	// credentials.
 	ConfigSealed *string `json:"configSealed,omitempty"`
+	// ParamsSealed carries the parameters this hop references, like
+	// AgentJob.ParamsSealed.
+	ParamsSealed *string `json:"paramsSealed,omitempty"`
 }
 
 // VersionPinned reports whether the agent announced it ignores upgrade frames
@@ -600,6 +617,7 @@ func (j *AgentJob) ToCheckJob() *models.CheckJob {
 
 		CaptureRequestedAt: j.CaptureRequestedAt,
 		LeaseToken:         j.LeaseToken,
+		ParamsSealed:       j.ParamsSealed,
 	}
 
 	if j.CheckPeriod != "" {

@@ -20,10 +20,18 @@ var unboundWarnings sync.Map //nolint:gochecknoglobals // process-wide once-per-
 func openBoundSecrets(
 	ctx context.Context, logger *slog.Logger, checkUID, checkType, envelope string, config, plain map[string]any,
 ) (map[string]any, error) {
-	secrets, legacyUnbound, err := credentials.OpenSealedPlaintext(
-		envelope, plain, configregistry.BindingCheckFor(checkType, config))
+	check := configregistry.BindingCheckFor(checkType, config)
+
+	secrets, legacyUnbound, err := credentials.OpenSealedPlaintext(envelope, plain, check)
 	if err != nil {
 		return nil, err
+	}
+
+	// The binding covers the target as it is written. A parameter in it would
+	// let whoever edits the parameter send the secrets to another host.
+	if _, bound := plain[credentials.BindingKey]; bound &&
+		configregistry.TargetHasParamRef(check.TargetFields, config) {
+		return nil, configregistry.ErrParamInSealedTarget
 	}
 
 	if legacyUnbound {

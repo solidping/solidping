@@ -1,6 +1,7 @@
 package credentials_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -146,4 +147,46 @@ func TestNeedsReseal(t *testing.T) {
 	need, err = credentials.NeedsReseal(env, nil)
 	r.NoError(err)
 	r.True(need)
+}
+
+// TestSealedParamRefs: the names recorded on a blob are readable without its
+// key, and survive a re-wrap for new recipients (issue #1885).
+func TestSealedParamRefs(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	identity, recipient := newAgentKeypair(t)
+	secrets := map[string]any{"community": "${param:snmp}"}
+
+	envelope, err := credentials.SealForRecipients([]string{recipient}, secrets)
+	r.NoError(err)
+	r.Empty(credentials.SealedParamRefs(envelope))
+
+	marked, err := credentials.MarkSealedParamRefs(envelope, []string{"snmp", "a", "snmp"})
+	r.NoError(err)
+	r.Equal([]string{"a", "snmp"}, credentials.SealedParamRefs(marked))
+
+	opened, err := credentials.UnsealWithIdentity(identity, marked)
+	r.NoError(err)
+	r.Equal(secrets, opened)
+
+	var blob struct {
+		CT string `json:"ct"`
+	}
+	r.NoError(json.Unmarshal([]byte(marked), &blob))
+
+	kind, err := credentials.KeyKind(recipient)
+	r.NoError(err)
+
+	rewrapped, err := credentials.RewrapSealedEnvelope(marked, kind, []string{"f"}, blob.CT)
+	r.NoError(err)
+	r.Equal([]string{"a", "snmp"}, credentials.SealedParamRefs(rewrapped))
+
+	cleared, err := credentials.MarkSealedParamRefs(marked, nil)
+	r.NoError(err)
+	r.NotContains(cleared, "paramRefs")
+
+	_, err = credentials.MarkSealedParamRefs("not an envelope", []string{"a"})
+	r.Error(err)
+	r.Empty(credentials.SealedParamRefs("not an envelope"))
 }

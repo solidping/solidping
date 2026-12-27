@@ -1630,7 +1630,7 @@ func (h *Handler) handleClaim(
 
 				continue
 			}
-		} else if sealErr := h.sealConnectionForOrgAgent(ctx, state.agent, job, &wireJob); sealErr != nil {
+		} else if sealErr := h.sealForOrgAgent(ctx, state, job, &wireJob); sealErr != nil {
 			h.dropUnsealableJob(ctx, state, job, sealErr)
 
 			continue
@@ -1676,7 +1676,7 @@ func (h *Handler) attachTunnel(
 		return true
 	}
 
-	hops, err := h.buildTunnelHops(ctx, state.agent, job, tunnelUID)
+	hops, err := h.buildTunnelHops(ctx, state, job, tunnelUID)
 	if err != nil {
 		h.dropTunnelJob(ctx, state, job, err)
 
@@ -1705,8 +1705,9 @@ func (h *Handler) attachTunnel(
 // agent path). Returns an error naming the fix when the route cannot be built,
 // which the caller turns into a dropped job + error result.
 func (h *Handler) buildTunnelHops(
-	ctx context.Context, agent *models.Agent, job *models.CheckJob, tunnelUID string,
+	ctx context.Context, state *connState, job *models.CheckJob, tunnelUID string,
 ) ([]agentcrypto.AgentJobTunnel, error) {
+	agent := state.agent
 	checks := map[string]*models.Check{}
 
 	uids, err := tunnel.WalkChain(tunnelUID, []string{job.CheckUID}, func(uid string) (string, error) {
@@ -1748,6 +1749,14 @@ func (h *Handler) buildTunnelHops(
 			}
 
 			block.ConfigSealed = sealed
+		} else {
+			params, paramErr := h.sealParamsForOrgAgent(
+				ctx, state, hopCheck.OrganizationUID, hopCheck.UID, hopCheck.Config, hopCheck.ConfigSealed)
+			if paramErr != nil {
+				return nil, paramErr
+			}
+
+			block.ParamsSealed = params
 		}
 
 		hops = append(hops, block)
