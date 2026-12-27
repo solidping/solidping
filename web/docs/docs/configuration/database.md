@@ -99,6 +99,11 @@ A query that waits longer than `SP_DB_READ_TIMEOUT` (default `10s`) for Postgres
 SP_DB_READ_TIMEOUT=30s
 ```
 
+A request has a budget of its own (30 seconds by default). When it runs out, the API answers **504 `REQUEST_TIMEOUT`**. *Since v0.79*, the server logs one `Request timed out, answering 504` line for it, which says what the request was waiting for:
+
+- `statements_running` is the number of SQL statements that were running, or waiting for a connection. `statement_operation`, `statement_table` and `statement_elapsed` describe the oldest one. With `0`, the request was waiting for something other than the database.
+- `pool_in_use` equal to `pool_max_open` means that every connection was taken: the statement was probably waiting for one, so look for what holds them, or raise the size of the pool. With free connections, the database itself was slow to answer.
+
 ### PostgreSQL Setup
 
 Create the database and user:
