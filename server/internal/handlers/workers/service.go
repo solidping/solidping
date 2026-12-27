@@ -200,6 +200,10 @@ func (s *Service) SubmitResult(
 // worker-task kinds (spec 2026-10-22-03) release the job their own way. An
 // empty req.WorkerUID stores no worker.
 func (s *Service) RecordResult(ctx context.Context, job *models.CheckJob, req *SubmitResultRequest) error {
+	// Every result of this path goes through here, whatever executor and version
+	// produced it: none may show an internal error of Go.
+	req.Output = checkerdef.PlainOutput(req.Output)
+
 	// An agent's OnDemand marker is honored only when this job's lease really
 	// carried a "Capture now" request (spec 2026-09-25-34).
 	job.HonorOnDemand(req.Diagnostics)

@@ -175,7 +175,7 @@ func TestSubmitResultWritesResultRow(t *testing.T) {
 	region := "eu"
 	req := submitReq()
 	req.Region = &region
-	req.Output = map[string]any{"message": "ok"}
+	req.Output = map[string]any{"message": "ok", "error": "ping failed: context deadline exceeded"}
 
 	workerUID := registerWorker(ctx, t, dbSvc, "wk-writes")
 
@@ -189,6 +189,8 @@ func TestSubmitResultWritesResultRow(t *testing.T) {
 	require.Equal(t, int(models.ResultStatusUp), *got.Status)
 	require.NotNil(t, got.Region)
 	require.Equal(t, "eu", *got.Region)
+	// Never an internal error of Go.
+	require.Equal(t, models.JSONMap{"message": "ok", "error": "ping failed: timed out"}, got.Output)
 }
 
 // memDEKStore is an in-memory credentials.DEKStore for the encryption tests.

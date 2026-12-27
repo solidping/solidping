@@ -133,7 +133,7 @@ func (r *Runner) runScript(
 	out := &RunResult{
 		Status:     result.Status.String(),
 		DurationMs: result.Duration.Milliseconds(),
-		Output:     result.Output,
+		Output:     checkerdef.PlainOutput(result.Output),
 		Metrics:    result.Metrics,
 	}
 
