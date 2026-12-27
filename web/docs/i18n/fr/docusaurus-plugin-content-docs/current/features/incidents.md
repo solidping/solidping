@@ -295,10 +295,34 @@ cooldown de ré-ouverture × la période du contrôle, maintenue entre 2 et 30 m
 
 Un contrôle qui est up mais échoue de temps en temps, ou répond lentement, ouvre un
 incident **degraded** (ambre) au lieu d'une panne. Par défaut il s'ouvre après
-5 échecs sur les 60 dernières sondes, ou 3 sondes lentes sur les 6 dernières lorsqu'un seuil de
-lenteur est défini. Les deux règles se règlent par contrôle. Aucun incident dégradé ne s'ouvre tant que
-le contrôle a une panne ouverte, et les sondes d'une panne déjà résolue
-ne sont pas comptées.
+5 échecs sur les 60 dernières sondes, ou 3 sondes lentes sur les 6 dernières. Les deux règles
+se règlent par contrôle. Aucun incident dégradé ne s'ouvre tant que le contrôle a une panne
+ouverte, et les sondes d'une panne déjà résolue ne sont pas comptées.
+
+Ce qui compte comme une sonde lente se choisit dans la section **Détection de dégradation** du
+formulaire du contrôle :
+
+- **Plus lent que d'habitude** (`slowAuto`, depuis la v0.79) : aucun nombre à choisir. Chaque sonde
+  est comparée au temps de réponse habituel du contrôle dans sa propre région, la médiane des
+  dernières 24 heures. Elle est lente au-delà de 4 fois le temps habituel, et d'au moins 1 seconde
+  de plus : un contrôle qui prend d'habitude 200 ms est lent au-delà de 1,2 s, un contrôle qui prend
+  d'habitude 2 s au-delà de 8 s. Les nouveaux contrôles commencent dans ce mode ; ceux que vous
+  aviez avant la v0.79 gardent le leur, activez-le contrôle par contrôle.
+- **Seuil fixe** (`slowThresholdMs`) : une sonde réussie au-delà de ce nombre de millisecondes est
+  lente, quelle que soit la région.
+- **Désactivé**.
+
+« Plus lent que d'habitude » demande 20 sondes réussies sur les dernières 24 heures dans une région
+avant que quoi que ce soit y compte comme lent, et met à jour le temps habituel environ une fois par
+heure. Le formulaire montre le temps habituel et la limite de chaque région, et l'API les renvoie
+dans `slowBaseline`. Un contrôle exécuté moins souvent que toutes les 70 minutes environ n'y arrive
+jamais, et les contrôles passifs (heartbeat, e-mail...) n'ont pas de temps de réponse propre :
+utilisez un seuil fixe pour ceux-là.
+
+Si le contrôle reste lent plus de 12 heures environ, cela devient son nouveau temps de réponse
+habituel : l'incident se résout et la notification donne le nouveau temps et l'ancien au lieu de dire
+que le contrôle est de nouveau stable. Une cible lente chaque nuit à la même heure est signalée chaque
+nuit : utilisez une fenêtre de maintenance, un seuil fixe, ou désactivez la règle.
 
 Un incident dégradé se résout de lui-même une fois que la règle a été fausse pendant autant de
 sondes consécutives que sa fenêtre. Toute résolution, manuelle ou automatique, redémarre le

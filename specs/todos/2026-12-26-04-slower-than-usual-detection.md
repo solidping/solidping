@@ -149,25 +149,30 @@ and compare with the numbers in `wiki/features/degraded-detection.md` (159 check
 - Above it, raise the floor to 1000 ms first, then the factor to 4.
 - Commit the query and the result (counts only, no check or organization name) to that wiki page.
 
+**Result (2026-12-27, 795 active checks, 24 h).** The target is about 50 incidents a day. 3x and 500 ms gave 116,
+3x and 1000 ms gave 53, 4x and 1000 ms gave 40 on 9 checks. So the constants are **4 and 1000 ms**:
+`limit = max(4 x usual, usual + 1000 ms)`. This replaces the 3 and 500 ms written above, the table of limits, and
+the "960 ms" example. Query and full numbers: `wiki/features/degraded-detection.md`.
+
 If the implementer cannot reach production, implement with 3 and 500 ms, leave the PR as a draft and say that
 the calibration is missing. Do not label it `automerge`.
 
 ## Acceptance criteria
 
-- [ ] A new HTTP check with no latency setting, usually at 200 ms, opens a degraded incident after 3 successful probes at 1.5 s within 6
-- [ ] The same check opens nothing with 2 slow probes, or with 6 probes at 600 ms (3x, but under the floor)
-- [ ] A 2000 ms check opens nothing at 5000 ms (over the floor, but under 3x)
-- [ ] A check that existed before the migration opens nothing until someone turns it on
-- [ ] No baseline (under 20 probes) or a passive check: the slow rule never fires, the failure rule still works
-- [ ] Two regions usually at 50 ms and 900 ms: 900 ms in the far region is not slow, in the near one it is
-- [ ] Maintenance bins and mostly failed bins do not enter the baseline
-- [ ] A slowdown of 2 hours leaves the baseline in place; one that lasts resolves on its own with the "new usual" text
-- [ ] Every row of the two configuration tables above has a test, over the API and in the export round trip
-- [ ] Both databases: baseline refresh and migration
-- [ ] The baseline is not recomputed at every sweep (test: two sweeps a minute apart, one refresh)
-- [ ] Playwright: choose each of the three modes, save, reload, the mode is kept; usable on mobile
-- [ ] OpenAPI, documentation and `wiki/features/degraded-detection.md` updated
-- [ ] Calibration result committed, or the PR left as a draft
+- [x] A new HTTP check with no latency setting, usually at 200 ms, opens a degraded incident after 3 successful probes at 1.5 s within 6
+- [x] The same check opens nothing with 2 slow probes, or with 6 probes at 600 ms (3x, but under the floor)
+- [x] A 2000 ms check opens nothing at 5000 ms (over the floor, but under 4x)
+- [x] A check that existed before the migration opens nothing until someone turns it on
+- [x] No baseline (under 20 probes) or a passive check: the slow rule never fires, the failure rule still works
+- [x] Two regions usually at 50 ms and 900 ms: 1100 ms in the far region is not slow, in the near one it is (900 ms before the calibration; the near limit is now 1050 ms)
+- [x] Maintenance bins and mostly failed bins do not enter the baseline
+- [x] A slowdown of 2 hours leaves the baseline in place; one that lasts resolves on its own with the "new usual" text
+- [x] Every row of the two configuration tables above has a test, over the API and in the export round trip
+- [x] Both databases: baseline refresh and migration
+- [x] The baseline is not recomputed at every sweep (test: two sweeps a minute apart, one refresh)
+- [x] Playwright: choose each of the three modes, save, reload, the mode is kept; usable on mobile
+- [x] OpenAPI, documentation and `wiki/features/degraded-detection.md` updated
+- [x] Calibration result committed, or the PR left as a draft
 
 ## Resolved open questions
 
