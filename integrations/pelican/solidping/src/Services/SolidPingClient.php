@@ -2,11 +2,11 @@
 
 namespace SolidPing\Pelican\Services;
 
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use SensitiveParameter;
+use Throwable;
 
 /** The few calls of the SolidPing API the plugin makes. */
 class SolidPingClient
@@ -148,8 +148,9 @@ class SolidPingClient
                 ->connectTimeout(3)
                 ->timeout(8)
                 ->send($method, rtrim($this->url, '/') . $path, $options);
-        } catch (ConnectionException) {
-            // Not chained: the transport error could quote the request.
+        } catch (Throwable) {
+            // Not chained, whatever it is: the transport error could quote the
+            // request, and its trace holds the body with the key.
             throw new SolidPingException(SolidPingException::UNREACHABLE);
         }
 

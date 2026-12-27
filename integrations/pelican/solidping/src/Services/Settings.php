@@ -5,6 +5,7 @@ namespace SolidPing\Pelican\Services;
 use App\Traits\EnvironmentWriterTrait;
 use Illuminate\Support\Facades\Artisan;
 use RuntimeException;
+use SensitiveParameter;
 
 /** The plugin's settings, kept in the panel's .env file under SOLIDPING_. */
 class Settings
@@ -37,7 +38,7 @@ class Settings
     }
 
     /** @param array<string, string|bool> $values keys of config/solidping.php */
-    public function write(array $values): void
+    public function write(#[SensitiveParameter] array $values): void
     {
         $this->assertWritable();
 

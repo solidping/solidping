@@ -4,10 +4,15 @@ namespace SolidPing\Pelican\Tests;
 
 use App\Events\Server\Installed;
 use App\Models\Server;
+use Illuminate\Bus\Dispatcher as BusDispatcher;
+use Illuminate\Contracts\Bus\Dispatcher;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use SolidPing\Pelican\Jobs\PauseServerChecks;
 use SolidPing\Pelican\Jobs\RunDiscovery;
+use SolidPing\Pelican\Jobs\SolidPingJob;
 
 class EventsTest extends SolidPingTestCase
 {
@@ -157,5 +162,51 @@ class EventsTest extends SolidPingTestCase
         $job->handle();
 
         $job->assertNotReleased();
+    }
+
+    public function test_nothing_is_queued_by_a_rolled_back_deletion(): void
+    {
+        Queue::fake();
+        $this->connected();
+        $server = $this->createServerModel();
+
+        DB::beginTransaction();
+        $server->delete();
+        DB::rollBack();
+
+        $this->assertNothingForSolidPing();
+    }
+
+    public function test_a_broken_queue_fails_neither_a_deletion_nor_an_installation_in_a_transaction(): void
+    {
+        Exceptions::fake();
+        // The panel's own "installed" notification is queued too.
+        Notification::fake();
+        $this->connected();
+        $server = $this->createServerModel();
+        $other = $this->createServerModel();
+        // A queue that fails on push, so at the commit for a job sent after it.
+        // For our two jobs only: the panel's own listeners keep their queue.
+        config()->set('queue.connections.broken', ['driver' => 'database', 'table' => 'no_such_table', 'queue' => 'default']);
+        $queues = fn (?string $connection = null) => app('queue')->connection($connection);
+        $this->app->instance(Dispatcher::class, new class($this->app, $queues) extends BusDispatcher
+        {
+            public function dispatch($command)
+            {
+                if ($command instanceof SolidPingJob) {
+                    $command->onConnection('broken');
+                }
+
+                return parent::dispatch($command);
+            }
+        });
+
+        DB::transaction(function () use ($server, $other) {
+            $server->delete();
+            event(new Installed($other, true, true));
+        });
+
+        $this->assertNull(Server::query()->find($server->id));
+        Exceptions::assertReportedCount(2);
     }
 }

@@ -3,11 +3,15 @@
 namespace SolidPing\Pelican;
 
 use App\Contracts\Plugins\HasPluginSettings;
+use Error;
+use Exception;
 use Filament\Contracts\Plugin;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Panel;
+use ReflectionProperty;
+use SensitiveParameter;
 use SolidPing\Pelican\Filament\Admin\Pages\SolidPing;
 use SolidPing\Pelican\Services\Settings;
 use SolidPing\Pelican\Services\SolidPingClient;
@@ -74,7 +78,7 @@ class SolidPingPlugin implements HasPluginSettings, Plugin
     }
 
     /** @param array<mixed, mixed> $data */
-    public function saveSettings(array $data): void
+    public function saveSettings(#[SensitiveParameter] array $data): void
     {
         // The panel swallows what saveSettings throws, so every failure is told here.
         try {
@@ -119,6 +123,7 @@ class SolidPingPlugin implements HasPluginSettings, Plugin
                 ->body($wasConnected && ($moved || $changed) ? trans('solidping::strings.settings.reconnect') : null)
                 ->send();
         } catch (Throwable $exception) {
+            $this->forgetArguments($exception);
             report($exception);
 
             Notification::make()
@@ -126,6 +131,21 @@ class SolidPingPlugin implements HasPluginSettings, Plugin
                 ->title(trans('solidping::strings.settings.not_saved'))
                 ->body($exception->getMessage())
                 ->send();
+        }
+    }
+
+    /**
+     * The panel's own frames above and below saveSettings receive the token
+     * too, and cannot be marked sensitive: the report keeps no argument.
+     */
+    private function forgetArguments(Throwable $exception): void
+    {
+        for ($current = $exception; $current !== null; $current = $current->getPrevious()) {
+            $trace = new ReflectionProperty($current instanceof Error ? Error::class : Exception::class, 'trace');
+            $trace->setValue($current, array_map(
+                fn (array $frame) => array_diff_key($frame, ['args' => true]),
+                $current->getTrace(),
+            ));
         }
     }
 }
