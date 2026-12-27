@@ -94,7 +94,7 @@ des identifiants enregistrés. Pour le retirer, révoquez-le dans la liste des a
 
 ## 3. Exécuter l'agent {#3-run-the-agent}
 
-L'agent est le conteneur SolidPing standard en mode agent — pas de binaire séparé, pas de base de
+L'agent est SolidPing lui-même en mode agent : pas de programme séparé, pas de base de
 données. (Sur Android, installez plutôt l'[application agent Android](./android-agent.md)
 et collez le jeton à cet endroit.)
 
@@ -135,6 +135,32 @@ Chaque connexion ultérieure s'authentifie avec une signature Ed25519 sur
 `method|requestURI|timestamp|nonce|sha256(body)` (±5 minutes de dérive d'horloge tolérées,
 protégé contre le rejeu) — il n'y a aucun jeton bearer à voler, et la base de données ne
 détient que des clés publiques.
+
+### Sur une machine Linux sans Docker {#linux-without-docker}
+
+Depuis la v0.79, le tableau de bord donne aussi une installation en une ligne, dans l'onglet **Linux**
+à côté de `docker run` :
+
+```bash
+curl -fsSL https://solidping.io/install.sh | sh -s -- \
+  --agent-server https://solidping.example.com \
+  --agent-token spe_…
+```
+
+Elle installe le paquet SolidPing signé de votre distribution (ou le binaire de la version publiée, sur un
+autre Linux avec systemd), écrit les réglages de l'agent dans `/var/lib/solidping/config.env`, démarre le
+service et attend que l'agent soit inscrit. Son identité se trouve dans `/var/lib/solidping/agent-keys.json`.
+
+- Le jeton inscrit un seul agent : créez-en un nouveau pour chaque machine. S'il a expiré avant
+  l'inscription de l'agent, relancez la commande avec un nouveau jeton.
+- La machine ne doit pas déjà contenir un serveur SolidPing, qui utilise le même service : le script
+  s'arrête sans rien changer.
+- Un serveur en `http://` est refusé, sauf sur la machine elle-même. Sur un réseau de confiance, ajoutez
+  `--agent-allow-insecure`.
+- L'agent exécute la dernière version publiée et ne suit pas celle du serveur : mettez le paquet à jour
+  avec le système (`apt upgrade`, `dnf upgrade`...), puis redémarrez le service.
+- Pour le retirer, révoquez l'agent dans le tableau de bord, puis lancez le script avec
+  `--uninstall --purge`.
 
 ### Contrôles Docker via le socket local {#docker-checks-through-the-local-socket}
 

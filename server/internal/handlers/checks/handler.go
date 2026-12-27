@@ -1265,9 +1265,10 @@ func isCheckFieldValidationError(err error) bool {
 }
 
 // isNamedFieldError reports the errors that name their request field: a
-// malformed or out-of-bounds duration, and `"sample": true`.
+// malformed or out-of-bounds duration, a refused degraded-detection setting,
+// and `"sample": true`.
 func isNamedFieldError(err error) bool {
-	return isDurationFieldError(err) || errors.Is(err, errSampleNotSettable)
+	return isDurationFieldError(err) || isDegradedFieldError(err) || errors.Is(err, errSampleNotSettable)
 }
 
 // isDurationFieldError reports a period outside its type's bounds, or a

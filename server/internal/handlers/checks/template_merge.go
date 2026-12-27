@@ -195,6 +195,12 @@ func templateTargetFieldsFor(checkType string) []string {
 		return []string{credentials.TunnelConfigKey}
 	}
 
+	// A reputation check declares its provider as the target of its key, but
+	// what it watches is the looked-up page.
+	if checkerdef.CheckType(checkType) == checkerdef.CheckTypeReputation {
+		return []string{credentials.TunnelConfigKey, "provider", "url"}
+	}
+
 	cfg, _ := configregistry.ParseConfig(checkerdef.CheckType(checkType))
 	if declared, ok := cfg.(credentials.TargetFielder); ok {
 		return credentials.TargetFieldsFor(declared)

@@ -5,7 +5,7 @@ title: Check Types
 
 # Check Types
 
-SolidPing supports **50 check types** across multiple categories for monitoring your services. Each check type has specific configuration options and validation capabilities.
+SolidPing supports **51 check types** across multiple categories for monitoring your services. Each check type has specific configuration options and validation capabilities.
 
 <!--
   Keep this number equal to the number of `###` sections above "Common Options"
@@ -234,6 +234,33 @@ bodyAssertions:
         - { type: assertion, operator: eq, value: Degraded, ignoreCase: true }
     - { type: assertion, operator: not_contains, value: "at System." }
 ```
+
+##### Detect a defaced page {#detect-a-defaced-page}
+
+*Since v0.79.*
+
+A defaced page usually still answers `200`, so a check on the status code alone
+stays up. The **Website defacement** sample refuses 15 phrases attackers leave,
+such as "hacked by", with one `not_contains` assertion per phrase:
+
+1. In the form of a new HTTP check, click **Load sample…** and choose
+   **Website defacement**.
+2. Replace the URL, the name and the slug (under **Organization**) with your
+   own.
+3. Under **Advanced**, remove the phrases your own pages use. A news site or a
+   security blog can legitimately write "hacked by".
+4. In the same group, add a `contains` assertion on a text that is always on
+   your page, such as its footer. It catches a page replaced with something no
+   phrase list knows.
+
+When the check goes down, the result shows which phrase matched, and the
+response is kept as evidence.
+
+The check does not see:
+
+- text in an image, or text added by JavaScript;
+- a phrase split by HTML tags or written with HTML entities;
+- any page other than the one it requests.
 
 ##### JSONPath assertions (`json_path_assertions`)
 
@@ -834,6 +861,83 @@ Hostnames are resolved to IPv4 before lookup. The result status follows this tab
 **Error/status codes.** DNSBLs reserve the `127.255.255.0/24` range for error and status replies rather than real listings — Spamhaus, for example, returns `127.255.255.254` when a query arrives via a public/open resolver (refused) and `127.255.255.255` when a rate limit is exceeded. SolidPing treats any `127.255.255.x` answer as an error code, **not** a listing: the affected zone is reported as inconclusive and the raw code is surfaced under `error_codes` in the check output. The check turns **degraded** (Warning) rather than down, because a refusal means *we could not check*, not *the target is listed*, and the output `message` names the zone, the code, its meaning and the fix, e.g. `zen.spamhaus.org returned 127.255.255.254: query via a public resolver refused, use a private resolver (nameserver option) or a Spamhaus DQS key`.
 
 **Spamhaus from cloud IPs.** Because workers run on public cloud (and use the provider's shared resolvers), the public `zen.spamhaus.org` zone will typically be **refused** with `127.255.255.254`, which leaves the check degraded. To fix it and get reliable Spamhaus results, use the Spamhaus [Data Query Service (DQS)](https://www.spamhaus.com/product/data-query-service/): configure the DQS account-key blocklist zones and a dedicated resolver via the **Blocklists** and **Nameserver** options rather than querying the public `zen.spamhaus.org` zone.
+
+### Site reputation {#site-reputation}
+
+*Since v0.79.* A `reputation` check looks a page up on a list of dangerous
+sites: malware, phishing and unwanted software. A hacked site often keeps
+answering 200 with a valid certificate, so every other check stays up while
+browsers show visitors a red warning instead of the page.
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `url` | Page to look up. A bare host becomes `https://<host>/` | - (required) |
+| `apiKey` | Key of the provider. A secret, accepts `${param:…}` and `${env:…}` | - (required) |
+| `provider` | `google-web-risk`, or `virustotal` on a self-hosted server | `google-web-risk` |
+| `minDetections` | VirusTotal only: engines that must flag the page before the check is down (1 to 20) | `2` |
+| `timeout` | Per call (max `30s`) | `10s` |
+
+The check runs every 6 hours by default (at least every hour), and opens its
+incident on the first listed result, with no confirmation period. The URL is sent
+to the provider, so it must be a public one: no credentials, no private or
+loopback address, no host without a dot.
+
+#### Get a Google Web Risk key {#site-reputation-key}
+
+1. Create or pick a project in the [Google Cloud console](https://console.cloud.google.com/).
+2. Enable billing on it. The first 100,000 lookups of each month are free.
+3. Enable the **Web Risk API**.
+4. Create an API key and restrict it to the Web Risk API.
+
+Before you turn the protection on, know that Google's lists are not complete:
+some risky sites may not be identified, and some safe sites may be identified in
+error.
+
+| Answer of Web Risk | Status |
+|---|---|
+| On no list | **Up** |
+| At least one threat type | **Down** |
+| 400, 401 or 403 (wrong or restricted key, API or billing off) | **Error** |
+| 429, 5xx, timeout, network failure, unreadable answer | **Warning** (we could not check, no incident) |
+
+A listed page reads like this: "acme.com may be unsafe: Google lists it for
+possible phishing. Advisory provided by Google:
+https://docs.cloud.google.com/web-risk/docs/advisory".
+
+**Quota and cost.** One run is one lookup. At one run every 6 hours a check makes
+about 120 lookups a month, so the free 100,000 cover about 830 checks run from
+one region. After that Google charges $0.50 per 1,000. Each region makes its own
+lookup for the same answer: use one region.
+
+#### VirusTotal (self-hosted only) {#site-reputation-virustotal}
+
+On a self-hosted server you may choose `virustotal` with your own key. Hosted
+SolidPing does not offer it.
+
+The free VirusTotal key is for personal, non-commercial use. Use a premium key to
+monitor a business site. VirusTotal adds the address to its dataset, so do not
+use one that contains anything confidential
+([source](https://docs.virustotal.com/reference/urls-analyse)).
+
+VirusTotal answers with its last stored analysis. When there is none, or it is
+older than 24 hours, the run also asks for a new one and does not wait: the next
+run reads it. A run is at most 2 requests, so a free key (500 a day, 4 a minute)
+covers about 60 checks every 6 hours, if they do not all run at once.
+
+| VirusTotal analysis | Status |
+|---|---|
+| No engine finds it malicious or suspicious | **Up** |
+| At least `minDetections` engines find it malicious | **Down** |
+| Fewer malicious engines than that, or only suspicious ones | **Warning** (a single engine is often wrong) |
+| No analysis yet, one is requested | **Warning** |
+| 401 or 403 | **Error** |
+| 429, 5xx, timeout, network failure, unreadable answer | **Warning** |
+
+#### What it does not do
+
+The check does not scan your site. It asks what the provider already knows about
+one URL, and a clean home page does not prove that every page of the site is
+clean.
 
 ## Database Checks
 

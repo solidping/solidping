@@ -4,6 +4,7 @@ import { CheckScreenshotsCard } from "@/components/checks/check-screenshots-card
 import { SslChainCard } from "@/components/checks/ssl-chain-card";
 import { DockerRestartLoopCard } from "@/components/checks/docker-restart-loop-card";
 import { DnsblCard } from "@/components/checks/dnsbl-card";
+import { ReputationCard } from "@/components/checks/reputation-card";
 import { DnsChangesCard } from "@/components/checks/dns-changes-card";
 import { CrawlCard } from "@/components/checks/crawl-card";
 import { HealthCard } from "@/components/checks/health-card";
@@ -86,6 +87,14 @@ export function CheckTypeCards({
 
       {check.type === "dnsbl" && (
         <DnsblCard
+          output={
+            check.lastResult?.output as Record<string, unknown> | undefined
+          }
+        />
+      )}
+
+      {check.type === "reputation" && (
+        <ReputationCard
           output={
             check.lastResult?.output as Record<string, unknown> | undefined
           }

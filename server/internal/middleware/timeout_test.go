@@ -36,6 +36,96 @@ func TestRequestTimeout_Slow504(t *testing.T) {
 	r.Contains(w.Body.String(), "REQUEST_TIMEOUT")
 }
 
+// Regression: the middleware's context ends both when the budget expires and
+// when the client disconnects, and both used to be answered (so logged) as 504.
+func TestRequestTimeout_ContextEnd(t *testing.T) {
+	t.Parallel()
+
+	testCases := []struct {
+		name         string
+		budget       time.Duration
+		clientLeaves bool
+		wantStatus   int
+		wantBody     string
+	}{
+		{
+			name:       "budget expired",
+			budget:     20 * time.Millisecond,
+			wantStatus: http.StatusGatewayTimeout,
+			wantBody:   "REQUEST_TIMEOUT",
+		},
+		{
+			name:         "client disconnected",
+			budget:       time.Minute,
+			clientLeaves: true,
+			wantStatus:   499,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+
+			// The handler outlives the context, so the middleware answers.
+			release := make(chan struct{})
+			defer close(release)
+
+			handler := middleware.RequestTimeout(tc.budget)(func(http.ResponseWriter, *http.Request) error {
+				if tc.clientLeaves {
+					cancel()
+				}
+				<-release
+
+				return nil
+			})
+
+			// The recorder is what the access log and the metrics read.
+			w := httptest.NewRecorder()
+			rec := middleware.NewStatusRecorder(w)
+			err := handler(rec, newBunRequest("30.0.0.8", "/api/v1/orgs/acme/results").WithContext(ctx))
+			r.NoError(err)
+			r.Equal(tc.wantStatus, rec.Status(err))
+
+			if tc.wantBody == "" {
+				r.Empty(w.Body.String())
+			} else {
+				r.Contains(w.Body.String(), tc.wantBody)
+			}
+		})
+	}
+}
+
+// A client that leaves while a committed response is still being written must
+// not make the middleware return under the handler either.
+func TestRequestTimeout_ClientLeavesMidStreamWaitsForHandler(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	var handlerDone atomic.Bool
+	handler := middleware.RequestTimeout(time.Minute)(func(w http.ResponseWriter, _ *http.Request) error {
+		w.WriteHeader(http.StatusOK)
+		cancel()
+		time.Sleep(40 * time.Millisecond)
+		_, _ = w.Write([]byte("tail"))
+		handlerDone.Store(true)
+
+		return nil
+	})
+
+	w := httptest.NewRecorder()
+	r.NoError(handler(w, newBunRequest("30.0.0.9", "/api/v1/orgs/acme/results").WithContext(ctx)))
+	r.True(handlerDone.Load(), "middleware must not return while the handler is still writing")
+	r.Equal(http.StatusOK, w.Code)
+	r.Equal("tail", w.Body.String())
+}
+
 func TestRequestTimeout_FastUnaffected(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)

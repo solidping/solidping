@@ -214,6 +214,8 @@
     "failuresNoAvailability_other": "{count} falhas nas últimas {slots} sondas",
     "slow_one": "{count} das últimas {slots} sondas demorou mais de {ms}ms",
     "slow_other": "{count} das últimas {slots} sondas demoraram mais de {ms}ms",
+    "slowAuto_one": "{count} das últimas {slots} sondas foi muito mais lenta do que o habitual (habitual: {usual})",
+    "slowAuto_other": "{count} das últimas {slots} sondas foram muito mais lentas do que o habitual (habitual: {usual})",
     "both": "{failures} e {slow}",
     "pattern": "foi detetado um padrão intermitente",
     "currentlyUp": "Neste momento, está operacional.",
@@ -240,6 +242,8 @@
     "lead": "Não há nada a fazer.",
     "turnedOffText": "A deteção de degradação foi desativada neste monitor, pelo que o episódio de degradação aberto foi encerrado. Isso não significa que tenha havido recuperação.",
     "textBody": "A condição de degradação está ausente há tempo suficiente para encerrar o episódio.",
+    "newUsualTitle": "{check} tem um novo tempo de resposta habitual: {now} (antes {before})",
+    "newUsualText": "O tempo de resposta habitual é agora {now} (antes {before}), pelo que o episódio de degradação foi encerrado.",
     "historyKept": "As falhas e as respostas lentas registadas permanecem no histórico do monitor - apenas o padrão parou."
   }
 }

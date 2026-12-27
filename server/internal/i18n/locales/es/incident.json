@@ -214,6 +214,8 @@
     "failuresNoAvailability_other": "{count} fallos en las últimas {slots} sondas",
     "slow_one": "{count} de las últimas {slots} sondas tardó más de {ms} ms",
     "slow_other": "{count} de las últimas {slots} sondas tardaron más de {ms} ms",
+    "slowAuto_one": "{count} de las últimas {slots} sondas fue mucho más lenta de lo habitual (habitual: {usual})",
+    "slowAuto_other": "{count} de las últimas {slots} sondas fueron mucho más lentas de lo habitual (habitual: {usual})",
     "both": "{failures} y {slow}",
     "pattern": "se detectó un patrón intermitente",
     "currentlyUp": "Ahora mismo funciona.",
@@ -240,6 +242,8 @@
     "lead": "No hay nada más que hacer.",
     "turnedOffText": "Se desactivó la detección de degradación en esta comprobación, así que el episodio de degradación abierto se cerró. Eso no significa que el servicio esté estable.",
     "textBody": "La condición de degradación lleva el tiempo suficiente sin cumplirse para cerrar el episodio.",
+    "newUsualTitle": "{check} tiene un nuevo tiempo de respuesta habitual: {now} (antes {before})",
+    "newUsualText": "El tiempo de respuesta habitual es ahora de {now} (antes {before}), por lo que se cerró el episodio de degradación.",
     "historyKept": "Los fallos y las respuestas lentas registrados se quedan en el historial de la comprobación: solo se detuvo el patrón."
   }
 }

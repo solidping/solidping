@@ -407,6 +407,7 @@
         "degradedFailures": "{{name}}이(가) 성능 저하 상태입니다: 최근 {{probes}}개 프로브에서 {{failures}}회 실패",
         "degradedFailuresAvailability": "{{name}}이(가) 성능 저하 상태입니다: 최근 {{probes}}개 프로브에서 {{failures}}회 실패 (가용성 {{availability, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}%)",
         "degradedSlow": "{{name}}이(가) 성능 저하 상태입니다: 최근 {{probes}}개 프로브 중 {{slow}}개가 {{thresholdMs}}ms를 초과했습니다",
+        "degradedSlowAuto": "{{name}}이(가) 성능 저하 상태입니다: 최근 {{probes}}개 프로브 중 {{slow}}개가 평소보다 훨씬 느렸습니다 (평소 {{usualMs}} ms)",
         "sloFastBurn": "빠른 버닝: {{name}}의 에러 버짓이 {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x 속도로 소진되고 있습니다",
         "sloSlowBurn": "느린 버닝: {{name}}의 에러 버짓이 {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x 속도로 소진되고 있습니다"
       }

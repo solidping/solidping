@@ -23,7 +23,8 @@ var periodBackfillTypesMarker = regexp.MustCompile(`PERIOD_BACKFILL_TYPES:\s*([a
 //
 //nolint:gochecknoglobals // read-only test table
 var typesAddedAfterPeriodBackfill = map[CheckType]bool{
-	CheckTypeCrawl: true, // spec 2026-10-03-03
+	CheckTypeCrawl:      true, // spec 2026-10-03-03
+	CheckTypeReputation: true, // spec 2026-12-26-04
 }
 
 func typesDeclaringMinPeriod() []string {

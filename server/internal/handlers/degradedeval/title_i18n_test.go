@@ -39,6 +39,15 @@ func TestTitleI18nFollowsTitle(t *testing.T) {
 	r.Equal(incidents.TitleKeyDegradedSlow, recipe.Key)
 	r.Equal(3, *recipe.Params.Slow)
 	r.Equal(800, *recipe.Params.ThresholdMs)
+
+	auto := &incidents.DegradedSnapshot{SlowMatches: 3, SlowSlots: 6, SlowAuto: true, UsualMs: 320}
+	r.Equal("api is degraded: 3 of the last 6 probes were much slower than usual (usually 320 ms)", Title(check, auto))
+
+	recipe = TitleI18n(check, auto)
+	r.Equal(incidents.TitleKeyDegradedSlowAuto, recipe.Key)
+	r.Equal(3, *recipe.Params.Slow)
+	r.Equal(6, *recipe.Params.Probes)
+	r.Equal(320, *recipe.Params.UsualMs)
 }
 
 // A cloned or renamed check keeps a slug that names something else, so a title

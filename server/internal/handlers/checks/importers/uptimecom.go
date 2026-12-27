@@ -62,6 +62,7 @@ const (
 	uptimeComAPI         = "API"
 	uptimeComTransaction = "TRANSACTION"
 	uptimeComGroup       = "GROUP"
+	uptimeComMalware     = "MALWARE"
 )
 
 // Uptime.com `msp_expect_string_type` values.
@@ -465,6 +466,12 @@ func convertUptimeComCheck(
 	case uptimeComGroup:
 		warn.addf(name, "check_type", "check skipped: Uptime.com group checks aggregate other checks — "+
 			"use SolidPing check groups and status page sections instead")
+
+		return checks.ExportCheck{}, false
+	case uptimeComMalware:
+		// The check exists here but needs a key the export does not carry.
+		warn.addf(name, "check_type", "check skipped: create a \"Site reputation\" check "+
+			"with a Google Web Risk API key to replace the Uptime.com malware check")
 
 		return checks.ExportCheck{}, false
 	default:

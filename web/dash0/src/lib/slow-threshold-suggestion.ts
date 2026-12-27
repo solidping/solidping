@@ -1,11 +1,11 @@
 import type { OrgResult } from "@/api/hooks";
 
 /**
- * Degraded detection's slow rule needs a threshold, and there is deliberately no
- * auto-baselining (spec 2026-09-22-03: "No auto-baselined thresholds. The form
- * suggests a value from `DurationP95` and the operator commits to it").
+ * The fixed form of degraded detection's slow rule needs a threshold, and the
+ * form suggests one from `DurationP95`. The automatic form needs none: it
+ * compares with the check's usual response time (spec 2026-12-26-04).
  *
- * This is that suggestion, and nothing more: the form shows it, the operator
+ * This is a suggestion and nothing more: the form shows it, the operator
  * decides. On the motivating check — a 453 ms baseline p95 — it lands on 900 ms,
  * and the spec's own replay says 1000 ms detects the episode at 14:37 while
  * 1400 ms waits until 14:47. Two times p95 is the multiplier the spec names.

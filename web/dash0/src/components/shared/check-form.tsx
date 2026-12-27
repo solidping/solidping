@@ -144,6 +144,7 @@ import {
   DISCOVERY_ON_BY_DEFAULT,
 } from "@/lib/discovery-from-checks";
 import { TUNNEL_CHECK_TYPES } from "@/components/checks/tunnel";
+import { HostPlacementHint } from "@/components/checks/form/host-placement-hint";
 import { pinnedToPrivateOnly } from "@/components/checks/form/local-socket";
 import {
   IPVersionSelect,
@@ -165,6 +166,7 @@ const defaultPeriodSeconds: Record<string, number> = {
   domain: 86400,
   ssl: 21600,
   dns: 300,
+  reputation: 21600,
 };
 const globalDefaultPeriodSeconds = 60;
 // Server-enforced global floor (spec 2026-07-01-04): heavy types carry their
@@ -231,6 +233,7 @@ export const checkTypes: {
   { value: "browser", label: "Browser", description: "Monitor pages with headless Chrome" },
   { value: "freebox_line", label: "Freebox Line", description: "Monitor xDSL/FTTH line quality via Freebox OS" },
   { value: "dnsbl", label: "DNSBL", description: "Check if an IP/domain is on DNS blocklists" },
+  { value: "reputation", label: "Site reputation", description: "Alert when a site is listed as dangerous (malware, phishing)" },
   { value: "sip", label: "SIP", description: "Check SIP server reachability and registration" },
   { value: "ntp", label: "NTP", description: "Monitor NTP time servers" },
   { value: "rdp", label: "RDP", description: "Monitor RDP (Remote Desktop) servers" },
@@ -270,6 +273,47 @@ export function formatPeriod(value: number, unit: PeriodUnit): string {
 }
 
 /**
+ * What a slow probe is compared with: the usual response time of its region
+ * (`slowAuto`), a number the operator chose, or nothing.
+ */
+export type SlowMode = "auto" | "fixed" | "off";
+
+/** The mode a check is in. A new check starts in the automatic one. */
+export function slowModeOf(
+  check: { slowAuto?: boolean; slowThresholdMs?: number } | undefined,
+  mode: "create" | "edit",
+): SlowMode {
+  if ((check?.slowThresholdMs ?? 0) > 0) return "fixed";
+  return (check?.slowAuto ?? mode === "create") ? "auto" : "off";
+}
+
+/** How many successful probes a region needs before it has a usual time. */
+export const SLOW_BASELINE_MIN_SAMPLES = 20;
+
+/** One line under "Slower than usual": a region and, once learned, its numbers. */
+export interface SlowBaselineRow {
+  region: string;
+  usualMs?: number;
+  limitMs?: number;
+}
+
+/**
+ * slowBaselineRows lists the regions the server has a baseline for, then the
+ * check's other regions, which are still learning.
+ */
+export function slowBaselineRows(
+  baseline: { region: string; usualMs: number; limitMs: number }[] | undefined,
+  regions: string[] | undefined,
+): SlowBaselineRow[] {
+  const known = baseline ?? [];
+  if (known.length === 0) return [];
+  const learning = (regions ?? []).filter(
+    (region) => !known.some((row) => row.region === region),
+  );
+  return [...known, ...learning.map((region) => ({ region }))];
+}
+
+/**
  * The degraded-detection fields as the form holds them: strings, because "" has
  * to stay distinguishable from a typed 0.
  */
@@ -279,6 +323,7 @@ export interface DegradedFormFields {
   degradedSlow: string;
   degradedSlowWindow: string;
   slowThresholdMs: string;
+  slowMode: SlowMode;
   degradedEnabled: boolean;
 }
 
@@ -289,6 +334,7 @@ export interface DegradedPayload {
   degradedSlow?: number;
   degradedSlowWindow?: number;
   slowThresholdMs?: number;
+  slowAuto: boolean;
   degradedEnabled: boolean;
 }
 
@@ -299,7 +345,9 @@ export interface DegradedPayload {
  * behind it): a typed **0 must reach the server** — it is the documented way to
  * turn a rule off — while a **blank field must be omitted**, so the server's own
  * code default stands and editing a check's name never silently rewrites its
- * rules. `degradedEnabled` is always sent: a boolean has no "unset" spelling.
+ * rules. `degradedEnabled` and `slowAuto` are always sent: a boolean has no
+ * "unset" spelling. The threshold goes with the fixed mode only; "off" sends 0,
+ * and in automatic mode the server resets it.
  */
 export function buildDegradedPayload(fields: DegradedFormFields): DegradedPayload {
   const numeric = (raw: string): number | undefined => {
@@ -308,7 +356,10 @@ export function buildDegradedPayload(fields: DegradedFormFields): DegradedPayloa
     return Number.isNaN(parsed) ? undefined : parsed;
   };
 
-  const out: DegradedPayload = { degradedEnabled: fields.degradedEnabled };
+  const out: DegradedPayload = {
+    degradedEnabled: fields.degradedEnabled,
+    slowAuto: fields.slowMode === "auto",
+  };
 
   const failures = numeric(fields.degradedFailures);
   if (failures !== undefined) out.degradedFailures = failures;
@@ -322,20 +373,24 @@ export function buildDegradedPayload(fields: DegradedFormFields): DegradedPayloa
   const slowWindow = numeric(fields.degradedSlowWindow);
   if (slowWindow !== undefined) out.degradedSlowWindow = slowWindow;
 
-  const threshold = numeric(fields.slowThresholdMs);
-  if (threshold !== undefined) out.slowThresholdMs = threshold;
+  if (fields.slowMode === "off") out.slowThresholdMs = 0;
+  if (fields.slowMode === "fixed") {
+    const threshold = numeric(fields.slowThresholdMs);
+    if (threshold !== undefined) out.slowThresholdMs = threshold;
+  }
 
   return out;
 }
 
 /**
  * degradedFieldsCustomized drives the section's "customized" badge and whether
- * it opens by default: any numeric override, or an enabled flag that differs
- * from what this check currently stores.
+ * it opens by default: any numeric override, or an enabled flag or a slow mode
+ * that differs from what this check currently stores.
  */
 export function degradedFieldsCustomized(
   fields: DegradedFormFields,
   storedEnabled: boolean,
+  storedSlowMode: SlowMode,
 ): boolean {
   const overridden = [
     fields.degradedFailures,
@@ -345,7 +400,11 @@ export function degradedFieldsCustomized(
     fields.slowThresholdMs,
   ].some((value) => value.trim() !== "");
 
-  return overridden || fields.degradedEnabled !== storedEnabled;
+  return (
+    overridden ||
+    fields.degradedEnabled !== storedEnabled ||
+    fields.slowMode !== storedSlowMode
+  );
 }
 
 export function secondsToHMS(seconds: number): string {
@@ -535,8 +594,8 @@ interface CheckFormProps {
   /**
    * Suggested slow-rule threshold in ms — about 2x the check's observed p95
    * (spec 2026-09-22-03). Shown beside the field with a one-click "use this";
-   * never applied automatically, because auto-baselining a latency threshold is
-   * an explicit non-goal and the operator is the one who commits to the number.
+   * never applied automatically: a fixed threshold is a number the operator
+   * commits to. The "slower than usual" mode is the one that needs no number.
    * Undefined when there is not enough history to suggest anything.
    */
   slowThresholdSuggestionMs?: number;
@@ -1021,6 +1080,9 @@ const showSlugFromNameOffer =
   const [slowThresholdMs, setSlowThresholdMs] = useState(
     initialData?.slowThresholdMs?.toString() ?? "",
   );
+  const [slowMode, setSlowMode] = useState<SlowMode>(() =>
+    slowModeOf(initialData, mode),
+  );
   // The one boolean of the set. Defaults ON for a new check and OFF for a check
   // that predates the feature, which is exactly what the server stores — the
   // rollout rule, reflected here rather than re-decided.
@@ -1046,7 +1108,7 @@ const showSlugFromNameOffer =
   // (reopenCooldownMultiplier, flappingWindowSeconds, flapBackoffFactor,
   // maxRecoveryMultiplier), incident confirmation/recovery periods, degraded
   // detection fields (enabled, failures, failuresWindow, slow, slowWindow,
-  // slowThresholdMs), inverted, the editable labels, the selected
+  // slowMode, slowThresholdMs), inverted, the editable labels, the selected
   // notification channels (order-insensitive) and the staged dependency edges
   // (uid/kind/description, order-insensitive). Ephemeral UI state — errors,
   // submitAttempts, touchedFields, open sections, type search, sample picker,
@@ -1092,6 +1154,7 @@ const showSlugFromNameOffer =
       degradedFailuresWindow,
       degradedSlow,
       degradedSlowWindow,
+      slowMode,
       slowThresholdMs,
     },
     inverted,
@@ -2021,26 +2084,31 @@ const showSlugFromNameOffer =
     recoveryPeriodSeconds.trim() !== "" ||
     reminderInterval !== REMINDER_INHERIT ||
     (showFailQuorum && failQuorumModeValue !== "default");
+  // What the server applies when the field is left empty: some types (site
+  // reputation) open their incident on the first failing result.
+  const defaultConfirmationSeconds =
+    checkTypeInfoMap.get(type)?.defaultConfirmationPeriodSeconds ?? 120;
   const incidentSummary = t("form.summaryIncident", {
-    confirm: confirmationPeriodSeconds.trim() || "120",
+    confirm: confirmationPeriodSeconds.trim() || String(defaultConfirmationSeconds),
     recover: recoveryPeriodSeconds.trim() || "120",
   }) + (incidentCustomized ? "" : t("form.summaryDefaultsSuffix"));
 
   // Degraded detection's own summary. It leads with the slow rule's state
-  // because that is the half nothing else in the product reports, and an unarmed
-  // threshold is the difference between the feature working and being inert.
+  // because that is the half nothing else in the product reports.
   const degradedFields: DegradedFormFields = {
     degradedFailures,
     degradedFailuresWindow,
     degradedSlow,
     degradedSlowWindow,
     slowThresholdMs,
+    slowMode,
     degradedEnabled,
   };
 
   const degradedCustomized = degradedFieldsCustomized(
     degradedFields,
     initialData?.degradedEnabled ?? mode === "create",
+    slowModeOf(initialData, mode),
   );
 
   const degradedNumber = (raw: string, fallback: number) =>
@@ -2051,20 +2119,37 @@ const showSlugFromNameOffer =
   const degradedSlowWindowValue = degradedNumber(degradedSlowWindow, 6);
   const slowThresholdValue = degradedNumber(slowThresholdMs, 0);
 
+  const slowSummaryValues = {
+    slow: degradedSlowValue,
+    slowWindow: degradedSlowWindowValue,
+    threshold: slowThresholdValue,
+  };
+  const slowSummary =
+    degradedSlowValue > 0 && slowMode === "auto"
+      ? t("form.degraded.summarySlowAuto", slowSummaryValues)
+      : degradedSlowValue > 0 && slowMode === "fixed" && slowThresholdValue > 0
+        ? t("form.degraded.summarySlowArmed", slowSummaryValues)
+        : t("form.degraded.summarySlowOff");
+
   const degradedSummary = !degradedEnabled
     ? t("form.degraded.summaryOff")
     : t("form.degraded.summaryOn", {
         failures: degradedFailuresValue,
         failuresWindow: degradedFailuresWindowValue,
-        slow:
-          slowThresholdValue > 0
-            ? t("form.degraded.summarySlowArmed", {
-                slow: degradedSlowValue,
-                slowWindow: degradedSlowWindowValue,
-                threshold: slowThresholdValue,
-              })
-            : t("form.degraded.summarySlowOff"),
+        slow: slowSummary,
       });
+
+  // The baseline belongs to the saved check: a type or a region just picked in
+  // the form has none until it is saved and has run.
+  const slowRows = slowBaselineRows(
+    initialData?.slowBaseline,
+    initialData?.regions,
+  );
+  const slowPeriodSeconds = hmsToSeconds(
+    isPassiveCheckType(type) ? formatPeriod(periodValue, periodUnit) : period,
+  );
+  const slowTooRare =
+    slowPeriodSeconds * SLOW_BASELINE_MIN_SAMPLES > 24 * 3600;
 
   // Result inversion's summary: it leads with the flip's state, since the
   // section has a single switch. "On" when active, otherwise off.
@@ -2574,6 +2659,16 @@ const showSlugFromNameOffer =
                 </AlertDescription>
               </Alert>
             )}
+            {/* Also outside the picker: an org without a private location may
+                see a single region, hence no picker. */}
+            <HostPlacementHint
+              org={org}
+              type={type}
+              checkTypeInfo={checkTypeInfoMap.get(type)}
+              availableRegions={availableRegions}
+              privateRegionsOnly={pinnedToPrivateOnly(placement, selectedRegions)}
+              canManageLocations={Boolean(user?.isAdmin)}
+            />
               {showRegions && (
                 <div className="space-y-2" data-testid="check-regions-picker" data-placement={placement}>
                   <Label>{t("form.regions")}</Label>
@@ -3124,7 +3219,7 @@ const showSlugFromNameOffer =
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label htmlFor="confirmationPeriodSeconds" className="text-sm">{t("form.confirmationPeriod")}</Label>
-                <Input id="confirmationPeriodSeconds" data-testid="confirmation-period-input" type="number" min={0} max={2592000} placeholder={t("form.defaultPlaceholder", { value: 120 })} value={confirmationPeriodSeconds} onChange={(e) => setConfirmationPeriodSeconds(e.target.value)} />
+                <Input id="confirmationPeriodSeconds" data-testid="confirmation-period-input" type="number" min={0} max={2592000} placeholder={t("form.defaultPlaceholder", { value: defaultConfirmationSeconds })} value={confirmationPeriodSeconds} onChange={(e) => setConfirmationPeriodSeconds(e.target.value)} />
                 <p className="text-xs text-muted-foreground">{t("form.confirmationPeriodHelp")}</p>
                 {confirmationPeriodSeconds.trim() !== "" && (
                   <p className="text-xs text-muted-foreground break-words" data-testid="confirmation-period-estimate">
@@ -3365,56 +3460,125 @@ const showSlugFromNameOffer =
                 </p>
               </div>
               <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="slowThresholdMs" className="text-sm">
-                  {t("form.degraded.slowThreshold")}
+                <Label htmlFor="slowMode" className="text-sm">
+                  {t("form.degraded.slowMode")}
                 </Label>
-                <Input
-                  id="slowThresholdMs"
-                  data-testid="slow-threshold-input"
-                  type="number"
-                  min={0}
-                  placeholder={t("form.defaultPlaceholder", { value: 0 })}
-                  value={slowThresholdMs}
-                  onChange={(e) => setSlowThresholdMs(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {t("form.degraded.slowThresholdHelp")}
-                </p>
-                {/* The suggestion, never an auto-fill: auto-baselining a latency
-                    threshold is an explicit non-goal, so the operator commits to
-                    the number by clicking. */}
-                {slowThresholdSuggestionMs != null && (
-                  <div
-                    className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
-                    data-testid="slow-threshold-suggestion"
+                <Select
+                  value={slowMode}
+                  onValueChange={(value) => setSlowMode(value as SlowMode)}
+                >
+                  <SelectTrigger
+                    id="slowMode"
+                    className="w-full sm:w-80"
+                    data-testid="slow-mode-select"
                   >
-                    <span>
-                      {t("form.degraded.slowThresholdSuggestion", {
-                        value: slowThresholdSuggestionMs,
-                      })}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setSlowThresholdMs(String(slowThresholdSuggestionMs))
-                      }
-                      data-testid="slow-threshold-suggestion-apply"
-                    >
-                      {t("form.degraded.slowThresholdSuggestionApply")}
-                    </Button>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto" data-testid="slow-mode-auto">
+                      {t("form.degraded.slowModeAuto")}
+                    </SelectItem>
+                    <SelectItem value="fixed" data-testid="slow-mode-fixed">
+                      {t("form.degraded.slowModeFixed")}
+                    </SelectItem>
+                    <SelectItem value="off" data-testid="slow-mode-off">
+                      {t("form.degraded.slowModeOff")}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                {slowMode === "auto" && (
+                  <div
+                    className="space-y-1 text-xs text-muted-foreground"
+                    data-testid="slow-baseline"
+                  >
+                    <p>{t("form.degraded.slowAutoHelp")}</p>
+                    {isPassiveCheckType(type) ? (
+                      <p data-testid="slow-baseline-passive">
+                        {t("form.degraded.slowAutoPassive")}
+                      </p>
+                    ) : slowRows.length > 0 ? (
+                      slowRows.map((row) => (
+                        <p
+                          key={row.region}
+                          className="break-words text-foreground"
+                          data-testid="slow-baseline-region"
+                        >
+                          {row.usualMs === undefined
+                            ? `${row.region}: ${t("form.degraded.slowAutoLearning")}`
+                            : t(
+                                row.region
+                                  ? "form.degraded.slowAutoRegion"
+                                  : "form.degraded.slowAutoNoRegion",
+                                {
+                                  region: row.region,
+                                  usual: row.usualMs,
+                                  limit: row.limitMs,
+                                },
+                              )}
+                        </p>
+                      ))
+                    ) : (
+                      <p data-testid="slow-baseline-learning">
+                        {slowTooRare
+                          ? t("form.degraded.slowAutoTooRare")
+                          : t("form.degraded.slowAutoLearning")}
+                      </p>
+                    )}
                   </div>
                 )}
-                {slowThresholdValue <= 0 && (
-                  <p
-                    className="text-xs text-muted-foreground"
-                    data-testid="slow-threshold-off-notice"
-                  >
-                    {t("form.degraded.slowThresholdOff")}
-                  </p>
-                )}
               </div>
+              {slowMode === "fixed" && (
+                <div className="space-y-1 sm:col-span-2">
+                  <Label htmlFor="slowThresholdMs" className="text-sm">
+                    {t("form.degraded.slowThreshold")}
+                  </Label>
+                  <Input
+                    id="slowThresholdMs"
+                    data-testid="slow-threshold-input"
+                    type="number"
+                    min={0}
+                    placeholder={t("form.defaultPlaceholder", { value: 0 })}
+                    value={slowThresholdMs}
+                    onChange={(e) => setSlowThresholdMs(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t("form.degraded.slowThresholdHelp")}
+                  </p>
+                  {/* The suggestion, never an auto-fill: a fixed threshold is the
+                      operator's own number, so they commit to it by clicking. */}
+                  {slowThresholdSuggestionMs != null && (
+                    <div
+                      className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+                      data-testid="slow-threshold-suggestion"
+                    >
+                      <span>
+                        {t("form.degraded.slowThresholdSuggestion", {
+                          value: slowThresholdSuggestionMs,
+                        })}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setSlowThresholdMs(String(slowThresholdSuggestionMs))
+                        }
+                        data-testid="slow-threshold-suggestion-apply"
+                      >
+                        {t("form.degraded.slowThresholdSuggestionApply")}
+                      </Button>
+                    </div>
+                  )}
+                  {slowThresholdValue <= 0 && (
+                    <p
+                      className="text-xs text-muted-foreground"
+                      data-testid="slow-threshold-off-notice"
+                    >
+                      {t("form.degraded.slowThresholdOff")}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </CollapsibleSection>
 

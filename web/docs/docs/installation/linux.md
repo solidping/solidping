@@ -38,6 +38,8 @@ Options (pass them after `sh -s --` when piping):
 | `--port <port>` | Port the service listens on |
 | `--admin-email <email>` | Email of the initial admin account |
 | `--method binary` | Install the release binary instead of the distribution package |
+| `--agent-token <token>` | Install the [agent of a private location](/features/private-locations#linux-without-docker) instead of a server |
+| `--agent-server <url>` | With `--agent-token`, the server it connects to (default `https://solidping.io`) |
 | `--uninstall` | Remove SolidPing |
 | `--purge` | With `--uninstall`, also delete its data and configuration |
 

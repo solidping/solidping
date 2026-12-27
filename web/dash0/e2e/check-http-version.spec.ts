@@ -34,6 +34,11 @@ test.describe("HTTP check httpVersion", () => {
       .getByTestId("check-url-input")
       .fill("https://example.com/http-version");
 
+    // The tunnel section sits above this select and only renders once the
+    // check types are loaded. Opened before that, the list is pushed out of the
+    // viewport, where the select's scroll lock keeps it.
+    await expect(page.getByTestId("check-tunnel-section")).toBeVisible();
+
     await select.click();
     await page.getByRole("option", { name: "HTTP/2", exact: true }).click();
     await expect(select).toContainText("HTTP/2");

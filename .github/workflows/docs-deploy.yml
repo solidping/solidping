@@ -38,7 +38,7 @@ jobs:
       run:
         working-directory: web/docs
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 
@@ -56,9 +56,9 @@ jobs:
           echo "Publishing $REF"
           git checkout --detach "$REF"
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@v2.2.0
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "26"
 
@@ -75,7 +75,7 @@ jobs:
           DOCS_LOCALES: en,fr
 
       - name: Upload the Pages artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: web/docs/build
 
@@ -92,4 +92,4 @@ jobs:
     steps:
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v5.0.1

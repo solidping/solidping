@@ -214,6 +214,8 @@
     "failuresNoAvailability_other": "Errori: {count} nelle ultime {slots} sonde",
     "slow_one": "{count} delle ultime {slots} sonde è stata più lenta di {ms}ms",
     "slow_other": "Sonde più lente di {ms}ms sulle ultime {slots}: {count}",
+    "slowAuto_one": "{count} delle ultime {slots} sonde è stata molto più lenta del solito (di solito {usual})",
+    "slowAuto_other": "Sonde molto più lente del solito (di solito {usual}) sulle ultime {slots}: {count}",
     "both": "{failures}, e {slow}",
     "pattern": "è stato rilevato un pattern di intermittenza",
     "currentlyUp": "Attualmente disponibile.",
@@ -240,6 +242,8 @@
     "lead": "Nulla da fare.",
     "turnedOffText": "Il rilevamento delle degradazioni è stato disattivato su questo controllo, quindi la degradazione aperta è stata chiusa. Non è detto che il controllo si sia ripristinato.",
     "textBody": "La condizione di degradazione è rimasta assente abbastanza a lungo da chiudere l'episodio.",
+    "newUsualTitle": "{check} ha un nuovo tempo di risposta abituale: {now} (prima {before})",
+    "newUsualText": "Il tempo di risposta abituale è ora {now} (prima {before}), quindi l'episodio di degradazione è stato chiuso.",
     "historyKept": "Gli errori e le risposte lente registrati restano nella cronologia del controllo: si è fermato solo il pattern."
   }
 }

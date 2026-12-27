@@ -407,6 +407,7 @@
         "degradedFailures": "{{name}} ma ograniczoną wydajność: {{failures}} niepowodzeń w ostatnich {{probes}} próbach",
         "degradedFailuresAvailability": "{{name}} ma ograniczoną wydajność: {{failures}} niepowodzeń w ostatnich {{probes}} próbach (dostępność {{availability, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}%)",
         "degradedSlow": "{{name}} ma ograniczoną wydajność: {{slow}} z ostatnich {{probes}} prób było wolniejszych niż {{thresholdMs}} ms",
+        "degradedSlowAuto": "{{name}} ma ograniczoną wydajność: {{slow}} z ostatnich {{probes}} prób było znacznie wolniejszych niż zwykle (zwykle {{usualMs}} ms)",
         "sloFastBurn": "Szybkie spalanie: budżet błędów {{name}} spala się w tempie {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x",
         "sloSlowBurn": "Powolne spalanie: budżet błędów {{name}} spala się w tempie {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x"
       }

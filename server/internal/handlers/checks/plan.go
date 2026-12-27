@@ -546,6 +546,13 @@ func (s *Service) planUpdateConfig(
 	}
 
 	s.preserveAbsentRedactedFields(ctx, existing, planned)
+
+	// The same refusal as the real update (assertProviderKeyKept). A sealed
+	// update brings its own key, which the plan cannot see here.
+	if keyErr := assertProviderKeyKept(existing.Type, existing.Config, planned, config, false); keyErr != nil {
+		return keyErr
+	}
+
 	planned = withInjectedConfig(planned, s.deriveRedactedFields(ctx, org.UID, existing.Type, planned))
 
 	// The stored secrets, as PLACEHOLDERS. The real update validates the merge
@@ -652,6 +659,7 @@ func upsertToCreateRequest(slug string, req *UpsertCheckRequest) CreateCheckRequ
 		DegradedSlowWindow:        req.DegradedSlowWindow,
 		SlowThresholdMs:           req.SlowThresholdMs,
 		DegradedEnabled:           req.DegradedEnabled,
+		SlowAuto:                  req.SlowAuto,
 		Inverted:                  req.Inverted,
 		SealedSecrets:             req.SealedSecrets,
 	}

@@ -63,7 +63,7 @@ func (h *Handler) writeConfigOrSealingError(
 ) (bool, error) {
 	if configErr := checkerdef.IsConfigError(err); configErr != nil {
 		return true, h.WriteValidationError(writer, "Configuration validation failed", []base.ValidationErrorField{
-			{Name: configErr.Parameter, Message: configErr.Message},
+			{Name: configErr.Parameter, Message: configErr.Message, Rule: configErr.Rule},
 		})
 	}
 

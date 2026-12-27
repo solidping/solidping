@@ -122,6 +122,7 @@ type exportCheckV2 struct {
 	DegradedSlowWindow     *int `json:"degradedSlowWindow,omitempty"`
 	SlowThresholdMs        *int `json:"slowThresholdMs,omitempty"`
 	DegradedEnabled        bool `json:"degradedEnabled,omitempty"`
+	SlowAuto               bool `json:"slowAuto,omitempty"`
 	// Inverted flips the meaning of the check's condition (issue #1732).
 	// omitempty like DegradedEnabled above, so a non-inverted check's v2 wire
 	// entry is unchanged from before the field existed.
@@ -252,6 +253,7 @@ func buildExportDocumentV2(doc *ExportDocument) (*exportDocumentV2, error) {
 			DegradedSlowWindow:     check.DegradedSlowWindow,
 			SlowThresholdMs:        check.SlowThresholdMs,
 			DegradedEnabled:        check.DegradedEnabled,
+			SlowAuto:               check.SlowAuto,
 			Inverted:               check.Inverted,
 			DependsOn:              check.DependsOn,
 			Knowledge:              check.Knowledge,
@@ -384,6 +386,7 @@ func resolveCheckV2(wire *exportCheckV2, defaults *exportDefaultsV2) (ExportChec
 		DegradedSlowWindow:     wire.DegradedSlowWindow,
 		SlowThresholdMs:        wire.SlowThresholdMs,
 		DegradedEnabled:        wire.DegradedEnabled,
+		SlowAuto:               wire.SlowAuto,
 		Inverted:               wire.Inverted,
 		DependsOn:              wire.DependsOn,
 		Knowledge:              wire.Knowledge,

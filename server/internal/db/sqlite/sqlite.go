@@ -2807,6 +2807,13 @@ func applyDegradedFieldsSQLite(query *bun.UpdateQuery, update *models.CheckUpdat
 	if update.DegradedEnabled != nil {
 		query = query.Set("degraded_enabled = ?", *update.DegradedEnabled)
 	}
+	if update.SlowAuto != nil {
+		query = query.Set("slow_auto = ?", *update.SlowAuto)
+	}
+	if update.SlowBaselineAt != nil {
+		query = query.Set("slow_baseline = ?", update.SlowBaseline).
+			Set("slow_baseline_at = ?", *update.SlowBaselineAt)
+	}
 	if update.Inverted != nil {
 		query = query.Set("inverted = ?", *update.Inverted)
 	}

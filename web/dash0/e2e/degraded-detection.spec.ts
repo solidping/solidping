@@ -1,4 +1,10 @@
-import { test, expect, mockSloCoverage, type Page } from "./fixtures";
+import {
+  test,
+  expect,
+  mockSloCoverage,
+  uniqueStamp,
+  type Page,
+} from "./fixtures";
 
 // Coverage for spec 2026-09-22-03: the amber band the chart draws over a
 // degraded episode. Spec 2026-09-24-08 removed the dry run, and with it the
@@ -266,5 +272,131 @@ test.describe("Degraded detection — dashboard surfaces", () => {
     await expect(
       page.locator('[data-testid="chart-degraded-span"]').first(),
     ).toBeAttached();
+  });
+});
+
+// The form of the slow rule (spec 2026-12-26-04), against the real server: what
+// matters is that the mode survives the save, so nothing is mocked.
+test.describe("Degraded detection — what counts as slow", () => {
+  const editUrl = (url: string) =>
+    `${url.replace(/\/edit.*$|\?.*$/, "")}/edit?section=degraded`;
+
+  const pickMode = async (page: Page, mode: "auto" | "fixed" | "off") => {
+    await page.getByTestId("slow-mode-select").click();
+    await page.getByTestId(`slow-mode-${mode}`).click();
+  };
+
+  /** The section only shows its summary while it is closed. */
+  const expectSummary = async (page: Page, text: string) => {
+    const trigger = page.getByTestId("section-degraded-trigger");
+    await trigger.click();
+    await expect(trigger).toContainText(text);
+    await trigger.click();
+    await expect(page.getByTestId("slow-mode-select")).toBeVisible();
+  };
+
+  const saveAndReopen = async (page: Page) => {
+    await page.getByTestId("check-submit-button").click();
+    await page.waitForURL(/\/checks\/[0-9a-f]{8}-[0-9a-f-]+(\?.*)?$/, {
+      timeout: 10000,
+    });
+    await page.goto(editUrl(page.url()));
+    await expect(page.getByTestId("slow-mode-select")).toBeVisible();
+  };
+
+  const createCheck = async (page: Page) => {
+    await page.goto("orgs/test/checks/new?checkType=http&section=degraded");
+    await page.getByTestId("check-name-input").fill(`E2E Slow ${uniqueStamp()}`);
+    await page.getByTestId("check-url-input").fill("https://example.com/slow");
+  };
+
+  test("a new check is automatic, and each mode is kept after a reload", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+
+    await createCheck(page);
+    await expect(page.getByTestId("slow-mode-select")).toHaveText(
+      "Slower than usual",
+    );
+    await expectSummary(page, "3 of 6 probes slower than usual");
+    await expect(page.getByTestId("slow-threshold-input")).toHaveCount(0);
+
+    await saveAndReopen(page);
+    await expect(page.getByTestId("slow-mode-select")).toHaveText(
+      "Slower than usual",
+    );
+    await expect(page.getByTestId("slow-baseline-learning")).toContainText(
+      "needs 20 successful probes",
+    );
+
+    await pickMode(page, "fixed");
+    await page.getByTestId("slow-threshold-input").fill("900");
+    await saveAndReopen(page);
+    await expect(page.getByTestId("slow-mode-select")).toHaveText(
+      "Fixed threshold",
+    );
+    await expect(page.getByTestId("slow-threshold-input")).toHaveValue("900");
+
+    await pickMode(page, "off");
+    await saveAndReopen(page);
+    await expect(page.getByTestId("slow-mode-select")).toHaveText("Off");
+    await expectSummary(page, "slow rule off");
+
+    await pickMode(page, "auto");
+    await saveAndReopen(page);
+    await expect(page.getByTestId("slow-mode-select")).toHaveText(
+      "Slower than usual",
+    );
+  });
+
+  test("the form gives the usual time of each region, on a phone too", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+    await page.setViewportSize({ width: 375, height: 812 });
+
+    await createCheck(page);
+    // The baseline needs hours of probes: only that part of the answer is fake.
+    await page.route("**/api/v1/orgs/*/checks/*", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch();
+      const body = (await response.json()) as Record<string, unknown>;
+      return route.fulfill({
+        response,
+        json: {
+          ...body,
+          slowBaseline: [
+            { region: "eu-paris", usualMs: 320, limitMs: 1320, samples: 1440 },
+          ],
+        },
+      });
+    });
+    await saveAndReopen(page);
+
+    await expect(page.getByTestId("slow-baseline-region").first()).toHaveText(
+      "eu-paris: usually 320 ms. A probe over 1320 ms counts as slow.",
+    );
+
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+
+    await pickMode(page, "fixed");
+    await expect(page.getByTestId("slow-threshold-input")).toBeVisible();
+    await expect(page.getByTestId("slow-baseline")).toHaveCount(0);
+  });
+
+  test("a check that runs too rarely says it will never learn", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+    await page.goto("orgs/test/checks/new?checkType=domain&section=degraded");
+    await expect(page.getByTestId("slow-baseline-learning")).toContainText(
+      "runs too rarely",
+    );
   });
 });

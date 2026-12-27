@@ -17973,7 +17973,7 @@ components:
           type: string
           # Every registered check type (checkerdef.ListCheckTypes), pinned by
           # TestCheckTypeEnumsMatchTheRegistry.
-          enum: [http, tcp, icmp, dns, heartbeat, email, domain, ssl, smtp, udp, ssh, pop3, imap, websocket, postgresql, ftp, sftp, js, mysql, redis, mongodb, mssql, oracle, clickhouse, grpc, kafka, mqtt, mqtt-listen, a2s, minecraft, rabbitmq, snmp, docker, systemd, host, browser, freebox_line, dnsbl, sip, kubernetes, ntp, rdp, vnc, socks5, prometheus, private-location, crawl, health, vendor-status, sleep, lan-scan, pterodactyl]
+          enum: [http, tcp, icmp, dns, heartbeat, email, domain, ssl, smtp, udp, ssh, pop3, imap, websocket, postgresql, ftp, sftp, js, mysql, redis, mongodb, mssql, oracle, clickhouse, grpc, kafka, mqtt, mqtt-listen, a2s, minecraft, rabbitmq, snmp, docker, systemd, host, browser, freebox_line, dnsbl, sip, kubernetes, ntp, rdp, vnc, socks5, prometheus, private-location, crawl, health, vendor-status, sleep, lan-scan, pterodactyl, reputation]
           description: >-
             Check type. Built-in check types are enumerated. A deployment may also accept and return plugin check types, always `x-` prefixed (e.g. `x-gopher`, spec 2026-10-17-05): they are not listed because they depend on the server's plugin directory and on the organization's agents, so a client must accept an unlisted `x-` value.
         config:
@@ -18275,8 +18275,8 @@ components:
           default: 3
           description: >-
             Degraded detection, slow rule: fires when this many of the last
-            `degradedSlowWindow` successful probes took longer than
-            `slowThresholdMs`. 0 = off. Always the resolved value, never null.
+            `degradedSlowWindow` countable probes were slow: successful, and longer
+            than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Always the resolved value, never null.
         degradedSlowWindow:
           type: integer
           minimum: 0
@@ -18290,8 +18290,28 @@ components:
           default: 0
           description: >-
             Response time above which a successful probe counts as slow, in
-            milliseconds. 0 = the slow rule is off. There is no auto-baselining;
-            around 2x the observed p95 is the usual starting point.
+            milliseconds: the fixed form of the slow rule. 0 = no fixed threshold,
+            so the slow rule is off unless `slowAuto` is true. Around 2x the
+            observed p95 is the usual starting point.
+        slowAuto:
+          type: boolean
+          description: >-
+            The automatic form of the slow rule, since v0.79: a probe counts as
+            slow when it took much longer than the usual response time of its
+            own region over the last 24 hours, more than
+            `max(4 x usual, usual + 1000 ms)`. No threshold to choose. New
+            checks are on; every check that predates the field is off. Never set
+            together with a `slowThresholdMs` above 0.
+        slowBaseline:
+          type: array
+          readOnly: true
+          description: >-
+            What the automatic slow rule currently compares each region with.
+            Read-only, refreshed about once an hour. Empty while learning (a
+            region needs 20 successful probes in the last 24 hours) and when
+            `slowAuto` is false.
+          items:
+            $ref: "#/components/schemas/SlowBaselineRegion"
         degradedEnabled:
           type: boolean
           description: >-
@@ -18535,6 +18555,23 @@ components:
           maximum: 100
       example: majority
 
+    SlowBaselineRegion:
+      type: object
+      description: The usual response time of a check in one region.
+      required: [region, usualMs, limitMs, samples]
+      properties:
+        region:
+          type: string
+          description: The region, empty when the probes carry none.
+        usualMs:
+          type: integer
+          description: Median response time over the last 24 hours, in milliseconds.
+        limitMs:
+          type: integer
+          description: A probe that takes longer than this counts as slow, in milliseconds.
+        samples:
+          type: integer
+          description: How many successful probes the median stands on.
     CheckDiscovery:
       type: object
       description: >-
@@ -18849,7 +18886,7 @@ components:
           type: string
           # Every registered check type (checkerdef.ListCheckTypes), pinned by
           # TestCheckTypeEnumsMatchTheRegistry.
-          enum: [http, tcp, icmp, dns, heartbeat, email, domain, ssl, smtp, udp, ssh, pop3, imap, websocket, postgresql, ftp, sftp, js, mysql, redis, mongodb, mssql, oracle, clickhouse, grpc, kafka, mqtt, mqtt-listen, a2s, minecraft, rabbitmq, snmp, docker, systemd, host, browser, freebox_line, dnsbl, sip, kubernetes, ntp, rdp, vnc, socks5, prometheus, private-location, crawl, health, vendor-status, sleep, lan-scan, pterodactyl]
+          enum: [http, tcp, icmp, dns, heartbeat, email, domain, ssl, smtp, udp, ssh, pop3, imap, websocket, postgresql, ftp, sftp, js, mysql, redis, mongodb, mssql, oracle, clickhouse, grpc, kafka, mqtt, mqtt-listen, a2s, minecraft, rabbitmq, snmp, docker, systemd, host, browser, freebox_line, dnsbl, sip, kubernetes, ntp, rdp, vnc, socks5, prometheus, private-location, crawl, health, vendor-status, sleep, lan-scan, pterodactyl, reputation]
           description: >-
             Check type (auto-inferred from URL if not provided). Built-in check types are enumerated. A deployment may also accept and return plugin check types, always `x-` prefixed (e.g. `x-gopher`, spec 2026-10-17-05): they are not listed because they depend on the server's plugin directory and on the organization's agents, so a client must accept an unlisted `x-` value.
         config:
@@ -18962,8 +18999,8 @@ components:
           default: 3
           description: >-
             Degraded detection, slow rule: fires when this many of the last
-            `degradedSlowWindow` successful probes took longer than
-            `slowThresholdMs`. 0 = off. Omit to store no value at all, which
+            `degradedSlowWindow` countable probes were slow: successful, and longer
+            than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Omit to store no value at all, which
             means "use the default". Rejected with `VALIDATION_ERROR` when it
             exceeds the EFFECTIVE `degradedSlowWindow` (this request's value if
             sent, the default of 6 otherwise).
@@ -18982,8 +19019,22 @@ components:
           default: 0
           description: >-
             Response time above which a successful probe counts as slow, in
-            milliseconds. 0 = the slow rule is off. There is no auto-baselining;
-            around 2x the observed p95 is the usual starting point.
+            milliseconds: the fixed form of the slow rule. 0 = no fixed threshold,
+            so the slow rule is off unless `slowAuto` is true. Around 2x the
+            observed p95 is the usual starting point. Rejected with
+            `VALIDATION_ERROR` when it is above 0 and `slowAuto` is true. Sending
+            it without `slowAuto`, 0 included, creates the check with `slowAuto`
+            false.
+        slowAuto:
+          type: boolean
+          description: >-
+            The automatic form of the slow rule, since v0.79: a probe counts as
+            slow when it took much longer than the usual response time of its
+            own region over the last 24 hours, more than
+            `max(4 x usual, usual + 1000 ms)`. No threshold to choose.
+            Defaults to true, or to false when `slowThresholdMs` is sent. `true`
+            with a `slowThresholdMs` above 0 is rejected with
+            `VALIDATION_ERROR`.
         degradedEnabled:
           type: boolean
           default: true
@@ -19190,8 +19241,8 @@ components:
           minimum: 0
           description: >-
             Degraded detection, slow rule: fires when this many of the last
-            `degradedSlowWindow` successful probes took longer than
-            `slowThresholdMs`. 0 = off. Omit to leave unchanged. Rejected with
+            `degradedSlowWindow` countable probes were slow: successful, and longer
+            than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Omit to leave unchanged. Rejected with
             `VALIDATION_ERROR` when it exceeds the EFFECTIVE
             `degradedSlowWindow` (this request's value if sent, otherwise the
             check's stored value, or the default of 6).
@@ -19208,8 +19259,22 @@ components:
           minimum: 0
           description: >-
             Response time above which a successful probe counts as slow, in
-            milliseconds. 0 = the slow rule is off. There is no auto-baselining;
-            around 2x the observed p95 is the usual starting point. Omit to leave unchanged.
+            milliseconds: the fixed form of the slow rule. 0 = no fixed threshold,
+            so the slow rule is off unless `slowAuto` is true. Around 2x the
+            observed p95 is the usual starting point. Rejected with
+            `VALIDATION_ERROR` when it is above 0 and `slowAuto` is true. Above 0
+            without `slowAuto`, it turns `slowAuto` off; 0 without `slowAuto`
+            leaves it alone. Omit to leave unchanged.
+        slowAuto:
+          type: boolean
+          description: >-
+            The automatic form of the slow rule, since v0.79: a probe counts as
+            slow when it took much longer than the usual response time of its
+            own region over the last 24 hours, more than
+            `max(4 x usual, usual + 1000 ms)`. No threshold to choose.
+            `true` resets `slowThresholdMs` to 0, and together with a
+            `slowThresholdMs` above 0 is rejected with `VALIDATION_ERROR`. Omit
+            to leave unchanged.
         degradedEnabled:
           type: boolean
           description: >-
@@ -19282,7 +19347,7 @@ components:
           type: string
           # Every registered check type (checkerdef.ListCheckTypes), pinned by
           # TestCheckTypeEnumsMatchTheRegistry.
-          enum: [http, tcp, icmp, dns, heartbeat, email, domain, ssl, smtp, udp, ssh, pop3, imap, websocket, postgresql, ftp, sftp, js, mysql, redis, mongodb, mssql, oracle, clickhouse, grpc, kafka, mqtt, mqtt-listen, a2s, minecraft, rabbitmq, snmp, docker, systemd, host, browser, freebox_line, dnsbl, sip, kubernetes, ntp, rdp, vnc, socks5, prometheus, private-location, crawl, health, vendor-status, sleep, lan-scan, pterodactyl]
+          enum: [http, tcp, icmp, dns, heartbeat, email, domain, ssl, smtp, udp, ssh, pop3, imap, websocket, postgresql, ftp, sftp, js, mysql, redis, mongodb, mssql, oracle, clickhouse, grpc, kafka, mqtt, mqtt-listen, a2s, minecraft, rabbitmq, snmp, docker, systemd, host, browser, freebox_line, dnsbl, sip, kubernetes, ntp, rdp, vnc, socks5, prometheus, private-location, crawl, health, vendor-status, sleep, lan-scan, pterodactyl, reputation]
           description: >-
             Check type (auto-inferred from URL if not provided). Built-in check types are enumerated. A deployment may also accept and return plugin check types, always `x-` prefixed (e.g. `x-gopher`, spec 2026-10-17-05): they are not listed because they depend on the server's plugin directory and on the organization's agents, so a client must accept an unlisted `x-` value.
         config:
@@ -26143,6 +26208,11 @@ components:
           type: integer
         defaultPeriodSeconds:
           type: integer
+        defaultConfirmationPeriodSeconds:
+          type: integer
+          description: >-
+            Confirmation period a check of this type is created with when the
+            request omits it. Absent: the usual default (120).
         supportsTunnel:
           type: boolean
           description: The type can run through a tunnel — an ssh or socks5 check, possibly chained (`tunnelCheckUid`).

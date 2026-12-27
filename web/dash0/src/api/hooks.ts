@@ -158,6 +158,15 @@ export type CheckPlacement = "pinned" | "auto";
 /** States of a first-boot sample check (spec 2026-12-16-21). */
 export type SampleState = "pending" | "ok" | "unavailable";
 
+/** The usual response time of a check in one region (spec 2026-12-26-04). */
+export interface SlowBaselineRegion {
+  region: string;
+  usualMs: number;
+  /** A probe that takes longer than this counts as slow. */
+  limitMs: number;
+  samples: number;
+}
+
 export interface Check {
   uid: string;
   /**
@@ -226,6 +235,7 @@ export interface Check {
     | "browser"
     | "freebox_line"
     | "dnsbl"
+    | "reputation"
     | "sip"
     | "ntp"
     | "rdp"
@@ -313,13 +323,18 @@ export interface Check {
   /**
    * Degraded detection (spec 2026-09-22-03): one rule primitive, "M of the last
    * N countable probes match", over failures and over slow successes. A 0 for
-   * an M turns that rule off; `slowThresholdMs` 0 turns the slow rule off.
+   * an M turns that rule off. The slow rule compares with the usual response
+   * time (`slowAuto`) or with `slowThresholdMs`; with neither it is off.
    */
   degradedFailures?: number;
   degradedFailuresWindow?: number;
   degradedSlow?: number;
   degradedSlowWindow?: number;
   slowThresholdMs?: number;
+  /** The slow rule compares with the usual response time, no threshold. */
+  slowAuto?: boolean;
+  /** What `slowAuto` compares with, per region. Read-only; empty while learning. */
+  slowBaseline?: SlowBaselineRegion[];
   /**
    * Whether degraded detection runs on this check. When false it is not
    * evaluated at all. Checks that predate the feature are off, new checks
@@ -495,6 +510,7 @@ export interface CreateCheckRequest {
     | "browser"
     | "freebox_line"
     | "dnsbl"
+    | "reputation"
     | "sip"
     | "ntp"
     | "rdp"
@@ -538,6 +554,8 @@ export interface CreateCheckRequest {
   degradedSlow?: number;
   degradedSlowWindow?: number;
   slowThresholdMs?: number;
+  /** The slow rule compares with the usual response time, no threshold. */
+  slowAuto?: boolean;
   degradedEnabled?: boolean;
   /** Invert the result: succeeding reports down, failing reports up. */
   inverted?: boolean;
@@ -591,6 +609,8 @@ export interface UpdateCheckRequest {
   degradedSlow?: number;
   degradedSlowWindow?: number;
   slowThresholdMs?: number;
+  /** The slow rule compares with the usual response time, no threshold. */
+  slowAuto?: boolean;
   /** Setting this to true also retires the dry-run stamp server-side. */
   degradedEnabled?: boolean;
   /** Invert the result: succeeding reports down, failing reports up. Always
@@ -7342,9 +7362,17 @@ export interface CheckTypeInfo {
   labels: string[];
   enabled: boolean;
   disabledReason?: string;
+  /**
+   * Set when an enabled type only runs once the org satisfies something: on a
+   * SaaS deployment, docker, systemd and host checks need a private location.
+   * English text: use its presence, not its content.
+   */
+  advisory?: string;
   minPeriodSeconds?: number;
   maxPeriodSeconds?: number;
   defaultPeriodSeconds?: number;
+  /** Set when the type has its own default confirmation period (0 is a value). */
+  defaultConfirmationPeriodSeconds?: number;
   /**
    * True when the type can be run through an SSH check's tunnel — i.e. its
    * config may carry `tunnelCheckUid`. Server-declared capability metadata, so

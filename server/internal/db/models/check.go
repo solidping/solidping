@@ -359,11 +359,12 @@ type Check struct {
 	// Degraded detection — spec 2026-09-22-03. One rule primitive, "M of the
 	// last N countable probes match", applied to two populations on this check:
 	// failures (status not in up/warning) and slow successes (up/warning with
-	// duration above SlowThresholdMs). Evaluated by a periodic sweep, never by
-	// the worker; the result status is not touched.
+	// duration above SlowThresholdMs, or above the usual one with SlowAuto).
+	// Evaluated by a periodic sweep, never by the worker; the result status is
+	// not touched.
 	//
-	// M = 0 disables a rule. SlowThresholdMs = 0 disables the slow rule
-	// outright (there is no threshold a duration could exceed).
+	// M = 0 disables a rule. SlowThresholdMs = 0 disables the slow rule unless
+	// SlowAuto is set (there is no fixed threshold a duration could exceed).
 	//
 	// ALL FIVE ARE POINTERS, AND nil IS THE INTERESTING ONE: nil means "not
 	// configured", the column is NULL, and the code default
@@ -404,6 +405,17 @@ type Check struct {
 	// not set the flag. A plain bool defaulting to false makes every such path
 	// fail SAFE: the check is simply not evaluated, and nobody is paged.
 	DegradedEnabled bool `bun:"degraded_enabled,notnull"`
+	// SlowAuto makes the slow rule compare each probe with the usual response
+	// time of its own region instead of SlowThresholdMs (spec 2026-12-26-04).
+	// A plain bool for the reason DegradedEnabled is one: false on every row
+	// that predates it and on any path that does not set it, true only through
+	// NewCheck. Mutually exclusive with a non-zero SlowThresholdMs.
+	SlowAuto bool `bun:"slow_auto,notnull"`
+	// SlowBaseline / SlowBaselineAt are evaluator STATE, not configuration: the
+	// usual response time per region and when it was computed. nil means never
+	// computed. Never exported, imported, cloned or diffed.
+	SlowBaseline   SlowBaseline `bun:"slow_baseline,type:jsonb"`
+	SlowBaselineAt *time.Time   `bun:"slow_baseline_at"`
 	// Inverted flips the meaning of a check whose condition describes the
 	// wrong state (issue #1732): up reports down, down/timeout report up
 	// (warning reports down; error is never flipped — a broken probe must
@@ -675,11 +687,10 @@ func (c *Check) EffectiveRecoveryPeriodAt(now time.Time) time.Duration {
 // a NULL column resolves to at read time.
 //
 // 5-of-60 is the only failure rule that catches the motivating episode. The
-// slow rule ships INERT — DefaultSlowThresholdMs is 0, so no duration can
-// exceed it — because there is no honest fleet-wide value for "too slow" and
-// auto-baselining one is an explicit non-goal. 3-of-6 is therefore the shape
-// the rule takes once an operator commits to a threshold, not a rule that runs
-// on its own.
+// fixed threshold ships INERT — DefaultSlowThresholdMs is 0, so no duration can
+// exceed it — because there is no honest fleet-wide value for "too slow". A
+// check that wants no number to choose uses SlowAuto instead, which new checks
+// do. 3-of-6 is the shape of the rule in both forms.
 const (
 	DefaultDegradedFailures       = 5
 	DefaultDegradedFailuresWindow = 60
@@ -716,9 +727,17 @@ func (c *Check) EffectiveDegradedSlowWindow() int {
 }
 
 // EffectiveSlowThresholdMs resolves the duration above which a successful probe
-// counts as slow. 0 (stored or defaulted) means the slow rule is off.
+// counts as slow. 0 (stored or defaulted) means there is no fixed threshold:
+// the slow rule is off unless SlowAuto is set.
 func (c *Check) EffectiveSlowThresholdMs() int {
 	return intOrDefault(c.SlowThresholdMs, DefaultSlowThresholdMs)
+}
+
+// ComparesWithUsual reports whether the slow rule is in its automatic form. The
+// API never stores a fixed threshold next to SlowAuto; on a row that got both
+// some other way, the number somebody typed wins.
+func (c *Check) ComparesWithUsual() bool {
+	return c.SlowAuto && c.EffectiveSlowThresholdMs() == 0
 }
 
 // intOrDefault returns *value when value is set, fallback otherwise.
@@ -779,11 +798,14 @@ func NewCheck(orgUID, slug, checkType string) *Check {
 		// check, OFF for every pre-existing row (the migration's column
 		// default). See the DegradedEnabled field comment.
 		DegradedEnabled: true,
-		Placement:       PlacementPinned,
-		Status:          CheckStatusCreated,
-		StatusStreak:    0,
-		CreatedAt:       now,
-		UpdatedAt:       now,
+		// Same rollout rule: only a check created from now on compares its
+		// response time with its usual one.
+		SlowAuto:     true,
+		Placement:    PlacementPinned,
+		Status:       CheckStatusCreated,
+		StatusStreak: 0,
+		CreatedAt:    now,
+		UpdatedAt:    now,
 	}
 }
 
@@ -873,12 +895,19 @@ type CheckUpdate struct {
 	DegradedSlowWindow     *int
 	SlowThresholdMs        *int
 	DegradedEnabled        *bool
+	// SlowAuto picks the automatic form of the slow rule (spec 2026-12-26-04).
+	SlowAuto *bool
 	// Inverted flips the check's result at save time (issue #1732): nil means
 	// "leave the column untouched", per the partial-update contract.
 	Inverted *bool
 	// DegradedEvaluatedAt is written by the evaluator sweep, never by an API
 	// caller.
 	DegradedEvaluatedAt *time.Time
+	// SlowBaseline / SlowBaselineAt are written together, by the evaluator
+	// sweep only. A non-nil empty baseline is stored as such: "computed, and no
+	// region has enough samples yet".
+	SlowBaseline   SlowBaseline
+	SlowBaselineAt *time.Time
 
 	// Optional escalation policy override (nil = inherit from group / none)
 	EscalationPolicyUID *string

@@ -214,6 +214,8 @@
     "failuresNoAvailability_other": "{count} failures in the last {slots} probes",
     "slow_one": "{count} of the last {slots} probes was slower than {ms}ms",
     "slow_other": "{count} of the last {slots} probes were slower than {ms}ms",
+    "slowAuto_one": "{count} of the last {slots} probes was much slower than usual (usually {usual})",
+    "slowAuto_other": "{count} of the last {slots} probes were much slower than usual (usually {usual})",
     "both": "{failures}, and {slow}",
     "pattern": "an intermittence pattern was detected",
     "currentlyUp": "Currently up.",
@@ -240,6 +242,8 @@
     "lead": "Nothing left to do.",
     "turnedOffText": "Degraded detection was turned off on this check, so the open degraded episode was closed. The check did not necessarily recover.",
     "textBody": "The degraded condition has been false for long enough to close the episode.",
+    "newUsualTitle": "{check} has a new usual response time: {now} (was {before})",
+    "newUsualText": "The usual response time is now {now} (was {before}), so the degraded episode was closed.",
     "historyKept": "The failures and slow responses that were recorded stay in the check's history - only the pattern stopped."
   }
 }

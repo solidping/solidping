@@ -52,6 +52,7 @@ import (
 	rabbitmqconfig "github.com/fclairamb/solidping/server/internal/checkers/checkrabbitmq/config"
 	rdpconfig "github.com/fclairamb/solidping/server/internal/checkers/checkrdp/config"
 	redisconfig "github.com/fclairamb/solidping/server/internal/checkers/checkredis/config"
+	reputationconfig "github.com/fclairamb/solidping/server/internal/checkers/checkreputation/config"
 	sftpconfig "github.com/fclairamb/solidping/server/internal/checkers/checksftp/config"
 	sipconfig "github.com/fclairamb/solidping/server/internal/checkers/checksip/config"
 	sleepconfig "github.com/fclairamb/solidping/server/internal/checkers/checksleep/config"
@@ -177,6 +178,8 @@ func ParseConfig(checkType checkerdef.CheckType) (checkerdef.Config, bool) {
 		return &sleepconfig.SleepConfig{}, true
 	case checkerdef.CheckTypePterodactyl:
 		return &pterodactylconfig.PterodactylConfig{}, true
+	case checkerdef.CheckTypeReputation:
+		return &reputationconfig.ReputationConfig{}, true
 	case checkerdef.CheckTypeLANScan:
 		return &lanscanconfig.LANScanConfig{}, true
 	default:
@@ -319,6 +322,8 @@ func ValidateSpec(checkType checkerdef.CheckType, spec *checkerdef.CheckSpec) er
 		return sleepconfig.ValidateSpec(spec)
 	case checkerdef.CheckTypePterodactyl:
 		return pterodactylconfig.ValidateSpec(spec)
+	case checkerdef.CheckTypeReputation:
+		return reputationconfig.ValidateSpec(spec)
 	case checkerdef.CheckTypeLANScan:
 		return lanscanconfig.ValidateSpec(spec)
 	default:
