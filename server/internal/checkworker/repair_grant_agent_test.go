@@ -178,15 +178,20 @@ func runAgentGrantJob(
 		fake.handlers.Wait()
 	})
 
-	// The default ping cadence: this test is not about liveness, and a short
-	// interval leaves a pong half of it, which a loaded machine misses. The
-	// connection is then retired while the result waits for its ack.
-	wsb := backend.NewWSBackend(srv.URL, "spe_token", "agent", &backend.Identity{AgentKeys: *keys}, nil)
+	// A ping gets half the interval to be answered, and this test is not about
+	// liveness: 400 ms left a pong 200 ms, which a loaded machine misses, and
+	// the link was then retired while the result waited for its ack. The
+	// interval stays short because it is also how long the ping loop takes to
+	// see its connection is gone, before goleak runs.
+	const pingInterval = 4 * time.Second
+
+	wsb := backend.NewWSBackend(srv.URL, "spe_token", "agent", &backend.Identity{AgentKeys: *keys}, nil,
+		backend.WithPingInterval(pingInterval))
 	runner := NewAgentCheckWorker(&config.Config{}, wsb)
 	runner.setWorker(models.NewWorker("agent-w", "Agent"))
 
 	ctx, cancel := context.WithCancel(context.Background())
-	defer func() { cancel(); time.Sleep(1500 * time.Millisecond) }()
+	defer func() { cancel(); time.Sleep(pingInterval + 500*time.Millisecond) }()
 
 	jobs, _, err := wsb.ClaimJobs(ctx, "worker-1", nil, 1, 1, 0)
 	r.NoError(err)
