@@ -174,7 +174,8 @@ func TestProtocolDocCoversFrames(t *testing.T) {
 		agents.RotationInvalidKey, agents.RotationInProgress, agents.RotationWeakerKey,
 		agents.RotationDuplicateKey, agents.RotationNoChallenge, agents.RotationInvalidProof,
 		agents.RotationConflict, agents.SealingKeyClassicCode, agents.UnknownParameterCode,
-		agents.InvalidParameterCode, agents.RotateKeyCapability, agents.ParamMaxIdleSeconds,
+		agents.InvalidParameterCode, agents.RotateKeyCapability, agents.ParamsCapability,
+		agents.ParamMaxIdleSeconds,
 		agents.HeaderBootID, agents.HeaderSignatureVersion, agents.SealingKindHybrid,
 	)
 

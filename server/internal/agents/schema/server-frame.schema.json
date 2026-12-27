@@ -60,6 +60,9 @@
         },
         "leaseToken": {
           "type": "string"
+        },
+        "paramsSealed": {
+          "type": "string"
         }
       },
       "type": "object",
@@ -82,6 +85,9 @@
           "type": "object"
         },
         "configSealed": {
+          "type": "string"
+        },
+        "paramsSealed": {
           "type": "string"
         }
       },

@@ -6,6 +6,7 @@ import (
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/checkworker/checkjobsvc"
+	"github.com/fclairamb/solidping/server/internal/crypto/credentials"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/secretref"
 	"github.com/fclairamb/solidping/server/internal/secretref/mask"
@@ -31,6 +32,7 @@ func (h *Handler) maskAgentResult(
 	ctx context.Context, job *models.CheckJob, frame *agentcrypto.ClientFrame,
 ) (map[string]any, map[string]any, *checkerdef.Diagnostics) {
 	values := h.paramRefValues(ctx, job)
+	values = append(values, h.sealedParamRefValues(ctx, job)...)
 	values = append(values, h.connectionSecretValues(ctx, job)...)
 	if len(values) == 0 {
 		return frame.Output, frame.Metrics, frame.Diagnostics
@@ -92,6 +94,26 @@ func (h *Handler) paramRefValues(ctx context.Context, job *models.CheckJob) []st
 	}
 
 	return secretref.ReferenceValues(config, resolved)
+}
+
+// sealedParamRefValues returns the current values of the parameters referenced
+// inside the job's sealed secrets (issue #1885), which paramRefValues cannot
+// see. One that no longer resolves is left out.
+func (h *Handler) sealedParamRefValues(ctx context.Context, job *models.CheckJob) []string {
+	if job.ConfigSealed == nil {
+		return nil
+	}
+
+	var values []string
+
+	for _, name := range credentials.SealedParamRefs(*job.ConfigSealed) {
+		value, err := secretref.LookupParam(ctx, h.dbService, job.OrganizationUID, name)
+		if err == nil && value != "" {
+			values = append(values, value)
+		}
+	}
+
+	return values
 }
 
 // connectionSecretValues returns the password an mqtt check's connectionUid

@@ -146,6 +146,8 @@ With the `age` CLI, add the `_binding` to the plaintext yourself (below) and sen
 
 `fingerprints` must be the current recipients, else `409 SEALING_RECIPIENTS_CHANGED` with the current list. A config-as-code document (`/checks/import`, `/checks/apply`, `sp checks apply`) takes the same `sealedSecrets` object on each check; a stale one is an item error with code `SEALING_RECIPIENTS_CHANGED`, in the dry run too. Exports never contain secrets. The MCP tools `create_check` and `update_check` accept the same object. Compare the fingerprints with the ones your agents log at startup (`Agent sealing key`).
 
+*Since v0.79*, a secret can hold a `${param:KEY}` reference. The server cannot read it from the ciphertext: list the keys in `"paramRefs": ["KEY"]`. `solidping seal` and the dashboard do it for you. See [Parameters in a check of a private location](./private-locations.md#parameters).
+
 ## Binding to the target
 
 The sealed plaintext carries a reserved `_binding` next to the secrets: the check type and a SHA-256 digest of the check's *target fields*, the config keys that decide where the secrets go. Each check type lists them as `targetFields` in `GET /api/v1/orgs/:org/check-types`: `url` for HTTP, host, port and database for the database checks, host and port for TCP, SMTP, SSH and FTP, the script and its `env` for JS checks, every public key for plugin types, and the tunnel (`tunnelCheckUid`) for every type.
@@ -172,7 +174,7 @@ The binding does not cover a target the attacker already controls (it binds a na
 
 ## What the server still sees
 
-Check names, targets, public config, results, and notification tokens. The server can still edit the targets, but the agents refuse sealed secrets once a target changes (see [Binding to the target](#binding-to-the-target)).
+Check names, targets, public config, results, notification tokens, and the names of the parameters the secrets reference. The server can still edit the targets, but the agents refuse sealed secrets once a target changes (see [Binding to the target](#binding-to-the-target)).
 
 ## Threat model
 

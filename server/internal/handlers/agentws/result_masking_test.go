@@ -38,7 +38,10 @@ func (e *env) claimJobs() (map[string]string, func(frame agentcrypto.ClientFrame
 
 	conn, _, _ := e.enroll(e.mintToken(), "dc1-agent")
 
-	jobsResp := roundTrip(e.t, conn, agentcrypto.ClientFrame{Type: agentcrypto.MsgTypeClaim, ID: "c1", MaxJobs: 10})
+	jobsResp := roundTrip(e.t, conn, agentcrypto.ClientFrame{
+		Type: agentcrypto.MsgTypeClaim, ID: "c1", MaxJobs: 10,
+		Capabilities: []string{agentcrypto.ParamsCapability},
+	})
 	require.Equal(e.t, agentcrypto.MsgTypeJobs, jobsResp.Type)
 
 	jobs := make(map[string]string, len(jobsResp.Jobs))
@@ -166,9 +169,14 @@ func TestAgentResultStoredWhenParameterIsGone(t *testing.T) {
 	r := require.New(t)
 	e := newEnv(t)
 
-	// Never seeded: the reference does not resolve at receipt.
+	key := paramkeys.StorageKey("token")
+	r.NoError(e.dbSvc.SetOrgParameter(t.Context(), e.org.UID, key, maskedToken, true))
+
 	check := e.createConfigCheck("orphan-ref", models.JSONMap{"url": "https://acme.com/x?k=${param:token}"})
 	jobs, send := e.claimJobs()
+
+	// Deleted while the check runs: the reference does not resolve at receipt.
+	r.NoError(e.dbSvc.DeleteOrgParameter(t.Context(), e.org.UID, key))
 
 	frame := leakyFrame(jobs[check.UID])
 	r.Equal(agentcrypto.MsgTypeAck, send(frame).Type, "the result is not dropped")

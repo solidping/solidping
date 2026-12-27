@@ -652,6 +652,29 @@ needs the server-side envelope, so it saves normally and is flagged
 *needs re-seal* until an agent exists.)
 :::
 
+### Parameters in a check of a private location {#parameters}
+
+*Since v0.79*, `${param:KEY}` works in the checks of a private location, in the
+secret fields (a password, an SNMP community) as in the others. See
+[parameters and references](/cli#secrets-parameters-and-references).
+
+The server cannot open the secrets sealed for your agents, so it cannot replace
+a reference inside them. When you save the check, the names of the parameters it
+uses are stored next to the encrypted secrets, never their values. At each run,
+the server sends the values encrypted for the agent, and the agent fills them in
+just before the check. Changing a parameter applies to the next run, with
+nothing to save again.
+
+- The server and the agents need v0.79 or later. An older agent reports an error
+  that asks you to upgrade it.
+- A check saved before the update needs its secrets typed and saved once more.
+- A parameter cannot be used in the target (URL, host, port, database) of a check
+  with encrypted secrets: changing it would send them to another host. Write the
+  target itself.
+- Parameters are stored by the server, which can read them. For a secret that only
+  your agents may read, type it in the check, or use `${env:NAME}` on the agent.
+- Listings and crawls run from a private location do not get parameters.
+
 ### Crawl from a private location
 
 A [website crawl](./check-types.md#website-crawl) can target one private
