@@ -10,6 +10,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/i18n"
 	"github.com/fclairamb/solidping/server/internal/integrations/slack"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
 )
@@ -847,6 +848,13 @@ func (s *SlackSender) buildIncidentResolvedThreadReply(payload *Payload) *slack.
 			incidentRefLink(payload.Incident, incidentURL),
 			checkNameLink(checkURL, incidentURL, checkName, payload.Incident), duration,
 		)}
+	}
+
+	if info := DegradedInfoFor(payload.Incident); info.HasNewUsual() {
+		return &slack.MessageResponse{Text: ":white_circle: " +
+			incidentRefLink(payload.Incident, incidentURL) + info.newUsualTitleIn(
+			i18n.English, checkNameLink(checkURL, incidentURL, checkName, payload.Incident),
+		) + "."}
 	}
 
 	if info := DegradedInfoFor(payload.Incident); info != nil {

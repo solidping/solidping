@@ -407,6 +407,7 @@
         "degradedFailures": "{{name}} ist beeinträchtigt: {{failures}} Fehler in den letzten {{probes}} Probes",
         "degradedFailuresAvailability": "{{name}} ist beeinträchtigt: {{failures}} Fehler in den letzten {{probes}} Probes ({{availability, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}} % verfügbar)",
         "degradedSlow": "{{name}} ist beeinträchtigt: {{slow}} der letzten {{probes}} Probes waren langsamer als {{thresholdMs}} ms",
+        "degradedSlowAuto": "{{name}} ist beeinträchtigt: {{slow}} der letzten {{probes}} Probes waren deutlich langsamer als üblich (üblich: {{usualMs}} ms)",
         "sloFastBurn": "Schneller Verbrauch: Fehlerbudget von {{name}} wird mit {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x verbraucht",
         "sloSlowBurn": "Langsamer Verbrauch: Fehlerbudget von {{name}} wird mit {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x verbraucht"
       }

@@ -214,6 +214,8 @@
     "failuresNoAvailability_other": "直近 {slots} 回のプローブでの失敗: {count} 件",
     "slow_one": "直近 {slots} 回のプローブのうち {count} 件が {ms}ms より遅かった",
     "slow_other": "直近 {slots} 回のプローブのうち {ms}ms より遅かったもの: {count} 件",
+    "slowAuto_one": "直近 {slots} 回のプローブのうち {count} 件が通常より大幅に遅かった（通常 {usual}）",
+    "slowAuto_other": "直近 {slots} 回のプローブのうち通常（{usual}）より大幅に遅かったもの: {count} 件",
     "both": "{failures}、さらに {slow}",
     "pattern": "断続的なパターンが検出されました",
     "currentlyUp": "現在は正常です。",
@@ -240,6 +242,8 @@
     "lead": "対応は不要です。",
     "turnedOffText": "このチェックの性能低下の検出がオフになったため、開いていた性能低下の期間を終了しました。必ずしも復旧していたわけではありません。",
     "textBody": "性能低下の条件が期間を終了できるだけの期間、成立しなくなりました。",
+    "newUsualTitle": "{check} の通常の応答時間が変わりました: {now}（以前は {before}）",
+    "newUsualText": "通常の応答時間が {now}（以前は {before}）になったため、性能低下の期間を終了しました。",
     "historyKept": "記録された失敗と遅いレスポンスはチェックの履歴に残ります。パターンが止まっただけです。"
   }
 }

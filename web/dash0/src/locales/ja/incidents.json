@@ -407,6 +407,7 @@
         "degradedFailures": "{{name}} は性能低下中: 直近 {{probes}} 回のプローブのうち {{failures}} 回が失敗",
         "degradedFailuresAvailability": "{{name}} は性能低下中: 直近 {{probes}} 回のプローブのうち {{failures}} 回が失敗（可用性 {{availability, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}%）",
         "degradedSlow": "{{name}} は性能低下中: 直近 {{probes}} 回のプローブのうち {{slow}} 回が {{thresholdMs}}ms を超えました",
+        "degradedSlowAuto": "{{name}} は性能低下中: 直近 {{probes}} 回のプローブのうち {{slow}} 回が通常（{{usualMs}} ms）より大幅に遅くなりました",
         "sloFastBurn": "高速消費: {{name}} のエラーバジェットが {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x のペースで消費されています",
         "sloSlowBurn": "低速消費: {{name}} のエラーバジェットが {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x のペースで消費されています"
       }

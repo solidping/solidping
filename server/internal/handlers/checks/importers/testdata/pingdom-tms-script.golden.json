@@ -23,6 +23,7 @@
         "period": "10m",
         "confirmationPeriodSeconds": 1200,
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       }
     ]

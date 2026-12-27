@@ -407,6 +407,7 @@
         "degradedFailures": "{{name}} is degraded: {{failures}} failures in the last {{probes}} probes",
         "degradedFailuresAvailability": "{{name}} is degraded: {{failures}} failures in the last {{probes}} probes ({{availability, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}% available)",
         "degradedSlow": "{{name}} is degraded: {{slow}} of the last {{probes}} probes were slower than {{thresholdMs}}ms",
+        "degradedSlowAuto": "{{name}} is degraded: {{slow}} of the last {{probes}} probes were much slower than usual (usually {{usualMs}} ms)",
         "sloFastBurn": "Fast burn: {{name}} error budget burning at {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x",
         "sloSlowBurn": "Slow burn: {{name}} error budget burning at {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x"
       }

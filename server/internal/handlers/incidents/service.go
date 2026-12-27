@@ -1962,6 +1962,7 @@ const (
 	TitleKeyDegradedFailures             = "incident.title.degradedFailures"
 	TitleKeyDegradedFailuresAvailability = "incident.title.degradedFailuresAvailability"
 	TitleKeyDegradedSlow                 = "incident.title.degradedSlow"
+	TitleKeyDegradedSlowAuto             = "incident.title.degradedSlowAuto"
 	TitleKeySLOFastBurn                  = "incident.title.sloFastBurn"
 	TitleKeySLOSlowBurn                  = "incident.title.sloSlowBurn"
 )

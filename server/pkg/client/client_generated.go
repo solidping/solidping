@@ -7457,7 +7457,7 @@ type Check struct {
 	// DegradedFailuresWindow Window of the failure rule, counted in countable probes (not seconds). Always the resolved value, never null.
 	DegradedFailuresWindow *int `json:"degradedFailuresWindow,omitempty"`
 
-	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Always the resolved value, never null.
+	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Always the resolved value, never null.
 	DegradedSlow *int `json:"degradedSlow,omitempty"`
 
 	// DegradedSlowWindow Window of the slow rule, counted in countable probes. Always the resolved value, never null.
@@ -7575,7 +7575,13 @@ type Check struct {
 	// Scheduling Read-only scheduling telemetry, derived from the check's per-region scheduler jobs (max across regions). Present only on the check DETAIL response (GET by uid/slug) — never on list responses — and omitted until the check's first run produces a cost signal.
 	Scheduling *CheckScheduling `json:"scheduling,omitempty"`
 
-	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point.
+	// SlowAuto The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. New checks are on; every check that predates the field is off. Never set together with a `slowThresholdMs` above 0.
+	SlowAuto *bool `json:"slowAuto,omitempty"`
+
+	// SlowBaseline What the automatic slow rule currently compares each region with. Read-only, refreshed about once an hour. Empty while learning (a region needs 20 successful probes in the last 24 hours) and when `slowAuto` is false.
+	SlowBaseline *[]SlowBaselineRegion `json:"slowBaseline,omitempty"`
+
+	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point.
 	SlowThresholdMs *int    `json:"slowThresholdMs,omitempty"`
 	Slug            *string `json:"slug,omitempty"`
 
@@ -7870,7 +7876,7 @@ type CheckListItem struct {
 	// DegradedFailuresWindow Window of the failure rule, counted in countable probes (not seconds). Always the resolved value, never null.
 	DegradedFailuresWindow *int `json:"degradedFailuresWindow,omitempty"`
 
-	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Always the resolved value, never null.
+	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Always the resolved value, never null.
 	DegradedSlow *int `json:"degradedSlow,omitempty"`
 
 	// DegradedSlowWindow Window of the slow rule, counted in countable probes. Always the resolved value, never null.
@@ -7988,7 +7994,13 @@ type CheckListItem struct {
 	// Scheduling Read-only scheduling telemetry, derived from the check's per-region scheduler jobs (max across regions). Present only on the check DETAIL response (GET by uid/slug) — never on list responses — and omitted until the check's first run produces a cost signal.
 	Scheduling *CheckScheduling `json:"scheduling,omitempty"`
 
-	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point.
+	// SlowAuto The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. New checks are on; every check that predates the field is off. Never set together with a `slowThresholdMs` above 0.
+	SlowAuto *bool `json:"slowAuto,omitempty"`
+
+	// SlowBaseline What the automatic slow rule currently compares each region with. Read-only, refreshed about once an hour. Empty while learning (a region needs 20 successful probes in the last 24 hours) and when `slowAuto` is false.
+	SlowBaseline *[]SlowBaselineRegion `json:"slowBaseline,omitempty"`
+
+	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point.
 	SlowThresholdMs *int    `json:"slowThresholdMs,omitempty"`
 	Slug            *string `json:"slug,omitempty"`
 
@@ -8464,7 +8476,7 @@ type CreateCheckFromTemplateRequest struct {
 	// DegradedFailuresWindow Window of the failure rule, counted in countable probes (not seconds). Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedFailures` (this request's value if sent, the default of 5 otherwise); send both together to move the pair.
 	DegradedFailuresWindow *int `json:"degradedFailuresWindow,omitempty"`
 
-	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this request's value if sent, the default of 6 otherwise).
+	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this request's value if sent, the default of 6 otherwise).
 	DegradedSlow *int `json:"degradedSlow,omitempty"`
 
 	// DegradedSlowWindow Window of the slow rule, counted in countable probes. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedSlow` (this request's value if sent, the default of 3 otherwise).
@@ -8532,7 +8544,10 @@ type CreateCheckFromTemplateRequest struct {
 	// Example: 3600
 	ReminderIntervalSeconds *int `json:"reminderIntervalSeconds"`
 
-	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point.
+	// SlowAuto The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. Defaults to true, or to false when `slowThresholdMs` is sent. `true` with a `slowThresholdMs` above 0 is rejected with `VALIDATION_ERROR`.
+	SlowAuto *bool `json:"slowAuto,omitempty"`
+
+	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point. Rejected with `VALIDATION_ERROR` when it is above 0 and `slowAuto` is true. Sending it without `slowAuto`, 0 included, creates the check with `slowAuto` false.
 	SlowThresholdMs *int `json:"slowThresholdMs,omitempty"`
 
 	// Slug URL-friendly identifier (auto-generated from URL if not provided)
@@ -8594,7 +8609,7 @@ type CreateCheckRequest struct {
 	// DegradedFailuresWindow Window of the failure rule, counted in countable probes (not seconds). Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedFailures` (this request's value if sent, the default of 5 otherwise); send both together to move the pair.
 	DegradedFailuresWindow *int `json:"degradedFailuresWindow,omitempty"`
 
-	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this request's value if sent, the default of 6 otherwise).
+	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this request's value if sent, the default of 6 otherwise).
 	DegradedSlow *int `json:"degradedSlow,omitempty"`
 
 	// DegradedSlowWindow Window of the slow rule, counted in countable probes. Omit to store no value at all, which means "use the default". Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedSlow` (this request's value if sent, the default of 3 otherwise).
@@ -8653,7 +8668,10 @@ type CreateCheckRequest struct {
 	// Example: 3600
 	ReminderIntervalSeconds *int `json:"reminderIntervalSeconds"`
 
-	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point.
+	// SlowAuto The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. Defaults to true, or to false when `slowThresholdMs` is sent. `true` with a `slowThresholdMs` above 0 is rejected with `VALIDATION_ERROR`.
+	SlowAuto *bool `json:"slowAuto,omitempty"`
+
+	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point. Rejected with `VALIDATION_ERROR` when it is above 0 and `slowAuto` is true. Sending it without `slowAuto`, 0 included, creates the check with `slowAuto` false.
 	SlowThresholdMs *int `json:"slowThresholdMs,omitempty"`
 
 	// Slug URL-friendly identifier (auto-generated from URL if not provided)
@@ -13016,6 +13034,21 @@ type SigningKeysResponseKeysSource string
 // SigningKeysResponseKeysType session signs session tokens; link signs the links sent in mails and messages and the signed file URLs.
 type SigningKeysResponseKeysType string
 
+// SlowBaselineRegion The usual response time of a check in one region.
+type SlowBaselineRegion struct {
+	// LimitMs A probe that takes longer than this counts as slow, in milliseconds.
+	LimitMs int `json:"limitMs"`
+
+	// Region The region, empty when the probes carry none.
+	Region string `json:"region"`
+
+	// Samples How many successful probes the median stands on.
+	Samples int `json:"samples"`
+
+	// UsualMs Median response time over the last 24 hours, in milliseconds.
+	UsualMs int `json:"usualMs"`
+}
+
 // StatusCounts Tallies the page's resources per overallStatus category.
 type StatusCounts struct {
 	Degraded    int `json:"degraded"`
@@ -13998,7 +14031,7 @@ type UpdateCheckRequest struct {
 	// DegradedFailuresWindow Window of the failure rule, counted in countable probes (not seconds). Omit to leave unchanged. Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedFailures` (this request's value if sent, otherwise the check's stored value, or the default of 5) — shrinking the window alone would strand the M above it. Send both together to move the pair.
 	DegradedFailuresWindow *int `json:"degradedFailuresWindow,omitempty"`
 
-	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` successful probes took longer than `slowThresholdMs`. 0 = off. Omit to leave unchanged. Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this request's value if sent, otherwise the check's stored value, or the default of 6).
+	// DegradedSlow Degraded detection, slow rule: fires when this many of the last `degradedSlowWindow` countable probes were slow: successful, and longer than `slowThresholdMs` or than usual (`slowAuto`). 0 = off. Omit to leave unchanged. Rejected with `VALIDATION_ERROR` when it exceeds the EFFECTIVE `degradedSlowWindow` (this request's value if sent, otherwise the check's stored value, or the default of 6).
 	DegradedSlow *int `json:"degradedSlow,omitempty"`
 
 	// DegradedSlowWindow Window of the slow rule, counted in countable probes. Omit to leave unchanged. Rejected with `VALIDATION_ERROR` when it falls below the EFFECTIVE `degradedSlow` (this request's value if sent, otherwise the check's stored value, or the default of 3).
@@ -14061,7 +14094,10 @@ type UpdateCheckRequest struct {
 	// Sample `false` keeps a first-boot sample: it becomes an ordinary check (no-op on a check that is not a sample). `true` is a `VALIDATION_ERROR` on field `sample`: a check cannot be turned into a sample. Changing the stored config of a sample has the same effect as `false`; a rename does not.
 	Sample *bool `json:"sample,omitempty"`
 
-	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds. 0 = the slow rule is off. There is no auto-baselining; around 2x the observed p95 is the usual starting point. Omit to leave unchanged.
+	// SlowAuto The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. `true` resets `slowThresholdMs` to 0, and together with a `slowThresholdMs` above 0 is rejected with `VALIDATION_ERROR`. Omit to leave unchanged.
+	SlowAuto *bool `json:"slowAuto,omitempty"`
+
+	// SlowThresholdMs Response time above which a successful probe counts as slow, in milliseconds: the fixed form of the slow rule. 0 = no fixed threshold, so the slow rule is off unless `slowAuto` is true. Around 2x the observed p95 is the usual starting point. Rejected with `VALIDATION_ERROR` when it is above 0 and `slowAuto` is true. Above 0 without `slowAuto`, it turns `slowAuto` off; 0 without `slowAuto` leaves it alone. Omit to leave unchanged.
 	SlowThresholdMs *int    `json:"slowThresholdMs,omitempty"`
 	Slug            *string `json:"slug,omitempty"`
 

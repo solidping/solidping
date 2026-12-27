@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/degraded"
 )
 
 // Degraded-detection validation errors (spec 2026-09-22-03).
@@ -27,6 +30,10 @@ var (
 	// request that shrinks only the window below the effective M leaves exactly
 	// the same dead rule behind.
 	errDegradedNExceededByM = errors.New("is below the effective M")
+	// errSlowAutoWithThreshold refuses a request that asks for both forms of
+	// the slow rule at once (spec 2026-12-26-04).
+	errSlowAutoWithThreshold = errors.New(
+		"cannot be true together with slowThresholdMs > 0: send slowThresholdMs 0, or slowAuto false")
 )
 
 // Field names for the degraded-detection knobs (spec 2026-09-22-03), mirroring
@@ -41,6 +48,7 @@ const (
 	fieldDegradedSlowWindow     = "degradedSlowWindow"
 	fieldSlowThresholdMs        = "slowThresholdMs"
 	fieldDegradedEnabled        = "degradedEnabled"
+	fieldSlowAuto               = "slowAuto"
 )
 
 // degradedRuleHint spells out the invariant both refusals violate, appended to
@@ -53,6 +61,16 @@ const degradedRuleHint = "M of N requires M <= N, or set M to 0 to turn the rule
 const maxDegradedWindow = 1000
 
 var errDegradedWindowTooLarge = fmt.Errorf("must be <= %d probes", maxDegradedWindow)
+
+// isDegradedFieldError reports a refused degraded-detection setting: each of
+// these is the caller's to fix, so a 400 and never a 500.
+func isDegradedFieldError(err error) bool {
+	return errors.Is(err, errDegradedNegative) ||
+		errors.Is(err, errDegradedWindowTooLarge) ||
+		errors.Is(err, errDegradedMExceedsN) ||
+		errors.Is(err, errDegradedNExceededByM) ||
+		errors.Is(err, errSlowAutoWithThreshold)
+}
 
 // applyDegradedCreate copies the degraded configuration from a create request
 // onto the new check. An absent field stays nil — NULL in the database, which
@@ -76,6 +94,20 @@ func applyDegradedCreate(check *models.Check, req *CreateCheckRequest) error {
 		SlowWindow:     models.DefaultDegradedSlowWindow,
 	}); err != nil {
 		return err
+	}
+
+	slowAuto, err := resolveSlowMode(req.SlowAuto, req.SlowThresholdMs)
+	if err != nil {
+		return err
+	}
+
+	switch {
+	case slowAuto != nil:
+		check.SlowAuto = *slowAuto
+	case req.SlowThresholdMs != nil:
+		// A create that sends slowThresholdMs, 0 included, comes from a client
+		// that chose the fixed form or no slow rule at all.
+		check.SlowAuto = false
 	}
 
 	check.DegradedFailures = req.DegradedFailures
@@ -126,14 +158,80 @@ func applyDegradedUpdate(
 		return err
 	}
 
+	slowAuto, err := resolveSlowMode(req.SlowAuto, req.SlowThresholdMs)
+	if err != nil {
+		return err
+	}
+
 	update.DegradedFailures = req.DegradedFailures
 	update.DegradedFailuresWindow = req.DegradedFailuresWindow
 	update.DegradedSlow = req.DegradedSlow
 	update.DegradedSlowWindow = req.DegradedSlowWindow
 	update.SlowThresholdMs = req.SlowThresholdMs
 	update.DegradedEnabled = req.DegradedEnabled
+	update.SlowAuto = slowAuto
+
+	// Turning the automatic rule on drops the fixed threshold it replaces. With
+	// none to drop the column is left alone, so an unconfigured one stays NULL.
+	if slowAuto != nil && *slowAuto && req.SlowThresholdMs == nil && check.EffectiveSlowThresholdMs() > 0 {
+		zero := 0
+		update.SlowThresholdMs = &zero
+	}
 
 	return nil
+}
+
+// resolveSlowMode combines the two fields that pick the form of the slow rule
+// and returns the slowAuto the request asks for, nil when it has no opinion.
+//
+// A client that predates slowAuto keeps working: a threshold above 0 on its own
+// turns the automatic form off, and a 0 on its own says nothing (such a client
+// re-sends the whole check).
+func resolveSlowMode(slowAuto *bool, thresholdMs *int) (*bool, error) {
+	fixed := thresholdMs != nil && *thresholdMs > 0
+
+	switch {
+	case slowAuto != nil && *slowAuto && fixed:
+		return nil, fmt.Errorf("%s: %w", fieldSlowAuto, errSlowAutoWithThreshold)
+	case slowAuto == nil && fixed:
+		off := false
+
+		return &off, nil
+	default:
+		return slowAuto, nil
+	}
+}
+
+// SlowBaselineResponse is one region of a check's read-only slowBaseline.
+type SlowBaselineResponse struct {
+	// Region is empty for probes that carry none.
+	Region  string `json:"region"`
+	UsualMs int    `json:"usualMs"`
+	LimitMs int    `json:"limitMs"`
+	Samples int    `json:"samples"`
+}
+
+// slowBaselineResponse renders the stored baseline, ordered by region. Never
+// nil, and empty for a check that does not use it: the sweep stops refreshing
+// the numbers then, so they would only get stale.
+func slowBaselineResponse(check *models.Check) []SlowBaselineResponse {
+	out := make([]SlowBaselineResponse, 0, len(check.SlowBaseline))
+
+	if !check.SlowAuto {
+		return out
+	}
+
+	for _, region := range slices.Sorted(maps.Keys(check.SlowBaseline)) {
+		entry := check.SlowBaseline[region]
+		out = append(out, SlowBaselineResponse{
+			Region:  region,
+			UsualMs: entry.UsualMs,
+			LimitMs: degraded.SlowLimitMs(entry.UsualMs),
+			Samples: entry.Samples,
+		})
+	}
+
+	return out
 }
 
 // DegradedIncidentResolver closes the open degraded incident of a check whose

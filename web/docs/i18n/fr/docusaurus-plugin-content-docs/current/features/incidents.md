@@ -236,6 +236,9 @@ temps réel :
 L'incident s'ouvre (ou se résout) au premier résultat qui arrive une fois la période
 écoulée. `0` ouvre l'incident au premier résultat en échec, ou le résout au premier
 résultat passant. Un résultat `warning` ne démarre ni ne réinitialise aucune des deux périodes.
+Un [contrôle inversé](./check-types.md#inverted-result) suit les mêmes règles : ce qu'il signale en
+échec (sa condition est remplie) démarre la période de confirmation, et ce qu'il signale comme passant
+la réinitialise.
 
 | Tableau de bord (**Suivi des incidents**) | API | Config as code | Défaut |
 |---|---|---|---|
@@ -295,10 +298,38 @@ cooldown de ré-ouverture × la période du contrôle, maintenue entre 2 et 30 m
 
 Un contrôle qui est up mais échoue de temps en temps, ou répond lentement, ouvre un
 incident **degraded** (ambre) au lieu d'une panne. Par défaut il s'ouvre après
-5 échecs sur les 60 dernières sondes, ou 3 sondes lentes sur les 6 dernières lorsqu'un seuil de
-lenteur est défini. Les deux règles se règlent par contrôle. Aucun incident dégradé ne s'ouvre tant que
-le contrôle a une panne ouverte, et les sondes d'une panne déjà résolue
-ne sont pas comptées.
+5 échecs sur les 60 dernières sondes, ou 3 sondes lentes sur les 6 dernières. Les deux règles
+se règlent par contrôle. Aucun incident dégradé ne s'ouvre tant que le contrôle a une panne
+ouverte, et les sondes d'une panne déjà résolue ne sont pas comptées.
+
+Ce qui compte comme une sonde lente se choisit dans la section **Détection de dégradation** du
+formulaire du contrôle :
+
+- **Plus lent que d'habitude** (`slowAuto`, depuis la v0.79) : aucun nombre à choisir. Chaque sonde
+  est comparée au temps de réponse habituel du contrôle dans sa propre région, la médiane des
+  dernières 24 heures. Elle est lente au-delà de 4 fois le temps habituel, et d'au moins 1 seconde
+  de plus : un contrôle qui prend d'habitude 200 ms est lent au-delà de 1,2 s, un contrôle qui prend
+  d'habitude 2 s au-delà de 8 s. Les nouveaux contrôles commencent dans ce mode ; ceux que vous
+  aviez avant la v0.79 gardent le leur, activez-le contrôle par contrôle.
+- **Seuil fixe** (`slowThresholdMs`) : une sonde réussie au-delà de ce nombre de millisecondes est
+  lente, quelle que soit la région.
+- **Désactivé**.
+
+« Plus lent que d'habitude » demande 20 sondes réussies sur les dernières 24 heures dans une région
+avant que quoi que ce soit y compte comme lent, et met à jour le temps habituel environ une fois par
+heure. Le formulaire montre le temps habituel et la limite de chaque région, et l'API les renvoie
+dans `slowBaseline`. Un contrôle exécuté moins souvent que toutes les 70 minutes environ n'y arrive
+jamais : utilisez un seuil fixe pour celui-là.
+
+Les contrôles passifs (heartbeat, e-mail...) n'ont pas de temps de réponse : « plus lent que
+d'habitude » ne s'applique jamais à eux. La seule durée qu'ils peuvent avoir est le `durationMs`
+envoyé par un ping de heartbeat, le temps qu'a pris votre tâche : un seuil fixe fonctionne sur cette
+durée. Pour les autres contrôles passifs, seule la règle d'échecs compte.
+
+Si le contrôle reste lent plus de 12 heures environ, cela devient son nouveau temps de réponse
+habituel : l'incident se résout et la notification donne le nouveau temps et l'ancien au lieu de dire
+que le contrôle est de nouveau stable. Une cible lente chaque nuit à la même heure est signalée chaque
+nuit : utilisez une fenêtre de maintenance, un seuil fixe, ou désactivez la règle.
 
 Un incident dégradé se résout de lui-même une fois que la règle a été fausse pendant autant de
 sondes consécutives que sa fenêtre. Toute résolution, manuelle ou automatique, redémarre le
@@ -411,6 +442,10 @@ avis**.
   d'afficher le composant en panne tant que la vérification n'est pas repassée,
   et si elle échoue de nouveau, le même incident se rouvre.
 - Résoudre une publication propose de résoudre aussi l'incident lié.
+- Depuis la v0.78 : quand l'incident est résolu mais qu'une publication est encore
+  ouverte, **Résoudre sur la page de statut** la clôt en un clic, avec un message
+  « résolu » standard dans la langue de la page. L'avertissement de la liste des
+  contrôles et celui de la page de statut ont le même bouton.
 - La page publique s'actualise seule, à l'intervalle réglé sur la page (30 s par
   défaut) : inutile de la recharger à la main.
 

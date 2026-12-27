@@ -392,6 +392,8 @@ func (s *MSTeamsBotSender) degradedFollowUpText(payload *Payload, checkName stri
 		return fmt.Sprintf("🔁 %s is degraded again (relapse #%d).", checkName, payload.Incident.RelapseCount)
 	case degradedTurnedOff(payload.Incident):
 		return "⚪ " + checkName + ": " + degradedResolvedSentence(payload.Incident)
+	case degradedNewUsual(payload.Incident):
+		return "⚪ " + degradedResolvedTitle(payload.Incident, checkName) + "."
 	case payload.Incident.ResolvedAt != nil:
 		return fmt.Sprintf("🟢 %s is steady again after %s.",
 			checkName, formatDuration(payload.Incident.ResolvedAt.Sub(payload.Incident.StartedAt)))
@@ -483,6 +485,10 @@ func (s *MSTeamsBotSender) degradedTitleAndColor(payload *Payload, checkName str
 
 		if degradedTurnedOff(payload.Incident) {
 			return "⚪ " + checkName + ": degraded detection turned OFF", msteams.CardColorGood, true
+		}
+
+		if degradedNewUsual(payload.Incident) {
+			return "⚪ " + degradedResolvedTitle(payload.Incident, checkName), msteams.CardColorGood, true
 		}
 
 		return "🟢 " + checkName + " is STEADY AGAIN", msteams.CardColorGood, true

@@ -240,6 +240,7 @@ func TestInvertedDiffReportsChange(t *testing.T) {
 		Config:          map[string]any{"url": "https://acme.com/moved"},
 		Enabled:         true,
 		DegradedEnabled: true,
+		SlowAuto:        true,
 		Inverted:        true,
 	}
 
@@ -249,6 +250,7 @@ func TestInvertedDiffReportsChange(t *testing.T) {
 			Config:          map[string]any{"url": "https://acme.com/same"},
 			Enabled:         true,
 			DegradedEnabled: true,
+			SlowAuto:        true,
 		},
 		flipped,
 	), checks.ApplyOptions{DryRun: true})

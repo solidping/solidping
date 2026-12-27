@@ -21,6 +21,7 @@ func TestTitleKeysExistInDashboardLocales(t *testing.T) {
 	keys := []string{
 		TitleKeyDown, TitleKeyDownUnnamed,
 		TitleKeyDegradedFailures, TitleKeyDegradedFailuresAvailability, TitleKeyDegradedSlow,
+		TitleKeyDegradedSlowAuto,
 		TitleKeySLOFastBurn, TitleKeySLOSlowBurn,
 	}
 

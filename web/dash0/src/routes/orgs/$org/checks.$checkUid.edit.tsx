@@ -53,9 +53,8 @@ function CheckEditPage() {
   const { user: authUser } = useAuth();
   const isDemoSession = useIsDemoSession();
   const cloneCheck = useCloneCheck(org);
-  // The slow rule needs a threshold and there is deliberately no auto-baselining
-  // (spec 2026-09-22-03), so the form suggests ~2x the check's observed p95 and
-  // the operator commits to it. Read from the HOUR rollups, which is where
+  // The fixed form of the slow rule needs a threshold: the form suggests ~2x the
+  // check's observed p95 and the operator commits to it. Read from the HOUR rollups, which is where
   // `DurationP95` lives; a check with too little history simply gets no
   // suggestion rather than a number invented from three probes.
   const { data: recentRollups } = useResults(org, {

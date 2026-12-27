@@ -407,6 +407,7 @@
         "degradedFailures": "{{name}} с пониженной производительностью: {{failures}} сбоев за последние {{probes}} зондов",
         "degradedFailuresAvailability": "{{name}} с пониженной производительностью: {{failures}} сбоев за последние {{probes}} зондов (доступность {{availability, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}%)",
         "degradedSlow": "{{name}} с пониженной производительностью: {{slow}} из последних {{probes}} зондов медленнее {{thresholdMs}} мс",
+        "degradedSlowAuto": "{{name}} с пониженной производительностью: {{slow}} из последних {{probes}} зондов намного медленнее обычного (обычно {{usualMs}} мс)",
         "sloFastBurn": "Быстрое расходование: бюджет ошибок {{name}} расходуется со скоростью {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x",
         "sloSlowBurn": "Медленное расходование: бюджет ошибок {{name}} расходуется со скоростью {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x"
       }

@@ -407,6 +407,7 @@
         "degradedFailures": "{{name}} 已降级：最近 {{probes}} 次探测中有 {{failures}} 次失败",
         "degradedFailuresAvailability": "{{name}} 已降级：最近 {{probes}} 次探测中有 {{failures}} 次失败（可用率 {{availability, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}%）",
         "degradedSlow": "{{name}} 已降级：最近 {{probes}} 次探测中有 {{slow}} 次慢于 {{thresholdMs}}ms",
+        "degradedSlowAuto": "{{name}} 已降级：最近 {{probes}} 次探测中有 {{slow}} 次明显慢于平时（平时 {{usualMs}} ms）",
         "sloFastBurn": "快速燃烧：{{name}} 错误预算燃烧速率为 {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x",
         "sloSlowBurn": "缓慢燃烧：{{name}} 错误预算燃烧速率为 {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x"
       }
