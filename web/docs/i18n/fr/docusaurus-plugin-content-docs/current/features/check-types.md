@@ -2199,6 +2199,8 @@ jeu [Pterodactyl](https://pterodactyl.io) (ou un panneau Pelican, qui garde la
 même API client) par son API client. Il ne fait que lire : il ne démarre,
 n'arrête ni ne modifie jamais un serveur.
 
+Sur Pelican, l'[extension Pelican](./pelican.md) fait toute la mise en place depuis le panneau.
+
 Créez une **clé d'API client** (`ptlc_…`, ou `pacc_…` sur Pelican) dans le panneau,
 sous *Compte*, puis *Identifiants API*. Les clés d'application (`ptla_…`) sont refusées. La clé est
 un secret : elle est chiffrée au repos et n'est plus jamais affichée.

@@ -1895,6 +1895,8 @@ The check reports online players, max players, MOTD, and version. It fails if th
 game server panel (or a Pelican panel, which keeps the same Client API) through
 its Client API. It only reads: it never starts, stops or changes a server.
 
+On Pelican, the [Pelican plugin](./pelican.md) sets all of this up from the panel.
+
 Create a **Client API key** (`ptlc_…`, or `pacc_…` on Pelican) in the panel, under
 *Account*, then *API Credentials*. Application keys (`ptla_…`) are refused. The key is a secret: it
 is encrypted at rest and never shown again.
