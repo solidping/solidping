@@ -34,6 +34,7 @@ import { MaintenanceScheduleSummary } from "@/components/shared/maintenance-sche
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { LeaveConfirmDialog } from "@/components/shared/leave-confirm-dialog";
 import { snapshotsEqual } from "@/lib/form-snapshot";
+import { statusPageLabel } from "@/lib/status-page-label";
 
 export interface MaintenanceWindowFormChecks {
   checkUids: string[];
@@ -771,7 +772,7 @@ export function MaintenanceWindowForm({
                       )
                     }
                   />
-                  <Label htmlFor={`mw-page-${page.uid}`}>{page.name}</Label>
+                  <Label htmlFor={`mw-page-${page.uid}`}>{statusPageLabel(page)}</Label>
                 </div>
               ))
             )}

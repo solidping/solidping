@@ -128,6 +128,7 @@ import {
 import { SelectorClaimedElsewhereAlert } from "@/components/shared/selector-claimed-elsewhere-alert";
 import { ApiError } from "@/api/client";
 import { STATUS_BASE } from "@/lib/base-path";
+import { statusPageLabel } from "@/lib/status-page-label";
 
 export const Route = createFileRoute("/orgs/$org/status-pages/$statusPageUid/")(
   {
@@ -1609,7 +1610,7 @@ function StatusPageDetailPage() {
               className="text-xl font-semibold tracking-tight sm:text-2xl truncate"
               data-testid="status-page-detail-title"
             >
-              {page.name}
+              {statusPageLabel(page)}
             </h1>
             {page.isDefault && (
               <Star className="h-4 w-4 text-yellow-500 fill-yellow-500 shrink-0" />

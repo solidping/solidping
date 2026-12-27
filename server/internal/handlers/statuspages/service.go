@@ -155,6 +155,9 @@ var (
 	ErrResourceTargetInvalid = errors.New("exactly one of checkUid, checkGroupUid or selector must be set")
 	// ErrSlugConflict is returned when a slug already exists.
 	ErrSlugConflict = errors.New("slug already exists")
+	// ErrNameRequired is returned when a status page name is empty or only
+	// made of spaces: the page would show as a blank row everywhere it is listed.
+	ErrNameRequired = errors.New("status page name is required")
 	// ErrInvalidSlugFormat is returned when a slug has an invalid format.
 	ErrInvalidSlugFormat = errors.New("invalid slug format")
 	// ErrInvalidHistoryPeriod is returned when historyPeriod is not one of the
@@ -1553,6 +1556,10 @@ func daysForPeriod(period models.StatusPagePeriod) int {
 // one function so CreateStatusPage itself stays under the
 // cyclomatic-complexity budget, mirroring validateStatusPageUpdate.
 func validateCreateStatusPage(req *CreateStatusPageRequest) (*string, error) {
+	if err := validatePageName(&req.Name); err != nil {
+		return nil, err
+	}
+
 	if err := validateHistoryPeriod(req.HistoryPeriod); err != nil {
 		return nil, err
 	}
@@ -1593,6 +1600,16 @@ func validateCreateStatusPage(req *CreateStatusPageRequest) (*string, error) {
 	// nil `current` — there is no page yet, so "password visibility needs a
 	// password" has no prior hash to fall back on.
 	return resolvePasswordChange(nil, req.Visibility, req.Password)
+}
+
+// validatePageName rejects a blank name. nil means the request leaves the name
+// alone, so a page that already has a blank one can still be edited.
+func validatePageName(name *string) error {
+	if name != nil && strings.TrimSpace(*name) == "" {
+		return ErrNameRequired
+	}
+
+	return nil
 }
 
 // resolveCreateCheckUIDs resolves every entry of a create-status-page
@@ -1789,7 +1806,10 @@ func (s *Service) GetStatusPage(
 func (s *Service) validateStatusPageUpdate(
 	ctx context.Context, orgUID string, page *models.StatusPage, req *UpdateStatusPageRequest,
 ) (*models.StatusPageSettings, error) {
-	if err := s.validatePageSlugChange(ctx, orgUID, page.Slug, req.Slug); err != nil {
+	if err := cmp.Or(
+		validatePageName(req.Name),
+		s.validatePageSlugChange(ctx, orgUID, page.Slug, req.Slug),
+	); err != nil {
 		return nil, err
 	}
 
