@@ -1190,8 +1190,16 @@ func (b *WSBackend) activateConn(
 	b.noteInbound()
 	b.warnIfBelowMinimum(ctx, hello.MinAgentVersion)
 
-	go b.readPump(pumpCtx, conn)
-	go b.pingLoop(pumpCtx, conn)
+	// The read pump ends as soon as the connection is closed, by either side:
+	// its ping loop ends with it, not at its next tick.
+	pingCtx, stopPing := context.WithCancel(pumpCtx)
+
+	go func() {
+		defer stopPing()
+
+		b.readPump(pumpCtx, conn)
+	}()
+	go b.pingLoop(pingCtx, conn)
 
 	// Set the configured idle window when the server stores another one. Off
 	// this goroutine: it talks to the server over the connection just
@@ -1407,8 +1415,8 @@ func (b *WSBackend) dispatchUnsolicited(ctx context.Context, frame *agents.Serve
 
 // pingLoop keepalives one connection. A failed ping means a half-open link:
 // retire the conn and let the supervisor reconnect. Bounds detection latency
-// to seconds instead of the OS TCP timeout. Ends when the conn is no longer
-// the active one.
+// to seconds instead of the OS TCP timeout. Ends when the conn is closed (ctx)
+// or no longer the active one.
 //
 // Legacy cadence: a ping every pingInterval with a pingInterval/2 timeout.
 // With an idle window: a ping only after one and a half windows without
