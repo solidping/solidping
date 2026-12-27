@@ -74,9 +74,9 @@ Clock and delays injected, no real sleeping. Against the fake server (`ws_reconn
 - Logs: one ERROR per refusal and status, no ERROR per claim.
 - `-race`; and a request made during a refusal returns at once.
 
-## Open questions
+## Resolved open questions
 
-- **A token that is refused as well.** A one-shot token often stays in the environment after the enrollment. A deleted agent with such a spent token gets two 401 per try, every 5 s, and the report only asks to slow down agents without a token. **Recommended: slow it down too**, once the server has refused both the identity and the token. Each try still does the reconnect then the enrollment, so the path of section 3 is the same. The first re-enrollment stays immediate, and a new token means a restart, which dials at once. Trade-off: a token refused by mistake takes up to 10 min to be tried again.
+- **A token that is refused as well** (recommended answer adopted). Slow the agent down too, once the server has refused both the stored identity and the enrollment token. Each try still does the reconnect then the enrollment, so the path of section 3 is the same. The first re-enrollment stays immediate, and a new token means a restart, which dials at once. Accepted trade-off: a token refused by mistake takes up to 10 min to be tried again.
 
 ## Out of scope
 
