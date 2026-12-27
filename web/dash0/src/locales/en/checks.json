@@ -1202,6 +1202,8 @@
     "apiKeyHelp": "A Client API key (ptlc_…), created in the panel under Account, then API Credentials. Application keys (ptla_…) are refused. The check only reads.",
     "serverOptional": "Server identifier (optional)",
     "serverHelp": "Leave it empty to watch the panel itself; turn on discovery below to list its servers. Set it (the 8 characters in the server's address in the panel) to watch that server's state and usage.",
+    "allServers": "All the servers of the panel",
+    "allServersHelp": "Needs the API key of an administrator. Without it, only the servers that user owns or shares are listed.",
     "usageThresholds": "Usage warnings (optional)",
     "usageThresholdsHelp": "Warn when the server goes past this share of its own limit. A resource without a limit in the panel is never compared.",
     "maxCpuPercent": "Max CPU (%)",

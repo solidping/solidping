@@ -99,6 +99,9 @@
     },
     "labeledNote": "Um monitor é criado para cada contêiner com o label solidping.auto=true, ou com um label solidping.check.<key>.",
     "allNote": "Um monitor é criado para cada contêiner deste host, exceto os que têm o label solidping.enable=false.",
+    "allServersOption": "Para todos os servidores",
+    "allServersNote": "Um monitor é criado para cada servidor que a chave enxerga. Exclua um monitor para deixar o servidor dele de fora.",
+    "hintServersAuto": "O monitor também lista os servidores deste painel e cria monitores para eles. Um monitor é pausado quando seu servidor é excluído e retomado quando ele volta.",
     "address": "Endereço do host Docker",
     "addressHint": "Nome do host ou IP em que as portas publicadas dos contêineres respondem.",
     "addressMissing": "Sem ele, nenhum monitor é criado para as portas publicadas."
@@ -132,7 +135,7 @@
     },
     "warnings": {
       "check_quota_reached": "Cota de monitores atingida: alguns não foram criados",
-      "agent_outdated": "Atualize o agente: ele não vê os contêineres parados, então nenhum monitor é pausado"
+      "agent_outdated": "Atualize o agente: ele não sabe dizer o que foi removido, então nenhum monitor é pausado"
     }
   },
   "suggestions": {

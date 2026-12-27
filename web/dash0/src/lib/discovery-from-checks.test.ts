@@ -100,21 +100,37 @@ describe("discoveryConfigValue", () => {
 // Spec 2026-12-22-01: checks created automatically.
 describe("automatic creation", () => {
   const on = { enabled: true, schedule: "periodic", period: "15m", goneAfter: 2 } as const;
+  const labels = { supportsAutoCreate: true, autoCreateFromLabels: true };
+  const servers = { supportsAutoCreate: true, autoCreateFromLabels: false };
+
+  // Spec 2026-12-27-01: the server refuses "labeled" and an address on a panel.
+  it("writes neither labeled nor an address for a type without labels", () => {
+    expect(discoveryConfigValue({ ...on, autoCreate: "labeled", address: "a" }, servers)).toEqual({
+      period: "15m",
+      goneAfter: 2,
+    });
+    expect(discoveryConfigValue({ ...on, autoCreate: "all", address: "a" }, servers)).toEqual({
+      period: "15m",
+      goneAfter: 2,
+      autoCreate: "all",
+    });
+    expect(createsChecks({ ...on, autoCreate: "labeled" }, servers)).toBe(false);
+  });
 
   it("reads the mode and the address back, anything else as off", () => {
     const stored = { discovery: { period: "15m", goneAfter: 2, autoCreate: "all", address: "docker.acme.com" } };
     expect(discoverySettingsFrom(stored)).toEqual({ ...on, autoCreate: "all", address: "docker.acme.com" });
-    expect(discoveryConfigValue(discoverySettingsFrom(stored), true)).toEqual(stored.discovery);
+    expect(discoveryConfigValue(discoverySettingsFrom(stored), labels)).toEqual(stored.discovery);
     expect(discoverySettingsFrom({ discovery: { autoCreate: "some", address: 3 } })).toEqual(on);
   });
 
   it("writes no mode when off, and keeps the address", () => {
-    expect(discoveryConfigValue({ ...on, autoCreate: "off", address: " 10.0.0.5 " }, true)).toEqual({
+    expect(discoveryConfigValue({ ...on, autoCreate: "off", address: " 10.0.0.5 " }, labels)).toEqual({
       period: "15m",
       goneAfter: 2,
       address: "10.0.0.5",
     });
-    expect(discoveryConfigValue({ ...on, autoCreate: "labeled", address: "  " }, true)).toEqual({
+    expect(discoveryConfigValue({ ...on, autoCreate: "labeled", address: "  " }, labels)).toEqual({
       period: "15m",
       goneAfter: 2,
       autoCreate: "labeled",
@@ -123,12 +139,12 @@ describe("automatic creation", () => {
 
   it("writes no mode when manual: the server refuses it", () => {
     const manual = { ...on, schedule: "manual", autoCreate: "all" } as const;
-    expect(discoveryConfigValue(manual, true)).toEqual({ schedule: "manual" });
-    expect(createsChecks(manual)).toBe(false);
+    expect(discoveryConfigValue(manual, labels)).toEqual({ schedule: "manual" });
+    expect(createsChecks(manual, labels)).toBe(false);
   });
 
   it("writes neither key for a type without automatic creation", () => {
-    expect(discoveryConfigValue({ ...on, autoCreate: "all", address: "a" }, false)).toEqual({
+    expect(discoveryConfigValue({ ...on, autoCreate: "all", address: "a" }, {})).toEqual({
       period: "15m",
       goneAfter: 2,
     });

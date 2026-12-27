@@ -1202,6 +1202,8 @@
     "apiKeyHelp": "Uma chave da API de cliente (ptlc_…), criada no painel em Conta, depois Credenciais de API. Chaves de aplicação (ptla_…) são recusadas. A verificação só faz leitura.",
     "serverOptional": "Identificador do servidor (opcional)",
     "serverHelp": "Deixe vazio para monitorar o próprio painel; ative a descoberta abaixo para listar os servidores dele. Preencha (os 8 caracteres do endereço do servidor no painel) para monitorar o estado e o consumo desse servidor.",
+    "allServers": "Todos os servidores do painel",
+    "allServersHelp": "Precisa da chave de API de um administrador. Sem ela, só são listados os servidores que esse usuário possui ou compartilha.",
     "usageThresholds": "Avisos de consumo (opcional)",
     "usageThresholdsHelp": "Avisa quando o servidor passa desta parcela do próprio limite. Um recurso sem limite no painel nunca é comparado.",
     "maxCpuPercent": "CPU máx. (%)",

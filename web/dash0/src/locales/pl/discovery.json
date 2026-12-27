@@ -103,6 +103,9 @@
     },
     "labeledNote": "Kontrola jest tworzona dla każdego kontenera z etykietą solidping.auto=true lub z etykietą solidping.check.<key>.",
     "allNote": "Kontrola jest tworzona dla każdego kontenera tego hosta, z wyjątkiem tych z etykietą solidping.enable=false.",
+    "allServersOption": "Dla wszystkich serwerów",
+    "allServersNote": "Kontrola jest tworzona dla każdego serwera widocznego dla klucza. Usuń kontrolę, aby pominąć jej serwer.",
+    "hintServersAuto": "Kontrola wymienia również serwery tego panelu i tworzy dla nich kontrole. Kontrola jest wstrzymywana, gdy jej serwer zostanie usunięty, i wznawiana, gdy wróci.",
     "address": "Adres hosta Docker",
     "addressHint": "Nazwa hosta lub IP, pod którym odpowiadają opublikowane porty kontenerów.",
     "addressMissing": "Bez tego żadna kontrola nie zostanie utworzona dla opublikowanych portów."
@@ -138,7 +141,7 @@
     },
     "warnings": {
       "check_quota_reached": "Osiągnięto limit kontroli: niektóre kontrole nie zostały utworzone",
-      "agent_outdated": "Zaktualizuj agenta: nie widzi zatrzymanych kontenerów, więc żadna kontrola nie jest wstrzymywana"
+      "agent_outdated": "Zaktualizuj agenta: nie potrafi określić, co zostało usunięte, więc żadna kontrola nie jest wstrzymywana"
     }
   },
   "suggestions": {

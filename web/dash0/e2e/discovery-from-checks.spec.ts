@@ -261,6 +261,60 @@ test.describe("Discovery from checks", () => {
     expect((await getCheck(a, check.uid)).config.discovery.autoCreate).toBeUndefined();
   });
 
+  // Spec 2026-12-27-01: checks created automatically from the servers of a panel.
+  for (const [name, size] of [
+    ["a desktop", { width: 1280, height: 900 }],
+    ["a phone", { width: 375, height: 800 }],
+  ] as const) {
+    test(`an admin makes a game panel check create checks, on ${name}, and the settings are saved`, async ({
+      authenticatedPage: page,
+    }) => {
+      const a = await api(page);
+      // Paused: no panel has to answer.
+      const check = await createCheck(a, {
+        name: `Disco panel ${uniqueStamp()}`,
+        type: "pterodactyl",
+        enabled: false,
+        config: {
+          url: "https://panel.example.com",
+          apiKey: "ptlc_e2e",
+          discovery: { period: "5m", goneAfter: 2 },
+        },
+      });
+
+      await page.setViewportSize(size);
+      await page.goto(`orgs/${ORG}/checks/${check.uid}/edit`);
+      const allServers = page.getByTestId("pterodactyl-all-servers");
+      await expect(allServers).toHaveAttribute("aria-checked", "false");
+
+      // A check on one server lists nothing: the switch goes with the panel.
+      await page.getByTestId("pterodactyl-server-input").fill("1a2b3c4d");
+      await expect(allServers).toHaveCount(0);
+      await page.getByTestId("pterodactyl-server-input").fill("");
+      await allServers.click();
+
+      const mode = page.getByTestId("check-discovery-auto-create");
+      await expect(mode).toContainText("Never, only suggest");
+      await mode.click();
+      await expect(page.getByTestId("check-discovery-auto-create-labeled")).toHaveCount(0);
+      await page.getByTestId("check-discovery-auto-create-all").click();
+      await expect(mode).toContainText("For all servers");
+      await expect(page.getByTestId("check-discovery-auto-create-note")).toContainText("each server the key can see");
+      await expect(page.getByTestId("check-discovery-address")).toHaveCount(0);
+      await noHorizontalScroll(page);
+
+      await page.getByTestId("check-submit-button").click();
+      await page.waitForURL(new RegExp(`/checks/${check.uid}(\\?.*)?$`));
+      const saved = (await getCheck(a, check.uid)).config;
+      expect(saved.allServers).toBe(true);
+      expect(saved.discovery).toEqual({ period: "5m", goneAfter: 2, autoCreate: "all" });
+
+      await page.goto(`orgs/${ORG}/checks/${check.uid}/edit`);
+      await expect(allServers).toHaveAttribute("aria-checked", "true");
+      await expect(mode).toContainText("For all servers");
+    });
+  }
+
   test("the Discovery section shows only for a type that lists", async ({ authenticatedPage: page }) => {
     const a = await api(page);
     const http = await createCheck(a, {

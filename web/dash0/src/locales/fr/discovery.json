@@ -99,6 +99,9 @@
     },
     "labeledNote": "Un contrôle est créé pour chaque conteneur qui porte le label solidping.auto=true, ou un label solidping.check.<key>.",
     "allNote": "Un contrôle est créé pour chaque conteneur de cet hôte, sauf ceux qui portent le label solidping.enable=false.",
+    "allServersOption": "Pour tous les serveurs",
+    "allServersNote": "Un contrôle est créé pour chaque serveur que la clé voit. Supprimez un contrôle pour laisser son serveur de côté.",
+    "hintServersAuto": "Le contrôle liste aussi les serveurs de ce panneau et crée des contrôles pour eux. Un contrôle est mis en pause quand son serveur est supprimé, et reprend quand il revient.",
     "address": "Adresse de l'hôte Docker",
     "addressHint": "Nom d'hôte ou IP où répondent les ports publiés des conteneurs.",
     "addressMissing": "Sans elle, aucun contrôle n'est créé pour les ports publiés."
@@ -132,7 +135,7 @@
     },
     "warnings": {
       "check_quota_reached": "Quota de contrôles atteint : certains contrôles n'ont pas été créés",
-      "agent_outdated": "Mettez l'agent à jour : il ne voit pas les conteneurs arrêtés, donc aucun contrôle n'est mis en pause"
+      "agent_outdated": "Mettez l'agent à jour : il ne sait pas dire ce qui a été supprimé, donc aucun contrôle n'est mis en pause"
     }
   },
   "suggestions": {

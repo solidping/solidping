@@ -99,6 +99,9 @@
     },
     "labeledNote": "É criado um monitor para cada contentor com a etiqueta solidping.auto=true, ou com uma etiqueta solidping.check.<key>.",
     "allNote": "É criado um monitor para cada contentor deste anfitrião, exceto os que têm a etiqueta solidping.enable=false.",
+    "allServersOption": "Para todos os servidores",
+    "allServersNote": "É criado um monitor para cada servidor que a chave consegue ver. Elimine um monitor para deixar o respetivo servidor de fora.",
+    "hintServersAuto": "O monitor lista também os servidores deste painel e cria monitores para eles. Um monitor é colocado em pausa quando o seu servidor é eliminado e retomado quando ele volta.",
     "address": "Endereço do anfitrião Docker",
     "addressHint": "Nome do anfitrião ou IP onde respondem as portas publicadas dos contentores.",
     "addressMissing": "Sem ele, não é criado nenhum monitor para as portas publicadas."
@@ -132,7 +135,7 @@
     },
     "warnings": {
       "check_quota_reached": "Quota de monitores atingida: alguns não foram criados",
-      "agent_outdated": "Atualize o agente: não vê os contentores parados, por isso nenhum monitor é colocado em pausa"
+      "agent_outdated": "Atualize o agente: não sabe dizer o que foi removido, por isso nenhum monitor é colocado em pausa"
     }
   },
   "suggestions": {

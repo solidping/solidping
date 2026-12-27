@@ -99,6 +99,9 @@
     },
     "labeledNote": "Un controllo viene creato per ogni container con l'etichetta solidping.auto=true, oppure con un'etichetta solidping.check.<key>.",
     "allNote": "Un controllo viene creato per ogni container di questo host, tranne quelli con l'etichetta solidping.enable=false.",
+    "allServersOption": "Per tutti i server",
+    "allServersNote": "Un controllo viene creato per ogni server visibile alla chiave. Elimina un controllo per escludere il suo server.",
+    "hintServersAuto": "Il controllo elenca anche i server di questo pannello e crea controlli per essi. Un controllo viene messo in pausa quando il suo server viene eliminato, e riprende quando torna.",
     "address": "Indirizzo dell'host Docker",
     "addressHint": "Nome host o IP dove rispondono le porte pubblicate dei container.",
     "addressMissing": "Senza di esso, nessun controllo viene creato per le porte pubblicate."
@@ -132,7 +135,7 @@
     },
     "warnings": {
       "check_quota_reached": "Quota di controlli raggiunta: alcuni controlli non sono stati creati",
-      "agent_outdated": "Aggiorna l'agente: non vede i container fermi, quindi nessun controllo è stato messo in pausa"
+      "agent_outdated": "Aggiorna l'agente: non sa dire cosa è stato rimosso, quindi nessun controllo viene messo in pausa"
     }
   },
   "suggestions": {

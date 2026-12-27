@@ -1202,6 +1202,8 @@
     "apiKeyHelp": "Une clé de l'API client (ptlc_…), créée dans le panneau sous Compte, puis Identifiants API. Les clés d'application (ptla_…) sont refusées. Le contrôle ne fait que lire.",
     "serverOptional": "Identifiant du serveur (facultatif)",
     "serverHelp": "Laissez-le vide pour surveiller le panneau lui-même ; activez la découverte ci-dessous pour lister ses serveurs. Renseignez-le (les 8 caractères de l'adresse du serveur dans le panneau) pour surveiller l'état et la consommation de ce serveur.",
+    "allServers": "Tous les serveurs du panneau",
+    "allServersHelp": "Demande la clé d'API d'un administrateur. Sans cela, seuls les serveurs que cet utilisateur possède ou partage sont listés.",
     "usageThresholds": "Alertes de consommation (facultatif)",
     "usageThresholdsHelp": "Avertit quand le serveur dépasse cette part de sa propre limite. Une ressource sans limite dans le panneau n'est jamais comparée.",
     "maxCpuPercent": "CPU max (%)",

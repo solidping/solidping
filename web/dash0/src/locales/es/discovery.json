@@ -99,6 +99,9 @@
     },
     "labeledNote": "Se crea una comprobación para cada contenedor con la etiqueta solidping.auto=true, o con una etiqueta solidping.check.<key>.",
     "allNote": "Se crea una comprobación para cada contenedor de este host, salvo los que tienen la etiqueta solidping.enable=false.",
+    "allServersOption": "Para todos los servidores",
+    "allServersNote": "Se crea una comprobación para cada servidor que ve la clave. Elimine una comprobación para dejar fuera su servidor.",
+    "hintServersAuto": "La comprobación también lista los servidores de este panel y crea comprobaciones para ellos. Una comprobación se pausa cuando se elimina su servidor y se reanuda cuando vuelve.",
     "address": "Dirección del host de Docker",
     "addressHint": "Nombre de host o IP donde responden los puertos publicados de los contenedores.",
     "addressMissing": "Sin ella, no se crea ninguna comprobación para los puertos publicados."
@@ -132,7 +135,7 @@
     },
     "warnings": {
       "check_quota_reached": "Cuota de comprobaciones alcanzada: algunas no se crearon",
-      "agent_outdated": "Actualice el agente: no ve los contenedores detenidos, así que no se pausa ninguna comprobación"
+      "agent_outdated": "Actualice el agente: no sabe qué se ha eliminado, así que no se pausa ninguna comprobación"
     }
   },
   "suggestions": {
