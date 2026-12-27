@@ -1,5 +1,5 @@
 {
-  "subtitle": "查看当前故障、最近变化和待处理事项",
+  "subtitle": "状态一览",
   "updatedAgo": "{{time}}前更新",
   "justUpdated": "刚刚更新",
   "refresh": "刷新",

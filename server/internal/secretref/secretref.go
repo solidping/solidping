@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 )
 
 // The two reference schemes.
@@ -93,6 +94,24 @@ func ContainsInConfig(config map[string]any) bool {
 	})
 
 	return found
+}
+
+// ParamNames returns the sorted, distinct names of the `${param:NAME}`
+// references held by any string of a config map.
+func ParamNames(config map[string]any) []string {
+	var names []string
+
+	VisitStrings(config, func(_ string, value string) {
+		for _, match := range Pattern.FindAllStringSubmatch(value, -1) {
+			if match[1] == SchemeParam {
+				names = append(names, match[2])
+			}
+		}
+	})
+
+	slices.Sort(names)
+
+	return slices.Compact(names)
 }
 
 // VisitStrings walks every string in a config map — nested maps and slices

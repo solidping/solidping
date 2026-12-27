@@ -121,6 +121,11 @@ vi.mock("@/components/dashboard/my-on-call", () => ({
 
 import { OrgDashboardPage } from "./dashboard-page";
 
+const dashboardLocales = import.meta.glob<{ subtitle: string }>("../../locales/*/dashboard.json", {
+  eager: true,
+  import: "default",
+});
+
 // The glance list's infinite-scroll sentinel needs an observer; jsdom has none.
 class FakeIntersectionObserver {
   observe() {}
@@ -147,6 +152,22 @@ function makeCheck(uid: string, name: string) {
     status: "up",
   };
 }
+
+describe("OrgDashboardPage header", () => {
+  it("puts a short tagline after the organization name, without an em dash", () => {
+    render(<OrgDashboardPage org="acme" filtersSearch={{}} />);
+
+    const description = screen.getByTestId("page-header-description").textContent;
+    expect(description).toMatch(/ · subtitle$/);
+    expect(description).not.toContain("—");
+  });
+
+  // The header is one line on a phone: a sentence here wraps under the title.
+  it.each(Object.entries(dashboardLocales))("%s keeps the tagline short", (_path, dashboard) => {
+    expect(dashboard.subtitle.length).toBeLessThanOrEqual(20);
+    expect(dashboard.subtitle).not.toContain("—");
+  });
+});
 
 describe("OrgDashboardPage under a filter", () => {
   it("keeps every widget mounted when the filter matches no check (#1614)", () => {

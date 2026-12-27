@@ -84,6 +84,8 @@ func TestStatusPageHandlerAdminFlow(t *testing.T) {
 			"create unknown settings key", http.MethodPost, base,
 			`{"name":"P","slug":"cov-bad","settings":{"nope":1}}`, http.StatusUnprocessableEntity,
 		},
+		{"create no name", http.MethodPost, base, `{"slug":"cov-noname"}`, http.StatusUnprocessableEntity},
+		{"create blank name", http.MethodPost, base, `{"name":"  "}`, http.StatusUnprocessableEntity},
 		{"create bad slug", http.MethodPost, base, `{"name":"P","slug":"A B"}`, http.StatusUnprocessableEntity},
 		{
 			"create bad visibility", http.MethodPost, base,
@@ -127,6 +129,9 @@ func TestStatusPageHandlerAdminFlow(t *testing.T) {
 		{"update bad history", http.MethodPatch, page, `{"historyPeriod":"7y"}`, http.StatusUnprocessableEntity},
 		{"update bad history days", http.MethodPatch, page, `{"historyDays":0}`, http.StatusUnprocessableEntity},
 		{"update bad domain", http.MethodPatch, page, `{"customDomain":"not a domain"}`, http.StatusUnprocessableEntity},
+		{"update blank name", http.MethodPatch, page, `{"name":" "}`, http.StatusUnprocessableEntity},
+		{"update empty name", http.MethodPatch, page, `{"name":""}`, http.StatusUnprocessableEntity},
+		{"update without name", http.MethodPatch, page, `{"description":"d"}`, http.StatusOK},
 		{"update ok", http.MethodPatch, page, `{"name":"Cover 2","description":"d"}`, http.StatusOK},
 		{"update clear domain", http.MethodPatch, page, `{"customDomain":null}`, http.StatusOK},
 		{"verify no domain", http.MethodPost, page + "/verify", "", http.StatusUnprocessableEntity},

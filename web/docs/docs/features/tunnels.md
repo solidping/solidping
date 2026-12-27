@@ -118,7 +118,7 @@ cases (a database or message broker on a private network) are all covered:
 - **Databases:** `postgresql`, `mysql`, `mssql`, `oracle`, `clickhouse`, `redis`, `mongodb`
 - **Message brokers:** `rabbitmq`, `kafka`, `mqtt`
 - **Mail:** `smtp`, `imap`, `pop3`
-- **File transfer:** `ftp`
+- **File transfer:** `ftp`, `sftp` (since v0.79)
 - **Tunnel checks themselves:** `ssh`, `socks5` (a [chain](#chained-tunnels))
 
 The dashboard's selector appears only on types that support it (the API reports
@@ -276,7 +276,6 @@ explains why it isn't running.
   follow the [environment's HTTP proxy](./check-types.md#httphttps), never on a
   tunneled check.
 - **UDP and ICMP checks.** Tunnels carry TCP only.
-- **TCP checkers that do not dial through the tunnel**: `sftp`, `minecraft`,
-  and the WHOIS part of `domain`.
+- **TCP checkers that do not dial through the tunnel**: `minecraft` and the WHOIS part of `domain`.
 - **Browser checks.** Chrome cannot be routed through the tunnel, and has no
   SOCKS authentication.
