@@ -128,6 +128,16 @@ describe("automatic creation", () => {
   });
 
   it("writes neither key for a type without automatic creation", () => {
+    // A type whose things carry no label keeps "all" alone.
+    expect(discoveryConfigValue({ ...on, autoCreate: "all", address: "a" }, true, false)).toEqual({
+      period: "15m",
+      goneAfter: 2,
+      autoCreate: "all",
+    });
+    expect(discoveryConfigValue({ ...on, autoCreate: "labeled" }, true, false)).toEqual({
+      period: "15m",
+      goneAfter: 2,
+    });
     expect(discoveryConfigValue({ ...on, autoCreate: "all", address: "a" }, false)).toEqual({
       period: "15m",
       goneAfter: 2,

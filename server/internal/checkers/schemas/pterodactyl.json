@@ -49,6 +49,14 @@
             "manual"
           ],
           "description": "periodic lists once per period; manual lists only when asked, and then period and goneAfter are refused. Defaults to periodic."
+        },
+        "autoCreate": {
+          "type": "string",
+          "enum": [
+            "off",
+            "all"
+          ],
+          "description": "Create checks from the listings: off only suggests; all takes everything listed. Needs one region and the periodic schedule. Defaults to off."
         }
       },
       "additionalProperties": false,

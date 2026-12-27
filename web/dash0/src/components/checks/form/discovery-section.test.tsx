@@ -136,7 +136,7 @@ describe("DiscoverySection", () => {
   const on: DiscoveryFormSettings = { enabled: true, schedule: "periodic", period: "15m", goneAfter: 2 };
 
   it("offers the automatic creation only for a type that has it", () => {
-    renderSection(on, { supportsAutoCreate: true });
+    renderSection(on, { supportsAutoCreate: true, supportsAutoCreateLabels: true });
     expect(screen.getByTestId("check-discovery-auto-create").textContent).toBe("Never, only suggest");
     expect(screen.queryByTestId("check-discovery-address")).toBeNull();
     expect(screen.getByTestId("check-discovery-hint").textContent).toContain("Nothing is created by itself");
@@ -149,7 +149,7 @@ describe("DiscoverySection", () => {
   it("says what the mode for all containers creates, and asks for the address of a socket", () => {
     const onChange = renderSection(
       { ...on, autoCreate: "all" },
-      { supportsAutoCreate: true, host: "unix:///var/run/docker.sock" },
+      { supportsAutoCreate: true, supportsAutoCreateLabels: true, host: "unix:///var/run/docker.sock" },
     );
     expect(screen.getByTestId("check-discovery-auto-create-note").textContent).toBe(
       "A check is created for each container of this host, except those with the label solidping.enable=false.",
@@ -163,7 +163,7 @@ describe("DiscoverySection", () => {
   });
 
   it("does not ask for an address that a tcp endpoint gives", () => {
-    renderSection({ ...on, autoCreate: "labeled" }, { supportsAutoCreate: true, host: "tcp://10.0.0.5:2375" });
+    renderSection({ ...on, autoCreate: "labeled" }, { supportsAutoCreate: true, supportsAutoCreateLabels: true, host: "tcp://10.0.0.5:2375" });
     expect(screen.getByTestId("check-discovery-address")).toBeTruthy();
     expect(screen.getByTestId("check-discovery-auto-create-note").textContent).toContain("solidping.auto=true");
     expect(screen.queryByTestId("check-discovery-address-missing")).toBeNull();
@@ -172,15 +172,30 @@ describe("DiscoverySection", () => {
   it("hides the automatic creation when manual, and shows what the server refuses", () => {
     renderSection(
       { ...on, schedule: "manual", autoCreate: "all" },
-      { supportsAutoCreate: true, error: "autoCreate needs one region" },
+      { supportsAutoCreate: true, supportsAutoCreateLabels: true, error: "autoCreate needs one region" },
     );
     expect(screen.queryByTestId("check-discovery-auto-create")).toBeNull();
     expect(screen.getByTestId("check-discovery-error").textContent).toBe("autoCreate needs one region");
   });
 
   it("does not change the automatic creation below admin", () => {
-    renderSection({ ...on, autoCreate: "all" }, { supportsAutoCreate: true, canEdit: false });
+    renderSection({ ...on, autoCreate: "all" }, { supportsAutoCreate: true, supportsAutoCreateLabels: true, canEdit: false });
     expect((screen.getByTestId("check-discovery-auto-create") as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId("check-discovery-address") as HTMLInputElement).disabled).toBe(true);
+  });
+
+  // A panel: its servers carry no label and no published port.
+  it("offers all the servers of a panel, without labels nor address", () => {
+    renderSection({ ...on, autoCreate: "all" }, { checkType: "pterodactyl", supportsAutoCreate: true });
+    expect(screen.getByTestId("check-discovery-auto-create").textContent).toBe("For all servers");
+    expect(screen.getByTestId("check-discovery-hint").textContent).toContain("when its server is removed");
+    expect(screen.getByTestId("check-discovery-auto-create-note").textContent).toContain("once it is installed");
+    expect(screen.queryByTestId("check-discovery-address")).toBeNull();
+  });
+
+  it("reads a labelled mode left from a docker form as off", () => {
+    renderSection({ ...on, autoCreate: "labeled" }, { checkType: "pterodactyl", supportsAutoCreate: true });
+    expect(screen.getByTestId("check-discovery-auto-create").textContent).toBe("Never, only suggest");
+    expect(screen.queryByTestId("check-discovery-auto-create-note")).toBeNull();
   });
 });

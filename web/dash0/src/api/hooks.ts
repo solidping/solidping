@@ -7394,6 +7394,8 @@ export interface CheckTypeInfo {
   defaultGoneAfter?: number;
   /** The listings of the type can create checks: `discovery.autoCreate` (spec 2026-12-22-01). */
   supportsAutoCreate?: boolean;
+  /** The type also accepts the `labeled` mode and `discovery.address`. */
+  supportsAutoCreateLabels?: boolean;
 }
 
 /** A check type's config JSON Schema (GET /api/v1/orgs/:org/check-types/:type/schema). */

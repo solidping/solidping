@@ -617,6 +617,7 @@ func (s *Server) closeListing(
 	idb := s.deps.DB.DB()
 	settings, _ := checkerdef.DiscoverySettingsFrom(check.Config)
 	counted := !page.Partial && !payloadBool(task, payloadManual)
+	includesStopped := page.IncludesStopped || listsStopped(check)
 
 	if !counted {
 		// It did not count what it missed: an identical listing after it must
@@ -632,7 +633,7 @@ func (s *Server) closeListing(
 	}
 
 	if followErr := s.deps.Sink.FollowPresence(ctx, idb, check, region, task.CreatedAt,
-		page.IncludesStopped && !page.Partial); followErr != nil {
+		includesStopped && !page.Partial); followErr != nil {
 		return followErr
 	}
 
@@ -643,7 +644,7 @@ func (s *Server) closeListing(
 	}
 
 	warning := ""
-	if settings.AutoCreates() && !page.IncludesStopped {
+	if settings.AutoCreates() && !includesStopped {
 		warning = models.ListingErrorAgentOutdated
 	}
 
@@ -655,6 +656,14 @@ func (s *Server) closeListing(
 	return s.closeState(ctx, state, &listingOutcome{
 		count: count, complete: !page.Partial, hash: hash, warning: warning,
 	})
+}
+
+// listsStopped reports whether every listing of the type of a check holds the
+// things that exist without running, from any agent.
+func listsStopped(check *models.Check) bool {
+	meta := checkerdef.GetCheckTypeMeta(checkerdef.CheckType(check.Type))
+
+	return meta != nil && meta.ListsStopped
 }
 
 // autoCreate creates the checks of the rows a complete listing holds, when the

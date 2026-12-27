@@ -171,3 +171,50 @@ func TestPterodactylSuggesterRegistered(t *testing.T) {
 	_, ok := SuggesterFor(checkerdef.CheckTypePterodactyl)
 	require.True(t, ok)
 }
+
+// What a listing creates by itself: the state check of a server that is ready,
+// and its game check when the address can be expected to answer.
+func TestSuggestPterodactylAutoCreate(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name       string
+		panelURL   string
+		facts      map[string]any
+		wantServer string
+		wantGame   string
+	}{
+		{name: "public address", wantServer: "all", wantGame: "all"},
+		{name: "host name", facts: map[string]any{"gameIpAlias": "play.acme.com"}, wantServer: "all", wantGame: "all"},
+		{name: "installing", facts: map[string]any{"status": "installing"}},
+		{name: "installation failed", facts: map[string]any{"status": "install_failed"}},
+		{name: "suspended", facts: map[string]any{"suspended": true}},
+		{name: "private address", facts: map[string]any{"gameIp": "10.0.0.8"}, wantServer: "all"},
+		{
+			name: "private address, panel on the same network", panelURL: "http://10.0.0.2:8080",
+			facts: map[string]any{"gameIp": "10.0.0.8"}, wantServer: "all", wantGame: "all",
+		},
+		{
+			name: "loopback", panelURL: "http://10.0.0.2:8080",
+			facts: map[string]any{"gameIp": "127.0.0.1"}, wantServer: "all",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+			source := pterodactylSource("")
+
+			if tc.panelURL != "" {
+				source.Config["url"] = tc.panelURL
+			}
+
+			suggested := SuggestPterodactylFinding(source, "", pterodactylFinding(tc.facts))
+			r.Len(suggested, 2, "both stay suggested")
+			r.Equal(tc.wantServer, suggested[0].AutoCreate)
+			r.Equal(tc.wantGame, suggested[1].AutoCreate)
+		})
+	}
+}

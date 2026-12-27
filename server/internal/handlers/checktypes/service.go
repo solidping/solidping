@@ -36,8 +36,10 @@ type CheckTypeResponse struct {
 	SupportsDiscovery bool `json:"supportsDiscovery"`
 	DefaultGoneAfter  int  `json:"defaultGoneAfter,omitempty"`
 	// SupportsAutoCreate mirrors CheckTypeMeta.SupportsAutoCreate: the type
-	// accepts `discovery.autoCreate` and `discovery.address`.
-	SupportsAutoCreate bool `json:"supportsAutoCreate"`
+	// accepts `discovery.autoCreate`. SupportsAutoCreateLabels: it also accepts
+	// the `labeled` mode and `discovery.address`.
+	SupportsAutoCreate       bool `json:"supportsAutoCreate"`
+	SupportsAutoCreateLabels bool `json:"supportsAutoCreateLabels"`
 	// SupportsIPVersion mirrors CheckTypeMeta.SupportsIPVersion: the type honors
 	// the shared `ipVersion` config key (auto/ipv4/ipv6). Same reasoning as
 	// SupportsTunnel — the dashboard gates its selector on the flag, not on a
@@ -211,26 +213,27 @@ func toResponse(statuses []checkerdef.CheckTypeStatus) ListCheckTypesResponse {
 
 	for idx := range statuses {
 		data = append(data, CheckTypeResponse{
-			Type:                 string(statuses[idx].Type),
-			Description:          statuses[idx].Description,
-			Labels:               statuses[idx].Labels,
-			Enabled:              statuses[idx].Enabled,
-			DisabledReason:       statuses[idx].DisabledReason,
-			Advisory:             statuses[idx].Advisory,
-			MinPeriodSeconds:     durationToSeconds(statuses[idx].MinPeriod),
-			MaxPeriodSeconds:     durationToSeconds(statuses[idx].MaxPeriod),
-			DefaultPeriodSeconds: durationToSeconds(statuses[idx].DefaultPeriod),
-			SupportsTunnel:       statuses[idx].SupportsTunnel,
-			SupportsDiscovery:    statuses[idx].SupportsDiscovery,
-			DefaultGoneAfter:     statuses[idx].DefaultGoneAfter,
-			SupportsAutoCreate:   statuses[idx].SupportsAutoCreate,
-			SupportsIPVersion:    statuses[idx].SupportsIPVersion,
-			SupportsLocalSocket:  statuses[idx].SupportsLocalSocket,
-			LocalSocketOnServer:  statuses[idx].LocalSocketOnServer,
-			ExcludedFromTally:    statuses[idx].ExcludedFromTally,
-			SecretFields:         secretFieldsFor(statuses[idx].Type),
-			TargetFields:         targetFieldsFor(statuses[idx].Type),
-			Plugin:               statuses[idx].Plugin,
+			Type:                     string(statuses[idx].Type),
+			Description:              statuses[idx].Description,
+			Labels:                   statuses[idx].Labels,
+			Enabled:                  statuses[idx].Enabled,
+			DisabledReason:           statuses[idx].DisabledReason,
+			Advisory:                 statuses[idx].Advisory,
+			MinPeriodSeconds:         durationToSeconds(statuses[idx].MinPeriod),
+			MaxPeriodSeconds:         durationToSeconds(statuses[idx].MaxPeriod),
+			DefaultPeriodSeconds:     durationToSeconds(statuses[idx].DefaultPeriod),
+			SupportsTunnel:           statuses[idx].SupportsTunnel,
+			SupportsDiscovery:        statuses[idx].SupportsDiscovery,
+			DefaultGoneAfter:         statuses[idx].DefaultGoneAfter,
+			SupportsAutoCreate:       statuses[idx].SupportsAutoCreate,
+			SupportsAutoCreateLabels: statuses[idx].SupportsAutoCreateLabels,
+			SupportsIPVersion:        statuses[idx].SupportsIPVersion,
+			SupportsLocalSocket:      statuses[idx].SupportsLocalSocket,
+			LocalSocketOnServer:      statuses[idx].LocalSocketOnServer,
+			ExcludedFromTally:        statuses[idx].ExcludedFromTally,
+			SecretFields:             secretFieldsFor(statuses[idx].Type),
+			TargetFields:             targetFieldsFor(statuses[idx].Type),
+			Plugin:                   statuses[idx].Plugin,
 		})
 	}
 

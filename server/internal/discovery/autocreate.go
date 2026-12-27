@@ -32,11 +32,21 @@ const (
 	appliedEnabledByHandKey = "enabledByHand"
 )
 
-// Reasons of the versions discovery writes when a thing goes and comes back.
+// Reasons of the versions discovery writes when a thing goes and comes back,
+// after what the source lists.
 const (
-	reasonRemoved = "discovery: container removed"
-	reasonBack    = "discovery: container listed again"
+	reasonRemoved = "discovery: %s removed"
+	reasonBack    = "discovery: %s listed again"
 )
+
+// listedThing names what a source lists, for the history of its checks.
+func listedThing(source *models.Check) string {
+	if checkerdef.CheckType(source.Type) == checkerdef.CheckTypePterodactyl {
+		return "server"
+	}
+
+	return "container"
+}
 
 // AutoCreatable returns the rows of a source and region the mode creates a
 // check for, after a complete listing started at since: new, seen by that
@@ -189,7 +199,7 @@ func (s *Sink) FollowPresence(
 			continue
 		}
 
-		if err := s.followOne(ctx, idb, check, row, since, canPause); err != nil {
+		if err := s.followOne(ctx, idb, source, check, row, since, canPause); err != nil {
 			slog.WarnContext(ctx, "Failed to follow a check created automatically", "check_uid", check.UID,
 				"error", err)
 		}
@@ -200,7 +210,8 @@ func (s *Sink) FollowPresence(
 
 // followOne applies the three-way rule to the enabled state of one check.
 func (s *Sink) followOne(
-	ctx context.Context, idb bun.IDB, check *models.Check, row *models.DiscoveredCheck, since time.Time, canPause bool,
+	ctx context.Context, idb bun.IDB, source, check *models.Check, row *models.DiscoveredCheck,
+	since time.Time, canPause bool,
 ) error {
 	applied, _ := row.Applied[appliedEnabledKey].(bool)
 
@@ -219,9 +230,9 @@ func (s *Sink) followOne(
 
 	switch {
 	case row.GoneAt != nil && canPause && applied:
-		want, reason = false, reasonRemoved
+		want, reason = false, fmt.Sprintf(reasonRemoved, listedThing(source))
 	case present && !applied:
-		want, reason = true, reasonBack
+		want, reason = true, fmt.Sprintf(reasonBack, listedThing(source))
 	default:
 		return nil
 	}

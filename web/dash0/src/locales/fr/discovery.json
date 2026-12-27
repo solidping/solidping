@@ -91,14 +91,17 @@
     "scheduleManual": "Seulement à ma demande",
     "manualHint": "Le contrôle n'inventorie que lorsqu'un admin clique sur « Découvrir maintenant ». Rien de ce qu'il a trouvé n'est jamais marqué disparu.",
     "hintDockerAuto": "Le contrôle liste aussi les conteneurs de ce point d'accès Docker et crée des contrôles pour eux, qui dépendent de celui-ci. Un contrôle est mis en pause quand son conteneur est supprimé, et reprend quand il revient.",
+    "hintServersAuto": "Le contrôle liste aussi les serveurs que sa clé API peut voir et crée des contrôles pour eux. Un contrôle est mis en pause quand son serveur est supprimé, et reprend quand il revient.",
     "autoCreate": "Créer les contrôles automatiquement",
     "autoCreateOptions": {
       "off": "Jamais, seulement suggérer",
       "labeled": "Pour les conteneurs avec un label",
-      "all": "Pour tous les conteneurs"
+      "all": "Pour tous les conteneurs",
+      "allServers": "Pour tous les serveurs"
     },
     "labeledNote": "Un contrôle est créé pour chaque conteneur qui porte le label solidping.auto=true, ou un label solidping.check.<key>.",
     "allNote": "Un contrôle est créé pour chaque conteneur de cet hôte, sauf ceux qui portent le label solidping.enable=false.",
+    "allServersNote": "Un contrôle est créé pour chaque serveur une fois installé, et un autre sur le jeu lui-même pour Minecraft et les jeux Source.",
     "address": "Adresse de l'hôte Docker",
     "addressHint": "Nom d'hôte ou IP où répondent les ports publiés des conteneurs.",
     "addressMissing": "Sans elle, aucun contrôle n'est créé pour les ports publiés."

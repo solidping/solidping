@@ -1893,7 +1893,9 @@ does). Other games get no game check, since their query port is not the game
 port; the server check still covers them. A server check promoted from the
 listing takes the panel check's API key. That works only when the key was
 stored by the server: a key encrypted in the browser for a private location
-cannot be copied, and the server check is then created by hand.
+cannot be copied, and the server check is then created by hand. Since v0.79 the
+panel check can also
+[create these checks by itself](./discovery.md#automatic-checks-panel).
 
 **Server mode** (`server` set). The state the panel reports decides:
 

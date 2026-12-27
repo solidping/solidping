@@ -71,7 +71,7 @@ Discovery is turned on with the `discovery` key of the check's config:
 | `schedule` | `periodic` | `periodic` lists once per `period`, after an up result. `manual` lists only on **Discover now**. |
 | `period` | `15m` | How often a periodic check lists, `5m` to `24h`. Refused with `manual`. |
 | `goneAfter` | Per type (table above) | How many complete listings in a row may miss a thing before it is gone, `1` to `30`. Refused with `manual`. |
-| `autoCreate` | `off` | `docker` only: `labeled` or `all` also [creates the checks](#automatic-checks) of the containers. Refused with `manual`. |
+| `autoCreate` | `off` | `docker` and `pterodactyl`: `all`, or `labeled` for `docker` only, also [creates the checks](#automatic-checks) of what is listed. Refused with `manual`. |
 | `address` | None | `docker` only: the host name or IP where the [published ports](#docker-host-address) answer. |
 
 **A manual check is a snapshot.** It lists only when an admin clicks
@@ -155,7 +155,8 @@ is one row: a listing updates the rows it found before.
 A `docker` check that lists can also create the checks of its containers, so
 that a new container is monitored without anyone promoting it. It is off by
 default, and an admin turns it on in the **Discovery** section of the check
-form: **Create checks automatically**.
+form: **Create checks automatically**. A `pterodactyl` check can do the same for
+[the servers of its panel](#automatic-checks-panel).
 
 | Setting | `autoCreate` | Creates checks for |
 |---|---|---|
@@ -287,6 +288,44 @@ longer changes it. A check promoted by hand is only flagged gone, never paused.
   upgraded.
 - A container is seen at the next listing, 5 minutes at the soonest, or on
   **Discover now**.
+
+### The servers of a Pterodactyl or Pelican panel {#automatic-checks-panel}
+
+*Since v0.79.*
+
+A [`pterodactyl`](./check-types.md#pterodactyl) check on a panel, without a
+`server`, can also create the checks of its servers. Choose **For all servers**
+in **Create checks automatically**, or set `autoCreate` to `all`:
+
+```json
+{
+  "url": "https://panel.acme.com",
+  "apiKey": "ptlc_...",
+  "discovery": { "period": "5m", "autoCreate": "all" }
+}
+```
+
+It covers the servers the API key can see. Each one gets a check of its state,
+with the key of the panel check, and a Minecraft or A2S check when its egg tells
+the game. There is no `labeled` mode and no `address` here: a server has neither
+labels nor published ports.
+
+| The server is | What happens |
+|---|---|
+| New | Its checks are created at the second listing that sees it |
+| Being installed or restored, suspended, or its installation failed | Its checks wait until the panel reports it ready |
+| Renamed, or moved to another address | Its checks follow |
+| Stopped, even on purpose | Its checks go down and alert |
+| Deleted, or hidden from the API key, for `goneAfter` listings in a row | Its checks are paused, never deleted, and resumed if it comes back |
+
+A game check on a private address (`10.0.0.8`) is created only when the URL of
+the panel is on a private address too. Otherwise it stays a suggestion, since the
+address probably does not answer from where the check runs. An API key encrypted
+in the browser for a private location cannot be copied, so the state checks are
+not created in that case.
+
+The one-region rule, the check quota and the choice to pause a check yourself
+work as for containers.
 
 ## From a check
 

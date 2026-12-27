@@ -89,14 +89,17 @@
     "scheduleManual": "仅在我请求时",
     "manualHint": "仅当管理员点击“立即发现”时，检查才会清点。它发现的任何内容都不会被标记为消失。",
     "hintDockerAuto": "此监控项还会列出该 Docker 端点的容器，并为它们创建依赖此监控项的监控项。容器被删除时，其监控项会暂停；容器恢复时，监控项会继续运行。",
+    "hintServersAuto": "此监控项还会列出其 API 密钥可见的服务器，并为它们创建监控项。服务器被删除时，其监控项会暂停；服务器恢复时，监控项会继续运行。",
     "autoCreate": "自动创建监控项",
     "autoCreateOptions": {
       "off": "从不，仅建议",
       "labeled": "为带标签的容器创建",
-      "all": "为所有容器创建"
+      "all": "为所有容器创建",
+      "allServers": "为所有服务器创建"
     },
     "labeledNote": "为每个带有标签 solidping.auto=true 或 solidping.check.<key> 的容器创建监控项。",
     "allNote": "为此主机的每个容器创建监控项，带有标签 solidping.enable=false 的除外。",
+    "allServersNote": "每个服务器安装完成后都会创建监控项；对于 Minecraft 和 Source 游戏，还会为游戏本身创建监控项。",
     "address": "Docker 主机地址",
     "addressHint": "容器已发布端口所响应的主机名或 IP。",
     "addressMissing": "如果不填写，则不会为已发布的端口创建监控项。"

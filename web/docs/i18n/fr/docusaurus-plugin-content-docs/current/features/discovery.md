@@ -75,7 +75,7 @@ contrôle :
 | `schedule` | `periodic` | `periodic` liste une fois par `period`, après un résultat up. `manual` ne liste que sur **Découvrir maintenant**. |
 | `period` | `15m` | Fréquence des listages d'un contrôle périodique, de `5m` à `24h`. Refusé avec `manual`. |
 | `goneAfter` | Selon le type (tableau ci-dessus) | Nombre de listages complets consécutifs qui peuvent manquer une chose avant qu'elle soit partie, de `1` à `30`. Refusé avec `manual`. |
-| `autoCreate` | `off` | `docker` seulement : `labeled` ou `all` [crée aussi les contrôles](#automatic-checks) des conteneurs. Refusé avec `manual`. |
+| `autoCreate` | `off` | `docker` et `pterodactyl` : `all`, ou `labeled` pour `docker` seulement, [crée aussi les contrôles](#automatic-checks) de ce qui est listé. Refusé avec `manual`. |
 | `address` | Aucune | `docker` seulement : le nom d'hôte ou l'IP où répondent les [ports publiés](#docker-host-address). |
 
 **Un contrôle manuel est un instantané.** Il ne liste que quand un
@@ -165,7 +165,8 @@ Un contrôle `docker` qui liste peut aussi créer les contrôles de ses
 conteneurs : un nouveau conteneur est surveillé sans que personne ne le
 promeuve. C'est désactivé par défaut. Un admin l'active dans la section
 **Découverte** du formulaire du contrôle : **Créer les contrôles
-automatiquement**.
+automatiquement**. Un contrôle `pterodactyl` peut faire de même pour
+[les serveurs de son panneau](#automatic-checks-panel).
 
 | Réglage | `autoCreate` | Crée des contrôles pour |
 |---|---|---|
@@ -298,6 +299,45 @@ disparu, jamais mis en pause.
   l'agent doit être mis à jour.
 - Un conteneur est vu au listage suivant, 5 minutes au plus tôt, ou avec
   **Découvrir maintenant**.
+
+### Les serveurs d'un panneau Pterodactyl ou Pelican {#automatic-checks-panel}
+
+*Depuis la v0.79.*
+
+Un contrôle [`pterodactyl`](./check-types.md#pterodactyl) sur un panneau, sans
+`server`, peut aussi créer les contrôles de ses serveurs. Choisissez **Pour tous
+les serveurs** dans **Créer les contrôles automatiquement**, ou mettez
+`autoCreate` à `all` :
+
+```json
+{
+  "url": "https://panel.acme.com",
+  "apiKey": "ptlc_...",
+  "discovery": { "period": "5m", "autoCreate": "all" }
+}
+```
+
+Il couvre les serveurs que la clé d'API voit. Chacun reçoit un contrôle de son
+état, avec la clé du contrôle du panneau, et un contrôle Minecraft ou A2S quand
+son egg indique le jeu. Il n'y a ici ni mode `labeled` ni `address` : un serveur
+n'a ni label ni port publié.
+
+| Le serveur est | Ce qui se passe |
+|---|---|
+| Nouveau | Ses contrôles sont créés au deuxième listage qui le voit |
+| En cours d'installation ou de restauration, suspendu, ou son installation a échoué | Ses contrôles attendent que le panneau le dise prêt |
+| Renommé, ou passé à une autre adresse | Ses contrôles suivent |
+| Arrêté, même volontairement | Ses contrôles passent en panne et alertent |
+| Supprimé, ou caché à la clé d'API, pendant `goneAfter` listages de suite | Ses contrôles sont mis en pause, jamais supprimés, et reprennent s'il revient |
+
+Un contrôle de jeu sur une adresse privée (`10.0.0.8`) n'est créé que si l'URL du
+panneau est aussi sur une adresse privée. Sinon il reste une suggestion, car
+l'adresse ne répond sans doute pas depuis l'endroit où s'exécute le contrôle. Une
+clé d'API chiffrée dans le navigateur pour une localisation privée ne peut pas
+être copiée : les contrôles d'état ne sont alors pas créés.
+
+La règle d'une seule région, le quota de contrôles et le choix de mettre
+vous-même un contrôle en pause fonctionnent comme pour les conteneurs.
 
 ## Depuis un contrôle {#from-a-check}
 

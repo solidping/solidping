@@ -91,14 +91,17 @@
     "scheduleManual": "Only when I ask",
     "manualHint": "The check lists only when an admin clicks “Discover now”. Nothing it found is ever flagged gone.",
     "hintDockerAuto": "The check also lists the containers of this Docker endpoint and creates checks for them, which depend on this one. A check is paused when its container is removed, and resumed when it is back.",
+    "hintServersAuto": "The check also lists the servers its API key can see and creates checks for them. A check is paused when its server is removed, and resumed when it is back.",
     "autoCreate": "Create checks automatically",
     "autoCreateOptions": {
       "off": "Never, only suggest",
       "labeled": "For labelled containers",
-      "all": "For all containers"
+      "all": "For all containers",
+      "allServers": "For all servers"
     },
     "labeledNote": "A check is created for each container with the label solidping.auto=true, or with a solidping.check.<key> label.",
     "allNote": "A check is created for each container of this host, except those with the label solidping.enable=false.",
+    "allServersNote": "A check is created for each server once it is installed, and one on the game itself for Minecraft and Source games.",
     "address": "Address of the Docker host",
     "addressHint": "Host name or IP where the published ports of the containers answer.",
     "addressMissing": "Without it, no check is created for the published ports."

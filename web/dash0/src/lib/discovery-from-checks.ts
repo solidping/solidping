@@ -131,20 +131,24 @@ export function createsChecks(settings: DiscoveryFormSettings): boolean {
  * discoveryConfigValue is what the form writes in the key: undefined when off.
  * A manual check carries no period, "Gone after" nor automatic creation: the
  * server refuses them. The keys of the automatic creation are written only for
- * a type that has it.
+ * a type that has it, and the labelled mode and the address only for one whose
+ * things carry labels: they may be left from another type of the form.
  */
 export function discoveryConfigValue(
   settings: DiscoveryFormSettings,
   supportsAutoCreate = false,
+  supportsLabels = supportsAutoCreate,
 ): Record<string, unknown> | undefined {
   if (!settings.enabled) return undefined;
   const address = settings.address?.trim();
-  const shared = supportsAutoCreate && address ? { address } : {};
+  const shared = supportsLabels && address ? { address } : {};
   if (settings.schedule === "manual") return { schedule: "manual", ...shared };
   return {
     period: settings.period,
     goneAfter: settings.goneAfter,
-    ...(supportsAutoCreate && createsChecks(settings) ? { autoCreate: settings.autoCreate } : {}),
+    ...(supportsAutoCreate && createsChecks(settings) && (supportsLabels || settings.autoCreate === "all")
+      ? { autoCreate: settings.autoCreate }
+      : {}),
     ...shared,
   };
 }

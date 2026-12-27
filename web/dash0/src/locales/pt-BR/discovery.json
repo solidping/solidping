@@ -91,14 +91,17 @@
     "scheduleManual": "Só quando eu pedir",
     "manualHint": "A verificação só inventaria quando um admin clica em “Descobrir agora”. Nada do que encontrou é marcado como sumido.",
     "hintDockerAuto": "O monitor também lista os contêineres deste endpoint do Docker e cria monitores para eles, que dependem deste. Um monitor é pausado quando seu contêiner é removido e retomado quando ele volta.",
+    "hintServersAuto": "O monitor também lista os servidores que a chave de API dele consegue ver e cria monitores para eles. Um monitor é pausado quando seu servidor é removido e retomado quando ele volta.",
     "autoCreate": "Criar monitores automaticamente",
     "autoCreateOptions": {
       "off": "Nunca, apenas sugerir",
       "labeled": "Para os contêineres com label",
-      "all": "Para todos os contêineres"
+      "all": "Para todos os contêineres",
+      "allServers": "Para todos os servidores"
     },
     "labeledNote": "Um monitor é criado para cada contêiner com o label solidping.auto=true, ou com um label solidping.check.<key>.",
     "allNote": "Um monitor é criado para cada contêiner deste host, exceto os que têm o label solidping.enable=false.",
+    "allServersNote": "Um monitor é criado para cada servidor depois de instalado, e outro para o próprio jogo no caso de Minecraft e jogos Source.",
     "address": "Endereço do host Docker",
     "addressHint": "Nome do host ou IP em que as portas publicadas dos contêineres respondem.",
     "addressMissing": "Sem ele, nenhum monitor é criado para as portas publicadas."

@@ -26154,7 +26154,10 @@ components:
           description: Default of `discovery.goneAfter` for the type. Absent on a type without discovery.
         supportsAutoCreate:
           type: boolean
-          description: The listings of the type can create checks (`discovery.autoCreate` and `discovery.address`).
+          description: The listings of the type can create checks (`discovery.autoCreate`).
+        supportsAutoCreateLabels:
+          type: boolean
+          description: What the type lists can carry labels and published ports, so it accepts the `labeled` mode of `discovery.autoCreate` and `discovery.address`.
         supportsIpVersion:
           type: boolean
           description: The type honours the shared `ipVersion` key (auto/ipv4/ipv6).

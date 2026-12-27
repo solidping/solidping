@@ -2199,7 +2199,8 @@ contrôle de serveur les couvre quand même. Un contrôle de serveur promu depui
 le listage reprend la clé d'API du contrôle du panneau. Cela ne marche que si
 la clé a été stockée par le serveur : une clé chiffrée dans le navigateur pour
 un emplacement privé ne peut pas être copiée, et le contrôle de serveur se crée
-alors à la main.
+alors à la main. Depuis la v0.79, le contrôle du panneau peut aussi
+[créer ces contrôles tout seul](./discovery.md#automatic-checks-panel).
 
 **Mode serveur** (`server` renseigné). L'état que rapporte le panneau décide :
 

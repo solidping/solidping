@@ -89,14 +89,17 @@
     "scheduleManual": "요청할 때만",
     "manualHint": "체크는 관리자가 \"지금 발견\"을 클릭할 때만 나열합니다. 찾은 것이 사라짐으로 표시되지 않습니다.",
     "hintDockerAuto": "이 체크는 이 Docker 엔드포인트의 컨테이너도 나열하고 이 체크에 의존하는 체크를 만듭니다. 컨테이너가 제거되면 체크가 일시 중지되고 복구되면 다시 시작됩니다.",
+    "hintServersAuto": "이 체크는 API 키로 볼 수 있는 서버도 나열하고 해당 서버의 체크를 만듭니다. 서버가 제거되면 체크가 일시 중지되고 복구되면 다시 시작됩니다.",
     "autoCreate": "체크 자동 생성",
     "autoCreateOptions": {
       "off": "하지 않음, 제안만",
       "labeled": "레이블된 컨테이너만",
-      "all": "모든 컨테이너"
+      "all": "모든 컨테이너",
+      "allServers": "모든 서버"
     },
     "labeledNote": "solidping.auto=true 레이블이 있거나 solidping.check.<key> 레이블이 있는 컨테이너마다 체크가 생성됩니다.",
     "allNote": "이 호스트의 각 컨테이너에 체크가 생성됩니다. solidping.enable=false 레이블이 있는 컨테이너는 제외됩니다.",
+    "allServersNote": "설치가 끝난 각 서버에 체크가 생성되며, Minecraft 및 Source 게임에는 게임 자체의 체크도 생성됩니다.",
     "address": "Docker 호스트 주소",
     "addressHint": "컨테이너의 공개 포트가 응답하는 호스트명 또는 IP.",
     "addressMissing": "입력하지 않으면 공개 포트에 대한 체크가 생성되지 않습니다."

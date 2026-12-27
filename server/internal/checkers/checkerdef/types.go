@@ -481,6 +481,16 @@ type CheckTypeMeta struct {
 	// checks by itself (`discovery.autoCreate`, spec 2026-12-22-01).
 	SupportsAutoCreate bool `json:"supportsAutoCreate"`
 
+	// SupportsAutoCreateLabels reports whether what the type lists can carry
+	// solidping.* labels and published ports: only then do `labeled` and
+	// `discovery.address` mean something. Never set without SupportsAutoCreate.
+	SupportsAutoCreateLabels bool `json:"supportsAutoCreateLabels"`
+
+	// ListsStopped reports that every listing of the type holds the things that
+	// exist without running, whatever the version of the agent that lists. A
+	// type without it says so page by page (Findings.IncludesStopped).
+	ListsStopped bool `json:"-"`
+
 	// DefaultGoneAfter is the default of `discovery.goneAfter` for the type:
 	// how many complete listings in a row a thing may be missing from before
 	// it counts as gone. 0 on a type without discovery.
@@ -578,7 +588,7 @@ var checkTypesRegistry = []CheckTypeMeta{
 	{Type: CheckTypeMinecraft, Labels: []string{labelSafe, labelStandalone, labelCatOther}, Description: "Monitor Minecraft servers (Java + Bedrock)"},
 	{Type: CheckTypeRabbitMQ, Labels: []string{labelSafe, labelReqMessagingClient, labelCatMessaging}, Description: "Check RabbitMQ server health", SupportsTunnel: true},
 	{Type: CheckTypeSNMP, Labels: []string{labelSafe, labelStandalone, labelCatInfrastructure}, Description: "Monitor devices via SNMP"},
-	{Type: CheckTypeDocker, Labels: []string{labelUnsafe, labelReqDockerSocket, labelCatInfrastructure}, Description: "Monitor Docker container health", SupportsDiscovery: true, SupportsAutoCreate: true, DefaultGoneAfter: 2},
+	{Type: CheckTypeDocker, Labels: []string{labelUnsafe, labelReqDockerSocket, labelCatInfrastructure}, Description: "Monitor Docker container health", SupportsDiscovery: true, SupportsAutoCreate: true, SupportsAutoCreateLabels: true, DefaultGoneAfter: 2},
 	{Type: CheckTypeHost, Labels: []string{labelUnsafe, labelCatInfrastructure}, Description: "Check the disk, memory and CPU usage of the host"},
 	{Type: CheckTypeSystemd, Labels: []string{labelUnsafe, labelReqSystemd, labelCatInfrastructure}, Description: "Check the state of a systemd unit"},
 	{Type: CheckTypeBrowser, Labels: []string{labelUnsafe, labelReqChrome, labelCatOther}, Description: "Monitor pages with headless Chrome", MinPeriod: time.Minute, DefaultPeriod: 5 * time.Minute},
@@ -596,7 +606,7 @@ var checkTypesRegistry = []CheckTypeMeta{
 	{Type: CheckTypeVendorStatus, Labels: []string{labelSafe, labelStandalone, labelCatNetwork}, Description: "Alert when a vendor's status page (GitHub, Cloudflare, OpenAI...) reports an outage", DefaultPeriod: 5 * time.Minute},
 	{Type: CheckTypeCrawl, Labels: []string{labelSafe, labelStandalone, labelCatNetwork}, Description: "Crawl a website for broken links, mixed content and sitemap errors", MinPeriod: time.Hour, DefaultPeriod: 24 * time.Hour, MultiStep: true},
 	{Type: CheckTypeLANScan, Labels: []string{labelUnsafe, labelCatNetwork}, Description: "List the hosts and open ports of a network range", DefaultPeriod: time.Hour, SupportsDiscovery: true, DefaultGoneAfter: 4, DiscoverySliceBudget: 10 * time.Minute},
-	{Type: CheckTypePterodactyl, Labels: []string{labelSafe, labelStandalone, labelCatOther}, Description: "Monitor a Pterodactyl game server panel and the state of its servers", DefaultPeriod: time.Minute, SupportsDiscovery: true, DefaultGoneAfter: 2},
+	{Type: CheckTypePterodactyl, Labels: []string{labelSafe, labelStandalone, labelCatOther}, Description: "Monitor a Pterodactyl game server panel and the state of its servers", DefaultPeriod: time.Minute, SupportsDiscovery: true, SupportsAutoCreate: true, ListsStopped: true, DefaultGoneAfter: 2},
 	{Type: CheckTypeSleep, Labels: []string{labelSafe, labelStandalone, labelCatOther}, Description: "Sleep for a fixed duration (synthetic/testing)", DefaultPeriod: 1 * time.Minute, ExcludedFromTally: true, SupportsDiscovery: true, DefaultGoneAfter: 2},
 }
 

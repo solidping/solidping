@@ -91,14 +91,17 @@
     "scheduleManual": "Solo cuando lo pida",
     "manualHint": "La comprobación solo inventaría cuando un admin hace clic en «Descubrir ahora». Nada de lo que encontró se marca nunca como desaparecido.",
     "hintDockerAuto": "La comprobación también lista los contenedores de este endpoint de Docker y crea comprobaciones para ellos, que dependen de esta. Una comprobación se pausa cuando se elimina su contenedor y se reanuda cuando vuelve.",
+    "hintServersAuto": "La comprobación también lista los servidores que su clave de API puede ver y crea comprobaciones para ellos. Una comprobación se pausa cuando se elimina su servidor y se reanuda cuando vuelve.",
     "autoCreate": "Crear comprobaciones automáticamente",
     "autoCreateOptions": {
       "off": "Nunca, solo sugerir",
       "labeled": "Para los contenedores con etiqueta",
-      "all": "Para todos los contenedores"
+      "all": "Para todos los contenedores",
+      "allServers": "Para todos los servidores"
     },
     "labeledNote": "Se crea una comprobación para cada contenedor con la etiqueta solidping.auto=true, o con una etiqueta solidping.check.<key>.",
     "allNote": "Se crea una comprobación para cada contenedor de este host, salvo los que tienen la etiqueta solidping.enable=false.",
+    "allServersNote": "Se crea una comprobación para cada servidor una vez instalado, y otra del propio juego para Minecraft y los juegos Source.",
     "address": "Dirección del host de Docker",
     "addressHint": "Nombre de host o IP donde responden los puertos publicados de los contenedores.",
     "addressMissing": "Sin ella, no se crea ninguna comprobación para los puertos publicados."

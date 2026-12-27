@@ -3,6 +3,7 @@ package discovery
 import (
 	"fmt"
 	"net/netip"
+	"net/url"
 	"strings"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
@@ -57,6 +58,11 @@ func init() {
 // game answers whatever the panel does). The state check takes the panel's
 // API key from the source when it is promoted. Facts are untrusted: the
 // identifier must look like one, the host must be a hostname or an address.
+//
+// With autoCreate on, both checks are created without a person once the panel
+// reports the server ready: a server being installed, or suspended, would open
+// an incident from the first run. The game check also needs an address the
+// source can be expected to reach (pterodactylGameReachable).
 func SuggestPterodactylFinding(source *models.Check, _ string, finding checkerdef.Finding) []SuggestedCheck {
 	panelURL, _ := source.Config[pteroconfig.KeyURL].(string)
 	identifier := factString(finding.Facts, pteroconfig.FactIdentifier)
@@ -103,7 +109,50 @@ func SuggestPterodactylFinding(source *models.Check, _ string, finding checkerde
 		suggested = append(suggested, *game)
 	}
 
+	if pterodactylServerReady(finding.Facts) {
+		suggested[0].AutoCreate = checkerdef.AutoCreateAll
+
+		if len(suggested) > 1 && pterodactylGameReachable(pterodactylGameHost(finding.Facts), panelURL) {
+			suggested[1].AutoCreate = checkerdef.AutoCreateAll
+		}
+	}
+
 	return suggested
+}
+
+// pterodactylServerReady reports whether a server is installed and usable. The
+// panel gives a status only to one that is not: installing, install_failed,
+// restoring_backup, suspended. A server that is merely stopped has none.
+func pterodactylServerReady(facts map[string]any) bool {
+	return factString(facts, pteroconfig.FactStatus) == "" && facts[pteroconfig.FactSuspended] != true
+}
+
+// pterodactylGameReachable reports whether a game address can be expected to
+// answer where the source runs. A panel behind NAT often gives the private
+// address of its node: a check on it would be down from the first run, unless
+// the panel itself is reached on a private address.
+func pterodactylGameReachable(host, panelURL string) bool {
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return host != "" && !isLoopbackHost(host)
+	}
+
+	if addr.IsLoopback() || addr.IsLinkLocalUnicast() {
+		return false
+	}
+
+	if !addr.IsPrivate() {
+		return true
+	}
+
+	panel, err := url.Parse(panelURL)
+	if err != nil {
+		return false
+	}
+
+	panelAddr, err := netip.ParseAddr(panel.Hostname())
+
+	return err == nil && panelAddr.IsPrivate()
 }
 
 // pterodactylGameCheck is the game protocol check of a server, nil when the

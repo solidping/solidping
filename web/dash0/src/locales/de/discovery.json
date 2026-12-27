@@ -91,14 +91,17 @@
     "scheduleManual": "Nur auf Anfrage",
     "manualHint": "Die Prüfung inventarisiert nur, wenn ein Admin auf „Jetzt erkennen“ klickt. Nichts Gefundenes wird je als verschwunden markiert.",
     "hintDockerAuto": "Der Check listet auch die Container dieses Docker-Endpunkts auf und legt Checks für sie an, die von diesem abhängen. Ein Check wird pausiert, wenn sein Container entfernt wird, und fortgesetzt, wenn er zurück ist.",
+    "hintServersAuto": "Der Check listet auch die Server auf, die sein API-Schlüssel sehen kann, und legt Checks für sie an. Ein Check wird pausiert, wenn sein Server entfernt wird, und fortgesetzt, wenn er zurück ist.",
     "autoCreate": "Checks automatisch anlegen",
     "autoCreateOptions": {
       "off": "Nie, nur vorschlagen",
       "labeled": "Für Container mit Label",
-      "all": "Für alle Container"
+      "all": "Für alle Container",
+      "allServers": "Für alle Server"
     },
     "labeledNote": "Für jeden Container mit dem Label solidping.auto=true oder mit einem Label solidping.check.<key> wird ein Check angelegt.",
     "allNote": "Für jeden Container dieses Hosts wird ein Check angelegt, außer für die mit dem Label solidping.enable=false.",
+    "allServersNote": "Für jeden Server wird nach der Installation ein Check angelegt, und bei Minecraft- und Source-Spielen einer für das Spiel selbst.",
     "address": "Adresse des Docker-Hosts",
     "addressHint": "Hostname oder IP, unter der die veröffentlichten Ports der Container antworten.",
     "addressMissing": "Ohne sie wird für die veröffentlichten Ports kein Check angelegt."

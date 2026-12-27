@@ -385,6 +385,12 @@ func ValidateDiscoveryConfig(checkType string, config map[string]any) error {
 			"check type %q cannot create checks from its listings: autoCreate and address are not available", checkType)
 	}
 
+	if (settings.AutoCreate == AutoCreateLabeled || settings.Address != "") && !meta.SupportsAutoCreateLabels {
+		return NewConfigErrorf(DiscoveryConfigKey,
+			"what a check of type %q lists has no label and no published port: autoCreate must be %q or %q, "+
+				"without address", checkType, AutoCreateOff, AutoCreateAll)
+	}
+
 	return nil
 }
 

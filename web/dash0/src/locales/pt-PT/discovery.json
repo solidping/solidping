@@ -91,14 +91,17 @@
     "scheduleManual": "Só quando eu pedir",
     "manualHint": "A verificação só inventaria quando um admin clica em «Descobrir agora». Nada do que encontrou é alguma vez marcado como desaparecido.",
     "hintDockerAuto": "O monitor lista também os contentores deste endpoint do Docker e cria monitores para eles, que dependem deste. Um monitor é colocado em pausa quando o seu contentor é removido e retomado quando ele volta.",
+    "hintServersAuto": "O monitor lista também os servidores que a sua chave de API consegue ver e cria monitores para eles. Um monitor é colocado em pausa quando o seu servidor é removido e retomado quando ele volta.",
     "autoCreate": "Criar monitores automaticamente",
     "autoCreateOptions": {
       "off": "Nunca, apenas sugerir",
       "labeled": "Para os contentores com etiqueta",
-      "all": "Para todos os contentores"
+      "all": "Para todos os contentores",
+      "allServers": "Para todos os servidores"
     },
     "labeledNote": "É criado um monitor para cada contentor com a etiqueta solidping.auto=true, ou com uma etiqueta solidping.check.<key>.",
     "allNote": "É criado um monitor para cada contentor deste anfitrião, exceto os que têm a etiqueta solidping.enable=false.",
+    "allServersNote": "É criado um monitor para cada servidor depois de instalado, e outro para o próprio jogo no caso de Minecraft e jogos Source.",
     "address": "Endereço do anfitrião Docker",
     "addressHint": "Nome do anfitrião ou IP onde respondem as portas publicadas dos contentores.",
     "addressMissing": "Sem ele, não é criado nenhum monitor para as portas publicadas."

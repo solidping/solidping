@@ -95,14 +95,17 @@
     "scheduleManual": "Tylko na moje żądanie",
     "manualHint": "Kontrola wymienia tylko wtedy, gdy administrator kliknie „Wykryj teraz”. Nic, co znajdzie, nigdy nie zostanie oznaczone jako nieobecne.",
     "hintDockerAuto": "Kontrola wymienia również kontenery tego punktu końcowego Docker i tworzy dla nich kontrole, które zależą od tej. Kontrola jest wstrzymywana, gdy jej kontener zostanie usunięty, i wznawiana, gdy wróci.",
+    "hintServersAuto": "Kontrola wymienia również serwery widoczne dla jej klucza API i tworzy dla nich kontrole. Kontrola jest wstrzymywana, gdy jej serwer zostanie usunięty, i wznawiana, gdy wróci.",
     "autoCreate": "Twórz kontrole automatycznie",
     "autoCreateOptions": {
       "off": "Nigdy, tylko sugeruj",
       "labeled": "Dla kontenerów z etykietami",
-      "all": "Dla wszystkich kontenerów"
+      "all": "Dla wszystkich kontenerów",
+      "allServers": "Dla wszystkich serwerów"
     },
     "labeledNote": "Kontrola jest tworzona dla każdego kontenera z etykietą solidping.auto=true lub z etykietą solidping.check.<key>.",
     "allNote": "Kontrola jest tworzona dla każdego kontenera tego hosta, z wyjątkiem tych z etykietą solidping.enable=false.",
+    "allServersNote": "Kontrola jest tworzona dla każdego serwera po jego zainstalowaniu, a dla gier Minecraft i Source także kontrola samej gry.",
     "address": "Adres hosta Docker",
     "addressHint": "Nazwa hosta lub IP, pod którym odpowiadają opublikowane porty kontenerów.",
     "addressMissing": "Bez tego żadna kontrola nie zostanie utworzona dla opublikowanych portów."

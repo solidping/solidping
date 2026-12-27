@@ -38,10 +38,11 @@ creation stopped at the check quota, the next listing goes on) and
 `agent_outdated` (listed, but the agent does not list stopped containers, so
 nothing is paused).
 
-### Automatic creation (`docker`)
+### Automatic creation (`docker`, `pterodactyl`)
 
-Two keys of `config.discovery`, accepted only on the types whose
-`GET /check-types` entry says `supportsAutoCreate`:
+Two keys of `config.discovery`. `autoCreate` is accepted only on the types whose
+`GET /check-types` entry says `supportsAutoCreate`; its `labeled` mode and
+`address` also need `supportsAutoCreateLabels` (`docker`):
 
 - `autoCreate`: `off` (default), `labeled` (containers with
   `solidping.auto=true` or an explicit `solidping.check.<key>` label) or
@@ -52,6 +53,8 @@ Two keys of `config.discovery`, accepted only on the types whose
   a `tcp://` connection.
 
 Without a label, `all` waits for a second listing before it creates anything.
+A server of a `pterodactyl` panel must also be ready: neither suspended nor
+being installed.
 
 Labels read on a container: `solidping.enable`, `solidping.auto`, `solidping.name`,
 `solidping.period`, `solidping.check.<key>` (`http://`, `https://` or

@@ -89,14 +89,17 @@
     "scheduleManual": "依頼したときだけ",
     "manualHint": "チェックは管理者が「今すぐディスカバー」をクリックしたときだけ一覧します。見つけたものが消失とみなされることはありません。",
     "hintDockerAuto": "このチェックは、この Docker エンドポイントのコンテナーも一覧し、このチェックに依存するチェックを作成します。コンテナーが削除されるとチェックは一時停止し、戻ると再開します。",
+    "hintServersAuto": "このチェックは、API キーで見えるサーバーも一覧し、それらのチェックを作成します。サーバーが削除されるとチェックは一時停止し、戻ると再開します。",
     "autoCreate": "チェックを自動作成する",
     "autoCreateOptions": {
       "off": "しない、提案のみ",
       "labeled": "ラベル付きのコンテナー",
-      "all": "すべてのコンテナー"
+      "all": "すべてのコンテナー",
+      "allServers": "すべてのサーバー"
     },
     "labeledNote": "solidping.auto=true ラベル、または solidping.check.<key> ラベルを持つコンテナーごとにチェックが作成されます。",
     "allNote": "solidping.enable=false ラベルを持つものを除き、このホストの各コンテナーにチェックが作成されます。",
+    "allServersNote": "インストールが完了した各サーバーにチェックが作成され、Minecraft と Source のゲームにはゲーム自体のチェックも作成されます。",
     "address": "Docker ホストのアドレス",
     "addressHint": "コンテナーの公開ポートが応答するホスト名または IP。",
     "addressMissing": "設定しない場合、公開ポートに対してチェックは作成されません。"

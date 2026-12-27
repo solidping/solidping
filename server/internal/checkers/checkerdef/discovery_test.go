@@ -255,6 +255,7 @@ func TestValidateDiscoveryAutoCreate(t *testing.T) {
 	all := disc(map[string]any{"autoCreate": "all"})
 
 	r.NoError(checkerdef.ValidateDiscoveryConfig("docker", all))
+	r.NoError(checkerdef.ValidateDiscoveryConfig("pterodactyl", all))
 	r.NoError(checkerdef.ValidateDiscoveryConfig("kubernetes", disc(map[string]any{"autoCreate": "off"})))
 	r.NoError(checkerdef.ValidateDiscoveryRegions(all, []string{"eu"}))
 	r.NoError(checkerdef.ValidateDiscoveryRegions(all, nil))
@@ -263,6 +264,8 @@ func TestValidateDiscoveryAutoCreate(t *testing.T) {
 
 	for _, err := range []error{
 		checkerdef.ValidateDiscoveryConfig("kubernetes", all),
+		checkerdef.ValidateDiscoveryConfig("pterodactyl", disc(map[string]any{"autoCreate": "labeled"})),
+		checkerdef.ValidateDiscoveryConfig("pterodactyl", disc(map[string]any{"address": "acme.com"})),
 		checkerdef.ValidateDiscoveryConfig("sleep", disc(map[string]any{"address": "acme.com"})),
 		checkerdef.ValidateDiscoveryRegions(all, []string{"eu", "us"}),
 	} {
