@@ -62,7 +62,7 @@ jobs:
       is_latest: ${{ steps.version.outputs.is_latest }}
       build: ${{ steps.version.outputs.build }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Read the version to build
         id: version
@@ -117,7 +117,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Log in to the Container registry
         if: github.event_name != 'pull_request'

@@ -12,7 +12,7 @@ jobs:
   release-please:
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       # Pre-create the labels release-please relies on to track its own PRs.
       # If GitHub's Labels API hiccups while release-please is running, the
@@ -29,7 +29,7 @@ jobs:
           gh label create "autorelease: tagged"  --color ededed --force --repo ${{ github.repository }}
 
       - id: release
-        uses: googleapis/release-please-action@v5.0
+        uses: googleapis/release-please-action@v5.0.4
         with:
           token: ${{ secrets.CI_PAT }}
 
