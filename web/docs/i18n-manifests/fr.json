@@ -8,7 +8,7 @@
     },
     "cli.md": {
       "sourceHash": "sha256:1c9fdb0c314769ab6533f767976dafbe4f4ab7ee08d537c810dd6bfe339e9056",
-      "translatedHash": "sha256:a0ed39d869725dc68375a3c1ca31860bd3d757a37a9d6841b5abc897737750f5"
+      "translatedHash": "sha256:4106d999676989242cf5379d67b55e72ee8f0240a34e415ad9a9474484d74ff9"
     },
     "configuration/analytics.md": {
       "sourceHash": "sha256:b26e646de963a1cf6b30c172080c4d6eac65b05616964f44d3b6044a24a29f6f",
@@ -107,8 +107,8 @@
       "translatedHash": "sha256:f515fee5fef4aef936d541a120783dec997aeedf11a274ebad2987f8904e8d3b"
     },
     "features/browser-sealed-secrets.md": {
-      "sourceHash": "sha256:5be81fdaae03b7c102bd3bc26ed12deff0148facd3c28616f0798eaba6524fbe",
-      "translatedHash": "sha256:d5c82e638bcb1ef52b92d7c4d24e6dabea77d20e75e65a04bfc5fa8556bfc1f6"
+      "sourceHash": "sha256:8212789347dcd131f10b76d3438d22ee0ba68688349c12adc7badfa3b4f58899",
+      "translatedHash": "sha256:31603fad849a92fb17c02efd6ff6dd8866f445e877ebf9b3e55498cf6b859034"
     },
     "features/check-dependencies.md": {
       "sourceHash": "sha256:837851777dabb9b1175961b04a840248b3dd5ce14eb6458cb6d8ac994eb7dc00",
@@ -252,7 +252,7 @@
     },
     "features/private-locations.md": {
       "sourceHash": "sha256:6b7d43b1838afc681e59eea15a2af97f51416ec99069db2dfaf32e737a8793f2",
-      "translatedHash": "sha256:c5853ba47e73c060fc7ba83ff017daf8fdb51843653dc7dcaac60c70d8ba9aba"
+      "translatedHash": "sha256:06bdfedcd48cda037ab940140147bca2c340b8a4d168472b7df1aa3583182335"
     },
     "features/region-placement.md": {
       "sourceHash": "sha256:6fe646ebc3ecf8a5ab917c135eae77aabdce2567db675f151de8d4271961279d",

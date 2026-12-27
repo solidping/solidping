@@ -1377,7 +1377,7 @@ func (s *Service) resealCheck(ctx context.Context, check *models.Check) {
 		// decrypt it, and keeping stale recipients around is pure liability).
 		update.ClearConfigSealed = true
 	} else {
-		sealed, sealErr := credentials.SealForRecipients(recipients, private)
+		sealed, sealErr := sealing.SealSecrets(recipients, private)
 		if sealErr != nil {
 			slog.WarnContext(ctx, "reseal: sealing failed", "checkUid", check.UID, "error", sealErr)
 

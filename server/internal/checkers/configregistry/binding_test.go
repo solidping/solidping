@@ -164,3 +164,30 @@ func mustParse(t *testing.T, checkType string) checkerdef.Config {
 
 	return cfg
 }
+
+func TestTargetHasParamRef(t *testing.T) {
+	t.Parallel()
+
+	fields := []string{"url"}
+
+	for _, tc := range []struct {
+		name   string
+		config map[string]any
+		want   bool
+	}{
+		{"in the url", map[string]any{"url": "https://${param:host}/"}, true},
+		{"in the tunnel", map[string]any{"url": "https://acme.com", "tunnelCheckUid": "${param:t}"}, true},
+		{"outside the target", map[string]any{"url": "https://acme.com", "body": "${param:b}"}, false},
+		{"another scheme", map[string]any{"url": "https://acme.com/${var:uuid}"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			require.Equal(t, tc.want,
+				configregistry.TargetHasParamRef(credentials.TargetFieldsFor(fielder(fields)), tc.config))
+		})
+	}
+}
+
+type fielder []string
+
+func (f fielder) TargetFields() []string { return f }

@@ -251,3 +251,17 @@ func TestDisallowedEnvRefs(t *testing.T) {
 		})
 	}
 }
+
+func TestParamNames(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	r.Equal([]string{"a", "b", "c"}, secretref.ParamNames(map[string]any{
+		"community": "${param:b}",
+		"headers":   map[string]any{"X-Key": "x ${param:a} ${param:b}"},
+		"list":      []any{"${param:c}", 3},
+		"other":     "${env:HOME} ${var:uuid} $param:d",
+	}))
+	r.Empty(secretref.ParamNames(map[string]any{"url": "https://acme.com"}))
+	r.Empty(secretref.ParamNames(nil))
+}

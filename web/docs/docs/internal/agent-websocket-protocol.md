@@ -474,12 +474,13 @@ fingerprint of the signing key, shown in the dashboard).
 | `type` | The check type. See [Check types](#check-types-config-and-results). |
 | `config` | The public part of the check's config. |
 | `configSealed` | The secret part, sealed to the worker. See [Sealed secrets](#sealed-secrets). |
+| `paramsSealed` | The values of the `${param:NAME}` references of the job, sealed to the worker. See [Parameters](#parameters). Since v0.79. |
 | `region` | The region the run is for. |
 | `period` | The job's period. |
 | `scheduledAt` | When to run it. A job can be handed out up to 30 seconds (and at most half its period) early: **wait until `scheduledAt`** before running it. |
 | `costEwmaMs`, `lane` | Scheduling statistics: how long the job usually takes, and its lane (`0` fast, `1` slow). Useful to order work. |
 | `checkPeriod`, `checkRegions` | The check's own schedule, for workers that keep runs phase-locked. |
-| `tunnel`, `tunnelHops` | For a check that reaches its target through SSH or SOCKS5 checks (`tunnelCheckUid` in its config): each hop's `type` (`ssh` or `socks5`), `checkUid`, public `config` and `configSealed`, in dial order. A worker that does not support tunnels reports such a job as an error result. |
+| `tunnel`, `tunnelHops` | For a check that reaches its target through SSH or SOCKS5 checks (`tunnelCheckUid` in its config): each hop's `type` (`ssh` or `socks5`), `checkUid`, public `config`, `configSealed` and `paramsSealed`, in dial order. A worker that does not support tunnels reports such a job as an error result. |
 | `captureRequestedAt` | An operator clicked "Capture now": take a screenshot even if the run succeeds. Only browser checks. |
 
 `retryInMs`, when present, is how long until the next job of the worker's scope
@@ -569,6 +570,7 @@ announces `false` and never receives it.
 | `stored-credentials` | The worker holds a sealing key. | Without it, a check with stored credentials is never handed out. |
 | `discovery`, `crawl`, `check-discovery` | Worker tasks (network scans, crawls, listings of checks with discovery on) the worker runs. | Not covered here: they use separate signed HTTP routes. |
 | `rotate-key` | The worker can rotate its sealing key on request. | Enables the admin's "Rotate sealing key" action. |
+| `params` | The worker replaces `${param:NAME}` references with the values of `paramsSealed`. Since v0.79. | Without it, a job of a private region that references a parameter gets an error result and is not handed out. |
 | `region-key-<fingerprint>` | The worker holds the region's shared sealing key with that fingerprint. | Jobs sealed to the region key are handed out. |
 
 ### Before `describe`
@@ -691,6 +693,24 @@ sequenceDiagram
 | `ROTATION_NO_CHALLENGE` | Proof without a pending challenge, or after 60 seconds. |
 | `ROTATION_INVALID_PROOF` | The answers do not open both challenges. |
 | `ROTATION_CONFLICT` | The key changed meanwhile: send `rotate-key` again. |
+
+### Parameters
+
+Since v0.79. A string of a job, in `config` or in the opened secrets, can hold
+`${param:NAME}`, a reference to a parameter of the organization. The server
+sends the values to a worker that announces the `params` capability, in
+`paramsSealed`: the same envelope as `configSealed`, sealed to the claiming
+worker only, whose plaintext is a JSON object of names and values
+(`{"snmp_community": "…"}`).
+
+- Replace each reference right before the run, in memory only. Never write the
+  value to a log or to a result.
+- A reference with no value in `paramsSealed`: report an error result
+  (`unresolved secret reference: param:NAME`). Never send the literal text to
+  the target.
+- A reference in a target field of a check whose secrets carry a `_binding`:
+  report an error result, and do not run the check. The binding covers the text
+  of the reference, not the host behind it.
 
 ## Captures and traces
 

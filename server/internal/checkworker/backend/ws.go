@@ -59,6 +59,9 @@ var (
 	// be decrypted by this agent — the fix is a credentials re-save.
 	ErrSealedForOthers = errors.New(
 		"credentials not sealed for this agent — re-save the check's credentials")
+	// ErrParamsSealedForOthers is surfaced as the job error when the parameter
+	// values sent with a job cannot be decrypted by this agent (issue #1885).
+	ErrParamsSealedForOthers = errors.New("parameter values not sealed for this agent")
 	// ErrTunnelSealedForOthers is surfaced as the job error when a tunnel block's
 	// sealed envelope cannot be decrypted by this agent (spec 2026-07-18-07). The
 	// SSH check is not, in fact, sealed to this agent's region.
@@ -555,7 +558,7 @@ func (b *WSBackend) claim(
 					"check_uid", job.CheckUID, "error", unsealErr)
 				b.submitSealError(ctx, job, ErrSealedForOthers)
 			} else {
-				b.logger.WarnContext(ctx, "sealed credentials refused: not bound to this check's target",
+				b.logger.WarnContext(ctx, "sealed credentials refused",
 					"check_uid", job.CheckUID, "error", unsealErr)
 				b.submitSealError(ctx, job, unsealErr)
 			}
@@ -663,10 +666,21 @@ func (b *WSBackend) Hints() <-chan string {
 // OpenSealedJob opens a job's sealed envelope with this agent's identities
 // and merges the secrets over its config, in memory only: the claim of a
 // check run does it, and so does a listing of the check (spec 2026-12-19-02).
+// The `${param:…}` references of the merged config are then resolved from the
+// values the server sent along (issue #1885), into job.ParamOverlay.
 // A job without an envelope is left alone. An envelope not addressed to this
 // agent is ErrSealedForOthers; secrets not bound to the check's target are
 // refused with the binding's error.
 func (b *WSBackend) OpenSealedJob(ctx context.Context, job *models.CheckJob) error {
+	if err := b.openSealedConfig(ctx, job); err != nil {
+		return err
+	}
+
+	return resolveJobParams(ctx, b.unsealIdentities(), job)
+}
+
+// openSealedConfig is the credential half of OpenSealedJob.
+func (b *WSBackend) openSealedConfig(ctx context.Context, job *models.CheckJob) error {
 	if job.ConfigSealed == nil || *job.ConfigSealed == "" {
 		return nil
 	}
@@ -742,6 +756,8 @@ func (b *WSBackend) claimCapabilities(ctx context.Context) []string {
 	if b.CanRotateKey() {
 		caps = append(caps, agents.RotateKeyCapability)
 	}
+
+	caps = append(caps, agents.ParamsCapability)
 
 	return caps
 }

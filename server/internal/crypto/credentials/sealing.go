@@ -136,6 +136,11 @@ type sealedEnvelopeJSON struct {
 	// second agent confirmed (spec 2026-11-11-02): NeedsReseal keeps it
 	// flagged until a re-wrap is confirmed or the secrets are typed again.
 	Unconfirmed bool `json:"unconfirmed,omitempty"`
+	// ParamRefs are the names (never the values) of the organization
+	// parameters the sealed secrets reference as `${param:NAME}` (issue #1885).
+	// Whoever seals writes them, because the server cannot open the blob
+	// later: it reads them at claim to send the agent the values.
+	ParamRefs []string `json:"paramRefs,omitempty"`
 }
 
 // Seal origins (spec 2026-11-08-01).
@@ -690,6 +695,42 @@ func SealedBoundTargetFields(envelope string) []string {
 	}
 
 	return env.TargetFields
+}
+
+// MarkSealedParamRefs records the names of the organization parameters the
+// sealed secrets reference (issue #1885). It replaces the recorded list; no
+// name clears it.
+func MarkSealedParamRefs(envelope string, names []string) (string, error) {
+	env, err := parseSealedEnvelope(envelope)
+	if err != nil {
+		return "", err
+	}
+
+	env.ParamRefs = nil
+
+	if len(names) > 0 {
+		refs := append([]string(nil), names...)
+		sort.Strings(refs)
+		env.ParamRefs = slices.Compact(refs)
+	}
+
+	out, err := json.Marshal(env)
+	if err != nil {
+		return "", fmt.Errorf("marshal sealed envelope: %w", err)
+	}
+
+	return string(out), nil
+}
+
+// SealedParamRefs returns the parameter names recorded by MarkSealedParamRefs,
+// nil when there are none or the envelope is not a sealed blob.
+func SealedParamRefs(envelope string) []string {
+	env, err := parseSealedEnvelope(envelope)
+	if err != nil {
+		return nil
+	}
+
+	return env.ParamRefs
 }
 
 // BindingStale reports whether the agents would refuse a bound blob for this
