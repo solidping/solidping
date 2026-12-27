@@ -62,6 +62,16 @@ const maxDegradedWindow = 1000
 
 var errDegradedWindowTooLarge = fmt.Errorf("must be <= %d probes", maxDegradedWindow)
 
+// isDegradedFieldError reports a refused degraded-detection setting: each of
+// these is the caller's to fix, so a 400 and never a 500.
+func isDegradedFieldError(err error) bool {
+	return errors.Is(err, errDegradedNegative) ||
+		errors.Is(err, errDegradedWindowTooLarge) ||
+		errors.Is(err, errDegradedMExceedsN) ||
+		errors.Is(err, errDegradedNExceededByM) ||
+		errors.Is(err, errSlowAutoWithThreshold)
+}
+
 // applyDegradedCreate copies the degraded configuration from a create request
 // onto the new check. An absent field stays nil — NULL in the database, which
 // reads back as the fleet-calibrated default (5/60, 3/6, threshold 0) through
