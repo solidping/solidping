@@ -996,7 +996,7 @@ export function StatusPageForm({
         </Button>
         <Button
           type="submit"
-          disabled={isPending || !name || !slug}
+          disabled={isPending || !name.trim() || !slug}
           data-testid="status-page-form-submit"
         >
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
