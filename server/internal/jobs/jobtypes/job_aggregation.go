@@ -107,12 +107,13 @@ func (r *AggregationJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) er
 	// maybeSampleResultsRowCount for why this must not run on every org's job.
 	maybeSampleResultsRowCount(ctx, jctx)
 
-	// Drain the backlog inside this run: each pass rolls up one bucket of the
-	// highest-priority stage that has work, and passes repeat until nothing is
-	// left, a stage errors, or the run's budget is spent. Rolling up a single
-	// bucket per job run made an org with many check × region pairs pay one job
-	// round-trip (pickup latency, competing jobs) per bucket, so a busy queue let
-	// the hourly raw backlog outgrow the raw retention.
+	// Drain the backlog inside this run: each pass lists the oldest bucket of
+	// every check in the highest-priority stage that has work and rolls them
+	// up, and passes repeat until nothing is left or the run's budget is spent.
+	// Rolling up a single bucket per job run made an org with many check ×
+	// region pairs pay one job round-trip (pickup latency, competing jobs) per
+	// bucket, so a busy queue let the hourly raw backlog outgrow the raw
+	// retention.
 	//
 	// A stage error is captured (not returned early) so the "schedule next run"
 	// below still fires: a poisoned bucket must degrade to "this bucket is
@@ -188,6 +189,15 @@ func (s *aggregationRunStats) total() int {
 	return n
 }
 
+// add counts one rolled-up bucket.
+func (s *aggregationRunStats) add(sourcePeriod string, periodStart time.Time) {
+	s.buckets[sourcePeriod]++
+
+	if sourcePeriod == periodRaw && (s.oldestRawStart.IsZero() || periodStart.Before(s.oldestRawStart)) {
+		s.oldestRawStart = periodStart
+	}
+}
+
 // rawLag is how far the oldest raw bucket rolled up in the run lagged behind
 // the raw retention boundary (zero when no raw bucket was rolled up).
 func (s *aggregationRunStats) rawLag() time.Duration {
@@ -204,23 +214,52 @@ func (s *aggregationRunStats) rawLag() time.Duration {
 	return lag
 }
 
-// drain rolls up buckets, highest-priority stage first, until no stage has
-// work, a stage errors, or the run's budget or bucket cap is reached.
+// aggregationStage is one step of the raw → hour → day → month chain.
+type aggregationStage struct {
+	sourcePeriod string
+	targetPeriod string
+}
+
+// aggregationStages returns the stages in priority order.
+func aggregationStages() []aggregationStage {
+	return []aggregationStage{
+		{periodRaw, periodHour},
+		{periodHour, periodDay},
+		{periodDay, periodMonth},
+	}
+}
+
+// aggregationDrain is the state of one run's drain.
+type aggregationDrain struct {
+	stats      *aggregationRunStats
+	deadline   time.Time
+	maxBuckets int
+
+	// failed holds the stage and check of the buckets that could not be rolled
+	// up. Discovery returns the oldest bucket of a check, so it would return
+	// the same one again: the check is left for the next run.
+	failed map[failedBucket]struct{}
+	// err is the first of those failures.
+	err error
+}
+
+type failedBucket struct {
+	sourcePeriod, checkUID string
+}
+
+// exhausted reports whether the run's budget or bucket cap is reached.
+func (d *aggregationDrain) exhausted() bool {
+	return d.stats.total() >= d.maxBuckets || !time.Now().Before(d.deadline)
+}
+
+// drain rolls up buckets, highest-priority stage first and oldest first within
+// a stage, until no stage has work or the run's budget or bucket cap is
+// reached. A bucket that fails does not stop the run: the oldest bucket comes
+// first, so stopping there would block every newer one of the org for as long
+// as it fails. The first failure is returned at the end.
 func (r *AggregationJobRun) drain(
 	ctx context.Context, jctx *jobdef.JobContext, orgUID string,
 ) (*aggregationRunStats, error) {
-	log := jctx.Logger
-
-	// Aggregation stages in priority order.
-	aggregations := []struct {
-		sourcePeriod string
-		targetPeriod string
-	}{
-		{periodRaw, periodHour},  // Priority 1: raw → hour
-		{periodHour, periodDay},  // Priority 2: hour → day
-		{periodDay, periodMonth}, // Priority 3: day → month
-	}
-
 	budget := r.budget
 	if budget <= 0 {
 		budget = defaultAggregationRunBudget
@@ -233,51 +272,100 @@ func (r *AggregationJobRun) drain(
 
 	start := time.Now()
 	stats := &aggregationRunStats{buckets: map[string]int{}}
+	state := &aggregationDrain{
+		stats: stats, deadline: start.Add(budget), maxBuckets: maxBuckets,
+		failed: map[failedBucket]struct{}{},
+	}
 
 	defer func() { stats.duration = time.Since(start) }()
 
+	stages := aggregationStages()
+
 	for {
-		if ctx.Err() != nil {
-			return stats, ctx.Err()
-		}
-
-		if stats.total() >= maxBuckets || time.Since(start) >= budget {
-			stats.budgetExhausted = true
-
-			return stats, nil
-		}
-
 		workDone := false
 
-		for i := range aggregations {
-			agg := &aggregations[i]
+		for i := range stages {
+			before := stats.total()
 
-			aggregated, periodStart, err := r.aggregatePeriod(ctx, jctx, orgUID, agg.sourcePeriod, agg.targetPeriod)
-			if err != nil {
-				log.ErrorContext(ctx, "Aggregation error", "error", err, "source", agg.sourcePeriod, "target", agg.targetPeriod)
-
+			if err := r.drainStage(ctx, jctx, orgUID, stages[i], state); err != nil {
 				return stats, err
 			}
 
-			if aggregated {
+			if stats.budgetExhausted {
+				return stats, state.err
+			}
+
+			if stats.total() > before {
 				workDone = true
-				stats.buckets[agg.sourcePeriod]++
-
-				if agg.sourcePeriod == periodRaw &&
-					(stats.oldestRawStart.IsZero() || periodStart.Before(stats.oldestRawStart)) {
-					stats.oldestRawStart = periodStart
-				}
-
-				log.DebugContext(ctx, "Aggregated data", "source", agg.sourcePeriod, "target", agg.targetPeriod)
 
 				break // Re-check the highest-priority stage first.
 			}
 		}
 
 		if !workDone {
-			return stats, nil
+			return stats, state.err
 		}
 	}
+}
+
+// drainStage lists the oldest bucket of every check in one stage, then rolls
+// them up. It returns an error only when the run cannot go on; the failure of
+// one bucket is kept in state.
+func (r *AggregationJobRun) drainStage(
+	ctx context.Context, jctx *jobdef.JobContext, orgUID string, stage aggregationStage, state *aggregationDrain,
+) error {
+	log := jctx.Logger
+
+	if state.exhausted() {
+		state.stats.budgetExhausted = true
+
+		return nil
+	}
+
+	buckets, err := r.findAggregatableResults(ctx, jctx, orgUID, stage.sourcePeriod)
+	if err != nil {
+		log.ErrorContext(ctx, "Aggregation error", "error", err,
+			"source", stage.sourcePeriod, "target", stage.targetPeriod)
+
+		return err
+	}
+
+	for i := range buckets {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+
+		if state.exhausted() {
+			state.stats.budgetExhausted = true
+
+			return nil
+		}
+
+		key := failedBucket{sourcePeriod: stage.sourcePeriod, checkUID: buckets[i].CheckUID}
+		if _, skip := state.failed[key]; skip {
+			continue
+		}
+
+		aggregated, periodStart, err := r.aggregateBucket(ctx, jctx, orgUID, &buckets[i], stage)
+		if err != nil {
+			log.ErrorContext(ctx, "Aggregation error", "error", err, "check_uid", buckets[i].CheckUID,
+				"source", stage.sourcePeriod, "target", stage.targetPeriod)
+
+			state.failed[key] = struct{}{}
+
+			if state.err == nil {
+				state.err = err
+			}
+
+			continue
+		}
+
+		if aggregated {
+			state.stats.add(stage.sourcePeriod, periodStart)
+		}
+	}
+
+	return nil
 }
 
 // logAggregationRun reports a run. A run that fell behind its raw retention
@@ -319,39 +407,29 @@ func logAggregationRun(ctx context.Context, jctx *jobdef.JobContext, stats *aggr
 	}
 }
 
-// aggregatePeriod performs a single aggregation operation for a specific
-// period type. It also returns the start of the target bucket it rolled up
-// (zero when nothing was aggregated).
-func (r *AggregationJobRun) aggregatePeriod(
-	ctx context.Context,
-	jctx *jobdef.JobContext,
-	orgUID, sourcePeriod, targetPeriod string,
+// aggregateBucket rolls up the bucket of one check and region that holds the
+// given source row. It also returns the start of the target bucket (zero when
+// nothing was aggregated).
+func (r *AggregationJobRun) aggregateBucket(
+	ctx context.Context, jctx *jobdef.JobContext, orgUID string, source *models.OldestResult, stage aggregationStage,
 ) (bool, time.Time, error) {
 	log := jctx.Logger
-
-	// 1. Find work: get one check-region pair with data ready to aggregate
-	checkUID, region, periodStart, found, err := r.findAggregatableResults(ctx, jctx, orgUID, sourcePeriod)
-	if err != nil {
-		return false, time.Time{}, err
-	}
-	if !found {
-		return false, time.Time{}, nil // Nothing to aggregate
-	}
+	checkUID, region := source.CheckUID, source.Region
 
 	log.DebugContext(ctx, "Found data to aggregate",
 		"check_uid", checkUID,
 		"region", region,
-		"period_start", periodStart,
-		"source_period", sourcePeriod,
-		"target_period", targetPeriod)
+		"period_start", source.PeriodStart,
+		"source_period", stage.sourcePeriod,
+		"target_period", stage.targetPeriod)
 
-	// 2. Calculate period boundaries for the target period.
-	periodStart, periodEnd, err := calculatePeriodBoundaries(periodStart, targetPeriod)
+	// 1. Calculate period boundaries for the target period.
+	periodStart, periodEnd, err := calculatePeriodBoundaries(source.PeriodStart, stage.targetPeriod)
 	if err != nil {
 		return false, time.Time{}, err
 	}
 
-	// 3. Bound the source fetch by the exclusive next-bucket start
+	// 2. Bound the source fetch by the exclusive next-bucket start
 	// (periodEnd + 1ms), NOT the inclusive display end (periodEnd itself). The
 	// fetch filters period_start < fetchEnd; using periodEnd (e.g. HH:59:59.999)
 	// strictly excludes a raw row whose period_start lands exactly on that final
@@ -364,7 +442,7 @@ func (r *AggregationJobRun) aggregatePeriod(
 	filter := models.ListResultsFilter{
 		OrganizationUID:  orgUID,
 		CheckUIDs:        []string{checkUID},
-		PeriodTypes:      []string{sourcePeriod},
+		PeriodTypes:      []string{stage.sourcePeriod},
 		PeriodStartAfter: &periodStart,
 		PeriodEndBefore:  &fetchEnd,
 	}
@@ -377,7 +455,7 @@ func (r *AggregationJobRun) aggregatePeriod(
 		return false, time.Time{}, fmt.Errorf("failed to set up the result archive: %w", err)
 	}
 
-	// 4. Compact the bucket transactionally: fetch → aggregate (in Go) → upsert
+	// 3. Compact the bucket transactionally: fetch → aggregate (in Go) → upsert
 	// rollup → delete the measurable source rows, committing or rolling back as
 	// one unit so a mid-flight failure can never leave a rollup+raw hybrid (spec
 	// 2026-07-22-03). The aggregate closure runs inside the transaction and skips
@@ -388,7 +466,7 @@ func (r *AggregationJobRun) aggregatePeriod(
 	// UIDs; CompactResults then writes nothing and reports Compacted=false.
 	bucket := compactionBucket{
 		orgUID: orgUID, checkUID: checkUID, region: region,
-		targetPeriod: targetPeriod, start: periodStart, end: periodEnd,
+		targetPeriod: stage.targetPeriod, start: periodStart, end: periodEnd,
 	}
 
 	outcome, err := jctx.DBService.CompactResults(ctx, &filter, bucket.aggregateFunc(ctx, log, archiver))
@@ -402,9 +480,9 @@ func (r *AggregationJobRun) aggregatePeriod(
 
 	// Progress guard (spec 2026-07-11-16 §2): a marker-only bucket has nothing to
 	// roll up. CompactResults left the markers in place (Compacted=false);
-	// reporting work done here would make Run reschedule at delay=0 and
-	// re-process this same bucket forever (the poison-pill loop). "Work done" now
-	// requires a committed rollup.
+	// reporting work done here would make the drain re-process this same bucket
+	// until its budget is spent (the poison-pill loop). "Work done" requires a
+	// committed rollup.
 	if !outcome.Compacted {
 		log.WarnContext(ctx, "Skipping marker-only aggregation bucket (no measurable rows)",
 			"check_uid", checkUID, "region", region, "period_start", periodStart,
@@ -425,7 +503,7 @@ func (r *AggregationJobRun) aggregatePeriod(
 	return true, periodStart, nil
 }
 
-// compactionBucket is the target bucket one aggregatePeriod call compacts.
+// compactionBucket is the target bucket one aggregateBucket call compacts.
 type compactionBucket struct {
 	orgUID, checkUID string
 	region           *string
@@ -510,55 +588,36 @@ func archivedFlag(targetPeriod string, archiving bool, measurable []*models.Resu
 	return &archived
 }
 
-// findAggregatableResults finds one check-region pair with data ready to aggregate.
+// findAggregatableResults returns the oldest row ready to aggregate of each
+// check, oldest first. Each one names a bucket to roll up. A check with more
+// than one bucket ready (several hours, or several regions) gives the next one
+// on the next call.
 func (r *AggregationJobRun) findAggregatableResults(
 	ctx context.Context,
 	jctx *jobdef.JobContext,
 	orgUID, sourcePeriod string,
-) (string, *string, time.Time, bool, error) {
+) ([]models.OldestResult, error) {
 	rawHours, hourDays, dayMonths := retentionFromConfig(ctx, jctx)
 
-	// 1. Calculate boundary in Go based on source period type
 	boundary, err := calculateAggregationBoundary(sourcePeriod, rawHours, hourDays, dayMonths)
 	if err != nil {
-		return "", nil, time.Time{}, false, err
+		return nil, err
 	}
 
-	// 2. Use ListResults to find data before the boundary
-	// Query with limit to avoid loading too much data
-	filter := models.ListResultsFilter{
+	// The rows of a hard-deleted check are never returned: rolling them up
+	// fails the INSERT (results.check_uid → checks.uid) (spec 2026-07-12-01 §2).
+	return jctx.DBService.ListOldestResultPerCheck(ctx, &models.OldestResultsFilter{
 		OrganizationUID: orgUID,
-		PeriodTypes:     []string{sourcePeriod},
-		PeriodEndBefore: &boundary, // period_start < boundary
+		PeriodType:      sourcePeriod,
+		Before:          boundary,
 		// Never select a bucket on the strength of lifecycle-marker rows
 		// (created/running): a marker-only bucket must simply stop being found,
 		// so the intentionally preserved markers become inert (spec
-		// 2026-07-11-16 §1). The step-3 aggregation fetch reads all statuses, so
+		// 2026-07-11-16 §1). The bucket fetch reads all statuses, so
 		// markers still contribute their skip/keep behavior there.
 		ExcludeStatuses: lifecycleMarkerStatuses(),
-		// Never select a bucket whose check has been hard-deleted: its rows are
-		// FK-orphans and rolling them up fails the INSERT (results.check_uid →
-		// checks.uid), which — without the §1 always-schedule guard — permanently
-		// halts aggregation for the org. Ordered period_start DESC, the newest
-		// orphan is otherwise a deterministic poison pill (spec 2026-07-12-01 §2).
-		RequireCheckExists: true,
-		Limit:              100, // Get a sample to find check-region pairs
-	}
-
-	resultsResp, err := jctx.DBService.ListResults(ctx, &filter)
-	if err != nil {
-		return "", nil, time.Time{}, false, err
-	}
-
-	if len(resultsResp.Results) == 0 {
-		return "", nil, time.Time{}, false, nil // Nothing to aggregate
-	}
-
-	// 3. Extract first check-region pair
-	// We only need one pair per aggregation run
-	firstResult := resultsResp.Results[0]
-
-	return firstResult.CheckUID, firstResult.Region, firstResult.PeriodStart, true, nil
+		Limit:           defaultAggregationRunMaxBuckets,
+	})
 }
 
 // Default per-tier aggregation retention. These replace the historical "1/1/1"

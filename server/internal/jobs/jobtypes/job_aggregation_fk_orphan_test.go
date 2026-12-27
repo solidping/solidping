@@ -24,23 +24,23 @@ import (
 // cross-package test never collides when `make test` runs packages in parallel.
 const portAggFKOrphanRunPG = 15703
 
-// errForcedStage is returned by errOnListResults to make aggregatePeriod fail
+// errForcedStage is returned by errOnDiscovery to make a stage fail
 // deterministically, standing in for the FK-orphan INSERT that used to halt the
 // org's aggregation (spec 2026-07-12-01 §1).
 var errForcedStage = errors.New("forced stage failure")
 
-// errOnListResults wraps a real db.Service but forces ListResults — the first
-// thing aggregatePeriod calls (via findAggregatableResults) — to error, so Run
+// errOnDiscovery wraps a real db.Service but makes work discovery (the
+// first query of a run) fail, so Run
 // exercises the stage-error path without needing a genuinely poisoned bucket.
-type errOnListResults struct {
+type errOnDiscovery struct {
 	db.Service
 
 	err error
 }
 
-func (e *errOnListResults) ListResults(
-	context.Context, *models.ListResultsFilter,
-) (*models.ListResultsResponse, error) {
+func (e *errOnDiscovery) ListOldestResultPerCheck(
+	context.Context, *models.OldestResultsFilter,
+) ([]models.OldestResult, error) {
 	return nil, e.err
 }
 
@@ -173,10 +173,9 @@ func TestFindAggregatableResults_SkipsOrphanBucket(t *testing.T) {
 	run := &AggregationJobRun{}
 	jctx := &jobdef.JobContext{DBService: dbSvc, Logger: slog.Default()}
 
-	checkUID, _, _, found, err := run.findAggregatableResults(ctx, jctx, org.UID, periodRaw)
+	buckets, err := run.findAggregatableResults(ctx, jctx, org.UID, periodRaw)
 	r.NoError(err)
-	r.False(found, "an orphan-only bucket must never be selected by work discovery")
-	r.Empty(checkUID)
+	r.Empty(buckets, "an orphan-only bucket must never be selected by work discovery")
 }
 
 // TestAggregatePeriod_OrphanBucketIsInert pins that forcing an aggregation over
@@ -195,7 +194,7 @@ func TestAggregatePeriod_OrphanBucketIsInert(t *testing.T) {
 	run := &AggregationJobRun{}
 	jctx := &jobdef.JobContext{DBService: dbSvc, Logger: slog.Default()}
 
-	aggregated, _, err := run.aggregatePeriod(ctx, jctx, org.UID, periodRaw, periodHour)
+	aggregated, err := run.aggregatePeriod(ctx, jctx, org.UID, periodRaw, periodHour)
 	r.NoError(err, "an orphan bucket must not surface an error from aggregatePeriod")
 	r.False(aggregated)
 
@@ -205,9 +204,8 @@ func TestAggregatePeriod_OrphanBucketIsInert(t *testing.T) {
 }
 
 // TestRun_OrphanDoesNotHaltAggregation is the flagship end-to-end proof: with a
-// newer orphan and an older live measurable row both past the retention
-// boundary, discovery would (ordered period_start DESC) pick the orphan first
-// and fail the rollup INSERT — the original halt. With §2 the orphan is skipped,
+// orphan and live measurable rows both past the retention boundary, rolling up
+// the orphan would fail the INSERT — the original halt. With §2 it is skipped,
 // the live row rolls up, Run returns no error and reschedules immediately.
 func TestRun_OrphanDoesNotHaltAggregation(t *testing.T) {
 	t.Parallel()
@@ -220,7 +218,7 @@ func TestRun_OrphanDoesNotHaltAggregation(t *testing.T) {
 	// Two live measurable rows for the real check (older) ...
 	seedRawResult(t, dbSvc, org, check, models.ResultStatusUp, old.Add(2*time.Minute))
 	seedRawResult(t, dbSvc, org, check, models.ResultStatusUp, old.Add(3*time.Minute))
-	// ... and a newer orphan that the DESC ordering would otherwise pick first.
+	// ... and an orphan of the same hour.
 	orphanUID := seedOrphanRawResult(t, dbSvc, org, old.Add(10*time.Minute))
 
 	jobs := &recordingJobService{}
@@ -293,7 +291,7 @@ func TestRun_StageErrorStillSchedulesFollowUp(t *testing.T) {
 	jobs := &recordingJobService{}
 	jctx := &jobdef.JobContext{
 		OrganizationUID: &org.UID,
-		DBService:       &errOnListResults{Service: dbSvc, err: errForcedStage},
+		DBService:       &errOnDiscovery{Service: dbSvc, err: errForcedStage},
 		Services:        &services.Registry{Jobs: jobs},
 		Logger:          slog.Default(),
 	}
@@ -311,8 +309,8 @@ func TestRun_StageErrorStillSchedulesFollowUp(t *testing.T) {
 
 // TestRun_StageErrorStillSchedulesFollowUp_Postgres is the Postgres parity case
 // for spec 2026-07-12-01 §1/§5. Run's "always schedule the follow-up" control
-// flow is backend-independent: the stage error is forced at the ListResults
-// boundary via errOnListResults, so the wrapped backend's query path is never
+// flow is backend-independent: the stage error is forced at the work discovery
+// boundary via errOnDiscovery, so the wrapped backend's query path is never
 // reached. This variant proves the behavior holds with a real *postgres.Service
 // as the DBService — the +1h follow-up is still scheduled AND the stage error is
 // still surfaced (errors.Is). Gated behind the same embedded-Postgres
@@ -341,7 +339,7 @@ func TestRun_StageErrorStillSchedulesFollowUp_Postgres(t *testing.T) {
 	jobs := &recordingJobService{}
 	jctx := &jobdef.JobContext{
 		OrganizationUID: &orgUID,
-		DBService:       &errOnListResults{Service: pgSvc, err: errForcedStage},
+		DBService:       &errOnDiscovery{Service: pgSvc, err: errForcedStage},
 		Services:        &services.Registry{Jobs: jobs},
 		Logger:          slog.Default(),
 	}

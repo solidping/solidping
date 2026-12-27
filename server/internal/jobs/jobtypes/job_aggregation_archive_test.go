@@ -165,7 +165,7 @@ func TestAggregatePeriod_ArchiveFailureKeepsBucketRaw(t *testing.T) {
 	failing := &failingArchiver{}
 	run := &AggregationJobRun{archiver: failing, archiverSet: true}
 
-	aggregated, _, err := run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodRaw, periodHour)
+	aggregated, err := run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodRaw, periodHour)
 	r.ErrorIs(err, errArchiveDown)
 	r.False(aggregated)
 	r.Equal(1, failing.calls)
@@ -175,7 +175,7 @@ func TestAggregatePeriod_ArchiveFailureKeepsBucketRaw(t *testing.T) {
 	storage := localfs.New(t.TempDir())
 	run = &AggregationJobRun{archiver: archive.New(storage), archiverSet: true}
 
-	aggregated, _, err = run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodRaw, periodHour)
+	aggregated, err = run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodRaw, periodHour)
 	r.NoError(err)
 	r.True(aggregated)
 	r.Zero(fx.countRows(t, periodRaw))
@@ -207,7 +207,7 @@ func TestAggregatePeriod_ArchiveDisabledWritesNothing(t *testing.T) {
 
 	run := &AggregationJobRun{}
 
-	aggregated, _, err := run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodRaw, periodHour)
+	aggregated, err := run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodRaw, periodHour)
 	r.NoError(err)
 	r.True(aggregated)
 	r.Zero(fx.countRows(t, periodRaw))
@@ -244,11 +244,11 @@ func TestAggregatePeriod_ArchiveEnabledFromConfig(t *testing.T) {
 
 	run := &AggregationJobRun{}
 
-	aggregated, _, err := run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodRaw, periodHour)
+	aggregated, err := run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodRaw, periodHour)
 	r.NoError(err)
 	r.True(aggregated)
 
-	aggregated, _, err = run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodHour, periodDay)
+	aggregated, err = run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodHour, periodDay)
 	r.NoError(err)
 	r.True(aggregated)
 
@@ -278,7 +278,7 @@ func TestAggregatePeriod_ArchiveSkipsMarkerOnlyBucket(t *testing.T) {
 	failing := &failingArchiver{}
 	run := &AggregationJobRun{archiver: failing, archiverSet: true}
 
-	aggregated, _, err := run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodRaw, periodHour)
+	aggregated, err := run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodRaw, periodHour)
 	r.NoError(err)
 	r.False(aggregated)
 	r.Zero(failing.calls, "a marker-only bucket must not reach the archiver")
@@ -384,7 +384,7 @@ func TestAggregatePeriod_DayArchiveAllOrNothing(t *testing.T) {
 
 			run := &AggregationJobRun{archiver: archive.New(tc.storage(storage)), archiverSet: true}
 
-			aggregated, _, err := run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodHour, periodDay)
+			aggregated, err := run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodHour, periodDay)
 			r.ErrorIs(err, errArchiveDown)
 			r.False(aggregated)
 			r.Equal(2, fx.countRows(t, periodHour), "the hour rollups must be kept when the archive fails")
@@ -393,7 +393,7 @@ func TestAggregatePeriod_DayArchiveAllOrNothing(t *testing.T) {
 
 			run = &AggregationJobRun{archiver: archive.New(storage), archiverSet: true}
 
-			aggregated, _, err = run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodHour, periodDay)
+			aggregated, err = run.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodHour, periodDay)
 			r.NoError(err)
 			r.True(aggregated)
 			r.Zero(fx.countRows(t, periodHour))
@@ -440,7 +440,7 @@ func TestAggregatePeriod_ArchivedFlagRawToHour(t *testing.T) {
 				run.archiver = archive.New(localfs.New(t.TempDir()))
 			}
 
-			aggregated, _, err := run.aggregatePeriod(t.Context(), fx.jctx, fx.org.UID, periodRaw, periodHour)
+			aggregated, err := run.aggregatePeriod(t.Context(), fx.jctx, fx.org.UID, periodRaw, periodHour)
 			r.NoError(err)
 			r.True(aggregated)
 
@@ -503,7 +503,7 @@ func TestAggregatePeriod_ArchivedFlagHourToDay(t *testing.T) {
 
 	run := &AggregationJobRun{archiverSet: true}
 
-	aggregated, _, err := run.aggregatePeriod(t.Context(), fx.jctx, fx.org.UID, periodHour, periodDay)
+	aggregated, err := run.aggregatePeriod(t.Context(), fx.jctx, fx.org.UID, periodHour, periodDay)
 	r.NoError(err)
 	r.True(aggregated)
 
@@ -526,14 +526,14 @@ func TestAggregatePeriod_ArchivedFlagNeverRegresses(t *testing.T) {
 	fx.addResult(t, models.PeriodTypeRaw, models.ResultStatusUp, baseHour.Add(time.Minute))
 
 	on := &AggregationJobRun{archiver: archive.New(localfs.New(t.TempDir())), archiverSet: true}
-	aggregated, _, err := on.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodRaw, periodHour)
+	aggregated, err := on.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodRaw, periodHour)
 	r.NoError(err)
 	r.True(aggregated)
 
 	fx.addResult(t, models.PeriodTypeRaw, models.ResultStatusUp, baseHour.Add(2*time.Minute))
 
 	off := &AggregationJobRun{archiverSet: true}
-	aggregated, _, err = off.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodRaw, periodHour)
+	aggregated, err = off.aggregatePeriod(ctx, fx.jctx, fx.org.UID, periodRaw, periodHour)
 	r.NoError(err)
 	r.True(aggregated)
 

@@ -100,6 +100,21 @@ func seedRawResult(
 	return res
 }
 
+// aggregatePeriod finds the oldest bucket of a stage and rolls it up.
+func (r *AggregationJobRun) aggregatePeriod(
+	ctx context.Context, jctx *jobdef.JobContext, orgUID, sourcePeriod, targetPeriod string,
+) (bool, error) {
+	buckets, err := r.findAggregatableResults(ctx, jctx, orgUID, sourcePeriod)
+	if err != nil || len(buckets) == 0 {
+		return false, err
+	}
+
+	aggregated, _, err := r.aggregateBucket(
+		ctx, jctx, orgUID, &buckets[0], aggregationStage{sourcePeriod, targetPeriod})
+
+	return aggregated, err
+}
+
 func listHourRows(
 	t *testing.T, dbSvc *sqlite.Service, org *models.Organization, check *models.Check,
 ) []*models.Result {
@@ -133,10 +148,9 @@ func TestFindAggregatableResults_SkipsMarkerOnlyBucket(t *testing.T) {
 	run := &AggregationJobRun{}
 	jctx := &jobdef.JobContext{DBService: dbSvc, Logger: slog.Default()}
 
-	checkUID, _, _, found, err := run.findAggregatableResults(ctx, jctx, org.UID, periodRaw)
+	buckets, err := run.findAggregatableResults(ctx, jctx, org.UID, periodRaw)
 	r.NoError(err)
-	r.False(found, "a marker-only bucket must never be selected by work discovery")
-	r.Empty(checkUID, "no check should be returned when nothing is aggregatable")
+	r.Empty(buckets, "a marker-only bucket must never be selected by work discovery")
 }
 
 // TestFindAggregatableResults_FindsMeasurableBucket is the control: a bucket
@@ -155,10 +169,10 @@ func TestFindAggregatableResults_FindsMeasurableBucket(t *testing.T) {
 	run := &AggregationJobRun{}
 	jctx := &jobdef.JobContext{DBService: dbSvc, Logger: slog.Default()}
 
-	checkUID, _, _, found, err := run.findAggregatableResults(ctx, jctx, org.UID, periodRaw)
+	buckets, err := run.findAggregatableResults(ctx, jctx, org.UID, periodRaw)
 	r.NoError(err)
-	r.True(found, "a bucket with a measurable row must still be discovered")
-	r.Equal(check.UID, checkUID, "discovery must return the check that owns the measurable row")
+	r.Len(buckets, 1, "a bucket with a measurable row must still be discovered")
+	r.Equal(check.UID, buckets[0].CheckUID, "discovery must return the check that owns the measurable row")
 }
 
 // TestAggregatePeriod_MarkerOnlyBucketIsInert pins spec 2026-07-11-16 §2: a
@@ -177,7 +191,7 @@ func TestAggregatePeriod_MarkerOnlyBucketIsInert(t *testing.T) {
 	run := &AggregationJobRun{}
 	jctx := &jobdef.JobContext{DBService: dbSvc, Logger: slog.Default()}
 
-	aggregated, _, err := run.aggregatePeriod(ctx, jctx, org.UID, periodRaw, periodHour)
+	aggregated, err := run.aggregatePeriod(ctx, jctx, org.UID, periodRaw, periodHour)
 	r.NoError(err)
 	r.False(aggregated, "a marker-only bucket must not report work done (the loop must terminate)")
 
@@ -209,7 +223,7 @@ func TestAggregatePeriod_TerminatesLoopAfterMixedBucket(t *testing.T) {
 	jctx := &jobdef.JobContext{DBService: dbSvc, Logger: slog.Default()}
 
 	// First pass: the two measurable rows roll up into a single hour row.
-	first, _, err := run.aggregatePeriod(ctx, jctx, org.UID, periodRaw, periodHour)
+	first, err := run.aggregatePeriod(ctx, jctx, org.UID, periodRaw, periodHour)
 	r.NoError(err)
 	r.True(first, "a bucket with measurable rows must aggregate")
 
@@ -229,7 +243,7 @@ func TestAggregatePeriod_TerminatesLoopAfterMixedBucket(t *testing.T) {
 	// Second pass: the leftover marker is all that remains in the bucket. It
 	// must NOT be re-discovered/re-aggregated, and no duplicate hour row may
 	// appear — this is the poison-pill loop neutralized.
-	second, _, err := run.aggregatePeriod(ctx, jctx, org.UID, periodRaw, periodHour)
+	second, err := run.aggregatePeriod(ctx, jctx, org.UID, periodRaw, periodHour)
 	r.NoError(err)
 	r.False(second, "the leftover marker-only bucket must be inert")
 

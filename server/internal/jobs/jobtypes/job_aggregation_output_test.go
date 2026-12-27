@@ -122,7 +122,7 @@ func TestAggregatePeriod_KeepsCommonOutput(t *testing.T) {
 	}
 	compact := func(source, target string) {
 		for {
-			aggregated, _, err := run.aggregatePeriod(t.Context(), fx.jctx, fx.org.UID, source, target)
+			aggregated, err := run.aggregatePeriod(t.Context(), fx.jctx, fx.org.UID, source, target)
 			r.NoError(err)
 
 			if !aggregated {

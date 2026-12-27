@@ -78,12 +78,18 @@ Type `aggregation` (`jobs/jobdef/types.go`), implemented in
 - **Self-rescheduling**: every run schedules its successor via `CreateJob`,
   which dedupes against an existing pending job of the same type/org rather
   than stacking duplicates (`jobs/jobsvc/service.go`,
-  `findAndUpdateExistingJob`). Delay is `0` only when a rollup actually
-  committed (drain the backlog), otherwise `+1h` — a poisoned bucket can never
-  spin at delay=0.
+  `findAndUpdateExistingJob`). Delay is `0` only when the run stopped on its
+  budget with no failure, otherwise `+1h` — a poisoned bucket can never spin at
+  delay=0.
 - **Stages in strict priority**: raw→hour, then hour→day, then day→month.
-  **One bucket per run** — the run stops after the first stage that did work,
-  so progress is incremental and each run is short.
+- **A run drains the backlog**: one query lists the oldest bucket of every
+  check in a stage, the run rolls them up oldest first, then looks again from
+  the first stage. It stops when no stage has work, or on its budget (30 s or
+  1000 buckets). Oldest first matters: a long drain must not leave waiting the
+  rows closest to being late.
+- **A failing bucket does not stop the run**: its check is skipped in that
+  stage until the next run, and the first error is returned at the end.
+  Stopping there would block every newer bucket of the org.
 - **Never-halt guard** (spec `2026-07-12-01`): a stage error is captured, not
   returned early; the follow-up job is *always* scheduled first, then the
   error is surfaced as a `RetryableError`. A stuck bucket degrades to "this
@@ -100,12 +106,15 @@ asks for candidate source rows:
   - raw→hour: `truncate(now, hour) − (rawHours−1)h`
   - hour→day: `startOfTodayUTC − (hourDays−1)d`
   - day→month: `startOfMonthUTC − (dayMonths−1)mo`
-- **Discovery filter**: source `period_type`, `period_start <` boundary,
-  `ExcludeStatuses = {created, running}` (lifecycle markers must not make a
-  bucket look aggregatable on their own), `RequireCheckExists: true` (skip
-  FK-orphan rows), limit 100. The first row's `(check, region, period_start)`
-  picks the bucket — ordering is `period_start DESC`, so the newest eligible
-  bucket wins.
+- **Discovery** (`ListOldestResultPerCheck`, since v0.79): the oldest row of
+  each check with the source `period_type`, `period_start <` boundary and a
+  status other than created or running (lifecycle markers must not make a
+  bucket look aggregatable on their own). It is one descent of
+  `results_raw_idx` or `results_aggregated_idx` per check. It starts from
+  `checks`, so FK-orphan rows are never found. The row's `(check, region,
+  period_start)` picks the bucket. It used to be a `ListResults` over the whole
+  org for every single bucket, which read and sorted the org's raw history each
+  time.
 - **Target bucket**: `calculatePeriodBoundaries` gives `[start,
   start + span − 1ms]` (the stored, inclusive-display `period_end`). The
   **source fetch window is `period_end + 1ms`** — the exclusive next-bucket
@@ -115,7 +124,7 @@ asks for candidate source rows:
 
 ## Transactional compaction
 
-`aggregatePeriod` delegates to `DBService.CompactResults`
+`aggregateBucket` delegates to `DBService.CompactResults`
 (`db/service.go`; implementations mirrored line-for-line in
 `db/postgres/postgres.go` and `db/sqlite/sqlite.go` per the
 `/sync-pg-to-sqlite` convention). **Fetch → aggregate → upsert → delete is one
@@ -371,11 +380,11 @@ forensic record and worth reading in full:
 | Incident | Failure | Fix | Spec |
 |---|---|---|---|
 | Poison-pill loop | A marker-only bucket compacted to nothing, stayed discoverable, and the delay=0 reschedule re-ran it forever — 8.55M duplicate hour rows (one bucket × 1.66M), 4.1 GB dev DB; NULL regions defeated the unique index | Marker exclusion at discovery, progress guard, idempotent NULL-proof upsert, `performance.*` retention | `specs/done/2026/07/2026-07-11-16-*` |
-| FK-orphan halt | Rows for a hard-deleted check (possible on SQLite: `PRAGMA foreign_keys` is per-connection) made the rollup INSERT fail every run — org aggregation dead | `RequireCheckExists` at discovery + always-schedule-the-follow-up | `2026-07-12-01-*` |
+| FK-orphan halt | Rows for a hard-deleted check (possible on SQLite: `PRAGMA foreign_keys` is per-connection) made the rollup INSERT fail every run — org aggregation dead | Orphan rows excluded at discovery + always-schedule-the-follow-up | `2026-07-12-01-*` |
 | Boundary millisecond | Row at `HH:59:59.999` excluded from its own bucket's fetch → re-discovered forever; plus the old fetch→upsert→delete ran as three separate calls with two inconsistent-state windows | Fetch to `period_end + 1ms`; single-transaction `CompactResults` | `2026-07-22-03-*` |
 
 Design-rationale specs: `2025-12-19-aggregation` (pure-Go architecture,
-per-org job, one-bucket-per-run, delete-by-UID), `2026-07-14-02` (retention
+per-org job, one bucket per run at the time, delete-by-UID), `2026-07-14-02` (retention
 config & UI, defaults tightening), `2026-07-24-02` (dropping `output` /
 `availability_pct` / `last_for_status` from rollups; the common part of `output`
 is kept again since v0.75), `2026-07-08-04`

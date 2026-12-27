@@ -812,6 +812,13 @@ type Service interface {
 	ResetCheckHistory(
 		ctx context.Context, orgUID, checkUID string, before time.Time, dryRun bool,
 	) (*models.CheckHistoryReset, error)
+	// ListOldestResultPerCheck returns the oldest matching row of each check of
+	// the org that has one, oldest first. A check without a row in `checks`
+	// (hard-deleted) is never returned. The cost is one index descent per
+	// check, not a read of the org's history.
+	ListOldestResultPerCheck(
+		ctx context.Context, filter *models.OldestResultsFilter,
+	) ([]models.OldestResult, error)
 	// CompactResults atomically compacts one source bucket into a single
 	// aggregated row inside one transaction: it fetches the source rows matching
 	// filter, computes the rollup via aggregate (pure Go), upserts the rollup
