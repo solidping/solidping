@@ -123,8 +123,8 @@
       "translatedHash": "sha256:be16bacf6e7ee6a4f8e7dfc00c47c8ebb324c7495e1a04d92dc23e1a63019e97"
     },
     "features/check-types.md": {
-      "sourceHash": "sha256:62e29df1aec18c901e00ab96c4e000569d13d96afdff1ca0ceb033b099189027",
-      "translatedHash": "sha256:f4a2082b9f6bdc5baefbf287478241e844a43d79b0b3118ffb3a7b8ce72b0430"
+      "sourceHash": "sha256:1762771133a118b78906ed08886fafa0e515e90112787662e53816f1ae78ef0c",
+      "translatedHash": "sha256:1c2a3289693076279fa7447c0261d07ac568200472ba9daca06ef508344ea0f3"
     },
     "features/config-as-code.md": {
       "sourceHash": "sha256:028d860bd037570192ed19ddf839852a5b4e118e68b6eac505f776b24cb81cdc",
