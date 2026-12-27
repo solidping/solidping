@@ -178,8 +178,10 @@ func runAgentGrantJob(
 		fake.handlers.Wait()
 	})
 
-	wsb := backend.NewWSBackend(srv.URL, "spe_token", "agent", &backend.Identity{AgentKeys: *keys}, nil,
-		backend.WithPingInterval(400*time.Millisecond))
+	// The default ping cadence: this test is not about liveness, and a short
+	// interval leaves a pong half of it, which a loaded machine misses. The
+	// connection is then retired while the result waits for its ack.
+	wsb := backend.NewWSBackend(srv.URL, "spe_token", "agent", &backend.Identity{AgentKeys: *keys}, nil)
 	runner := NewAgentCheckWorker(&config.Config{}, wsb)
 	runner.setWorker(models.NewWorker("agent-w", "Agent"))
 
