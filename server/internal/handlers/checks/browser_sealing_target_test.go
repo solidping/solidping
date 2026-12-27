@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/crypto/credentials"
 	"github.com/fclairamb/solidping/server/internal/handlers/checks"
 )
 
@@ -262,4 +263,72 @@ func TestResealListsStaleJSBinding(t *testing.T) {
 	r.Len(listed, 1)
 	r.Equal(stale.UID, listed[0].UID)
 	r.Equal(checks.ResealReasonUnbound, listed[0].Reason)
+}
+
+// TestSealedParamRefsRecorded: the parameters the secrets reference are
+// recorded on the blob, whoever sealed it (issue #1885).
+func TestSealedParamRefsRecorded(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	svc, dbSvc, org, keys := setupBrowserSealing(t, sqliteSealingEnv)
+	ctx := t.Context()
+
+	secrets := map[string]any{"basicAuth": "alice:${param:api_password}"}
+
+	stored := func(uid string) string {
+		row, err := dbSvc.GetCheck(ctx, org.UID, uid)
+		r.NoError(err)
+		r.NotNil(row.ConfigSealed)
+
+		return *row.ConfigSealed
+	}
+
+	// Sealed by the client: the server takes the names from the request.
+	sealed := clientSeal(t, secrets, keys.X25519Recipient)
+	sealed.ParamRefs = []string{"api_password"}
+
+	created, err := svc.CreateCheck(ctx, org.Slug, sealedCheckRequest("client-ref", sealed, sealTestRegion))
+	r.NoError(err)
+	r.Equal([]string{"api_password"}, credentials.SealedParamRefs(stored(created.UID)))
+
+	// An edit that keeps the blob keeps the names.
+	name := "renamed"
+	_, err = svc.UpdateCheck(ctx, org.Slug, created.UID, &checks.UpdateCheckRequest{Name: &name})
+	r.NoError(err)
+	r.Equal([]string{"api_password"}, credentials.SealedParamRefs(stored(created.UID)))
+
+	// Sealed by the server: it reads them from the plaintext.
+	server, err := svc.CreateCheck(ctx, org.Slug, checks.CreateCheckRequest{
+		Name: "server-ref", Slug: "server-ref", Type: "http", Regions: []string{sealTestRegion},
+		Config: map[string]any{
+			"url": "https://internal.example.com", "username": "alice", "password": "${param:api_password}",
+		},
+	})
+	r.NoError(err)
+	r.Equal([]string{"api_password"}, credentials.SealedParamRefs(stored(server.UID)))
+}
+
+func TestSealedParamRefsRefusals(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	svc, _, org, keys := setupBrowserSealing(t, sqliteSealingEnv)
+	ctx := t.Context()
+	secrets := map[string]any{"basicAuth": "alice:hunter2"}
+
+	bad := clientSeal(t, secrets, keys.X25519Recipient)
+	bad.ParamRefs = []string{"not a key!"}
+	_, err := svc.CreateCheck(ctx, org.Slug, sealedCheckRequest("bad-name", bad, sealTestRegion))
+	r.ErrorIs(err, checks.ErrSealedSecretsInvalid)
+
+	many := clientSeal(t, secrets, keys.X25519Recipient)
+	many.ParamRefs = make([]string, 101)
+	_, err = svc.CreateCheck(ctx, org.Slug, sealedCheckRequest("too-many", many, sealTestRegion))
+	r.ErrorIs(err, checks.ErrSealedSecretsInvalid)
+
+	// A parameter in the target would let the secrets follow its edits.
+	req := sealedCheckRequest("target-ref", clientSeal(t, secrets, keys.X25519Recipient), sealTestRegion)
+	req.Config = map[string]any{"url": "https://internal.example.com/${param:path}"}
+	_, err = svc.CreateCheck(ctx, org.Slug, req)
+	r.ErrorIs(err, checks.ErrSealedSecretsInvalid)
+	r.ErrorContains(err, "cannot be used in the target")
 }

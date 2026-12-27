@@ -4,6 +4,7 @@ package app
 import (
 	"compress/gzip"
 	"context"
+	"database/sql"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -848,7 +849,8 @@ func (s *Server) buildMainGroup(ctx context.Context, router *httpx.Router) *http
 	// ctx for RequestTimeout is taken from each request's context inside the
 	// middleware closure, not threaded through here; the contextcheck linter
 	// can't see that.
-	timeoutMW := middleware.RequestTimeout(s.config.Server.MaxRequestDuration)
+	timeoutMW := middleware.RequestTimeout(
+		s.config.Server.MaxRequestDuration, middleware.WithPoolStats(s.poolStats()))
 
 	return router.Use(
 		s.corsMiddleware,
@@ -866,6 +868,16 @@ func (s *Server) buildMainGroup(ctx context.Context, router *httpx.Router) *http
 		// login attempts whose source IP matters most.
 		middleware.AuditRequestMeta,
 	)
+}
+
+// poolStats returns the reader of the database pool's counters, or nil when the
+// server has no database (tests of the chain alone).
+func (s *Server) poolStats() func() sql.DBStats {
+	if s.dbService == nil {
+		return nil
+	}
+
+	return s.dbService.DB().Stats
 }
 
 // SetupRoutes builds the HTTP router and registers every handler. It must

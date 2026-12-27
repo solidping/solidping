@@ -20,6 +20,11 @@ import (
 // do" and sleeps.
 var ErrNotSupported = errors.New("server does not serve worker tasks")
 
+// ErrPaused is returned by a client that sends nothing for now, because the
+// server refuses its agent. The client already logged why, so the loop retries
+// later without a line of its own.
+var ErrPaused = errors.New("worker tasks are paused")
+
 // Client is how a worker talks to the worker-task service.
 type Client interface {
 	// Claim returns one task of the given kinds, or nil when there is none.

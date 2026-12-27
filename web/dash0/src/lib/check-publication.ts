@@ -5,6 +5,7 @@ import type {
   StatusPageSection,
   StatusPageSectionSelector,
 } from "@/api/hooks";
+import { statusPageLabel } from "@/lib/status-page-label";
 
 /**
  * Where a check is already visible on a status page, and HOW it got there.
@@ -102,7 +103,7 @@ export function findCheckPublications(
       if (!via) continue;
       found.push({
         pageUid: page.uid,
-        pageName: page.name,
+        pageName: statusPageLabel(page),
         sectionUid: section.uid,
         sectionName: section.name,
         via,

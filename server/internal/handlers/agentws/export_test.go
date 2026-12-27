@@ -25,6 +25,14 @@ func (h *Handler) RejectWarnLen() int {
 	return h.rejectWarn.Len()
 }
 
+// SetRefusalClock rebuilds the "agent connection refused" throttles on now,
+// with the production interval and caps.
+func (h *Handler) SetRefusalClock(now func() time.Time) {
+	h.refusals.known = agentcrypto.NewDeprecationThrottleWith(agentcrypto.DefaultDeprecationLogInterval, 0, now)
+	h.refusals.unclaimed = agentcrypto.NewDeprecationThrottleWith(
+		agentcrypto.DefaultDeprecationLogInterval, maxUnclaimedRefusals, now)
+}
+
 // SetRotationTTL shortens the sealing key rotation challenge's lifetime.
 func (h *Handler) SetRotationTTL(ttl time.Duration) {
 	h.rotationTTL = ttl

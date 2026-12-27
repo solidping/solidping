@@ -146,6 +146,8 @@ Avec la CLI `age`, ajoutez vous-même le `_binding` au texte en clair (ci-dessou
 
 `fingerprints` doit être les destinataires actuels, sinon `409 SEALING_RECIPIENTS_CHANGED` avec la liste actuelle. Un document de configuration en code (`/checks/import`, `/checks/apply`, `sp checks apply`) prend le même objet `sealedSecrets` sur chaque contrôle ; un obsolète est une erreur d'élément avec le code `SEALING_RECIPIENTS_CHANGED`, dans le dry run aussi. Les exports ne contiennent jamais de secrets. Les outils MCP `create_check` et `update_check` acceptent le même objet. Comparez les empreintes avec celles que vos agents journalisent au démarrage (`Agent sealing key`).
 
+*Depuis la v0.79*, un secret peut contenir une référence `${param:KEY}`. Le serveur ne peut pas la lire dans le chiffré : listez les clés dans `"paramRefs": ["KEY"]`. `solidping seal` et le tableau de bord le font pour vous. Voir [Paramètres dans un contrôle d'une localisation privée](./private-locations.md#parameters).
+
 ## Liage à la cible {#binding-to-the-target}
 
 Le texte en clair scellé porte un `_binding` réservé à côté des secrets : le type de contrôle et un digeste SHA-256 des *champs cibles* du contrôle, les clés de configuration qui décident où vont les secrets. Chaque type de contrôle les liste comme `targetFields` dans `GET /api/v1/orgs/:org/check-types` : `url` pour HTTP, hôte, port et base de données pour les contrôles de bases de données, hôte et port pour TCP, SMTP, SSH et FTP, le script et son `env` pour les contrôles JS, chaque clé publique pour les types plugin, et le tunnel (`tunnelCheckUid`) pour chaque type.
@@ -172,7 +174,7 @@ Le liage ne couvre pas une cible que l'attaquant contrôle déjà (il lie un nom
 
 ## Ce que le serveur voit encore {#what-the-server-still-sees}
 
-Les noms de contrôles, les cibles, la configuration publique, les résultats, et les tokens de notification. Le serveur peut toujours éditer les cibles, mais les agents refusent les secrets scellés dès qu'une cible change (voir [Liage à la cible](#binding-to-the-target)).
+Les noms de contrôles, les cibles, la configuration publique, les résultats, les tokens de notification, et les noms des paramètres que les secrets référencent. Le serveur peut toujours éditer les cibles, mais les agents refusent les secrets scellés dès qu'une cible change (voir [Liage à la cible](#binding-to-the-target)).
 
 ## Modèle de menace {#threat-model}
 

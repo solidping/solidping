@@ -319,10 +319,21 @@ on the way there:
 - **System agents** — the `param:` values are resolved on the API and folded
   into the **sealed** envelope, which the agent merges over the reference still
   sitting in its public wire config. Nothing crosses the wire in the clear.
-- **Private-region agents** hold their own key, and the server cannot open their
-  verbatim `config_sealed` envelope. `${param:}` is therefore not available for
-  a check running in a private region — use `${env:}` on the agent, which is the
-  per-region form anyway.
+- **Private-region agents** (issue #1885, since v0.79) hold their own key, and
+  the server cannot open their verbatim `config_sealed` envelope, so it cannot
+  replace the references inside it. Whoever seals records the referenced
+  **names** next to the ciphertext (`paramRefs` in the envelope: the server when
+  it seals, the browser or `solidping seal` in the `sealedSecrets` request). At
+  each claim the server looks up the values of these names and of the ones in
+  the public config, and sends them in `paramsSealed`, an envelope of their own
+  sealed to the claiming agent. The agent fills them in right before the run
+  (`ParamOverlay`), tunnel hops included, and masks them in the result. An agent
+  without the `params` capability gets an error result asking to upgrade it.
+  - A `${param:}` in a **target field** of a check whose secrets are bound to
+    their target is refused, at the save and by the agent: whoever edits the
+    parameter could otherwise send the secrets to another host.
+  - Secrets sealed before v0.79 carry no names: they must be saved once more.
+  - Listings and crawls run by a private-region agent still get no parameters.
 
 With `SP_ENCRYPTION_MASTER_KEY` unset nothing changes for references: the
 reference is stored either way, and there is no resolved value at rest to

@@ -184,12 +184,21 @@ is any random string, and is accepted once. An absent
 
 | Answer | Cause |
 |---|---|
-| `401` | Missing headers, unknown agent, timestamp out of the window, nonce already used, bad signature. |
-| `403` | The agent was deleted (revoked). Terminal: enroll again with a new token. |
+| `401` | Missing headers, unknown (deleted) agent, timestamp out of the window, nonce already used, bad signature. With an enrollment token, enroll again at once. Without one, or if the token is refused too, [slow down](#when-the-server-refuses-the-worker). |
+| `403` | The agent was revoked. Never enroll again on your own: it needs a new identity and a new token. [Slow down](#when-the-server-refuses-the-worker). |
 | `503` with `Retry-After` | The server could not check the credentials (database blip). Retry. |
 
 After the upgrade the server sends the identity `hello` and the connection is
 ready.
+
+#### When the server refuses the worker
+
+A `401` or a `403` rarely ends by itself, so do not retry it at the pace of a
+lost connection. Wait 1 minute after the first refusal, then double the wait up
+to 10 minutes, with ±20% of jitter, and share that wait between everything that
+dials. Keep trying at that pace: a clock that gets corrected or a restored
+server ends the refusal. A successful connection, no answer or a `5xx` goes
+back to the normal backoff. A restarted worker may dial at once.
 
 ```mermaid
 sequenceDiagram
@@ -231,12 +240,13 @@ leases. Optional: without it, leases simply expire.
 |---|---|---|
 | `4400` | Malformed or unknown frame type | Fix the worker; reconnect. |
 | `4401` | Enrollment failed | Read the `error` frame sent before it. |
-| `4403` | The agent was revoked during the connection | Stop. Enroll again with a new token. |
+| `4403` | The agent was revoked during the connection | Reconnects get `403`: [slow down](#when-the-server-refuses-the-worker). Enroll a new identity with a new token. |
 | `1001` | The server is shutting down | Reconnect with backoff. |
 | `1011` | Internal error | Reconnect with backoff. |
 
 Reconnect with an exponential backoff (the standard agent starts at 5 seconds
-and caps at 60).
+and caps at 60). A refused reconnect (`401`, `403`) has its own,
+[slower pace](#when-the-server-refuses-the-worker).
 
 ## Frames
 
@@ -474,12 +484,13 @@ fingerprint of the signing key, shown in the dashboard).
 | `type` | The check type. See [Check types](#check-types-config-and-results). |
 | `config` | The public part of the check's config. |
 | `configSealed` | The secret part, sealed to the worker. See [Sealed secrets](#sealed-secrets). |
+| `paramsSealed` | The values of the `${param:NAME}` references of the job, sealed to the worker. See [Parameters](#parameters). Since v0.79. |
 | `region` | The region the run is for. |
 | `period` | The job's period. |
 | `scheduledAt` | When to run it. A job can be handed out up to 30 seconds (and at most half its period) early: **wait until `scheduledAt`** before running it. |
 | `costEwmaMs`, `lane` | Scheduling statistics: how long the job usually takes, and its lane (`0` fast, `1` slow). Useful to order work. |
 | `checkPeriod`, `checkRegions` | The check's own schedule, for workers that keep runs phase-locked. |
-| `tunnel`, `tunnelHops` | For a check that reaches its target through SSH or SOCKS5 checks (`tunnelCheckUid` in its config): each hop's `type` (`ssh` or `socks5`), `checkUid`, public `config` and `configSealed`, in dial order. A worker that does not support tunnels reports such a job as an error result. |
+| `tunnel`, `tunnelHops` | For a check that reaches its target through SSH or SOCKS5 checks (`tunnelCheckUid` in its config): each hop's `type` (`ssh` or `socks5`), `checkUid`, public `config`, `configSealed` and `paramsSealed`, in dial order. A worker that does not support tunnels reports such a job as an error result. |
 | `captureRequestedAt` | An operator clicked "Capture now": take a screenshot even if the run succeeds. Only browser checks. |
 
 `retryInMs`, when present, is how long until the next job of the worker's scope
@@ -569,6 +580,7 @@ announces `false` and never receives it.
 | `stored-credentials` | The worker holds a sealing key. | Without it, a check with stored credentials is never handed out. |
 | `discovery`, `crawl`, `check-discovery` | Worker tasks (network scans, crawls, listings of checks with discovery on) the worker runs. | Not covered here: they use separate signed HTTP routes. |
 | `rotate-key` | The worker can rotate its sealing key on request. | Enables the admin's "Rotate sealing key" action. |
+| `params` | The worker replaces `${param:NAME}` references with the values of `paramsSealed`. Since v0.79. | Without it, a job of a private region that references a parameter gets an error result and is not handed out. |
 | `region-key-<fingerprint>` | The worker holds the region's shared sealing key with that fingerprint. | Jobs sealed to the region key are handed out. |
 
 ### Before `describe`
@@ -691,6 +703,24 @@ sequenceDiagram
 | `ROTATION_NO_CHALLENGE` | Proof without a pending challenge, or after 60 seconds. |
 | `ROTATION_INVALID_PROOF` | The answers do not open both challenges. |
 | `ROTATION_CONFLICT` | The key changed meanwhile: send `rotate-key` again. |
+
+### Parameters
+
+Since v0.79. A string of a job, in `config` or in the opened secrets, can hold
+`${param:NAME}`, a reference to a parameter of the organization. The server
+sends the values to a worker that announces the `params` capability, in
+`paramsSealed`: the same envelope as `configSealed`, sealed to the claiming
+worker only, whose plaintext is a JSON object of names and values
+(`{"snmp_community": "…"}`).
+
+- Replace each reference right before the run, in memory only. Never write the
+  value to a log or to a result.
+- A reference with no value in `paramsSealed`: report an error result
+  (`unresolved secret reference: param:NAME`). Never send the literal text to
+  the target.
+- A reference in a target field of a check whose secrets carry a `_binding`:
+  report an error result, and do not run the check. The binding covers the text
+  of the reference, not the host behind it.
 
 ## Captures and traces
 

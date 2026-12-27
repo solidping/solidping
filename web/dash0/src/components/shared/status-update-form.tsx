@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { TranslationsEditor } from "@/components/shared/translations-editor";
 import type { Translations } from "@/lib/localized-text";
 import { toDatetimeLocalValue } from "@/lib/datetime-local-input";
+import { statusPageLabel } from "@/lib/status-page-label";
 import {
   Select,
   SelectContent,
@@ -183,7 +184,7 @@ export function StatusUpdateForm({
                 <SelectContent>
                   {(pages ?? []).map((p) => (
                     <SelectItem key={p.uid} value={p.uid}>
-                      {p.name}
+                      {statusPageLabel(p)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -192,14 +193,13 @@ export function StatusUpdateForm({
               <Select value={form.statusPageUid} disabled>
                 <SelectTrigger id="statusPage">
                   <SelectValue>
-                    {pages?.find((p) => p.uid === form.statusPageUid)?.name ??
-                      form.statusPageUid}
+                    {selectedPage ? statusPageLabel(selectedPage) : form.statusPageUid}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {(pages ?? []).map((p) => (
                     <SelectItem key={p.uid} value={p.uid}>
-                      {p.name}
+                      {statusPageLabel(p)}
                     </SelectItem>
                   ))}
                 </SelectContent>

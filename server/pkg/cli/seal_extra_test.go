@@ -145,3 +145,20 @@ func TestSealSecrets_Refusals(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, sealed.Bound)
 }
+
+// TestSealSecrets_ParamRefs: the server cannot read the parameter names from
+// the ciphertext, so the command sends them (issue #1885).
+func TestSealSecrets_ParamRefs(t *testing.T) {
+	t.Parallel()
+
+	_, recipient, err := credentials.GenerateSealingKeypair()
+	require.NoError(t, err)
+
+	sealed, err := SealSecrets([]string{recipient}, map[string]any{"community": "${param:snmp}"}, nil)
+	require.NoError(t, err)
+	require.Equal(t, []string{"snmp"}, sealed.ParamRefs)
+
+	sealed, err = SealSecrets([]string{recipient}, map[string]any{"community": "public"}, nil)
+	require.NoError(t, err)
+	require.Empty(t, sealed.ParamRefs)
+}

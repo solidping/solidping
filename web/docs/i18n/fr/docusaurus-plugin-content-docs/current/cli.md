@@ -298,6 +298,9 @@ envoyer vers une cible de son choix.
   propre `SP_CHECK_ENV_ALLOWLIST`.
 - Préférez `${param:…}` pour tout ce qu'une organisation doit gérer elle-même : les paramètres sont
   limités à l'organisation et n'exigent aucun changement du serveur.
+- Dans un contrôle d'une localisation privée, `${param:…}` exige la v0.79 ou plus récente sur le
+  serveur et sur l'agent : voir
+  [Paramètres dans un contrôle d'une localisation privée](/features/private-locations#parameters).
 - Pour la manière dont cela se manifeste dans un flux `sp apply`, voir
   [Config as code](/features/config-as-code).
 

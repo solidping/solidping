@@ -180,6 +180,26 @@ The timestamp is RFC3339. The server enforces a ±5 minute clock-skew window
 Presence of `X-Sp-Agent-Uid` is what selects the signed path over the
 `Authorization: Bearer spe_…` enrollment path.
 
+A refused reconnect logs `agent connection refused` at WARN with the agent UID,
+the `reason` (`unknown`, `revoked`, `clock skew`, `replayed nonce`,
+`bad signature`, `malformed`) and the `status`: the first one at once, then at
+most one line per agent and reason per hour, with the `suppressed` count
+([`agentws/refusals.go`](../../server/internal/handlers/agentws/refusals.go)). A
+deleted agent is `unknown`. UIDs that name no agent are capped at 64 lines per
+hour, because anyone can send them.
+
+On its side, a refused agent slows down
+([`ws_refusal.go`](../../server/internal/checkworker/backend/ws_refusal.go), spec
+`2026-12-27-07`). A refusal is a 403, or a 401 that no enrollment token can
+solve (none configured, or refused as well). The next dial waits 1 min, then 2,
+4, 8 and at most 10 min (±20%), and that pace is shared by the reconnect
+supervisor, every request (claims, results) and the registration: before the
+dial is due they get a `RefusedError` at once, without dialing. Worker tasks
+send nothing meanwhile. The agent never gives up, so it comes back alone when
+the refusal ends; a success, no answer or a 5xx clears the state, and so does a
+restart (it is in memory only). Its log has one ERROR per refusal and status, in
+plain words, then `agent is still refused by the server` at WARN for each dial.
+
 The agent also sends `X-Sp-Agent-Boot-Id` (and `bootId` in the enroll frame): a
 random ID generated once per process (spec 2026-11-14-03). It is not signed. The
 server stores it on the agent's `workers` row (`boot_id`) and, when it changes,
