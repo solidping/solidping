@@ -267,19 +267,19 @@ func (s *PushoverSender) buildContent(
 		body = s.buildDownBody(payload, checkName)
 	case eventTypeIncidentComment:
 		title = commentTitle(payload)
-		body = commentPlainBody(payload)
+		body = escapePushoverHTML(commentPlainBody(payload))
 	case eventTypeIncidentAcknowledged:
 		title = ackTitle(payload)
-		body = ackPlainBody(payload)
+		body = escapePushoverHTML(ackPlainBody(payload))
 	case eventTypeIncidentUnacknowledged:
 		title = unackTitle(payload)
-		body = unackPlainBody(payload)
+		body = escapePushoverHTML(unackPlainBody(payload))
 	case eventTypeIncidentReminder:
 		title = reminderTitle(payload)
-		body = reminderPlainBody(payload)
+		body = escapePushoverHTML(reminderPlainBody(payload))
 	default:
 		title = "[UPDATE] " + checkName
-		body = "An incident update occurred for " + checkName
+		body = escapePushoverHTML("An incident update occurred for " + checkName)
 	}
 
 	return title, body, priority, sound
@@ -288,7 +288,7 @@ func (s *PushoverSender) buildContent(
 func (s *PushoverSender) buildDownBody(payload *Payload, checkName string) string {
 	var builder strings.Builder
 
-	fmt.Fprintf(&builder, "<b>Check:</b> %s (%s)\n", checkName, payload.Check.Type)
+	writePushoverCheckLine(&builder, payload, checkName)
 	writePushoverCauseLines(&builder, payload.Incident)
 	fmt.Fprintf(&builder, "<b>Started:</b> %s", payload.Incident.StartedAt.Format(time.RFC3339))
 
@@ -301,10 +301,10 @@ func (s *PushoverSender) buildResolvedBody(payload *Payload, checkName string) s
 	var builder strings.Builder
 
 	if lead := resolvedLeadSentence(payload.Incident); lead != "" {
-		builder.WriteString(lead + "\n")
+		builder.WriteString(escapePushoverHTML(lead) + "\n")
 	}
 
-	fmt.Fprintf(&builder, "<b>Check:</b> %s (%s)\n", checkName, payload.Check.Type)
+	writePushoverCheckLine(&builder, payload, checkName)
 
 	if payload.Incident.ResolvedAt != nil {
 		duration := payload.Incident.ResolvedAt.Sub(payload.Incident.StartedAt)
@@ -319,7 +319,7 @@ func (s *PushoverSender) buildResolvedBody(payload *Payload, checkName string) s
 func (s *PushoverSender) buildEscalatedBody(payload *Payload, checkName string) string {
 	var builder strings.Builder
 
-	fmt.Fprintf(&builder, "<b>Check:</b> %s (%s)\n", checkName, payload.Check.Type)
+	writePushoverCheckLine(&builder, payload, checkName)
 	writePushoverCauseLines(&builder, payload.Incident)
 	fmt.Fprintf(&builder, "<b>Duration:</b> %s", formatDuration(time.Since(payload.Incident.StartedAt)))
 
@@ -328,19 +328,36 @@ func (s *PushoverSender) buildEscalatedBody(payload *Payload, checkName string) 
 	return builder.String()
 }
 
+// escapePushoverHTML escapes a value inserted in a message, which Pushover
+// renders as HTML (html=1). Apply it once, after any truncation, and never to
+// the title, which Pushover shows as plain text. It is not html.EscapeString:
+// that one writes quotes as numeric entities (&#39;, &#34;), and Pushover does
+// not document that its clients decode them. Values only ever land in text,
+// never in an attribute, so a bare apostrophe is safe.
+func escapePushoverHTML(text string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(text)
+}
+
+// writePushoverCheckLine writes the check row: its name and its type.
+func writePushoverCheckLine(builder *strings.Builder, payload *Payload, checkName string) {
+	fmt.Fprintf(builder, "<b>Check:</b> %s (%s)\n",
+		escapePushoverHTML(checkName), escapePushoverHTML(payload.Check.Type))
+}
+
 // writePushoverCauseLines writes the cause rows of an open incident: cause and
 // failure count for an outage, the degraded facts for a degraded incident.
 func writePushoverCauseLines(builder *strings.Builder, incident *models.Incident) {
 	if isDegradedIncident(incident) {
 		facts := degradedFacts(incident)
 		for i := range facts {
-			fmt.Fprintf(builder, "<b>%s:</b> %s\n", facts[i].Label, facts[i].Value)
+			fmt.Fprintf(builder, "<b>%s:</b> %s\n",
+				escapePushoverHTML(facts[i].Label), escapePushoverHTML(facts[i].Value))
 		}
 
 		return
 	}
 
-	fmt.Fprintf(builder, "<b>Cause:</b> %s\n", getFailureReason(incident))
+	fmt.Fprintf(builder, "<b>Cause:</b> %s\n", escapePushoverHTML(getFailureReason(incident)))
 	fmt.Fprintf(builder, "<b>Failures:</b> %d\n", incident.FailureCount)
 }
 
@@ -355,7 +372,7 @@ func writePushoverRegionLine(builder *strings.Builder, payload *Payload) {
 		builder.WriteString("\n")
 	}
 
-	fmt.Fprintf(builder, "<b>%s:</b> %s", title, text)
+	fmt.Fprintf(builder, "<b>%s:</b> %s", escapePushoverHTML(title), escapePushoverHTML(text))
 }
 
 // firstStringSetting returns the first non-empty string value among keys.

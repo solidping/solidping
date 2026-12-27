@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 
@@ -203,4 +204,136 @@ func TestNtfySender_ReadsFormKeys(t *testing.T) {
 			r.Equal(tc.auth, gotAuth)
 		})
 	}
+}
+
+const (
+	pushoverTestLink = `<a href="https://evil.example">sign in & "fix"</a>`
+	// pushoverTestLinkEscaped is pushoverTestLink as the message must carry it.
+	pushoverTestLinkEscaped = `&lt;a href=&quot;https://evil.example&quot;&gt;sign in &amp; &quot;fix&quot;&lt;/a&gt;`
+)
+
+// sendPushoverEvent posts the event through a fake Pushover, after customize
+// changed the payload, and returns the posted form.
+func sendPushoverEvent(t *testing.T, event string, customize func(p *Payload)) url.Values {
+	t.Helper()
+
+	payload := pushoverPayload(models.JSONMap{"user_key": "u-1", "api_token": "a-1"})
+	payload.EventType = event
+	customize(payload)
+
+	fake, apiURL := newPushoverFake(t)
+	sender := &PushoverSender{APIURL: apiURL}
+	require.NoError(t, sender.Send(context.Background(), &jobdef.JobContext{}, payload))
+
+	return fake.only(t)
+}
+
+// TestPushoverSender_EscapesInsertedValues: Pushover renders the message as
+// HTML, so a link in any inserted value must show as text.
+func TestPushoverSender_EscapesInsertedValues(t *testing.T) {
+	t.Parallel()
+
+	failureReason := func(p *Payload) { p.Incident.Details["failure_reason"] = pushoverTestLink }
+	degraded := func(p *Payload) {
+		title := pushoverTestLink
+		p.Incident.Kind = models.IncidentKindDegraded
+		p.Incident.Title = &title
+		p.Incident.Details = nil
+	}
+	region := func(p *Payload) {
+		p.Regions = &RegionInfo{
+			Failing: []string{"eu"}, RegionCount: 2, FailQuorum: 1,
+			Labels: map[string]RegionLabel{"eu": {Name: pushoverTestLink}},
+		}
+	}
+	checkName := func(p *Payload) {
+		name := pushoverTestLink
+		p.Check.Name = &name
+	}
+	actor := func(p *Payload) { p.Acknowledgment = &AckInfo{ActorName: pushoverTestLink} }
+
+	tests := []struct {
+		name      string
+		event     string
+		customize func(p *Payload)
+	}{
+		{"failure reason, opened", eventTypeIncidentCreated, failureReason},
+		{"failure reason, reopened", eventTypeIncidentReopened, failureReason},
+		{"failure reason, escalated", eventTypeIncidentEscalated, failureReason},
+		{"degraded cause", eventTypeIncidentCreated, degraded},
+		{"region, opened", eventTypeIncidentCreated, region},
+		{"region, resolved", eventTypeIncidentResolved, region},
+		{"region, reminder", eventTypeIncidentReminder, region},
+		{"check name, resolved", eventTypeIncidentResolved, checkName},
+		{"check name, unknown event", "incident.other", checkName},
+		{"check type", eventTypeIncidentCreated, func(p *Payload) { p.Check.Type = pushoverTestLink }},
+		{"comment text", eventTypeIncidentComment, func(p *Payload) {
+			p.Comment = &CommentInfo{Text: pushoverTestLink, AuthorName: "alice"}
+		}},
+		{"comment author", eventTypeIncidentComment, func(p *Payload) {
+			p.Comment = &CommentInfo{Text: "looking", AuthorName: pushoverTestLink}
+		}},
+		{"acknowledgment actor", eventTypeIncidentAcknowledged, actor},
+		{"unacknowledgment actor", eventTypeIncidentUnacknowledged, actor},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			message := sendPushoverEvent(t, tc.event, tc.customize).Get("message")
+			r.NotContains(message, "<a")
+			r.Contains(message, pushoverTestLinkEscaped)
+		})
+	}
+}
+
+func TestPushoverSender_EscapesCheckNameOnceAndNotInTitle(t *testing.T) {
+	t.Parallel()
+
+	for _, event := range []string{
+		eventTypeIncidentCreated, eventTypeIncidentReopened,
+		eventTypeIncidentEscalated, eventTypeIncidentResolved,
+	} {
+		t.Run(event, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			name := "API <v2> & web"
+			form := sendPushoverEvent(t, event, func(p *Payload) { p.Check.Name = &name })
+
+			r.Contains(form.Get("message"), "<b>Check:</b> API &lt;v2&gt; &amp; web (http)\n")
+			r.NotContains(form.Get("message"), "&amp;lt;")
+			r.Contains(form.Get("title"), name)
+		})
+	}
+}
+
+// TestPushoverSender_TruncatesBeforeEscaping: the cut of a long failure reason
+// never leaves half an entity.
+func TestPushoverSender_TruncatesBeforeEscaping(t *testing.T) {
+	t.Parallel()
+
+	form := sendPushoverEvent(t, eventTypeIncidentCreated, func(p *Payload) {
+		p.Incident.Details["failure_reason"] = strings.Repeat("<", maxInsertedFailureReason+1)
+	})
+
+	require.Contains(t, form.Get("message"),
+		"<b>Cause:</b> "+strings.Repeat("&lt;", maxInsertedFailureReason-1)+"…\n")
+}
+
+func TestPushoverSender_PlainValuesAndLabelsAreUnchanged(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	form := sendPushoverEvent(t, eventTypeIncidentCreated, func(p *Payload) {
+		p.Incident.Details["failure_reason"] = "can't reach upstream"
+	})
+
+	r.Equal("1", form.Get("html"))
+	r.Contains(form.Get("message"), "<b>Check:</b> API health (http)\n")
+	r.Contains(form.Get("message"), "<b>Cause:</b> can't reach upstream\n")
+	r.Contains(form.Get("message"), "<b>Failures:</b> 3\n")
+	r.Contains(form.Get("message"), "<b>Started:</b> ")
 }
