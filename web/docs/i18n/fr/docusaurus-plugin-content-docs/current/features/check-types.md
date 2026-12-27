@@ -3119,7 +3119,7 @@ lui-même être tunnéliqué, jusqu'à 4 sauts ([tunnels chaînés](./tunnels.md
 Cela couvre les cas d'usage classiques de bastion (une base de données ou un broker sur un
 réseau privé) : `http`, `tcp`, `ssl`, `websocket`, `grpc`, `postgresql`, `mysql`,
 `mssql`, `oracle`, `clickhouse`, `redis`, `mongodb`, `rabbitmq`, `kafka`, `mqtt`,
-`smtp`, `imap`, `pop3`, `ftp`, et les contrôles tunnel eux-mêmes, `ssh` et
+`smtp`, `imap`, `pop3`, `ftp`, `sftp`, et les contrôles tunnel eux-mêmes, `ssh` et
 `socks5`.
 Un [contrôle `js`](./javascript-checks.md#running-through-an-ssh-tunnel) peut aussi être
 tunnéliqué : ses handles `http.*` et socket sont numérotés via le tunnel, mais un
