@@ -407,6 +407,7 @@
         "degradedFailures": "{{name}} est dégradé : {{failures}} échecs sur les {{probes}} dernières sondes",
         "degradedFailuresAvailability": "{{name}} est dégradé : {{failures}} échecs sur les {{probes}} dernières sondes ({{availability, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}} % de disponibilité)",
         "degradedSlow": "{{name}} est dégradé : {{slow}} des {{probes}} dernières sondes ont dépassé {{thresholdMs}} ms",
+        "degradedSlowAuto": "{{name}} est dégradé : {{slow}} des {{probes}} dernières sondes ont été bien plus lentes que d'habitude (d'habitude {{usualMs}} ms)",
         "sloFastBurn": "Combustion rapide : le budget d'erreur de {{name}} brûle à {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x",
         "sloSlowBurn": "Combustion lente : le budget d'erreur de {{name}} brûle à {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x"
       }

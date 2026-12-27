@@ -407,6 +407,7 @@
         "degradedFailures": "{{name}} está degradado: {{failures}} falhas nas últimas {{probes}} sondagens",
         "degradedFailuresAvailability": "{{name}} está degradado: {{failures}} falhas nas últimas {{probes}} sondagens ({{availability, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}% disponível)",
         "degradedSlow": "{{name}} está degradado: {{slow}} das últimas {{probes}} sondagens foram mais lentas que {{thresholdMs}}ms",
+        "degradedSlowAuto": "{{name}} está degradado: {{slow}} das últimas {{probes}} sondagens foram muito mais lentas do que o habitual (habitual: {{usualMs}} ms)",
         "sloFastBurn": "Consumo rápido: o orçamento de erro de {{name}} está a consumir-se a {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x",
         "sloSlowBurn": "Consumo lento: o orçamento de erro de {{name}} está a consumir-se a {{rate, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}}x"
       }
