@@ -214,6 +214,8 @@
     "failuresNoAvailability_other": "{count} Fehler in den letzten {slots} Probes",
     "slow_one": "{count} der letzten {slots} Probes war langsamer als {ms} ms",
     "slow_other": "{count} der letzten {slots} Probes waren langsamer als {ms} ms",
+    "slowAuto_one": "{count} der letzten {slots} Probes war deutlich langsamer als üblich (üblich: {usual})",
+    "slowAuto_other": "{count} der letzten {slots} Probes waren deutlich langsamer als üblich (üblich: {usual})",
     "both": "{failures} und {slow}",
     "pattern": "ein intermittierendes Muster wurde erkannt",
     "currentlyUp": "Derzeit verfügbar.",
@@ -240,6 +242,8 @@
     "lead": "Es ist nichts mehr zu tun.",
     "turnedOffText": "Die Beeinträchtigungserkennung wurde für diesen Check deaktiviert, daher wurde die offene Beeinträchtigungsphase geschlossen. Das heißt nicht, dass der Dienst wieder stabil ist.",
     "textBody": "Die Beeinträchtigungsbedingung ist lange genug nicht mehr erfüllt, um die Phase zu schließen.",
+    "newUsualTitle": "{check} hat eine neue übliche Antwortzeit: {now} (vorher {before})",
+    "newUsualText": "Die übliche Antwortzeit liegt jetzt bei {now} (vorher {before}), daher wurde die Beeinträchtigungsphase geschlossen.",
     "historyKept": "Die erfassten Fehler und langsamen Antworten bleiben im Verlauf des Checks erhalten: Nur das Muster hat aufgehört."
   }
 }

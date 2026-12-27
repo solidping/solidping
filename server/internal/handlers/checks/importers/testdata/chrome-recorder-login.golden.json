@@ -16,6 +16,7 @@
         },
         "enabled": true,
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       }
     ]

@@ -19,7 +19,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/db"
@@ -47,6 +49,11 @@ const probeFetchSlack = 3
 
 // maxProbeFetch caps one check's probe query however large its windows are.
 const maxProbeFetch = 1000
+
+// baselineMaxAge is how old a check's usual response time may get before the
+// sweep computes it again. The aggregate is cheap, not free: once an hour per
+// check, never once per sweep.
+const baselineMaxAge = time.Hour
 
 // Service evaluates the degraded rules for every check.
 type Service struct {
@@ -110,13 +117,13 @@ func (s *Service) evaluateCheck(ctx context.Context, check *models.Check, now ti
 		return nil
 	}
 
-	params := paramsFor(check)
-
 	// Always stamp the rotation cursor, whatever else happens: a check that is
 	// skipped must still move to the back of the queue, or it would be the only
 	// thing the sweep ever looks at.
 	update := models.CheckUpdate{DegradedEvaluatedAt: &now}
 	defer func() { s.applyCheckUpdate(ctx, check, &update) }()
+
+	params := paramsFor(check)
 
 	if !params.FailureRuleActive() && !params.SlowRuleActive() {
 		return nil
@@ -141,6 +148,10 @@ func (s *Service) evaluateCheck(ctx context.Context, check *models.Check, now ti
 		return nil
 	}
 
+	if s.refreshBaseline(ctx, check, now, &update) {
+		params = paramsFor(check)
+	}
+
 	since, err := s.probesSince(ctx, check.UID, now)
 	if err != nil {
 		return err
@@ -158,14 +169,72 @@ func (s *Service) evaluateCheck(ctx context.Context, check *models.Check, now ti
 		return err
 	}
 
-	return s.applyLifecycle(ctx, check, &outcome, open, now)
+	return s.applyLifecycle(ctx, check, &evaluation{probes: probes, params: params, outcome: &outcome}, open, now)
+}
+
+// evaluation is one check's probes, the rules they were read with and what came
+// out of it.
+type evaluation struct {
+	probes  []degraded.Probe
+	params  degraded.Params
+	outcome *degraded.Outcome
+}
+
+// refreshBaseline computes the check's usual response time again when it is
+// missing or more than baselineMaxAge old, and reports whether it did. The new
+// value goes on the check and, through `update`, to the database.
+//
+// Not frozen while an incident is open, on purpose: a target that became slower
+// for good must get a new usual, or it would stay degraded forever.
+//
+// A failed read keeps the previous baseline: it must not stop the failure rule.
+func (s *Service) refreshBaseline(
+	ctx context.Context, check *models.Check, now time.Time, update *models.CheckUpdate,
+) bool {
+	if !usesBaseline(check) {
+		return false
+	}
+
+	if check.SlowBaselineAt != nil && now.Sub(*check.SlowBaselineAt) <= baselineMaxAge {
+		return false
+	}
+
+	bins, err := s.db.AggregateResponseTimeBins(ctx, &models.ResponseTimeBinFilter{
+		OrganizationUID: check.OrganizationUID,
+		CheckUIDs:       []string{check.UID},
+		Since:           now.Add(-lookBack),
+		BinDuration:     degraded.BaselineBin,
+	})
+	if err != nil {
+		s.logger.WarnContext(ctx, "degraded: failed to compute the usual response time",
+			"checkUid", check.UID, "error", err)
+
+		return false
+	}
+
+	check.SlowBaseline = degraded.ComputeBaseline(bins)
+	check.SlowBaselineAt = &now
+	update.SlowBaseline = check.SlowBaseline
+	update.SlowBaselineAt = &now
+
+	return true
+}
+
+// usesBaseline reports whether the slow rule of this check compares with its
+// usual response time. Never for a passive check: its duration is not a
+// response time.
+func usesBaseline(check *models.Check) bool {
+	return check.ComparesWithUsual() &&
+		check.EffectiveDegradedSlow() > 0 && check.EffectiveDegradedSlowWindow() > 0 &&
+		!check.IsPassive()
 }
 
 // applyLifecycle is the fire / update / resolve state machine.
 func (s *Service) applyLifecycle(
-	ctx context.Context, check *models.Check, outcome *degraded.Outcome,
+	ctx context.Context, check *models.Check, eval *evaluation,
 	open *models.Incident, now time.Time,
 ) error {
+	outcome := eval.outcome
 	snapshot := snapshotFor(check, outcome)
 
 	if outcome.Firing() {
@@ -182,7 +251,41 @@ func (s *Service) applyLifecycle(
 		return nil
 	}
 
+	setNewUsual(check, eval, open, now, snapshot)
+
 	return s.incidents.AutoResolveDegradedIncident(ctx, open, now, snapshot)
+}
+
+// setNewUsual notices an incident that closes because the baseline caught up:
+// the last probes would still trip the slow rule under the limits recorded at
+// opening. The check is then not "steady again", it has a new usual response
+// time, and the snapshot carries both.
+func setNewUsual(
+	check *models.Check, eval *evaluation, open *models.Incident,
+	now time.Time, snapshot *incidents.DegradedSnapshot,
+) {
+	if !usesBaseline(check) {
+		return
+	}
+
+	opening := incidents.DegradedOpeningBaseline(open)
+	params := eval.params
+	params.SlowLimits = make(map[string]int, len(opening))
+
+	for region, entry := range opening {
+		params.SlowLimits[region] = entry.LimitMs
+	}
+
+	atOpening := degraded.Evaluate(eval.probes, params, now)
+	if !atOpening.Slow.Fired {
+		return
+	}
+
+	region := atOpening.Slow.TopRegion
+	if current := check.SlowBaseline[region].UsualMs; current > opening[region].UsualMs {
+		snapshot.OldUsualMs = opening[region].UsualMs
+		snapshot.NewUsualMs = current
+	}
 }
 
 // applyFiring is the firing half of the state machine: the in-place update of
@@ -306,6 +409,10 @@ func (s *Service) probes(
 			Maintenance: row.Maintenance,
 		}
 
+		if row.Region != nil {
+			probe.Region = *row.Region
+		}
+
 		if row.Duration != nil {
 			probe.DurationMs = float64(*row.Duration)
 		}
@@ -332,14 +439,38 @@ func (s *Service) applyCheckUpdate(ctx context.Context, check *models.Check, upd
 // unconfigured check stores NULL for all five, and reading the pointers
 // directly would either panic or resolve nil to 0 — five rules silently off.
 func paramsFor(check *models.Check) degraded.Params {
-	return degraded.Params{
+	params := degraded.Params{
 		Failures:       check.EffectiveDegradedFailures(),
 		FailuresWindow: check.EffectiveDegradedFailuresWindow(),
 		Slow:           check.EffectiveDegradedSlow(),
 		SlowWindow:     check.EffectiveDegradedSlowWindow(),
 		SlowThreshold:  check.EffectiveSlowThresholdMs(),
+		SlowAuto:       check.ComparesWithUsual(),
 		Period:         time.Duration(check.Period),
 	}
+
+	if usesBaseline(check) {
+		params.SlowLimits = make(map[string]int, len(check.SlowBaseline))
+		for region, entry := range check.SlowBaseline {
+			params.SlowLimits[region] = degraded.SlowLimitMs(entry.UsualMs)
+		}
+	}
+
+	return params
+}
+
+// baselineFor is the baseline as the incident records it, ordered by region.
+func baselineFor(check *models.Check) []incidents.DegradedBaselineRegion {
+	out := make([]incidents.DegradedBaselineRegion, 0, len(check.SlowBaseline))
+
+	for _, region := range slices.Sorted(maps.Keys(check.SlowBaseline)) {
+		usual := check.SlowBaseline[region].UsualMs
+		out = append(out, incidents.DegradedBaselineRegion{
+			Region: region, UsualMs: usual, LimitMs: degraded.SlowLimitMs(usual),
+		})
+	}
+
+	return out
 }
 
 // snapshotFor packs an outcome into the incident/notification payload.
@@ -360,6 +491,15 @@ func snapshotFor(check *models.Check, outcome *degraded.Outcome) *incidents.Degr
 		WindowFrom:     outcome.WindowStart,
 		WindowTo:       outcome.WindowEnd,
 		CurrentlyUp:    check.Status == models.CheckStatusUp || check.Status == models.CheckStatusWarning,
+	}
+
+	if usesBaseline(check) {
+		snapshot.SlowAuto = true
+		snapshot.Baseline = baselineFor(check)
+
+		if outcome.Slow.Matches > 0 {
+			snapshot.UsualMs = check.SlowBaseline[outcome.Slow.TopRegion].UsualMs
+		}
 	}
 
 	if outcome.Failure.Active && outcome.Failure.Slots > 0 {
@@ -399,6 +539,9 @@ func Title(check *models.Check, snapshot *incidents.DegradedSnapshot) string {
 	case snapshot.FailuresFired:
 		return fmt.Sprintf("%s is degraded: %d failures in the last %d probes",
 			name, snapshot.FailureMatches, snapshot.FailureSlots)
+	case snapshot.SlowAuto:
+		return fmt.Sprintf("%s is degraded: %d of the last %d probes were much slower than usual (usually %d ms)",
+			name, snapshot.SlowMatches, snapshot.SlowSlots, snapshot.UsualMs)
 	default:
 		return fmt.Sprintf("%s is degraded: %d of the last %d probes were slower than %dms",
 			name, snapshot.SlowMatches, snapshot.SlowSlots, snapshot.SlowThreshold)
@@ -426,6 +569,13 @@ func TitleI18n(check *models.Check, snapshot *incidents.DegradedSnapshot) *model
 			Name:     name,
 			Failures: &snapshot.FailureMatches,
 			Probes:   &snapshot.FailureSlots,
+		})
+	case snapshot.SlowAuto:
+		return models.NewLocalizedText(incidents.TitleKeyDegradedSlowAuto, &models.LocalizedParams{
+			Name:    name,
+			Slow:    &snapshot.SlowMatches,
+			Probes:  &snapshot.SlowSlots,
+			UsualMs: &snapshot.UsualMs,
 		})
 	default:
 		return models.NewLocalizedText(incidents.TitleKeyDegradedSlow, &models.LocalizedParams{

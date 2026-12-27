@@ -3,6 +3,7 @@ package incidents
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -37,7 +38,25 @@ const (
 	// detection was turned off, so the resolved notification can say so instead
 	// of "steady again". Read by notifications.DegradedInfoFor.
 	keyDegradedTurnedOff = "degraded_turned_off"
+	// The automatic slow rule (spec 2026-12-26-04): what each region's probes
+	// were compared with when the incident opened, and the usual response time
+	// the message names.
+	keyDegradedSlowAuto = "degraded_slow_auto"
+	keyDegradedBaseline = "degraded_baseline"
+	keyDegradedUsualMs  = "degraded_usual_ms"
+	// Set when the incident closed because the slow response time became the
+	// usual one, not because the check went back to it.
+	keyDegradedOldUsualMs = "degraded_old_usual_ms"
+	keyDegradedNewUsualMs = "degraded_new_usual_ms"
 )
+
+// DegradedBaselineRegion is one region's usual response time and the limit its
+// probes were compared with.
+type DegradedBaselineRegion struct {
+	Region  string `json:"region"`
+	UsualMs int    `json:"usual_ms"`
+	LimitMs int    `json:"limit_ms"`
+}
 
 // DegradedSnapshot is what the evaluator knew at the instant it decided. Every
 // field lands in the incident's `details` and, from there, in the notification
@@ -60,6 +79,19 @@ type DegradedSnapshot struct {
 	SlowMatches   int
 	SlowFired     bool
 	SlowThreshold int
+
+	// SlowAuto says the slow rule compared with the usual response time.
+	// Baseline is that comparison per region, UsualMs the usual response time
+	// of the region with the most slow probes (0 when none was slow).
+	SlowAuto bool
+	Baseline []DegradedBaselineRegion
+	UsualMs  int
+
+	// OldUsualMs / NewUsualMs are set at resolution when the probes are still
+	// over the limit recorded at opening: the check did not go back to its usual
+	// response time, it has a new one.
+	OldUsualMs int
+	NewUsualMs int
 
 	// AvailabilityPct is the availability over the failure window, the number the
 	// notification leads with. Nil when the failure rule was not evaluated.
@@ -100,6 +132,20 @@ func (s *DegradedSnapshot) Details() models.JSONMap {
 
 	if s.AvailabilityPct != nil {
 		out[keyDegradedAvailabilityPc] = *s.AvailabilityPct
+	}
+
+	if s.SlowAuto {
+		out[keyDegradedSlowAuto] = true
+		out[keyDegradedBaseline] = s.Baseline
+	}
+
+	if s.UsualMs > 0 {
+		out[keyDegradedUsualMs] = s.UsualMs
+	}
+
+	if s.NewUsualMs > 0 {
+		out[keyDegradedOldUsualMs] = s.OldUsualMs
+		out[keyDegradedNewUsualMs] = s.NewUsualMs
 	}
 
 	if !s.WindowFrom.IsZero() {
@@ -214,6 +260,8 @@ func (s *Service) UpdateDegradedIncident(
 		details[keyDegradedResolveWindow] = window
 	}
 
+	keepOpeningBaseline(incident, details)
+
 	update := models.IncidentUpdate{Details: &details}
 
 	if err := s.db.UpdateIncident(ctx, incident.UID, &update); err != nil {
@@ -231,8 +279,48 @@ func (s *Service) AutoResolveDegradedIncident(
 	ctx context.Context, incident *models.Incident, resolvedAt time.Time, snapshot *DegradedSnapshot,
 ) error {
 	details := snapshot.Details()
+	keepOpeningBaseline(incident, details)
 
 	return s.closeDegradedIncident(ctx, incident, resolvedAt, models.ResolutionTypeAuto, details)
+}
+
+// keepOpeningBaseline carries the usual response times recorded on an incident
+// over to its new details: the baseline keeps moving, and the incident must
+// still explain why it opened.
+func keepOpeningBaseline(incident *models.Incident, details models.JSONMap) {
+	for _, key := range []string{keyDegradedBaseline, keyDegradedUsualMs} {
+		if value, ok := incident.Details[key]; ok {
+			details[key] = value
+		}
+	}
+}
+
+// DegradedOpeningBaseline reads the usual response times recorded when the
+// incident opened, by region. Empty when the slow rule was not automatic then.
+func DegradedOpeningBaseline(incident *models.Incident) map[string]DegradedBaselineRegion {
+	out := map[string]DegradedBaselineRegion{}
+
+	if incident == nil {
+		return out
+	}
+
+	// Through JSON because the value is either the evaluator's own slice or what
+	// the database gave back.
+	data, err := json.Marshal(incident.Details[keyDegradedBaseline])
+	if err != nil {
+		return out
+	}
+
+	var regions []DegradedBaselineRegion
+	if err := json.Unmarshal(data, &regions); err != nil {
+		return out
+	}
+
+	for _, region := range regions {
+		out[region.Region] = region
+	}
+
+	return out
 }
 
 // EscalateDegradedIncident closes a degraded incident because a REAL outage just

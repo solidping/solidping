@@ -30,6 +30,9 @@ type Probe struct {
 	At         time.Time
 	Status     models.ResultStatus
 	DurationMs float64
+	// Region is where the probe ran, "" when unknown. Only the automatic slow
+	// rule reads it: every region stays in one stream.
+	Region string
 	// Maintenance is the ingest-time tag: a probe recorded while an active
 	// maintenance window covered the check. Such a probe is SKIPPED, not counted
 	// as a slot — planned work must neither trip a rule nor push a real failure
@@ -83,7 +86,21 @@ type Params struct {
 	Slow           int
 	SlowWindow     int
 	SlowThreshold  int
-	Period         time.Duration
+	// SlowAuto makes the slow rule compare each probe with the limit of its own
+	// region (SlowLimits, in milliseconds) instead of SlowThreshold. A region
+	// without a limit has no baseline yet: its probes are never slow.
+	SlowAuto   bool
+	SlowLimits map[string]int
+	Period     time.Duration
+}
+
+// isSlow reports membership of the slow population under this configuration.
+func (p *Params) isSlow(probe *Probe) bool {
+	if p.SlowAuto {
+		return probe.Slow(p.SlowLimits[probe.Region])
+	}
+
+	return probe.Slow(p.SlowThreshold)
 }
 
 // FailureRuleActive reports whether the failure rule is configured at all.
@@ -92,11 +109,12 @@ func (p Params) FailureRuleActive() bool {
 	return p.Failures > 0 && p.FailuresWindow > 0
 }
 
-// SlowRuleActive reports whether the slow rule is configured. It needs a
-// threshold as well as an M and an N: with slow_threshold_ms = 0 there is no
-// duration a probe could exceed, which is the documented "slow rule off" state.
+// SlowRuleActive reports whether the slow rule is configured. As well as an M
+// and an N it needs something to compare with: the automatic form, or a
+// threshold. With neither there is no duration a probe could exceed, which is
+// the documented "slow rule off" state.
 func (p Params) SlowRuleActive() bool {
-	return p.Slow > 0 && p.SlowWindow > 0 && p.SlowThreshold > 0
+	return p.Slow > 0 && p.SlowWindow > 0 && (p.SlowAuto || p.SlowThreshold > 0)
 }
 
 // RuleOutcome is what one population's evaluation concluded.
@@ -119,6 +137,10 @@ type RuleOutcome struct {
 	// honest "degraded since", and what the chart band and the notification's
 	// deep link start from. Zero when nothing matched.
 	FirstMatchAt time.Time
+	// TopRegion is the region with the most matching probes (the first by name
+	// on a tie), so a message can name one usual response time. Empty when
+	// nothing matched or the probes carry no region.
+	TopRegion string
 }
 
 // Outcome is the whole evaluation of one check at one instant.
@@ -177,7 +199,7 @@ func Evaluate(probes []Probe, params Params, now time.Time) Outcome {
 	}
 
 	if params.SlowRuleActive() {
-		slow := func(p Probe) bool { return p.Slow(params.SlowThreshold) }
+		slow := func(p Probe) bool { return params.isSlow(&p) }
 		out.Slow = evaluateRule(probes, params, now, params.Slow, params.SlowWindow, slow)
 	}
 
@@ -195,6 +217,7 @@ func evaluateRule(
 ) RuleOutcome {
 	out := RuleOutcome{Active: true, Threshold: threshold, Window: window}
 	maxAge := maxAge(params.Period, window)
+	perRegion := map[string]int{}
 
 	for index := range probes {
 		probe := &probes[index]
@@ -213,6 +236,14 @@ func evaluateRule(
 			out.Matches++
 			// probes run newest first, so every later assignment is older.
 			out.FirstMatchAt = probe.At
+			perRegion[probe.Region]++
+		}
+	}
+
+	for region, count := range perRegion {
+		best := perRegion[out.TopRegion]
+		if count > best || (count == best && region < out.TopRegion) {
+			out.TopRegion = region
 		}
 	}
 
@@ -244,7 +275,7 @@ func cleanStreak(probes []Probe, params Params, now time.Time, window int) int {
 			continue
 		}
 
-		if probe.Failed() || probe.Slow(params.SlowThreshold) {
+		if probe.Failed() || params.isSlow(probe) {
 			break
 		}
 

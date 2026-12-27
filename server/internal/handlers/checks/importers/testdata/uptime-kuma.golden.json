@@ -25,6 +25,7 @@
         "group": "Production",
         "confirmationPeriodSeconds": 60,
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -44,6 +45,7 @@
         "group": "Production",
         "confirmationPeriodSeconds": 2592000,
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -63,6 +65,7 @@
         "period": "1m",
         "confirmationPeriodSeconds": 20,
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": true
       },
       {
@@ -76,6 +79,7 @@
         "enabled": true,
         "period": "5m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -88,6 +92,7 @@
         "enabled": false,
         "period": "1m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -102,6 +107,7 @@
         "enabled": true,
         "period": "10m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -114,6 +120,7 @@
         "enabled": true,
         "period": "1m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -124,6 +131,7 @@
         "enabled": true,
         "period": "24h",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -140,6 +148,7 @@
         "enabled": true,
         "period": "1m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -155,6 +164,7 @@
         "enabled": true,
         "period": "1m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -171,6 +181,7 @@
         "enabled": true,
         "period": "2m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -186,6 +197,7 @@
         "enabled": true,
         "period": "2m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -200,6 +212,7 @@
         "enabled": true,
         "period": "1m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -216,6 +229,7 @@
         "enabled": true,
         "period": "5m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -231,6 +245,7 @@
         "enabled": true,
         "period": "2m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -244,6 +259,7 @@
         "enabled": true,
         "period": "5m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -256,6 +272,7 @@
         "enabled": true,
         "period": "10m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       },
       {
@@ -269,6 +286,7 @@
         "enabled": true,
         "period": "1m",
         "degradedEnabled": false,
+        "slowAuto": false,
         "inverted": false
       }
     ]

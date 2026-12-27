@@ -34,6 +34,8 @@ type LocalizedParams struct {
 	Slow     *int `json:"slow,omitempty"`
 	// ThresholdMs is the slow-probe threshold in milliseconds.
 	ThresholdMs *int `json:"thresholdMs,omitempty"`
+	// UsualMs is the usual response time in milliseconds.
+	UsualMs *int `json:"usualMs,omitempty"`
 	// Availability is a percentage, rounded to one decimal.
 	Availability *float64 `json:"availability,omitempty"`
 	// Rate is an SLO burn rate, rounded to one decimal.

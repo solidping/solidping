@@ -1208,6 +1208,12 @@ type CheckResponse struct {
 	DegradedSlowWindow     int  `json:"degradedSlowWindow"`
 	SlowThresholdMs        int  `json:"slowThresholdMs"`
 	DegradedEnabled        bool `json:"degradedEnabled"`
+	// SlowAuto is the automatic form of the slow rule: each probe is compared
+	// with the usual response time of its region (spec 2026-12-26-04).
+	SlowAuto bool `json:"slowAuto"`
+	// SlowBaseline is what the automatic rule currently compares with, per
+	// region. Read-only state; empty while learning and when SlowAuto is off.
+	SlowBaseline []SlowBaselineResponse `json:"slowBaseline"`
 
 	// Inverted flips the meaning of the check's condition (issue #1732): up
 	// reports as down, down/timeout report as up, warning reports as down and
@@ -1871,6 +1877,9 @@ type CreateCheckRequest struct {
 	DegradedSlowWindow     *int  `json:"degradedSlowWindow,omitempty"`
 	SlowThresholdMs        *int  `json:"slowThresholdMs,omitempty"`
 	DegradedEnabled        *bool `json:"degradedEnabled,omitempty"`
+	// SlowAuto picks the automatic form of the slow rule. See
+	// resolveSlowMode for how it combines with SlowThresholdMs.
+	SlowAuto *bool `json:"slowAuto,omitempty"`
 	// Inverted flips the meaning of the check's condition (issue #1732).
 	// nil leaves it untouched (create -> false; update -> unchanged).
 	Inverted *bool `json:"inverted,omitempty"`
@@ -2388,6 +2397,9 @@ type UpdateCheckRequest struct {
 	DegradedSlowWindow     *int  `json:"degradedSlowWindow,omitempty"`
 	SlowThresholdMs        *int  `json:"slowThresholdMs,omitempty"`
 	DegradedEnabled        *bool `json:"degradedEnabled,omitempty"`
+	// SlowAuto picks the automatic form of the slow rule. See
+	// resolveSlowMode for how it combines with SlowThresholdMs.
+	SlowAuto *bool `json:"slowAuto,omitempty"`
 	// Inverted flips the meaning of the check's condition (issue #1732).
 	// nil leaves it untouched (update -> unchanged).
 	Inverted *bool `json:"inverted,omitempty"`
@@ -2455,6 +2467,9 @@ type UpsertCheckRequest struct {
 	DegradedSlowWindow     *int  `json:"degradedSlowWindow,omitempty"`
 	SlowThresholdMs        *int  `json:"slowThresholdMs,omitempty"`
 	DegradedEnabled        *bool `json:"degradedEnabled,omitempty"`
+	// SlowAuto picks the automatic form of the slow rule. See
+	// resolveSlowMode for how it combines with SlowThresholdMs.
+	SlowAuto *bool `json:"slowAuto,omitempty"`
 	// Inverted flips the meaning of the check's condition (issue #1732).
 	// nil leaves it untouched (create -> false; update -> unchanged).
 	Inverted *bool `json:"inverted,omitempty"`
@@ -3024,6 +3039,7 @@ func (s *Service) UpsertCheck(
 			DegradedSlowWindow:        req.DegradedSlowWindow,
 			SlowThresholdMs:           req.SlowThresholdMs,
 			DegradedEnabled:           req.DegradedEnabled,
+			SlowAuto:                  req.SlowAuto,
 			Inverted:                  req.Inverted,
 			SealedSecrets:             req.SealedSecrets,
 		}
@@ -4255,6 +4271,8 @@ func (s *Service) convertCheckToResponse(check *models.Check) CheckResponse {
 		DegradedSlowWindow:        check.EffectiveDegradedSlowWindow(),
 		SlowThresholdMs:           check.EffectiveSlowThresholdMs(),
 		DegradedEnabled:           check.DegradedEnabled,
+		SlowAuto:                  check.SlowAuto,
+		SlowBaseline:              slowBaselineResponse(check),
 		Inverted:                  check.Inverted,
 		Sample:                    check.IsSample(),
 		SampleState:               check.SampleState,
@@ -4569,6 +4587,9 @@ type ExportCheck struct {
 	SlowThresholdMs        *int `json:"slowThresholdMs,omitempty"`
 	DegradedEnabled        bool `json:"degradedEnabled"`
 	// Inverted flips the meaning of the check's condition (issue #1732).
+	// SlowAuto is a plain bool for the same reason: a document that does not
+	// mention it means "off". The baseline is state and never exported.
+	SlowAuto bool `json:"slowAuto"`
 	// Deliberately a plain, always-present bool like DegradedEnabled above:
 	// false is itself a meaningful state (every pre-existing check), not an
 	// absence to omit, so a re-import never reads a stale default into it.
@@ -4849,6 +4870,7 @@ func projectChecksToExport(
 			DegradedSlowWindow:     check.DegradedSlowWindow,
 			SlowThresholdMs:        check.SlowThresholdMs,
 			DegradedEnabled:        check.DegradedEnabled,
+			SlowAuto:               check.SlowAuto,
 			Inverted:               check.Inverted,
 		}
 
@@ -5662,6 +5684,7 @@ func buildImportUpsertRequest(exportedCheck *ExportCheck, checkGroupUID *string)
 		// unlike the five numerics above — always forwarded explicitly, the
 		// same way Enabled is a few lines up. Inverted is the same shape.
 		DegradedEnabled: &exportedCheck.DegradedEnabled,
+		SlowAuto:        &exportedCheck.SlowAuto,
 		Inverted:        &exportedCheck.Inverted,
 		SealedSecrets:   exportedCheck.SealedSecrets,
 	}
@@ -5976,6 +5999,8 @@ func (s *Service) cloneBuildCheck(
 	clone.DegradedSlowWindow = source.DegradedSlowWindow
 	clone.SlowThresholdMs = source.SlowThresholdMs
 	clone.DegradedEnabled = source.DegradedEnabled
+	// The clone computes its own baseline: that one is state.
+	clone.SlowAuto = source.SlowAuto
 	clone.Inverted = source.Inverted
 	clone.FailQuorum = source.FailQuorum
 	clone.FlapBackoffFactor = source.FlapBackoffFactor

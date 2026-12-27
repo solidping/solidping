@@ -214,6 +214,8 @@
     "failuresNoAvailability_other": "Niepowodzenia w ostatnich {slots} sondach: {count}",
     "slow_one": "{count} z ostatnich {slots} sond było wolniejsze niż {ms} ms",
     "slow_other": "Wolne sondy w ostatnich {slots} sondach: {count}, wolniejsze niż {ms} ms",
+    "slowAuto_one": "{count} z ostatnich {slots} sond było znacznie wolniejsze niż zwykle (zwykle {usual})",
+    "slowAuto_other": "Sondy znacznie wolniejsze niż zwykle (zwykle {usual}) w ostatnich {slots} sondach: {count}",
     "both": "{failures} oraz {slow}",
     "pattern": "wykryto wzorzec sporadycznych problemów",
     "currentlyUp": "Obecnie dostępna.",
@@ -240,6 +242,8 @@
     "lead": "Nie trzeba nic robić.",
     "turnedOffText": "Wyłączono wykrywanie ograniczonej wydajności w tej kontroli, dlatego otwarty epizod ograniczonej wydajności został zamknięty. Nie oznacza to, że kontrola wróciła do działania.",
     "textBody": "Warunek ograniczonej wydajności nie występuje wystarczająco długo, by zamknąć epizod.",
+    "newUsualTitle": "{check} ma nowy typowy czas odpowiedzi: {now} (wcześniej {before})",
+    "newUsualText": "Typowy czas odpowiedzi wynosi teraz {now} (wcześniej {before}), więc epizod ograniczonej wydajności został zamknięty.",
     "historyKept": "Zarejestrowane niepowodzenia i wolne odpowiedzi pozostają w historii kontroli - ustał tylko wzorzec."
   }
 }

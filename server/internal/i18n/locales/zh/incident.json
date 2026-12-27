@@ -214,6 +214,8 @@
     "failuresNoAvailability_other": "最近 {slots} 次探测中有 {count} 次失败",
     "slow_one": "最近 {slots} 次探测中有 {count} 次慢于 {ms}ms",
     "slow_other": "最近 {slots} 次探测中有 {count} 次慢于 {ms}ms",
+    "slowAuto_one": "最近 {slots} 次探测中有 {count} 次明显慢于平时（平时 {usual}）",
+    "slowAuto_other": "最近 {slots} 次探测中有 {count} 次明显慢于平时（平时 {usual}）",
     "both": "{failures}，并且 {slow}",
     "pattern": "检测到间歇性模式",
     "currentlyUp": "当前正常。",
@@ -240,6 +242,8 @@
     "lead": "无需进一步操作。",
     "turnedOffText": "此监控项的降级检测已关闭，因此本次降级已结束。它不一定已经恢复。",
     "textBody": "降级条件已连续足够长时间不成立，本次降级已结束。",
+    "newUsualTitle": "{check} 的平时响应时间已变为 {now}（之前为 {before}）",
+    "newUsualText": "平时响应时间现为 {now}（之前为 {before}），因此本次降级已结束。",
     "historyKept": "已记录的失败和慢响应仍保留在监控历史中，只是这种间歇模式已结束。"
   }
 }

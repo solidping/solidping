@@ -1,11 +1,14 @@
-{{define "subject"}}{{if .SubjectPrefix}}{{.SubjectPrefix}} {{end}}{{if .DegradedTurnedOff}}⚪ {{t "incident.degradedResolved.turnedOffSubject" "check" .CheckName}}{{else}}🟢 {{t "incident.degradedResolved.title" "check" .CheckName}}{{end}}{{if .IncidentNumber}} (#{{.IncidentNumber}}){{end}}{{end}}
-{{define "preheader"}}{{if .DegradedTurnedOff}}{{t "incident.degradedResolved.turnedOffPreheader" "check" .CheckName}}{{else}}{{t "incident.degradedResolved.preheader" "check" .CheckName}}{{end}}{{end}}
+{{define "subject"}}{{if .SubjectPrefix}}{{.SubjectPrefix}} {{end}}{{if .DegradedTurnedOff}}⚪ {{t "incident.degradedResolved.turnedOffSubject" "check" .CheckName}}{{else if .DegradedNewUsualNow}}⚪ {{t "incident.degradedResolved.newUsualTitle" "check" .CheckName "now" .DegradedNewUsualNow "before" .DegradedNewUsualBefore}}{{else}}🟢 {{t "incident.degradedResolved.title" "check" .CheckName}}{{end}}{{if .IncidentNumber}} (#{{.IncidentNumber}}){{end}}{{end}}
+{{define "preheader"}}{{if .DegradedTurnedOff}}{{t "incident.degradedResolved.turnedOffPreheader" "check" .CheckName}}{{else if .DegradedNewUsualNow}}{{t "incident.degradedResolved.newUsualText" "now" .DegradedNewUsualNow "before" .DegradedNewUsualBefore}}{{else}}{{t "incident.degradedResolved.preheader" "check" .CheckName}}{{end}}{{end}}
 {{template "base.html" .}}
-{{define "statusbanner"}}{{if .DegradedTurnedOff}}{{template "statusbanner-render" dict "Variant" "recovered" "Label" (t "incident.pill.degradedClosed")}}{{else}}{{template "statusbanner-render" dict "Variant" "recovered" "Label" (t "incident.pill.degradedCleared")}}{{end}}{{end}}
+{{define "statusbanner"}}{{if or .DegradedTurnedOff .DegradedNewUsualNow}}{{template "statusbanner-render" dict "Variant" "recovered" "Label" (t "incident.pill.degradedClosed")}}{{else}}{{template "statusbanner-render" dict "Variant" "recovered" "Label" (t "incident.pill.degradedCleared")}}{{end}}{{end}}
 {{define "content"}}
     {{if .DegradedTurnedOff}}
     <h1>{{tHTML "incident.degradedResolved.turnedOffTitle" "check" (nolink .CheckName)}}</h1>
     <p class="lead">{{t "incident.degradedResolved.turnedOffLead"}}</p>
+    {{else if .DegradedNewUsualNow}}
+    <h1>{{tHTML "incident.degradedResolved.newUsualTitle" "check" (nolink .CheckName) "now" .DegradedNewUsualNow "before" .DegradedNewUsualBefore}}</h1>
+    <p class="lead">{{t "incident.degradedResolved.newUsualText" "now" .DegradedNewUsualNow "before" .DegradedNewUsualBefore}}</p>
     {{else}}
     <h1>{{tHTML "incident.degradedResolved.title" "check" (nolink .CheckName)}}</h1>
     <p class="lead">{{if .Duration}}{{tHTML "incident.degradedResolved.leadDuration" "duration" (duration .Duration)}}{{else}}{{t "incident.degradedResolved.lead"}}{{end}}</p>
@@ -20,6 +23,9 @@
 {{define "text"}}{{if .DegradedTurnedOff}}{{t "incident.degradedResolved.turnedOffTitle" "check" .CheckName}}
 
 {{t "incident.degradedResolved.turnedOffText"}}
+{{else if .DegradedNewUsualNow}}{{t "incident.degradedResolved.newUsualTitle" "check" .CheckName "now" .DegradedNewUsualNow "before" .DegradedNewUsualBefore}}
+
+{{t "incident.degradedResolved.newUsualText" "now" .DegradedNewUsualNow "before" .DegradedNewUsualBefore}}
 {{else}}{{t "incident.degradedResolved.title" "check" .CheckName}}
 
 {{t "incident.degradedResolved.textBody"}}
@@ -31,7 +37,7 @@
 {{if .Duration}}{{t "common.textField" "label" (t "incident.labels.duration") "value" (duration .Duration)}}
 {{end}}{{if .IncidentNumber}}{{t "common.textField" "label" (t "common.labels.incident") "value" (printf "#%v" .IncidentNumber)}}
 {{end}}{{t "common.textField" "label" (t "incident.labels.incidentId") "value" .IncidentUID}}
-{{template "incident-actions-text" .}}{{if not .DegradedTurnedOff}}
+{{template "incident-actions-text" .}}{{if not (or .DegradedTurnedOff .DegradedNewUsualNow)}}
 {{t "incident.degradedResolved.historyKept"}}
 {{end}}
 {{t "common.footer.automated"}}

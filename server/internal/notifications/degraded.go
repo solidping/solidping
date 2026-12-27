@@ -31,6 +31,10 @@ const (
 	degradedKeyWindowTo         = "degraded_window_to"
 	degradedKeyCurrentlyUp      = "degraded_currently_up"
 	degradedKeyTurnedOff        = "degraded_turned_off"
+	degradedKeySlowAuto         = "degraded_slow_auto"
+	degradedKeyUsualMs          = "degraded_usual_ms"
+	degradedKeyOldUsualMs       = "degraded_old_usual_ms"
+	degradedKeyNewUsualMs       = "degraded_new_usual_ms"
 )
 
 // DegradedInfo is the degraded-specific half of a notification.
@@ -52,6 +56,10 @@ type DegradedInfo struct {
 	SlowThreshold int
 	SlowWindow    int
 	SlowMs        int
+	// SlowAuto says the slow probes were compared with the usual response time
+	// (UsualMs) rather than with SlowMs.
+	SlowAuto bool
+	UsualMs  int
 
 	// AvailabilityPct is the availability over the failure window. Nil when the
 	// failure rule was not evaluated.
@@ -69,6 +77,17 @@ type DegradedInfo struct {
 	// must not say the check is steady again: nobody knows, the evaluator
 	// simply stopped looking.
 	TurnedOff bool
+
+	// OldUsualMs / NewUsualMs are set on an incident closed because the slow
+	// response time became the usual one (spec 2026-12-26-04). Like TurnedOff,
+	// it must not be announced as "steady again".
+	OldUsualMs int
+	NewUsualMs int
+}
+
+// HasNewUsual reports whether the incident closed on a new usual response time.
+func (d *DegradedInfo) HasNewUsual() bool {
+	return d != nil && d.NewUsualMs > 0 && !d.TurnedOff
 }
 
 // DegradedInfoFor extracts the degraded payload from an incident, or nil when
@@ -96,6 +115,10 @@ func DegradedInfoFor(incident *models.Incident) *DegradedInfo {
 		WindowTo:         jsonTime(details[degradedKeyWindowTo]),
 		CurrentlyUp:      jsonBool(details[degradedKeyCurrentlyUp]),
 		TurnedOff:        jsonBool(details[degradedKeyTurnedOff]),
+		SlowAuto:         jsonBool(details[degradedKeySlowAuto]),
+		UsualMs:          int(jsonFloat(details[degradedKeyUsualMs])),
+		OldUsualMs:       int(jsonFloat(details[degradedKeyOldUsualMs])),
+		NewUsualMs:       int(jsonFloat(details[degradedKeyNewUsualMs])),
 	}
 
 	if raw, present := details[degradedKeyAvailabilityPct]; present {
@@ -141,6 +164,10 @@ func (d *DegradedInfo) failureReasonIn(loc i18n.Locale) string {
 }
 
 func (d *DegradedInfo) slowReasonIn(loc i18n.Locale) string {
+	if d.SlowAuto {
+		return loc.Tn("incident.degraded.slowAuto", d.SlowCount, "slots", d.SlowSlots, "usual", responseTimeIn(loc, d.UsualMs))
+	}
+
 	return loc.Tn("incident.degraded.slow", d.SlowCount, "slots", d.SlowSlots, "ms", d.SlowMs)
 }
 
@@ -153,6 +180,13 @@ func (d *DegradedInfo) failureLineIn(loc i18n.Locale) string {
 
 // slowLineIn is the slow rule's line of the degraded mail.
 func (d *DegradedInfo) slowLineIn(loc i18n.Locale) string {
+	if d.SlowAuto {
+		// There is no number to add to the rule: the same shape as the failure
+		// rule's line.
+		return loc.T("incident.degraded.failureLine", "reason", d.slowReasonIn(loc),
+			"threshold", d.SlowThreshold, "window", d.SlowWindow)
+	}
+
 	return loc.T("incident.degraded.slowLine", "reason", d.slowReasonIn(loc),
 		"threshold", d.SlowThreshold, "window", d.SlowWindow, "ms", d.SlowMs)
 }
@@ -183,12 +217,42 @@ func (d *DegradedInfo) SummaryLines() []string {
 	}
 
 	if d.SlowFired {
-		out = append(out, fmt.Sprintf("Slow: %s (rule: %d of %d probes over %dms)",
-			d.slowReasonIn(i18n.English), d.SlowThreshold, d.SlowWindow, d.SlowMs))
+		out = append(out, "Slow: "+d.slowLineIn(i18n.English))
 	}
 
 	return append(out, d.StatusText())
 }
+
+// newUsualTitleIn / newUsualTextIn announce an incident that closed on a new
+// usual response time: "acme has a new usual response time: 1.4 s (was 320 ms)".
+func (d *DegradedInfo) newUsualTitleIn(loc i18n.Locale, checkName string) string {
+	return loc.T("incident.degradedResolved.newUsualTitle", "check", checkName,
+		"now", responseTimeIn(loc, d.NewUsualMs), "before", responseTimeIn(loc, d.OldUsualMs))
+}
+
+func (d *DegradedInfo) newUsualTextIn(loc i18n.Locale) string {
+	return loc.T("incident.degradedResolved.newUsualText",
+		"now", responseTimeIn(loc, d.NewUsualMs), "before", responseTimeIn(loc, d.OldUsualMs))
+}
+
+// responseTimeIn is a response time in the reader's language: "320 ms", and in
+// seconds from one second up: "1.4 s".
+func responseTimeIn(loc i18n.Locale, millis int) string {
+	milliUnit, secondUnit := " ms", " s"
+
+	switch loc.Lang() {
+	case "ru", "uk":
+		milliUnit, secondUnit = " мс", " с"
+	}
+
+	if millis < millisPerSecond {
+		return strconv.Itoa(millis) + milliUnit
+	}
+
+	return oneDecimalIn(loc, float64(millis)/millisPerSecond) + secondUnit
+}
+
+const millisPerSecond = 1000
 
 // WindowText names the span the numbers describe.
 func (d *DegradedInfo) WindowText() string {
@@ -265,6 +329,7 @@ const (
 	degradedTag          = "[DEGRADED] "
 	degradedClearedTag   = "[STEADY AGAIN] "
 	degradedTurnedOffTag = "[DEGRADED DETECTION OFF] "
+	degradedNewUsualTag  = "[NEW USUAL RESPONSE TIME] "
 	degradedWindowLabel  = "Window"
 )
 
@@ -382,12 +447,22 @@ func degradedTurnedOff(incident *models.Incident) bool {
 	return info != nil && info.TurnedOff
 }
 
+// degradedNewUsual reports whether a degraded incident closed because the slow
+// response time became the usual one: the check did not go back to steady.
+func degradedNewUsual(incident *models.Incident) bool {
+	return DegradedInfoFor(incident).HasNewUsual()
+}
+
 // degradedResolvedTitle is the prose title of a resolved degraded incident: it
 // was never down, so it did not "resolve" or "recover", it is steady again (or
 // nobody knows, when detection was turned off).
 func degradedResolvedTitle(incident *models.Incident, checkName string) string {
 	if degradedTurnedOff(incident) {
 		return "Degraded detection turned off for " + checkName
+	}
+
+	if info := DegradedInfoFor(incident); info.HasNewUsual() {
+		return info.newUsualTitleIn(i18n.English, checkName)
 	}
 
 	return checkName + " is steady again"
@@ -403,6 +478,10 @@ func degradedResolvedSentence(incident *models.Incident) string {
 
 	if degradedTurnedOff(incident) {
 		return i18n.English.T("incident.degradedResolved.turnedOffText")
+	}
+
+	if info := DegradedInfoFor(incident); info.HasNewUsual() {
+		return info.newUsualTextIn(i18n.English)
 	}
 
 	return i18n.English.T("incident.degradedResolved.textBody")
