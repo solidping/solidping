@@ -8187,6 +8187,9 @@ type CheckTypeInfo struct {
 	// Advisory Message for an otherwise-enabled type whose availability still depends on something the org must satisfy — e.g. on a SaaS deployment, docker only runs when pinned to one of the org's private locations. Absent when there is nothing to say.
 	Advisory *string `json:"advisory,omitempty"`
 
+	// AutoCreateFromLabels `discovery.autoCreate` also accepts `labeled`, and `discovery.address` is available: what the type lists carries `solidping.*` labels. Otherwise only `off` and `all` are accepted.
+	AutoCreateFromLabels *bool `json:"autoCreateFromLabels,omitempty"`
+
 	// DefaultGoneAfter Default of `discovery.goneAfter` for the type. Absent on a type without discovery.
 	DefaultGoneAfter     *int    `json:"defaultGoneAfter,omitempty"`
 	DefaultPeriodSeconds *int    `json:"defaultPeriodSeconds,omitempty"`
@@ -8206,7 +8209,7 @@ type CheckTypeInfo struct {
 	// SecretFields Top-level config keys this type stores encrypted. Their values are never returned by a read, so a client must not echo them back when it preserves config keys its own form does not model.
 	SecretFields *[]string `json:"secretFields,omitempty"`
 
-	// SupportsAutoCreate The listings of the type can create checks (`discovery.autoCreate` and `discovery.address`).
+	// SupportsAutoCreate The listings of the type can create checks (`discovery.autoCreate`).
 	SupportsAutoCreate *bool `json:"supportsAutoCreate,omitempty"`
 
 	// SupportsDiscovery The type lists what its target holds (a docker check lists its containers) and accepts the `discovery` config key.

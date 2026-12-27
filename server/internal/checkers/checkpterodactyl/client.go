@@ -26,6 +26,11 @@ var (
 	// ErrServerNotFound: the panel answered 404 for the server, or the key
 	// cannot see it.
 	ErrServerNotFound = errors.New("server not found")
+	// ErrNotAdministrator: allServers is on and the panel lists nothing to a
+	// key that is not an administrator's. The panel answers 200 with an empty
+	// list, which must never read as "every server was removed".
+	ErrNotAdministrator = errors.New(
+		"the API key is not an administrator's: it cannot list all the servers of the panel")
 	// ErrNotAPanel: the URL answered, but not as a Pterodactyl Client API.
 	ErrNotAPanel = errors.New("not a Pterodactyl Client API")
 	// ErrRateLimited: the panel answered 429.
@@ -268,12 +273,21 @@ func (c *apiClient) getAccount(ctx context.Context) (*account, error) {
 	return &out, nil
 }
 
-// listServers returns one page (from 1) of the servers the key can see.
+// listTypeAdminAll asks for every server of the panel. Without a type, both
+// panels list only the servers the key's owner owns or is a subuser of.
+const listTypeAdminAll = "admin-all"
+
+// listServers returns one page (from 1) of the servers the key can see, or of
+// every server of the panel with AllServers.
 func (c *apiClient) listServers(ctx context.Context, page, perPage int) (*serverList, error) {
 	query := url.Values{}
 	query.Set("page", strconv.Itoa(page))
 	query.Set("per_page", strconv.Itoa(perPage))
 	query.Set("include", "allocations,egg")
+
+	if c.cfg.AllServers {
+		query.Set("type", listTypeAdminAll)
+	}
 
 	var out serverList
 	if err := c.get(ctx, "", query, &out); err != nil {
@@ -284,7 +298,29 @@ func (c *apiClient) listServers(ctx context.Context, page, perPage int) (*server
 		return nil, fmt.Errorf("%w: /api/client did not answer a list", ErrNotAPanel)
 	}
 
+	if c.cfg.AllServers && len(out.Data) == 0 && out.Meta.Pagination.Total == 0 {
+		if err := c.requireAdministrator(ctx); err != nil {
+			return nil, err
+		}
+	}
+
 	return &out, nil
+}
+
+// requireAdministrator tells an empty panel from a key that may not list it.
+// It is asked only about an empty list: Pelican has administrator roles whose
+// account does not say `admin` and that still get the servers.
+func (c *apiClient) requireAdministrator(ctx context.Context) error {
+	owner, err := c.getAccount(ctx)
+	if err != nil {
+		return err
+	}
+
+	if !owner.Attributes.Admin {
+		return ErrNotAdministrator
+	}
+
+	return nil
 }
 
 // getServer returns one server.

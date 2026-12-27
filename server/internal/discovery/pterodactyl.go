@@ -57,6 +57,9 @@ func init() {
 // game answers whatever the panel does). The state check takes the panel's
 // API key from the source when it is promoted. Facts are untrusted: the
 // identifier must look like one, the host must be a hostname or an address.
+//
+// The checks of a server the panel reports ready are created at once when the
+// source creates checks: it finished installing, so it is not a one-off thing.
 func SuggestPterodactylFinding(source *models.Check, _ string, finding checkerdef.Finding) []SuggestedCheck {
 	panelURL, _ := source.Config[pteroconfig.KeyURL].(string)
 	identifier := factString(finding.Facts, pteroconfig.FactIdentifier)
@@ -98,12 +101,47 @@ func SuggestPterodactylFinding(source *models.Check, _ string, finding checkerde
 		Relation:   models.DiscoveryRelationDepends,
 	}}
 
+	ready := pterodactylReady(finding.Facts)
+	if ready {
+		suggested[0].AutoCreate = checkerdef.AutoCreateLabeled
+	}
+
 	if game := pterodactylGameCheck(finding, name, egg, seen); game != nil {
 		game.Metadata = meta
+
+		if ready && expectedToAnswer(pterodactylGameHost(finding.Facts)) {
+			game.AutoCreate = checkerdef.AutoCreateLabeled
+		}
+
 		suggested = append(suggested, *game)
 	}
 
 	return suggested
+}
+
+// pterodactylReady reports whether the panel says a server can run: a status is
+// only set while it cannot (installing, a failed install, a backup being
+// restored, suspended).
+func pterodactylReady(facts map[string]any) bool {
+	return factString(facts, pteroconfig.FactStatus) == "" && facts[pteroconfig.FactSuspended] != true
+}
+
+// carrierGradeNAT is the shared address space of RFC 6598, private in practice.
+//
+//nolint:gochecknoglobals // a constant prefix
+var carrierGradeNAT = netip.MustParsePrefix("100.64.0.0/10")
+
+// expectedToAnswer reports whether a game address can be expected to answer
+// from where the source runs: a host name or a public IP.
+func expectedToAnswer(host string) bool {
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return host != ""
+	}
+
+	addr = addr.Unmap()
+
+	return addr.IsGlobalUnicast() && !addr.IsPrivate() && !carrierGradeNAT.Contains(addr)
 }
 
 // pterodactylGameCheck is the game protocol check of a server, nil when the

@@ -2544,6 +2544,9 @@ type checkUpdatePlan struct {
 	// configBefore is the stored config before this PATCH, to spot a dns
 	// baseline reset once the write landed.
 	configBefore models.JSONMap
+	// before is the check before this PATCH, secrets included: a changed
+	// secret goes to the checks discovery created from it.
+	before *models.Check
 }
 
 // prepareCheckUpdate runs every validation of a PATCH on check and builds the
@@ -2670,6 +2673,7 @@ func (s *Service) prepareCheckUpdate(
 	// The stored config before this PATCH, to spot a dns baseline reset
 	// ("Accept current records", spec 2026-10-03-04) once the write landed.
 	configBefore := check.Config
+	before := *check
 	if req.Config != nil || req.SealedSecrets != nil {
 		if cfgErr := s.applyConfigUpdate(
 			ctx, check, configPatchBase(check, req), req.SealedSecrets, &update,
@@ -2821,7 +2825,7 @@ func (s *Service) prepareCheckUpdate(
 
 	return &checkUpdatePlan{
 		check: check, update: update, placement: placement,
-		regionsChanged: regionsChanged, configBefore: configBefore,
+		regionsChanged: regionsChanged, configBefore: configBefore, before: &before,
 	}, nil
 }
 
@@ -2910,6 +2914,10 @@ func (s *Service) writeCheckUpdate(
 	updatedCheck, err := s.db.GetCheck(ctx, check.OrganizationUID, check.UID)
 	if err != nil {
 		return CheckResponse{}, err
+	}
+
+	if req.Config != nil {
+		s.shareChangedSecrets(ctx, plan.before, updatedCheck)
 	}
 
 	// Convert to response

@@ -13,6 +13,9 @@
     "server": {
       "type": "string"
     },
+    "allServers": {
+      "type": "boolean"
+    },
     "maxCpuPercent": {
       "type": "integer"
     },
@@ -49,6 +52,14 @@
             "manual"
           ],
           "description": "periodic lists once per period; manual lists only when asked, and then period and goneAfter are refused. Defaults to periodic."
+        },
+        "autoCreate": {
+          "type": "string",
+          "enum": [
+            "off",
+            "all"
+          ],
+          "description": "Create checks from the listings: off only suggests; all creates the checks of everything listed that is ready. Needs one region and the periodic schedule. Defaults to off."
         }
       },
       "additionalProperties": false,
