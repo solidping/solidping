@@ -300,6 +300,8 @@
     "browserWarningLink": "So aktivieren Sie Browser-Checks",
     "icmpWarning": "ICMP-Checks benötigen die Fähigkeit `icmp`: Die Worker dieser Regionen können keinen ICMP-Socket öffnen. Setzen Sie net.ipv4.ping_group_range=\"0 2147483647\" im Container. NET_RAW allein hilft nicht, da das Image als Nicht-Root-Benutzer läuft.",
     "icmpWarningLink": "So aktivieren Sie ICMP-Checks",
+    "hostNoPrivateLocation": "Ein Host-Check misst die Maschine, die ihn ausführt. Er braucht daher einen privaten Standort: einen auf dieser Maschine installierten Agenten. Ihre Organisation hat noch keinen.",
+    "hostPrivateLocationLink": "Privaten Standort einrichten",
     "reviewScheduling": "Check-Planung überprüfen",
     "editCheckSubtitle": "Die Überwachungsparameter des Checks aktualisieren",
     "newCheckSubtitle": "Einen neuen Überwachungscheck erstellen",
@@ -1724,7 +1726,8 @@
       "regionPoolUnknown": "Der Region-Pool nennt eine Region, die nicht deklariert ist.",
       "noEligibleRegion": "Keine Cloud-Region kann diesen Check automatisch ausführen (prüfen Sie den Region-Pool und die Fähigkeiten der Regionen), daher kann er nicht platziert werden.",
       "regionNoICMP": "Keine Region kann diesen ICMP-Check ausführen: Die Worker aller Kandidatenregionen melden keine ICMP-Fähigkeit (sie können keinen ICMP-Socket öffnen). Setzen Sie net.ipv4.ping_group_range=\"0 2147483647\" im Container. NET_RAW allein hilft nicht, da das Image als Nicht-Root-Benutzer läuft.",
-      "privateRegionAuto": "Ein Check mit einer privaten (@) Region kann keine automatische Platzierung nutzen — entfernen Sie zuerst die private Region oder behalten Sie placement „pinned“ bei."
+      "privateRegionAuto": "Ein Check mit einer privaten (@) Region kann keine automatische Platzierung nutzen — entfernen Sie zuerst die private Region oder behalten Sie placement „pinned“ bei.",
+      "hostPrivateOnly": "Ein Host-Check misst die Maschine, die ihn ausführt: Wählen Sie einen Ihrer privaten Standorte und keine gemeinsam genutzte Region."
     },
     "lanScanCidrsRequired": "Mindestens ein Netzwerkbereich ist erforderlich",
     "lanScanCidrInvalid": "Jeder Bereich muss ein IPv4-CIDR sein, z. B. 192.168.1.0/24",

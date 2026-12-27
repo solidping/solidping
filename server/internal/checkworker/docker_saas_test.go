@@ -171,6 +171,31 @@ func TestExecuteJob_SystemdBlockedOnSaaSSharedWorker(t *testing.T) {
 	r.Contains(fmt.Sprint(result.Output[checkerdef.OutputKeyError]), ErrSystemdNotAvailableInSaaS.Error())
 }
 
+// TestExecuteJob_HostBlockedOnSaaSSharedWorker: a host job reaching a SaaS
+// shared worker, or a host sub-check of a js check (which the create gate does
+// not see), is refused with the host message, not the Unix socket one.
+//
+//nolint:paralleltest // the worker constructor installs the package-level checkjs gates
+func TestExecuteJob_HostBlockedOnSaaSSharedWorker(t *testing.T) {
+	r := require.New(t)
+	_, dbSvc, ctx := setupTestRunner(t)
+	t.Cleanup(func() { _ = dbSvc.Close() })
+
+	runner := newDockerGateRunner(t, dbSvc, config.DeploymentModeSaaS, "")
+
+	result := runGateJob(t, ctx, runner, dbSvc, checkerdef.CheckTypeHost, models.JSONMap{"diskPath": "/"})
+	r.NotNil(result.Status)
+	r.Equal(int(checkerdef.StatusError), *result.Status, "output: %v", result.Output)
+	r.Equal(ErrHostNotAvailableInSaaS.Error(), result.Output[checkerdef.OutputKeyError])
+
+	result = runGateJob(t, ctx, runner, dbSvc, checkerdef.CheckTypeJS, models.JSONMap{
+		"script": `var r = solidping.check("host", {}); return { status: r.status, output: r.output };`,
+	})
+	r.NotNil(result.Status)
+	r.Equal(int(checkerdef.StatusError), *result.Status, "output: %v", result.Output)
+	r.Contains(fmt.Sprint(result.Output[checkerdef.OutputKeyError]), ErrHostNotAvailableInSaaS.Error())
+}
+
 // TestExecuteJob_SystemdAllowedOnAgentWorkerEvenInSaaS is its control: an
 // agent reaches the checker (which then reports its own outcome for the unit).
 //

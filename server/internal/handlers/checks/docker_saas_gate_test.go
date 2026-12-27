@@ -86,6 +86,30 @@ func TestValidateHostLocalDeploymentConfig_Systemd(t *testing.T) {
 	}
 }
 
+// A host check measures the machine that runs it. Its refusal is about the
+// placement, so it is reported on the regions with a rule the dashboard
+// translates, never on the optional disk path.
+func TestValidateHostLocalDeploymentConfig_Host(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	saas := &Service{deploymentMode: config.DeploymentModeSaaS}
+	selfHosted := &Service{deploymentMode: config.DeploymentModeSelfHosted}
+	host := string(checkerdef.CheckTypeHost)
+
+	r.NoError(selfHosted.validateHostLocalDeploymentConfig(host, nil, []string{"eu-west"}))
+	r.NoError(saas.validateHostLocalDeploymentConfig(host, nil, []string{"@office"}))
+
+	for _, placement := range [][]string{nil, {"eu-west"}, {"@office", "eu-west"}} {
+		configErr := checkerdef.IsConfigError(saas.validateHostLocalDeploymentConfig(host, nil, placement))
+		r.NotNil(configErr, "placement %v must be rejected", placement)
+		r.Equal("regions", configErr.Parameter)
+		r.Equal("hostPrivateOnly", configErr.Rule)
+		r.Equal(ErrHostNotAvailableInSaaS.Error(), configErr.Message)
+		r.NotContains(configErr.Message, "socket")
+	}
+}
+
 // An in-cluster kubernetes check uses the service account of the pod that runs
 // it: on SaaS, only a private location may run it. One on a cluster connection
 // keeps running anywhere.

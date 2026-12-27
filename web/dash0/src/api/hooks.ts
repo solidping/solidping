@@ -7362,6 +7362,12 @@ export interface CheckTypeInfo {
   labels: string[];
   enabled: boolean;
   disabledReason?: string;
+  /**
+   * Set when an enabled type only runs once the org satisfies something: on a
+   * SaaS deployment, docker, systemd and host checks need a private location.
+   * English text: use its presence, not its content.
+   */
+  advisory?: string;
   minPeriodSeconds?: number;
   maxPeriodSeconds?: number;
   defaultPeriodSeconds?: number;

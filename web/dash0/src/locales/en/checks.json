@@ -300,6 +300,8 @@
     "browserWarningLink": "How to enable browser checks",
     "icmpWarning": "ICMP checks need the `icmp` capability: the workers of these regions cannot open an ICMP socket. Set net.ipv4.ping_group_range=\"0 2147483647\" in the container. NET_RAW alone does not help, as the image runs as a non-root user.",
     "icmpWarningLink": "How to enable ICMP checks",
+    "hostNoPrivateLocation": "A host check measures the machine that runs it, so it needs a private location: an agent installed on that machine. Your organization has none yet.",
+    "hostPrivateLocationLink": "Set up a private location",
     "reviewScheduling": "Review check scheduling",
     "editCheckSubtitle": "Update the monitoring check parameters",
     "newCheckSubtitle": "Create a new monitoring check",
@@ -1724,7 +1726,8 @@
       "regionPoolUnknown": "The region pool names a region that is not declared.",
       "noEligibleRegion": "No cloud region can run this check automatically (check the region pool and the regions' capabilities), so it cannot be placed.",
       "regionNoICMP": "No region can run this ICMP check: the workers of every candidate region report no ICMP capability (they cannot open an ICMP socket). Set net.ipv4.ping_group_range=\"0 2147483647\" in the container. NET_RAW alone does not help, as the image runs as a non-root user.",
-      "privateRegionAuto": "A check whose regions include a private (@) region cannot use automatic placement — remove the private region first, or keep placement \"pinned\"."
+      "privateRegionAuto": "A check whose regions include a private (@) region cannot use automatic placement — remove the private region first, or keep placement \"pinned\".",
+      "hostPrivateOnly": "A host check measures the machine that runs it: select one of your private locations, and no shared region."
     },
     "lanScanCidrsRequired": "At least one network range is required",
     "lanScanCidrInvalid": "Each range must be an IPv4 CIDR, like 192.168.1.0/24",

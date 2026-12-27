@@ -300,6 +300,8 @@
     "browserWarningLink": "Comment activer les checks navigateur",
     "icmpWarning": "Les checks ICMP nécessitent la capacité `icmp` : les workers de ces régions ne peuvent pas ouvrir de socket ICMP. Réglez net.ipv4.ping_group_range=\"0 2147483647\" dans le conteneur. NET_RAW seul ne suffit pas, car l'image tourne avec un utilisateur non root.",
     "icmpWarningLink": "Comment activer les checks ICMP",
+    "hostNoPrivateLocation": "Un contrôle Hôte mesure la machine qui l'exécute. Il lui faut donc un emplacement privé : un agent installé sur cette machine. Votre organisation n'en a pas encore.",
+    "hostPrivateLocationLink": "Configurer un emplacement privé",
     "reviewScheduling": "Revoir la planification des checks",
     "editCheckSubtitle": "Modifier les paramètres du check de supervision",
     "newCheckSubtitle": "Créer un nouveau check de supervision",
@@ -1724,7 +1726,8 @@
       "regionPoolUnknown": "Le pool de régions nomme une région qui n'est pas déclarée.",
       "noEligibleRegion": "Aucune région cloud ne peut exécuter ce contrôle automatiquement (vérifiez le pool de régions et les capacités des régions), il ne peut donc pas être placé.",
       "regionNoICMP": "Aucune région ne peut exécuter ce contrôle ICMP : les workers de toutes les régions candidates déclarent ne pas avoir la capacité ICMP (impossible d'ouvrir un socket ICMP). Réglez net.ipv4.ping_group_range=\"0 2147483647\" dans le conteneur. NET_RAW seul ne suffit pas, car l'image tourne avec un utilisateur non root.",
-      "privateRegionAuto": "Un contrôle dont les régions incluent une région privée (@) ne peut pas utiliser le positionnement automatique — retirez d'abord la région privée ou gardez placement « pinned »."
+      "privateRegionAuto": "Un contrôle dont les régions incluent une région privée (@) ne peut pas utiliser le positionnement automatique — retirez d'abord la région privée ou gardez placement « pinned ».",
+      "hostPrivateOnly": "Un contrôle Hôte mesure la machine qui l'exécute : sélectionnez un de vos emplacements privés, et aucune région partagée."
     },
     "lanScanCidrsRequired": "Au moins une plage réseau est requise",
     "lanScanCidrInvalid": "Chaque plage doit être un CIDR IPv4, comme 192.168.1.0/24",

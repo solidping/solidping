@@ -144,6 +144,7 @@ import {
   DISCOVERY_ON_BY_DEFAULT,
 } from "@/lib/discovery-from-checks";
 import { TUNNEL_CHECK_TYPES } from "@/components/checks/tunnel";
+import { HostPlacementHint } from "@/components/checks/form/host-placement-hint";
 import { pinnedToPrivateOnly } from "@/components/checks/form/local-socket";
 import {
   IPVersionSelect,
@@ -2653,6 +2654,16 @@ const showSlugFromNameOffer =
                 </AlertDescription>
               </Alert>
             )}
+            {/* Also outside the picker: an org without a private location may
+                see a single region, hence no picker. */}
+            <HostPlacementHint
+              org={org}
+              type={type}
+              checkTypeInfo={checkTypeInfoMap.get(type)}
+              availableRegions={availableRegions}
+              privateRegionsOnly={pinnedToPrivateOnly(placement, selectedRegions)}
+              canManageLocations={Boolean(user?.isAdmin)}
+            />
               {showRegions && (
                 <div className="space-y-2" data-testid="check-regions-picker" data-placement={placement}>
                   <Label>{t("form.regions")}</Label>

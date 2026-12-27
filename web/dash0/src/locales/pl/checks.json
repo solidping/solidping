@@ -310,6 +310,8 @@
     "browserWarningLink": "Jak włączyć kontrole przeglądarki",
     "icmpWarning": "Kontrole ICMP wymagają uprawnienia `icmp`: workery w tych regionach nie mogą otworzyć gniazda ICMP. Ustaw net.ipv4.ping_group_range=\"0 2147483647\" w kontenerze. Samo NET_RAW nie wystarczy, ponieważ obraz działa jako użytkownik niebędący rootem.",
     "icmpWarningLink": "Jak włączyć kontrole ICMP",
+    "hostNoPrivateLocation": "Kontrola hosta mierzy maszynę, na której działa, dlatego potrzebuje lokalizacji prywatnej: agenta zainstalowanego na tej maszynie. Twoja organizacja nie ma jeszcze żadnej.",
+    "hostPrivateLocationLink": "Skonfiguruj lokalizację prywatną",
     "reviewScheduling": "Sprawdź harmonogram kontroli",
     "editCheckSubtitle": "Zaktualizuj parametry kontroli monitorującej",
     "newCheckSubtitle": "Utwórz nową kontrolę monitorującą",
@@ -1808,7 +1810,8 @@
       "regionPoolUnknown": "Pula regionów wymienia region, który nie jest zadeklarowany.",
       "noEligibleRegion": "Żaden region chmury nie może automatycznie uruchomić tej kontroli (sprawdź pulę regionów i możliwości regionów), więc nie można jej rozmieścić.",
       "regionNoICMP": "Żaden region nie może uruchomić tej kontroli ICMP: workery każdego kandydującego regionu zgłaszają brak możliwości ICMP (nie mogą otworzyć gniazda ICMP). Ustaw net.ipv4.ping_group_range=\"0 2147483647\" w kontenerze. Samo NET_RAW nie pomaga, ponieważ obraz działa jako użytkownik niebędący rootem.",
-      "privateRegionAuto": "Kontrola, której regiony obejmują prywatny (@) region, nie może używać automatycznego rozmieszczenia - najpierw usuń prywatny region lub pozostaw rozmieszczenie „pinned”."
+      "privateRegionAuto": "Kontrola, której regiony obejmują prywatny (@) region, nie może używać automatycznego rozmieszczenia - najpierw usuń prywatny region lub pozostaw rozmieszczenie „pinned”.",
+      "hostPrivateOnly": "Kontrola hosta mierzy maszynę, na której działa: wybierz jedną ze swoich lokalizacji prywatnych i żadnego regionu współdzielonego."
     },
     "lanScanCidrsRequired": "Wymagany jest co najmniej jeden zakres sieci",
     "lanScanCidrInvalid": "Każdy zakres musi być adresem CIDR IPv4, np. 192.168.1.0/24",

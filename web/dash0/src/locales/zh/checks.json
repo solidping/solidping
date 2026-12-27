@@ -295,6 +295,8 @@
     "browserWarningLink": "如何启用浏览器检查",
     "icmpWarning": "ICMP 检查需要 `icmp` 能力：这些区域的 worker 无法打开 ICMP 套接字。请在容器中设置 net.ipv4.ping_group_range=\"0 2147483647\"。仅授予 NET_RAW 无效，因为镜像以非 root 用户运行。",
     "icmpWarningLink": "如何启用 ICMP 检查",
+    "hostNoPrivateLocation": "主机监控项测量的是运行它的那台机器，因此需要一个私有位置：安装在该机器上的代理。你的组织还没有私有位置。",
+    "hostPrivateLocationLink": "设置私有位置",
     "reviewScheduling": "查看监控调度",
     "editCheckSubtitle": "更新监控项参数",
     "newCheckSubtitle": "创建新的监控项",
@@ -1682,7 +1684,8 @@
       "regionPoolUnknown": "区域池指定了未声明的区域。",
       "noEligibleRegion": "没有任何云区域能自动运行此监控项（请检查区域池和各区域的能力），因此无法放置。",
       "regionNoICMP": "没有区域能运行此 ICMP 监控项：所有候选区域的 worker 都未报告 ICMP 能力（无法打开 ICMP 套接字）。请在容器中设置 net.ipv4.ping_group_range=\"0 2147483647\"。仅授予 NET_RAW 无效，因为镜像以非 root 用户运行。",
-      "privateRegionAuto": "包含私有（@）区域的监控项不能使用自动放置——请先移除私有区域，或保持 placement \"pinned\"。"
+      "privateRegionAuto": "包含私有（@）区域的监控项不能使用自动放置——请先移除私有区域，或保持 placement \"pinned\"。",
+      "hostPrivateOnly": "主机监控项测量的是运行它的那台机器：请选择你的一个私有位置，不要选择共享区域。"
     },
     "lanScanCidrsRequired": "至少需要一个网络范围",
     "lanScanCidrInvalid": "每个范围必须是 IPv4 CIDR，例如 192.168.1.0/24",

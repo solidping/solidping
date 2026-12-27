@@ -33,6 +33,8 @@ export const PLACEMENT_RULES = new Set<string>([
   "noEligibleRegion",
   "regionNoICMP",
   "privateRegionAuto",
+  // A host check on a shared region of a SaaS deployment.
+  "hostPrivateOnly",
 ]);
 
 /**
