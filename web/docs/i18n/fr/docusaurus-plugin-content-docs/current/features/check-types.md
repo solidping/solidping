@@ -5,7 +5,7 @@ title: Types de contrôles
 
 # Types de contrôles
 
-SolidPing prend en charge **50 types de contrôles** répartis en plusieurs catégories pour
+SolidPing prend en charge **51 types de contrôles** répartis en plusieurs catégories pour
 surveiller vos services. Chaque type de contrôle dispose d'options de configuration et de
 capacités de validation spécifiques.
 
@@ -1094,6 +1094,87 @@ corriger et obtenir des résultats Spamhaus fiables, utilisez le
 configurez les zones de liste de blocage avec clé de compte DQS et un résolveur dédié via les
 options **Blocklists** et **Nameserver** plutôt que d'interroger la zone publique
 `zen.spamhaus.org`.
+
+### Réputation du site {#site-reputation}
+
+*Depuis la v0.79.* Un contrôle `reputation` cherche une page dans une liste de
+sites dangereux : logiciels malveillants, hameçonnage et logiciels indésirables.
+Un site piraté répond souvent toujours 200 avec un certificat valide : tous les
+autres contrôles restent verts alors que les navigateurs affichent une alerte
+rouge à la place de la page.
+
+| Option | Description | Défaut |
+|--------|-------------|---------|
+| `url` | Page à consulter. Un simple nom d'hôte devient `https://<hôte>/` | - (requis) |
+| `apiKey` | Clé du fournisseur. Secrète, accepte `${param:…}` et `${env:…}` | - (requis) |
+| `provider` | `google-web-risk`, ou `virustotal` sur un serveur auto-hébergé | `google-web-risk` |
+| `minDetections` | VirusTotal seulement : nombre de moteurs devant signaler la page pour qu'elle soit indisponible (1 à 20) | `2` |
+| `timeout` | Par appel (max `30s`) | `10s` |
+
+Le contrôle s'exécute toutes les 6 heures par défaut (au plus une fois par heure)
+et ouvre son incident dès le premier résultat listé, sans période de
+confirmation. L'URL est envoyée au fournisseur : elle doit être publique, sans
+identifiants, sans adresse privée ou de bouclage, et avec un nom d'hôte
+contenant un point.
+
+#### Obtenir une clé Google Web Risk {#site-reputation-key}
+
+1. Créez ou choisissez un projet dans la [console Google Cloud](https://console.cloud.google.com/).
+2. Activez la facturation. Les 100 000 premières consultations de chaque mois sont gratuites.
+3. Activez l'**API Web Risk**.
+4. Créez une clé d'API et limitez-la à l'API Web Risk.
+
+Avant d'activer la protection, sachez que les listes de Google ne sont pas
+complètes : certains sites à risque peuvent ne pas être identifiés, et certains
+sites sûrs peuvent l'être par erreur.
+
+| Réponse de Web Risk | Statut |
+|---|---|
+| Sur aucune liste | **Disponible** |
+| Au moins un type de menace | **Indisponible** |
+| 400, 401 ou 403 (clé erronée ou restreinte, API ou facturation désactivée) | **Erreur** |
+| 429, 5xx, délai dépassé, panne réseau, réponse illisible | **Avertissement** (vérification impossible, pas d'incident) |
+
+Une page listée se lit ainsi (en anglais) : « acme.com may be unsafe: Google
+lists it for possible phishing. Advisory provided by Google:
+https://docs.cloud.google.com/web-risk/docs/advisory ».
+
+**Quota et coût.** Une exécution fait une consultation. À une exécution toutes les
+6 heures, un contrôle en fait environ 120 par mois : les 100 000 gratuites
+couvrent environ 830 contrôles exécutés depuis une région. Au-delà, Google
+facture 0,50 $ les 1 000. Chaque région fait sa propre consultation pour la même
+réponse : n'en utilisez qu'une.
+
+#### VirusTotal (auto-hébergé uniquement) {#site-reputation-virustotal}
+
+Sur un serveur auto-hébergé, vous pouvez choisir `virustotal` avec votre propre
+clé. La version hébergée de SolidPing ne le propose pas.
+
+La clé VirusTotal gratuite est réservée à un usage personnel et non commercial.
+Utilisez une clé premium pour surveiller un site professionnel. VirusTotal ajoute
+l'adresse à son jeu de données : n'en utilisez pas une contenant quoi que ce soit
+de confidentiel ([source](https://docs.virustotal.com/reference/urls-analyse)).
+
+VirusTotal répond avec sa dernière analyse enregistrée. S'il n'y en a pas, ou si
+elle a plus de 24 heures, l'exécution en demande une nouvelle sans l'attendre :
+la suivante la lira. Une exécution fait au plus 2 requêtes, une clé gratuite
+(500 par jour, 4 par minute) couvre donc environ 60 contrôles toutes les 6
+heures, s'ils ne s'exécutent pas tous en même temps.
+
+| Analyse VirusTotal | Statut |
+|---|---|
+| Aucun moteur ne la juge malveillante ou suspecte | **Disponible** |
+| Au moins `minDetections` moteurs la jugent malveillante | **Indisponible** |
+| Moins de moteurs que cela, ou seulement des suspicions | **Avertissement** (un seul moteur se trompe souvent) |
+| Pas encore d'analyse, une est demandée | **Avertissement** |
+| 401 ou 403 | **Erreur** |
+| 429, 5xx, délai dépassé, panne réseau, réponse illisible | **Avertissement** |
+
+#### Ce qu'il ne fait pas
+
+Le contrôle n'analyse pas votre site. Il demande au fournisseur ce qu'il sait
+d'une URL, et une page d'accueil saine ne prouve pas que toutes les pages du site
+le sont.
 
 ## Bases de données {#database-checks}
 
