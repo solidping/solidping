@@ -168,7 +168,7 @@ func (s *Service) groupLevel(
 ) models.ComponentImpact {
 	var counts map[models.CheckStatus]int
 
-	allCounts, err := s.db.GetCheckGroupStatusCounts(ctx, orgUID)
+	allCounts, err := s.db.GetCheckGroupStatusCounts(ctx, orgUID, models.CheckStatusViewPublic)
 	if err != nil {
 		s.logger.WarnContext(ctx, "impacts: failed to count group members",
 			"checkGroupUid", groupUID, "error", err)

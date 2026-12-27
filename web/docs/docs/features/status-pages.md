@@ -111,6 +111,7 @@ The component's status is rolled up from the group's **enabled** member checks:
 | All up | **Up** |
 | All down | **Down** |
 | Some — but not all — down | **Degraded** |
+| None down, at least one [failing for 2 minutes](#unconfirmed-failures) | **Degraded** |
 | None down, at least one warning | **Warning** |
 | None down or warning, at least one member stopped reporting | **No data** |
 | No members, or none reporting yet | **No data** |
@@ -119,7 +120,21 @@ A single check that stopped reporting (no real result for `max(3 × period, 5 mi
 reads **No data, last checked 13:41**, never "operational". A page whose components
 all read no data shows **Status unknown**.
 
-A member in the transient "validating" state still reads up publicly, exactly as a standalone check does — the component only turns red once a failure is confirmed. Disabled members are ignored entirely.
+Disabled members are ignored entirely.
+
+### Failures not confirmed yet {#unconfirmed-failures}
+
+A check that starts failing is not shown at once: until its [confirmation period](./incidents.md#thresholds) has elapsed, the failure may be a blip. A status page treats it this way, for a single check and for a member of a group:
+
+| The check has been failing for | Component reads |
+|---|---|
+| Less than 2 minutes | **Up** |
+| 2 minutes or more, not confirmed yet | **Degraded** |
+| The confirmation period | **Down** |
+
+With the default confirmation period (2 minutes), a failure usually goes straight from **Up** to **Down**. With a longer one, visitors see **Degraded** while no incident is open and nothing has been sent. The 2 minutes are counted between results: one failed result alone does not turn the component **Degraded**.
+
+*Since v0.79.* Before, the component read **Up** until the failure was confirmed.
 
 ### Availability
 

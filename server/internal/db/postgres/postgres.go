@@ -7536,7 +7536,7 @@ func (s *Service) ListStatusPageResourceMembers(
 }
 
 // GetStatusPageResourceMemberStatusCounts returns, per aggregate resource, a
-// count of its enabled non-deleted member checks by status: the same filters
+// count of its enabled non-deleted member checks by public status: the same filters
 // as GetCheckGroupStatusCounts, so an aggregate rolls up exactly like a group.
 func (s *Service) GetStatusPageResourceMemberStatusCounts(
 	ctx context.Context, orgUID string, resourceUIDs []string,
@@ -7558,13 +7558,13 @@ func (s *Service) GetStatusPageResourceMemberStatusCounts(
 		TableExpr("status_page_resource_members AS m").
 		Join("JOIN checks AS c ON c.uid = m.check_uid").
 		ColumnExpr("m.resource_uid AS resource_uid").
-		ColumnExpr("c.status AS status").
+		ColumnExpr("? AS status", checkStatusExpr(models.CheckStatusViewPublic)).
 		ColumnExpr("COUNT(*) AS count").
 		Where("m.resource_uid IN (?)", bun.List(resourceUIDs)).
 		Where("c.organization_uid = ?", orgUID).
 		Where("c.deleted_at IS NULL").
 		Where("c.enabled = ?", true).
-		GroupExpr("m.resource_uid, c.status").
+		GroupExpr("1, 2").
 		Scan(ctx, &rows)
 	if err != nil {
 		return nil, fmt.Errorf("get status page resource member status counts: %w", err)
@@ -7751,7 +7751,7 @@ func (s *Service) ListCheckGroups(ctx context.Context, orgUID string) ([]*models
 // query over checks, dialect-neutral (no ILIKE, no Postgres-only syntax) so
 // the same implementation works against SQLite.
 func (s *Service) GetCheckGroupStatusCounts(
-	ctx context.Context, orgUID string,
+	ctx context.Context, orgUID string, view models.CheckStatusView,
 ) (map[string]map[models.CheckStatus]int, error) {
 	type row struct {
 		CheckGroupUID string             `bun:"check_group_uid"`
@@ -7770,13 +7770,13 @@ func (s *Service) GetCheckGroupStatusCounts(
 		Join("LEFT JOIN check_groups AS p ON p.uid = g.parent_uid").
 		Join("JOIN check_groups AS a ON a.uid IN (g.uid, g.parent_uid, p.parent_uid)").
 		ColumnExpr("a.uid AS check_group_uid").
-		ColumnExpr("c.status AS status").
+		ColumnExpr("? AS status", checkStatusExpr(view)).
 		ColumnExpr("COUNT(*) AS count").
 		Where("c.organization_uid = ?", orgUID).
 		Where("c.deleted_at IS NULL").
 		Where("c.enabled = ?", true).
 		Where("a.deleted_at IS NULL").
-		GroupExpr("a.uid, c.status").
+		GroupExpr("1, 2").
 		Scan(ctx, &rows)
 	if err != nil {
 		return nil, fmt.Errorf("get check group status counts: %w", err)

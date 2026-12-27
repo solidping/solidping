@@ -205,13 +205,13 @@ func (f *impactFaultDB) SetPublicationImpacts(
 }
 
 func (f *impactFaultDB) GetCheckGroupStatusCounts(
-	ctx context.Context, orgUID string,
+	ctx context.Context, orgUID string, view models.CheckStatusView,
 ) (map[string]map[models.CheckStatus]int, error) {
 	if f.countErr != nil {
 		return nil, f.countErr
 	}
 
-	return f.Service.GetCheckGroupStatusCounts(ctx, orgUID)
+	return f.Service.GetCheckGroupStatusCounts(ctx, orgUID, view)
 }
 
 // faultSetup is a page with one component, served by a service reading

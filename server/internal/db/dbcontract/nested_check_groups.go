@@ -145,7 +145,7 @@ func nestedStatusRollup(t *testing.T, fix *fixture, env *nestedGroupsEnv) {
 
 	must := require.New(t)
 
-	counts, err := fix.svc.GetCheckGroupStatusCounts(t.Context(), env.orgUID)
+	counts, err := fix.svc.GetCheckGroupStatusCounts(t.Context(), env.orgUID, models.CheckStatusViewInternal)
 	must.NoError(err)
 
 	total := func(groupUID string) int {
