@@ -23044,6 +23044,7 @@ components:
       properties:
         name:
           type: string
+          description: Must contain at least one character that is not a space.
         slug:
           type: string
           pattern: "^[a-z][a-z0-9-]{2,99}$"
@@ -23184,6 +23185,7 @@ components:
       properties:
         name:
           type: string
+          description: Must contain at least one character that is not a space.
         slug:
           type: string
         description:

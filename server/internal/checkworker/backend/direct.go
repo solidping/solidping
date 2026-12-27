@@ -302,6 +302,10 @@ func (b *DirectBackend) SubmitResult(
 		return fmt.Errorf("failed to generate result UID: %w", err)
 	}
 
+	// Every result of this path goes through here, whatever executor and version
+	// produced it: none may show an internal error of Go.
+	req.Output = checkerdef.PlainOutput(req.Output)
+
 	// Same rule as the agent path: an OnDemand capture is honored only when
 	// the claimed job carried a "Capture now" request (spec 2026-09-25-34).
 	job.HonorOnDemand(req.Diagnostics)

@@ -118,7 +118,7 @@ bastion (une base de données ou un broker de messages sur un réseau privé) so
 - **Bases de données :** `postgresql`, `mysql`, `mssql`, `oracle`, `clickhouse`, `redis`, `mongodb`
 - **Brokers de messages :** `rabbitmq`, `kafka`, `mqtt`
 - **Courrier :** `smtp`, `imap`, `pop3`
-- **Transfert de fichiers :** `ftp`
+- **Transfert de fichiers :** `ftp`, `sftp` (depuis v0.79)
 - **Les contrôles tunnel eux-mêmes :** `ssh`, `socks5` (une [chaîne](#chained-tunnels))
 
 Le sélecteur du tableau de bord n'apparaît que sur les types qui le prennent en charge (l'API
@@ -276,7 +276,6 @@ contrôle explique toujours pourquoi il ne tourne pas.
   sortants suivent le [proxy HTTP de l'environnement](./check-types.md#httphttps), jamais
   sur un contrôle tunnelé.
 - **Les contrôles UDP et ICMP.** Les tunnels portent du TCP uniquement.
-- **Les vérificateurs TCP qui n'appellent pas à travers le tunnel** : `sftp`, `minecraft`,
-  et la partie WHOIS de `domain`.
+- **Les vérificateurs TCP qui n'appellent pas à travers le tunnel** : `minecraft` et la partie WHOIS de `domain`.
 - **Les contrôles navigateur.** Chrome ne peut pas être routé à travers le tunnel, et n'a
   pas d'authentification SOCKS.

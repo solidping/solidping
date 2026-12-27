@@ -2,13 +2,16 @@ package middleware
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/fclairamb/solidping/server/internal/db/sloghook"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/httpx"
 )
@@ -51,18 +54,30 @@ func isBulkApply(path string) bool {
 			strings.HasSuffix(path, "/checks/import/convert"))
 }
 
-// defaultTimeoutDetail is the detail of a 504 on every other route.
-const defaultTimeoutDetail = "The server took too long to produce a response"
-
-// statusClientClosedRequest is nginx's status for a client that closed the
-// connection before the answer. Nobody receives it: it only keeps the access
-// log and the metrics from counting the request as a server error.
-const statusClientClosedRequest = 499
-
 func isLongRunningAI(path string) bool {
 	return strings.HasPrefix(path, "/api/v1/orgs/") &&
 		(strings.Contains(path, aiAuthoringSegment) || strings.HasSuffix(path, auditExportSuffix) ||
 			strings.HasSuffix(path, evidencePackSuffix))
+}
+
+// TimeoutOption configures RequestTimeout.
+type TimeoutOption func(*timeoutOptions)
+
+type timeoutOptions struct {
+	poolStats func() sql.DBStats
+	logger    *slog.Logger
+}
+
+// WithPoolStats adds the state of the database pool to the line logged for a
+// 504. stats is only called when such a line is written; nil leaves the pool
+// out of it.
+func WithPoolStats(stats func() sql.DBStats) TimeoutOption {
+	return func(opts *timeoutOptions) { opts.poolStats = stats }
+}
+
+// WithTimeoutLogger replaces slog.Default() for the line logged for a 504.
+func WithTimeoutLogger(logger *slog.Logger) TimeoutOption {
+	return func(opts *timeoutOptions) { opts.logger = logger }
 }
 
 // RequestTimeout returns a middleware that aborts a request with
@@ -72,54 +87,76 @@ func isLongRunningAI(path string) bool {
 // A client that disconnects before the deadline cancels the same context: the
 // request is then recorded as 499 with no body, not as a timeout.
 //
+// Every 504 sent for an expired budget logs one line saying what the request
+// was waiting for, whether the middleware wrote the response or the handler did
+// (base.HandlerBase.WriteInternalError gives the same one).
+//
 // A maxDuration of 0 disables the middleware: the handler runs unconditionally.
 // Paths in excludedPrefixes (workers, heartbeat, /api/mgmt/, /metrics) and the
 // realtime hint WebSocket (/api/v1/orgs/:org/events/ws) bypass the timeout —
 // long-running worker endpoints, Prometheus scrapes and held-open WebSocket
 // connections must not be capped.
-func RequestTimeout(maxDuration time.Duration) func(httpx.HandlerFunc) httpx.HandlerFunc {
+func RequestTimeout(maxDuration time.Duration, options ...TimeoutOption) func(httpx.HandlerFunc) httpx.HandlerFunc {
+	var opts timeoutOptions
+	for _, option := range options {
+		option(&opts)
+	}
+
 	return func(next httpx.HandlerFunc) httpx.HandlerFunc {
 		return func(writer http.ResponseWriter, req *http.Request) error {
 			if maxDuration <= 0 || isExcluded(req.URL.Path) || isLongRunningAI(req.URL.Path) {
 				return next(writer, req)
 			}
 
+			startedAt := time.Now()
 			budget := maxDuration
-			detail := defaultTimeoutDetail
+			ctx := req.Context()
 			if isBulkApply(req.URL.Path) {
 				budget = max(maxDuration, bulkApplyTimeout)
-				detail = bulkApplyTimeoutDetail
+				ctx = base.WithRequestTimeoutDetail(ctx, bulkApplyTimeoutDetail)
 			}
 
-			ctx, cancel := context.WithTimeout(req.Context(), budget)
+			ctx, cancel := context.WithTimeout(ctx, budget)
 			defer cancel()
 
+			ctx, statements := sloghook.WithStatementTracker(ctx)
+
 			req = req.WithContext(ctx)
-			guarded := &timeoutWriter{ResponseWriter: writer, detail: detail}
+			guarded := &timeoutWriter{ResponseWriter: writer, ctxEnd: func() error { return base.ContextEnd(ctx) }}
 
 			done := make(chan error, 1)
 			go func() {
 				done <- next(guarded, req)
 			}()
 
+			// Called once the response is decided, and before waiting for a
+			// handler that may never return.
+			logTimeout := func() {
+				if guarded.answeredTimeout() {
+					opts.logTimeout(req, startedAt, budget, statements)
+				}
+			}
+
 			select {
 			case err := <-done:
+				// The handler gave up on the ended context without answering:
+				// same response as if the middleware had seen it first.
+				if base.ContextEnd(ctx) != nil && (err == nil || base.EndedContextStatus(ctx, err) != 0) {
+					guarded.abort(ctx)
+				}
+				logTimeout()
+
 				return err
 			case <-ctx.Done():
-				// The context also ends when the client disconnects, which
-				// is no timeout: record it as such, or the false 504s hide
-				// the real ones.
-				abort := guarded.writeTimeout
-				if errors.Is(ctx.Err(), context.Canceled) {
-					abort = guarded.writeClientClosed
-				}
-
 				// abort serializes the 504 (or 499) response with the
 				// still-running handler goroutine via the guard's mutex, and
 				// only emits it if the handler has not already started writing.
 				// This prevents both sides from mutating the shared http.Header
 				// map at once ("fatal error: concurrent map writes").
-				if abort() {
+				aborted := guarded.abort(ctx)
+				logTimeout()
+
+				if aborted {
 					// The response is on the wire and every future handler write is
 					// a swallowed no-op, so returning is safe. Drain the
 					// handler in the background — we cannot stop it, but we
@@ -140,6 +177,51 @@ func RequestTimeout(maxDuration time.Duration) func(httpx.HandlerFunc) httpx.Han
 	}
 }
 
+// logTimeout writes the one line of a request answered with a 504 because its
+// budget expired. It names the operation and the table of the oldest running
+// statement, never the SQL text: the arguments are inlined in it.
+func (o *timeoutOptions) logTimeout(
+	req *http.Request, startedAt time.Time, budget time.Duration, tracker *sloghook.StatementTracker,
+) {
+	statements := tracker.Snapshot()
+
+	attrs := []slog.Attr{
+		slog.String("method", req.Method),
+		slog.String("path", req.URL.Path),
+		slog.Duration("elapsed", time.Since(startedAt)),
+		slog.Duration("budget", budget),
+		slog.Int("statements_running", statements.Running),
+		slog.Int("statements_done", statements.Done),
+	}
+
+	if statements.Running > 0 {
+		attrs = append(attrs,
+			slog.String("statement_operation", statements.Operation),
+			slog.String("statement_table", statements.Table),
+			slog.Duration("statement_elapsed", statements.Elapsed),
+		)
+	}
+
+	if o.poolStats != nil {
+		pool := o.poolStats()
+		attrs = append(attrs,
+			slog.Int("pool_open", pool.OpenConnections),
+			slog.Int("pool_in_use", pool.InUse),
+			slog.Int("pool_idle", pool.Idle),
+			slog.Int("pool_max_open", pool.MaxOpenConnections),
+			slog.Int64("pool_wait_count", pool.WaitCount),
+			slog.Duration("pool_wait_duration", pool.WaitDuration),
+		)
+	}
+
+	logger := o.logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+
+	logger.LogAttrs(req.Context(), slog.LevelWarn, "Request timed out, answering 504", attrs...)
+}
+
 // timeoutWriter guards the underlying ResponseWriter so the middleware and the
 // handler cannot race on the response. It follows the standard library's
 // http.TimeoutHandler pattern: the handler always writes into a *private*
@@ -158,12 +240,13 @@ func RequestTimeout(maxDuration time.Duration) func(httpx.HandlerFunc) httpx.Han
 type timeoutWriter struct {
 	http.ResponseWriter
 
-	header http.Header // private header map mutated by the handler
-	detail string      // detail of the 504 body
+	header http.Header  // private header map mutated by the handler
+	ctxEnd func() error // why the request's context has ended, nil if live
 
-	mu       sync.Mutex
-	wroteHdr bool // handler has committed its header to the connection
-	timedOut bool // the middleware's 504 or 499 has been (or is being) written
+	mu         sync.Mutex
+	wroteHdr   bool // handler has committed its header to the connection
+	timedOut   bool // the middleware's 504 or 499 has been (or is being) written
+	timeout504 bool // the response is a 504 for the expired budget, whoever wrote it
 }
 
 // Header returns the handler's private header map. Copied onto the real
@@ -182,13 +265,14 @@ func (w *timeoutWriter) WriteHeader(status int) {
 		return
 	}
 	w.wroteHdr = true
+	w.timeout504 = status == http.StatusGatewayTimeout && errors.Is(w.ctxEnd(), context.DeadlineExceeded)
 	w.flushHeaderLocked()
 	w.ResponseWriter.WriteHeader(status)
 }
 
 // Write forwards to the real writer while holding the mutex for the whole
 // write. Releasing the lock before the underlying Write (as an earlier version
-// did) reopens the crash this guard exists to prevent: writeTimeout could run
+// did) reopens the crash this guard exists to prevent: abort could run
 // in the gap, see no committed header, 504 and let the middleware return —
 // recycling the connection's buffers under the in-flight write.
 func (w *timeoutWriter) Write(data []byte) (int, error) {
@@ -229,43 +313,43 @@ func (w *timeoutWriter) claimLocked() bool {
 	return true
 }
 
-// writeTimeout emits the 504 response.
+// answeredTimeout reports whether the client got a 504 because the budget
+// expired, from the middleware or from the handler.
+func (w *timeoutWriter) answeredTimeout() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return w.timeout504
+}
+
+// abort answers for a request whose context has ended. The context also ends
+// when the client disconnects, which is no timeout: record it as such, or the
+// false 504s hide the real ones.
 //
 // It reports whether the middleware now owns the response: the caller may then
 // return and leave the handler draining in the background. A false return means
 // the handler committed a response first — the caller MUST wait for the handler
 // to finish before returning, because the connection is still being written to.
-func (w *timeoutWriter) writeTimeout() bool {
+func (w *timeoutWriter) abort(ctx context.Context) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if !w.claimLocked() {
 		return false
 	}
 
+	if errors.Is(ctx.Err(), context.Canceled) {
+		w.ResponseWriter.WriteHeader(base.StatusClientClosedRequest)
+
+		return true
+	}
+
+	w.timeout504 = true
 	w.ResponseWriter.Header().Set("Content-Type", "application/json")
 	w.ResponseWriter.WriteHeader(http.StatusGatewayTimeout)
-	body, err := json.Marshal(base.ErrorResponse{
-		Title:  "Request timed out",
-		Code:   string(base.ErrorCodeRequestTimeout),
-		Detail: w.detail,
-	})
+	body, err := json.Marshal(base.RequestTimeoutResponse(ctx))
 	if err == nil {
 		_, _ = w.ResponseWriter.Write(body)
 	}
-
-	return true
-}
-
-// writeClientClosed records a 499 with no body for a client that is gone. Its
-// result has the same meaning as writeTimeout's.
-func (w *timeoutWriter) writeClientClosed() bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if !w.claimLocked() {
-		return false
-	}
-
-	w.ResponseWriter.WriteHeader(statusClientClosedRequest)
 
 	return true
 }

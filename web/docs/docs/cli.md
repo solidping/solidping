@@ -220,6 +220,7 @@ Without the list, anyone allowed to write a check config could make a check read
 - At run time, a name the executing process does not list turns the check red with `unresolved secret reference: env:NAME`. The literal reference is never sent to the target.
 - A check pinned to a private location needs the name listed on the server (so it can be saved) **and** on that agent (so it resolves there). Each agent reads its own `SP_CHECK_ENV_ALLOWLIST`.
 - Prefer `${param:…}` for anything an organization should manage itself: parameters are scoped to the organization and need no server change.
+- In a check of a private location, `${param:…}` needs v0.79 or later on the server and on the agent: see [Parameters in a check of a private location](/features/private-locations#parameters).
 - For how this shows up in an `sp apply` workflow, see [Config as code](/features/config-as-code).
 
 :::warning Upgrading to a version with the allowlist

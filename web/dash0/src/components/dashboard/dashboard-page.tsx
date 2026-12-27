@@ -464,7 +464,7 @@ export function OrgDashboardPage({
                 {t("filters.badge")}
               </Badge>
             ) : null}
-            {" — "}
+            {" · "}
             {t("subtitle")}
           </>
         }

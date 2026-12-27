@@ -1,14 +1,18 @@
 package base_test
 
 import (
+	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/getsentry/sentry-go"
 	"github.com/stretchr/testify/require"
@@ -260,4 +264,127 @@ func (e pgFakeError) Field(k byte) string {
 	}
 
 	return ""
+}
+
+// TestHandlerBase_WriteInternalErrorOnEndedContext pins that an error which only
+// echoes the end of the request's own context is neither a slow database nor a
+// server fault, and that everything else keeps its answer.
+func TestHandlerBase_WriteInternalErrorOnEndedContext(t *testing.T) {
+	t.Parallel()
+
+	const (
+		live = iota
+		expired
+		// The driver's socket timer fired, the context's own one has not yet.
+		pastDeadline
+		canceled
+	)
+
+	netTimeout := fmt.Errorf("query: %w", &net.OpError{Op: "read", Err: timeoutError{}})
+	pgCanceled := fmt.Errorf("query: %w", pgFakeError{code: "57014"})
+	deadline := fmt.Errorf("query: %w", context.DeadlineExceeded)
+	ctxCanceled := fmt.Errorf("query: %w", context.Canceled)
+	txDone := fmt.Errorf("commit: %w", sql.ErrTxDone)
+
+	cases := []struct {
+		name       string
+		ctx        int
+		err        error
+		wantStatus int
+		wantCode   string
+		wantWarn   bool
+		wantEvents int
+	}{
+		{"expired, deadline", expired, deadline, 504, "REQUEST_TIMEOUT", false, 0},
+		{"expired, socket timeout", expired, netTimeout, 504, "REQUEST_TIMEOUT", false, 0},
+		{"expired, query canceled", expired, pgCanceled, 504, "REQUEST_TIMEOUT", false, 0},
+		{"expired, transaction over", expired, txDone, 504, "REQUEST_TIMEOUT", false, 0},
+		{"past the deadline, socket timeout", pastDeadline, netTimeout, 504, "REQUEST_TIMEOUT", false, 0},
+		{"expired, unrelated error", expired, errDatabaseExploded, 500, "INTERNAL_ERROR", false, 1},
+		{"canceled, context canceled", canceled, ctxCanceled, 499, "", false, 0},
+		{"canceled, socket timeout", canceled, netTimeout, 499, "", false, 0},
+		{"canceled, query canceled", canceled, pgCanceled, 499, "", false, 0},
+		{"canceled, transaction over", canceled, txDone, 499, "", false, 0},
+		{"canceled, unrelated error", canceled, errDatabaseExploded, 500, "INTERNAL_ERROR", false, 1},
+		{"live, deadline", live, deadline, 503, "SERVICE_BUSY", true, 0},
+		{"live, transaction over", live, txDone, 500, "INTERNAL_ERROR", false, 1},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+
+			hub, transport, err := errorreporttest.NewHub(t)
+			r.NoError(err)
+
+			ctx, cancel := context.WithCancel(sentry.SetHubOnContext(t.Context(), hub))
+			defer cancel()
+
+			switch tc.ctx {
+			case expired:
+				var cancelDeadline context.CancelFunc
+				ctx, cancelDeadline = context.WithDeadline(ctx, time.Now().Add(-time.Second))
+				defer cancelDeadline()
+			case pastDeadline:
+				ctx = lateContext{ctx}
+			case canceled:
+				cancel()
+			}
+
+			var logs bytes.Buffer
+
+			handlerBase := base.NewHandlerBase(nil)
+			handlerBase.SetLogger(slog.New(slog.NewTextHandler(&logs, nil)))
+
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/v1/orgs/acme/results", http.NoBody)
+			r.NoError(handlerBase.WriteInternalError(rec, req, tc.err))
+
+			r.Equal(tc.wantStatus, rec.Code)
+			r.Equal(tc.wantEvents, transport.Len())
+
+			if tc.wantWarn {
+				r.Contains(logs.String(), "Database too slow, answering 503")
+			} else {
+				r.Empty(logs.String())
+			}
+
+			if tc.wantCode == "" {
+				r.Empty(rec.Body.String())
+
+				return
+			}
+
+			var body base.ErrorResponse
+
+			r.NoError(json.NewDecoder(rec.Body).Decode(&body))
+			r.Equal(tc.wantCode, body.Code)
+
+			if tc.wantStatus == http.StatusGatewayTimeout {
+				r.Equal(base.RequestTimeoutResponse(ctx), body, "same body as the middleware, without the error text")
+			}
+		})
+	}
+}
+
+// lateContext is past its deadline, but its timer has not fired.
+type lateContext struct{ context.Context } //nolint:containedctx // a context is what it fakes
+
+func (lateContext) Deadline() (time.Time, bool) { return time.Now().Add(-time.Millisecond), true }
+
+func TestRequestTimeoutResponse_Detail(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+
+	r.Equal(base.ErrorResponse{
+		Title:  "Request timed out",
+		Code:   "REQUEST_TIMEOUT",
+		Detail: "The server took too long to produce a response",
+	}, base.RequestTimeoutResponse(t.Context()))
+
+	ctx := base.WithRequestTimeoutDetail(t.Context(), "try again")
+	r.Equal("try again", base.RequestTimeoutResponse(ctx).Detail)
 }

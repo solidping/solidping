@@ -13,12 +13,17 @@ import (
 
 // isConnLoss reports whether err stems from a lost (or closing) agent
 // connection: an expected transient state of a remote agent, not a server bug.
+// A server that refuses the agent is the same outage for the jobs: the backend
+// logs the refusal itself.
 func isConnLoss(err error) bool {
 	if err == nil {
 		return false
 	}
 
+	var refused *backend.RefusedError
+
 	return errors.Is(err, backend.ErrConnLost) ||
+		errors.As(err, &refused) ||
 		errors.Is(err, net.ErrClosed) ||
 		strings.Contains(err.Error(), "use of closed network connection")
 }

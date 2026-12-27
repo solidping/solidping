@@ -18,6 +18,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/crypto/credentials"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/regions"
+	"github.com/fclairamb/solidping/server/internal/secretref"
 )
 
 // Org parameter keys. Both are org-scoped `parameters` rows: no migration.
@@ -387,6 +388,18 @@ func RecipientKeys(recipients []Recipient) []string {
 	}
 
 	return out
+}
+
+// SealSecrets seals the secret half of a check config to the agents' keys and
+// records the names of the parameters it references (issue #1885): once
+// sealed, the server can no longer read them from the secrets.
+func SealSecrets(recipients []string, secrets map[string]any) (string, error) {
+	envelope, err := credentials.SealForRecipients(recipients, secrets)
+	if err != nil {
+		return "", err
+	}
+
+	return credentials.MarkSealedParamRefs(envelope, secretref.ParamNames(secrets))
 }
 
 // SortedFingerprints returns the sorted fingerprints of a recipient list.
