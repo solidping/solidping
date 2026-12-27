@@ -24,6 +24,7 @@ func TestStatusPageErrorMappers(t *testing.T) {
 		testsupport.AssertErrorMapping(t, h.handleUpdatePageError, []testsupport.ErrorCase{
 			testsupport.Case(ErrOrganizationNotFound, 404),
 			testsupport.Case(ErrStatusPageNotFound, 404),
+			testsupport.Case(ErrNameRequired, ce),
 			testsupport.Case(ErrSlugConflict, ce),
 			testsupport.Case(ErrInvalidSlugFormat, ce),
 			testsupport.Case(ErrInvalidAutoResolve, ce),

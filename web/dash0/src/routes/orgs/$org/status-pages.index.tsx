@@ -59,6 +59,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { ApiError } from "@/api/client";
 import { useDebounce } from "@/lib/use-debounce";
 import { STATUS_BASE } from "@/lib/base-path";
+import { statusPageLabel } from "@/lib/status-page-label";
 
 interface StatusPagesIndexSearch {
   q?: string;
@@ -89,7 +90,7 @@ function StatusPageRow({
           params={{ org, statusPageUid: page.uid }}
           className="flex items-center gap-2 font-medium text-foreground hover:text-primary hover:underline transition-colors"
         >
-          {page.name}
+          {statusPageLabel(page)}
           {page.isDefault && <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />}
         </Link>
       </TableCell>
