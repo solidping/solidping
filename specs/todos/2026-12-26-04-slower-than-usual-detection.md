@@ -169,12 +169,12 @@ the calibration is missing. Do not label it `automerge`.
 - [ ] OpenAPI, documentation and `wiki/features/degraded-detection.md` updated
 - [ ] Calibration result committed, or the PR left as a draft
 
-## Open questions
+## Resolved open questions
 
-1. Should existing checks get it on upgrade? **Recommended: no**, same rule as degraded detection itself.
-   Someone turns it on per check.
-2. Should the factor be a setting? **Recommended: no** in this version. The fixed threshold covers special
-   cases, and a setting is easy to add later but hard to remove.
+1. Existing checks do not get it on upgrade: `slow_auto` is false on every existing row, and someone turns it
+   on per check, the same rule as degraded detection itself. (autopilot: recommended answer)
+2. The factor is not a setting in this version: it stays a Go constant, and the fixed threshold covers the
+   special cases. (autopilot: recommended answer)
 
 ## Not in scope
 
