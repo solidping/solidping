@@ -739,6 +739,7 @@ const (
 	CheckTypeRabbitmq        CheckType = "rabbitmq"
 	CheckTypeRdp             CheckType = "rdp"
 	CheckTypeRedis           CheckType = "redis"
+	CheckTypeReputation      CheckType = "reputation"
 	CheckTypeSftp            CheckType = "sftp"
 	CheckTypeSip             CheckType = "sip"
 	CheckTypeSleep           CheckType = "sleep"
@@ -833,6 +834,8 @@ func (e CheckType) Valid() bool {
 	case CheckTypeRdp:
 		return true
 	case CheckTypeRedis:
+		return true
+	case CheckTypeReputation:
 		return true
 	case CheckTypeSftp:
 		return true
@@ -1135,6 +1138,7 @@ const (
 	CheckListItemTypeRabbitmq        CheckListItemType = "rabbitmq"
 	CheckListItemTypeRdp             CheckListItemType = "rdp"
 	CheckListItemTypeRedis           CheckListItemType = "redis"
+	CheckListItemTypeReputation      CheckListItemType = "reputation"
 	CheckListItemTypeSftp            CheckListItemType = "sftp"
 	CheckListItemTypeSip             CheckListItemType = "sip"
 	CheckListItemTypeSleep           CheckListItemType = "sleep"
@@ -1229,6 +1233,8 @@ func (e CheckListItemType) Valid() bool {
 	case CheckListItemTypeRdp:
 		return true
 	case CheckListItemTypeRedis:
+		return true
+	case CheckListItemTypeReputation:
 		return true
 	case CheckListItemTypeSftp:
 		return true
@@ -1480,6 +1486,7 @@ const (
 	CreateCheckFromTemplateRequestTypeRabbitmq        CreateCheckFromTemplateRequestType = "rabbitmq"
 	CreateCheckFromTemplateRequestTypeRdp             CreateCheckFromTemplateRequestType = "rdp"
 	CreateCheckFromTemplateRequestTypeRedis           CreateCheckFromTemplateRequestType = "redis"
+	CreateCheckFromTemplateRequestTypeReputation      CreateCheckFromTemplateRequestType = "reputation"
 	CreateCheckFromTemplateRequestTypeSftp            CreateCheckFromTemplateRequestType = "sftp"
 	CreateCheckFromTemplateRequestTypeSip             CreateCheckFromTemplateRequestType = "sip"
 	CreateCheckFromTemplateRequestTypeSleep           CreateCheckFromTemplateRequestType = "sleep"
@@ -1574,6 +1581,8 @@ func (e CreateCheckFromTemplateRequestType) Valid() bool {
 	case CreateCheckFromTemplateRequestTypeRdp:
 		return true
 	case CreateCheckFromTemplateRequestTypeRedis:
+		return true
+	case CreateCheckFromTemplateRequestTypeReputation:
 		return true
 	case CreateCheckFromTemplateRequestTypeSftp:
 		return true
@@ -1687,6 +1696,7 @@ const (
 	CreateCheckRequestTypeRabbitmq        CreateCheckRequestType = "rabbitmq"
 	CreateCheckRequestTypeRdp             CreateCheckRequestType = "rdp"
 	CreateCheckRequestTypeRedis           CreateCheckRequestType = "redis"
+	CreateCheckRequestTypeReputation      CreateCheckRequestType = "reputation"
 	CreateCheckRequestTypeSftp            CreateCheckRequestType = "sftp"
 	CreateCheckRequestTypeSip             CreateCheckRequestType = "sip"
 	CreateCheckRequestTypeSleep           CreateCheckRequestType = "sleep"
@@ -1781,6 +1791,8 @@ func (e CreateCheckRequestType) Valid() bool {
 	case CreateCheckRequestTypeRdp:
 		return true
 	case CreateCheckRequestTypeRedis:
+		return true
+	case CreateCheckRequestTypeReputation:
 		return true
 	case CreateCheckRequestTypeSftp:
 		return true
@@ -3576,6 +3588,39 @@ func (e NotificationPagingCoverageCoveredBy) Valid() bool {
 	}
 }
 
+// Defines values for OrgAgentStartReason.
+const (
+	OrgAgentStartReasonBrownout OrgAgentStartReason = "brownout"
+	OrgAgentStartReasonCrash    OrgAgentStartReason = "crash"
+	OrgAgentStartReasonPowerOn  OrgAgentStartReason = "power-on"
+	OrgAgentStartReasonRestart  OrgAgentStartReason = "restart"
+	OrgAgentStartReasonUnknown  OrgAgentStartReason = "unknown"
+	OrgAgentStartReasonUpdate   OrgAgentStartReason = "update"
+	OrgAgentStartReasonWatchdog OrgAgentStartReason = "watchdog"
+)
+
+// Valid indicates whether the value is a known member of the OrgAgentStartReason enum.
+func (e OrgAgentStartReason) Valid() bool {
+	switch e {
+	case OrgAgentStartReasonBrownout:
+		return true
+	case OrgAgentStartReasonCrash:
+		return true
+	case OrgAgentStartReasonPowerOn:
+		return true
+	case OrgAgentStartReasonRestart:
+		return true
+	case OrgAgentStartReasonUnknown:
+		return true
+	case OrgAgentStartReasonUpdate:
+		return true
+	case OrgAgentStartReasonWatchdog:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrgResultStatus.
 const (
 	OrgResultStatusAbandoned OrgResultStatus = "abandoned"
@@ -4692,6 +4737,39 @@ func (e SystemWorkerKind) Valid() bool {
 	}
 }
 
+// Defines values for SystemWorkerStartReason.
+const (
+	SystemWorkerStartReasonBrownout SystemWorkerStartReason = "brownout"
+	SystemWorkerStartReasonCrash    SystemWorkerStartReason = "crash"
+	SystemWorkerStartReasonPowerOn  SystemWorkerStartReason = "power-on"
+	SystemWorkerStartReasonRestart  SystemWorkerStartReason = "restart"
+	SystemWorkerStartReasonUnknown  SystemWorkerStartReason = "unknown"
+	SystemWorkerStartReasonUpdate   SystemWorkerStartReason = "update"
+	SystemWorkerStartReasonWatchdog SystemWorkerStartReason = "watchdog"
+)
+
+// Valid indicates whether the value is a known member of the SystemWorkerStartReason enum.
+func (e SystemWorkerStartReason) Valid() bool {
+	switch e {
+	case SystemWorkerStartReasonBrownout:
+		return true
+	case SystemWorkerStartReasonCrash:
+		return true
+	case SystemWorkerStartReasonPowerOn:
+		return true
+	case SystemWorkerStartReasonRestart:
+		return true
+	case SystemWorkerStartReasonUnknown:
+		return true
+	case SystemWorkerStartReasonUpdate:
+		return true
+	case SystemWorkerStartReasonWatchdog:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TeamLinkAccess.
 const (
 	TeamLinkAccessEdit TeamLinkAccess = "edit"
@@ -5179,6 +5257,7 @@ const (
 	UpsertCheckRequestTypeRabbitmq        UpsertCheckRequestType = "rabbitmq"
 	UpsertCheckRequestTypeRdp             UpsertCheckRequestType = "rdp"
 	UpsertCheckRequestTypeRedis           UpsertCheckRequestType = "redis"
+	UpsertCheckRequestTypeReputation      UpsertCheckRequestType = "reputation"
 	UpsertCheckRequestTypeSftp            UpsertCheckRequestType = "sftp"
 	UpsertCheckRequestTypeSip             UpsertCheckRequestType = "sip"
 	UpsertCheckRequestTypeSleep           UpsertCheckRequestType = "sleep"
@@ -5273,6 +5352,8 @@ func (e UpsertCheckRequestType) Valid() bool {
 	case UpsertCheckRequestTypeRdp:
 		return true
 	case UpsertCheckRequestTypeRedis:
+		return true
+	case UpsertCheckRequestTypeReputation:
 		return true
 	case UpsertCheckRequestTypeSftp:
 		return true
@@ -8108,6 +8189,9 @@ type CheckStats struct {
 type CheckTypeInfo struct {
 	// Advisory Message for an otherwise-enabled type whose availability still depends on something the org must satisfy — e.g. on a SaaS deployment, docker only runs when pinned to one of the org's private locations. Absent when there is nothing to say.
 	Advisory *string `json:"advisory,omitempty"`
+
+	// DefaultConfirmationPeriodSeconds Confirmation period a check of this type is created with when the request omits it. Absent: the usual default (120).
+	DefaultConfirmationPeriodSeconds *int `json:"defaultConfirmationPeriodSeconds,omitempty"`
 
 	// DefaultGoneAfter Default of `discovery.goneAfter` for the type. Absent on a type without discovery.
 	DefaultGoneAfter     *int    `json:"defaultGoneAfter,omitempty"`
@@ -11498,15 +11582,21 @@ type OncallUserRef struct {
 
 // OrgAgent A deported agent. More fields (sealing, system, runtime) may be present.
 type OrgAgent struct {
-	EnrolledAt           *time.Time     `json:"enrolledAt,omitempty"`
-	Fingerprint          *string        `json:"fingerprint,omitempty"`
-	LastSeenAt           *time.Time     `json:"lastSeenAt,omitempty"`
-	MinVersion           string         `json:"minVersion"`
-	Name                 string         `json:"name"`
-	Online               bool           `json:"online"`
-	Outdated             bool           `json:"outdated"`
-	Region               string         `json:"region"`
-	RevokedAt            *time.Time     `json:"revokedAt,omitempty"`
+	EnrolledAt  *time.Time `json:"enrolledAt,omitempty"`
+	Fingerprint *string    `json:"fingerprint,omitempty"`
+	LastSeenAt  *time.Time `json:"lastSeenAt,omitempty"`
+	MinVersion  string     `json:"minVersion"`
+	Name        string     `json:"name"`
+	Online      bool       `json:"online"`
+	Outdated    bool       `json:"outdated"`
+	Region      string     `json:"region"`
+	RevokedAt   *time.Time `json:"revokedAt,omitempty"`
+
+	// StartReason Why the agent started, as it reported it. Absent when it did not
+	StartReason *OrgAgentStartReason `json:"startReason,omitempty"`
+
+	// StartedAt When the agent started. Absent when it did not report it
+	StartedAt            *time.Time     `json:"startedAt,omitempty"`
 	Status               string         `json:"status"`
 	Uid                  string         `json:"uid"`
 	Version              *string        `json:"version"`
@@ -11514,6 +11604,9 @@ type OrgAgent struct {
 	VersionSupported     bool           `json:"versionSupported"`
 	AdditionalProperties map[string]any `json:"-"`
 }
+
+// OrgAgentStartReason Why the agent started, as it reported it. Absent when it did not
+type OrgAgentStartReason string
 
 // OrgDefaultRegions defines model for OrgDefaultRegions.
 type OrgDefaultRegions struct {
@@ -13545,6 +13638,12 @@ type SystemWorker struct {
 	SelfUpdated *bool   `json:"selfUpdated,omitempty"`
 	Slug        string  `json:"slug"`
 
+	// StartReason Why the agent started, as it reported it. Absent when it did not
+	StartReason *SystemWorkerStartReason `json:"startReason,omitempty"`
+
+	// StartedAt When the agent started. Absent when it did not report it
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+
 	// System The host the agent reports it runs on, agents only
 	System           *map[string]any `json:"system"`
 	Uid              string          `json:"uid"`
@@ -13555,6 +13654,9 @@ type SystemWorker struct {
 
 // SystemWorkerKind defines model for SystemWorker.Kind.
 type SystemWorkerKind string
+
+// SystemWorkerStartReason Why the agent started, as it reported it. Absent when it did not
+type SystemWorkerStartReason string
 
 // Team A named list of members of the organization, linked to entities with a right (spec 2026-12-08-03).
 type Team struct {
@@ -16600,6 +16702,22 @@ func (a *OrgAgent) UnmarshalJSON(b []byte) error {
 		delete(object, "revokedAt")
 	}
 
+	if raw, found := object["startReason"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.StartReason)
+		if err != nil {
+			return fmt.Errorf("error reading 'startReason': %w", err)
+		}
+		delete(object, "startReason")
+	}
+
+	if raw, found := object["startedAt"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.StartedAt)
+		if err != nil {
+			return fmt.Errorf("error reading 'startedAt': %w", err)
+		}
+		delete(object, "startedAt")
+	}
+
 	if raw, found := object["status"]; found {
 		err = runtime.JSONUnmarshal(raw, &a.Status)
 		if err != nil {
@@ -16709,6 +16827,20 @@ func (a OrgAgent) MarshalJSON() ([]byte, error) {
 		object["revokedAt"], err = runtime.JSONMarshal(a.RevokedAt)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'revokedAt': %w", err)
+		}
+	}
+
+	if a.StartReason != nil {
+		object["startReason"], err = runtime.JSONMarshal(a.StartReason)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'startReason': %w", err)
+		}
+	}
+
+	if a.StartedAt != nil {
+		object["startedAt"], err = runtime.JSONMarshal(a.StartedAt)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'startedAt': %w", err)
 		}
 	}
 
@@ -18621,7 +18753,7 @@ type ClientInterface interface {
 
 	// CloneCheckWithBody Clone an existing check
 	//
-	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -18630,7 +18762,7 @@ type ClientInterface interface {
 
 	// CloneCheck Clone an existing check
 	//
-	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -24836,7 +24968,7 @@ func (c *Client) UpdateCheck(ctx context.Context, org OrgPath, checkUid CheckUid
 
 // CloneCheckWithBody Clone an existing check
 //
-// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 //
 // Takes any type of body and a specified content type.
 //
@@ -24855,7 +24987,7 @@ func (c *Client) CloneCheckWithBody(ctx context.Context, org OrgPath, checkUid C
 
 // CloneCheck Clone an existing check
 //
-// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -54985,7 +55117,7 @@ type ClientWithResponsesInterface interface {
 
 	// CloneCheckWithBodyWithResponse Clone an existing check
 	//
-	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -54994,7 +55126,7 @@ type ClientWithResponsesInterface interface {
 
 	// CloneCheckWithResponse Clone an existing check
 	//
-	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+	// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -85981,7 +86113,7 @@ func (c *ClientWithResponses) UpdateCheckWithResponse(ctx context.Context, org O
 
 // CloneCheckWithBodyWithResponse Clone an existing check
 //
-// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85996,7 +86128,7 @@ func (c *ClientWithResponses) CloneCheckWithBodyWithResponse(ctx context.Context
 
 // CloneCheckWithResponse Clone an existing check
 //
-// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check.
+// Creates a near-identical copy of an existing check. Runtime state (status, results, incidents, scheduler row) is not copied; labels and channel bindings are re-linked to the new check. The secrets are copied when the caller may edit the source check. Otherwise the clone has no secret and, unless `enabled` is sent, is created disabled.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

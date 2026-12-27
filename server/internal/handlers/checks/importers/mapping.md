@@ -336,7 +336,8 @@ separators removed (`SSL_CERT` = `SSLCERT`).
 | `HEARTBEAT`, `WEBHOOK` | `heartbeat` + warning (the ping URL changes) |
 | `API`, `TRANSACTION` | *skipped* + warning (multi-step scripts) |
 | `GROUP` | *skipped* + warning |
-| `PAGESPEED`, `MALWARE`, `RUM`, `RUM2`, `CLOUDSTATUS`, … | *skipped* + warning |
+| `MALWARE` | *skipped* + warning: create a "Site reputation" check with a Google Web Risk key (the key is not in the export) |
+| `PAGESPEED`, `RUM`, `RUM2`, `CLOUDSTATUS`, … | *skipped* + warning |
 
 | Uptime.com field | SolidPing |
 |---|---|

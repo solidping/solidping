@@ -186,6 +186,18 @@ func defaultPeriodForType(checkType string) time.Duration {
 	return meta.DefaultPeriod
 }
 
+// defaultConfirmationForType is the confirmation period, in seconds, a check
+// of this type is created with when the request omits it. ok is false for a
+// type that keeps the default of models.NewCheck.
+func defaultConfirmationForType(checkType string) (int, bool) {
+	meta := checkerdef.GetCheckTypeMeta(checkerdef.CheckType(checkType))
+	if meta == nil || meta.DefaultConfirmationPeriod == nil {
+		return 0, false
+	}
+
+	return int(meta.DefaultConfirmationPeriod.Seconds()), true
+}
+
 // requestFieldValues is the request-level field set both CreateCheck and
 // ValidateCheck check for exactly the same rules (spec 2026-08-28-14). Every
 // rule here is decidable from the request alone — no DB lookup, no write —
@@ -512,6 +524,10 @@ func (s *Service) orgFreeValidationErrors(checkType string, effective map[string
 	}
 
 	if err := s.validateLocalSocketConfig(typed, checkRegions); err != nil {
+		errs = append(errs, err)
+	}
+
+	if err := s.validateReputationProvider(checkType, effective); err != nil {
 		errs = append(errs, err)
 	}
 
