@@ -318,8 +318,12 @@ the check form:
 before anything in it counts as slow, and it updates the usual time about once an
 hour. The form shows the usual time and the limit of each region, and the API
 returns them in `slowBaseline`. A check that runs less often than about every 70
-minutes never gets there, and passive checks (heartbeat, email...) have no
-response time of their own: use a fixed threshold for those.
+minutes never gets there: use a fixed threshold for it.
+
+Passive checks (heartbeat, email...) have no response time, so "slower than usual"
+never applies to them. The one duration they can have is the `durationMs` a
+heartbeat ping sends, the time your job took: a fixed threshold works on that. For
+the other passive checks, only the failure rule counts.
 
 If the check stays slow for longer than about 12 hours, that becomes its new usual
 response time: the incident resolves and the notification gives the new and the old
