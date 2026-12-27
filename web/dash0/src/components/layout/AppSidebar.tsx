@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import {
   ArrowUpRight,
@@ -207,6 +208,20 @@ export function AppSidebar() {
   const setGroupsState = useSetUiState<Record<string, boolean>>(SIDEBAR_GROUPS_UI_STATE_KEY);
   const savedGroups = groupsState.data ?? {};
 
+  // The group of the current page opens when navigation enters it, whatever was
+  // saved, and the user can still collapse it. That choice is held here, and
+  // forgotten when they leave the group, so that coming back opens it again.
+  const activeGroup = navGroups.find((group) =>
+    group.items.some((item) =>
+      isOnItem(location.pathname, item.path.replace("$org", org), org),
+    ),
+  );
+  const activeGroupName = activeGroup ? groupName(activeGroup) : null;
+  const [collapsedActiveGroup, setCollapsedActiveGroup] = useState<string | null>(null);
+  if (collapsedActiveGroup !== null && collapsedActiveGroup !== activeGroupName) {
+    setCollapsedActiveGroup(null);
+  }
+
   const currentOrg = useOrganizationIdentity(org);
   const currentOrgName = currentOrg?.name;
 
@@ -264,19 +279,19 @@ export function AppSidebar() {
           }
           const name = groupName(group);
           const testId = name.replace(/([A-Z])/g, "-$1").toLowerCase();
-          const hasActive = items.some((item) =>
-            isOnItem(location.pathname, item.path.replace("$org", org), org),
-          );
-          // Never hide the current page: its group is open whatever was saved.
-          const open = hasActive || (savedGroups[name] ?? !group.defaultCollapsed);
+          const hasActive = name === activeGroupName;
+          const open = hasActive
+            ? collapsedActiveGroup !== name
+            : (savedGroups[name] ?? !group.defaultCollapsed);
           return (
             <Collapsible
               asChild
               key={group.labelKey}
               open={open}
-              onOpenChange={() =>
-                setGroupsState.mutate({ ...savedGroups, [name]: !open })
-              }
+              onOpenChange={() => {
+                if (hasActive) setCollapsedActiveGroup(open ? name : null);
+                setGroupsState.mutate({ ...savedGroups, [name]: !open });
+              }}
             >
               <SidebarGroup>
                 {/* SidebarGroupLabel already collapses itself away on the icon
