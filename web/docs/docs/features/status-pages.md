@@ -132,7 +132,7 @@ A check that starts failing is not shown at once: until its [confirmation period
 | 2 minutes or more, not confirmed yet | **Degraded** |
 | The confirmation period | **Down** |
 
-With the default confirmation period (2 minutes), a failure usually goes straight from **Up** to **Down**. With a longer one, visitors see **Degraded** while no incident is open and nothing has been sent. The 2 minutes are counted between results: one failed result alone does not turn the component **Degraded**.
+With the default confirmation period (2 minutes), a failure usually goes straight from **Up** to **Down**. With a longer one, visitors see **Degraded** before the outage incident opens and its alerts are sent. The 2 minutes are counted between results: one failed result alone does not turn the component **Degraded**.
 
 *Since v0.79.* Before, the component read **Up** until the failure was confirmed.
 

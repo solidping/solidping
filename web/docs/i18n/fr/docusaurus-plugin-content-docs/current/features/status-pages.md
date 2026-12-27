@@ -156,7 +156,7 @@ Un contrôle qui commence à échouer n'est pas affiché tout de suite : tant qu
 | 2 minutes ou plus, pas encore confirmé | **Degraded** |
 | La période de confirmation | **Down** |
 
-Avec la période de confirmation par défaut (2 minutes), une défaillance passe en général directement de **Up** à **Down**. Avec une période plus longue, les visiteurs voient **Degraded** alors qu'aucun incident n'est ouvert et que rien n'a été envoyé. Les 2 minutes se comptent entre les résultats : un résultat en échec isolé ne fait pas passer le composant en **Degraded**.
+Avec la période de confirmation par défaut (2 minutes), une défaillance passe en général directement de **Up** à **Down**. Avec une période plus longue, les visiteurs voient **Degraded** avant que l'incident de panne ne s'ouvre et que ses alertes ne partent. Les 2 minutes se comptent entre les résultats : un résultat en échec isolé ne fait pas passer le composant en **Degraded**.
 
 *Depuis v0.79.* Avant, le composant affichait **Up** jusqu'à la confirmation de la défaillance.
 
