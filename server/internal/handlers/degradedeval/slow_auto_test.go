@@ -3,7 +3,6 @@ package degradedeval_test
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"testing"
 	"time"
@@ -74,7 +73,7 @@ func slowSetupOn(t *testing.T, dbSvc db.Service, configure func(*models.Check)) 
 	counting := &countingDB{Service: dbSvc}
 	now := time.Now().UTC().Truncate(time.Hour)
 	clk := clock.NewFake(now)
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	logger := slog.New(slog.DiscardHandler)
 	jobs := jobsvc.NewService(dbSvc.DB(), dbSvc, notifier.NewLocalEventNotifier(), nil)
 	incidentsSvc := incidents.NewService(counting, jobs, clk, nil)
 

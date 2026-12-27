@@ -54,8 +54,8 @@ const (
 // probes were compared with.
 type DegradedBaselineRegion struct {
 	Region  string `json:"region"`
-	UsualMs int    `json:"usual_ms"`
-	LimitMs int    `json:"limit_ms"`
+	UsualMs int    `json:"usualMs"`
+	LimitMs int    `json:"limitMs"`
 }
 
 // DegradedSnapshot is what the evaluator knew at the instant it decided. Every
@@ -316,8 +316,8 @@ func DegradedOpeningBaseline(incident *models.Incident) map[string]DegradedBasel
 		return out
 	}
 
-	for _, region := range regions {
-		out[region.Region] = region
+	for i := range regions {
+		out[regions[i].Region] = regions[i]
 	}
 
 	return out

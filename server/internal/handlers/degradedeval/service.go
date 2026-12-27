@@ -272,8 +272,8 @@ func setNewUsual(
 	params := eval.params
 	params.SlowLimits = make(map[string]int, len(opening))
 
-	for region, entry := range opening {
-		params.SlowLimits[region] = entry.LimitMs
+	for region := range opening {
+		params.SlowLimits[region] = opening[region].LimitMs
 	}
 
 	atOpening := degraded.Evaluate(eval.probes, params, now)

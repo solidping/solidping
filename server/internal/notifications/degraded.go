@@ -165,7 +165,8 @@ func (d *DegradedInfo) failureReasonIn(loc i18n.Locale) string {
 
 func (d *DegradedInfo) slowReasonIn(loc i18n.Locale) string {
 	if d.SlowAuto {
-		return loc.Tn("incident.degraded.slowAuto", d.SlowCount, "slots", d.SlowSlots, "usual", responseTimeIn(loc, d.UsualMs))
+		return loc.Tn("incident.degraded.slowAuto", d.SlowCount,
+			"slots", d.SlowSlots, "usual", responseTimeIn(loc, d.UsualMs))
 	}
 
 	return loc.Tn("incident.degraded.slow", d.SlowCount, "slots", d.SlowSlots, "ms", d.SlowMs)

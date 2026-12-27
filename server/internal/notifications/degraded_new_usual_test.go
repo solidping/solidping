@@ -73,7 +73,8 @@ func TestNewUsualWording(t *testing.T) {
 	r.Equal(newUsualTitle, degradedResolvedTitle(incident, "acme api"))
 	r.Equal(degradedNewUsualTag, resolvedTag(incident))
 	r.Equal(newUsualTitle, slackResolvedHeadline(incident, "acme api"))
-	r.Contains(messageText(flatten(t, &SlackSender{}, newUsualPayload())), "has a new usual response time: 1.4 s (was 320 ms)")
+	r.Contains(messageText(flatten(t, &SlackSender{}, newUsualPayload())),
+		"has a new usual response time: 1.4 s (was 320 ms)")
 	r.Equal("⚪ "+newUsualTitle+".", (&MSTeamsBotSender{}).followUpText(newUsualPayload()))
 	r.Contains((&GoogleChatSender{}).resolvedSubtitle(newUsualPayload()), "now 1.4 s (was 320 ms)")
 
