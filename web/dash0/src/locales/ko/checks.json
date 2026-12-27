@@ -295,6 +295,8 @@
     "browserWarningLink": "브라우저 체크 활성화 방법",
     "icmpWarning": "ICMP 체크에는 `icmp` 기능이 필요합니다. 이 리전의 워커가 ICMP 소켓을 열 수 없습니다. 컨테이너에서 net.ipv4.ping_group_range=\"0 2147483647\"을 설정하세요. 이미지가 non-root 사용자로 실행되므로 NET_RAW만으로는 도움이 되지 않습니다.",
     "icmpWarningLink": "ICMP 체크 활성화 방법",
+    "hostNoPrivateLocation": "호스트 체크는 체크를 실행하는 머신 자체를 측정하므로 프라이빗 위치, 즉 해당 머신에 설치된 에이전트가 필요합니다. 조직에 아직 프라이빗 위치가 없습니다.",
+    "hostPrivateLocationLink": "프라이빗 위치 설정",
     "reviewScheduling": "체크 스케줄 검토",
     "editCheckSubtitle": "모니터링 체크 매개변수를 업데이트합니다",
     "newCheckSubtitle": "새 모니터링 체크를 만듭니다",
@@ -1682,7 +1684,8 @@
       "regionPoolUnknown": "리전 풀이 선언되지 않은 리전을 지정합니다.",
       "noEligibleRegion": "이 체크를 자동으로 실행할 클라우드 리전이 없습니다(리전 풀과 리전의 기능을 확인하세요). 배치할 수 없습니다.",
       "regionNoICMP": "이 ICMP 체크를 실행할 리전이 없습니다. 모든 후보 리전의 워커가 ICMP 기능이 없다고 보고합니다(ICMP 소켓을 열 수 없음). 컨테이너에서 net.ipv4.ping_group_range=\"0 2147483647\"을 설정하세요. 이미지가 non-root 사용자로 실행되므로 NET_RAW만으로는 도움이 되지 않습니다.",
-      "privateRegionAuto": "리전에 프라이빗(@) 리전이 포함된 체크는 자동 배치를 사용할 수 없습니다. 프라이빗 리전을 먼저 제거하거나 배치 \"pinned\"를 유지하세요."
+      "privateRegionAuto": "리전에 프라이빗(@) 리전이 포함된 체크는 자동 배치를 사용할 수 없습니다. 프라이빗 리전을 먼저 제거하거나 배치 \"pinned\"를 유지하세요.",
+      "hostPrivateOnly": "호스트 체크는 체크를 실행하는 머신 자체를 측정합니다. 공유 리전이 아닌 프라이빗 위치를 선택하세요."
     },
     "lanScanCidrsRequired": "최소 한 개의 네트워크 범위가 필요합니다",
     "lanScanCidrInvalid": "각 범위는 192.168.1.0/24 같은 IPv4 CIDR이어야 합니다",

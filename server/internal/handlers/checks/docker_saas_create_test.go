@@ -1,6 +1,8 @@
 package checks_test
 
 import (
+	"encoding/json"
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -8,7 +10,9 @@ import (
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
+	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/handlers/checks"
+	"github.com/fclairamb/solidping/server/internal/httpx"
 	"github.com/fclairamb/solidping/server/internal/notifier"
 )
 
@@ -124,4 +128,30 @@ func TestUpdateDockerCheck_SaaS_RejectsMovingOffPrivateRegion(t *testing.T) {
 	_, err = svc.UpdateCheck(ctx, org.Slug, created.UID, &checks.UpdateCheckRequest{Regions: &newRegions})
 	r.Error(err)
 	r.ErrorContains(err, "docker checks are not available on this deployment")
+}
+
+// TestCreateHostCheck_SaaS_RefusalNamesRegions: the refusal of a host check on a
+// shared region is about the regions, and carries the rule the dashboard
+// translates. On a private region the same check saves.
+func TestCreateHostCheck_SaaS_RefusalNamesRegions(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	svc, org := setupDockerGateService(t, config.DeploymentModeSaaS)
+	router := httpx.New()
+	router.NewGroup("/orgs/:org/checks").POST("", checks.NewHandler(svc, &config.Config{}).CreateCheck)
+
+	path := "/orgs/" + org.Slug + "/checks"
+	rec := checksCall(t, router, http.MethodPost, path, `{"type":"host","config":{},"regions":["eu-west"]}`)
+	r.Equal(http.StatusUnprocessableEntity, rec.Code, rec.Body.String())
+
+	var body base.ValidationError
+	r.NoError(json.Unmarshal(rec.Body.Bytes(), &body))
+	r.Len(body.Fields, 1)
+	r.Equal("regions", body.Fields[0].Name)
+	r.Equal("hostPrivateOnly", body.Fields[0].Rule)
+	r.Equal(checks.ErrHostNotAvailableInSaaS.Error(), body.Fields[0].Message)
+
+	rec = checksCall(t, router, http.MethodPost, path, `{"type":"host","config":{},"regions":["@office"]}`)
+	r.Equal(http.StatusCreated, rec.Code, rec.Body.String())
 }

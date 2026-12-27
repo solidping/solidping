@@ -300,6 +300,8 @@
     "browserWarningLink": "Come abilitare i controlli browser",
     "icmpWarning": "I controlli ICMP richiedono la funzionalità `icmp`: i worker di queste regioni non possono aprire un socket ICMP. Imposta net.ipv4.ping_group_range=\"0 2147483647\" nel container. NET_RAW da solo non basta, perché l'immagine gira come utente non root.",
     "icmpWarningLink": "Come abilitare i controlli ICMP",
+    "hostNoPrivateLocation": "Un controllo host misura la macchina che lo esegue, quindi richiede una posizione privata: un agente installato su quella macchina. La tua organizzazione non ne ha ancora.",
+    "hostPrivateLocationLink": "Configura una posizione privata",
     "reviewScheduling": "Rivedi la pianificazione del controllo",
     "editCheckSubtitle": "Aggiorna i parametri del controllo di monitoraggio",
     "newCheckSubtitle": "Crea un nuovo controllo di monitoraggio",
@@ -1724,7 +1726,8 @@
       "regionPoolUnknown": "Il pool di regioni nomina una regione non dichiarata.",
       "noEligibleRegion": "Nessuna regione cloud può eseguire questo controllo automaticamente (verifica il pool di regioni e le capacità delle regioni), quindi non può essere posizionato.",
       "regionNoICMP": "Nessuna regione può eseguire questo controllo ICMP: i worker di ogni regione candidata non dichiarano la capacità ICMP (non possono aprire un socket ICMP). Imposta net.ipv4.ping_group_range=\"0 2147483647\" nel container. NET_RAW da solo non basta, perché l'immagine gira come utente non root.",
-      "privateRegionAuto": "Un controllo le cui regioni includono una regione privata (@) non può usare il posizionamento automatico: rimuovi prima la regione privata, oppure mantieni il posizionamento \"pinned\"."
+      "privateRegionAuto": "Un controllo le cui regioni includono una regione privata (@) non può usare il posizionamento automatico: rimuovi prima la regione privata, oppure mantieni il posizionamento \"pinned\".",
+      "hostPrivateOnly": "Un controllo host misura la macchina che lo esegue: seleziona una delle tue posizioni private e nessuna regione condivisa."
     },
     "lanScanCidrsRequired": "È richiesto almeno un intervallo di rete",
     "lanScanCidrInvalid": "Ogni intervallo deve essere un CIDR IPv4, come 192.168.1.0/24",

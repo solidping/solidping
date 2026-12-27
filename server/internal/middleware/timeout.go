@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -53,6 +54,11 @@ func isBulkApply(path string) bool {
 // defaultTimeoutDetail is the detail of a 504 on every other route.
 const defaultTimeoutDetail = "The server took too long to produce a response"
 
+// statusClientClosedRequest is nginx's status for a client that closed the
+// connection before the answer. Nobody receives it: it only keeps the access
+// log and the metrics from counting the request as a server error.
+const statusClientClosedRequest = 499
+
 func isLongRunningAI(path string) bool {
 	return strings.HasPrefix(path, "/api/v1/orgs/") &&
 		(strings.Contains(path, aiAuthoringSegment) || strings.HasSuffix(path, auditExportSuffix) ||
@@ -62,6 +68,9 @@ func isLongRunningAI(path string) bool {
 // RequestTimeout returns a middleware that aborts a request with
 // 504 REQUEST_TIMEOUT when the handler (plus any time it spent in earlier
 // middlewares wrapped beneath this one) takes longer than maxDuration.
+//
+// A client that disconnects before the deadline cancels the same context: the
+// request is then recorded as 499 with no body, not as a timeout.
 //
 // A maxDuration of 0 disables the middleware: the handler runs unconditionally.
 // Paths in excludedPrefixes (workers, heartbeat, /api/mgmt/, /metrics) and the
@@ -97,21 +106,29 @@ func RequestTimeout(maxDuration time.Duration) func(httpx.HandlerFunc) httpx.Han
 			case err := <-done:
 				return err
 			case <-ctx.Done():
-				// writeTimeout serializes the 504 response with the
+				// The context also ends when the client disconnects, which
+				// is no timeout: record it as such, or the false 504s hide
+				// the real ones.
+				abort := guarded.writeTimeout
+				if errors.Is(ctx.Err(), context.Canceled) {
+					abort = guarded.writeClientClosed
+				}
+
+				// abort serializes the 504 (or 499) response with the
 				// still-running handler goroutine via the guard's mutex, and
 				// only emits it if the handler has not already started writing.
 				// This prevents both sides from mutating the shared http.Header
 				// map at once ("fatal error: concurrent map writes").
-				if guarded.writeTimeout() {
-					// The 504 is on the wire and every future handler write is
+				if abort() {
+					// The response is on the wire and every future handler write is
 					// a swallowed no-op, so returning is safe. Drain the
 					// handler in the background — we cannot stop it, but we
 					// have already responded to the client.
 					go func() { <-done }() //nolint:errcheck // already answered, outcome irrelevant
 					return nil
 				}
-				// The handler committed its own response before the deadline
-				// and may still be streaming it. Returning now would let
+				// The handler committed its own response before the context
+				// ended and may still be streaming it. Returning now would let
 				// net/http finish the request and recycle the connection's
 				// write buffers while that write is in flight — a guaranteed
 				// SIGSEGV (observed as a bufio.Writer nil dereference under
@@ -132,7 +149,7 @@ func RequestTimeout(maxDuration time.Duration) func(httpx.HandlerFunc) httpx.Han
 // "fatal error: concurrent map writes" the shared map otherwise triggers.
 //
 // The two sides are mutually exclusive: whoever flips the writer first
-// (handler via WriteHeader/Write, or the middleware via writeTimeout) wins;
+// (handler via WriteHeader/Write, or the middleware via claimLocked) wins;
 // the loser's subsequent calls become no-ops. When the handler wins, the
 // middleware must keep ServeHTTP alive until the handler returns (see
 // RequestTimeout): net/http recycles the connection's write buffers the moment
@@ -146,7 +163,7 @@ type timeoutWriter struct {
 
 	mu       sync.Mutex
 	wroteHdr bool // handler has committed its header to the connection
-	timedOut bool // the 504 has been (or is being) written
+	timedOut bool // the middleware's 504 or 499 has been (or is being) written
 }
 
 // Header returns the handler's private header map. Copied onto the real
@@ -196,26 +213,34 @@ func (w *timeoutWriter) flushHeaderLocked() {
 	}
 }
 
-// writeTimeout emits the 504 response, but only if the handler has not already
-// committed its own header to the connection. It runs under the same mutex as
-// the handler's WriteHeader/Write, and writes only to the real ResponseWriter's
-// header map (never the handler's private one), so the two never collide.
+// claimLocked takes the response for the middleware, but only if the handler
+// has not already committed its own header to the connection. Caller must hold
+// w.mu, the same mutex as the handler's WriteHeader/Write, until it has written
+// its response, and must write only to the real ResponseWriter's header map
+// (never the handler's private one), so the two never collide.
 //
-// It reports whether the middleware now owns the response (the 504 was written,
-// or a previous call already did): the caller may then return and leave the
-// handler draining in the background. A false return means the handler
-// committed a response first — the caller MUST wait for the handler to finish
-// before returning, because the connection is still being written to.
-func (w *timeoutWriter) writeTimeout() bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.timedOut {
-		return true
-	}
+// A false return means the handler committed a response first.
+func (w *timeoutWriter) claimLocked() bool {
 	if w.wroteHdr {
 		return false
 	}
 	w.timedOut = true
+
+	return true
+}
+
+// writeTimeout emits the 504 response.
+//
+// It reports whether the middleware now owns the response: the caller may then
+// return and leave the handler draining in the background. A false return means
+// the handler committed a response first — the caller MUST wait for the handler
+// to finish before returning, because the connection is still being written to.
+func (w *timeoutWriter) writeTimeout() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.claimLocked() {
+		return false
+	}
 
 	w.ResponseWriter.Header().Set("Content-Type", "application/json")
 	w.ResponseWriter.WriteHeader(http.StatusGatewayTimeout)
@@ -227,6 +252,20 @@ func (w *timeoutWriter) writeTimeout() bool {
 	if err == nil {
 		_, _ = w.ResponseWriter.Write(body)
 	}
+
+	return true
+}
+
+// writeClientClosed records a 499 with no body for a client that is gone. Its
+// result has the same meaning as writeTimeout's.
+func (w *timeoutWriter) writeClientClosed() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.claimLocked() {
+		return false
+	}
+
+	w.ResponseWriter.WriteHeader(statusClientClosedRequest)
 
 	return true
 }

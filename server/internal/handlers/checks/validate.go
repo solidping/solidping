@@ -29,6 +29,17 @@ var ErrDockerNotAvailableInSaaS = errors.New("docker checks are not available on
 // runs the check.
 var ErrSystemdNotAvailableInSaaS = errors.New("systemd checks are not available on this deployment")
 
+// ErrHostNotAvailableInSaaS is its twin for the host check, whose disk, memory
+// and CPU figures are those of the machine that runs it.
+var ErrHostNotAvailableInSaaS = errors.New(
+	"a host check measures the machine that runs it: " +
+		"select one of your private locations, and no shared region")
+
+// ruleHostPrivateOnly is the ConfigError rule carried by
+// ErrHostNotAvailableInSaaS. Like the ids of placementRuleOf, it is a wire
+// contract: the dashboard translates `checks:validation.placement.<rule>`.
+const ruleHostPrivateOnly = "hostPrivateOnly"
+
 // ErrHostLocalNotAvailableInSaaS is the generic sibling of
 // ErrDockerNotAvailableInSaaS for every other host-local check (a Unix socket
 // target, spec 2026-11-24-01): on SaaS it must be pinned to private regions.
@@ -562,7 +573,7 @@ func validateMultiStepPlacement(checkType string, checkRegions []string) error {
 	}
 
 	if len(checkRegions) > 1 {
-		return checkerdef.NewConfigError("regions", ErrMultiStepSingleRegion.Error())
+		return checkerdef.NewConfigError(fieldRegions, ErrMultiStepSingleRegion.Error())
 	}
 
 	return nil
@@ -612,7 +623,12 @@ func (s *Service) validateHostLocalDeploymentConfig(
 	case checkerdef.CheckTypeSystemd:
 		return checkerdef.NewConfigError("unit", ErrSystemdNotAvailableInSaaS.Error())
 	case checkerdef.CheckTypeHost:
-		return checkerdef.NewConfigError("diskPath", ErrHostLocalNotAvailableInSaaS.Error())
+		// Reported on the regions: no field of a host config is at fault.
+		return &checkerdef.ConfigError{
+			Parameter: fieldRegions,
+			Message:   ErrHostNotAvailableInSaaS.Error(),
+			Rule:      ruleHostPrivateOnly,
+		}
 	}
 
 	if typ == checkerdef.CheckTypeKubernetes {
