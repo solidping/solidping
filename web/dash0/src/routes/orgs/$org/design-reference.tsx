@@ -6422,7 +6422,7 @@ function DiscoverySuggestionsSection() {
             />
           </div>
         }
-        importLine={`import { DiscoveredChecksPanel } from "@/components/discovery/discovered-checks-panel";\n\n// Selection, Promote selected (with the relations), Dismiss and Restore.\n<DiscoveredChecksPanel org={org} rows={rows} isLoading={isLoading} onChanged={refetch} emptyTitle={title} emptyDescription={description} />`}
+        importLine={`import { DiscoveredChecksPanel } from "@/components/discovery/discovered-checks-panel";\n\n// Selection (Select all), Promote selected (with the relations), Dismiss selected, Dismiss and Restore.\n<DiscoveredChecksPanel org={org} rows={rows} isLoading={isLoading} onChanged={refetch} emptyTitle={title} emptyDescription={description} />`}
       />
     </Section>
   );

@@ -378,8 +378,9 @@ grouped by thing (a container), one row per suggested check:
 - Select rows and **Promote selected**. Each new row carries its relation to
   the source: **Depends on the source** (a hard dependency on the
   source check), or **Autonomous** to skip the dependency.
-- **Dismiss** a row, or a whole group: it moves to **Dismissed** and stays
-  there across every later listing. **Restore** brings it back to **New**.
+- **Dismiss** a row, a whole group, or every selected row at once with
+  **Dismiss selected** (**Select all** ticks the whole list): it moves to
+  **Dismissed** and stays there across every later listing. **Restore** brings it back to **New**.
 - **Discover now** lists again without waiting for the period, and the page
   refreshes when the listing ends. When a listing is still running, it says
   so. **Open check** goes to the source check.
