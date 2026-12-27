@@ -131,14 +131,14 @@ End to end, by hand and reported in the PR: a real Pelican panel in Docker and a
 - That `PATCH` with `enabled: false` is how a check is paused.
 - Where a plugin's admin page and the settings of an installed plugin appear in Pelican 1.0.1.
 
-## Open questions
+## Resolved open questions
 
-Each has a recommended answer, to adopt when nobody answers.
+Each decision below is a directive for the implementer.
 
-1. **This repository or its own?** Recommended: this one for now, in `integrations/pelican/`. It can be reviewed and tested with the API it calls, and moved later with its history. Trade-off: PHP in a Go and TypeScript repository, hence the path-filtered workflow.
-2. **Who creates the checks: the plugin or SolidPing's discovery?** Recommended: discovery. One owner, the same result for Pterodactyl, and a missed event is caught up by the next listing. Trade-off: SolidPing must reach the panel, directly or from a private location.
-3. **What does deleting a server do?** Recommended: pause its checks, as spec 01 does. Trade-off: the administrator deletes them in SolidPing.
-4. **Which license?** Recommended: AGPL-3.0, the one of this repository. Pelican's docs suggest MIT or GPL v3 but leave the choice to the author.
+1. **This repository or its own?** **Decision** (autopilot: recommended answer): this one for now, in `integrations/pelican/`. It can be reviewed and tested with the API it calls, and moved later with its history. Trade-off: PHP in a Go and TypeScript repository, hence the path-filtered workflow.
+2. **Who creates the checks: the plugin or SolidPing's discovery?** **Decision** (autopilot: recommended answer): discovery. One owner, the same result for Pterodactyl, and a missed event is caught up by the next listing. Trade-off: SolidPing must reach the panel, directly or from a private location.
+3. **What does deleting a server do?** **Decision** (autopilot: recommended answer): pause its checks, as spec 01 does. Trade-off: the administrator deletes them in SolidPing.
+4. **Which license?** **Decision** (autopilot: recommended answer): AGPL-3.0, the one of this repository. Pelican's docs suggest MIT or GPL v3 but leave the choice to the author.
 
 ## Left to the owner
 

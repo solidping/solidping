@@ -122,14 +122,14 @@ Go, table-driven, against an `httptest` panel (as in `checkpterodactyl/checker_t
 - Where `UpdateCheck` (`handlers/checks/service.go:2469`) still has the previous decrypted config, and that `UpsertCheck` (`:2968`) goes through the same path.
 - That a listing failure of a `Discover` error leaves `missed_listings` alone (`listingtask/server.go`).
 
-## Open questions
+## Resolved open questions
 
-Each has a recommended answer, to adopt when nobody answers.
+Each decision below is a directive for the implementer.
 
-1. **What happens to the check of a deleted server?** Recommended: pause it, as for a removed container. SolidPing never deletes a check by itself, and the history stays. Trade-off: paused checks pile up on a panel with a lot of turnover; they can be listed with `goneFromSource=true` and deleted.
-2. **Does stopping a server on purpose open an incident?** Recommended: yes, as today. The panel does not say whether a stop was wanted, and a missed outage is worse. Trade-off: noise for servers stopped every night; a maintenance window covers them.
-3. **Create the game check too, or only the server check?** Recommended: both, with the address rule of section 3. The server can run while the game does not answer. Trade-off: a stopped server opens two incidents.
-4. **How is the scope of the key chosen?** Recommended: the explicit `allServers`. Detecting an administrator's key would change what existing checks list.
+1. **What happens to the check of a deleted server?** **Decision** (autopilot: recommended answer): pause it, as for a removed container. SolidPing never deletes a check by itself, and the history stays. Trade-off: paused checks pile up on a panel with a lot of turnover; they can be listed with `goneFromSource=true` and deleted.
+2. **Does stopping a server on purpose open an incident?** **Decision** (autopilot: recommended answer): yes, as today. The panel does not say whether a stop was wanted, and a missed outage is worse. Trade-off: noise for servers stopped every night; a maintenance window covers them.
+3. **Create the game check too, or only the server check?** **Decision** (autopilot: recommended answer): both, with the address rule of section 3. The server can run while the game does not answer. Trade-off: a stopped server opens two incidents.
+4. **How is the scope of the key chosen?** **Decision** (autopilot: recommended answer): the explicit `allServers`. Detecting an administrator's key would change what existing checks list.
 
 ## Closing the issue
 
