@@ -29,7 +29,7 @@ require (
 	github.com/coder/websocket v1.8.17
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/crewjam/saml v0.6.5
-	github.com/dlclark/regexp2/v2 v2.17.0
+	github.com/dlclark/regexp2/v2 v2.18.0
 	github.com/docker/go-units v0.5.0
 	github.com/dop251/goja v0.0.0-20261226180733-aa887c09d6ec
 	github.com/dreamscached/minequery/v2 v2.5.0
