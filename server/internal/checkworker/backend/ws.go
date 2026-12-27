@@ -39,7 +39,12 @@ var (
 	ErrEnrollNoToken = errors.New("no enrollment token configured (SP_AGENT_ENROLLMENT_TOKEN)")
 	// ErrAuthRefused is a 401 on the WebSocket handshake: the server refused the
 	// enrollment token, or the persisted identity (deleted agent, bad signature).
-	ErrAuthRefused        = errors.New("server refused the agent credentials")
+	ErrAuthRefused = errors.New("server refused the agent credentials")
+	// ErrAgentRevoked is a 403 on a signed reconnect: the agent was revoked.
+	ErrAgentRevoked = errors.New("agent was revoked")
+	// ErrEnrollRejected is an error frame answered to the enroll frame: the
+	// server refused the enrollment itself (agent quota, duplicate key...).
+	ErrEnrollRejected     = errors.New("enrollment rejected")
 	ErrRequestTimeout     = errors.New("agent request timed out")
 	ErrServerError        = errors.New("server rejected the request")
 	ErrPassiveUnsupported = errors.New("passive checks are not supported on deported agents")
@@ -162,11 +167,14 @@ type WSBackend struct {
 	noWorkerTasks bool
 	// signalsTasks is the identity hello's flag: the server sends
 	// tasks-available frames, delivered to taskSignals.
-	signalsTasks      bool
-	taskSignals       *tasks.SignalQueue
-	pending           map[string]chan agents.ServerFrame
-	hints             []chan string
-	lastDial          time.Time
+	signalsTasks bool
+	taskSignals  *tasks.SignalQueue
+	pending      map[string]chan agents.ServerFrame
+	hints        []chan string
+	lastDial     time.Time
+	// refusal is the refusal in progress. dialOnce obeys it and records it, so
+	// every path that dials shares one pace.
+	refusal           refusal
 	supervisorStarted bool
 	// reconnectSignal wakes the reconnect supervisor after a drop (buffered so a
 	// drop that races an in-progress reconnect is coalesced, never lost).
@@ -241,6 +249,8 @@ type WSBackend struct {
 	// (spec 2026-08-21-05). Bounded and TTL'd — see the capturecache package
 	// doc for why losing one is the designed behavior, not a failure.
 	captures *capturecache.Cache
+	// dialClient performs the WebSocket handshake (nil: http.DefaultClient).
+	dialClient *http.Client
 	// httpClient performs the out-of-band capture upload. Separate from the WS
 	// dial: this is a plain signed POST to the attachment endpoint.
 	httpClient *http.Client
@@ -287,6 +297,12 @@ func WithPingInterval(interval time.Duration) Option {
 // in tests to force a fast timeout).
 func WithRequestTimeout(timeout time.Duration) Option {
 	return func(b *WSBackend) { b.requestTimeout = timeout }
+}
+
+// WithDialClient overrides the HTTP client of the WebSocket handshake (used in
+// tests to reach an in-memory server).
+func WithDialClient(client *http.Client) Option {
+	return func(b *WSBackend) { b.dialClient = client }
 }
 
 // WithEnvRefAllow sets the agent's `${env:}` allowlist (config.Config.EnvRefAllowed).
@@ -863,9 +879,21 @@ func (b *WSBackend) ensureConn(ctx context.Context) error {
 // runs at a time, whichever path triggered it. When paced, it enforces the
 // lastDial min-spacing (the lazy request() path); the reconnect supervisor
 // passes paced=false because it owns its own backoff schedule.
+//
+// While the server refuses this agent, it returns the RefusedError at once
+// until the next dial is due, paced or not: checked before dialMu, and again
+// under it for the callers that waited for the dial that was refused.
 func (b *WSBackend) dialOnce(ctx context.Context, paced bool) error {
+	if refused := b.refusedUntilDue(); refused != nil {
+		return refused
+	}
+
 	b.dialMu.Lock()
 	defer b.dialMu.Unlock()
+
+	if refused := b.refusedUntilDue(); refused != nil {
+		return refused
+	}
 
 	b.mu.Lock()
 	if b.conn != nil {
@@ -900,11 +928,16 @@ func (b *WSBackend) dialOnce(ctx context.Context, paced bool) error {
 	b.lastDial = time.Now()
 	b.mu.Unlock()
 
+	dial := b.dialEnroll
 	if enrolled {
-		return b.dialReconnectOrEnroll(ctx)
+		dial = b.dialReconnectOrEnroll
 	}
 
-	return b.dialEnroll(ctx)
+	if err := dial(ctx); err != nil {
+		return b.noteDialFailure(ctx, err)
+	}
+
+	return nil
 }
 
 // dialReconnectOrEnroll reconnects with the persisted identity. When the server
@@ -921,13 +954,21 @@ func (b *WSBackend) dialReconnectOrEnroll(ctx context.Context) error {
 
 	b.mu.Lock()
 	oldUID := b.identity.AgentUID
+	firstTry := b.refusal.err == nil
 	b.mu.Unlock()
 
-	b.logger.WarnContext(ctx,
-		"Server refused the persisted agent identity, enrolling again with SP_AGENT_ENROLLMENT_TOKEN",
-		"agent_uid", oldUID, "error", err)
+	// The later tries of a refusal already have their own line.
+	if firstTry {
+		b.logger.WarnContext(ctx,
+			"Server refused the persisted agent identity, enrolling again with SP_AGENT_ENROLLMENT_TOKEN",
+			"agent_uid", oldUID, "error", err)
+	}
 
 	if enrollErr := b.dialEnroll(ctx); enrollErr != nil {
+		if errors.Is(enrollErr, ErrAuthRefused) || errors.Is(enrollErr, ErrEnrollRejected) {
+			return fmt.Errorf("%w; %w: %w", err, errReenrollRefused, enrollErr)
+		}
+
 		return fmt.Errorf("%w; enrolling again failed: %w", err, enrollErr)
 	}
 
@@ -964,17 +1005,26 @@ func (b *WSBackend) reconnectUntilConnected(ctx context.Context) {
 			return
 		}
 
-		if delay > 0 {
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(delay):
-			}
+		if delay > 0 && !sleepCtx(ctx, delay) {
+			return
 		}
 
 		err := b.dialOnce(ctx, false)
 		if err == nil {
 			return
+		}
+
+		// Refused: wait for the shared pace (noteDialFailure logged the dial),
+		// and start the normal backoff over if another failure follows.
+		var refused *RefusedError
+		if errors.As(err, &refused) {
+			if !sleepCtx(ctx, refused.RetryIn) {
+				return
+			}
+
+			delay = 0
+
+			continue
 		}
 
 		delay = nextReconnectDelay(delay)
@@ -984,6 +1034,16 @@ func (b *WSBackend) reconnectUntilConnected(ctx context.Context) {
 			"last_received", formatActivity(b.lastInbound.Load()),
 			"last_sent", formatActivity(b.lastOutbound.Load()),
 		}, b.elapsedAttrs("offline_for", b.disconnectedSince())...)...)
+	}
+}
+
+// sleepCtx waits d, and reports false when ctx ended first.
+func sleepCtx(ctx context.Context, d time.Duration) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(d):
+		return true
 	}
 }
 
@@ -1096,6 +1156,10 @@ func (b *WSBackend) dialEnroll(ctx context.Context) error {
 	if err := wsjson.Read(ctx, conn, &enrolled); err != nil || enrolled.Type != agents.MsgTypeEnrolled {
 		_ = conn.Close(CloseProtocolError, "no enrolled ack")
 
+		if err == nil {
+			return fmt.Errorf("%w: %s (%s)", ErrEnrollRejected, enrolled.Title, enrolled.Code)
+		}
+
 		return fmt.Errorf("enrollment rejected: %w", err)
 	}
 
@@ -1175,6 +1239,7 @@ func (b *WSBackend) activateConn(
 	b.reportsOnce = hello.ReportsOnce
 	b.idleWindow = storedIdleWindow(hello)
 	b.conn = conn
+	b.refusal = refusal{}
 	b.connectedAt = time.Now()
 	b.describes = described != nil
 
@@ -1281,6 +1346,7 @@ func (b *WSBackend) dial(ctx context.Context, headers http.Header) (*websocket.C
 	defer cancel()
 
 	conn, resp, err := websocket.Dial(dialCtx, b.serverURL+wsPath, &websocket.DialOptions{
+		HTTPClient: b.dialClient,
 		HTTPHeader: headers,
 		// The server's pings and pongs are proof it is there: the idle-aware
 		// ping loop (pingLoop) only pings a server it has not heard from.
@@ -1312,6 +1378,11 @@ func (b *WSBackend) dial(ctx context.Context, headers http.Header) (*websocket.C
 
 		if status == http.StatusUnauthorized {
 			return nil, fmt.Errorf("dial %s (status %d): %w: %w", wsPath, status, ErrAuthRefused, err)
+		}
+
+		// Only a signed reconnect names an agent that can be revoked.
+		if status == http.StatusForbidden && headers.Get("X-Sp-Agent-Uid") != "" {
+			return nil, fmt.Errorf("dial %s (status %d): %w: %w", wsPath, status, ErrAgentRevoked, err)
 		}
 
 		return nil, fmt.Errorf("dial %s (status %d): %w", wsPath, status, err)

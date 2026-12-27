@@ -2,6 +2,7 @@ package checkworker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -16,6 +17,9 @@ import (
 // permanently and leave the region offline until a restart. Retry forever
 // with capped backoff — a deterministic failure stays visible as a WARN
 // every maxDelay interval, which beats a silently dead goroutine.
+//
+// A server that refuses the agent (backend.RefusedError) sets the pace: the
+// next attempt waits for the next dial, and the backend logs each of them.
 func retryRegister(
 	ctx context.Context,
 	workerBackend backend.WorkerBackend,
@@ -38,13 +42,20 @@ func retryRegister(
 			return nil, fmt.Errorf("worker registration abandoned: %w", err)
 		}
 
-		logger.WarnContext(ctx, "Worker registration failed, retrying",
-			"worker_slug", worker.Slug, "attempt", attempt, "retry_in", delay, "error", err)
+		wait := delay
+
+		var refused *backend.RefusedError
+		if errors.As(err, &refused) {
+			wait = max(wait, refused.RetryIn)
+		} else {
+			logger.WarnContext(ctx, "Worker registration failed, retrying",
+				"worker_slug", worker.Slug, "attempt", attempt, "retry_in", wait, "error", err)
+		}
 
 		select {
 		case <-ctx.Done():
 			return nil, fmt.Errorf("worker registration abandoned: %w", err)
-		case <-time.After(delay):
+		case <-time.After(wait):
 		}
 
 		if delay *= 2; delay > maxDelay {
