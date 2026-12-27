@@ -90,8 +90,8 @@ has stored credentials. To remove it, revoke it in the agent list.
 
 ## 3. Run the agent
 
-The agent is the standard SolidPing container in agent mode — no separate
-binary, no database. (On Android, install the [Android agent app](./android-agent.md)
+The agent is SolidPing itself in agent mode: no separate program, no
+database. (On Android, install the [Android agent app](./android-agent.md)
 instead and paste the token there.)
 
 With Docker:
@@ -131,6 +131,34 @@ Every later connection authenticates with an Ed25519 signature over
 `method|requestURI|timestamp|nonce|sha256(body)` (±5 minutes of clock skew,
 replay-protected) — there is no bearer token to steal, and the database only
 ever holds public keys.
+
+### On a Linux host without Docker {#linux-without-docker}
+
+Since v0.79, the dashboard also gives a one-line install, in the **Linux** tab
+next to `docker run`:
+
+```bash
+curl -fsSL https://solidping.io/install.sh | sh -s -- \
+  --agent-server https://solidping.example.com \
+  --agent-token spe_…
+```
+
+It installs the signed SolidPing package of your distribution (or the release
+binary, on another Linux with systemd), writes the agent settings to
+`/var/lib/solidping/config.env`, starts the service and waits until the agent
+is enrolled. Its identity is in `/var/lib/solidping/agent-keys.json`.
+
+- The token enrolls one agent: create a new one for each host. If it expired
+  before the agent enrolled, run the command again with a new token.
+- The host must not already hold a SolidPing server, which uses the same
+  service: the script stops without changing anything.
+- An `http://` server is refused, except on the host itself. On a trusted
+  network, add `--agent-allow-insecure`.
+- The agent runs the latest release and does not follow the server's version:
+  upgrade the package with the system (`apt upgrade`, `dnf upgrade`...), then
+  restart the service.
+- To remove it, revoke the agent in the dashboard, then run the script with
+  `--uninstall --purge`.
 
 ### Docker checks through the local socket
 

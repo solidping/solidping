@@ -111,6 +111,7 @@ export default tseslint.config(
             "Java",
             "Bedrock",
             "Kubernetes",
+            "Linux",
             // Protocols and units.
             "UDP",
             "TCP",

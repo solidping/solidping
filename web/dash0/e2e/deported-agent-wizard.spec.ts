@@ -154,6 +154,11 @@ test.describe.serial("Register an agent wizard", () => {
     await expect(dockerCompose).toContainText(mintedToken);
     await expect(dockerCompose).toContainText(serverOrigin);
 
+    await page.getByTestId("wizard-tab-linux").click();
+    const linux = page.getByTestId("wizard-snippet-linux");
+    await expect(linux).toContainText(`--agent-token ${mintedToken}`);
+    await expect(linux).toContainText(`--agent-server ${serverOrigin}`);
+
     await page.getByTestId("wizard-tab-kubernetes").click();
     const kubernetes = page.getByTestId("wizard-snippet-kubernetes");
     await expect(kubernetes).toContainText(mintedToken);

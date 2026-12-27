@@ -252,7 +252,7 @@
     },
     "features/private-locations.md": {
       "sourceHash": "sha256:6b7d43b1838afc681e59eea15a2af97f51416ec99069db2dfaf32e737a8793f2",
-      "translatedHash": "sha256:746c8343e49571061a516e1b89730ea7c36e0b092b61dd34e25e5245e3612512"
+      "translatedHash": "sha256:c5853ba47e73c060fc7ba83ff017daf8fdb51843653dc7dcaac60c70d8ba9aba"
     },
     "features/region-placement.md": {
       "sourceHash": "sha256:6fe646ebc3ecf8a5ab917c135eae77aabdce2567db675f151de8d4271961279d",
@@ -355,8 +355,8 @@
       "translatedHash": "sha256:b3d1148dab82be8cc53a94f24c61b277e345da18bf466c26d5ecbc283f3e4eec"
     },
     "installation/linux.md": {
-      "sourceHash": "sha256:72583b5ab5f66f030633aff13c513d1a6431365b4b75b80322836746aaf419e9",
-      "translatedHash": "sha256:f0263e6e2df6e5d9469f730639e555ab11b69e93a8d5633e4f6fa464c3c61738"
+      "sourceHash": "sha256:6ec89dcbcba85e00bfb450e852423d5d9038862b04478187ec335a3fa811315c",
+      "translatedHash": "sha256:49f01b5519b58ef7732103809bc91c9ff698945ce0fb92e1ae33d14591bcd9e4"
     },
     "installation/macos.md": {
       "sourceHash": "sha256:1eca94f62198ff56c558471d287d9a4c047eb17ec6ab403c6504ce30ddfa4f12",
