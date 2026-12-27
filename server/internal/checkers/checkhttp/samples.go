@@ -1,6 +1,7 @@
 package checkhttp
 
 import (
+	"net/url"
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
@@ -404,12 +405,17 @@ func defacementSample() checkerdef.CheckSpec {
 		})
 	}
 
+	// Built with url.URL rather than as a constant: CodeQL reads a constant URL as
+	// an unescaped hostname regex, because it shares the config map with
+	// body_pattern (go/incomplete-hostname-regexp, a false positive).
+	sampleURL := url.URL{Scheme: "https", Host: "www.acme.com"}
+
 	return checkerdef.CheckSpec{
 		Name:   "Website defacement",
 		Slug:   "http-website-defacement",
 		Period: 5 * time.Minute,
 		Config: (&HTTPConfig{
-			URL:                    "https://www.acme.com",
+			URL:                    sampleURL.String(),
 			Method:                 methodGET,
 			ExpectedStatusCodes:    []string{statusCodePattern2XX},
 			CaptureFailureResponse: true,
