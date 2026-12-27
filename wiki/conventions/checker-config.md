@@ -748,11 +748,12 @@ Uses Server List Ping (Java 1.7+ status protocol over TCP) or RakNet Unconnected
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `url` | string | R | | Panel URL, http(s), no credentials, query or fragment. The target field of the key |
-| `apiKey` | string | R | | Client API key (`ptlc_`), a secret field (`ConfigPrivate` or sealed) |
+| `apiKey` | string | R | | Client API key (`ptlc_`, `pacc_` on Pelican), a secret field (`ConfigPrivate` or sealed) |
 | `server` | string | O | | Server identifier, `[A-Za-z0-9-]{1,64}`. Empty: panel mode |
+| `allServers` | bool | O | false | Panel mode: list with `type=admin-all`. Refused with `server`. An empty list from an account that is not `admin` is `ErrNotAdministrator` (down, failed listing), never an empty panel |
 | `maxCpuPercent` / `maxMemoryPercent` / `maxDiskPercent` | int | O | 0 (off) | Warning thresholds, 0-100, in percent of the server's own limit; a limit of 0 (unlimited) is never compared |
 | `timeout` | duration | O | 10s | Per call (max: 30s) |
-| `discovery` | object | O | | Panel mode: lists the servers (`Discover`, 50 a page, `goneAfter` 2) |
+| `discovery` | object | O | | Panel mode: lists the servers (`Discover`, 50 a page, `goneAfter` 2). `autoCreate`: `off` or `all`, not with `server` |
 
 Panel mode calls `GET /api/client/account` then `GET /api/client?per_page=1`. Server mode calls
 `GET /api/client/servers/{id}` then `/resources`: suspended, install failed, `stopping` and `offline`
@@ -760,4 +761,6 @@ are down; installing, transferring, restoring, node maintenance, `starting` and 
 429 is `error` (the key is throttled, not the panel). Redirects are not followed (the key would
 follow them). Findings carry the default allocation; the suggester (`internal/discovery/pterodactyl.go`)
 adds a `minecraft` or `a2s` check only for eggs whose query port is the game port. A promoted server
-check gets the panel's key through `checks.Service.InheritSourceSecrets` (same type, equal target fields).
+check gets the panel's key through `checks.Service.InheritSourceSecrets` (same type, equal target fields),
+and a key changed on the panel check goes to the automatic checks that still hold the previous one
+(`shareChangedSecrets`).

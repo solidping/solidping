@@ -2199,8 +2199,8 @@ jeu [Pterodactyl](https://pterodactyl.io) (ou un panneau Pelican, qui garde la
 même API client) par son API client. Il ne fait que lire : il ne démarre,
 n'arrête ni ne modifie jamais un serveur.
 
-Créez une **clé d'API client** (`ptlc_…`) dans le panneau, sous *Compte*, puis
-*Identifiants API*. Les clés d'application (`ptla_…`) sont refusées. La clé est
+Créez une **clé d'API client** (`ptlc_…`, ou `pacc_…` sur Pelican) dans le panneau,
+sous *Compte*, puis *Identifiants API*. Les clés d'application (`ptla_…`) sont refusées. La clé est
 un secret : elle est chiffrée au repos et n'est plus jamais affichée.
 
 | Champ | Type | Obligatoire | Description |
@@ -2208,6 +2208,7 @@ un secret : elle est chiffrée au repos et n'est plus jamais affichée.
 | `url` | string | Oui | URL du panneau, comme `https://panel.acme.com` |
 | `apiKey` | string | Oui | Clé d'API client, secrète |
 | `server` | string | Non | Identifiant du serveur, les 8 caractères de son adresse dans le panneau. Vide : le contrôle surveille le panneau lui-même |
+| `allServers` | bool | Non | Mode panneau seulement, depuis la v0.79 : voir tous les serveurs du panneau, avec la [clé d'un administrateur](#pterodactyl-key). Par défaut `false` : seulement les serveurs que le propriétaire de la clé possède ou partage |
 | `maxCpuPercent` | int | Non | Avertit au-delà de cette part de la limite CPU du serveur (0 = désactivé) |
 | `maxMemoryPercent` | int | Non | Avertit au-delà de cette part de la limite mémoire du serveur (0 = désactivé) |
 | `maxDiskPercent` | int | Non | Avertit au-delà de cette part de la limite disque du serveur (0 = désactivé) |
@@ -2224,9 +2225,40 @@ les joueurs atteignent le jeu quoi que fasse le panneau). Les autres jeux n'ont
 pas de contrôle de jeu, car leur port de requête n'est pas le port du jeu ; le
 contrôle de serveur les couvre quand même. Un contrôle de serveur promu depuis
 le listage reprend la clé d'API du contrôle du panneau. Cela ne marche que si
-la clé a été stockée par le serveur : une clé chiffrée dans le navigateur pour
-un emplacement privé ne peut pas être copiée, et le contrôle de serveur se crée
-alors à la main.
+le serveur peut lire la clé : sur une localisation privée, elle est chiffrée pour
+les agents et ne peut pas être copiée, et le contrôle de serveur se crée alors à
+la main.
+
+*Depuis la v0.79*, le contrôle du panneau peut aussi
+[créer ces contrôles tout seul](./discovery.md#game-panels), et les mettre en pause
+quand leur serveur est supprimé :
+
+```json
+{
+  "url": "https://panel.acme.com",
+  "apiKey": "ptlc_...",
+  "allServers": true,
+  "discovery": { "period": "5m", "autoCreate": "all" }
+}
+```
+
+#### La clé du panneau {#pterodactyl-key}
+
+*Depuis la v0.79.*
+
+- **Portée.** Un panneau ne liste à une clé que les serveurs que son propriétaire
+  possède ou partage. Avec `allServers`, la clé d'un administrateur les liste tous.
+  Si la clé n'est pas celle d'un administrateur, le panneau répond par une liste
+  vide : le contrôle passe alors en panne avec la raison, et aucun contrôle n'est
+  mis en pause.
+- **Sécurité.** La clé d'un administrateur donne un large accès au panneau. Créez un
+  utilisateur dédié à SolidPing, et limitez la clé à l'IP de SolidPing dans le
+  panneau.
+- **Une nouvelle clé.** Changez-la sur le contrôle du panneau : les contrôles créés
+  par la découverte la prennent aussitôt, s'ils sont sur la même URL et portent
+  encore la clé précédente. Un contrôle avec une autre clé, promu à la main ou géré
+  par config-as-code garde la sienne. Ne changez pas l'URL dans le même
+  enregistrement : une clé ne part jamais vers une autre adresse.
 
 **Mode serveur** (`server` renseigné). L'état que rapporte le panneau décide :
 

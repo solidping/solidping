@@ -48,7 +48,7 @@ cluster du contrôle.
 
 Un contrôle de serveur `pterodactyl` promu depuis le listage d'un panneau
 reprend la clé d'API du contrôle du panneau, quand les deux visent la même URL
-de panneau. Une clé chiffrée dans le navigateur pour un emplacement privé ne
+de panneau. Une clé chiffrée pour les agents d'une localisation privée ne
 peut pas être copiée : la promotion répond 409 et le contrôle de serveur se
 crée à la main.
 
@@ -75,7 +75,7 @@ contrôle :
 | `schedule` | `periodic` | `periodic` liste une fois par `period`, après un résultat up. `manual` ne liste que sur **Découvrir maintenant**. |
 | `period` | `15m` | Fréquence des listages d'un contrôle périodique, de `5m` à `24h`. Refusé avec `manual`. |
 | `goneAfter` | Selon le type (tableau ci-dessus) | Nombre de listages complets consécutifs qui peuvent manquer une chose avant qu'elle soit partie, de `1` à `30`. Refusé avec `manual`. |
-| `autoCreate` | `off` | `docker` seulement : `labeled` ou `all` [crée aussi les contrôles](#automatic-checks) des conteneurs. Refusé avec `manual`. |
+| `autoCreate` | `off` | `docker` : `labeled` ou `all` [crée aussi les contrôles](#automatic-checks) des conteneurs. `pterodactyl`, depuis la v0.79 : `all` crée [ceux des serveurs](#game-panels). Refusé avec `manual`. |
 | `address` | Aucune | `docker` seulement : le nom d'hôte ou l'IP où répondent les [ports publiés](#docker-host-address). |
 
 **Un contrôle manuel est un instantané.** Il ne liste que quand un
@@ -165,7 +165,8 @@ Un contrôle `docker` qui liste peut aussi créer les contrôles de ses
 conteneurs : un nouveau conteneur est surveillé sans que personne ne le
 promeuve. C'est désactivé par défaut. Un admin l'active dans la section
 **Découverte** du formulaire du contrôle : **Créer les contrôles
-automatiquement**.
+automatiquement**. Un contrôle sur un [panneau de jeu](#game-panels) fait de même
+pour ses serveurs.
 
 | Réglage | `autoCreate` | Crée des contrôles pour |
 |---|---|---|
@@ -298,6 +299,59 @@ disparu, jamais mis en pause.
   l'agent doit être mis à jour.
 - Un conteneur est vu au listage suivant, 5 minutes au plus tôt, ou avec
   **Découvrir maintenant**.
+
+### Panneaux de jeu {#game-panels}
+
+*Depuis la v0.79.*
+
+Un contrôle [`pterodactyl`](./check-types.md#pterodactyl) sur un panneau
+Pterodactyl ou Pelican peut créer les contrôles des serveurs du panneau.
+Choisissez **Pour tous les serveurs** dans **Créer les contrôles
+automatiquement**, ou écrivez la config :
+
+```json
+{
+  "url": "https://panel.acme.com",
+  "apiKey": "ptlc_...",
+  "allServers": true,
+  "discovery": { "period": "5m", "autoCreate": "all" }
+}
+```
+
+`allServers` liste tous les serveurs du panneau, et demande la clé d'un
+administrateur. Sans lui, le contrôle ne liste que les serveurs que le
+propriétaire de la clé possède ou partage. `labeled` et `address` sont refusés :
+un serveur n'a pas de label `solidping.*`, et le panneau donne son adresse. Le
+champ `server` doit être vide.
+
+| Contrôle | Créé au premier listage où |
+|---|---|
+| Contrôle de serveur | Le panneau dit le serveur prêt : ni en installation, ni suspendu, ni en restauration de sauvegarde, et son installation n'a pas échoué |
+| Contrôle [Minecraft](./check-types.md#minecraft) ou [A2S](./check-types.md#a2s-game-server-source--steam) | Le serveur est prêt, et son adresse est une IP publique ou un nom d'hôte (son alias, ou son nœud). Sur une adresse privée, il reste une suggestion |
+
+| Le serveur est | Ses contrôles automatiques |
+|---|---|
+| Arrêté, planté ou suspendu | Continuent. Le contrôle de serveur passe en panne et ouvre un incident |
+| Renommé | Prennent le nouveau nom, sauf si vous l'avez changé |
+| Supprimé, pendant `goneAfter` listages de suite | Sont mis en pause avec leur historique, jamais supprimés. D'ici là, le contrôle de serveur peut passer en panne |
+| Listé à nouveau | Reprennent |
+
+- **Pour laisser un serveur de côté**, supprimez ses contrôles, ou écartez ses
+  suggestions. La découverte ne les recrée pas.
+- **Pour un arrêt prévu**, utilisez une
+  [fenêtre de maintenance](./maintenance-windows.md) ou mettez le contrôle en pause.
+  Le panneau ne dit pas si un arrêt était voulu.
+- **Pour montrer tous les serveurs sur une page de statut**, ajoutez une
+  [section dynamique](./status-pages.md#dynamic-sections) sur le label
+  `discovery-source`, avec l'uid du contrôle du panneau comme valeur. Chaque
+  contrôle créé par la découverte le porte.
+- **Pour une nouvelle clé d'API**, changez-la seulement sur le contrôle du
+  panneau : voir [la clé du panneau](./check-types.md#pterodactyl-key).
+- **Un panneau sur un réseau privé** doit être joignable par le serveur SolidPing.
+  Depuis une [localisation privée](./private-locations.md), le contrôle surveille
+  le panneau et suggère ses serveurs, mais les contrôles de serveur ne sont pas
+  créés : la clé est chiffrée pour les agents de la localisation, et le serveur ne
+  peut pas la copier.
 
 ## Depuis un contrôle {#from-a-check}
 

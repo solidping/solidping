@@ -46,8 +46,8 @@ check shows it. The `kubernetes` listing uses the cluster connection of the
 check.
 
 A `pterodactyl` server check promoted from a panel listing takes the API key
-of the panel check, when both point at the same panel URL. A key encrypted in
-the browser for a private location cannot be copied: the promotion answers 409
+of the panel check, when both point at the same panel URL. A key encrypted
+for the agents of a private location cannot be copied: the promotion answers 409
 and the server check is created by hand.
 
 To create one, **Organization → Discovery → New listing check** opens the
@@ -71,7 +71,7 @@ Discovery is turned on with the `discovery` key of the check's config:
 | `schedule` | `periodic` | `periodic` lists once per `period`, after an up result. `manual` lists only on **Discover now**. |
 | `period` | `15m` | How often a periodic check lists, `5m` to `24h`. Refused with `manual`. |
 | `goneAfter` | Per type (table above) | How many complete listings in a row may miss a thing before it is gone, `1` to `30`. Refused with `manual`. |
-| `autoCreate` | `off` | `docker` only: `labeled` or `all` also [creates the checks](#automatic-checks) of the containers. Refused with `manual`. |
+| `autoCreate` | `off` | `docker`: `labeled` or `all` also [creates the checks](#automatic-checks) of the containers. `pterodactyl`, since v0.79: `all` creates [those of the servers](#game-panels). Refused with `manual`. |
 | `address` | None | `docker` only: the host name or IP where the [published ports](#docker-host-address) answer. |
 
 **A manual check is a snapshot.** It lists only when an admin clicks
@@ -155,7 +155,8 @@ is one row: a listing updates the rows it found before.
 A `docker` check that lists can also create the checks of its containers, so
 that a new container is monitored without anyone promoting it. It is off by
 default, and an admin turns it on in the **Discovery** section of the check
-form: **Create checks automatically**.
+form: **Create checks automatically**. A check on a
+[game panel](#game-panels) does the same for its servers.
 
 | Setting | `autoCreate` | Creates checks for |
 |---|---|---|
@@ -287,6 +288,56 @@ longer changes it. A check promoted by hand is only flagged gone, never paused.
   upgraded.
 - A container is seen at the next listing, 5 minutes at the soonest, or on
   **Discover now**.
+
+### Game panels {#game-panels}
+
+*Since v0.79.*
+
+A [`pterodactyl`](./check-types.md#pterodactyl) check on a Pterodactyl or Pelican
+panel can create the checks of the panel's servers. Choose **For all servers** in
+**Create checks automatically**, or write the config:
+
+```json
+{
+  "url": "https://panel.acme.com",
+  "apiKey": "ptlc_...",
+  "allServers": true,
+  "discovery": { "period": "5m", "autoCreate": "all" }
+}
+```
+
+`allServers` lists every server of the panel, and needs the key of an
+administrator. Without it, the check lists only the servers that the key's owner
+owns or shares. `labeled` and `address` are refused: a server has no `solidping.*`
+label, and the panel gives its address. The `server` field must be empty.
+
+| Check | Created at the first listing where |
+|---|---|
+| Server check | The panel reports the server ready: not installing, not suspended, not restoring a backup, and its installation did not fail |
+| [Minecraft](./check-types.md#minecraft) or [A2S](./check-types.md#a2s-game-server-source--steam) check | The server is ready, and its address is a public IP or a host name (its alias, or its node). On a private address it stays a suggestion |
+
+| The server is | Its automatic checks |
+|---|---|
+| Stopped, crashed or suspended | Keep running. The server check is down and opens an incident |
+| Renamed | Take the new name, unless you changed it |
+| Deleted, for `goneAfter` listings in a row | Are paused with their history, never deleted. Until then, the server check can go down |
+| Listed again | Are resumed |
+
+- **To leave a server out**, delete its checks, or dismiss its suggestions.
+  Discovery does not create them again.
+- **For a planned stop**, use a
+  [maintenance window](./maintenance-windows.md) or pause the check. The panel does
+  not say whether a stop was wanted.
+- **To show all the servers on a status page**, add a
+  [dynamic section](./status-pages.md#dynamic-sections) on the label
+  `discovery-source` with the uid of the panel check as its value. Each check that
+  discovery creates carries it.
+- **For a new API key**, change it on the panel check only: see
+  [the key of the panel](./check-types.md#pterodactyl-key).
+- **A panel on a private network** must be reached by the SolidPing server. From a
+  [private location](./private-locations.md), the check watches the panel and
+  suggests its servers, but the server checks are not created: the key is
+  encrypted for the agents of the location, and the server cannot copy it.
 
 ## From a check
 
