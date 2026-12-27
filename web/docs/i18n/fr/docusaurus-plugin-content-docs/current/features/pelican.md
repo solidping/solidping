@@ -16,7 +16,7 @@ du binaire ni de l'image Docker de SolidPing : elle se trouve dans
 [`integrations/pelican/`](https://github.com/fclairamb/solidping/tree/main/integrations/pelican)
 du dépôt.
 
-## Ce qu'elle fait
+## Ce qu'elle fait {#what-it-does}
 
 | Dans le panneau | Dans SolidPing |
 |---|---|
@@ -34,7 +34,7 @@ panneau.
 La clé a les droits de l'administrateur qui appuie sur **Connect** : utilisez un
 administrateur dédié.
 
-## Installation
+## Installation {#installation}
 
 Construisez le zip avec `integrations/pelican/build.sh` (`jq` et `zip` requis) et
 importez-le dans **Admin > Plugins**, ou copiez le dossier
@@ -49,7 +49,7 @@ un) : les appels faits à l'installation ou à la suppression d'un serveur sont 
 en file. Un SolidPing injoignable ne bloque jamais une installation ni une
 suppression.
 
-## Réglages
+## Réglages {#settings}
 
 Dans **Admin > Plugins**, ouvrez les réglages de SolidPing. Ils sont enregistrés
 dans le fichier `.env` du panneau.
@@ -67,7 +67,7 @@ sur **Test connection**, puis sur **Connect**. Un nouvel appui sur **Connect** m
 à jour le même contrôle avec la même clé. Refaites-le après tout changement de
 réglage.
 
-## Un panneau sur un réseau privé
+## Un panneau sur un réseau privé {#a-panel-on-a-private-network}
 
 Si SolidPing ne peut pas joindre le panneau, faites tourner un
 [emplacement privé](./private-locations.md) à côté et indiquez-le dans **Private
@@ -78,7 +78,7 @@ sont scellés pour ses agents ; SolidPing ne peut donc pas copier la clé du pan
 sur les contrôles des serveurs. Les serveurs sont alors **proposés**, à
 promouvoir par vos soins, au lieu d'être créés automatiquement.
 
-## Désinstallation
+## Désinstallation {#uninstalling}
 
 Désinstaller l'extension laisse en place :
 
