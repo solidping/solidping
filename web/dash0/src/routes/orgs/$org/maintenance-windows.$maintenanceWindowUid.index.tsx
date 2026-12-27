@@ -42,6 +42,7 @@ import {
   formatOccurrenceDate,
   nextOccurrences,
 } from "@/lib/maintenance-window-schedule";
+import { statusPageLabel } from "@/lib/status-page-label";
 
 export const Route = createFileRoute(
   "/orgs/$org/maintenance-windows/$maintenanceWindowUid/",
@@ -401,7 +402,7 @@ function MaintenanceWindowDetailPage() {
                   params={{ org, statusPageUid: page.uid }}
                 >
                   <Badge variant="secondary" className="hover:bg-secondary/70">
-                    {page.name}
+                    {statusPageLabel(page)}
                   </Badge>
                 </Link>
               ))}

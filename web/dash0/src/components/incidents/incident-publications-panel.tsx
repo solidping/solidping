@@ -44,6 +44,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { localizeGenerated } from "@/lib/localized-text";
+import { statusPageLabel } from "@/lib/status-page-label";
 
 // The three severities the API accepts. Rendered from one list so the picker
 // and the badge on an already-published incident can never drift apart — the
@@ -193,7 +194,7 @@ export function IncidentPublicationsPanel({
                 <SelectContent>
                   {availablePages.map((page) => (
                     <SelectItem key={page.uid} value={page.uid}>
-                      {page.name}
+                      {statusPageLabel(page)}
                     </SelectItem>
                   ))}
                 </SelectContent>

@@ -73,7 +73,7 @@ func validatePage(page *checks.ExportStatusPage, seen map[string]bool, refs *ref
 		return err
 	}
 
-	if page.Name == "" {
+	if strings.TrimSpace(page.Name) == "" {
 		return invalidf("status page %q needs a name", page.Slug)
 	}
 

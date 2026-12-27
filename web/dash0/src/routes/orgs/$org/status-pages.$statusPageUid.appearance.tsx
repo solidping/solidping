@@ -28,6 +28,7 @@ import { normalizeTheme } from "@/lib/status-page-theme-json";
 import { useDebounce } from "@/lib/use-debounce";
 import { STATUS_BASE } from "@/lib/base-path";
 import { customCssHasImport, STARTER_TEMPLATE } from "@/lib/custom-css";
+import { statusPageLabel } from "@/lib/status-page-label";
 
 export const Route = createFileRoute(
   "/orgs/$org/status-pages/$statusPageUid/appearance",
@@ -158,7 +159,7 @@ function StatusPageAppearancePage() {
             <span className="truncate">{t("appearance.title")}</span>
           </h1>
           <p className="text-muted-foreground mt-1 truncate">
-            {page.name} — /{page.slug}
+            {statusPageLabel(page)} — /{page.slug}
           </p>
         </div>
         <div className="flex gap-2 shrink-0">
@@ -307,7 +308,7 @@ function StatusPageAppearancePage() {
         </Card>
       </div>
 
-      <StatusPageBadgeCard org={org} pageSlug={page.slug} pageName={page.name} />
+      <StatusPageBadgeCard org={org} pageSlug={page.slug} pageName={statusPageLabel(page)} />
 
       <StatusPageWidgetCard org={org} pageSlug={page.slug} />
     </div>

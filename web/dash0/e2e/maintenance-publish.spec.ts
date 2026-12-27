@@ -75,6 +75,46 @@ test.describe("Maintenance windows published on status pages", () => {
     expect(body.statusPageUids).toEqual([statusPage.uid]);
   });
 
+  // Issue #1877: a page with a blank name was an empty row, next to which the
+  // default-page icon of the list read as a star emoji name. The API refuses
+  // blank names now, so the old row is faked on the way to the browser.
+  test("shows the slug of a page whose name is blank", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+    const suffix = Date.now().toString().slice(-9);
+    const statusPage = await seedStatusPage(page, suffix);
+    const headers = { Authorization: `Bearer ${await token(page)}` };
+    const pageUrl = `${API_BASE}/api/v1/orgs/test/status-pages/${statusPage.uid}`;
+
+    const refused = await page.request.patch(pageUrl, {
+      headers,
+      data: { name: " " },
+    });
+    expect(refused.status()).toBe(422);
+
+    await page.route(/\/api\/v1\/orgs\/test\/status-pages(\?.*)?$/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      for (const row of body.data) {
+        if (row.uid === statusPage.uid) row.name = "";
+      }
+      await route.fulfill({ response, json: body });
+    });
+
+    await page.goto("orgs/test/maintenance-windows/new");
+    await expect(
+      page.locator(`label[for="mw-page-${statusPage.uid}"]`),
+    ).toHaveText(statusPage.slug);
+
+    await page.goto("orgs/test/status-pages");
+    await expect(
+      page.getByRole("link", { name: statusPage.slug, exact: true }),
+    ).toBeVisible();
+
+    await page.request.delete(pageUrl, { headers });
+  });
+
   test("sets the page's maintenance horizons", async ({ authenticatedPage }) => {
     const page = authenticatedPage;
     const suffix = Date.now().toString().slice(-9);
