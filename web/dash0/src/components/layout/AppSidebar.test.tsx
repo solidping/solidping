@@ -60,14 +60,24 @@ const STATE_URL = "/api/v1/me/ui-state/sidebar.groups";
 
 function renderSidebar() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const tree = () => (
     <QueryClientProvider client={client}>
       <SidebarProvider>
         <AppSidebar />
       </SidebarProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(tree());
+  return {
+    navigate: (pathname: string) => {
+      mocks.pathname = pathname;
+      view.rerender(tree());
+    },
+  };
 }
+
+const expanded = (name: string) =>
+  screen.getByTestId(`sidebar-group-${name}-toggle`).getAttribute("aria-expanded");
 
 const isContentClosed = (name: string) =>
   screen
@@ -139,11 +149,53 @@ describe("AppSidebar collapsible groups", () => {
     expect(screen.getByTestId("sidebar-group-public-status-toggle").getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("keeps the group of the active route expanded whatever was saved", async () => {
+  it("opens the group of the active route on arrival whatever was saved", async () => {
     saved = { alerting: false };
     mocks.pathname = "/orgs/acme/on-call/123";
     renderSidebar();
     await waitFor(() => expect(mocks.apiFetch).toHaveBeenCalled());
     expect(screen.getByTestId("sidebar-group-alerting-toggle").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("every click on the active route's group toggles it, and saves what is shown", async () => {
+    mocks.pathname = "/orgs/acme/maintenance-windows";
+    renderSidebar();
+    await waitFor(() => expect(mocks.apiFetch).toHaveBeenCalled());
+    const toggle = screen.getByTestId("sidebar-group-public-status-toggle");
+    expect(expanded("public-status")).toBe("true");
+
+    for (const shown of [false, true, false]) {
+      mocks.apiFetch.mockClear();
+      fireEvent.click(toggle);
+      expect(expanded("public-status")).toBe(String(shown));
+      expect(isContentClosed("public-status")).toBe(!shown);
+      await waitFor(() =>
+        expect(mocks.apiFetch).toHaveBeenCalledWith(
+          STATE_URL,
+          expect.objectContaining({
+            method: "PUT",
+            body: JSON.stringify({ publicStatus: shown }),
+          }),
+        ),
+      );
+    }
+  });
+
+  it("keeps the active group collapsed within the group, and reopens it on re-entry", async () => {
+    mocks.pathname = "/orgs/acme/maintenance-windows";
+    const { navigate } = renderSidebar();
+    await waitFor(() => expect(mocks.apiFetch).toHaveBeenCalled());
+    fireEvent.click(screen.getByTestId("sidebar-group-public-status-toggle"));
+    expect(expanded("public-status")).toBe("false");
+
+    navigate("/orgs/acme/status-pages");
+    expect(expanded("public-status")).toBe("false");
+
+    // Outside the group, the saved choice applies.
+    navigate("/orgs/acme/checks");
+    await waitFor(() => expect(expanded("public-status")).toBe("false"));
+
+    navigate("/orgs/acme/status-pages");
+    expect(expanded("public-status")).toBe("true");
   });
 });
