@@ -1,6 +1,7 @@
 package checkhttp
 
 import (
+	"net/url"
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
@@ -309,6 +310,7 @@ func (c *HTTPChecker) GetSampleConfigs(opts *checkerdef.ListSampleOptions) []che
 		},
 		moonrakerSample(),
 		octoPrintSample(),
+		defacementSample(),
 	}
 }
 
@@ -365,6 +367,59 @@ func octoPrintSample() checkerdef.CheckSpec {
 					},
 				},
 			},
+		}).GetConfig(),
+	}
+}
+
+// defacementPhrases are texts attackers leave on a page they replaced. Words
+// that normal pages use ("ransomware", "exploited", "isis" inside "crisis") are
+// left out on purpose: each one would put a healthy news or security site down.
+//
+//nolint:gochecknoglobals // read-only list
+var defacementPhrases = []string{
+	"hacked by",
+	"h4cked by",
+	"hack3d by",
+	"h4ck3d by",
+	"defaced by",
+	"pwned by",
+	"0wned by",
+	"own3d by",
+	"greetz to",
+	"you have been hacked",
+	"site has been hacked", // also "your site" and "website has been hacked"
+	"hackeado por",
+	"piraté par",
+	"diretas oleh",
+	"сайт взломан",
+}
+
+// defacementSample refuses the usual defacement phrases (spec 2026-12-26-02): a
+// defaced page usually still answers 200. There is one leaf per phrase, so that
+// each can be removed in the form and a failed result shows which one matched.
+func defacementSample() checkerdef.CheckSpec {
+	leaves := make([]AssertionNode, 0, len(defacementPhrases))
+	for _, phrase := range defacementPhrases {
+		leaves = append(leaves, AssertionNode{
+			Type: NodeTypeAssertion, Operator: opNotContains, Value: phrase, IgnoreCase: true,
+		})
+	}
+
+	// Built with url.URL rather than as a constant: CodeQL reads a constant URL as
+	// an unescaped hostname regex, because it shares the config map with
+	// body_pattern (go/incomplete-hostname-regexp, a false positive).
+	sampleURL := url.URL{Scheme: "https", Host: "www.acme.com"}
+
+	return checkerdef.CheckSpec{
+		Name:   "Website defacement",
+		Slug:   "http-website-defacement",
+		Period: 5 * time.Minute,
+		Config: (&HTTPConfig{
+			URL:                    sampleURL.String(),
+			Method:                 methodGET,
+			ExpectedStatusCodes:    []string{statusCodePattern2XX},
+			CaptureFailureResponse: true,
+			BodyAssertions:         &AssertionNode{Type: NodeTypeAnd, Children: leaves},
 		}).GetConfig(),
 	}
 }

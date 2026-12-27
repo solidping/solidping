@@ -191,6 +191,8 @@ test.describe("Private locations", () => {
       enrolledAt: new Date().toISOString(),
       lastSeenAt,
       online: true,
+      startedAt: new Date(Date.now() - 2 * 3600_000 - 60_000).toISOString(),
+      startReason: "crash",
     };
     const neverAgent = {
       uid: "e2e-neverseen-agent",
@@ -199,6 +201,7 @@ test.describe("Private locations", () => {
       fingerprint: "fp-never",
       status: "active",
       enrolledAt: new Date().toISOString(),
+      startedAt: new Date().toISOString(),
     };
 
     await page.route("**/api/v1/orgs/test/agents", async (route) => {
@@ -227,6 +230,10 @@ test.describe("Private locations", () => {
     // `online` flag (spec 2026-09-25-05).
     await expect(page.getByTestId(`agent-online-${seenAgent.uid}`)).toHaveAttribute("data-online", "true");
     await expect(page.getByTestId(`agent-online-${neverAgent.uid}`)).toHaveAttribute("data-online", "false");
+
+    // The uptime of the online agent, with a start nobody asked for in clear.
+    await expect(page.getByTestId(`agent-uptime-${seenAgent.uid}`)).toHaveText(/^Up 2h \d+m · crash$/);
+    await expect(page.getByTestId(`agent-uptime-${neverAgent.uid}`)).toHaveCount(0);
   });
 
   test("an agent below the minimum version shows an Outdated badge with a tooltip", async ({

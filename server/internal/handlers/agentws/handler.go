@@ -836,6 +836,9 @@ type connState struct {
 	// poolStored is the pool report the workers row holds, written once per
 	// connection and again when it changes (pool_report.go).
 	poolStored *agentcrypto.PoolReport
+	// startStored is set once the workers row holds what this connection said
+	// of the agent's start: an agent that restarts opens another connection.
+	startStored bool
 	// rotation is the sealing key rotation waiting for its proof (rotate.go).
 	rotation *pendingRotation
 	// rotationRequested is set once a rotate-key-request went down this

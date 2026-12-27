@@ -234,6 +234,33 @@ bodyAssertions:
     - { type: assertion, operator: not_contains, value: "at System." }
 ```
 
+##### Détecter une page défigurée {#detect-a-defaced-page}
+
+*Depuis v0.79.*
+
+Une page défigurée (*defacement*) répond en général toujours `200`, donc un contrôle qui ne
+regarde que le code de statut reste disponible. L'exemple **Website defacement** refuse
+15 phrases laissées par les attaquants, comme « hacked by », avec une assertion
+`not_contains` par phrase :
+
+1. Dans le formulaire d'un nouveau contrôle HTTP, cliquez sur **Charger un exemple…** et
+   choisissez **Website defacement**.
+2. Remplacez l'URL, le nom et le slug (sous **Organisation**) par les vôtres.
+3. Sous **Avancé**, retirez les phrases que vos propres pages utilisent. Un site
+   d'actualité ou un blog de sécurité peut légitimement écrire « hacked by ».
+4. Dans le même groupe, ajoutez une assertion `contains` sur un texte toujours présent sur
+   votre page, comme son pied de page. Elle détecte une page remplacée par un contenu
+   qu'aucune liste de phrases ne connaît.
+
+Quand le contrôle passe en panne, le résultat montre quelle phrase a été trouvée, et la
+réponse est conservée comme preuve.
+
+Le contrôle ne voit pas :
+
+- le texte dans une image, ni le texte ajouté par JavaScript ;
+- une phrase coupée par des balises HTML ou écrite avec des entités HTML ;
+- les pages autres que celle qu'il demande.
+
 ##### Assertions JSONPath (`json_path_assertions`) {#jsonpath-assertions-json_path_assertions}
 
 Analyse le corps comme JSON et teste une valeur extraite avec une expression
@@ -2863,7 +2890,7 @@ Tous les types de contrôles prennent en charge ces options communes :
 | `description` | Description | - |
 | `enabled` | Activer/désactiver le contrôle | `true` |
 | `period` | Intervalle du contrôle | `60s` pour la plupart des types (par exemple `5m` pour DNS, `6h` pour SSL) |
-| `timeout` | Délai d'expiration de la requête | Dépend du type |
+| `timeout` | Délai d'expiration de la requête, voir [Délai d'expiration](#check-timeout) | Dépend du type |
 | `regions` | Régions de workers d'où exécuter | Placement automatique sur 2 régions, voir [Placement régional](./region-placement.md) |
 | `confirmationPeriodSeconds` | Secondes d'échecs avant l'ouverture d'un incident (`0` = au premier échec) | `120` |
 | `recoveryPeriodSeconds` | Secondes de résultats réussis avant la résolution de l'incident (`0` = au premier succès) | `120` |
@@ -2873,6 +2900,21 @@ Tous les types de contrôles prennent en charge ces options communes :
 
 Escalade, contrôles avec plusieurs régions (`failQuorum`) et backoff de flapping : voir
 [Incidents](./incidents.md#thresholds).
+
+### Délai d'expiration {#check-timeout}
+
+Un `timeout` que vous réglez est appliqué tel quel. Sans réglage, SolidPing adapte le délai
+au contrôle : 3 fois sa durée habituelle, avec un minimum de 5 secondes et un maximum de
+15 secondes.
+
+Quand une exécution est coupée par un délai adapté de moins de 15 secondes, le contrôle est
+relancé aussitôt avec les 15 secondes complètes, et seule cette deuxième exécution est
+enregistrée. Une cible plus lente que d'habitude n'est donc pas signalée en échec. Un échec
+qui n'est pas un délai dépassé (connexion refusée, mauvaise valeur) est enregistré tout de
+suite.
+
+Les contrôles JavaScript, SMTP et ICMP, ainsi que ceux qui gardent une connexion ouverte
+avec un broker, ne sont pas relancés.
 
 ### Version d'IP {#ip-version}
 

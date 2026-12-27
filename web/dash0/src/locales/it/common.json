@@ -274,6 +274,19 @@
       "android": "App Android"
     }
   },
+  "agentUptime": {
+    "up": "Attivo da {{duration}}",
+    "started": "Avviato: {{date}}",
+    "reason": "Motivo: {{reason}}",
+    "reasons": {
+      "power-on": "accensione",
+      "restart": "riavvio",
+      "update": "aggiornamento",
+      "crash": "arresto anomalo",
+      "watchdog": "non rispondeva più (watchdog)",
+      "brownout": "calo di tensione (brownout)"
+    }
+  },
   "analyticsConsent": {
     "title": "Aiutarci a migliorare SolidPing?",
     "body": "Con il tuo consenso, misuriamo come viene usato il cruscotto e registriamo replay anonimizzati delle sessioni, con ciò che digiti offuscato. Questo imposta cookie di analytics. Il rifiuto non cambia nulla nel cruscotto.",

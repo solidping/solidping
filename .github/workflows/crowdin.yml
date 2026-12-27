@@ -62,7 +62,7 @@ jobs:
             echo "::notice::Crowdin secrets are not set; nothing to sync."
           fi
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         if: steps.secrets.outputs.ok == 'true'
 
       - name: Add the missing languages to the Crowdin project
@@ -109,7 +109,7 @@ jobs:
             echo "::notice::Crowdin secrets (or CI_PAT) are not set; nothing to sync."
           fi
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         if: steps.secrets.outputs.ok == 'true'
 
       - name: Download translations

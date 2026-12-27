@@ -17,11 +17,8 @@ export function formatDuration(ms: number): string {
   return `${seconds}s`;
 }
 
-/** Live-ticking elapsed time since `since`, formatted with formatDuration.
- * Ticks via its own 1s interval (cleared on unmount) — mount it once per
- * logical subject (e.g. one instance per table row) rather than
- * recreating it on every parent re-render, or the ticker resets. */
-export function LiveDuration({ since }: { since: string }) {
+/** Milliseconds since `since`, updated every second. */
+function useElapsed(since: string): number {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -29,8 +26,15 @@ export function LiveDuration({ since }: { since: string }) {
     return () => clearInterval(interval);
   }, []);
 
-  const elapsed = now - new Date(since).getTime();
-  return <>{formatDuration(Math.max(0, elapsed))}</>;
+  return Math.max(0, now - new Date(since).getTime());
+}
+
+/** Live-ticking elapsed time since `since`, formatted with formatDuration.
+ * Ticks via its own 1s interval (cleared on unmount) — mount it once per
+ * logical subject (e.g. one instance per table row) rather than
+ * recreating it on every parent re-render, or the ticker resets. */
+export function LiveDuration({ since }: { since: string }) {
+  return <>{formatDuration(useElapsed(since))}</>;
 }
 
 // LiveDurationAgo wraps the live elapsed time in the locale-appropriate
@@ -40,15 +44,13 @@ export function LiveDuration({ since }: { since: string }) {
 // rather than duplicating a near-identical key per feature namespace.
 export function LiveDurationAgo({ since }: { since: string }) {
   const { t } = useTranslation("checks");
-  const [now, setNow] = useState(() => Date.now());
+  return <>{t("detail.summary.ago", { duration: formatDuration(useElapsed(since)) })}</>;
+}
 
-  useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const elapsed = Math.max(0, now - new Date(since).getTime());
-  return <>{t("detail.summary.ago", { duration: formatDuration(elapsed) })}</>;
+/** "Up 3d 4h 5m", live, for something that started at `since`. */
+export function LiveUptime({ since }: { since: string }) {
+  const { t } = useTranslation("common");
+  return <>{t("agentUptime.up", { duration: formatDuration(useElapsed(since)) })}</>;
 }
 
 // formatDurationCoarse renders only the largest significant unit: "45m",

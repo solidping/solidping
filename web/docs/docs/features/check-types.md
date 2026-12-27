@@ -235,6 +235,33 @@ bodyAssertions:
     - { type: assertion, operator: not_contains, value: "at System." }
 ```
 
+##### Detect a defaced page {#detect-a-defaced-page}
+
+*Since v0.79.*
+
+A defaced page usually still answers `200`, so a check on the status code alone
+stays up. The **Website defacement** sample refuses 15 phrases attackers leave,
+such as "hacked by", with one `not_contains` assertion per phrase:
+
+1. In the form of a new HTTP check, click **Load sample…** and choose
+   **Website defacement**.
+2. Replace the URL, the name and the slug (under **Organization**) with your
+   own.
+3. Under **Advanced**, remove the phrases your own pages use. A news site or a
+   security blog can legitimately write "hacked by".
+4. In the same group, add a `contains` assertion on a text that is always on
+   your page, such as its footer. It catches a page replaced with something no
+   phrase list knows.
+
+When the check goes down, the result shows which phrase matched, and the
+response is kept as evidence.
+
+The check does not see:
+
+- text in an image, or text added by JavaScript;
+- a phrase split by HTML tags or written with HTML entities;
+- any page other than the one it requests.
+
 ##### JSONPath assertions (`json_path_assertions`)
 
 Parses the body as JSON and tests one value plucked out of it with a
@@ -2523,7 +2550,7 @@ All check types support these common options:
 | `description` | Description | - |
 | `enabled` | Enable/disable check | `true` |
 | `period` | Check interval | `60s` for most types (for example `5m` for DNS, `6h` for SSL) |
-| `timeout` | Request timeout | Depends on the type |
+| `timeout` | Request timeout, see [Timeout](#check-timeout) | Depends on the type |
 | `regions` | Worker regions to run from | Automatic placement on 2 regions, see [Region placement](./region-placement.md) |
 | `confirmationPeriodSeconds` | Seconds of failures before an incident opens (`0` = on the first failure) | `120` |
 | `recoveryPeriodSeconds` | Seconds of passing results before the incident resolves (`0` = on the first success) | `120` |
@@ -2533,6 +2560,20 @@ All check types support these common options:
 
 Escalation, checks with several regions (`failQuorum`) and flap backoff: see
 [Incidents](./incidents.md#thresholds).
+
+### Timeout {#check-timeout}
+
+A `timeout` that you set is applied as it is. Without one, SolidPing adapts the
+timeout to the check: 3 times its usual duration, at least 5 seconds and at most
+15 seconds.
+
+When a run is cut by an adapted timeout shorter than 15 seconds, the check runs
+again at once with the full 15 seconds, and only this second run is recorded. A
+target that is slower than usual is therefore not reported as failing. A failure
+that is not a timeout (connection refused, wrong value) is recorded at once.
+
+JavaScript, SMTP and ICMP checks, and the checks that keep a broker connection
+open, are not run a second time.
 
 ### IP version
 

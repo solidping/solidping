@@ -781,6 +781,10 @@ type AgentResponse struct {
 	// System is the host the agent reports it runs on (spec 2026-12-09-01).
 	// Null when it never reported it.
 	System *AgentSystem `json:"system"`
+	// StartedAt is when the agent started, and StartReason why (a
+	// models.StartReason* value). Absent when it did not report them.
+	StartedAt   *time.Time `json:"startedAt,omitempty"`
+	StartReason *string    `json:"startReason,omitempty"`
 	// UpgradeIgnored is set when the server asked the agent to upgrade and it
 	// came back on its old version (its candidate row was asked at least once
 	// for a version it still does not run): the dashboard shows the
@@ -886,6 +890,8 @@ func (s *Service) ListAgents(ctx context.Context, orgSlug string) (*ListAgentsRe
 			SelfUpdated:                  versions[row.UID].selfUpdated,
 			ImageVersion:                 versions[row.UID].imageVersion,
 			System:                       versions[row.UID].system,
+			StartedAt:                    versions[row.UID].startedAt,
+			StartReason:                  versions[row.UID].startReason,
 			UpgradeIgnored:               versions[row.UID].upgradeIgnored,
 			Online:                       regions.IsAgentLive(row.Status, row.LastSeenAt, row.MaxIdleSeconds(), now),
 			MaxIdleSeconds:               row.MaxIdleSeconds(),
@@ -907,6 +913,8 @@ type agentVersion struct {
 	selfUpdated    bool
 	imageVersion   *string
 	system         *AgentSystem
+	startedAt      *time.Time
+	startReason    *string
 	upgradeIgnored bool
 }
 
@@ -991,6 +999,8 @@ func (s *Service) agentVersions(ctx context.Context, rows []*models.Agent) (map[
 				selfUpdated:    worker.SelfUpdated,
 				imageVersion:   worker.ImageVersion,
 				system:         systemOf(worker),
+				startedAt:      worker.StartedAt,
+				startReason:    worker.StartReason,
 				upgradeIgnored: wasAsked && worker.Version != nil && *worker.Version != target,
 			}
 		}
@@ -1081,6 +1091,8 @@ func (s *Service) ListAllAgents(ctx context.Context) (*ListAgentsResponse, error
 			SelfUpdated:         versions[row.UID].selfUpdated,
 			ImageVersion:        versions[row.UID].imageVersion,
 			System:              versions[row.UID].system,
+			StartedAt:           versions[row.UID].startedAt,
+			StartReason:         versions[row.UID].startReason,
 			UpgradeIgnored:      versions[row.UID].upgradeIgnored,
 			MaxIdleSeconds:      row.MaxIdleSeconds(),
 			OfflineAfterSeconds: offlineAfterSeconds(row.MaxIdleSeconds()),
@@ -1125,6 +1137,10 @@ type WorkerResponse struct {
 	Runtime     *string      `json:"runtime"`
 	SelfUpdated bool         `json:"selfUpdated"`
 	System      *AgentSystem `json:"system"`
+	// StartedAt is when the agent started, and StartReason why (a
+	// models.StartReason* value). Absent when it did not report them.
+	StartedAt   *time.Time `json:"startedAt,omitempty"`
+	StartReason *string    `json:"startReason,omitempty"`
 }
 
 // ListWorkersResponse wraps the worker list.
@@ -1200,6 +1216,8 @@ func workerRow(
 		Runtime:          worker.AgentRuntime,
 		SelfUpdated:      worker.SelfUpdated,
 		System:           systemOf(worker),
+		StartedAt:        worker.StartedAt,
+		StartReason:      worker.StartReason,
 	}
 
 	if worker.Region != nil {
