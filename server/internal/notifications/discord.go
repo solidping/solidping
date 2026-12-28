@@ -394,7 +394,7 @@ func (ds *DiscordSender) postThreadReply(
 	// A reminder repeats the alert, so it carries the alert's buttons: the
 	// incident can be taken from the reminder itself (spec 2026-10-12-16).
 	if payload.EventType == eventTypeIncidentReminder {
-		reply.Components = []discord.Component{discord.IncidentActionRow(payload.Incident.UID)}
+		reply.Components = discordAckRow(payload.Incident)
 	}
 
 	result, err := client.CreateMessage(ctx, target, reply)
@@ -436,7 +436,7 @@ func (ds *DiscordSender) buildBotMessage(payload *Payload, settings *models.Disc
 	}
 
 	if actionable(payload.EventType) {
-		msg.Components = []discord.Component{discord.IncidentActionRow(payload.Incident.UID)}
+		msg.Components = discordAckRow(payload.Incident)
 	}
 
 	return msg
@@ -536,6 +536,11 @@ func (ds *DiscordSender) buildIncidentCreatedEmbed(payload *Payload) discord.Emb
 	description := "A new incident has been detected. Please investigate."
 	color := discord.ColorRed
 
+	if isQuietIncident(payload.Incident) {
+		title = checkName + " is down"
+		description = ""
+	}
+
 	// Amber and "is degraded", never "new incident" in red: a degraded check is
 	// usually up right now.
 	if isDegradedIncident(payload.Incident) {
@@ -614,7 +619,7 @@ func (ds *DiscordSender) buildUnackEmbed(payload *Payload) discord.Embed {
 func (ds *DiscordSender) buildUnackUpdateMessage(payload *Payload) *discord.Message {
 	return &discord.Message{
 		Embeds:     []discord.Embed{ds.buildUnackEmbed(payload)},
-		Components: []discord.Component{discord.IncidentActionRow(payload.Incident.UID)},
+		Components: discordAckRow(payload.Incident),
 	}
 }
 
@@ -658,6 +663,15 @@ func (ds *DiscordSender) buildIncidentResolvedEmbed(payload *Payload) discord.Em
 
 	title := "Incident resolved for " + checkName
 	description := "The incident has been automatically resolved."
+
+	if isQuietIncident(payload.Incident) {
+		title = checkName + " is back up"
+		description = ""
+
+		if closedWithoutRecovery(payload.Incident) {
+			title = strings.TrimSpace(closedTag(payload.Incident)) + " " + checkName
+		}
+	}
 
 	if lead := resolvedLeadSentence(payload.Incident); lead != "" {
 		description = lead
@@ -756,6 +770,10 @@ func (ds *DiscordSender) buildIncidentReopenedEmbed(payload *Payload) discord.Em
 		payload.Check.RecoveryPeriodSeconds,
 	)
 	color := discord.ColorRed
+
+	if isQuietIncident(payload.Incident) {
+		title = fmt.Sprintf("%s is down again (relapse #%d)", checkName, payload.Incident.RelapseCount)
+	}
 
 	if isDegradedIncident(payload.Incident) {
 		title = fmt.Sprintf("%s is degraded again (relapse #%d)", checkName, payload.Incident.RelapseCount)
@@ -867,6 +885,10 @@ func (ds *DiscordSender) buildResolvedUpdateMessage(payload *Payload) *discord.M
 		title = fmt.Sprintf("%sClosed %s incident: the check was disabled", incidentRefPrefix(payload.Incident), checkName)
 	}
 
+	if isQuietIncident(payload.Incident) {
+		title = slackResolvedHeadline(payload.Incident, checkName)
+	}
+
 	return &discord.Message{
 		Embeds: []discord.Embed{{
 			Title:     title,
@@ -886,6 +908,6 @@ func (ds *DiscordSender) buildResolvedUpdateMessage(payload *Payload) *discord.M
 func (ds *DiscordSender) buildReopenedUpdateMessage(payload *Payload) *discord.Message {
 	return &discord.Message{
 		Embeds:     []discord.Embed{ds.buildIncidentReopenedEmbed(payload)},
-		Components: []discord.Component{discord.IncidentActionRow(payload.Incident.UID)},
+		Components: discordAckRow(payload.Incident),
 	}
 }

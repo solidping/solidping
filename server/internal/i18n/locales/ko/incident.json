@@ -101,6 +101,7 @@
     "disabledTitle": "{check}이(가) 비활성화되었습니다",
     "disabledPreheader": "{check}이(가) 비활성화되어 인시던트가 종료되었습니다.",
     "disabledBody": "체크가 비활성화되어 이 인시던트가 종료되었습니다. 반드시 복구된 것은 아닙니다.",
+    "closedQuietBody": "반드시 복구된 것은 아닙니다.",
     "textTitle": "{check}이(가) 복구되었습니다",
     "textBody": "{check}의 인시던트가 해결되었습니다."
   },

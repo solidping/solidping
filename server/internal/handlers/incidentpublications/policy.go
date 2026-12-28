@@ -80,7 +80,7 @@ func (s *Service) OnIncidentOpened(ctx context.Context, incident *models.Inciden
 //   - the check is inside an active maintenance window — planned work is not an
 //     incident, and announcing it as one is worse than saying nothing.
 func (s *Service) eligiblePages(ctx context.Context, incident *models.Incident) []eligiblePage {
-	if incident.PagingSuppressed {
+	if incident.PagingSuppressed || incident.Quiet {
 		return nil
 	}
 
@@ -211,7 +211,7 @@ func (s *Service) AutoPublish(ctx context.Context, orgUID, incidentUID, statusPa
 		return nil
 	}
 
-	if incident.PagingSuppressed {
+	if incident.PagingSuppressed || incident.Quiet {
 		return nil
 	}
 

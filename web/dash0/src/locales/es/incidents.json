@@ -244,6 +244,11 @@
     "minutesAgo": "hace {{count}} min",
     "justNow": "ahora mismo"
   },
+  "quiet": {
+    "badge": "silencioso",
+    "hint": "Este check avisa sin crear un incidente: no se lista, no se escala y no se publica.",
+    "show": "Mostrar incidentes silenciosos"
+  },
   "rollup": {
     "causedByActive": "Agrupado bajo el incidente <strong>{{parent}}</strong> — las notificaciones están suprimidas mientras la causa raíz esté abierta.",
     "parentLoading": "el incidente de causa raíz",

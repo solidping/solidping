@@ -1348,6 +1348,9 @@ which: `notification` ("The last notification could not be delivered") or
   `{"failingRegions": ["eu-west"], "regionCount": 1, "failQuorum": 1}`. It is a
   snapshot taken when the incident opens (or reopens) and refreshed on
   escalation, not the live state.
+- `quiet` is `true` for an incident of a check that
+  [alerts without an incident](../features/incidents.md#quiet), and absent
+  otherwise.
 - `incident.comment` events add `data.comment`
   (`{"text", "authorName", "source"}`).
 - `incident.acknowledged` and `incident.unacknowledged` events add

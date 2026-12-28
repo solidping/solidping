@@ -157,6 +157,7 @@ func (s *Service) loadInsightsIncidents(
 		page, _, err := s.db.ListIncidents(ctx, &models.ListIncidentsFilter{
 			OrganizationUID: orgUID,
 			Kinds:           []string{models.IncidentKindCheck},
+			HideQuiet:       true,
 			ActiveSince:     &since,
 			Until:           &until,
 			CursorTimestamp: cursorTS,

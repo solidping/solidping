@@ -176,7 +176,7 @@ func (s *Service) attachChildrenAtLevel(
 		}
 
 		for _, child := range incidents {
-			if child.UID == parent.UID {
+			if child.UID == parent.UID || !canRollUpUnder(child.Quiet, parent) {
 				continue
 			}
 
@@ -228,6 +228,13 @@ func (s *Service) attachChildToRollupParent(
 		slog.WarnContext(ctx, "Failed to emit rollup event",
 			"childIncidentUid", child.UID, "error", err)
 	}
+}
+
+// canRollUpUnder reports whether a child incident may be suppressed in favor of
+// parent. An ordinary incident never rolls up under a quiet one: the quiet one
+// is not listed, escalated or published, so the outage would page nobody.
+func canRollUpUnder(childQuiet bool, parent *models.Incident) bool {
+	return childQuiet || !parent.Quiet
 }
 
 // findRollupRoot walks parents BFS up to depthCap, restricting to fully-hard
@@ -299,6 +306,10 @@ func (s *Service) findRollupRoot(
 		}
 
 		for _, inc := range incidents {
+			if !canRollUpUnder(child.QuietIncidents, inc) {
+				continue
+			}
+
 			candidateDepth := visited[inc.CheckUID]
 			if best == nil || candidateDepth > bestDepth ||
 				(candidateDepth == bestDepth && inc.StartedAt.Before(best.StartedAt)) {
@@ -401,6 +412,12 @@ func (s *Service) hardAncestorGatesConfirmation(
 		for _, uid := range hardParents {
 			ancestor, ok := ancestors[uid]
 			if !ok || ancestor == nil {
+				continue
+			}
+
+			// Its incident could not suppress this child's (canRollUpUnder), so
+			// there is nothing to wait for.
+			if ancestor.QuietIncidents && !child.QuietIncidents {
 				continue
 			}
 

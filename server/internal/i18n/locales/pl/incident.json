@@ -101,6 +101,7 @@
     "disabledTitle": "Wyłączono {check}",
     "disabledPreheader": "Wyłączono {check}, dlatego jego incydent został zamknięty.",
     "disabledBody": "Kontrola została wyłączona, dlatego ten incydent został zamknięty. Nie oznacza to, że wróciła do działania.",
+    "closedQuietBody": "Nie oznacza to, że wróciła do działania.",
     "textTitle": "{check} wróciła do działania",
     "textBody": "Incydent dotyczący {check} został rozwiązany."
   },

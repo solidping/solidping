@@ -480,6 +480,7 @@ function CheckDetailPage() {
   // query fires only once the check has resolved.
   const { data: incidents } = useIncidents(org, {
     checkUid: check?.uid,
+    quiet: "include",
     size: 100,
     enabled: !!check?.uid,
   });

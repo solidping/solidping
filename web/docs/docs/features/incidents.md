@@ -244,9 +244,11 @@ starts the confirmation clock, and whatever it reports as passing restarts it.
 | Confirmation Period | `confirmationPeriodSeconds` | `confirmationPeriod` | `120` (2 minutes) |
 | Recovery Period | `recoveryPeriodSeconds` | `recoveryPeriod` | `120` (2 minutes) |
 | Regions that must fail | `failQuorum` | `failQuorum` | `default` |
+| Create incidents automatically | `quietIncidents` (the opposite) | `quietIncidents` | On (`quietIncidents: false`) |
 
-Both periods accept 0 to 2592000 seconds (30 days). A long confirmation period (a week, a month) is the way to keep a noisy, low-stakes check from opening incidents: the clock resets on the first success, so a check that only fails now and then never opens one, while a check that keeps failing still does. The API takes seconds,
-config as code a duration such as `90s` or `2m`.
+Both periods accept 0 to 2592000 seconds (30 days). A long
+confirmation period also delays the alert: to be told without an incident per
+outage, see [Alerts without an incident](#quiet). The API takes seconds, config as code a duration such as `90s` or `2m`.
 
 **Escalation** is still a count. `incident.escalated` is sent once, when the
 incident has counted 10 failing results (the result that opened it is the
@@ -339,6 +341,38 @@ the next evaluation.
 
 Degraded incidents do not count in the check's availability: the **Outages**
 column of the availability table counts outages only.
+
+## Alerts without an incident {#quiet}
+
+*Since v0.79*, a check can alert without filling the incident list. Turn off
+**Create incidents automatically** in the **Incident tracking** section of the
+check form, or set `quietIncidents: true` over the API or in config as code.
+
+The outages of that check then open **quiet** incidents:
+
+- The check's channels get one alert when the confirmation period has elapsed,
+  and one when the check has recovered. The messages speak of a failure and a
+  recovery, with no incident number and no **Acknowledge** button.
+- Nobody is paged: no [escalation policy](/features/on-call), no
+  `incident.escalated`, no [reminder](#reminders).
+- Nothing is announced on a status page. The component still reads **Down**.
+- They are left out of the incident list, the dashboard and the insights. Turn on
+  **Show quiet incidents** in the list to see them, or open the check's page.
+- They still count as downtime in availability and SLOs.
+
+Recovery, flap backoff and reopening do not change. The degraded incidents of the
+check are quiet too. You can still
+[declare an incident](#declaring-an-incident-from-the-dashboard) by hand, it behaves as usual.
+
+The setting applies to the next incident: an open one stays as it is, and a
+relapse after the change opens a new incident. When a check depends on a quiet one
+and both are down, its own incident is not rolled up under the quiet incident,
+since nobody would be paged.
+
+Over the API, `GET /api/v1/orgs/{org}/incidents` leaves quiet incidents out. Ask
+for them with `quiet=include`, or for nothing else with `quiet=only`. PagerDuty
+and webhook channels receive both the opening and the resolution, and the webhook
+payload carries `"quiet": true`.
 
 ## Incident insights {#insights}
 

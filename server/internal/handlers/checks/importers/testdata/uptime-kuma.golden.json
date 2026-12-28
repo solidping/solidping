@@ -26,7 +26,8 @@
         "confirmationPeriodSeconds": 60,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Docs keyword",
@@ -46,7 +47,8 @@
         "confirmationPeriodSeconds": 2592000,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "API json query",
@@ -66,7 +68,8 @@
         "confirmationPeriodSeconds": 20,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": true
+        "inverted": true,
+        "quietIncidents": false
       },
       {
         "name": "SMTP port",
@@ -80,7 +83,8 @@
         "period": "5m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Gateway",
@@ -93,7 +97,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "DNS record",
@@ -108,7 +113,8 @@
         "period": "10m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Nginx container",
@@ -121,7 +127,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Nightly backup",
@@ -132,7 +139,8 @@
         "period": "24h",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Grpc service",
@@ -149,7 +157,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Broker",
@@ -165,7 +174,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Primary postgres",
@@ -182,7 +192,8 @@
         "period": "2m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Reporting mysql",
@@ -198,7 +209,8 @@
         "period": "2m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Session redis",
@@ -213,7 +225,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Billing mssql",
@@ -230,7 +243,8 @@
         "period": "5m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Events mongo",
@@ -246,7 +260,8 @@
         "period": "2m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Game server",
@@ -260,7 +275,8 @@
         "period": "5m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Checkout flow",
@@ -273,7 +289,8 @@
         "period": "10m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Authenticated API",
@@ -287,7 +304,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       }
     ]
   },

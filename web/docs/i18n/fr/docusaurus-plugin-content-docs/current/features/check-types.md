@@ -2977,6 +2977,7 @@ Tous les types de contrôles prennent en charge ces options communes :
 | `recoveryPeriodSeconds` | Secondes de résultats réussis avant la résolution de l'incident (`0` = au premier succès) | `120` |
 | `reminderIntervalSeconds` | Re-notifier les canaux toutes ces secondes tant qu'un incident est ouvert et non accusé : `0` désactivé, ou `900` à `86400`. Voir [Rappels](./incidents.md#reminders) | `null` (défaut de l'organisation, lui-même désactivé) |
 | `ipVersion` | Famille d'adresses à sonder (`auto`, `ipv4`, `ipv6`) | `auto` |
+| `quietIncidents` | Alerter sans incident dans la liste, voir [Alertes sans incident](./incidents.md#quiet) | `false` |
 | `inverted` | Signaler un contrôle qui réussit comme indisponible et un contrôle qui échoue comme disponible — voir [Résultat inversé](#inverted-result) | `false` |
 
 Escalade, contrôles avec plusieurs régions (`failQuorum`) et backoff de flapping : voir

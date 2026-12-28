@@ -241,6 +241,10 @@ func createCheckDef() ToolDefinition {
 			),
 			schemaKeyEnabled:  boolProp("Whether the check should run. Default true."),
 			schemaKeyInverted: invertedProp(),
+			schemaKeyQuietIncidents: boolProp(
+				"True: the check alerts its own channels on failure and recovery without creating a listed " +
+					"incident, an escalation or a status page entry. Default false.",
+			),
 			schemaKeyPeriod: stringProp(
 				"Check interval as HH:MM:SS, e.g. \"00:00:30\" for 30 seconds, " +
 					"\"00:01:00\" for 1 minute (default).",
@@ -277,15 +281,16 @@ func (h *Handler) toolCreateCheck(ctx context.Context, orgSlug string, args map[
 	}
 
 	req := checks.CreateCheckRequest{
-		Name:        getStringArg(args, schemaKeyName),
-		Slug:        getStringArg(args, schemaKeySlug),
-		Type:        getStringArg(args, schemaKeyType),
-		Config:      config,
-		Regions:     getStringSliceArg(args, schemaKeyRegions),
-		Enabled:     getBoolArg(args, schemaKeyEnabled),
-		Inverted:    getBoolArg(args, schemaKeyInverted),
-		Description: getStringArg(args, schemaKeyDescription),
-		Labels:      getStringMapArg(args, "labels"),
+		Name:           getStringArg(args, schemaKeyName),
+		Slug:           getStringArg(args, schemaKeySlug),
+		Type:           getStringArg(args, schemaKeyType),
+		Config:         config,
+		Regions:        getStringSliceArg(args, schemaKeyRegions),
+		Enabled:        getBoolArg(args, schemaKeyEnabled),
+		Inverted:       getBoolArg(args, schemaKeyInverted),
+		QuietIncidents: getBoolArg(args, schemaKeyQuietIncidents),
+		Description:    getStringArg(args, schemaKeyDescription),
+		Labels:         getStringMapArg(args, "labels"),
 	}
 
 	if p := getStringArg(args, schemaKeyPeriod); p != "" {
@@ -363,6 +368,10 @@ func updateCheckDef() ToolDefinition {
 				"Flip the check's meaning (issue #1732): up reports as down, down/timeout report as up, " +
 					"warning reports as down, error stays error. Omit to leave unchanged.",
 			),
+			schemaKeyQuietIncidents: boolProp(
+				"True: the check alerts its own channels without creating a listed incident, an escalation or a " +
+					"status page entry. An incident already open does not change. Omit to leave unchanged.",
+			),
 			schemaKeyEnabled: boolProp(
 				"Toggle whether the check runs. Set to false to pause the check, true to resume it.",
 			),
@@ -426,6 +435,7 @@ func (h *Handler) toolUpdateCheck(ctx context.Context, orgSlug string, args map[
 	}
 	req.Enabled = getBoolArg(args, schemaKeyEnabled)
 	req.Inverted = getBoolArg(args, schemaKeyInverted)
+	req.QuietIncidents = getBoolArg(args, schemaKeyQuietIncidents)
 	req.ResolveOpenIncidents = getBoolArg(args, "resolveOpenIncidents")
 	if v := getStringArg(args, schemaKeyPeriod); v != "" {
 		req.Period = &v
@@ -510,16 +520,17 @@ func checkResponseOutputProps() map[string]any {
 		schemaKeyInverted: boolProp(
 			"True when the check's meaning is flipped (issue #1732): up reports as down, down/timeout as up.",
 		),
-		schemaKeyPeriod:      stringProp("Check interval as HH:MM:SS."),
-		propStatus:           stringProp("Synthesized status: up, down, validating, created or degraded."),
-		schemaKeyRegions:     arrayOfStringsProp("Regions the check runs from."),
-		schemaKeyPlacement:   stringProp("\"pinned\" or \"auto\"."),
-		"labels":             objectProp("Key-value labels."),
-		"checkGroupUid":      stringProp("Check group UID, when the check belongs to a group."),
-		schemaKeyDescription: stringProp("Free-text description."),
-		"statusChangedAt":    stringProp("RFC3339 timestamp of the last status change."),
-		"lastResultAt":       stringProp("RFC3339 timestamp of the newest real result."),
-		schemaKeyCreatedAt:   stringProp("RFC3339 creation timestamp."),
+		schemaKeyQuietIncidents: boolProp("True when the check alerts without creating a listed incident."),
+		schemaKeyPeriod:         stringProp("Check interval as HH:MM:SS."),
+		propStatus:              stringProp("Synthesized status: up, down, validating, created or degraded."),
+		schemaKeyRegions:        arrayOfStringsProp("Regions the check runs from."),
+		schemaKeyPlacement:      stringProp("\"pinned\" or \"auto\"."),
+		"labels":                objectProp("Key-value labels."),
+		"checkGroupUid":         stringProp("Check group UID, when the check belongs to a group."),
+		schemaKeyDescription:    stringProp("Free-text description."),
+		"statusChangedAt":       stringProp("RFC3339 timestamp of the last status change."),
+		"lastResultAt":          stringProp("RFC3339 timestamp of the newest real result."),
+		schemaKeyCreatedAt:      stringProp("RFC3339 creation timestamp."),
 	}
 }
 

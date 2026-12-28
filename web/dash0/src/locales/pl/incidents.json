@@ -244,6 +244,11 @@
     "minutesAgo": "{{count}} min temu",
     "justNow": "przed chwilą"
   },
+  "quiet": {
+    "badge": "cichy",
+    "hint": "Ta kontrola powiadamia bez tworzenia incydentu: nie ma go na liście, nie jest eskalowany ani publikowany.",
+    "show": "Pokaż ciche incydenty"
+  },
   "rollup": {
     "causedByActive": "Połączony z incydentem <strong>{{parent}}</strong> - powiadamianie jest wstrzymane, dopóki przyczyna źródłowa jest otwarta.",
     "parentLoading": "incydent będący przyczyną źródłową",

@@ -253,7 +253,7 @@ func pagerdutyLinks(payload *Payload) []map[string]string {
 		return nil
 	}
 
-	return []map[string]string{{"href": url, "text": pagerdutyLinkText}}
+	return []map[string]string{{"href": url, "text": incidentLinkLabel(payload.Incident, pagerdutyLinkText)}}
 }
 
 // pagerdutySeverity maps the ResultStatus recorded on the incident's

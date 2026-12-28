@@ -57,6 +57,7 @@
   "incidentActions": {
     "ack": "対応します",
     "viewIncident": "インシデントを見る",
+    "viewDetails": "詳細を見る",
     "ackExplain": "「対応します」は、対応中であることをチームに伝え、エスカレーションを停止します。",
     "ackExpires": "このリンクは {date} まで有効です。"
   },

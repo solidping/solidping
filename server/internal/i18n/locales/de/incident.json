@@ -101,6 +101,7 @@
     "disabledTitle": "{check} wurde deaktiviert",
     "disabledPreheader": "{check} wurde deaktiviert, daher wurde der Vorfall geschlossen.",
     "disabledBody": "Der Check wurde deaktiviert, daher wurde dieser Vorfall geschlossen. Er hat sich nicht unbedingt erholt.",
+    "closedQuietBody": "Das heißt nicht, dass der Dienst wieder läuft.",
     "textTitle": "{check} wiederhergestellt",
     "textBody": "Der Vorfall für {check} wurde gelöst."
   },

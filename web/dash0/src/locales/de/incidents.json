@@ -244,6 +244,11 @@
     "minutesAgo": "vor {{count}} Min",
     "justNow": "gerade eben"
   },
+  "quiet": {
+    "badge": "still",
+    "hint": "Dieser Check benachrichtigt, ohne einen Vorfall zu erstellen: Er wird nicht aufgelistet, nicht eskaliert und nicht veröffentlicht.",
+    "show": "Stille Vorfälle anzeigen"
+  },
   "rollup": {
     "causedByActive": "Zusammengefasst unter dem Vorfall <strong>{{parent}}</strong> — Benachrichtigungen sind unterdrückt, während die Ursache offen ist.",
     "parentLoading": "der Ursachen-Vorfall",

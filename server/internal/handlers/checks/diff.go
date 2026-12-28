@@ -325,6 +325,7 @@ func (s *Service) diffCheck(
 		{fieldDegradedEnabled, current.DegradedEnabled, desired.DegradedEnabled},
 		{fieldSlowAuto, current.SlowAuto, desired.SlowAuto},
 		{"inverted", current.Inverted, desired.Inverted}, // issue #1732
+		{"quietIncidents", current.QuietIncidents, desired.QuietIncidents},
 	} {
 		add(flag.name, strconv.FormatBool(flag.current), strconv.FormatBool(flag.wanted))
 	}

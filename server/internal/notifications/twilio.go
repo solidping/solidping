@@ -130,11 +130,13 @@ func buildSMSBody(jctx *jobdef.JobContext, payload *Payload, toNumbers []string,
 	switch payload.EventType {
 	case eventTypeIncidentResolved:
 		if ResolvedByCheckDeletion(payload.Incident) {
-			return fmt.Sprintf("[%s] %s: %s was deleted, incident closed.", productName, org, checkName) + footer
+			return fmt.Sprintf("[%s] %s: %s was deleted%s.",
+				productName, org, checkName, closedConsequence(payload.Incident)) + footer
 		}
 
 		if ResolvedByCheckDisable(payload.Incident) {
-			return fmt.Sprintf("[%s] %s: %s was disabled, incident closed.", productName, org, checkName) + footer
+			return fmt.Sprintf("[%s] %s: %s was disabled%s.",
+				productName, org, checkName, closedConsequence(payload.Incident)) + footer
 		}
 
 		return fmt.Sprintf("[%s] %s: %s RECOVERED.", productName, org, checkName) +
@@ -214,7 +216,7 @@ func smsRegionSentence(payload *Payload) string {
 // direct-channel send has no per-user recipient). Returns "" when the event
 // can't be acked or the JWT secret / base URL is unavailable.
 func smsAckURL(ctx context.Context, jctx *jobdef.JobContext, payload *Payload, toNumbers []string) string {
-	if !canAckEvent(payload.EventType) {
+	if !offersAck(payload) {
 		return ""
 	}
 

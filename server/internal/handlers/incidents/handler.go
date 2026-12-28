@@ -59,6 +59,7 @@ var (
 	errInvalidSince = errors.New("invalid since: must be RFC3339")
 	errInvalidUntil = errors.New("invalid until: must be RFC3339")
 	errInvalidKind  = errors.New("invalid kind: must be one of check, degraded, slo_burn")
+	errInvalidQuiet = errors.New("invalid quiet: must be one of exclude, include, only")
 )
 
 // parseIncidentKinds reads the comma-separated `kind` filter. Empty or absent
@@ -140,6 +141,12 @@ func parseListIncidentsOptions(query url.Values) (*ListIncidentsOptions, error) 
 	if err != nil {
 		return nil, err
 	}
+
+	quiet, ok := ParseQuietFilter(query.Get("quiet"))
+	if !ok {
+		return nil, errInvalidQuiet
+	}
+	opts.Quiet = quiet
 
 	applyListIncidentsExtras(query, opts)
 

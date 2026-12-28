@@ -31,6 +31,10 @@ func closedWithoutRecovery(incident *models.Incident) bool {
 
 // closedSentence is the one-line reason for a closedWithoutRecovery incident.
 func closedSentence(incident *models.Incident) string {
+	if isQuietIncident(incident) {
+		return "The check was " + closedKind(incident) + ". It did not necessarily recover."
+	}
+
 	if ResolvedByCheckDisable(incident) {
 		return checkDisabledSentence
 	}

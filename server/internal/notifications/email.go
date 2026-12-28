@@ -637,7 +637,7 @@ func (s *EmailSender) sendOne(
 	loc := locales.ForAddress(ctx, payload.Integration.OrganizationUID, address, recipient.Hint{})
 
 	var ackURL string
-	if canAckEvent(payload.EventType) {
+	if offersAck(payload) {
 		ackExp := payload.Incident.StartedAt.Add(ackTokenTTL)
 		ackURL = buildAckURL(ctx, baseURL, payload.OrgSlug, payload.Incident.UID, address, keys, ackExp)
 	}
@@ -851,25 +851,34 @@ func buildIncidentViewModel(
 		// them. base.html reads OrgLogoURL/BrandName through a nil-tolerant
 		// helper, so empty strings simply mean "wear the SolidPing logo".
 		// An org without a name goes by its slug, as in ApplyOrgBranding.
-		"OrgName":        cmp.Or(payload.OrgName, payload.OrgSlug),
-		"BrandName":      cmp.Or(payload.OrgName, payload.OrgSlug),
-		"OrgLogoURL":     payload.OrgLogoURL,
-		"CheckName":      checkName,
-		"CheckType":      payload.Check.Type,
-		"CheckURL":       checkDashURL(payload.AppBaseURL, payload.OrgSlug, payload.Check),
-		"StartedAt":      payload.Incident.StartedAt,
-		"IncidentUID":    payload.Incident.UID,
-		"IncidentNumber": payload.Incident.Number,
-		"IncidentURL":    incidentDashURL(payload.AppBaseURL, payload.OrgSlug, payload.Incident),
-		"AckURL":         ackURL,
-		"FailureCount":   payload.Incident.FailureCount,
-		"RelapseCount":   payload.Incident.RelapseCount,
-		"HasRelapses":    payload.Incident.RelapseCount > 1, // a bool: the email job decodes numbers as float64
-		"DashboardURL":   dashboardRootURL(payload.AppBaseURL),
-		"DocsURL":        docsURL(),
-		"CheckDeleted":   closedWithoutRecovery(payload.Incident),
-		"ClosedKind":     closedKind(payload.Incident),
-		"ClosedPill":     closedPill(payload.Incident),
+		"OrgName":      cmp.Or(payload.OrgName, payload.OrgSlug),
+		"BrandName":    cmp.Or(payload.OrgName, payload.OrgSlug),
+		"OrgLogoURL":   payload.OrgLogoURL,
+		"CheckName":    checkName,
+		"CheckType":    payload.Check.Type,
+		"CheckURL":     checkDashURL(payload.AppBaseURL, payload.OrgSlug, payload.Check),
+		"StartedAt":    payload.Incident.StartedAt,
+		"IncidentUID":  payload.Incident.UID,
+		"Quiet":        payload.Incident.Quiet,
+		"IncidentURL":  incidentDashURL(payload.AppBaseURL, payload.OrgSlug, payload.Incident),
+		"AckURL":       ackURL,
+		"FailureCount": payload.Incident.FailureCount,
+		"RelapseCount": payload.Incident.RelapseCount,
+		"HasRelapses":  payload.Incident.RelapseCount > 1, // a bool: the email job decodes numbers as float64
+		"DashboardURL": dashboardRootURL(payload.AppBaseURL),
+		"DocsURL":      docsURL(),
+		"CheckDeleted": closedWithoutRecovery(payload.Incident),
+		"ClosedKind":   closedKind(payload.Incident),
+		"ClosedPill":   closedPill(payload.Incident),
+	}
+
+	// A quiet incident is not listed: its mail gives no number for it and does
+	// not call it an incident.
+	if payload.Incident.Quiet {
+		viewModel["ViewKey"] = "Details"
+		viewModel["ClosedSubjectKey"] = "Title"
+	} else {
+		viewModel["IncidentNumber"] = payload.Incident.Number
 	}
 
 	// The cause and the probed target are what an on-call reader needs to

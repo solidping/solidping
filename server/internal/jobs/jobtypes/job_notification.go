@@ -292,8 +292,7 @@ func (r *NotificationJobRun) buildPayload(
 		// Resolved at send time, not at incident-open: the on-call rotation may
 		// have handed over since. Returns nil for every uncertain case, so a
 		// mention is only ever added when we know exactly who to name.
-		OnCallMentions: ResolveOnCallMentions(
-			ctx, jctx, log, connection, check, r.config.EventType, r.config.StepUID),
+		OnCallMentions: r.onCallMentions(ctx, jctx, log, connection, check, incident),
 		// Non-nil only for `incident.comment`.
 		Comment: r.config.Comment,
 		// Non-nil only for `incident.acknowledged`.
@@ -387,6 +386,20 @@ func resolveRegionInfo(
 	info.Labels = labels
 
 	return info
+}
+
+// onCallMentions names who is on call for the check. Nobody for a quiet
+// incident: it pages nobody (spec 2026-12-27-01).
+func (r *NotificationJobRun) onCallMentions(
+	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
+	connection *models.Integration, check *models.Check, incident *models.Incident,
+) []notifications.MentionTarget {
+	if incident.Quiet {
+		return nil
+	}
+
+	return ResolveOnCallMentions(
+		ctx, jctx, log, connection, check, r.config.EventType, r.config.StepUID)
 }
 
 // lookupOrgIdentity resolves the organization slug (so senders can build

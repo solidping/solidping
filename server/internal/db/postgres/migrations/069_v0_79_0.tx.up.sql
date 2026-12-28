@@ -4,6 +4,7 @@
 --
 --   SECTION: agent-start   workers.started_at / start_reason
 --   SECTION: slow-baseline   checks.slow_auto / slow_baseline / slow_baseline_at
+--   SECTION: quiet-incidents   checks.quiet_incidents / incidents.quiet
 
 -- ==========================================================================
 -- SECTION: agent-start
@@ -42,3 +43,21 @@ comment on column checks.slow_baseline is 'Evaluator state: usual response time 
 --bun:split
 
 comment on column checks.slow_baseline_at is 'Evaluator state: when slow_baseline was last computed. NULL: never computed.';
+
+--bun:split
+
+-- ==========================================================================
+-- SECTION: quiet-incidents
+--
+-- Spec 2026-12-27-01. Both are false on every existing row: nothing changes on upgrade.
+-- ==========================================================================
+alter table checks    add column if not exists quiet_incidents boolean not null default false;
+alter table incidents add column if not exists quiet           boolean not null default false;
+
+--bun:split
+
+comment on column checks.quiet_incidents is 'The check opens quiet incidents: it alerts its own channels, and nothing is listed, escalated or published.';
+
+--bun:split
+
+comment on column incidents.quiet is 'Copied from checks.quiet_incidents when the incident opens. Hidden from the default lists, still counted as downtime.';

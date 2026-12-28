@@ -424,6 +424,10 @@ type Check struct {
 	// fail-safe default: an unknown writer keeps the classic semantics.
 	// Applied server-side at each result save site, never in the checkers.
 	Inverted bool `bun:"inverted,notnull"`
+	// QuietIncidents makes the check open quiet incidents: it still alerts its
+	// own channels, but nothing is listed, escalated or published (spec
+	// 2026-12-27-01). FALSE by zero value, the classic behavior.
+	QuietIncidents bool `bun:"quiet_incidents,notnull"`
 	// DegradedEvaluatedAt is evaluator rotation STATE, not configuration: the
 	// sweep reads checks oldest-evaluated first so a bounded per-sweep batch
 	// still gives every check a turn on a large install, exactly as
@@ -900,6 +904,8 @@ type CheckUpdate struct {
 	// Inverted flips the check's result at save time (issue #1732): nil means
 	// "leave the column untouched", per the partial-update contract.
 	Inverted *bool
+	// QuietIncidents: nil leaves the column untouched.
+	QuietIncidents *bool
 	// DegradedEvaluatedAt is written by the evaluator sweep, never by an API
 	// caller.
 	DegradedEvaluatedAt *time.Time

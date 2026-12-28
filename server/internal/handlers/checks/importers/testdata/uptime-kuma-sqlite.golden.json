@@ -25,7 +25,8 @@
         "confirmationPeriodSeconds": 60,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Docs keyword",
@@ -46,7 +47,8 @@
         "confirmationPeriodSeconds": 432000,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "API json query",
@@ -70,7 +72,8 @@
         "confirmationPeriodSeconds": 20,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": true
+        "inverted": true,
+        "quietIncidents": false
       },
       {
         "name": "Database port",
@@ -85,7 +88,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Router",
@@ -98,7 +102,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "DNS check",
@@ -113,7 +118,8 @@
         "period": "5m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "App container",
@@ -126,7 +132,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Cron heartbeat",
@@ -137,7 +144,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "gRPC service",
@@ -155,7 +163,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "MQTT broker",
@@ -171,7 +180,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Postgres primary",
@@ -188,7 +198,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "MySQL replica",
@@ -204,7 +215,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Redis cache",
@@ -219,7 +231,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "SQL Server",
@@ -235,7 +248,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Mongo primary",
@@ -251,7 +265,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Game server",
@@ -265,7 +280,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Marketing site (browser)",
@@ -278,7 +294,8 @@
         "period": "5m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       }
     ]
   },
