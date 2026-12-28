@@ -514,37 +514,13 @@ func (s *Service) Create(
 // It does so by checking whether `parent` is already reachable from `child`
 // in the existing graph (DFS).
 func (s *Service) assertNoCycle(ctx context.Context, orgUID, parentUID, childUID string) error {
-	const depthCap = 32
-
 	deps, err := s.db.ListCheckDependenciesByOrg(ctx, orgUID)
 	if err != nil {
 		return fmt.Errorf("list deps for cycle check: %w", err)
 	}
 
-	adjacency := make(map[string][]string, len(deps))
-	for _, dep := range deps {
-		adjacency[dep.ParentCheckUID] = append(adjacency[dep.ParentCheckUID], dep.ChildCheckUID)
-	}
-
-	stack := []string{childUID}
-	visited := map[string]struct{}{childUID: {}}
-
-	for depth := 0; depth < depthCap && len(stack) > 0; depth++ {
-		next := stack[len(stack)-1]
-		stack = stack[:len(stack)-1]
-
-		for _, child := range adjacency[next] {
-			if child == parentUID {
-				return ErrCycle
-			}
-
-			if _, ok := visited[child]; ok {
-				continue
-			}
-
-			visited[child] = struct{}{}
-			stack = append(stack, child)
-		}
+	if depgraph.ClosesCycle(db.DependencyEdges(deps), parentUID, childUID) {
+		return ErrCycle
 	}
 
 	return nil

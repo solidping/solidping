@@ -50,6 +50,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/teamaccess"
 	"github.com/fclairamb/solidping/server/internal/utils/timeutils"
 	"github.com/fclairamb/solidping/server/internal/workertasks"
+	"github.com/fclairamb/solidping/server/pkg/depgraph"
 )
 
 // ValidateCheckRequest is the request body for the validate check endpoint.
@@ -3297,69 +3298,31 @@ func (s *Service) maybeUpdateEdge(
 	return nil
 }
 
-// assertProposedNoCycle runs the cycle DFS on the post-state of a destructive
+// assertProposedNoCycle looks for a cycle in the post-state of a destructive
 // dep sync (existing graph minus child's current edges, plus desired edges).
 func (s *Service) assertProposedNoCycle(
 	ctx context.Context, orgUID, childUID string,
 	existingByParent map[string]*models.CheckDependency,
 	resolvedParents map[string]models.CheckDependencyKind,
 ) error {
-	const depthCap = 32
-
 	allDeps, err := s.db.ListCheckDependenciesByOrg(ctx, orgUID)
 	if err != nil {
 		return fmt.Errorf("list deps for cycle check: %w", err)
 	}
 
-	adjacency := make(map[string]map[string]struct{}, len(allDeps))
-	addEdge := func(parent, child string) {
-		if _, ok := adjacency[parent]; !ok {
-			adjacency[parent] = make(map[string]struct{})
-		}
-		adjacency[parent][child] = struct{}{}
-	}
-	removeEdge := func(parent, child string) {
-		if children, ok := adjacency[parent]; ok {
-			delete(children, child)
-		}
-	}
+	// The edges that end on the child, current or desired, are never part of a
+	// path that starts from it: each new parent is judged without them.
+	edges := slices.DeleteFunc(db.DependencyEdges(allDeps), func(edge depgraph.Edge) bool {
+		return edge.ChildUID == childUID
+	})
 
-	for _, dep := range allDeps {
-		addEdge(dep.ParentCheckUID, dep.ChildCheckUID)
-	}
-
-	for parentUID := range existingByParent {
-		removeEdge(parentUID, childUID)
-	}
-
-	for parentUID := range resolvedParents {
-		addEdge(parentUID, childUID)
-	}
-
-	for parentUID := range resolvedParents {
-		if existing, ok := existingByParent[parentUID]; ok && existing.Kind == resolvedParents[parentUID] {
+	for parentUID, kind := range resolvedParents {
+		if existing, ok := existingByParent[parentUID]; ok && existing.Kind == kind {
 			continue
 		}
 
-		stack := []string{childUID}
-		visited := map[string]struct{}{childUID: {}}
-
-		for depth := 0; depth < depthCap && len(stack) > 0; depth++ {
-			next := stack[len(stack)-1]
-			stack = stack[:len(stack)-1]
-
-			for child := range adjacency[next] {
-				if child == parentUID {
-					return fmt.Errorf("%w via parent %s", errDepCycleDetected, parentUID)
-				}
-
-				if _, seen := visited[child]; seen {
-					continue
-				}
-
-				visited[child] = struct{}{}
-				stack = append(stack, child)
-			}
+		if depgraph.ClosesCycle(edges, parentUID, childUID) {
+			return fmt.Errorf("%w via parent %s", errDepCycleDetected, parentUID)
 		}
 	}
 
@@ -5447,42 +5410,16 @@ func sameDesc(left, right *string) bool {
 }
 
 // assertEdgeNoCycle is the package-local mirror of
-// checkdependencies.Service.assertNoCycle — kept inline to avoid coupling the
-// checks handler to the dependency handler. DFS over the existing org graph;
-// if `parent` is reachable from `child`, adding (parent → child) closes a
-// cycle.
+// checkdependencies.Service.assertNoCycle, kept here to avoid coupling the
+// checks handler to the dependency handler.
 func (s *Service) assertEdgeNoCycle(ctx context.Context, orgUID, parentUID, childUID string) error {
-	const depthCap = 32
-
 	deps, err := s.db.ListCheckDependenciesByOrg(ctx, orgUID)
 	if err != nil {
 		return fmt.Errorf("list deps for cycle check: %w", err)
 	}
 
-	adjacency := make(map[string][]string, len(deps))
-	for _, dep := range deps {
-		adjacency[dep.ParentCheckUID] = append(adjacency[dep.ParentCheckUID], dep.ChildCheckUID)
-	}
-
-	stack := []string{childUID}
-	visited := map[string]struct{}{childUID: {}}
-
-	for depth := 0; depth < depthCap && len(stack) > 0; depth++ {
-		next := stack[len(stack)-1]
-		stack = stack[:len(stack)-1]
-
-		for _, child := range adjacency[next] {
-			if child == parentUID {
-				return errDepCycleSimpleEdge
-			}
-
-			if _, ok := visited[child]; ok {
-				continue
-			}
-
-			visited[child] = struct{}{}
-			stack = append(stack, child)
-		}
+	if depgraph.ClosesCycle(db.DependencyEdges(deps), parentUID, childUID) {
+		return errDepCycleSimpleEdge
 	}
 
 	return nil

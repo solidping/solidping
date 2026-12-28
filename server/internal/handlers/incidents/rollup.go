@@ -176,7 +176,10 @@ func (s *Service) attachChildrenAtLevel(
 		}
 
 		for _, child := range incidents {
-			if child.UID == parent.UID {
+			// The cause of the parent is below it only on a graph that holds a
+			// cycle: attaching it back would suppress both, and page nobody.
+			if child.UID == parent.UID ||
+				(parent.CausedByIncidentUID != nil && child.UID == *parent.CausedByIncidentUID) {
 				continue
 			}
 

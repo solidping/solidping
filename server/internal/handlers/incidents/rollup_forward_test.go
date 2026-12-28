@@ -331,6 +331,33 @@ func TestForwardRollupWalksChainsDeeperThanOneLevel(t *testing.T) {
 	r.EqualValues(2, events[0].Payload["rollup_depth"])
 }
 
+// TestRollupEndsOnACyclicGraph: the API refuses a cycle, but its check once had
+// a limit, so a stored graph may hold one. Every walk (hold, backward, forward)
+// must end on it, and one incident must keep paging (spec 2026-12-28-04).
+func TestRollupEndsOnACyclicGraph(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	s := newRollupSetup(t)
+
+	first := s.check(t, "first")
+	second := s.check(t, "second")
+	third := s.check(t, "third")
+	s.hardEdge(t, first, second)
+	s.hardEdge(t, second, third)
+	s.hardEdge(t, third, first)
+
+	s.fail(t, first)
+	s.clk.Advance(30 * time.Second)
+	s.fail(t, second)
+
+	r.False(s.activeIncident(t, first).PagingSuppressed, "the first to fail keeps paging")
+
+	suppressed := s.activeIncident(t, second)
+	r.True(suppressed.PagingSuppressed)
+	r.Equal(s.activeIncident(t, first).UID, *suppressed.CausedByIncidentUID)
+}
+
 // TestForwardRollupIgnoresSoftEdges — soft edges are documentation, not paging
 // policy, in both directions.
 func TestForwardRollupIgnoresSoftEdges(t *testing.T) {
