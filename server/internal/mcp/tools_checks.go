@@ -271,7 +271,7 @@ func createCheckDef() ToolDefinition {
 					"0 = resolve immediately. Range 0–2592000 (30 days). Default 120.",
 			),
 			"failQuorum": stringProp(failQuorumDescription + " Omit for the default."),
-			"agentUid": stringProp(agentUIDDescription + " Omit for any agent of the location."),
+			"agentUid":   stringProp(agentUIDDescription + " Omit for any agent of the location."),
 		}, []string{schemaKeyConfig}),
 		OutputSchema: checkOutputSchema(),
 		Annotations:  createAnnotations("Create check"),
