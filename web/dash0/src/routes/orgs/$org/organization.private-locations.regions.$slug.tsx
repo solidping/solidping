@@ -5,6 +5,7 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
+  useAgents,
   usePrivateRegions,
   useUpdatePrivateRegion,
   type PrivateRegion,
@@ -21,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AgentLanAccess, LanAccessMismatch, LanAccessWarning } from "@/components/shared/agent-lan-access";
 import { QueryErrorView } from "@/components/shared/error-views";
 
 // Private location edit page: name and emoji. The slug is the location's
@@ -80,6 +82,10 @@ function RegionEditForm({
   const updateRegion = useUpdatePrivateRegion(org);
   const [name, setName] = useState(region.name);
   const [emoji, setEmoji] = useState(region.emoji);
+  const { data: allAgents } = useAgents(org);
+  const agents = (allAgents ?? []).filter(
+    (agent) => agent.status === "active" && agent.region === region.region,
+  );
 
   const goBack = () =>
     navigate({
@@ -127,6 +133,8 @@ function RegionEditForm({
           {t("privateLocations.reseal.back")}
         </Link>
       </Button>
+      <LanAccessWarning agents={agents} names data-testid="lan-access-warning" />
+      <LanAccessMismatch agents={agents} />
       <Card>
         <CardHeader>
           <CardTitle>{t("privateLocations.regionEdit.title")}</CardTitle>
@@ -175,6 +183,16 @@ function RegionEditForm({
               {t("privateLocations.regionEdit.slugHelp")}
             </p>
           </div>
+          {agents.length > 0 && (
+            <div className="space-y-1 text-sm text-muted-foreground" data-testid="region-edit-agents">
+              <p className="font-medium text-foreground">{t("privateLocations.agents.title")}</p>
+              {agents.map((agent) => (
+                <p key={agent.uid}>
+                  {agent.name} · <AgentLanAccess agent={agent} data-testid={`region-agent-lan-access-${agent.uid}`} />
+                </p>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
       <div className="flex justify-end gap-2">

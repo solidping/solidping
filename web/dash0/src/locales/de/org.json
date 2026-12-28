@@ -650,6 +650,24 @@
       "offline": "Der Agent ist offline: Starten Sie ihn und versuchen Sie es erneut",
       "cannotRotate": "Dieser Agent kann seinen Schlüssel nicht selbst wechseln (seine Identität stammt aus SP_AGENT_KEYS, oder er ist zu alt): Führen Sie solidping agent keys rotate aus",
       "inProgress": "Sein vorheriger Schlüsselwechsel versiegelt noch Zugangsdaten neu"
+    },
+    "lanAccess": {
+      "label": "Lokale Netzwerke",
+      "help": "Netzwerke Ihres LAN, die die Checks dieses Agenten erreichen dürfen, zum Beispiel 192.168.1.0/24,10.0.5.10/32. „all“ erlaubt alle Netzwerke. Leer: keines. Die Einstellung bleibt auf dem Agenten: SolidPing kann sie nicht ändern.",
+      "invalid": "Geben Sie Netzwerke wie 192.168.1.0/24 ein, durch Kommas getrennt, oder „all“ oder „none“. Bis dahin verwenden die Befehle unten „none“.",
+      "prefilled": "Mit dem Zugriff der verbundenen Agenten dieses Standorts ausgefüllt, da sie sich dessen Checks teilen.",
+      "linuxLine": "Das Installationsskript hat noch keine Option für lokale Netzwerke: Fügen Sie diese Zeile zu /var/lib/solidping/config.env hinzu und starten Sie den Dienst neu.",
+      "all": "Alle Netzwerke",
+      "none": "Kein lokales Netzwerk",
+      "defaultAll": "Alle Netzwerke (noch nicht festgelegt)",
+      "notReported": "Nicht gemeldet",
+      "warningTitle": "Legen Sie die lokalen Netzwerke dieses Agenten fest",
+      "warning": "Ab dem 1. Juli 2027 müssen Sie diesem Agenten den Zugriff auf Ihr lokales Netzwerk ausdrücklich erlauben. Setzen Sie SP_AGENT_ALLOWED_NETWORKS auf dem Agenten auf die Netzwerke, die er erreichen darf, oder auf „all“, um das aktuelle Verhalten beizubehalten.",
+      "bannerTitle": "Agenten ohne Einstellung für lokale Netzwerke",
+      "agents": "Agenten: {{names}}",
+      "setting": "Einstellung für den Agenten, um das aktuelle Verhalten beizubehalten:",
+      "mismatchTitle": "Die Agenten dieses Standorts haben unterschiedlichen Zugriff",
+      "mismatch": "Sie teilen sich dessen Checks. Ein Check in einem lokalen Netzwerk schlägt daher jedes Mal fehl, wenn er auf einem Agenten läuft, der es nicht erreicht. Geben Sie allen dasselbe SP_AGENT_ALLOWED_NETWORKS."
     }
   },
   "accessRedirect": {

@@ -10632,6 +10632,10 @@ export interface AgentInfo {
     /** The app that launched the binary (spec 2026-12-09-02); absent for a bare binary. */
     wrapper?: { name: string; version?: string };
   } | null;
+  /** Local networks its checks may reach (spec 2026-12-27-04): set on the
+   * agent, read-only here. `default-all` is every network without its operator
+   * having chosen it; null when an older agent does not report it. */
+  lanAccess?: { mode: "all" | "none" | "list" | "default-all"; networks: string[] } | null;
   /** When the agent started and why; absent when it did not report it. */
   startedAt?: string;
   startReason?: AgentStartReason;

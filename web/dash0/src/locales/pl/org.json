@@ -672,6 +672,24 @@
       "offline": "Agent jest offline: uruchom go, a potem spróbuj ponownie",
       "cannotRotate": "Ten agent nie może sam obrócić swojego klucza (jego tożsamość pochodzi z SP_AGENT_KEYS lub jest zbyt stary): uruchom solidping agent keys rotate",
       "inProgress": "Trwa ponowne zapieczętowywanie poświadczeń z poprzedniej rotacji"
+    },
+    "lanAccess": {
+      "label": "Sieci lokalne",
+      "help": "Sieci w Twojej sieci LAN, do których mogą docierać checki tego agenta, na przykład 192.168.1.0/24,10.0.5.10/32. „all” zezwala na wszystkie sieci. Puste: żadna. Ustawienie pozostaje na agencie: SolidPing nie może go zmienić.",
+      "invalid": "Podaj sieci takie jak 192.168.1.0/24, oddzielone przecinkami, albo „all” lub „none”. Do tego czasu poniższe polecenia używają „none”.",
+      "prefilled": "Wypełniono dostępem agentów online w tej lokalizacji, ponieważ współdzielą jej checki.",
+      "linuxLine": "Instalator nie ma jeszcze opcji dla sieci lokalnych: dodaj ten wiersz do /var/lib/solidping/config.env, a następnie uruchom usługę ponownie.",
+      "all": "Wszystkie sieci",
+      "none": "Brak sieci lokalnych",
+      "defaultAll": "Wszystkie sieci (jeszcze nie wybrano)",
+      "notReported": "Nie zgłoszono",
+      "warningTitle": "Wybierz sieci lokalne tego agenta",
+      "warning": "Od 1 lipca 2027 r. trzeba będzie wyraźnie zezwolić temu agentowi na dostęp do sieci lokalnej. Ustaw na agencie SP_AGENT_ALLOWED_NETWORKS na sieci, do których może docierać, albo na „all”, aby zachować obecne działanie.",
+      "bannerTitle": "Agenci bez ustawienia sieci lokalnych",
+      "agents": "Agenci: {{names}}",
+      "setting": "Ustawienie do dodania na agencie, aby zachować obecne działanie:",
+      "mismatchTitle": "Agenci w tej lokalizacji mają różny dostęp",
+      "mismatch": "Współdzielą jej checki, więc check w sieci lokalnej kończy się niepowodzeniem za każdym razem, gdy działa na agencie, który nie może do niej dotrzeć. Nadaj wszystkim to samo SP_AGENT_ALLOWED_NETWORKS."
     }
   },
   "accessRedirect": {
