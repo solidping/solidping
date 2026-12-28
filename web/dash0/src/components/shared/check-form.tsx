@@ -1704,24 +1704,33 @@ const showSlugFromNameOffer =
   // The secret inputs live in each type module: close them from here, by
   // their DOM markers, rather than threading a prop through every module.
   // handleSubmit drops anything typed while closed all the same.
+  // A collapsed section mounts its inputs on its own state, without rendering
+  // this form again: the observer locks those as they appear.
   const formRootRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const root = formRootRef.current;
     if (!root) return;
-    const inputs = root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement>(
-      'input[type="password"], [data-secret-input]',
-    );
-    for (const input of inputs) {
-      if (secretLock && !input.disabled) {
-        input.disabled = true;
-        input.title = secretLock;
-        input.dataset.secretLocked = "true";
-      } else if (!secretLock && input.dataset.secretLocked) {
-        input.disabled = false;
-        input.removeAttribute("title");
-        delete input.dataset.secretLocked;
+    const applyLock = () => {
+      const inputs = root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement>(
+        'input[type="password"], [data-secret-input]',
+      );
+      for (const input of inputs) {
+        if (secretLock && !input.disabled) {
+          input.disabled = true;
+          input.title = secretLock;
+          input.dataset.secretLocked = "true";
+        } else if (!secretLock && input.dataset.secretLocked) {
+          input.disabled = false;
+          input.removeAttribute("title");
+          delete input.dataset.secretLocked;
+        }
       }
-    }
+    };
+    applyLock();
+    if (!secretLock) return;
+    const observer = new MutationObserver(applyLock);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
   });
 
   // After a failed submit, move keyboard/AT focus to the first invalid field
