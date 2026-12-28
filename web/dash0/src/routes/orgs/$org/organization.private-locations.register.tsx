@@ -230,6 +230,8 @@ function RegisterAgentPage() {
 
           {effectiveStep === 3 && minted && (
             <StepRunAgent
+              org={org}
+              region={selectedRegion}
               minted={minted}
               agentsLoaded={agents !== undefined}
               onContinue={() => {
@@ -761,10 +763,14 @@ function isTokenExpired(expiresAt: string): boolean {
 // ---------------------------------------------------------------------------
 
 function StepRunAgent({
+  org,
+  region,
   minted,
   agentsLoaded,
   onContinue,
 }: {
+  org: string;
+  region: PrivateRegion;
   minted: MintedEnrollmentToken;
   agentsLoaded: boolean;
   onContinue: () => void;
@@ -804,7 +810,7 @@ function StepRunAgent({
           </AlertDescription>
         </Alert>
 
-        <AgentInstallOptions token={minted.token} />
+        <AgentInstallOptions org={org} region={region.region} token={minted.token} />
 
         <div className="flex justify-end">
           <Button

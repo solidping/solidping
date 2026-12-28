@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/egress"
 )
 
 // bootstrapURL is the IANA RDAP bootstrap registry that maps a TLD to the
@@ -119,12 +120,25 @@ func newRDAPClient() *rdapClient {
 		// HTTP/2 one RDAP request canceled mid-blip would strand its pooled
 		// connection and fail every later lookup to that registry until the
 		// kernel gave up on it (spec 2026-09-28-04).
-		httpClient:   &http.Client{Timeout: rdapHTTPTimeout, Transport: checkerdef.CheckHTTPTransport()},
+		httpClient:   &http.Client{Timeout: rdapHTTPTimeout, Transport: rdapTransport{}},
 		bootstrapURL: bootstrapURL,
 		cacheTTL:     bootstrapCacheTTL,
 		extraServers: rdapServersMissingFromBootstrap,
 		retryDelay:   defaultLookupRetryDelay,
 	}
+}
+
+// rdapTransport is the shared check transport, or the guard's on an agent whose
+// checks may not reach public addresses. Every other guard allows the RDAP
+// servers, which this package chose and not the user.
+type rdapTransport struct{}
+
+func (rdapTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if guard := egress.FromContext(req.Context()); guard.RefusesPublic() {
+		return guard.HTTPTransport().RoundTrip(req)
+	}
+
+	return checkerdef.CheckHTTPTransport().RoundTrip(req)
 }
 
 // defaultRDAPClient is the singleton used by production DomainChecker

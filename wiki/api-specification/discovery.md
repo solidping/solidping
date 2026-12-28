@@ -44,7 +44,8 @@ Two keys of `config.discovery`, accepted only on the types whose
 `GET /check-types` entry says `supportsAutoCreate`. `labeled` and `address` also
 need `autoCreateFromLabels` (`docker` only). A `pterodactyl` check takes `off` or
 `all`, without `server`: a server's checks are created at the first listing that
-sees it ready.
+sees it ready. Its game check stays a suggestion when the egress policy of the
+process that lists refuses its IP (finding fact `refusedIps`).
 
 - `autoCreate`: `off` (default), `labeled` (containers with
   `solidping.auto=true` or an explicit `solidping.check.<key>` label) or

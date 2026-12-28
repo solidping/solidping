@@ -365,12 +365,10 @@ func (s *SMTPSender) sendMessage(ctx context.Context, mailMsg *mail.Msg, msg *Me
 		// address stays out of the logs and of the stored job error.
 		err = redactRecipients(err)
 
-		s.logger.Log(ctx, level, "failed to send email",
-			"to", msg.Recipients.To,
-			"subject", msg.Subject,
-			"retryable", retryable,
-			"error", err,
-		)
+		s.logger.LogAttrs(ctx, level, "failed to send email", msg.logAttrs(
+			slog.Bool("retryable", retryable),
+			slog.Any("error", err),
+		)...)
 
 		return nil, fmt.Errorf("sending email: %w", describeSendError(err))
 	}
@@ -378,12 +376,11 @@ func (s *SMTPSender) sendMessage(ctx context.Context, mailMsg *mail.Msg, msg *Me
 	messageID := strings.Trim(mailMsg.GetMessageID(), "<>")
 	serverResponse := strings.TrimSpace(mailMsg.ServerResponse())
 
-	s.logger.InfoContext(ctx, "email sent successfully",
-		"to", msg.Recipients.To,
-		"subject", msg.Subject,
-		"messageId", messageID,
-		"serverResponse", serverResponse,
-	)
+	// The only INFO line of a sent email, whoever sends it.
+	s.logger.LogAttrs(ctx, slog.LevelInfo, "Email sent", msg.logAttrs(
+		slog.String("messageId", messageID),
+		slog.String("serverResponse", serverResponse),
+	)...)
 
 	return &SendResult{
 		Sent:           true,
@@ -406,10 +403,7 @@ func (s *SMTPSender) acquireSend(ctx context.Context, msg *Message) (func(), err
 		return nil, err
 	}
 
-	s.logger.InfoContext(ctx, "sending email",
-		"to", msg.Recipients.To,
-		"subject", msg.Subject,
-	)
+	s.logger.LogAttrs(ctx, slog.LevelDebug, "Sending email", msg.logAttrs()...)
 
 	return acquireSendSlot(ctx, s.config.MaxConcurrentSends)
 }

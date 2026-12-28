@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -306,4 +307,121 @@ func TestApplyEgressDenialLogsAtDebug(t *testing.T) {
 	worker.applyEgressDenial(ctx, job, &checkerdef.Result{}, rec)
 	r.Contains(logs.String(), "refused by the egress policy")
 	r.Contains(logs.String(), "10.0.0.1")
+}
+
+// A restricted agent keeps ignoring the environment's proxy, and the warning
+// names its own setting.
+func TestAgentEgressGuardLogs(t *testing.T) {
+	clearProxyEnv(t)
+	t.Setenv("HTTPS_PROXY", "http://proxy.acme.com:3128")
+
+	r := require.New(t)
+
+	var buf bytes.Buffer
+
+	logger := slog.New(slog.NewTextHandler(&buf, nil))
+
+	cfg := &config.Config{}
+	cfg.Node.Role = config.NodeRoleAgent
+	cfg.Agent.AllowedNetworks = []string{"192.168.1.0/24"}
+
+	guard := newEgressGuard(cfg, logger)
+	r.True(guard.OnAgent())
+	r.NoError(guard.CheckIP(net.ParseIP("192.168.1.7")))
+	r.Error(guard.CheckIP(net.ParseIP("192.168.2.7")))
+	r.NoError(guard.RefuseHostResource(t.Context(), "systemd:nginx"))
+	r.ErrorIs(guard.CheckIP(net.ParseIP("93.184.216.34")), egress.ErrDenied, "the list is everything it may reach")
+	r.Contains(buf.String(), "192.168.1.0/24")
+	r.Contains(buf.String(), "Set SP_AGENT_ALLOWED_NETWORKS=all to send checks through the proxy")
+	r.NotContains(buf.String(), "SP_EGRESS_ALLOW_PRIVATE")
+
+	buf.Reset()
+
+	cfg.Agent.AllowedNetworks = []string{"all"}
+	r.False(newEgressGuard(cfg, logger).Enforcing())
+	r.NotContains(buf.String(), "level=WARN")
+}
+
+// SP_AGENT_ALLOWED_NETWORKS chooses networks only: next to
+// SP_EGRESS_ALLOW_PRIVATE=false it never reopens the agent's own host, and each
+// refusal names the setting behind it.
+func TestAgentSettingNeverReopensTheHost(t *testing.T) {
+	t.Parallel()
+
+	for setting, reachesLAN := range map[string]bool{
+		"": false, "public": false, "private": true, "192.168.1.0/24": true, "all": true,
+	} {
+		t.Run(setting, func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+
+			cfg := &config.Config{}
+			cfg.Node.Role = config.NodeRoleAgent
+			cfg.Egress.AllowPrivateTargets = config.BoolPtr(false)
+
+			if setting != "" {
+				cfg.Agent.AllowedNetworks = []string{setting}
+			}
+
+			guard := newEgressGuard(cfg, slog.New(slog.DiscardHandler))
+
+			err := guard.RefuseHostResource(t.Context(), "systemd:nginx")
+			r.ErrorIs(err, egress.ErrDenied)
+			r.ErrorContains(err, "SP_EGRESS_ALLOW_PRIVATE=false")
+			r.NotContains(err.Error(), "SP_AGENT_ALLOWED_NETWORKS")
+
+			err = guard.CheckIP(net.ParseIP("192.168.1.7"))
+			if reachesLAN {
+				r.NoError(err)
+			} else {
+				r.ErrorContains(err, "SP_AGENT_ALLOWED_NETWORKS")
+			}
+		})
+	}
+}
+
+// The keywords of SP_AGENT_ALLOWED_NETWORKS, as the guard applies them.
+func TestAgentEgressGuardKeywords(t *testing.T) {
+	t.Parallel()
+
+	const (
+		lan      = "192.168.1.7"
+		otherLAN = "10.1.2.3"
+		wan      = "93.184.216.34"
+		metadata = "169.254.169.254"
+		loopback = "127.0.0.1"
+	)
+
+	all := []string{lan, otherLAN, wan, metadata, loopback}
+
+	for setting, reaches := range map[string][]string{
+		"public":                {wan},
+		"private":               {lan, otherLAN},
+		"public,private":        {lan, otherLAN, wan},
+		"public,192.168.1.0/24": {lan, wan},
+		"private,127.0.0.0/8":   {lan, otherLAN, loopback},
+		"192.168.1.0/24":        {lan},
+		"all":                   all,
+	} {
+		t.Run(setting, func(t *testing.T) {
+			t.Parallel()
+
+			cfg := &config.Config{}
+			cfg.Node.Role = config.NodeRoleAgent
+			cfg.Agent.AllowedNetworks = strings.Split(setting, ",")
+
+			guard := newEgressGuard(cfg, slog.New(slog.DiscardHandler))
+
+			reached := []string{}
+
+			for _, ip := range all {
+				if guard.CheckIP(net.ParseIP(ip)) == nil {
+					reached = append(reached, ip)
+				}
+			}
+
+			require.Equal(t, reaches, reached)
+		})
+	}
 }

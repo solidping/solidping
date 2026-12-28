@@ -104,6 +104,20 @@ function parseDays(input: string): number {
   return Math.min(90, Math.max(0, Math.trunc(n)));
 }
 
+// The platform defaults an empty threshold field stands for. Mirrors
+// StatusPageSettings.EffectiveThresholds on the server.
+const DEFAULT_THRESHOLD_UP = 99.9;
+const DEFAULT_THRESHOLD_DEGRADED = 99;
+
+// The thresholds the server would apply for these raw inputs, and whether it
+// accepts them (validateAvailabilitySettings: 0 < degraded < up <= 100).
+function effectiveThresholds(upInput: string, degradedInput: string) {
+  const up = upInput.trim() === "" ? DEFAULT_THRESHOLD_UP : Number(upInput);
+  const degraded =
+    degradedInput.trim() === "" ? DEFAULT_THRESHOLD_DEGRADED : Number(degradedInput);
+  return { up, degraded, valid: degraded > 0 && degraded < up && up <= 100 };
+}
+
 export function StatusPageForm({
   mode,
   initialData,
@@ -147,7 +161,7 @@ export function StatusPageForm({
   /** False while `allChecks` is still paginating in — disables the wand. */
   allChecksLoaded?: boolean;
 }) {
-  const { t } = useTranslation("statusPages");
+  const { t, i18n } = useTranslation("statusPages");
   // The h1 of the form is the page heading; the tab title follows it.
   useDocumentTitle(mode === "create" ? t("form.newTitle") : t("form.editTitle"));
   // initialName (e.g. the org's name, when arriving from a check's
@@ -220,6 +234,14 @@ export function StatusPageForm({
   const [thresholdDegradedInput, setThresholdDegradedInput] = useState(
     initialData?.settings?.availability?.thresholdDegraded?.toString() ?? ""
   );
+  // Set by a save refused for its thresholds. The message then follows the
+  // inputs, and goes away as soon as they are valid.
+  const [thresholdsRefused, setThresholdsRefused] = useState(false);
+  const thresholdsRef = useRef<HTMLDivElement>(null);
+  const thresholds = effectiveThresholds(thresholdUpInput, thresholdDegradedInput);
+  const showThresholdError = thresholdsRefused && !thresholds.valid;
+  const formatThreshold = (value: number) =>
+    value.toLocaleString(i18n.language, { maximumFractionDigits: 10 });
   // Planned maintenance is left out of the page's availability unless the
   // operator turns it back in (spec 2026-12-08-06). Omitted means true.
   const [excludeMaintenance, setExcludeMaintenance] = useState(
@@ -312,6 +334,17 @@ export function StatusPageForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (mode === "edit" && !thresholds.valid) {
+      setThresholdsRefused(true);
+      // Save is pinned to the viewport, so the inputs may be off screen.
+      thresholdsRef.current?.scrollIntoView({ block: "center" });
+      document
+        .getElementById(thresholdDegradedInput.trim() === "" ? "thresholdUp" : "thresholdDegraded")
+        ?.focus({ preventScroll: true });
+      return;
+    }
+    setThresholdsRefused(false);
 
     const subscriptions = { hidden: !showSubscriptions };
     const recentUpdates = { hidden: !showRecentUpdates };
@@ -667,7 +700,11 @@ export function StatusPageForm({
           </div>
 
           {mode === "edit" && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-testid="availability-thresholds">
+            <div
+              ref={thresholdsRef}
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+              data-testid="availability-thresholds"
+            >
               <div className="space-y-2">
                 <Label htmlFor="thresholdUp">{t("form.thresholdUpLabel")}</Label>
                 <Input
@@ -680,6 +717,9 @@ export function StatusPageForm({
                   value={thresholdUpInput}
                   onChange={(e) => setThresholdUpInput(e.target.value)}
                   placeholder={t("form.thresholdUpPlaceholder")}
+                  aria-invalid={showThresholdError ? true : undefined}
+                  aria-describedby={showThresholdError ? "thresholds-error" : undefined}
+                  data-testid="status-page-threshold-up-input"
                 />
               </div>
               <div className="space-y-2">
@@ -694,11 +734,27 @@ export function StatusPageForm({
                   value={thresholdDegradedInput}
                   onChange={(e) => setThresholdDegradedInput(e.target.value)}
                   placeholder={t("form.thresholdDegradedPlaceholder")}
+                  aria-invalid={showThresholdError ? true : undefined}
+                  aria-describedby={showThresholdError ? "thresholds-error" : undefined}
+                  data-testid="status-page-threshold-degraded-input"
                 />
                 <p className="text-xs text-muted-foreground sm:col-span-2">
                   {t("form.thresholdHint")}
                 </p>
               </div>
+              {showThresholdError && (
+                <p
+                  id="thresholds-error"
+                  className="text-xs text-destructive sm:col-span-2"
+                  role="alert"
+                  data-testid="status-page-thresholds-error"
+                >
+                  {t("form.thresholdsInvalid", {
+                    up: formatThreshold(thresholds.up),
+                    degraded: formatThreshold(thresholds.degraded),
+                  })}
+                </p>
+              )}
             </div>
           )}
 

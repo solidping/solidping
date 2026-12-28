@@ -18,6 +18,9 @@ const (
 	FactGameIP      = "gameIp"
 	FactGameIPAlias = "gameIpAlias"
 	FactGamePort    = "gamePort"
+	// FactRefusedIPs are the IPs among the address facts that the egress policy
+	// of the process that listed them refuses. Absent when it refuses none.
+	FactRefusedIPs = "refusedIps"
 )
 
 // ValidServerIdentifier reports whether value can be a server identifier.

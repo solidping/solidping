@@ -56,6 +56,46 @@ func TestCreateClientHonorsTheEgressGuard(t *testing.T) {
 		require.NotNil(t, rec.Denied())
 	})
 
+	t.Run("restricted agent keeps its listed sockets only", func(t *testing.T) {
+		t.Parallel()
+
+		ctx, rec := egress.WithRecorder(
+			egress.WithGuard(t.Context(), egress.New(false, egress.WithAgentPolicy(nil, true))))
+
+		_, err := createClient(ctx, unixCfg)
+		require.ErrorIs(t, err, checkerdef.ErrLocalSocketNotAllowed)
+
+		listed := checkerdef.WithDockerSocketAllowlist(ctx, []string{"/should-never-be-dialed-2026-10-16-09.sock"})
+
+		cli, err := createClient(listed, unixCfg)
+		require.NoError(t, err)
+		require.NoError(t, cli.Close())
+
+		tunneled := checkerdef.WithTunnelDialer(listed, &net.Dialer{})
+		_, err = createClient(tunneled, unixCfg)
+		require.ErrorIs(t, err, errLocalSocketNotDialable)
+		require.Nil(t, rec.Denied())
+
+		_, err = (&DockerChecker{}).Execute(ctx, tcpCfg)
+		require.NoError(t, err)
+		require.NotNil(t, rec.Denied(), "a tcp:// host is on the network: filtered")
+	})
+
+	t.Run("agent that closed its host refuses a listed socket, even open to every network", func(t *testing.T) {
+		t.Parallel()
+
+		for _, allowPrivate := range []bool{false, true} {
+			ctx, rec := egress.WithRecorder(
+				egress.WithGuard(t.Context(), egress.New(allowPrivate, egress.WithAgentPolicy(nil, false))))
+			ctx = checkerdef.WithDockerSocketAllowlist(ctx, []string{"/should-never-be-dialed-2026-10-16-09.sock"})
+
+			_, err := createClient(ctx, unixCfg)
+			require.ErrorIs(t, err, egress.ErrDenied)
+			require.ErrorContains(t, err, egress.EnvAllowPrivate+"=false")
+			require.NotNil(t, rec.Denied())
+		}
+	})
+
 	t.Run("permissive guard keeps the client's own transport", func(t *testing.T) {
 		t.Parallel()
 

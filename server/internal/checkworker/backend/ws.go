@@ -108,6 +108,11 @@ type Identity struct {
 	agents.AgentKeys
 	AgentUID string `json:"agentUid,omitempty"`
 	Region   string `json:"region,omitempty"`
+	// LANRestricted marks keys generated since the LAN allowlist exists (spec
+	// 2026-12-27-04): without a setting, this agent's checks reach no local
+	// network. It stays with the keys, never comes from the server, and an
+	// agent whose keys lack it keeps the access it had.
+	LANRestricted bool `json:"lanRestricted,omitempty"`
 }
 
 // WSBackend implements WorkerBackend over the WebSocket agent protocol. It
@@ -219,6 +224,9 @@ type WSBackend struct {
 	upgradeTarget string
 	// runtimeInfo is reported with the version (spec 2026-12-01-05).
 	runtimeInfo RuntimeInfo
+	// lanAccess is the network policy of the agent's checks, reported with the
+	// version. The policy itself is the egress guard's.
+	lanAccess *agents.LANAccess
 	// pool is the worker's runner pool, given to Register and reported with
 	// the version (spec 2026-12-08-01). Nil until Register; guarded by mu.
 	pool *agents.PoolReport
@@ -318,6 +326,11 @@ func WithEnvRefAllow(allow secretref.EnvAllowFunc) Option {
 // any upgrade frame it still receives.
 func WithIgnoreVersionDrift(ignore bool) Option {
 	return func(b *WSBackend) { b.ignoreVersionDrift = ignore }
+}
+
+// WithLANAccess sets the network policy the agent reports.
+func WithLANAccess(access *agents.LANAccess) Option {
+	return func(b *WSBackend) { b.lanAccess = access }
 }
 
 // RuntimeInfo is what the agent reports about where it runs and whether it
@@ -1316,6 +1329,7 @@ func (b *WSBackend) addRuntimeInfo(frame *agents.ClientFrame) {
 	frame.Runtime = b.runtimeInfo.Runtime
 	frame.SelfUpdated = b.runtimeInfo.SelfUpdated
 	frame.System = b.runtimeInfo.System
+	frame.LANAccess = b.lanAccess
 
 	if b.runtimeInfo.SelfUpdated {
 		frame.ImageVersion = b.runtimeInfo.ImageVersion

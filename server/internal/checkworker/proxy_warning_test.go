@@ -35,7 +35,7 @@ func TestWarnIgnoredProxy(t *testing.T) {
 
 			var buf bytes.Buffer
 
-			warnIgnoredProxy(tc.allowPrivate, slog.New(slog.NewTextHandler(&buf, nil)))
+			warnIgnoredProxy(tc.allowPrivate, "SP_AGENT_ALLOWED_NETWORKS=all", slog.New(slog.NewTextHandler(&buf, nil)))
 
 			if !tc.wantWarning {
 				require.Empty(t, buf.String())
@@ -44,7 +44,7 @@ func TestWarnIgnoredProxy(t *testing.T) {
 			}
 
 			require.Contains(t, buf.String(), "level=WARN")
-			require.Contains(t, buf.String(), "SP_EGRESS_ALLOW_PRIVATE")
+			require.Contains(t, buf.String(), "SP_AGENT_ALLOWED_NETWORKS=all")
 			require.NotContains(t, buf.String(), "proxy.acme.com", "the proxy URL may carry credentials")
 		})
 	}

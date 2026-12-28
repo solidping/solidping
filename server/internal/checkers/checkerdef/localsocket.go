@@ -196,17 +196,14 @@ func LocalSocketAllowlistFrom(ctx context.Context) []string {
 }
 
 // CheckLocalSocket runs every gate DialLocalSocket applies, in order, without
-// dialing: tunnel, enforcing egress guard, path syntax, allowlist.
+// dialing: tunnel, a guard refusing host resources, path syntax, allowlist.
 func CheckLocalSocket(ctx context.Context, path string) error {
 	if TunnelDialerFrom(ctx) != nil {
 		return ErrLocalSocketTunneled
 	}
 
-	if egress.FromContext(ctx).Enforcing() {
-		denied := &egress.DeniedError{Host: "unix:" + path}
-		egress.RecordDenial(ctx, denied)
-
-		return denied
+	if err := egress.FromContext(ctx).RefuseHostResource(ctx, "unix:"+path); err != nil {
+		return err
 	}
 
 	if err := ValidateLocalSocketPath(path); err != nil {

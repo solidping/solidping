@@ -284,6 +284,10 @@ type ClientFrame struct {
 	// Runtime. OPTIONAL: an older agent omits it and the server leaves the
 	// stored value as it is; an older server ignores it.
 	System *sysinfo.Info `json:"system,omitempty"`
+	// LANAccess is which networks the agent's checks may reach (spec
+	// 2026-12-27-04), sent with Version. OPTIONAL: an older agent omits it.
+	// Read-only: the agent decides its policy, no server frame carries one.
+	LANAccess *LANAccess `json:"lanAccess,omitempty"`
 	// Plugins are the plugin check types the agent loaded, with their schema
 	// (spec 2026-10-17-05 §18). Sent on the first claim of each connection
 	// only; the server stores them per org so the form and the validation of
@@ -329,6 +333,15 @@ type ClientFrame struct {
 	// ConfigPatch is the result's config patch (checkerdef.Result.ConfigPatch).
 	// The server applies it, restricted to what the check type may learn.
 	ConfigPatch map[string]any `json:"configPatch,omitempty"`
+}
+
+// LANAccess is the network policy of an agent's checks, as it reports it.
+type LANAccess struct {
+	// Mode is all, list or default-all (config.LANAccessMode).
+	Mode string `json:"mode"`
+	// Networks is the complete list, "list" only: public, private, and
+	// networks in CIDR notation.
+	Networks []string `json:"networks"`
 }
 
 // PoolReport is the capacity of an agent's check worker: its runner slots,

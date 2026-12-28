@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
@@ -110,7 +111,8 @@ func SuggestPterodactylFinding(source *models.Check, _ string, finding checkerde
 	if game := pterodactylGameCheck(finding, name, egg, seen); game != nil {
 		game.Metadata = meta
 
-		if ready && expectedToAnswer(pterodactylGameHost(finding.Facts), panelURL) {
+		host := pterodactylGameHost(finding.Facts)
+		if ready && expectedToAnswer(host, panelURL) && !refusedByLister(finding.Facts, host) {
 			game.AutoCreate = checkerdef.AutoCreateLabeled
 		}
 
@@ -144,6 +146,14 @@ func expectedToAnswer(host, panelURL string) bool {
 	addr = addr.Unmap()
 
 	return addr.IsGlobalUnicast() && (!privateAddr(addr) || privatePanel(panelURL))
+}
+
+// refusedByLister reports whether the process that listed the server may not
+// reach host: a check on it would be refused at every run (spec 2026-12-27-04).
+func refusedByLister(facts map[string]any, host string) bool {
+	refused, _ := facts[pteroconfig.FactRefusedIPs].([]any)
+
+	return slices.Contains(refused, any(host))
 }
 
 // privateAddr reports whether an address is only reachable inside a network.

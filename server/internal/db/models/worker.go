@@ -77,6 +77,9 @@ type Worker struct {
 	ImageVersion *string `bun:"image_version"`
 	// The host the agent runs on (spec 2026-12-09-01). NULL = never reported.
 	AgentSystem *AgentSystem `bun:"agent_system,type:jsonb,nullzero"`
+	// AgentLANAccess is which local networks the agent's checks may reach (spec
+	// 2026-12-27-04). nil: not reported (an older agent).
+	AgentLANAccess *AgentLANAccess `bun:"agent_lan_access,type:jsonb,nullzero"`
 	// StartedAt is when the agent started, from the uptime in its description,
 	// and StartReason why (a StartReason* value). nil: not reported.
 	StartedAt   *time.Time `bun:"started_at"`

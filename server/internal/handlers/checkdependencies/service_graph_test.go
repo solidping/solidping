@@ -269,3 +269,32 @@ func TestListForCheck_StillLoadsPerCheck(t *testing.T) {
 	r.Empty(deps.DependedOnBy)
 	r.Empty(deps.Warnings)
 }
+
+// TestCreate_ReAddRemovedDependency pins that a removed dependency can be added
+// again, while adding an active one stays a duplicate.
+func TestCreate_ReAddRemovedDependency(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	ctx := t.Context()
+
+	dbSvc := graphFixtureDB(t)
+	org, parent, _, child := seedGraphOrg(t, dbSvc)
+	svc := NewService(dbSvc, DefaultCheckTimeoutFallback)
+	req := CreateDependencyRequest{ParentCheckUID: parent.UID, Kind: "hard"}
+
+	first, err := svc.Create(ctx, org.Slug, child.UID, req)
+	r.NoError(err)
+
+	_, err = svc.Create(ctx, org.Slug, child.UID, req)
+	r.ErrorIs(err, ErrDuplicate)
+
+	r.NoError(dbSvc.DeleteCheckDependency(ctx, first.UID))
+
+	second, err := svc.Create(ctx, org.Slug, child.UID, req)
+	r.NoError(err)
+
+	stored, err := dbSvc.GetCheckDependency(ctx, org.UID, second.UID)
+	r.NoError(err, "the returned uid must resolve")
+	r.Equal(parent.UID, stored.ParentCheckUID)
+}

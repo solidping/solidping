@@ -198,4 +198,52 @@ func runCheckDependencies(t *testing.T, fix *fixture) {
 	must.NoError(svc.DeleteCheckDependency(ctx, dep.UID))
 	_, err = svc.GetCheckDependency(ctx, fix.org.UID, dep.UID)
 	must.Error(err)
+
+	runCheckDependencyReAdd(t, fix, dep)
+}
+
+// runCheckDependencyReAdd pins that the (parent, child) uniqueness does not
+// outlive a soft delete: a removed edge can be created again, carrying only the
+// new values, while an active edge still refuses a second one.
+func runCheckDependencyReAdd(t *testing.T, fix *fixture, removed *models.CheckDependency) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+	parentUID, childUID := removed.ParentCheckUID, removed.ChildCheckUID
+
+	desc := "added again"
+	readded := models.NewCheckDependency(fix.org.UID, parentUID, childUID, models.CheckDependencyKindHard, &desc)
+	must.NoError(svc.CreateCheckDependency(ctx, readded))
+
+	got, err := svc.FindCheckDependencyEdge(ctx, parentUID, childUID)
+	must.NoError(err)
+	must.Equal(readded.UID, got.UID, "the stored uid is the one the caller holds")
+	must.Equal(models.CheckDependencyKindHard, got.Kind)
+	must.Equal(&desc, got.Description)
+	must.Nil(got.DeletedAt)
+	must.WithinDuration(readded.CreatedAt, got.CreatedAt, time.Second)
+
+	_, err = svc.GetCheckDependency(ctx, fix.org.UID, removed.UID)
+	must.ErrorIs(err, sql.ErrNoRows, "the removed edge does not come back under its old uid")
+
+	duplicate := models.NewCheckDependency(fix.org.UID, parentUID, childUID, models.CheckDependencyKindSoft, nil)
+	must.ErrorIs(svc.CreateCheckDependency(ctx, duplicate), models.ErrCheckDependencyExists)
+
+	got, err = svc.FindCheckDependencyEdge(ctx, parentUID, childUID)
+	must.NoError(err)
+	must.Equal(readded.UID, got.UID, "a refused duplicate leaves the active edge untouched")
+	must.Equal(models.CheckDependencyKindHard, got.Kind)
+
+	// Removing the check removes its edges the same way.
+	must.NoError(svc.DeleteCheckDependenciesForCheck(ctx, childUID))
+	must.NoError(svc.CreateCheckDependency(ctx,
+		models.NewCheckDependency(fix.org.UID, parentUID, childUID, models.CheckDependencyKindSoft, nil)))
+
+	parents, err := svc.ListCheckDependencyParents(ctx, childUID)
+	must.NoError(err)
+	must.Len(parents, 1)
+	must.Equal(models.CheckDependencyKindSoft, parents[0].Kind)
+	must.Nil(parents[0].Description)
 }

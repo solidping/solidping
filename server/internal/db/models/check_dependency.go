@@ -1,10 +1,15 @@
 package models
 
 import (
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+// ErrCheckDependencyExists is returned by CreateCheckDependency when an active
+// edge already links the same (parent, child) pair.
+var ErrCheckDependencyExists = errors.New("check dependency already exists")
 
 // CheckDependencyKind enumerates whether a parent failure is a hard or soft
 // cause for the child. Hard edges drive rollup (paging suppression); soft

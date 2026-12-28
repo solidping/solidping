@@ -3,6 +3,7 @@ package checkworker
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -167,4 +168,45 @@ func TestIsClaimTimeout(t *testing.T) {
 	r.True(isClaimTimeout(errWriteTimeout))
 	r.False(isClaimTimeout(errClaimTimeout))
 	r.False(isClaimTimeout(errClosedConn))
+}
+
+// TestClaimTxDoneOnShutdown: a shutdown in the middle of the claim transaction
+// surfaces as sql.ErrTxDone. With a canceled worker context it is a clean stop,
+// neither logged nor counted; with a live one it stays an ERROR.
+//
+//nolint:paralleltest // reads the process-wide claim counter
+func TestClaimTxDoneOnShutdown(t *testing.T) {
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	for _, tc := range []struct {
+		name   string
+		ctx    context.Context //nolint:containedctx // table-driven case
+		errors int
+	}{
+		{"shutdown", canceled, 0},
+		{"live context", t.Context(), 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := require.New(t)
+
+			worker := newCheckWorker(&config.Config{}, newClaimFailBackend(fmt.Errorf("claim: %w", sql.ErrTxDone)))
+			worker.setWorker(models.NewWorker("w", "W"))
+			worker.availableRunners.Store(1)
+
+			logs := &bytes.Buffer{}
+			counter := prommetrics.ClaimJobsResult.WithLabelValues("error")
+			before := testutil.ToFloat64(counter)
+
+			_, err := worker.fetchAndDistributeJobs(tc.ctx, slog.New(slog.NewTextHandler(logs, nil)))
+			r.ErrorIs(err, sql.ErrTxDone)
+
+			r.Equal(tc.errors, countLevel(logs.String(), "ERROR"))
+			r.InDelta(float64(tc.errors), testutil.ToFloat64(counter)-before, 0.001)
+
+			if tc.errors == 0 {
+				r.Empty(logs.String())
+			}
+		})
+	}
 }

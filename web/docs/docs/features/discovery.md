@@ -98,6 +98,9 @@ page. A range covers at most 16,777,216 addresses.
   `SP_AGENT_DISCOVERY_ENABLED=true`, and only for a range inside its
   `SP_AGENT_DISCOVERY_CIDRS`: see
   [Scan the location's network](./private-locations.md#scan-the-locations-network).
+  The addresses its checks may not reach
+  ([`SP_AGENT_ALLOWED_NETWORKS`](./private-locations.md#local-networks)) are not
+  probed, and the check is down when that is the whole range.
   The listing waits for such an agent; when the location has none, its state
   says `no_capable_worker`.
 - **On the server**, a LAN listing runs where the egress policy allows private
@@ -319,7 +322,7 @@ label, and the panel gives its address. The `server` field must be empty.
 | Check | Created at the first listing where |
 |---|---|
 | Server check | The panel reports the server ready: not installing, not suspended, not restoring a backup, and its installation did not fail |
-| [Minecraft](./check-types.md#minecraft) or [A2S](./check-types.md#a2s-game-server-source--steam) check | The server is ready, and its address is a public IP or a host name (its alias, or its node). On a private address it stays a suggestion, unless the URL of the panel is a private IP too |
+| [Minecraft](./check-types.md#minecraft) or [A2S](./check-types.md#a2s-game-server-source--steam) check | The server is ready, and its address is a public IP or a host name (its alias, or its node). On a private address it stays a suggestion, unless the URL of the panel is a private IP too and, from a private location, its agent [may reach the address](./private-locations.md#local-networks) |
 
 | The server is | Its automatic checks |
 |---|---|

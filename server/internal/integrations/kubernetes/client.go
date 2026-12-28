@@ -15,8 +15,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
+	"strings"
+	"time"
 
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
@@ -83,6 +86,9 @@ var ErrConnectionOnAgent = errors.New(
 	"kubernetes: a cluster connection cannot be used from a private location: " +
 		"set inCluster instead of clusterUid and run the agent in the cluster")
 
+// apiServerDialTimeout bounds the connection to the in-cluster API server.
+const apiServerDialTimeout = 30 * time.Second
+
 // ResolveInCluster returns a clientset for the cluster this process runs in,
 // with the service account of its pod. ErrInClusterDisabled unless the operator
 // opted in with SP_K8S_ALLOW_IN_CLUSTER.
@@ -92,9 +98,34 @@ func ResolveInCluster(ctx context.Context) (kubernetes.Interface, error) {
 		return nil, err
 	}
 
-	applyEgressGuard(ctx, restCfg)
+	if guard := egress.FromContext(ctx); guard.OnAgent() {
+		allowAPIServer(guard, restCfg)
+	} else {
+		applyEgressGuard(ctx, restCfg)
+	}
 
 	return clientsetFactory(restCfg)
+}
+
+// allowAPIServer applies an agent's guard to its in-cluster config:
+// SP_K8S_ALLOW_IN_CLUSTER is the operator's consent for the address of the API
+// server, whatever networks the agent may reach. Any other address the client
+// is sent to goes through the guard.
+func allowAPIServer(guard *egress.Guard, restCfg *rest.Config) {
+	if !guard.Enforcing() {
+		return
+	}
+
+	apiServer := strings.TrimPrefix(strings.TrimPrefix(restCfg.Host, "https://"), "http://")
+
+	restCfg.Dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if addr == apiServer {
+			return (&net.Dialer{Timeout: apiServerDialTimeout}).DialContext(ctx, network, addr)
+		}
+
+		return guard.DialContext(ctx, network, addr)
+	}
+	restCfg.Proxy = func(*http.Request) (*url.URL, error) { return nil, nil } //nolint:nilnil // nil URL = no proxy
 }
 
 // ResolveOnAgent resolves the cluster of a check run by a private-location
