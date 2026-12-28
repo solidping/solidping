@@ -80,7 +80,7 @@ func (e *relayEnv) serveBoard(allowed ...string) {
 			}
 
 			if kind == websocket.MessageBinary {
-				_ = board.Receive(msg)
+				_ = board.Receive(msg) //nolint:contextcheck // a stream outlives the message that opens it
 			}
 		}
 	}()

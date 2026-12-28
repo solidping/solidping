@@ -3,6 +3,20 @@
   "$id": "https://solidping.io/schemas/agent-protocol/client-frame.schema.json",
   "$ref": "#/$defs/ClientFrame",
   "$defs": {
+    "AgentRelay": {
+      "properties": {
+        "allow": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "maxStreams": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "ClientFrame": {
       "properties": {
         "type": {
@@ -69,6 +83,9 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "relay": {
+          "$ref": "#/$defs/AgentRelay"
         },
         "uptimeSeconds": {
           "type": "integer"

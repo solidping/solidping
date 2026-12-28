@@ -2,7 +2,6 @@ package relaytunnel_test
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -316,5 +315,5 @@ func TestDialThroughAnotherServer(t *testing.T) {
 
 	_, err = loc.dial(ctx)
 	r.ErrorIs(err, relay.ErrOffline)
-	r.False(errors.Is(err, relay.ErrNotHere))
+	r.NotErrorIs(err, relay.ErrNotHere)
 }

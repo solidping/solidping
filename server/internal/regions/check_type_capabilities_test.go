@@ -34,3 +34,19 @@ func TestAggregateCheckType(t *testing.T) {
 	r.Equal(CapabilityYes, caps[models.CheckTypeCapability("http")])
 	r.Equal(CapabilityNo, caps[models.CheckTypeCapability("tcp")])
 }
+
+// Checks are offered to go through a private location only when one of its
+// agents can carry them, so the verdict goes with the ones of a location.
+func TestRelayCapabilityOfALocation(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+
+	board := &models.Worker{Capabilities: []string{"ipv4", models.CapabilityRelay}, Described: true}
+	agent := &models.Worker{Capabilities: []string{"ipv4"}, Described: true}
+	svc := &Service{}
+
+	r.Equal(CapabilityYes, svc.capabilitiesFor([]*models.Worker{agent, board}, nil, true)[models.CapabilityRelay])
+	r.Equal(CapabilityNo, svc.capabilitiesFor([]*models.Worker{agent}, nil, true)[models.CapabilityRelay])
+	r.NotContains(svc.capabilitiesFor([]*models.Worker{board}, nil, false), models.CapabilityRelay)
+}

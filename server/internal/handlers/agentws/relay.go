@@ -166,7 +166,7 @@ func (h *Handler) ServeRelay(writer http.ResponseWriter, req *http.Request) erro
 
 	conn, err := websocket.Accept(writer, req, nil)
 	if err != nil {
-		return nil //nolint:nilerr // Accept answered the request
+		return nil // Accept answered the request
 	}
 
 	defer func() { _ = conn.CloseNow() }()

@@ -41,6 +41,10 @@ const (
 	// region, i.e. whether its live workers can open an ICMP socket (spec
 	// 2026-10-28-06).
 	CapabilityICMP = models.CapabilityICMP
+	// CapabilityRelay reports whether a live agent of this private location
+	// relays the connections of checks running elsewhere. Private locations
+	// only: a cloud region has nothing to relay.
+	CapabilityRelay = models.CapabilityRelay
 )
 
 // Capability values. THREE states, deliberately — not a boolean.
@@ -178,6 +182,8 @@ func (s *Service) capabilitiesFor(workers []*models.Worker, extra []string, chec
 	// Private locations only: their agents are customer-run and drift from the
 	// server's version. A cloud region runs the server's own build.
 	if checkTypes {
+		out[CapabilityRelay] = aggregate(workers, CapabilityRelay)
+
 		for _, checkType := range checkerdef.ListCheckTypes(nil) {
 			out[models.CheckTypeCapability(string(checkType))] = aggregateCheckType(workers, string(checkType))
 		}

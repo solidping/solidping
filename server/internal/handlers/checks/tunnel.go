@@ -327,8 +327,8 @@ func isSealedOnly(check *models.Check) bool {
 	return sealed && !private
 }
 
-// assertNotUsedAsTunnel blocks deletion of a tunnel check that other checks tunnel through, naming them so the user knows what to detach
-// first.
+// assertNotUsedAsTunnel blocks deletion of a tunnel check that other checks
+// tunnel through, naming them so the user knows what to detach first.
 func (s *Service) assertNotUsedAsTunnel(ctx context.Context, check *models.Check) error {
 	if !tunnel.IsTunnelType(check.Type) {
 		return nil

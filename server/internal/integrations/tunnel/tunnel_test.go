@@ -211,7 +211,7 @@ func TestNonTunnelCheckIsRefused(t *testing.T) {
 
 	_, err := resolve(t, loader, "web")
 	r.ErrorIs(err, tunnel.ErrNotTunnelCheck)
-	r.Contains(err.Error(), "not a tunnel (ssh or socks5)")
+	r.Contains(err.Error(), "not a tunnel (ssh, socks5 or private-location)")
 }
 
 // A broken middle hop fails the setup with an error naming that hop.
