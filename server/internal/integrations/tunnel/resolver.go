@@ -6,8 +6,10 @@ import (
 	"sync/atomic"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	plconfig "github.com/fclairamb/solidping/server/internal/checkers/checkprivatelocation/config"
 	"github.com/fclairamb/solidping/server/internal/checkers/checksocks5"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/integrations/relaytunnel"
 	"github.com/fclairamb/solidping/server/internal/integrations/sshtunnel"
 	"github.com/fclairamb/solidping/server/internal/secretref"
 )
@@ -86,14 +88,28 @@ func Resolve(ctx context.Context, orgUID, tunnelCheckUID string) (*Chain, error)
 
 // NewResolver builds the server-side resolver: walk the chain from the DB,
 // load and validate every hop, then dial it. allowEnv is the operator
-// allowlist `${env:}` references in a hop's config must pass.
+// allowlist `${env:}` references in a hop's config must pass. Private locations
+// cannot be hops: see NewRelayResolver.
 func NewResolver(
 	loader sshtunnel.CheckLoader, creds sshtunnel.Decryptor, allowEnv secretref.EnvAllowFunc,
+) Resolver {
+	return NewRelayResolver(loader, creds, allowEnv, nil)
+}
+
+// NewRelayResolver is NewResolver with the router that finds the agents of the
+// private locations.
+func NewRelayResolver(
+	loader sshtunnel.CheckLoader, creds sshtunnel.Decryptor, allowEnv secretref.EnvAllowFunc,
+	relays *relaytunnel.Router,
 ) Resolver {
 	return func(ctx context.Context, orgUID, tunnelCheckUID string) (*Chain, error) {
 		hops, err := LoadChain(ctx, loader, creds, allowEnv, orgUID, tunnelCheckUID)
 		if err != nil {
 			return nil, err
+		}
+
+		for i := range hops {
+			hops[i].relays = relays
 		}
 
 		return DialChain(ctx, hops)
@@ -177,6 +193,16 @@ func LoadHop(
 		}
 
 		return HopConfig{UID: check.UID, Type: checkerdef.CheckTypeSOCKS5, SOCKS5: cfg}, nil
+	case string(checkerdef.CheckTypePrivateLocation):
+		cfg := &plconfig.PrivateLocationConfig{}
+		if err := cfg.FromMap(check.Config); err != nil {
+			return HopConfig{}, &Error{Op: opLoad, Err: err}
+		}
+
+		return HopConfig{
+			UID: check.UID, Type: checkerdef.CheckTypePrivateLocation,
+			Location: &relaytunnel.Location{OrgUID: check.OrganizationUID, Region: cfg.Region},
+		}, nil
 	default:
 		return HopConfig{}, &Error{Op: opLoad, Err: fmt.Errorf("%w: %s is %q", ErrNotTunnelCheck, check.UID, check.Type)}
 	}

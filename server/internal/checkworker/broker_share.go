@@ -10,6 +10,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/checkworker/backend"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/integrations/relaytunnel"
 	"github.com/fclairamb/solidping/server/internal/prommetrics"
 )
 
@@ -93,7 +94,7 @@ func (r *CheckWorker) setupJobTunnel(
 	// per key is not refused by the session the lost connection still holds.
 	checkerdef.UnpinConn(share.Key)
 
-	active, err := r.setupTunnel(ctx, checkJob)
+	active, err := r.setupTunnel(relaytunnel.WithKeptConnection(ctx), checkJob)
 	if err == nil && active != nil {
 		share.OfferTunnel(active.close)
 	}

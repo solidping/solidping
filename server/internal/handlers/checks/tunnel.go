@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -12,8 +14,8 @@ import (
 	"github.com/fclairamb/solidping/server/internal/regions"
 )
 
-// ErrTunnelInUse is returned when deleting a tunnel check (ssh or socks5) that
-// other checks dial through. Deleting it would leave every dependent failing
+// ErrTunnelInUse is returned when deleting a tunnel check (ssh, socks5 or the
+// monitor of a private location) that other checks dial through. Deleting it would leave every dependent failing
 // with a tunnel error on its next execution, so the API refuses with 409 and
 // names the dependents — which is also how a user discovers the edge exists at
 // all.
@@ -63,7 +65,8 @@ func tunnelSelfFrom(ctx context.Context) string {
 //     deleted. The lookup is org-scoped, so a cross-org uid reads as "not found".
 //   - every hop must be an `ssh` or a `socks5` check — the tunnel check is the
 //     single home for the hop's credentials; there is no standalone tunnel
-//     resource.
+//     resource — or the monitor of a private location, whose agents then relay
+//     the connections of a check that runs on a server.
 //   - an ssh hop must have `expected_fingerprint` set: host-key verification
 //     is mandatory for tunnel use, since the tunnel carries the probe's traffic.
 //   - the route must not loop (back to another hop or to the check being
@@ -73,7 +76,9 @@ func tunnelSelfFrom(ctx context.Context) string {
 //     private region of the dependent must be one the hop is allocated to (so
 //     its secrets are already sealed to that region's agents); and if the
 //     dependent runs in any cloud region, the hop must be server-resolvable
-//     there (not sealed-only).
+//     there (not sealed-only). A private location is the opposite: only a
+//     server can dial through it, so no region of the dependent may be served
+//     by an agent.
 func (s *Service) validateTunnelConfig(
 	ctx context.Context, orgUID, checkType string, effective map[string]any, dependentRegions []string,
 ) error {
@@ -151,8 +156,8 @@ func (s *Service) tunnelHop(
 
 	if !tunnel.IsTunnelType(hop.Type) {
 		return nil, checkerdef.NewConfigErrorf(
-			tunnelConfigField, "check %s is a %q check, only ssh and socks5 checks can be used as a tunnel",
-			uid, hop.Type,
+			tunnelConfigField, "check %s is a %q check, only ssh checks, socks5 checks and "+
+				"private-location monitors can be used as a tunnel", uid, hop.Type,
 		)
 	}
 
@@ -170,11 +175,89 @@ func (s *Service) tunnelHop(
 		return nil, checkerdef.NewConfigErrorf(tunnelConfigField, "%s", reason)
 	}
 
+	if hop.Type == string(checkerdef.CheckTypePrivateLocation) {
+		served, agentErr := s.agentServedRegions(ctx, dependentRegions)
+		if agentErr != nil {
+			return nil, agentErr
+		}
+
+		if len(served) > 0 {
+			return nil, checkerdef.NewConfigErrorf(tunnelConfigField, "%s", relayRegionReason(served[0]))
+		}
+	}
+
 	return hop, nil
 }
 
+// agentServedRegions returns those of these cloud regions whose checks run on a
+// platform agent, which has no way to reach the server another agent is
+// connected to.
+func (s *Service) agentServedRegions(ctx context.Context, cloudRegions []string) ([]string, error) {
+	// "Seen before now" is every one of them.
+	platformAgents, err := s.db.ListStaleSystemAgents(ctx, time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("failed to list the platform agents: %w", err)
+	}
+
+	var served []string
+
+	for _, region := range cloudRegions {
+		if slices.ContainsFunc(platformAgents, func(agent *models.Agent) bool {
+			return agent.Status == models.AgentStatusActive && regions.MatchesRegion(agent.Region, region)
+		}) {
+			served = append(served, region)
+		}
+	}
+
+	return served, nil
+}
+
+// tunnelCandidates narrows the regions a check may be placed in: one that goes
+// through a private location runs on a server. A route that does not resolve is
+// left to the validation.
+func (s *Service) tunnelCandidates(
+	ctx context.Context, orgUID string, config map[string]any, candidates []string,
+) ([]string, error) {
+	tunnelCheckUID, ok := checkerdef.TunnelCheckUIDFrom(config)
+	if !ok {
+		return candidates, nil
+	}
+
+	throughLocation := false
+
+	if _, err := tunnel.WalkChain(tunnelCheckUID, nil, func(uid string) (string, error) {
+		hop, err := s.db.GetCheck(ctx, orgUID, uid)
+		if err != nil {
+			return "", err
+		}
+
+		throughLocation = throughLocation || hop.Type == string(checkerdef.CheckTypePrivateLocation)
+		parent, _ := checkerdef.TunnelCheckUIDFrom(hop.Config)
+
+		return parent, nil
+	}); err != nil || !throughLocation {
+		return candidates, nil //nolint:nilerr // see above
+	}
+
+	served, err := s.agentServedRegions(ctx, candidates)
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.DeleteFunc(slices.Clone(candidates), func(region string) bool {
+		return slices.Contains(served, region)
+	}), nil
+}
+
+// relayRegionReason tells why a check of this region cannot go through a
+// private location.
+func relayRegionReason(region string) string {
+	return fmt.Sprintf("a check that goes through a private location runs on a server, "+
+		"and the checks of region %s run on an agent: remove this region from the check", regionDisplay(region))
+}
+
 // tunnelRegionViolation returns a human-readable reason (naming the region and
-// the fix) when the tunnel check (ssh or socks5) cannot serve a dependent
+// the fix) when the tunnel check cannot serve a dependent
 // running in dependentRegions, or "" when the pair is region-compatible.
 //
 // Two rules, both settled in the spec's Decisions:
@@ -186,7 +269,20 @@ func (s *Service) tunnelHop(
 //     be server-resolvable there — i.e. not sealed-only. A sealed-only SSH
 //     check (allocated exclusively to private regions; config_private NULL) can
 //     never be opened by the server for the cloud dispatch path.
+//
+// A private location is reached from a server: it cannot serve a dependent that
+// runs in a private region, be it its own.
 func tunnelRegionViolation(tunnelCheck *models.Check, dependentRegions []string) string {
+	if tunnelCheck.Type == string(checkerdef.CheckTypePrivateLocation) {
+		for _, region := range dependentRegions {
+			if regions.IsPrivateRegion(region) {
+				return relayRegionReason(region)
+			}
+		}
+
+		return ""
+	}
+
 	tunnelRegions := make(map[string]struct{}, len(tunnelCheck.Regions))
 	for _, region := range tunnelCheck.Regions {
 		tunnelRegions[region] = struct{}{}
@@ -231,8 +327,7 @@ func isSealedOnly(check *models.Check) bool {
 	return sealed && !private
 }
 
-// assertNotUsedAsTunnel blocks deletion of a tunnel check (ssh or socks5) that
-// other checks tunnel through, naming them so the user knows what to detach
+// assertNotUsedAsTunnel blocks deletion of a tunnel check that other checks tunnel through, naming them so the user knows what to detach
 // first.
 func (s *Service) assertNotUsedAsTunnel(ctx context.Context, check *models.Check) error {
 	if !tunnel.IsTunnelType(check.Type) {

@@ -11,6 +11,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/egress"
 	"github.com/fclairamb/solidping/server/internal/integrations/tunnel"
 	"github.com/fclairamb/solidping/server/internal/prommetrics"
+	"github.com/fclairamb/solidping/server/internal/relay"
 )
 
 const microsPerMilli = 1000.0
@@ -92,18 +93,47 @@ func (t *activeTunnel) annotate(result *checkerdef.Result) {
 		return
 	}
 
-	if hops := t.chain.Len(); hops > 1 {
-		if result.Output == nil {
-			result.Output = map[string]any{}
-		}
+	if result.Output == nil {
+		result.Output = map[string]any{}
+	}
 
+	if hops := t.chain.Len(); hops > 1 {
 		result.Output[checkerdef.OutputKeyTunnelHops] = hops
+	}
+
+	if timings := t.chain.RelayTimings(); timings != nil {
+		result.Metrics[checkerdef.MetricKeyRelayConnectMs] = float64(timings.Connect.Milliseconds())
+		result.Metrics[checkerdef.MetricKeyRelayRoundTripMs] = float64(timings.RoundTrip.Microseconds()) / microsPerMilli
+		result.Output[checkerdef.OutputKeyRelayAgent] = timings.Agent
 	}
 
 	if forwardErr := t.chain.TunnelFailure(); forwardErr != nil && result.Status != checkerdef.StatusUp {
 		result.Status = checkerdef.StatusError
 		result.Output = tunnelFailureOutput(t.checkUID, forwardErr, result.Output)
 	}
+}
+
+// offline reports whether a run says nothing about its target, because the
+// private location it went through lost its connection.
+func (t *activeTunnel) offline(result *checkerdef.Result) bool {
+	return t != nil && result.Status != checkerdef.StatusUp && errors.Is(t.chain.TunnelFailure(), relay.ErrOffline)
+}
+
+// offlineRetryDelay is how soon a check runs again after the private location
+// it goes through was offline, when its next run is later than that.
+const offlineRetryDelay = time.Minute
+
+// deferOffline releases a job without a result: the private location it goes
+// through is offline, and the monitor of the location is what alerts about it.
+func (r *CheckWorker) deferOffline(ctx context.Context, checkJob *models.CheckJob) error {
+	next := r.calculateNextScheduledAt(checkJob)
+	if soon := time.Now().Add(offlineRetryDelay); soon.Before(next) {
+		next = soon
+	}
+
+	// The rate-limit release is the backend's only "release without a result"
+	// call.
+	return r.backend.DeferRateLimited(ctx, checkJob, r.getWorker().UID, next)
 }
 
 // saveTunnelFailureResult writes the distinct result for a check whose tunnel

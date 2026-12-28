@@ -4,6 +4,7 @@
 --
 --   SECTION: agent-start   workers.started_at / start_reason
 --   SECTION: slow-baseline   checks.slow_auto / slow_baseline / slow_baseline_at
+--   SECTION: agent-relay   agents.server_url
 
 -- ==========================================================================
 -- SECTION: agent-start
@@ -22,3 +23,10 @@ alter table workers add column start_reason text; -- power-on, restart, update, 
 alter table checks add column slow_auto        boolean not null default false; -- The slow rule compares with the usual response time of the region
 alter table checks add column slow_baseline    text; -- Evaluator state, JSON {region: {usualMs, samples}}. NULL = never computed
 alter table checks add column slow_baseline_at text; -- Evaluator state: when slow_baseline was last computed. NULL = never computed
+
+--bun:split
+
+-- ==========================================================================
+-- SECTION: agent-relay
+-- ==========================================================================
+alter table agents add column server_url text; -- Address of the server that last held the connection of the agent. NULL = never connected since this column exists

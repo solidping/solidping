@@ -4,6 +4,7 @@
 --
 --   SECTION: agent-start   workers.started_at / start_reason
 --   SECTION: slow-baseline   checks.slow_auto / slow_baseline / slow_baseline_at
+--   SECTION: agent-relay   agents.server_url
 
 -- ==========================================================================
 -- SECTION: agent-start
@@ -42,3 +43,14 @@ comment on column checks.slow_baseline is 'Evaluator state: usual response time 
 --bun:split
 
 comment on column checks.slow_baseline_at is 'Evaluator state: when slow_baseline was last computed. NULL: never computed.';
+
+--bun:split
+
+-- ==========================================================================
+-- SECTION: agent-relay
+-- ==========================================================================
+alter table agents add column if not exists server_url text;
+
+--bun:split
+
+comment on column agents.server_url is 'Address of the server that last held the connection of the agent, for the workers that run checks through it. NULL: never connected since this column exists.';

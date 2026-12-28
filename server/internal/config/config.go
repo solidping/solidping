@@ -2587,6 +2587,12 @@ type ServerConfig struct {
 	// read via applyServerEnv (SP_CORS_ALLOWED_ORIGINS /
 	// SP_SERVER_CORS_ALLOWED_ORIGINS, comma-separated), not the auto env loader.
 	CORSAllowedOrigins []string `koanf:"-"`
+	// InternalURL is where the check workers of other machines reach this
+	// server, to run checks through the agents connected to it. Empty: BaseURL.
+	// Set it when several servers answer on BaseURL. Multi-word koanf key →
+	// read via applyServerEnv (SP_INTERNAL_URL / SP_SERVER_INTERNAL_URL), not
+	// the auto env loader. Resolve through ResolvedInternalURL.
+	InternalURL string `koanf:"internal_url"`
 	// DocsHost is the host of the documentation site, e.g. "docs.solidping.io".
 	// The documentation is a separate static site, not part of the binary:
 	// /docs/<page> (and /llms.txt, /llms-full.txt) answer with a permanent
@@ -2621,6 +2627,16 @@ type ServerConfig struct {
 	// Multi-word koanf key → read via applyServerEnv (SP_EXIT_WITH_PARENT /
 	// SP_SERVER_EXIT_WITH_PARENT), not the auto env loader.
 	ExitWithParent bool `koanf:"exit_with_parent"`
+}
+
+// ResolvedInternalURL is where other SolidPing processes reach this server,
+// without a trailing slash.
+func (c *ServerConfig) ResolvedInternalURL() string {
+	if internal := strings.TrimSpace(c.InternalURL); internal != "" {
+		return strings.TrimRight(internal, "/")
+	}
+
+	return strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
 }
 
 // SchedulingConfig tunes cost-aware, plan-weighted check execution
@@ -3749,6 +3765,12 @@ func applyAuthEnv(cfg *AuthConfig) {
 // become server.docs.host). docs_host accepts SP_SERVER_DOCS_HOST and the
 // shorter documented SP_DOCS_HOST. See project_koanf_env_quirk.
 func applyServerEnv(cfg *ServerConfig) {
+	if v := os.Getenv("SP_SERVER_INTERNAL_URL"); v != "" {
+		cfg.InternalURL = v
+	} else if v := os.Getenv("SP_INTERNAL_URL"); v != "" {
+		cfg.InternalURL = v
+	}
+
 	if v := os.Getenv("SP_SERVER_DOCS_HOST"); v != "" {
 		cfg.DocsHost = v
 	} else if v := os.Getenv("SP_DOCS_HOST"); v != "" {

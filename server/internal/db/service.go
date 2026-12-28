@@ -450,6 +450,9 @@ type Service interface {
 	SetAgentParameters(ctx context.Context, agentUID, workerUID string, params *models.AgentParameters) error
 	// UpdateAgentLastSeen sets an agent's last_seen_at.
 	UpdateAgentLastSeen(ctx context.Context, uid string, at time.Time) error
+	// UpdateAgentConnected records a new connection of an agent (last_seen_at),
+	// and the address of the server that holds it.
+	UpdateAgentConnected(ctx context.Context, uid, serverURL string, at time.Time) error
 	// RevokeAgent marks an agent revoked (it can no longer authenticate).
 	RevokeAgent(ctx context.Context, orgUID, uid string) error
 	// RenameAgent sets an org agent's display name (sql.ErrNoRows when absent).

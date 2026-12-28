@@ -272,6 +272,8 @@ func manualReaderServerEnvVars() []string { //nolint:funlen // a flat list of na
 		// resolveRegistrationLimit
 		"SP_AUTH_REGISTRATION_MAX_PENDING_PER_IP",
 		// applyServerEnv
+		"SP_SERVER_INTERNAL_URL",
+		"SP_INTERNAL_URL",
 		"SP_SERVER_DOCS_HOST",
 		"SP_DOCS_HOST",
 		"SP_SERVER_CUSTOM_DOMAIN_CNAME_TARGET",

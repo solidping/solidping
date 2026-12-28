@@ -370,3 +370,30 @@ func TestAgentsAndLocationsCarryTheSharedLivenessRule(t *testing.T) {
 	r.NotNil(list.Data[0].LivenessMonitor)
 	r.Equal("private-location-office", list.Data[0].LivenessMonitor.Slug)
 }
+
+// Deleting a location would break the checks that go through it.
+func TestDeletingALocationChecksGoThroughIsRefused(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	s := newMonitorSetup(t, nil)
+	ctx := t.Context()
+
+	resp, err := s.svc.CreatePrivateRegion(ctx, "acme", &agents.CreatePrivateRegionRequest{Slug: "office", Name: "Office"})
+	r.NoError(err)
+
+	nas, err := s.checks.CreateCheck(ctx, "acme", checks.CreateCheckRequest{
+		Name: "nas", Slug: "nas", Type: "tcp", Regions: []string{"default"},
+		Config: map[string]any{
+			"host": "nas.lan", "port": 445, checkerdef.TunnelCheckUIDConfigKey: resp.LivenessMonitor.UID,
+		},
+	})
+	r.NoError(err)
+
+	err = s.svc.DeletePrivateRegion(ctx, "acme", "office")
+	r.ErrorIs(err, agents.ErrRegionIsTunnel)
+	r.Contains(err.Error(), "nas")
+	r.NotNil(s.region(t, "office"))
+
+	r.NoError(s.checks.DeleteCheck(ctx, "acme", nas.UID))
+	r.NoError(s.svc.DeletePrivateRegion(ctx, "acme", "office"))
+}

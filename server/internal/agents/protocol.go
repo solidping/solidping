@@ -256,6 +256,9 @@ type ClientFrame struct {
 	Device     string   `json:"device,omitempty"`
 	Software   string   `json:"software,omitempty"`
 	CheckTypes []string `json:"checkTypes"`
+	// Relay, on describe, is what the agent relays connections to. OPTIONAL: an
+	// agent that relays nothing omits it.
+	Relay *models.AgentRelay `json:"relay,omitempty"`
 	// UptimeSeconds, on describe, is how long ago the agent started: a
 	// duration, so that it does not depend on the agent's clock. StartReason is
 	// why it started (models.StartReason*), when it knows. OPTIONAL.

@@ -12,6 +12,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/egress"
 	"github.com/fclairamb/solidping/server/internal/integrations/tunnel"
 	"github.com/fclairamb/solidping/server/internal/prommetrics"
+	"github.com/fclairamb/solidping/server/internal/relay"
 )
 
 // checkAttempt is one execution of a check's probe.
@@ -41,6 +42,10 @@ type attemptOutcome struct {
 	tunnelErr     error
 	tunnel        *activeTunnel
 	egressDenials *egress.Recorder
+	// offline is set when the private location the check goes through was not
+	// connected, or lost its connection during the run: nothing is known about
+	// the target.
+	offline bool
 }
 
 // timedOut reports whether the attempt ran out of time. An abandoned checker
@@ -63,7 +68,7 @@ func (r *CheckWorker) shouldRetryWithFullTimeout(
 	ctx context.Context, attempt *checkAttempt, outcome *attemptOutcome,
 ) bool {
 	// Not while shutting down: the shutdown waits for the running checks.
-	return attempt.clamped && outcome.timedOut() && ctx.Err() == nil && repeatable(attempt)
+	return attempt.clamped && !outcome.offline && outcome.timedOut() && ctx.Err() == nil && repeatable(attempt)
 }
 
 // repeatable reports whether an attempt can run twice for one result.
@@ -148,6 +153,11 @@ func (r *CheckWorker) runAttempt(ctx context.Context, logger *slog.Logger, attem
 	// and any refusal is recorded so the result reports it uniformly.
 	execCtx, egressDenials := r.withEgress(execCtx)
 
+	// The check's identity, for checkers that keep state per check across
+	// executions (the HTTP keep-alive pool, issue 1291), and for the tunnel
+	// through a private location, which names the check it is for.
+	execCtx = checkerdef.WithCheckUID(execCtx, job.CheckUID)
+
 	// Tunnel-capable checks (`tunnelCheckUid` in config) dial their probe
 	// through an SSH check's connection. A fresh session is established per
 	// execution — the dependency is config-level, not runtime-level — and torn
@@ -156,7 +166,10 @@ func (r *CheckWorker) runAttempt(ctx context.Context, logger *slog.Logger, attem
 	// only see a dialer on their context.
 	activeTun, tunnelErr := r.setupJobTunnel(execCtx, job, attempt.share)
 	if tunnelErr != nil {
-		return attemptOutcome{tunnelErr: tunnelErr, tunnel: activeTun, egressDenials: egressDenials}
+		return attemptOutcome{
+			tunnelErr: tunnelErr, tunnel: activeTun, egressDenials: egressDenials,
+			offline: errors.Is(tunnelErr, relay.ErrOffline),
+		}
 	}
 
 	if activeTun != nil {
@@ -203,10 +216,6 @@ func (r *CheckWorker) runAttempt(ctx context.Context, logger *slog.Logger, attem
 	// origin withholds the headers carrying one (spec 2026-11-15-01).
 	execCtx = checkerdef.WithResolvedReferenceValues(execCtx, job.ResolvedRefValues)
 
-	// The check's identity, for checkers that keep state per check across
-	// executions (the HTTP keep-alive pool, issue 1291).
-	execCtx = checkerdef.WithCheckUID(execCtx, job.CheckUID)
-
 	// The owning organization, for checkers that resolve an org-scoped
 	// reference (a freebox or kubernetes connection): their resolvers refuse
 	// a connection of another organization.
@@ -251,5 +260,5 @@ func (r *CheckWorker) runAttempt(ctx context.Context, logger *slog.Logger, attem
 	// A refused destination wins over whatever the checker made of it.
 	r.applyEgressDenial(ctx, job, result, egressDenials)
 
-	return attemptOutcome{result: result}
+	return attemptOutcome{result: result, offline: activeTun.offline(result)}
 }

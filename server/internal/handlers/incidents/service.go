@@ -2141,6 +2141,7 @@ func (s *Service) queueLifecycleNotifications(
 		models.EventTypeAgentConnected, models.EventTypeAgentDisconnected,
 		models.EventTypeAgentOutdated, models.EventTypeAgentSealingKeyRotated,
 		models.EventTypeAgentOutOfSync, models.EventTypePrivateRegionSealingSwitched,
+		models.EventTypeAgentRelayChanged,
 		models.EventTypeOrgActivationSignupCompleted, models.EventTypeOrgActivationFirstCheckCreated,
 		models.EventTypeOrgActivationFirstResultReceived, models.EventTypeOrgActivationFirstNotificationConfigured,
 		models.EventTypeOrgActivationFirstIncidentPaged,

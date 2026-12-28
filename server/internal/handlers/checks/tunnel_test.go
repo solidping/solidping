@@ -180,7 +180,7 @@ func TestCreateCheckTunnelValidationRejections(t *testing.T) {
 				"url":                              "https://example.com",
 				checkerdef.TunnelCheckUIDConfigKey: notSSH.UID,
 			},
-			wantErr: "only ssh and socks5 checks can be used as a tunnel",
+			wantErr: "private-location monitors can be used as a tunnel",
 		},
 		{
 			name: "referenced ssh check has no fingerprint", checkType: "http",

@@ -65,7 +65,7 @@ func TestIdleAwarePingerProbesOnlyASilentAgent(t *testing.T) {
 				frames := make(chan agentcrypto.ClientFrame, framesBufferSize)
 				readErr := make(chan error, 1)
 
-				go readFrames(ctx, conn, live, frames, readErr)
+				go readFrames(ctx, conn, live, &relayLink{}, frames, readErr)
 				go func() {
 					for range frames {
 						continue // drain

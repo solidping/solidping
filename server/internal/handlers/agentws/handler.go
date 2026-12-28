@@ -54,6 +54,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/plugintypes"
 	"github.com/fclairamb/solidping/server/internal/prommetrics"
 	"github.com/fclairamb/solidping/server/internal/regions"
+	"github.com/fclairamb/solidping/server/internal/relay"
 	"github.com/fclairamb/solidping/server/internal/sealing"
 	"github.com/fclairamb/solidping/server/internal/version"
 	"github.com/fclairamb/solidping/server/internal/workertasks"
@@ -130,8 +131,12 @@ type Handler struct {
 	// pipeline can push an unsolicited upload request down the socket a result
 	// arrived on (spec 2026-08-21-05). In-process and best-effort — see
 	// uploads.go.
-	conns  *connRegistry
-	logger *slog.Logger
+	conns *connRegistry
+	// relays holds the connected agents that relay connections, and
+	// relayTickets lets other machines use them (relay.go). Nil: no relay.
+	relays       *relay.Hub
+	relayTickets relay.Tickets
+	logger       *slog.Logger
 	// outdated is the email side of the outdated-agent notice (outdated.go).
 	outdated OutdatedNotifier
 	// rotationRewrap re-wraps the blobs a sealing key rotation left on the
@@ -872,6 +877,8 @@ type connState struct {
 	// schedules hands the pinger a new schedule when the agent changes its
 	// idle window (parameters.go). Buffered 1: the latest schedule wins.
 	schedules chan pingerSchedule
+	// relay carries the checks run through this agent (relay.go).
+	relay relayLink
 }
 
 // agentEgressReportInterval bounds how often a claim frame refreshes the
@@ -1168,7 +1175,7 @@ func (h *Handler) runAgentConnection(
 		return
 	}
 
-	_ = h.dbService.UpdateAgentLastSeen(ctx, agent.UID, time.Now())
+	_ = h.dbService.UpdateAgentConnected(ctx, agent.UID, h.serverURL(), time.Now())
 
 	// One ID per connection, carried by both its agent.connected and its
 	// agent.disconnected events, so the events page can tell which
@@ -1191,7 +1198,9 @@ func (h *Handler) runAgentConnection(
 	frames := make(chan agentcrypto.ClientFrame, framesBufferSize)
 	readErr := make(chan error, 1)
 
-	go readFrames(loopCtx, conn, live, frames, readErr)
+	defer h.closeRelay(state, relay.ErrOffline)
+
+	go readFrames(loopCtx, conn, live, &state.relay, frames, readErr)
 
 	probes := make(chan probeResult)
 	// An agent that set an idle window is probed only after that much
@@ -1244,12 +1253,12 @@ func (h *Handler) finishConnection(ctx context.Context, agent *models.Agent, con
 // readFrames is the connection's reader: it decodes client frames and hands
 // them to the event loop until the first read error (sent on readErr).
 func readFrames(
-	ctx context.Context, conn *websocket.Conn, live *liveness,
+	ctx context.Context, conn *websocket.Conn, live *liveness, link *relayLink,
 	frames chan<- agentcrypto.ClientFrame, readErr chan<- error,
 ) {
 	for {
 		var frame agentcrypto.ClientFrame
-		if err := wsjson.Read(ctx, conn, &frame); err != nil {
+		if err := readFrame(ctx, conn, live, link, &frame); err != nil {
 			readErr <- err
 
 			return
@@ -1777,6 +1786,14 @@ func (h *Handler) tunnelHopCheck(ctx context.Context, job *models.CheckJob, uid 
 	if !tunnel.IsTunnelType(hopCheck.Type) {
 		return nil, fmt.Errorf( //nolint:err113 // dispatch-time diagnostic
 			"tunnel check %s is a %q check, only ssh and socks5 checks can be used as a tunnel", uid, hopCheck.Type)
+	}
+
+	// The save path refuses it too, but the region of a check can become an
+	// agent's after that.
+	if hopCheck.Type == string(checkerdef.CheckTypePrivateLocation) {
+		return nil, fmt.Errorf( //nolint:err113 // dispatch-time diagnostic
+			"this check goes through a private location (%s), which only a server can do, "+
+				"and its region runs on an agent: move the check to another region", uid)
 	}
 
 	if hopCheck.Type == string(checkerdef.CheckTypeSSH) {

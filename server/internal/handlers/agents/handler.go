@@ -226,7 +226,7 @@ func (h *Handler) writeServiceError(writer http.ResponseWriter, request *http.Re
 			"fingerprint": notDistributed.Fingerprint,
 			"agents":      notDistributed.Agents,
 		})
-	case errors.Is(err, ErrRegionExists), errors.Is(err, ErrRegionHasAgents),
+	case errors.Is(err, ErrRegionExists), errors.Is(err, ErrRegionHasAgents), errors.Is(err, ErrRegionIsTunnel),
 		errors.Is(err, ErrDeviceApproved), errors.Is(err, ErrDeviceEnrolled), errors.Is(err, ErrDeviceRevoked):
 		return h.WriteErrorErr(writer, request, http.StatusConflict, base.ErrorCodeConflict, err.Error(), err)
 	case errors.Is(err, regions.ErrInvalidPrivateRegionSlug), errors.Is(err, ErrInvalidExpiresIn),

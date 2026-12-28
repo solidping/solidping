@@ -146,6 +146,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/integrations/freebox"
 	integrationk8s "github.com/fclairamb/solidping/server/internal/integrations/kubernetes"
 	"github.com/fclairamb/solidping/server/internal/integrations/msteams"
+	"github.com/fclairamb/solidping/server/internal/integrations/relaytunnel"
 	"github.com/fclairamb/solidping/server/internal/integrations/slack"
 	smssvc "github.com/fclairamb/solidping/server/internal/integrations/sms"
 	"github.com/fclairamb/solidping/server/internal/integrations/tunnel"
@@ -167,6 +168,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/prommetrics"
 	"github.com/fclairamb/solidping/server/internal/realtime"
 	"github.com/fclairamb/solidping/server/internal/regions"
+	"github.com/fclairamb/solidping/server/internal/relay"
 	"github.com/fclairamb/solidping/server/internal/rewraptask"
 	"github.com/fclairamb/solidping/server/internal/sealingswitch"
 	"github.com/fclairamb/solidping/server/internal/securityheaders"
@@ -269,7 +271,10 @@ type Server struct {
 	// agentWS serves the private-location agent WebSocket. Kept so shutdown
 	// can end its hijacked connections and wait for their disconnect events
 	// (spec 2026-09-28-03 §4); nil until the routes are registered.
-	agentWS            *agentws.Handler
+	agentWS *agentws.Handler
+	// relayHub holds the agents connected here that relay connections. The
+	// tunnel resolver reads it, agentWS fills it.
+	relayHub           *relay.Hub
 	statusPagesService *statuspages.Service // Public status-page lookups for status0 OG-metadata injection
 	customDomainCache  *customDomainCache   // host -> status-page resolution cache for custom-domain routing
 	tlsEdge            *tlsedge.Edge        // in-server ACME/TLS listeners (nil unless acme.enabled)
@@ -555,7 +560,12 @@ func NewServer(ctx context.Context, cfg *config.Config) (*Server, error) {
 	// in their config): ssh and socks5 hops, chained. Same indirection again:
 	// it owns the check lookups + credential decrypt so the checkers only ever
 	// consume a dialer from their context.
-	tunnel.SetResolver(tunnel.NewResolver(dbService, credSvc, cfg.EnvRefAllowed))
+	relayHub := relay.NewHub()
+	relayTickets := relay.Tickets{Keys: cfg.Auth.KeySource}
+
+	tunnel.SetResolver(tunnel.NewRelayResolver(dbService, credSvc, cfg.EnvRefAllowed, &relaytunnel.Router{
+		Agents: dbService, Hub: relayHub, Tickets: relayTickets,
+	}))
 
 	// Initialize Sentry error tracking
 	if sentryErr := initSentry(cfg.Sentry); sentryErr != nil {
@@ -677,6 +687,7 @@ func NewServer(ctx context.Context, cfg *config.Config) (*Server, error) {
 		config:                 cfg,
 		instanceSMSSender:      instanceSMSSender,
 		authService:            authService,
+		relayHub:               relayHub,
 		profilerSrv:            profiler.New(&cfg.Profiler),
 		customDomainCache:      newCustomDomainCache(customDomainCacheTTL),
 		embedOrigins:           newEmbedOriginsCache(embedOriginsCacheTTL),
@@ -1748,7 +1759,11 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	agentsAdminSvc.SetRegionSwitcher(sealingSwitch)
 	s.services.SealingSwitch = sealingSwitch
 	agentWSHandler.SetOutdatedNotifier(agentws.OutdatedNotifier{Jobs: s.services.Jobs, BaseURL: s.config.Server.BaseURL})
+	agentWSHandler.SetRelays(s.relayHub, relay.Tickets{Keys: s.config.Auth.KeySource})
 	api.GET("/agent/ws", agentWSHandler.Serve)
+	// The workers of other machines run checks through the agents connected
+	// here. It carries its own auth, a signed ticket.
+	api.GET("/agent/relay", agentWSHandler.ServeRelay)
 	// A device asks whether its code was approved, signed with its own key.
 	api.POST("/agent/enroll-device", agentWSHandler.EnrollDevice)
 	s.agentWS = agentWSHandler
