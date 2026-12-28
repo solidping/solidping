@@ -58,10 +58,20 @@ import { integrationDeleteErrorMessage } from "@/components/integrations/delete-
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AuditStreamStatusCard } from "@/components/integrations/audit-stream-status-card";
 import { auditStreamRequest, canStreamAudit } from "@/lib/audit-stream";
+import {
+  AddToChecksDialog,
+  ExistingChecksCard,
+} from "@/components/integrations/add-to-existing-checks";
+import { useAddToChecksToast } from "@/components/integrations/use-add-to-checks-toast";
+import { useIsViewer } from "@/lib/setup-guide";
+import { offersExistingChecks } from "@/lib/existing-checks";
 
 export const Route = createFileRoute(
   "/orgs/$org/integrations/$integrationUid",
 )({
+  // Set by the toast action "Add to existing checks…".
+  validateSearch: (search: Record<string, unknown>): { addToChecks?: boolean } =>
+    search.addToChecks === true ? { addToChecks: true } : {},
   component: IntegrationDetailPage,
 });
 
@@ -303,6 +313,10 @@ function IntegrationDetailPage() {
 
   const [form, setForm] = useState<IntegrationFormState | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const { addToChecks } = Route.useSearch();
+  const isViewer = useIsViewer();
+  const toastWithAddToChecks = useAddToChecksToast(org);
 
   if (isLoading || !integration) {
     return (
@@ -323,7 +337,12 @@ function IntegrationDetailPage() {
         settings: form.settings,
         auditStream: auditStreamRequest(form.auditStream, integration.auditStream),
       });
-      toast.success(t("saved", "Integration updated"));
+      const saved = t("saved", "Integration updated");
+      if (form.isDefault && !integration.isDefault) {
+        toastWithAddToChecks(saved, { uid: integrationUid, type: integration.type, enabled: form.enabled });
+      } else {
+        toast.success(saved);
+      }
     } catch (err) {
       toast.error(
         isPermissionDenied(err)
@@ -358,6 +377,19 @@ function IntegrationDetailPage() {
         JSON.stringify(integration.settings ?? {}) ||
       auditStreamRequest(form.auditStream, integration.auditStream) !==
         undefined);
+
+  const offersChecks = offersExistingChecks(integration, isViewer);
+  const closeAddToChecks = (open: boolean) => {
+    setAddOpen(open);
+    if (!open && addToChecks) {
+      void navigate({
+        to: "/orgs/$org/integrations/$integrationUid",
+        params: { org, integrationUid },
+        search: {},
+        replace: true,
+      });
+    }
+  };
 
   const saveLabel = t("save", "Save changes");
   const deleteLabel = t("delete", "Delete integration");
@@ -475,6 +507,18 @@ function IntegrationDetailPage() {
           integration={integration}
           canManage={canManage}
         />
+      )}
+
+      {offersChecks && (
+        <>
+          <ExistingChecksCard org={org} integrationUid={integrationUid} onAdd={() => setAddOpen(true)} />
+          <AddToChecksDialog
+            org={org}
+            integrationUid={integrationUid}
+            open={addOpen || Boolean(addToChecks)}
+            onOpenChange={closeAddToChecks}
+          />
+        </>
       )}
 
       <RecentNotificationsSection org={org} integrationUid={integrationUid} />

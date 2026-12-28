@@ -65,7 +65,7 @@
     "enabled": "Habilitado",
     "enabledHelp": "Los canales deshabilitados nunca envían notificaciones.",
     "default": "Predeterminado para nuevas comprobaciones",
-    "defaultHelp": "Preseleccionado al crear una comprobación. Las existentes no se ven afectadas.",
+    "defaultHelp": "Preseleccionado al crear una comprobación. Para añadirla a las existentes, usa el botón de la página de esta integración.",
     "webhookUrl": "URL del webhook",
     "mattermostBlocks": "Usar Mattermost Blocks",
     "mattermostBlocksHint": "Envía tarjetas ricas e interactivas con Confirmar y un enlace al panel. Requiere Mattermost v11.10+ con Mattermost Blocks activado; los clientes antiguos no muestran la tarjeta. Confirmar requiere que Mattermost pueda alcanzar la URL pública de esta instancia de SolidPing.",
@@ -628,5 +628,22 @@
     "rateLimited": "Telegram está limitando este bot. Espera un minuto y vuelve a probar.",
     "unreachable": "SolidPing no pudo conectar con Telegram. Vuelve a probar en un momento.",
     "webhookActive": "Otro servicio está usando este bot, así que no se pueden listar sus chats. Introduce la ID a mano."
+  },
+  "existingChecks": {
+    "title": "Comprobaciones existentes",
+    "lacking_one": "{{count}} de {{total}} comprobaciones no avisa a esta integración.",
+    "lacking_other": "{{count}} de {{total}} comprobaciones no avisan a esta integración.",
+    "all": "Todas las comprobaciones avisan a esta integración.",
+    "button": "Añadir a las comprobaciones existentes",
+    "dialogTitle": "Añadir esta integración a las comprobaciones existentes",
+    "someOnly": "Para añadirla solo a algunas comprobaciones, selecciónalas en la",
+    "checksList": "lista de comprobaciones",
+    "confirm_one": "Añadir a {{count}} comprobación",
+    "confirm_other": "Añadir a {{count}} comprobaciones",
+    "added_one": "Añadida a {{count}} comprobación",
+    "added_other": "Añadida a {{count}} comprobaciones",
+    "partial_one": "{{count}} comprobación no se modificó",
+    "partial_other": "{{count}} comprobaciones no se modificaron",
+    "failed": "No se pudo añadir la integración a las comprobaciones"
   }
 }

@@ -65,7 +65,7 @@
     "enabled": "Activé",
     "enabledHelp": "Les canaux désactivés n'envoient jamais de notifications.",
     "default": "Par défaut pour les nouveaux contrôles",
-    "defaultHelp": "Pré-coché à la création d'un contrôle. Les contrôles existants ne sont pas affectés.",
+    "defaultHelp": "Pré-coché à la création d'un contrôle. Pour l'ajouter aux contrôles existants, utilisez le bouton sur la page de cette intégration.",
     "webhookUrl": "URL du webhook",
     "mattermostBlocks": "Utiliser Mattermost Blocks",
     "mattermostBlocksHint": "Envoyez des cartes riches et interactives avec Acquitter et un lien vers le tableau de bord. Nécessite Mattermost v11.10+ avec Mattermost Blocks activé ; les clients plus anciens n'affichent pas la carte. Acquitter nécessite que Mattermost puisse joindre l'URL publique de cette instance SolidPing.",
@@ -628,5 +628,22 @@
     "rateLimited": "Telegram limite ce bot. Attendez une minute, puis relancez le test.",
     "unreachable": "SolidPing n'a pas pu joindre Telegram. Relancez le test dans un instant.",
     "webhookActive": "Ce bot est utilisé par un autre service, ses conversations ne peuvent donc pas être listées. Saisissez l'identifiant à la main."
+  },
+  "existingChecks": {
+    "title": "Contrôles existants",
+    "lacking_one": "{{count}} contrôle sur {{total}} n'alerte pas cette intégration.",
+    "lacking_other": "{{count}} contrôles sur {{total}} n'alertent pas cette intégration.",
+    "all": "Tous les contrôles alertent cette intégration.",
+    "button": "Ajouter aux contrôles existants",
+    "dialogTitle": "Ajouter cette intégration aux contrôles existants",
+    "someOnly": "Pour ne l'ajouter qu'à certains contrôles, sélectionnez-les dans la",
+    "checksList": "liste des contrôles",
+    "confirm_one": "Ajouter à {{count}} contrôle",
+    "confirm_other": "Ajouter à {{count}} contrôles",
+    "added_one": "Ajoutée à {{count}} contrôle",
+    "added_other": "Ajoutée à {{count}} contrôles",
+    "partial_one": "{{count}} contrôle est resté inchangé",
+    "partial_other": "{{count}} contrôles sont restés inchangés",
+    "failed": "Impossible d'ajouter l'intégration aux contrôles"
   }
 }

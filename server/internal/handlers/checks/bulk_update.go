@@ -34,6 +34,24 @@ const (
 	BulkUpdateSkipError    = "error"
 )
 
+// The bulk fields that are not fields of the single-check PATCH, each alone in
+// its request: a relative add / remove of notification integrations (spec
+// 2026-12-28-03), and one parent check to add (fieldDependsOn, spec
+// 2026-12-28-04).
+const fieldIntegrations = "integrations"
+
+// MaxBulkIntegrations caps the integrations one bulk update may name, add and
+// remove together.
+const MaxBulkIntegrations = 100
+
+// BulkIntegrationChanges is `changes.integrations`: the bindings to add to and
+// remove from every listed check. The other bindings, and the settings of a
+// binding already there, are left as they are.
+type BulkIntegrationChanges struct {
+	Add    []string `json:"add,omitempty"`
+	Remove []string `json:"remove,omitempty"`
+}
+
 // bulkUpdatableFields are the PATCH fields a bulk update accepts: values that
 // make sense on many checks at once. checkGroupUid is the one reference to
 // another object of the org, validated once for the whole batch. Anything else
@@ -43,6 +61,7 @@ func bulkUpdatableFields() []string {
 		"enabled", "resolveOpenIncidents", "period", "checkGroupUid",
 		"placement", "regions", "regionCount", "regionPool",
 		"confirmationPeriodSeconds", "recoveryPeriodSeconds", "sample", fieldAgentUID,
+		fieldIntegrations, fieldDependsOn,
 	}
 }
 
@@ -61,16 +80,32 @@ var (
 	errBulkUnknownGroup     = errors.New("changes.checkGroupUid: unknown check group")
 	errBulkPassive          = errors.New("a passive check has no regions")
 	errBulkInternal         = errors.New("internal error")
+
+	errBulkNoIntegrations      = errors.New("changes.integrations: add or remove at least one integration")
+	errBulkTooManyIntegrations = fmt.Errorf(
+		"changes.integrations: at most %d integrations per request", MaxBulkIntegrations)
+	errBulkIntegrationBoth    = errors.New("changes.integrations: an integration cannot be both added and removed")
+	errBulkUnknownIntegration = errors.New("changes.integrations: unknown integration")
+	errBulkCannotNotify       = errors.New("changes.integrations: integration cannot send notifications")
+	errBulkIntegrationsAlone  = errors.New("changes.integrations: cannot be combined with other changes")
+
+	errBulkNoParent       = errors.New("changes.dependsOn: parentCheckUid is required")
+	errBulkUnknownParent  = errors.New("changes.dependsOn: unknown parent check")
+	errBulkInvalidKind    = errors.New("changes.dependsOn: kind must be hard or soft")
+	errBulkDependsOnAlone = errors.New("changes.dependsOn: cannot be combined with other changes")
 )
 
 // IsBulkUpdateRequestError reports whether err rejects the bulk request
 // itself (a 400), as opposed to one check of it.
 func IsBulkUpdateRequestError(err error) bool {
-	return errors.Is(err, errBulkNoChecks) || errors.Is(err, errBulkTooManyChecks) ||
-		errors.Is(err, errBulkNoChanges) || errors.Is(err, errBulkInvalidChanges) ||
-		errors.Is(err, errBulkUnsupportedField) || errors.Is(err, errBulkUnknownRegion) ||
-		errors.Is(err, errBulkUnknownGroup) ||
-		errors.Is(err, regions.ErrForeignPrivateRegion) || errors.Is(err, regions.ErrInvalidPrivateRegionSlug)
+	return slices.ContainsFunc([]error{
+		errBulkNoChecks, errBulkTooManyChecks, errBulkNoChanges, errBulkInvalidChanges,
+		errBulkUnsupportedField, errBulkUnknownRegion, errBulkUnknownGroup,
+		errBulkNoIntegrations, errBulkTooManyIntegrations, errBulkIntegrationBoth,
+		errBulkUnknownIntegration, errBulkCannotNotify, errBulkIntegrationsAlone,
+		errBulkNoParent, errBulkUnknownParent, errBulkInvalidKind, errBulkDependsOnAlone,
+		regions.ErrForeignPrivateRegion, regions.ErrInvalidPrivateRegionSlug,
+	}, func(target error) bool { return errors.Is(err, target) })
 }
 
 // BulkUpdateChecksRequest is the body of PATCH /api/v1/orgs/:org/checks.
@@ -94,10 +129,12 @@ type BulkUpdateItem struct {
 
 // BulkUpdateSkip is one requested check left untouched, and why.
 type BulkUpdateSkip struct {
-	UID     string  `json:"uid"`
-	Slug    *string `json:"slug,omitempty"`
-	Reason  string  `json:"reason"`
-	Message string  `json:"message,omitempty"`
+	UID    string  `json:"uid"`
+	Slug   *string `json:"slug,omitempty"`
+	Reason string  `json:"reason"`
+	// Code tells some rejections apart without reading the message.
+	Code    string `json:"code,omitempty"`
+	Message string `json:"message,omitempty"`
 }
 
 // BulkUpdateChecksResponse is the answer of a bulk update.
@@ -138,19 +175,9 @@ func (s *Service) BulkUpdateChecks(
 		return nil, errBulkTooManyChecks
 	}
 
-	changes, err := parseBulkChanges(req.Changes)
+	apply, err := s.prepareBulkApply(ctx, org.UID, req)
 	if err != nil {
 		return nil, err
-	}
-
-	if changes.Regions != nil {
-		if regionErr := s.validateBulkRegions(ctx, org.UID, *changes.Regions); regionErr != nil {
-			return nil, regionErr
-		}
-	}
-
-	if groupErr := s.validateBulkGroup(ctx, org.UID, changes.CheckGroupUID); groupErr != nil {
-		return nil, groupErr
 	}
 
 	var rows []*models.Check
@@ -168,7 +195,6 @@ func (s *Service) BulkUpdateChecks(
 	// Every write folds into one version per check, attributed to the caller,
 	// as a single-check PATCH does.
 	ctx = withCallerChangeSource(ctx)
-	touchesPlacement := touchesBulkPlacement(req.Changes)
 
 	resp := &BulkUpdateChecksResponse{Data: []BulkUpdateItem{}, Skipped: []BulkUpdateSkip{}, DryRun: req.DryRun}
 	found := make(map[string]bool, len(rows))
@@ -176,7 +202,7 @@ func (s *Service) BulkUpdateChecks(
 	for _, check := range rows {
 		found[check.UID] = true
 
-		skip, warnings := s.bulkUpdateOne(ctx, check, req.Changes, touchesPlacement, req.DryRun)
+		skip, warnings := apply(ctx, check)
 		if skip != nil {
 			resp.Skipped = append(resp.Skipped, *skip)
 
@@ -196,8 +222,60 @@ func (s *Service) BulkUpdateChecks(
 	return resp, nil
 }
 
-// parseBulkChanges validates the changes object once for the whole batch.
-func parseBulkChanges(raw json.RawMessage) (*UpdateCheckRequest, error) {
+// bulkApply applies (or, on a dry run, only evaluates) the request on one
+// check. A nil skip means the check is updated.
+type bulkApply func(context.Context, *models.Check) (*BulkUpdateSkip, []base.ValidationErrorField)
+
+// prepareBulkApply validates the changes once for the whole batch and returns
+// what to run on each check.
+func (s *Service) prepareBulkApply(
+	ctx context.Context, orgUID string, req *BulkUpdateChecksRequest,
+) (bulkApply, error) {
+	fields, err := parseBulkFields(req.Changes)
+	if err != nil {
+		return nil, err
+	}
+
+	if raw, ok := fields[fieldDependsOn]; ok {
+		if len(fields) > 1 {
+			return nil, errBulkDependsOnAlone
+		}
+
+		return s.prepareBulkDependsOn(ctx, orgUID, raw, req.DryRun)
+	}
+
+	if raw, ok := fields[fieldIntegrations]; ok {
+		if len(fields) > 1 {
+			return nil, errBulkIntegrationsAlone
+		}
+
+		return s.prepareBulkIntegrations(ctx, orgUID, raw, req.DryRun)
+	}
+
+	changes, err := decodeBulkChanges(req.Changes)
+	if err != nil {
+		return nil, err
+	}
+
+	if changes.Regions != nil {
+		if regionErr := s.validateBulkRegions(ctx, orgUID, *changes.Regions); regionErr != nil {
+			return nil, regionErr
+		}
+	}
+
+	if groupErr := s.validateBulkGroup(ctx, orgUID, changes.CheckGroupUID); groupErr != nil {
+		return nil, groupErr
+	}
+
+	touchesPlacement := touchesBulkPlacement(req.Changes)
+
+	return func(ctx context.Context, check *models.Check) (*BulkUpdateSkip, []base.ValidationErrorField) {
+		return s.bulkUpdateOne(ctx, check, req.Changes, touchesPlacement, req.DryRun)
+	}, nil
+}
+
+// parseBulkFields checks the names of the changes object.
+func parseBulkFields(raw json.RawMessage) (map[string]json.RawMessage, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		return nil, fmt.Errorf("%w: %w", errBulkInvalidChanges, err)
@@ -224,7 +302,7 @@ func parseBulkChanges(raw json.RawMessage) (*UpdateCheckRequest, error) {
 			strings.Join(unsupported, ", "), strings.Join(supported, ", "))
 	}
 
-	return decodeBulkChanges(raw)
+	return fields, nil
 }
 
 // decodeBulkChanges decodes a fresh request, so no check of the batch sees

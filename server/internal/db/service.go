@@ -1385,6 +1385,10 @@ type Service interface {
 	// channels only), so a caller can map all checks to their channels at once.
 	ListCheckChannelLinks(ctx context.Context, orgUID string) ([]*models.CheckConnection, error)
 	SetCheckConnections(ctx context.Context, checkUID string, connectionUIDs []string) error
+	// ChangeCheckConnections adds and removes bindings of one check in one
+	// transaction, leaving the others and their settings alone. Adding one
+	// already there is not an error.
+	ChangeCheckConnections(ctx context.Context, check *models.Check, addUIDs, removeUIDs []string) error
 	ListDefaultChannels(ctx context.Context, orgUID string) ([]*models.Integration, error)
 	UpdateCheckConnection(ctx context.Context, checkUID, connectionUID string, update *models.CheckConnectionUpdate) error
 	GetCheckConnection(ctx context.Context, checkUID, connectionUID string) (*models.CheckConnection, error)

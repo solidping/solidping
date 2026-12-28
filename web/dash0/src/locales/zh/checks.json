@@ -2085,7 +2085,38 @@
       "confirm": "删除",
       "deleted_other": "已删除 {{count}} 个监控项",
       "failed": "无法删除监控项",
-      "partial_other": "{{count}} 个监控项无法删除"
+      "partial_other": "{{count}} 个监控项无法删除",
+      "integrations": "集成",
+      "dependsOn": "依赖于"
+    },
+    "integrations": {
+      "title_other": "{{count}} 个监控项的集成",
+      "pick": "为这些监控项添加或移除集成。它们的其他集成保持不变。",
+      "add": "添加",
+      "remove": "移除",
+      "createHelp": "以便在这些监控项失败时收到通知。",
+      "removeWarning": "没有任何集成的监控项不会通过集成通知任何人。",
+      "willUpdate_other": "将更新 {{count}} 个监控项。",
+      "unchanged_add_other": "{{count}} 个已有该集成。",
+      "unchanged_remove_other": "{{count}} 个没有该集成。",
+      "willSkip_other": "{{count}} 个监控项保持不变。",
+      "previewFailed": "无法预览更改",
+      "confirm": "应用",
+      "updated_other": "已更新 {{count}} 个监控项",
+      "failed": "无法更新集成"
+    },
+    "dependsOn": {
+      "title_other": "为 {{count}} 个监控项添加依赖",
+      "pick": "选择这些监控项所依赖的监控项。它们的其他依赖保持不变。",
+      "willUpdate_other": "{{count}} 个监控项将依赖 {{name}}。",
+      "unchanged_other": "{{count}} 个已依赖它。",
+      "self": "1 个是父监控项本身。",
+      "loop_other": "{{count}} 个会形成循环。",
+      "willSkip_other": "{{count}} 个监控项保持不变。",
+      "previewFailed": "无法预览更改",
+      "confirm": "添加依赖",
+      "updated_other": "已为 {{count}} 个监控项添加依赖",
+      "failed": "无法添加依赖"
     }
   },
   "systemd": {

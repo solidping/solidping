@@ -6499,6 +6499,13 @@ func (s *Service) ListChannelsForCheck(
 	return connections, err
 }
 
+// ChangeCheckConnections adds and removes integration bindings of one check.
+func (s *Service) ChangeCheckConnections(
+	ctx context.Context, check *models.Check, addUIDs, removeUIDs []string,
+) error {
+	return db.ChangeCheckConnections(ctx, s.db, check, addUIDs, removeUIDs)
+}
+
 // SetCheckConnections replaces all connections for a check.
 func (s *Service) SetCheckConnections(ctx context.Context, checkUID string, connectionUIDs []string) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {

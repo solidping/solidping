@@ -498,6 +498,24 @@ func (e AvailabilityBucketStatus) Valid() bool {
 	}
 }
 
+// Defines values for BulkCheckChangesDependsOnKind.
+const (
+	BulkCheckChangesDependsOnKindHard BulkCheckChangesDependsOnKind = "hard"
+	BulkCheckChangesDependsOnKindSoft BulkCheckChangesDependsOnKind = "soft"
+)
+
+// Valid indicates whether the value is a known member of the BulkCheckChangesDependsOnKind enum.
+func (e BulkCheckChangesDependsOnKind) Valid() bool {
+	switch e {
+	case BulkCheckChangesDependsOnKindHard:
+		return true
+	case BulkCheckChangesDependsOnKindSoft:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BulkCheckChangesPlacement.
 const (
 	BulkCheckChangesPlacementAuto   BulkCheckChangesPlacement = "auto"
@@ -3612,6 +3630,27 @@ func (e NotificationPagingCoverageCoveredBy) Valid() bool {
 	}
 }
 
+// Defines values for OrgAgentLanAccessMode.
+const (
+	OrgAgentLanAccessModeAll        OrgAgentLanAccessMode = "all"
+	OrgAgentLanAccessModeDefaultAll OrgAgentLanAccessMode = "default-all"
+	OrgAgentLanAccessModeList       OrgAgentLanAccessMode = "list"
+)
+
+// Valid indicates whether the value is a known member of the OrgAgentLanAccessMode enum.
+func (e OrgAgentLanAccessMode) Valid() bool {
+	switch e {
+	case OrgAgentLanAccessModeAll:
+		return true
+	case OrgAgentLanAccessModeDefaultAll:
+		return true
+	case OrgAgentLanAccessModeList:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrgAgentStartReason.
 const (
 	OrgAgentStartReasonBrownout OrgAgentStartReason = "brownout"
@@ -5838,12 +5877,31 @@ func (e ListChecksParamsSort) Valid() bool {
 	}
 }
 
+// Defines values for BulkUpdateChecks200JSONResponseBodySkippedCode.
+const (
+	BulkUpdateChecks200JSONResponseBodySkippedCodeDEPENDENCYCYCLE BulkUpdateChecks200JSONResponseBodySkippedCode = "DEPENDENCY_CYCLE"
+	BulkUpdateChecks200JSONResponseBodySkippedCodeDEPENDENCYSELF  BulkUpdateChecks200JSONResponseBodySkippedCode = "DEPENDENCY_SELF"
+)
+
+// Valid indicates whether the value is a known member of the BulkUpdateChecks200JSONResponseBodySkippedCode enum.
+func (e BulkUpdateChecks200JSONResponseBodySkippedCode) Valid() bool {
+	switch e {
+	case BulkUpdateChecks200JSONResponseBodySkippedCodeDEPENDENCYCYCLE:
+		return true
+	case BulkUpdateChecks200JSONResponseBodySkippedCodeDEPENDENCYSELF:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BulkUpdateChecks200JSONResponseBodySkippedReason.
 const (
-	BulkUpdateChecks200JSONResponseBodySkippedReasonError    BulkUpdateChecks200JSONResponseBodySkippedReason = "error"
-	BulkUpdateChecks200JSONResponseBodySkippedReasonNotFound BulkUpdateChecks200JSONResponseBodySkippedReason = "not_found"
-	BulkUpdateChecks200JSONResponseBodySkippedReasonReadOnly BulkUpdateChecks200JSONResponseBodySkippedReason = "read_only"
-	BulkUpdateChecks200JSONResponseBodySkippedReasonRejected BulkUpdateChecks200JSONResponseBodySkippedReason = "rejected"
+	BulkUpdateChecks200JSONResponseBodySkippedReasonError     BulkUpdateChecks200JSONResponseBodySkippedReason = "error"
+	BulkUpdateChecks200JSONResponseBodySkippedReasonNotFound  BulkUpdateChecks200JSONResponseBodySkippedReason = "not_found"
+	BulkUpdateChecks200JSONResponseBodySkippedReasonReadOnly  BulkUpdateChecks200JSONResponseBodySkippedReason = "read_only"
+	BulkUpdateChecks200JSONResponseBodySkippedReasonRejected  BulkUpdateChecks200JSONResponseBodySkippedReason = "rejected"
+	BulkUpdateChecks200JSONResponseBodySkippedReasonUnchanged BulkUpdateChecks200JSONResponseBodySkippedReason = "unchanged"
 )
 
 // Valid indicates whether the value is a known member of the BulkUpdateChecks200JSONResponseBodySkippedReason enum.
@@ -5856,6 +5914,8 @@ func (e BulkUpdateChecks200JSONResponseBodySkippedReason) Valid() bool {
 	case BulkUpdateChecks200JSONResponseBodySkippedReasonReadOnly:
 		return true
 	case BulkUpdateChecks200JSONResponseBodySkippedReasonRejected:
+		return true
+	case BulkUpdateChecks200JSONResponseBodySkippedReasonUnchanged:
 		return true
 	default:
 		return false
@@ -6099,6 +6159,27 @@ func (e ExportEventsParamsFormat) Valid() bool {
 	case ExportEventsParamsFormatCsv:
 		return true
 	case ExportEventsParamsFormatNdjson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListIncidentsParamsQuiet.
+const (
+	ListIncidentsParamsQuietExclude ListIncidentsParamsQuiet = "exclude"
+	ListIncidentsParamsQuietInclude ListIncidentsParamsQuiet = "include"
+	ListIncidentsParamsQuietOnly    ListIncidentsParamsQuiet = "only"
+)
+
+// Valid indicates whether the value is a known member of the ListIncidentsParamsQuiet enum.
+func (e ListIncidentsParamsQuiet) Valid() bool {
+	switch e {
+	case ListIncidentsParamsQuietExclude:
+		return true
+	case ListIncidentsParamsQuietInclude:
+		return true
+	case ListIncidentsParamsQuietOnly:
 		return true
 	default:
 		return false
@@ -7347,20 +7428,38 @@ type BulkCheckChanges struct {
 	AgentUid *string `json:"agentUid"`
 
 	// CheckGroupUid UID of a check group of the org; an empty string takes the checks out of their group.
-	CheckGroupUid             *string                    `json:"checkGroupUid,omitempty"`
-	ConfirmationPeriodSeconds *int                       `json:"confirmationPeriodSeconds,omitempty"`
-	Enabled                   *bool                      `json:"enabled,omitempty"`
-	Period                    *string                    `json:"period,omitempty"`
-	Placement                 *BulkCheckChangesPlacement `json:"placement,omitempty"`
-	RecoveryPeriodSeconds     *int                       `json:"recoveryPeriodSeconds,omitempty"`
-	RegionCount               *int                       `json:"regionCount,omitempty"`
-	RegionPool                *[]string                  `json:"regionPool,omitempty"`
-	Regions                   *[]string                  `json:"regions,omitempty"`
-	ResolveOpenIncidents      *bool                      `json:"resolveOpenIncidents,omitempty"`
+	CheckGroupUid             *string `json:"checkGroupUid,omitempty"`
+	ConfirmationPeriodSeconds *int    `json:"confirmationPeriodSeconds,omitempty"`
+
+	// DependsOn One parent check to add to every listed check. Not a field of the single-check PATCH (one check uses `/checks/{checkUid}/dependencies`). Relative: the other parents of each check are untouched. A check that already depends on this parent is `skipped` as `unchanged`, whatever the kind and the description of that dependency. The parent itself, a check that would close a cycle and a template are `skipped` as `rejected`, the first two with a `code`. It cannot be combined with any other change.
+	DependsOn *struct {
+		Description *string                       `json:"description,omitempty"`
+		Kind        BulkCheckChangesDependsOnKind `json:"kind"`
+
+		// ParentCheckUid UID or slug of the parent check.
+		ParentCheckUid string `json:"parentCheckUid"`
+	} `json:"dependsOn,omitempty"`
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Integrations Notification integrations to add to and remove from every listed check. Not a field of the single-check PATCH (one check uses `/checks/{checkUid}/integrations`). Relative: the other integrations of each check, and the per-check settings of one already there, are untouched. A check that needs no change is `skipped` as `unchanged`. At least one UID, at most 100 in total, none in both lists; `add` takes only integrations that can notify (a disabled one is allowed). It cannot be combined with any other change.
+	Integrations *struct {
+		Add    *[]string `json:"add,omitempty"`
+		Remove *[]string `json:"remove,omitempty"`
+	} `json:"integrations,omitempty"`
+	Period                *string                    `json:"period,omitempty"`
+	Placement             *BulkCheckChangesPlacement `json:"placement,omitempty"`
+	RecoveryPeriodSeconds *int                       `json:"recoveryPeriodSeconds,omitempty"`
+	RegionCount           *int                       `json:"regionCount,omitempty"`
+	RegionPool            *[]string                  `json:"regionPool,omitempty"`
+	Regions               *[]string                  `json:"regions,omitempty"`
+	ResolveOpenIncidents  *bool                      `json:"resolveOpenIncidents,omitempty"`
 
 	// Sample `false` keeps the samples as ordinary checks. `true` is refused.
 	Sample *bool `json:"sample,omitempty"`
 }
+
+// BulkCheckChangesDependsOnKind defines model for BulkCheckChanges.DependsOn.Kind.
+type BulkCheckChangesDependsOnKind string
 
 // BulkCheckChangesPlacement defines model for BulkCheckChanges.Placement.
 type BulkCheckChangesPlacement string
@@ -7579,6 +7678,9 @@ type Check struct {
 
 	// Placement Placement intent. `pinned`: `regions` is an explicit list and never moves — if its region goes dark the check goes `stale`. `auto`: the scheduler places the check on `regionCount` healthy regions (candidates: the org default regions, then the system default regions, then every other declared region, filtered by `regionPool` and the regions' capabilities) and moves it off a region that goes dark. Private locations are pinned-only.
 	Placement *CheckPlacement `json:"placement,omitempty"`
+
+	// QuietIncidents The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts them. The dashboard shows the opposite, "Create incidents automatically". Applies from the next incident, an open one keeps its kind.
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
 
 	// RegionCount Automatic placement only — how many regions run the check. Null for a pinned check.
 	RegionCount *int `json:"regionCount"`
@@ -8014,6 +8116,9 @@ type CheckListItem struct {
 
 	// Placement Placement intent. `pinned`: `regions` is an explicit list and never moves — if its region goes dark the check goes `stale`. `auto`: the scheduler places the check on `regionCount` healthy regions (candidates: the org default regions, then the system default regions, then every other declared region, filtered by `regionPool` and the regions' capabilities) and moves it off a region that goes dark. Private locations are pinned-only.
 	Placement *CheckListItemPlacement `json:"placement,omitempty"`
+
+	// QuietIncidents The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts them. The dashboard shows the opposite, "Create incidents automatically". Applies from the next incident, an open one keeps its kind.
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
 
 	// RegionCount Automatic placement only — how many regions run the check. Null for a pinned check.
 	RegionCount *int `json:"regionCount"`
@@ -8590,6 +8695,9 @@ type CreateCheckFromTemplateRequest struct {
 	// Placement `pinned` or `auto`. Omitted: an explicit `regions` list means pinned; otherwise the check is placed automatically (unless the organization's own `default_regions` names a private location, which keeps the pinned default). `auto` with a non-empty `regions` is rejected.
 	Placement *CreateCheckFromTemplateRequestPlacement `json:"placement,omitempty"`
 
+	// QuietIncidents The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts them. The dashboard shows the opposite, "Create incidents automatically". Applies from the next incident, an open one keeps its kind. Defaults to false.
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
+
 	// RegionCount Automatic placement: how many regions run the check. Default 2, capped by the number of eligible regions and by the organization's checks-per-minute limit — the response carries a `PLACEMENT_REGION_COUNT_REDUCED` warning when it was reduced. Implies `auto`.
 	RegionCount *int `json:"regionCount,omitempty"`
 
@@ -8716,6 +8824,9 @@ type CreateCheckRequest struct {
 
 	// Placement `pinned` or `auto`. Omitted: an explicit `regions` list means pinned; otherwise the check is placed automatically (unless the organization's own `default_regions` names a private location, which keeps the pinned default). `auto` with a non-empty `regions` is rejected.
 	Placement *CreateCheckRequestPlacement `json:"placement,omitempty"`
+
+	// QuietIncidents The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts them. The dashboard shows the opposite, "Create incidents automatically". Applies from the next incident, an open one keeps its kind. Defaults to false.
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
 
 	// RegionCount Automatic placement: how many regions run the check. Default 2, capped by the number of eligible regions and by the organization's checks-per-minute limit — the response carries a `PLACEMENT_REGION_COUNT_REDUCED` warning when it was reduced. Implies `auto`.
 	RegionCount *int `json:"regionCount,omitempty"`
@@ -10306,7 +10417,10 @@ type IncidentDetail struct {
 	Postmortem          *string             `json:"postmortem,omitempty"`
 	PostmortemUpdatedAt *time.Time          `json:"postmortemUpdatedAt,omitempty"`
 	PostmortemUpdatedBy *openapi_types.UUID `json:"postmortemUpdatedBy,omitempty"`
-	ResolvedAt          *time.Time          `json:"resolvedAt,omitempty"`
+
+	// Quiet True for an incident of a check with `quietIncidents` when it opened: it alerted, but it is not listed by default, not escalated and not published. Omitted when false.
+	Quiet      *bool      `json:"quiet,omitempty"`
+	ResolvedAt *time.Time `json:"resolvedAt,omitempty"`
 
 	// Severity Declared incidents only.
 	Severity *IncidentDetailSeverity `json:"severity,omitempty"`
@@ -11677,13 +11791,22 @@ type OrgAgent struct {
 	DedicatedChecks *int       `json:"dedicatedChecks,omitempty"`
 	EnrolledAt      *time.Time `json:"enrolledAt,omitempty"`
 	Fingerprint     *string    `json:"fingerprint,omitempty"`
-	LastSeenAt      *time.Time `json:"lastSeenAt,omitempty"`
-	MinVersion      string     `json:"minVersion"`
-	Name            string     `json:"name"`
-	Online          bool       `json:"online"`
-	Outdated        bool       `json:"outdated"`
-	Region          string     `json:"region"`
-	RevokedAt       *time.Time `json:"revokedAt,omitempty"`
+
+	// LanAccess What the checks of this agent may reach. It is set on the agent (`SP_AGENT_ALLOWED_NETWORKS`) and only reported here. Null when the agent did not report it (an older agent).
+	LanAccess *struct {
+		// Mode `list` reaches what `networks` lists and nothing else. `default-all` reaches every network without the operator having chosen it: an agent enrolled before the setting existed.
+		Mode OrgAgentLanAccessMode `json:"mode"`
+
+		// Networks For the `list` mode: networks in CIDR notation, `public` (the internet) and `private` (every private network)
+		Networks []string `json:"networks"`
+	} `json:"lanAccess"`
+	LastSeenAt *time.Time `json:"lastSeenAt,omitempty"`
+	MinVersion string     `json:"minVersion"`
+	Name       string     `json:"name"`
+	Online     bool       `json:"online"`
+	Outdated   bool       `json:"outdated"`
+	Region     string     `json:"region"`
+	RevokedAt  *time.Time `json:"revokedAt,omitempty"`
 
 	// StartReason Why the agent started, as it reported it. Absent when it did not
 	StartReason *OrgAgentStartReason `json:"startReason,omitempty"`
@@ -11699,6 +11822,9 @@ type OrgAgent struct {
 	VersionSupported     bool           `json:"versionSupported"`
 	AdditionalProperties map[string]any `json:"-"`
 }
+
+// OrgAgentLanAccessMode `list` reaches what `networks` lists and nothing else. `default-all` reaches every network without the operator having chosen it: an agent enrolled before the setting existed.
+type OrgAgentLanAccessMode string
 
 // OrgAgentStartReason Why the agent started, as it reported it. Absent when it did not
 type OrgAgentStartReason string
@@ -14161,6 +14287,9 @@ type UpdateCheckRequest struct {
 	// Placement Switch the placement intent. `pinned` without `regions` freezes the current placement; `auto` without `regionCount` keeps the current region count (same cost) and keeps every current region that is still eligible and healthy.
 	Placement *UpdateCheckRequestPlacement `json:"placement,omitempty"`
 
+	// QuietIncidents The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts them. The dashboard shows the opposite, "Create incidents automatically". Applies from the next incident, an open one keeps its kind. Omit to leave unchanged.
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
+
 	// RegionCount Automatic placement: how many regions run the check (capped as on create). Implies `auto`.
 	RegionCount *int `json:"regionCount,omitempty"`
 
@@ -14574,6 +14703,9 @@ type UpsertCheckRequest struct {
 
 	// Placement Declarative placement. `auto` with no `regions` switches an existing pinned check to automatic placement (an empty `regions` is meaningful here); `pinned` without `regions` freezes the current placement.
 	Placement *UpsertCheckRequestPlacement `json:"placement,omitempty"`
+
+	// QuietIncidents The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts them. The dashboard shows the opposite, "Create incidents automatically". Applies from the next incident, an open one keeps its kind. Defaults to false on create; omit to leave unchanged.
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
 
 	// RegionCount Automatic placement: how many regions run the check. Omitted with `placement: auto`: the check's current count.
 	RegionCount *int `json:"regionCount,omitempty"`
@@ -15265,6 +15397,9 @@ type BulkUpdateChecksJSONBody struct {
 	DryRun    *bool            `json:"dryRun,omitempty"`
 }
 
+// BulkUpdateChecks200JSONResponseBodySkippedCode defines model for BulkUpdateChecks200JSONResponseBody.Skipped.Code.
+type BulkUpdateChecks200JSONResponseBodySkippedCode string
+
 // BulkUpdateChecks200JSONResponseBodySkippedReason defines model for BulkUpdateChecks200JSONResponseBody.Skipped.Reason.
 type BulkUpdateChecks200JSONResponseBodySkippedReason string
 
@@ -15735,6 +15870,9 @@ type ListIncidentsParams struct {
 	// Kind Filter by incident kind, comma-separated: "check" (an outage), "degraded" (intermittence or latency) and/or "slo_burn" (an SLO error-budget burn alert), e.g. "check,degraded". Absent or empty means every kind. Any other value answers 400 VALIDATION_ERROR.
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty"`
 
+	// Quiet Quiet incidents, those of a check with `quietIncidents`: `exclude` (default) leaves them out, `include` lists them with the others, `only` lists nothing else. Any other value answers 400 VALIDATION_ERROR.
+	Quiet *ListIncidentsParamsQuiet `form:"quiet,omitempty" json:"quiet,omitempty"`
+
 	// Cursor Opaque keyset cursor; pass the previous response's `pagination.cursor` back verbatim. A cursor that cannot be parsed starts from the first page. With `order=asc` it means "strictly after this row" and the response always carries a cursor for its last row, even on the last page (an empty page returns the cursor it was given), so a consumer stores it and resumes from it later.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 
@@ -15747,6 +15885,9 @@ type ListIncidentsParams struct {
 	// With Comma-separated optional fields to include: "check", "members" (members also adds checkGroupSlug). Both are opt-in — the default response includes neither and costs no extra query for them.
 	With *string `form:"with,omitempty" json:"with,omitempty"`
 }
+
+// ListIncidentsParamsQuiet defines parameters for ListIncidents.
+type ListIncidentsParamsQuiet string
 
 // ListIncidentsParamsOrder defines parameters for ListIncidents.
 type ListIncidentsParamsOrder string
@@ -16801,6 +16942,14 @@ func (a *OrgAgent) UnmarshalJSON(b []byte) error {
 		delete(object, "fingerprint")
 	}
 
+	if raw, found := object["lanAccess"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.LanAccess)
+		if err != nil {
+			return fmt.Errorf("error reading 'lanAccess': %w", err)
+		}
+		delete(object, "lanAccess")
+	}
+
 	if raw, found := object["lastSeenAt"]; found {
 		err = runtime.JSONUnmarshal(raw, &a.LastSeenAt)
 		if err != nil {
@@ -16950,6 +17099,13 @@ func (a OrgAgent) MarshalJSON() ([]byte, error) {
 		object["fingerprint"], err = runtime.JSONMarshal(a.Fingerprint)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'fingerprint': %w", err)
+		}
+	}
+
+	if a.LanAccess != nil {
+		object["lanAccess"], err = runtime.JSONMarshal(a.LanAccess)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'lanAccess': %w", err)
 		}
 	}
 
@@ -41925,6 +42081,18 @@ func NewListIncidentsRequest(server string, org OrgPath, params *ListIncidentsPa
 
 		}
 
+		if params.Quiet != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "quiet", *params.Quiet, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Cursor != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -64507,10 +64675,14 @@ type BulkUpdateChecksResult struct {
 		} `json:"data"`
 		DryRun  bool `json:"dryRun"`
 		Skipped []struct {
-			Message *string                                          `json:"message,omitempty"`
-			Reason  BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
-			Slug    *string                                          `json:"slug,omitempty"`
-			Uid     string                                           `json:"uid"`
+			// Code Only on some checks `rejected` by `changes.dependsOn`: the check is the parent itself, or the dependency would close a cycle.
+			Code    *BulkUpdateChecks200JSONResponseBodySkippedCode `json:"code,omitempty"`
+			Message *string                                         `json:"message,omitempty"`
+
+			// Reason `unchanged`: the check already has (or already lacks) the integrations of `changes.integrations`, or already depends on the parent of `changes.dependsOn`, nothing to write.
+			Reason BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
+			Slug   *string                                          `json:"slug,omitempty"`
+			Uid    string                                           `json:"uid"`
 		} `json:"skipped"`
 		Warnings *[]struct {
 			Code    *string `json:"code,omitempty"`
@@ -64532,10 +64704,14 @@ func (r BulkUpdateChecksResult) GetJSON200() *struct {
 	} `json:"data"`
 	DryRun  bool `json:"dryRun"`
 	Skipped []struct {
-		Message *string                                          `json:"message,omitempty"`
-		Reason  BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
-		Slug    *string                                          `json:"slug,omitempty"`
-		Uid     string                                           `json:"uid"`
+		// Code Only on some checks `rejected` by `changes.dependsOn`: the check is the parent itself, or the dependency would close a cycle.
+		Code    *BulkUpdateChecks200JSONResponseBodySkippedCode `json:"code,omitempty"`
+		Message *string                                         `json:"message,omitempty"`
+
+		// Reason `unchanged`: the check already has (or already lacks) the integrations of `changes.integrations`, or already depends on the parent of `changes.dependsOn`, nothing to write.
+		Reason BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
+		Slug   *string                                          `json:"slug,omitempty"`
+		Uid    string                                           `json:"uid"`
 	} `json:"skipped"`
 	Warnings *[]struct {
 		Code    *string `json:"code,omitempty"`
@@ -96667,10 +96843,14 @@ func ParseBulkUpdateChecksResult(rsp *http.Response) (*BulkUpdateChecksResult, e
 			} `json:"data"`
 			DryRun  bool `json:"dryRun"`
 			Skipped []struct {
-				Message *string                                          `json:"message,omitempty"`
-				Reason  BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
-				Slug    *string                                          `json:"slug,omitempty"`
-				Uid     string                                           `json:"uid"`
+				// Code Only on some checks `rejected` by `changes.dependsOn`: the check is the parent itself, or the dependency would close a cycle.
+				Code    *BulkUpdateChecks200JSONResponseBodySkippedCode `json:"code,omitempty"`
+				Message *string                                         `json:"message,omitempty"`
+
+				// Reason `unchanged`: the check already has (or already lacks) the integrations of `changes.integrations`, or already depends on the parent of `changes.dependsOn`, nothing to write.
+				Reason BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
+				Slug   *string                                          `json:"slug,omitempty"`
+				Uid    string                                           `json:"uid"`
 			} `json:"skipped"`
 			Warnings *[]struct {
 				Code    *string `json:"code,omitempty"`

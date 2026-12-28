@@ -65,7 +65,7 @@
     "enabled": "Enabled",
     "enabledHelp": "Disabled channels never send notifications.",
     "default": "Default for new checks",
-    "defaultHelp": "Pre-checked when creating a new check. Existing checks are unaffected.",
+    "defaultHelp": "Pre-checked when creating a new check. To add it to existing checks, use the button on this integration's page.",
     "webhookUrl": "Webhook URL",
     "mattermostBlocks": "Use Mattermost Blocks",
     "mattermostBlocksHint": "Send rich, interactive cards with Acknowledge and a dashboard link. Requires Mattermost v11.10+ with Mattermost Blocks enabled; older clients do not render the card. Acknowledge needs Mattermost to reach this SolidPing instance's public URL.",
@@ -628,5 +628,22 @@
     "rateLimited": "Telegram is limiting this bot. Wait a minute, then test again.",
     "unreachable": "SolidPing could not reach Telegram. Test again in a moment.",
     "webhookActive": "This bot is used by another service, so its chats cannot be listed. Enter the chat ID by hand."
+  },
+  "existingChecks": {
+    "title": "Existing checks",
+    "lacking_one": "{{count}} of {{total}} checks does not notify this integration.",
+    "lacking_other": "{{count}} of {{total}} checks do not notify this integration.",
+    "all": "Every check notifies this integration.",
+    "button": "Add to existing checks",
+    "dialogTitle": "Add this integration to existing checks",
+    "someOnly": "To add it to only some checks, select them in the",
+    "checksList": "checks list",
+    "confirm_one": "Add to {{count}} check",
+    "confirm_other": "Add to {{count}} checks",
+    "added_one": "Added to {{count}} check",
+    "added_other": "Added to {{count}} checks",
+    "partial_one": "{{count}} check was left untouched",
+    "partial_other": "{{count}} checks were left untouched",
+    "failed": "Could not add the integration to the checks"
   }
 }

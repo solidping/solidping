@@ -48,6 +48,29 @@ platform or a SIEM. See
 [Audit log → OpenTelemetry (OTLP logs)](../features/audit-log.md#opentelemetry-otlp-logs)
 and [Audit log → Syslog (TCP / TLS)](../features/audit-log.md#syslog-tcp--tls).
 
+## Add an integration to existing checks
+
+A check notifies only the integrations selected on it. **Default for new
+checks** pre-selects an integration on the checks you create from then on; it
+does not touch the ones you already have.
+
+*Since v0.79.* Two ways add an integration to existing checks without editing
+each of them:
+
+- **From the integration's page.** The **Existing checks** card says how many
+  checks do not notify this integration. **Add to existing checks…** adds it to
+  all of them, after showing the count. The message shown after you create an
+  integration (or turn **Default for new checks** on) offers the same.
+- **From the checks list.** Select the checks, choose **Integrations…** in the
+  bar at the bottom of the screen, then **Add** or **Remove** and tick the
+  integrations. The dialog says how many checks will change before you confirm.
+
+Both are relative: a check keeps its other integrations, and the per-check
+settings of the ones it already has. A check left without any integration
+notifies nobody through its integrations. Over the API, send
+`{"integrations": {"add": [...], "remove": [...]}}` as the `changes` of the
+[bulk check update](../features/region-placement.md).
+
 ## Email (SMTP)
 
 Configure email notifications via SMTP.

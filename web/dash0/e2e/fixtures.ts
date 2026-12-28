@@ -313,7 +313,14 @@ export async function stubSavedPreferences(
       return;
     }
 
-    const response = await route.fetch();
+    // A refetch of the user can still be in flight when the test ends. Its
+    // context is then disposed, and the error would stop the whole worker.
+    const response = await route.fetch().catch((error: unknown) => {
+      if (/disposed|has been closed/.test(String(error))) return null;
+      throw error;
+    });
+    if (!response) return;
+
     const body = (await response.json().catch(() => null)) as typeof last;
     if (!response.ok() || !body?.user) {
       await route.fulfill({ response });

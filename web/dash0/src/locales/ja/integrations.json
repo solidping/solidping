@@ -65,7 +65,7 @@
     "enabled": "有効",
     "enabledHelp": "無効化されたチャネルは通知を一切送信しません。",
     "default": "新規チェックのデフォルト",
-    "defaultHelp": "新しいチェックを作成する際に最初から選択されています。既存のチェックには影響しません。",
+    "defaultHelp": "新しいチェックを作成する際に最初から選択されています。既存のチェックに追加するには、このインテグレーションのページのボタンを使用してください。",
     "webhookUrl": "Webhook URL",
     "mattermostBlocks": "Mattermost Blocks を使用",
     "mattermostBlocksHint": "承認ボタンとダッシュボードリンク付きのリッチなインタラクティブカードを送信します。Mattermost Blocks が有効な Mattermost v11.10 以降が必要です。古いクライアントではカードが表示されません。承認には Mattermost からこの SolidPing インスタンスの公開 URL に到達できる必要があります。",
@@ -628,5 +628,18 @@
     "rateLimited": "Telegram がこのボットを制限しています。1 分待ってからもう一度テストしてください。",
     "unreachable": "SolidPing は Telegram に接続できませんでした。しばらくしてからもう一度テストしてください。",
     "webhookActive": "このボットは別のサービスで使われているため、チャットを一覧できません。チャット ID を手動で入力してください。"
+  },
+  "existingChecks": {
+    "title": "既存のチェック",
+    "lacking_other": "{{total}} 件中 {{count}} 件のチェックは、このインテグレーションに通知しません。",
+    "all": "すべてのチェックがこのインテグレーションに通知します。",
+    "button": "既存のチェックに追加",
+    "dialogTitle": "このインテグレーションを既存のチェックに追加",
+    "someOnly": "一部のチェックだけに追加するには、次の画面で選択してください:",
+    "checksList": "チェック一覧",
+    "confirm_other": "{{count}} 件のチェックに追加",
+    "added_other": "{{count}} 件のチェックに追加しました",
+    "partial_other": "{{count}} 件のチェックは変更されませんでした",
+    "failed": "インテグレーションをチェックに追加できませんでした"
   }
 }

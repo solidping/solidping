@@ -87,11 +87,20 @@ inside it.
   `{"enabled": false}` or `{"period": "00:05:00"}`. A bulk update accepts
   `enabled`, `resolveOpenIncidents`, `period`, `checkGroupUid` (a group of the
   org, or `""` to ungroup), `placement`, `regions`,
-  `regionCount`, `regionPool`, `confirmationPeriodSeconds` and
-  `recoveryPeriodSeconds`; any other field is refused. The answer lists the
+  `regionCount`, `regionPool`, `confirmationPeriodSeconds`,
+  `recoveryPeriodSeconds` and, since v0.79, each alone in `changes`, `integrations`
+  (`{"add": [...], "remove": [...]}` integration UIDs; see
+  [Add an integration to existing checks](../configuration/notifications.md#add-an-integration-to-existing-checks))
+  and `dependsOn` (`{"parentCheckUid": "<uid or slug>", "kind": "hard"}`, with
+  an optional `description`: one parent to add, see
+  [Check dependencies](./check-dependencies.md));
+  any other field is refused. The answer lists the
   updated checks in `data` and the `skipped` ones with their reason
-  (`not_found`, `read_only`, `rejected` with the validation message, `error`),
-  plus the `warnings` a single update would return. `"dryRun": true` runs every
+  (`not_found`, `read_only`, `rejected` with the validation message, `error`,
+  and `unchanged` for a check that already has the integrations or the parent as
+  asked). A check rejected by `dependsOn` has the `code` `DEPENDENCY_SELF` (it is
+  the parent) or `DEPENDENCY_CYCLE` (it would create a loop). The answer
+  also has the `warnings` a single update would return. `"dryRun": true` runs every
   validation without writing.
 - `POST /api/v1/orgs/{org}/checks/auto-placement` is deprecated and will be
   removed after 2026-12-15: use the bulk `PATCH` with `{"placement": "auto"}`.

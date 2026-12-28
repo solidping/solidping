@@ -302,7 +302,7 @@ export function IntegrationForm({ type, initial, initialName, initialSettings, o
             <p className="text-xs text-muted-foreground">
               {t(
                 "form.defaultHelp",
-                "Pre-checked when creating a new check. Existing checks are unaffected.",
+                "Pre-checked when creating a new check. To add it to existing checks, use the button on this integration's page.",
               )}
             </p>
           </div>

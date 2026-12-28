@@ -60,7 +60,12 @@ test.describe("host check where only private locations may run it", () => {
     authenticatedPage: page,
   }) => {
     await mockServer(page, SHARED, false);
+    // Nothing to wait for on screen: without the check-types answer the form
+    // shows no hint either, and ending the test while the mock is still
+    // fetching it disposes its response.
+    const checkTypes = page.waitForResponse("**/api/v1/orgs/*/check-types");
     await page.goto("orgs/test/checks/new?checkType=host");
+    await (await checkTypes).finished();
 
     await expect(page.getByTestId("check-host-disk-path-input")).toBeVisible();
     await expect(page.getByTestId("check-regions-picker")).toBeVisible();

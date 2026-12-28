@@ -1882,23 +1882,23 @@ export interface BulkCheckFilters {
   sample?: string;
 }
 
+async function fetchChecksMatching(org: string, filters: BulkCheckFilters) {
+  const checks: Check[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await apiFetch<ChecksListResponse>(buildChecksUrl(org, { ...filters, limit: 100, cursor }));
+    checks.push(...(page.data ?? []));
+    cursor = page.pagination?.cursor;
+  } while (cursor);
+  return checks;
+}
+
 /** Every check matching the list's filters, all pages walked (spec
  * 2026-11-05-01). Only fetched while a bulk dialog is open. */
 export function useChecksMatching(org: string, filters: BulkCheckFilters, enabled: boolean) {
   return useQuery({
     queryKey: ["checksMatching", org, filters],
-    queryFn: async () => {
-      const checks: Check[] = [];
-      let cursor: string | undefined;
-      do {
-        const page = await apiFetch<ChecksListResponse>(
-          buildChecksUrl(org, { ...filters, limit: 100, cursor }),
-        );
-        checks.push(...(page.data ?? []));
-        cursor = page.pagination?.cursor;
-      } while (cursor);
-      return checks;
-    },
+    queryFn: () => fetchChecksMatching(org, filters),
     enabled: !!org && enabled,
     staleTime: 0,
   });
@@ -1918,6 +1918,10 @@ export interface BulkCheckChanges {
   regionPool?: string[];
   confirmationPeriodSeconds?: number;
   recoveryPeriodSeconds?: number;
+  /** Bulk only, and alone: bindings added to and removed from each check. */
+  integrations?: { add?: string[]; remove?: string[] };
+  /** Bulk only, and alone: one parent check added to each check. */
+  dependsOn?: { parentCheckUid: string; kind: DependencyKind; description?: string };
 }
 
 /** Response of PATCH /checks: the checks updated (or that would be) and the
@@ -1925,21 +1929,48 @@ export interface BulkCheckChanges {
 export interface BulkUpdateChecksResponse {
   dryRun: boolean;
   data: { uid: string; slug?: string; name?: string }[];
-  skipped: { uid: string; slug?: string; reason: string; message?: string }[];
+  /** `code` (DEPENDENCY_SELF, DEPENDENCY_CYCLE) tells some rejections apart. */
+  skipped: { uid: string; slug?: string; reason: string; code?: string; message?: string }[];
   warnings?: { name: string; message: string; code?: string }[];
 }
 
 /** The most checks one bulk update accepts (server cap). */
 const MAX_BULK_CHECKS = 1000;
 
-function bulkUpdateChecks(
+/** One bulk update, split into as many requests as the server cap asks for,
+ * their answers merged. */
+export async function bulkUpdateChecks(
   org: string,
   body: { checkUids: string[]; changes: BulkCheckChanges; dryRun?: boolean },
-) {
-  return apiFetch<BulkUpdateChecksResponse>(`/api/v1/orgs/${org}/checks`, {
-    method: "PATCH",
-    body: JSON.stringify(body),
+): Promise<BulkUpdateChecksResponse> {
+  const merged: BulkUpdateChecksResponse = { dryRun: body.dryRun ?? false, data: [], skipped: [] };
+  const warnings = new Map<string, NonNullable<BulkUpdateChecksResponse["warnings"]>[number]>();
+
+  for (let i = 0; i === 0 || i < body.checkUids.length; i += MAX_BULK_CHECKS) {
+    const page = await apiFetch<BulkUpdateChecksResponse>(`/api/v1/orgs/${org}/checks`, {
+      method: "PATCH",
+      body: JSON.stringify({ ...body, checkUids: body.checkUids.slice(i, i + MAX_BULK_CHECKS) }),
+    });
+    merged.data.push(...page.data);
+    merged.skipped.push(...page.skipped);
+    for (const warning of page.warnings ?? []) warnings.set(JSON.stringify(warning), warning);
+  }
+
+  if (warnings.size > 0) merged.warnings = [...warnings.values()];
+  return merged;
+}
+
+/** How many checks of the organization do not notify this integration. */
+export async function countChecksLackingIntegration(org: string, integrationUid: string) {
+  const checks = await fetchChecksMatching(org, {});
+  if (checks.length === 0) return 0;
+
+  const preview = await bulkUpdateChecks(org, {
+    checkUids: checks.map((check) => check.uid),
+    changes: { integrations: { add: [integrationUid] } },
+    dryRun: true,
   });
+  return preview.data.length;
 }
 
 /** The most identifiers one `checkUid` list filter accepts (server cap). */
@@ -1999,6 +2030,11 @@ export function useBulkUpdateChecks(org: string) {
       queryClient.invalidateQueries({ queryKey: ["check", org] });
       queryClient.invalidateQueries({ queryKey: ["checksMatching", org] });
       queryClient.invalidateQueries({ queryKey: ["bulkUpdateChecksPreview", org] });
+      // The bindings of a check, when the changes are integrations.
+      queryClient.invalidateQueries({ queryKey: ["checkConnections", org] });
+      // Its dependencies and the graph, when the change is a parent.
+      queryClient.invalidateQueries({ queryKey: ["dependencies", org] });
+      queryClient.invalidateQueries({ queryKey: ["dependencyGraph", org] });
       // Disabling can resolve the checks' open incidents (issue 1750).
       queryClient.invalidateQueries({ queryKey: ["incidents", org] });
       // A bulk move to group "none" changes the rail's Ungrouped counter
@@ -10993,15 +11029,8 @@ export function useKeepChecksOnAgent(org: string) {
 
   return useMutation({
     mutationFn: async ({ checkUids, agentUid }: { checkUids: string[]; agentUid: string }) => {
-      const skipped: BulkUpdateChecksResponse["skipped"] = [];
-      for (let i = 0; i < checkUids.length; i += MAX_BULK_CHECKS) {
-        const page = await bulkUpdateChecks(org, {
-          checkUids: checkUids.slice(i, i + MAX_BULK_CHECKS),
-          changes: { agentUid },
-        });
-        skipped.push(...page.skipped);
-      }
-      return skipped;
+      const result = await bulkUpdateChecks(org, { checkUids, changes: { agentUid } });
+      return result.skipped;
     },
     onSettled: () => invalidateAgentChoice(queryClient, org),
   });
