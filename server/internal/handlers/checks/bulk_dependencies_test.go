@@ -428,3 +428,34 @@ func TestBulkDependsOnOverHTTP(t *testing.T) {
 	r.Equal(http.StatusOK, rec.Code, rec.Body.String())
 	r.Contains(rec.Body.String(), `"code":"DEPENDENCY_SELF"`)
 }
+
+// TestBulkDependsOnReAddsARemovedEdge: a removed dependency can be added again,
+// as the dry run announces, with the new kind and description.
+func TestBulkDependsOnReAddsARemovedEdge(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	ctx := t.Context()
+	w := newPlacementWorld(t, 0, "gravelines", "paris")
+	svc := w.withStore(t, &depsStore{})
+
+	parent := w.create(t, checks.CreateCheckRequest{Slug: "database"}).UID
+	child := w.create(t, checks.CreateCheckRequest{Slug: "api"}).UID
+
+	w.depend(t, parent, child, models.CheckDependencyKindHard)
+
+	removed, err := w.db.FindCheckDependencyEdge(ctx, parent, child)
+	r.NoError(err)
+	r.NoError(w.db.DeleteCheckDependency(ctx, removed.UID))
+	r.Empty(w.parentsOf(ctx, t, child))
+
+	for _, dryRun := range []bool{true, false} {
+		resp, err := svc.BulkUpdateChecks(ctx, w.org.Slug,
+			bulkRequest([]string{child}, dependsOnChange(parent, "soft"), dryRun))
+		r.NoError(err)
+		r.Empty(resp.Skipped)
+		r.Len(resp.Data, 1)
+	}
+
+	r.Equal(map[string]models.CheckDependencyKind{parent: models.CheckDependencyKindSoft}, w.parentsOf(ctx, t, child))
+}
