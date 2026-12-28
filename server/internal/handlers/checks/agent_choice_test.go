@@ -698,7 +698,8 @@ func TestAgentUIDEndpoints(t *testing.T) {
 		return rec.Body.String()
 	}
 
-	create := `{"name":"Web","slug":"web","type":"docker","config":{"containerName":"web"},"regions":["@office"],"agentUid":"`
+	create := `{"name":"Web","slug":"web","type":"docker","config":{"containerName":"web"},` +
+		`"regions":["@office"],"agentUid":"`
 	r.Contains(call(http.MethodPost, "", create+w.bistro.UID+`"}`, http.StatusBadRequest), checks.CodeInvalidAgent)
 
 	var created struct {
