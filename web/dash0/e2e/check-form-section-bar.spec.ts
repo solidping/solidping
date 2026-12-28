@@ -38,6 +38,24 @@ async function gapUnderBar(page: Page, id: string): Promise<number> {
   return (group?.y ?? 0) - ((bar?.y ?? 0) + (bar?.height ?? 0));
 }
 
+/** Goes to a group: a link of the bar, or an item of its menu on a phone. */
+async function pickGroup(page: Page, name: string, id: string): Promise<void> {
+  if (name === "phone") {
+    await page.getByTestId("form-section-menu").click();
+    await page.getByTestId(`form-section-menu-${id}`).click();
+  } else {
+    await page.getByTestId(`form-section-link-${id}`).click();
+  }
+}
+
+async function expectCurrentGroup(page: Page, name: string, id: string, label: string): Promise<void> {
+  if (name === "phone") {
+    await expect(page.getByTestId("form-section-menu")).toContainText(label);
+  } else {
+    await expect(page.getByTestId(`form-section-link-${id}`)).toHaveAttribute("aria-current", "true");
+  }
+}
+
 const viewports = [
   { name: "desktop", size: { width: 1280, height: 800 } },
   { name: "phone", size: { width: 360, height: 640 } },
@@ -50,15 +68,15 @@ for (const { name, size } of viewports) {
       await page.setViewportSize(size);
       await openEdit(page);
 
-      await page.getByTestId("form-section-link-scheduling").click();
-      await expect(page.getByTestId("form-section-link-scheduling")).toHaveAttribute("aria-current", "true");
+      await pickGroup(page, name, "scheduling");
+      await expectCurrentGroup(page, name, "scheduling", "Scheduling");
       await expect.poll(() => gapUnderBar(page, "scheduling")).toBeLessThan(20);
       expect(await gapUnderBar(page, "scheduling")).toBeGreaterThanOrEqual(0);
 
       // The last group is too short to reach the top: it is current all the same.
-      await page.getByTestId("form-section-link-advanced-settings").click();
+      await pickGroup(page, name, "advanced-settings");
       await expect(page.getByTestId("section-advanced-trigger")).toBeInViewport();
-      await expect(page.getByTestId("form-section-link-advanced-settings")).toHaveAttribute("aria-current", "true");
+      await expectCurrentGroup(page, name, "advanced-settings", "Advanced");
       await expect(page.getByTestId("check-submit-button")).toBeInViewport();
       await expect(page.getByTestId("check-cancel-button")).toBeInViewport();
 
@@ -75,17 +93,33 @@ for (const { name, size } of viewports) {
       await page.getByTestId("check-slug-input").fill("ab");
       await page.getByTestId("section-organization-trigger").click();
       await expect(page.getByTestId("check-slug-input")).toBeHidden();
-      await expect(page.getByTestId("form-section-error-basics")).toBeVisible();
+      await expect(
+        page.getByTestId(name === "phone" ? "form-section-menu-current-error-basics" : "form-section-error-basics"),
+      ).toBeVisible();
 
-      await page.getByTestId("form-section-link-advanced-settings").click();
+      await pickGroup(page, name, "advanced-settings");
       await page.getByTestId("form-problems-button").click();
       await expect(page.getByTestId("check-slug-input")).toBeFocused();
       await expect(page.getByTestId("check-slug-input")).toBeInViewport();
-      // On a phone the links scroll back to the group of that field.
-      await expect(page.getByTestId("form-section-link-basics")).toBeInViewport({ ratio: 0.9 });
+      await expectCurrentGroup(page, name, "basics", "Basics");
     });
   });
 }
+
+test("Check form section bar, phone › fits on one row", async ({ authenticatedPage: page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await openEdit(page);
+  await page.getByTestId("check-url-input").fill("https://acme.com/ready");
+  await expect(page.getByTestId("form-changes-button")).toBeVisible();
+  expect((await page.getByTestId("form-section-bar").boundingBox())?.height).toBeLessThan(64);
+
+  await page.getByTestId("form-section-menu").click();
+  await expect(page.getByTestId("form-section-menu-customized-incidents")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByTestId("form-changes-button").click();
+  await expect(page.getByTestId("form-change-config.url")).toContainText("https://acme.com/ready");
+});
 
 test.describe("Check form section bar, content", () => {
   test("follows the reader", async ({ authenticatedPage: page }) => {
@@ -115,11 +149,11 @@ test.describe("Check form section bar, content", () => {
     const uid = await openEdit(page);
 
     await page.getByTestId("check-url-input").fill("https://acme.com/ready");
-    await expect(page.getByTestId("form-changes-button")).toHaveText("1 change");
+    await expect(page.getByTestId("form-changes-button")).toHaveText("1 change", { useInnerText: true });
 
     await expandSection(page, "section-incident-tracking-trigger");
     await page.getByTestId("confirmation-period-input").fill("120");
-    await expect(page.getByTestId("form-changes-button")).toHaveText("2 changes");
+    await expect(page.getByTestId("form-changes-button")).toHaveText("2 changes", { useInnerText: true });
 
     await expandSection(page, "section-authentication-trigger");
     await page.locator('#authentication input[type="password"]').first().fill("not-to-be-shown");

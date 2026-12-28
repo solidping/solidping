@@ -29,7 +29,8 @@ the top of the screen:
 
 - **Section links** (Basics, Scheduling, Notifications, Incident tracking,
   Advanced) scroll to a part of the form. A dot marks a part that differs from
-  the defaults, a red mark one with a field to fix.
+  the defaults, a red mark one with a field to fix. On a phone, they are
+  a menu named after the part you are reading.
 - **Cancel** and **Save** are always in reach.
 - On an existing check, the number of **unsaved changes** opens the list of
   the edited fields, with the old and the new value. The value of a secret is

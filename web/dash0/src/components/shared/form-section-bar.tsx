@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Loader2 } from "lucide-react";
+import { ChevronDown, CircleAlert, Loader2, Pencil, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { FormChange } from "@/lib/form-changes";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export interface FormSectionLink {
@@ -109,10 +115,101 @@ function showLink(nav: HTMLElement | null, id: string | undefined) {
   });
 }
 
+/** A red mark for a field to fix, else a dot for values that are not the defaults. */
+function SectionMark({ section, testIdPrefix }: { section: FormSectionLink; testIdPrefix: string }) {
+  const { t } = useTranslation("common");
+  if (section.error) {
+    return (
+      <span
+        className="flex size-4 shrink-0 items-center justify-center rounded-full bg-destructive text-[11px] font-bold leading-none text-white"
+        data-testid={`${testIdPrefix}-error-${section.id}`}
+      >
+        <span aria-hidden="true">!</span>
+        <span className="sr-only">{t("formBar.hasErrors")}</span>
+      </span>
+    );
+  }
+  if (!section.customized) return null;
+  return (
+    <span
+      className="size-1.5 shrink-0 rounded-full bg-primary"
+      data-testid={`${testIdPrefix}-customized-${section.id}`}
+    >
+      <span className="sr-only">{t("customized")}</span>
+    </span>
+  );
+}
+
+/** The links on a phone, where they do not fit side by side: a menu named
+ * after the group being read. */
+function SectionMenu({
+  sections,
+  current,
+  onPick,
+}: {
+  sections: FormSectionLink[];
+  current: string;
+  onPick: (id: string) => void;
+}) {
+  const { t } = useTranslation("common");
+  const section = sections.find((s) => s.id === current) ?? sections[0];
+
+  return (
+    <nav aria-label={t("formBar.sections")} className="-ml-3 mr-auto min-w-0 sm:hidden">
+      {/* Not modal: a modal menu blocks the scroll its items start. */}
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            className={cn("h-11 max-w-full gap-1.5 px-3", section.error && "text-destructive hover:text-destructive")}
+            data-testid="form-section-menu"
+          >
+            <span className="truncate">{section.label}</span>
+            <SectionMark section={section} testIdPrefix="form-section-menu-current" />
+            <ChevronDown className="text-muted-foreground" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" collisionPadding={16} className="min-w-56">
+          {sections.map((s) => (
+            <DropdownMenuItem
+              key={s.id}
+              onSelect={() => onPick(s.id)}
+              aria-current={s.id === current ? "true" : undefined}
+              className={cn(
+                "min-h-11",
+                s.id === current && "font-semibold",
+                s.error && "text-destructive focus:text-destructive",
+              )}
+              data-testid={`form-section-menu-${s.id}`}
+            >
+              {s.label}
+              <SectionMark section={s} testIdPrefix="form-section-menu" />
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </nav>
+  );
+}
+
+/** "2 changes", or an icon and the number on a phone. */
+function CompactCount({ icon: Icon, count, label }: { icon: typeof Pencil; count: number; label: string }) {
+  return (
+    <>
+      <span className="flex items-center gap-1 sm:hidden" aria-hidden="true">
+        <Icon />
+        {count}
+      </span>
+      <span className="max-sm:sr-only">{label}</span>
+    </>
+  );
+}
+
 /**
  * The bar of a long form: links to its groups of sections, what is not saved
  * yet, Cancel and Save, always in reach. One row when it fits, else the
- * buttons above the links, which then scroll sideways.
+ * buttons above the links. On a phone the links are a menu, on the same row.
  *
  * It must be a direct child of the `<form>`. It publishes its height there as
  * `--form-bar-height`: give the scroll targets of the form a matching
@@ -155,12 +252,13 @@ export function FormSectionBar({
     <div
       ref={barRef}
       data-testid="form-section-bar"
-      className="sticky top-0 z-20 -mx-4 flex flex-wrap-reverse items-center gap-x-3 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:-mx-3 sm:px-3"
+      className="sticky top-0 z-20 -mx-4 flex items-center gap-x-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:-mx-3 sm:flex-wrap-reverse sm:gap-x-3 sm:px-3"
     >
+      <SectionMenu sections={sections} current={current} onPick={pick} />
       <nav
         ref={navRef}
         aria-label={t("formBar.sections")}
-        className="relative flex min-w-0 max-w-full grow-[999] gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="relative hidden min-w-0 max-w-full grow-[999] sm:flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {sections.map((section) => (
           <button
@@ -177,39 +275,24 @@ export function FormSectionBar({
             )}
           >
             {section.label}
-            {section.error ? (
-              <span
-                className="flex size-4 items-center justify-center rounded-full bg-destructive text-[11px] font-bold leading-none text-white"
-                data-testid={`form-section-error-${section.id}`}
-              >
-                <span aria-hidden="true">!</span>
-                <span className="sr-only">{t("formBar.hasErrors")}</span>
-              </span>
-            ) : section.customized ? (
-              <span
-                className="size-1.5 rounded-full bg-primary"
-                data-testid={`form-section-customized-${section.id}`}
-              >
-                <span className="sr-only">{t("customized")}</span>
-              </span>
-            ) : null}
+            <SectionMark section={section} testIdPrefix="form-section" />
           </button>
         ))}
       </nav>
-      <div className="flex min-w-0 grow flex-wrap items-center justify-end gap-2 py-1.5">
-        <div className="mr-auto shrink-0 text-sm sm:mr-1" role="status">
+      <div className="flex shrink-0 items-center justify-end gap-2 py-1.5 sm:min-w-0 sm:shrink sm:grow sm:flex-wrap">
+        <div className="shrink-0 text-sm sm:mr-1" role="status">
           {problemCount > 0 ? (
             <Button
               type="button"
               variant="link"
-              className="h-9 px-0 text-destructive max-sm:h-11"
+              className="h-9 px-0 text-destructive max-sm:h-11 max-sm:px-2"
               onClick={() => {
                 release();
                 onShowProblems();
               }}
               data-testid="form-problems-button"
             >
-              {t("formBar.toFix", { count: problemCount })}
+              <CompactCount icon={CircleAlert} count={problemCount} label={t("formBar.toFix", { count: problemCount })} />
             </Button>
           ) : changes === null ? null : changes.length === 0 ? (
             <span className="whitespace-nowrap text-muted-foreground max-sm:sr-only" data-testid="form-no-changes">
@@ -222,11 +305,12 @@ export function FormSectionBar({
         <Button
           type="button"
           variant="outline"
-          className="max-sm:h-11 max-sm:px-3"
+          className="max-sm:size-11 max-sm:p-0"
           onClick={onCancel}
           data-testid={`${testIdPrefix}-cancel-button`}
         >
-          {t("cancel")}
+          <X className="sm:hidden" aria-hidden="true" />
+          <span className="max-sm:sr-only">{t("cancel")}</span>
         </Button>
         <Button
           type="submit"
@@ -261,10 +345,10 @@ function ChangeList({ changes }: { changes: FormChange[] }) {
         <Button
           type="button"
           variant="link"
-          className="h-9 px-0 max-sm:h-11"
+          className="h-9 px-0 max-sm:h-11 max-sm:px-2"
           data-testid="form-changes-button"
         >
-          {t("formBar.changes", { count: changes.length })}
+          <CompactCount icon={Pencil} count={changes.length} label={t("formBar.changes", { count: changes.length })} />
         </Button>
       </PopoverTrigger>
       <PopoverContent
