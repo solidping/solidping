@@ -5,7 +5,10 @@
 // (server-declared, like the tunnel selector). Only an admin changes it: a
 // caller below admin sees it read-only, and the form sends the stored value
 // back unchanged so the save passes the server's gate. A type with
-// `supportsAutoCreate` (docker) can also create the checks (spec 2026-12-22-01).
+// `supportsAutoCreate` can also create the checks (spec 2026-12-22-01): docker,
+// from the labels of the containers, and the game panels, whose servers have
+// neither labels nor published ports (`autoCreateFromLabels` false, spec
+// 2026-12-27-01).
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, Radar } from "lucide-react";
 
@@ -24,10 +27,11 @@ import {
 } from "@/components/ui/select";
 import type { RegionDefinition } from "@/api/hooks";
 import {
-  DISCOVERY_AUTO_CREATE_MODES,
   DISCOVERY_PERIODS,
   MAX_GONE_AFTER,
   MIN_GONE_AFTER,
+  autoCreateMode,
+  autoCreateModes,
   clampGoneAfter,
   createsChecks,
   discoveryRegionStatus,
@@ -52,6 +56,8 @@ export interface DiscoverySectionProps {
   availableRegions?: RegionDefinition[];
   /** The listings of the type can create checks. */
   supportsAutoCreate?: boolean;
+  /** They can do it from labels, and need the address of the published ports. */
+  autoCreateFromLabels?: boolean;
   /** The Docker endpoint of the check, which may tell the address of its ports. */
   host?: string;
   /** What the server says about the settings. */
@@ -67,6 +73,7 @@ export function DiscoverySection({
   autoPlacement,
   availableRegions,
   supportsAutoCreate = false,
+  autoCreateFromLabels = false,
   host,
   error,
 }: DiscoverySectionProps) {
@@ -78,8 +85,22 @@ export function DiscoverySection({
   const regions = discoveryRegionStatus(autoPlacement ? [] : selectedRegions, availableRegions);
   const periodKnown = DISCOVERY_PERIODS.some((p) => p.value === value.period);
   const manual = value.schedule === "manual";
-  const automatic = supportsAutoCreate && createsChecks(value);
-  const hintKey = checkType !== "docker" ? "hintGeneric" : automatic ? "hintDockerAuto" : "hintDocker";
+  const support = { supportsAutoCreate, autoCreateFromLabels };
+  const automatic = createsChecks(value, support);
+  const mode = autoCreateMode(value, support);
+  const hintKey =
+    checkType === "docker"
+      ? automatic
+        ? "hintDockerAuto"
+        : "hintDocker"
+      : automatic
+        ? "hintServersAuto"
+        : "hintGeneric";
+  const modeLabel = (option: DiscoveryAutoCreate) =>
+    option === "all" && !autoCreateFromLabels
+      ? t("discovery:form.allServersOption")
+      : t(`discovery:form.autoCreateOptions.${option}`);
+  const noteKey = mode === "labeled" ? "labeledNote" : autoCreateFromLabels ? "allNote" : "allServersNote";
 
   return (
     <div className="space-y-3 rounded-md border p-4" data-testid="check-discovery-section">
@@ -206,10 +227,10 @@ export function DiscoverySection({
                 <div className="space-y-1.5">
                   <Label htmlFor="check-discovery-auto-create">{t("discovery:form.autoCreate")}</Label>
                   <Select
-                    value={value.autoCreate ?? "off"}
+                    value={mode}
                     disabled={!canEdit}
-                    onValueChange={(mode) =>
-                      onChange({ ...value, autoCreate: mode as DiscoveryAutoCreate })
+                    onValueChange={(next) =>
+                      onChange({ ...value, autoCreate: next as DiscoveryAutoCreate })
                     }
                   >
                     <SelectTrigger
@@ -220,13 +241,13 @@ export function DiscoverySection({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {DISCOVERY_AUTO_CREATE_MODES.map((mode) => (
+                      {autoCreateModes(support).map((option) => (
                         <SelectItem
-                          key={mode}
-                          value={mode}
-                          data-testid={`check-discovery-auto-create-${mode}`}
+                          key={option}
+                          value={option}
+                          data-testid={`check-discovery-auto-create-${option}`}
                         >
-                          {t(`discovery:form.autoCreateOptions.${mode}`)}
+                          {modeLabel(option)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -236,14 +257,12 @@ export function DiscoverySection({
                       className="break-words text-xs text-muted-foreground"
                       data-testid="check-discovery-auto-create-note"
                     >
-                      {value.autoCreate === "all"
-                        ? t("discovery:form.allNote")
-                        : t("discovery:form.labeledNote")}
+                      {t(`discovery:form.${noteKey}`)}
                     </p>
                   )}
                 </div>
               )}
-              {automatic && (
+              {automatic && autoCreateFromLabels && (
                 <div className="space-y-1.5">
                   <Label htmlFor="check-discovery-address">{t("discovery:form.address")}</Label>
                   <Input

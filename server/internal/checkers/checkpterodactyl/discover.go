@@ -60,7 +60,12 @@ func (c *PterodactylChecker) Discover(
 		return nil, err
 	}
 
-	findings := &checkerdef.Findings{Items: make([]checkerdef.Finding, 0, len(list.Data))}
+	findings := &checkerdef.Findings{
+		Items: make([]checkerdef.Finding, 0, len(list.Data)),
+		// The Client API lists a server whatever its state: one that is missing
+		// was deleted.
+		IncludesStopped: true,
+	}
 	seen := make(map[string]bool, len(list.Data))
 
 	for i := range list.Data {
@@ -97,13 +102,18 @@ func serverFinding(server *serverAttributes) (checkerdef.Finding, bool) {
 		label = server.Identifier
 	}
 
+	status := server.Status
+	if status == "" && server.IsInstalling {
+		status = statusInstalling
+	}
+
 	facts := map[string]any{
 		FactIdentifier:  truncate(server.Identifier),
 		FactName:        truncate(server.Name),
 		FactNode:        truncate(server.Node),
 		FactEgg:         truncate(server.Relationships.Egg.Attributes.Name),
 		FactDockerImage: truncate(server.DockerImage),
-		FactStatus:      truncate(server.Status),
+		FactStatus:      truncate(status),
 		FactSuspended:   server.IsSuspended,
 		FactSFTPHost:    truncate(server.SFTPDetails.IP),
 	}

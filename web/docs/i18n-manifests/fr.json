@@ -123,8 +123,8 @@
       "translatedHash": "sha256:be16bacf6e7ee6a4f8e7dfc00c47c8ebb324c7495e1a04d92dc23e1a63019e97"
     },
     "features/check-types.md": {
-      "sourceHash": "sha256:7994ed5eca72eef6644ab66471712e46cd710870b14bb86d0b74ac8e6ee37a5e",
-      "translatedHash": "sha256:6691e8059a91c07efb27ca232915d2f5282d6906e03be01cfe2a49e86e8ef7ca"
+      "sourceHash": "sha256:b6f082c011f75e5500ae75c549333e70e34fc11c8e9e195ff9b8e5ade2fffdf5",
+      "translatedHash": "sha256:68b787347099ee64f8eb4901422e1557d06640695f92d7157fb55cfc4728e39a"
     },
     "features/config-as-code.md": {
       "sourceHash": "sha256:028d860bd037570192ed19ddf839852a5b4e118e68b6eac505f776b24cb81cdc",
@@ -143,8 +143,8 @@
       "translatedHash": "sha256:48e90c9b74234f5a952494af883a4e08431164cdff9e60b11078e20e094b834f"
     },
     "features/discovery.md": {
-      "sourceHash": "sha256:4d572db06fc5dd6b150db9a3e3b26125d4bfa699425aba753871e8b1ad91c918",
-      "translatedHash": "sha256:5514ca029ca31f64b2c602d205380dbc0b31c0d0ae0550a7afd5207707939058"
+      "sourceHash": "sha256:7f252ba901c497311bec5361984a1b26554f89e640518ec0fd45c1be2ac2656c",
+      "translatedHash": "sha256:9a0d540a5160aabe03a6011a58cd52ba4d82a598d5d5bc3cf7357fea14803352"
     },
     "features/embedded-push.md": {
       "sourceHash": "sha256:7d700d2f55347b4c3c95d8f0d00075c56134c3209a510ebdedbed7c5a12aa070",
@@ -245,6 +245,10 @@
     "features/on-call.md": {
       "sourceHash": "sha256:35e485068e3caf138fd1ad4ace20aa6444b5a72e4f1d435ed96929cae93fef3a",
       "translatedHash": "sha256:a71aa4d1e9837661155ee3973fda0bc0e2f286479a7f7461caac5bb5edecabc2"
+    },
+    "features/pelican.md": {
+      "sourceHash": "sha256:837d0630be29f8d1cafb3ad48df766592618a6c46962b6f5646367976aa110c6",
+      "translatedHash": "sha256:be6b42b206c97241af002e6d8a962585309a9ef1de22480ed241aaf0401debf1"
     },
     "features/plugins.md": {
       "sourceHash": "sha256:fa2972069cd137ea0806188331485e8091339b9dc0e89aa01db8cf2e1555c76a",

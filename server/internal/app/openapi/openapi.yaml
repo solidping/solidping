@@ -26287,7 +26287,12 @@ components:
           description: Default of `discovery.goneAfter` for the type. Absent on a type without discovery.
         supportsAutoCreate:
           type: boolean
-          description: The listings of the type can create checks (`discovery.autoCreate` and `discovery.address`).
+          description: The listings of the type can create checks (`discovery.autoCreate`).
+        autoCreateFromLabels:
+          type: boolean
+          description: >-
+            `discovery.autoCreate` also accepts `labeled`, and `discovery.address` is available: what the type lists
+            carries `solidping.*` labels. Otherwise only `off` and `all` are accepted.
         supportsIpVersion:
           type: boolean
           description: The type honours the shared `ipVersion` key (auto/ipv4/ipv6).

@@ -4,9 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"reflect"
 
+	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/crypto/credentials"
+	"github.com/fclairamb/solidping/server/internal/db/dbctx"
+	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/discovery"
+	"github.com/fclairamb/solidping/server/internal/teamaccess"
 )
 
 // ErrSourceSecretsSealed means a check suggested by discovery needs the
@@ -96,4 +102,161 @@ func sameTarget(targets []string, config, sourceConfig map[string]any) bool {
 // still holds secrets: then they are sealed for the agents.
 func hasSealedSecrets(keys *string) bool {
 	return keys != nil && *keys != "" && *keys != "[]"
+}
+
+// reasonSecretShared is the reason of the change a check gets when the secret it
+// took from its source changed there. The history of a check holds no secret, so
+// a new one alone writes no version.
+const reasonSecretShared = "discovery: secret changed on its source"
+
+// secretChange is one secret field that changed on a source check.
+type secretChange struct {
+	previous any
+	next     any
+}
+
+// shareChangedSecrets gives the checks discovery created from a source the
+// secrets that just changed on it (spec 2026-12-27-01): InheritSourceSecrets
+// copied the previous ones at creation. It follows the same rule, a secret never
+// goes to another target, and replaces only the value the source had before: a
+// person set any other one.
+//
+// The source is saved: a failure is logged, never returned. Nothing logged here
+// carries an error text, which can quote the config of a check.
+func (s *Service) shareChangedSecrets(ctx context.Context, before, after *models.Check) {
+	meta := checkerdef.GetCheckTypeMeta(checkerdef.CheckType(after.Type))
+	if meta == nil || !meta.SupportsAutoCreate || !secretsReadable(before) || !secretsReadable(after) {
+		return
+	}
+
+	cfg, ok := s.parseConfigFor(ctx, after.OrganizationUID, after.Type)
+	targets := credentials.TargetFieldsFor(cfg)
+
+	if !ok || !sameTarget(targets, before.Config, after.Config) {
+		return
+	}
+
+	changes, err := s.changedSecrets(ctx, credentials.SecretFieldsFor(cfg), before, after)
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to read the secrets of a source check", "check_uid", after.UID)
+
+		return
+	}
+
+	if len(changes) == 0 {
+		return
+	}
+
+	// The source already holds the new secret, so saving it again would find
+	// nothing to share: a caller that goes away does not stop this halfway. It
+	// is a system change, whatever groups the caller may edit.
+	ctx = teamaccess.WithScope(context.WithoutCancel(ctx), teamaccess.Full())
+
+	uids, err := discovery.AutomaticCheckUIDs(ctx, s.db.DB(), after.UID)
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to load the checks created from a source", "check_uid", after.UID)
+
+		return
+	}
+
+	for _, uid := range uids {
+		if shareErr := s.shareSecretsWith(ctx, after, uid, targets, changes); shareErr != nil {
+			slog.WarnContext(ctx, "Failed to give a changed secret to a check created by discovery",
+				"check_uid", uid, "source_check_uid", after.UID)
+		}
+	}
+}
+
+// changedSecrets returns the secret fields that hold another value after a
+// save. A secret that was removed is not one: there is nothing to give.
+func (s *Service) changedSecrets(
+	ctx context.Context, secrets []string, before, after *models.Check,
+) (map[string]*secretChange, error) {
+	previous, err := s.loadDecryptedConfig(ctx, before)
+	if err != nil {
+		return nil, err
+	}
+
+	next, err := s.loadDecryptedConfig(ctx, after)
+	if err != nil {
+		return nil, err
+	}
+
+	changes := map[string]*secretChange{}
+
+	for _, key := range secrets {
+		if hasSecretValue(next[key]) && !reflect.DeepEqual(previous[key], next[key]) {
+			changes[key] = &secretChange{previous: previous[key], next: next[key]}
+		}
+	}
+
+	return changes, nil
+}
+
+// shareSecretsWith updates one check created from source with the changed
+// secrets it still shares. A check it must not touch is left alone, without an
+// error.
+func (s *Service) shareSecretsWith(
+	ctx context.Context, source *models.Check, checkUID string, targets []string, changes map[string]*secretChange,
+) error {
+	check, err := s.db.GetCheck(ctx, source.OrganizationUID, checkUID)
+	if err != nil {
+		return fmt.Errorf("load the check: %w", err)
+	}
+
+	if check.Type != source.Type || !sameTarget(targets, check.Config, source.Config) || !secretsReadable(check) {
+		return nil
+	}
+
+	labels, err := s.storedLabelMap(ctx, check.UID)
+	if err != nil {
+		return err
+	}
+
+	if _, managed := labels[ManagedLabelKey]; managed {
+		return nil
+	}
+
+	stored, err := s.loadDecryptedConfig(ctx, check)
+	if err != nil {
+		return err
+	}
+
+	patch := make(map[string]any, len(check.Config)+len(changes))
+	for key, value := range check.Config {
+		patch[key] = value
+	}
+
+	shared := false
+
+	for key, change := range changes {
+		if reflect.DeepEqual(stored[key], change.previous) {
+			patch[key] = change.next
+			shared = true
+		}
+	}
+
+	if !shared {
+		return nil
+	}
+
+	org, err := s.db.GetOrganization(ctx, check.OrganizationUID)
+	if err != nil {
+		return fmt.Errorf("load the organization: %w", err)
+	}
+
+	ctx = WithDiscoverySystem(dbctx.WithChange(ctx, &dbctx.ChangeSource{
+		Origin: string(models.CheckVersionOriginSystem),
+		Reason: reasonSecretShared,
+	}))
+
+	_, err = s.UpdateCheck(ctx, org.Slug, check.UID, &UpdateCheckRequest{Config: &patch})
+
+	return err
+}
+
+// secretsReadable reports whether the server can read the secrets of a check:
+// none are sealed for the agents only.
+func secretsReadable(check *models.Check) bool {
+	return (check.ConfigPrivate != nil && *check.ConfigPrivate != "") || !hasSealedSecrets(check.ConfigPrivateKeys)
 }

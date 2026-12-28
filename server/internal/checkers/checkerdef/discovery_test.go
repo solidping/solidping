@@ -276,3 +276,63 @@ func TestValidateDiscoveryAutoCreate(t *testing.T) {
 	r.False(checkerdef.DiscoverySettings{AutoCreate: "all"}.AutoCreates(), "discovery is off")
 	r.False(checkerdef.DiscoverySettings{Enabled: true, AutoCreate: "off"}.AutoCreates())
 }
+
+// What a game panel lists carries no label and gives its addresses, and a check
+// on one server lists nothing to create checks for (spec 2026-12-27-01).
+func TestValidateDiscoveryAutoCreateWithoutLabels(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name      string
+		checkType string
+		settings  map[string]any
+		server    any
+		wantErr   string
+	}{
+		{name: "panel all", checkType: "pterodactyl", settings: map[string]any{"autoCreate": "all"}},
+		{name: "panel off", checkType: "pterodactyl", settings: map[string]any{"autoCreate": "off"}},
+		{name: "blank server", checkType: "pterodactyl", settings: map[string]any{"autoCreate": "all"}, server: " "},
+		{
+			name: "panel labeled", checkType: "pterodactyl", settings: map[string]any{"autoCreate": "labeled"},
+			wantErr: `must be "off" or "all"`,
+		},
+		{
+			name: "panel address", checkType: "pterodactyl", settings: map[string]any{"address": "play.acme.com"},
+			wantErr: "address is not available",
+		},
+		{
+			name: "one server", checkType: "pterodactyl", settings: map[string]any{"autoCreate": "all"},
+			server: "1a2b3c4d", wantErr: "watches one server",
+		},
+		{name: "one server that lists", checkType: "pterodactyl", settings: map[string]any{}, server: "1a2b3c4d"},
+		{name: "docker all", checkType: "docker", settings: map[string]any{"autoCreate": "all"}},
+		{
+			name: "docker labeled", checkType: "docker",
+			settings: map[string]any{"autoCreate": "labeled", "address": "docker.acme.com"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			config := disc(tc.settings)
+			if tc.server != nil {
+				config["server"] = tc.server
+			}
+
+			err := checkerdef.ValidateDiscoveryConfig(tc.checkType, config)
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+
+				return
+			}
+
+			var configErr *checkerdef.ConfigError
+
+			require.ErrorAs(t, err, &configErr)
+			require.Equal(t, checkerdef.DiscoveryConfigKey, configErr.Parameter)
+			require.Contains(t, configErr.Message, tc.wantErr)
+		})
+	}
+}
