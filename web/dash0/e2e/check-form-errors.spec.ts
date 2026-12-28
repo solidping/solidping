@@ -96,23 +96,23 @@ test.describe("Check form field errors", () => {
       await page.getByTestId("check-submit-button").click();
 
       // Both sections holding invalid fields must open; focus lands on the
-      // FIRST invalid control in document order (region spread, not slug).
+      // FIRST invalid control in document order (slug, not region spread).
       await expect(page.getByTestId("section-organization-trigger")).toHaveAttribute(
         "data-state",
         "open",
       );
       await expect
         .poll(() => focusedTestId(page), { timeout: 5_000 })
-        .toBe("check-region-spread-input");
+        .toBe("check-slug-input");
 
-      // The focused control carries the error contract: aria-invalid plus an
+      // Each invalid control carries the error contract: aria-invalid plus an
       // aria-describedby pointing at the visible error paragraph's stable id.
       const spreadInput = page.getByTestId("check-region-spread-input");
       await expect(spreadInput).toHaveAttribute("aria-invalid", "true");
       await expect(spreadInput).toHaveAttribute("aria-describedby", "region-spread-error");
       await expect(page.locator("#region-spread-error")).toBeVisible();
 
-      // The slug field in the re-opened section is wired the same way.
+      // The focused slug field in the re-opened section is wired the same way.
       const slugInput = page.getByTestId("check-slug-input");
       await expect(slugInput).toHaveAttribute("aria-invalid", "true");
       await expect(slugInput).toHaveAttribute("aria-describedby", "check-slug-error");

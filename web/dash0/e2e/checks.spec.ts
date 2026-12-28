@@ -418,8 +418,7 @@ test.describe("Checks", () => {
     await page.waitForURL(/\/edit$/);
     await page.waitForLoadState("networkidle");
 
-    // Verify the flapping values are still set (the section auto-opens because
-    // it holds non-default values, but expand defensively in case it did not).
+    // Verify the flapping values are still set.
     await expandSection(page, "section-flapping-trigger");
     await expect(page.getByTestId("reopen-cooldown-input")).toHaveValue("3");
     await expect(page.getByTestId("flapping-window-input")).toHaveValue("7200");
@@ -468,7 +467,6 @@ test.describe("Checks", () => {
       .getByRole("link", { name: "Edit" }).click();
     await page.waitForURL(/\/edit$/);
     await page.waitForLoadState("networkidle");
-    // A non-default timeout auto-opens Advanced; expand defensively regardless.
     await expandSection(page, "section-advanced-trigger");
     await expect(page.getByTestId("check-timeout-input")).toHaveValue("10");
 

@@ -300,5 +300,16 @@
     "stateBrowser": "Desactivado: su navegador envía Do Not Track o Global Privacy Control.",
     "allow": "Permitir el análisis",
     "withdraw": "Desactivar el análisis"
+  },
+  "formBar": {
+    "sections": "Secciones del formulario",
+    "noChanges": "Sin cambios",
+    "changes_one": "{{count}} cambio",
+    "changes_other": "{{count}} cambios",
+    "toFix_one": "{{count}} por corregir",
+    "toFix_other": "{{count}} por corregir",
+    "hasErrors": "tiene campos por corregir",
+    "notSet": "sin definir",
+    "edited": "Modificado"
   }
 }
