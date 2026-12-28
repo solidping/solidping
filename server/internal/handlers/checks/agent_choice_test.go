@@ -489,6 +489,10 @@ func TestImportResolvesTheAgent(t *testing.T) {
 	r.Empty(importWeb(func(e *checks.ExportCheck) { e.AgentUID, e.AgentName = w.nas.UID, "umbrel" }, false).Errors)
 	r.Equal("nas", webAgent())
 
+	// The uid in another form is still that agent.
+	r.Empty(importWeb(func(e *checks.ExportCheck) { e.AgentUID, e.AgentName = "urn:uuid:"+w.nas.UID, "" }, false).Errors)
+	r.Equal("nas", webAgent())
+
 	// A uid of another instance, and the name of an agent here. The regions of
 	// the stored check are used when the document names none.
 	r.Empty(importWeb(func(e *checks.ExportCheck) { e.AgentUID, e.Regions = uuid.NewString(), nil }, false).Errors)
@@ -684,6 +688,46 @@ func exerciseMoveAgentChecks(t *testing.T, w *agentWorld) {
 	repaired, err = w.svc.ReconcileStaleJobSchedules(ctx)
 	r.NoError(err)
 	r.Zero(repaired)
+
+	exerciseOtherUIDForms(t, w)
+}
+
+// uuid.Parse accepts forms a database refuses or never matches: a request may
+// use them, and what is stored and compared is the canonical one.
+func exerciseOtherUIDForms(t *testing.T, w *agentWorld) {
+	t.Helper()
+
+	r := require.New(t)
+	ctx := t.Context()
+
+	from, to := w.agent("from", "@office"), w.agent("to", "@office")
+	urn, braces := "urn:uuid:"+from.UID, "{"+to.UID+"}"
+
+	req := dockerCheckRequest("forms", nil, "@office")
+	req.AgentUID = &urn
+	created, err := w.svc.CreateCheck(ctx, w.org.Slug, req)
+	r.NoError(err)
+	r.Equal(from.UID, *created.AgentUID)
+
+	moved, err := w.svc.MoveAgentChecks(ctx, w.org.Slug, urn, &checks.MoveAgentChecksRequest{
+		ToAgentUID: checks.OptionalString{Set: true, Value: &braces},
+	})
+	r.NoError(err)
+	r.Equal(1, moved.Count)
+	r.Equal(to.UID, *w.get(created.UID).AgentUID)
+	r.Equal(to.UID, *w.job(created.UID).AgentUID)
+
+	patched, err := w.patch(created.UID, &checks.UpdateCheckRequest{
+		AgentUID: checks.OptionalString{Set: true, Value: &urn},
+	})
+	r.NoError(err)
+	r.Equal(from.UID, *patched.AgentUID)
+
+	self := "urn:uuid:" + from.UID
+	_, err = w.svc.MoveAgentChecks(ctx, w.org.Slug, from.UID, &checks.MoveAgentChecksRequest{
+		ToAgentUID: checks.OptionalString{Set: true, Value: &self},
+	})
+	requireRule(t, err, checks.AgentRuleUnknown)
 }
 
 func moveRouter(w *agentWorld, h *checks.Handler) *httpx.Router {

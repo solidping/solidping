@@ -55,6 +55,8 @@ func (s *Service) MoveAgentChecks(
 		return nil, ErrOrganizationNotFound
 	}
 
+	sourceUID = canonicalUID(sourceUID)
+
 	target, err := s.moveTarget(ctx, org.UID, sourceUID, req)
 	if err != nil {
 		return nil, err

@@ -106,9 +106,21 @@ func chosenAgentUID(value *string) *string {
 		return nil
 	}
 
-	uid := *value
+	uid := canonicalUID(*value)
 
 	return &uid
+}
+
+// canonicalUID returns a uid in the form it is stored in: uuid.Parse also
+// accepts `urn:uuid:` and braces, which a database refuses or never matches.
+// Anything else is returned as is, to be refused by the lookup.
+func canonicalUID(raw string) string {
+	parsed, err := uuid.Parse(raw)
+	if err != nil {
+		return raw
+	}
+
+	return parsed.String()
 }
 
 // parseAgentFilter reads the `?agentUid=` list filter: nil when absent. The uid
@@ -481,7 +493,7 @@ func (s *Service) resolveImportAgent(ctx context.Context, orgUID string, item *i
 		return fmt.Errorf("list the agents of %s: %w", region, err)
 	}
 
-	match := func(agent *models.Agent) bool { return agent.UID == entry.AgentUID }
+	match := func(agent *models.Agent) bool { return agent.UID == canonicalUID(entry.AgentUID) }
 	if !slices.ContainsFunc(active, match) {
 		match = func(agent *models.Agent) bool { return agent.Name == entry.AgentName }
 	}
