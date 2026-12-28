@@ -71,6 +71,7 @@
     "thresholdDegradedLabel": "Soglia degradato (%)",
     "thresholdDegradedPlaceholder": "99.0 (predefinito)",
     "thresholdHint": "Le barre di disponibilità sono verdi alla soglia operativo o sopra, ambra tra le due e rosse sotto la soglia degradato. Lascia un campo vuoto per usare il valore predefinito della piattaforma.",
+    "thresholdsInvalid": "La soglia degradato ({{degraded}}%) deve essere maggiore di 0 e inferiore alla soglia operativo ({{up}}%), che può essere al massimo 100%. Un campo vuoto equivale al suo valore predefinito.",
     "excludeMaintenance": "Escludi la manutenzione pianificata dalla disponibilità",
     "excludeMaintenanceHint": "Le sonde eseguite durante una finestra di manutenzione attiva non conteggiano nelle barre né nella percentuale di disponibilità. Una barra fallita solo durante la manutenzione è mostrata nel colore della manutenzione.",
     "showResponseTimeHint": "Mostra il grafico del tempo di risposta per ogni controllo",
