@@ -254,7 +254,7 @@ func getCheckName(check *models.Check) string {
 // way, so someone reading Slack can type `/ack #42` into Telegram without
 // translating anything.
 func incidentRefPrefix(incident *models.Incident) string {
-	if incident == nil || incident.Number <= 0 {
+	if !hasIncidentRef(incident) {
 		return ""
 	}
 
@@ -268,7 +268,7 @@ func incidentRefPrefix(incident *models.Incident) string {
 // This is what makes the incident, not the check, the thing a reader taps from an
 // ack/unack/comment/resolved/reopened thread reply.
 func incidentRefLink(incident *models.Incident, incidentURL string) string {
-	if incident == nil || incident.Number <= 0 {
+	if !hasIncidentRef(incident) {
 		return ""
 	}
 
@@ -280,7 +280,7 @@ func incidentRefLink(incident *models.Incident, incidentURL string) string {
 // the check name becomes the notice's only incident link, so a thread reply
 // always carries some way back to the incident detail page.
 func checkNameLink(checkURL, incidentURL, checkName string, incident *models.Incident) string {
-	if incident == nil || incident.Number <= 0 {
+	if !hasIncidentRef(incident) {
 		return slackLink(incidentURL, checkName)
 	}
 
@@ -500,6 +500,10 @@ func (s *SlackSender) buildIncidentCreatedMessage(payload *Payload) *slack.Messa
 	// headline has to come from the incident's kind. "New incident for api" is
 	// wrong for an objective that is merely spending budget too fast.
 	headline := "New incident for " + checkName
+	if isQuietIncident(payload.Incident) {
+		headline = checkName + " is down"
+	}
+
 	if burn := BurnInfoFor(payload.Incident); burn != nil {
 		headline = fmt.Sprintf("%s: %s burning at %s", burn.PolicyLabel, burn.SLOName, burn.RateText())
 	}
@@ -514,7 +518,7 @@ func (s *SlackSender) buildIncidentCreatedMessage(payload *Payload) *slack.Messa
 	fallbackText := headline
 	fields := s.buildIncidentFields(payload, checkName, checkURL)
 	blocks := s.buildIncidentCreatedBlocks(payload, headline, fields, checkURL, incidentURL)
-	blocks = prependMentionBlock(blocks, payload.OnCallMentions)
+	blocks = prependMentionBlock(quietSlackBlocks(payload.Incident, blocks), payload.OnCallMentions)
 
 	// Amber, not red, for a degraded incident: the color is the fastest-read part
 	// of a Slack alert, and dressing intermittence in the outage color is the
@@ -621,7 +625,8 @@ func (s *SlackSender) buildIncidentCreatedBlocks(
 			Elements: []any{
 				slack.ContextElement{
 					Type: slack.BlockTypeMrkdwn,
-					Text: slackLink(incidentURL, ":warning: Incident") + "  " + slackLink(checkURL, ":large_blue_circle: Monitor"),
+					Text: slackLink(incidentURL, incidentLinkLabel(payload.Incident, ":warning: Incident")) +
+						"  " + slackLink(checkURL, ":large_blue_circle: Monitor"),
 				},
 			},
 		},
@@ -630,7 +635,7 @@ func (s *SlackSender) buildIncidentCreatedBlocks(
 			Elements: []any{
 				slack.ContextElement{
 					Type: slack.BlockTypeMrkdwn,
-					Text: "Incident started " + formatTimestamp(payload.Incident.StartedAt),
+					Text: slackStartedText(payload.Incident),
 				},
 			},
 		},
@@ -799,7 +804,7 @@ func (s *SlackSender) buildUnackUpdateMessage(payload *Payload) *slack.MessageRe
 			Elements: []any{
 				slack.ContextElement{
 					Type: slack.BlockTypeMrkdwn,
-					Text: "Incident started " + formatTimestamp(payload.Incident.StartedAt),
+					Text: slackStartedText(payload.Incident),
 				},
 			},
 		},
@@ -868,6 +873,13 @@ func (s *SlackSender) buildIncidentResolvedThreadReply(payload *Payload) *slack.
 	refLink := incidentRefLink(payload.Incident, incidentURL)
 	nameLink := checkNameLink(checkURL, incidentURL, checkName, payload.Incident)
 
+	if isQuietIncident(payload.Incident) && closedWithoutRecovery(payload.Incident) {
+		return &slack.MessageResponse{Text: fmt.Sprintf(
+			":white_circle: %s was %s after %s. The check did not necessarily recover.",
+			nameLink, closedKind(payload.Incident), duration,
+		)}
+	}
+
 	if ResolvedByCheckDeletion(payload.Incident) {
 		return &slack.MessageResponse{Text: fmt.Sprintf(
 			":white_circle: %s%s was deleted after %s, so its incident was closed. "+
@@ -881,6 +893,12 @@ func (s *SlackSender) buildIncidentResolvedThreadReply(payload *Payload) *slack.
 			":white_circle: %s%s was disabled after %s, so its incident was closed. "+
 				"The check did not necessarily recover.",
 			refLink, nameLink, duration,
+		)}
+	}
+
+	if isQuietIncident(payload.Incident) {
+		return &slack.MessageResponse{Text: fmt.Sprintf(
+			":large_green_circle: %s is back up after %s.", nameLink, duration,
 		)}
 	}
 
@@ -1096,6 +1114,10 @@ func (s *SlackSender) handleIncidentResolution(
 // (it was never down), an automatic resolution otherwise.
 func slackResolvedHeadline(incident *models.Incident, checkName string) string {
 	switch {
+	case isQuietIncident(incident) && closedWithoutRecovery(incident):
+		return checkName + " was " + closedKind(incident)
+	case isQuietIncident(incident) && !isDegradedIncident(incident):
+		return checkName + " is back up"
 	case ResolvedByCheckDisable(incident):
 		return fmt.Sprintf("Closed %s incident: the check was disabled", checkName)
 	case ResolvedByCheckDeletion(incident):
@@ -1175,7 +1197,7 @@ func (s *SlackSender) buildResolvedUpdateMessage(payload *Payload) *slack.Messag
 			Elements: []any{
 				slack.ContextElement{
 					Type: slack.BlockTypeMrkdwn,
-					Text: "Incident started " + formatTimestamp(payload.Incident.StartedAt),
+					Text: slackStartedText(payload.Incident),
 				},
 			},
 		},
@@ -1243,11 +1265,16 @@ func (s *SlackSender) buildIncidentReopenedThreadReply(payload *Payload) *slack.
 	checkName := getCheckName(payload.Check)
 	checkURL := checkDashURL(payload.AppBaseURL, payload.OrgSlug, payload.Check)
 	incidentURL := incidentDashURL(payload.AppBaseURL, payload.OrgSlug, payload.Incident)
+	event := "— incident reopened"
+	if isQuietIncident(payload.Incident) {
+		event = "is down again"
+	}
+
 	text := fmt.Sprintf(
-		":repeat: %s%s — incident reopened (relapse #%d). "+
+		":repeat: %s%s %s (relapse #%d). "+
 			"Recovery requires the check to stay up for %d seconds.",
 		incidentRefLink(payload.Incident, incidentURL), checkNameLink(checkURL, incidentURL, checkName, payload.Incident),
-		relapseCount, payload.Check.RecoveryPeriodSeconds,
+		event, relapseCount, payload.Check.RecoveryPeriodSeconds,
 	)
 
 	return &slack.MessageResponse{Text: text}
@@ -1260,15 +1287,17 @@ func (s *SlackSender) buildReopenedUpdateMessage(payload *Payload) *slack.Messag
 	checkURL := checkDashURL(payload.AppBaseURL, payload.OrgSlug, payload.Check)
 	incidentURL := incidentDashURL(payload.AppBaseURL, payload.OrgSlug, payload.Incident)
 	fallbackText := fmt.Sprintf("Incident reopened for %s (relapse #%d)", checkName, payload.Incident.RelapseCount)
+	if isQuietIncident(payload.Incident) {
+		fallbackText = fmt.Sprintf("%s is down again (relapse #%d)", checkName, payload.Incident.RelapseCount)
+	}
 
 	fields := s.buildIncidentFields(payload, checkName, checkURL)
 	blocks := []slack.Block{
 		{
 			Type: slack.BlockTypeHeader,
 			Text: &slack.Text{
-				Type: slack.BlockTypePlainText,
-				Text: fmt.Sprintf("%sIncident reopened for %s (relapse #%d)",
-					incidentRefPrefix(payload.Incident), checkName, payload.Incident.RelapseCount),
+				Type:  slack.BlockTypePlainText,
+				Text:  incidentRefPrefix(payload.Incident) + fallbackText,
 				Emoji: true,
 			},
 		},
@@ -1292,7 +1321,7 @@ func (s *SlackSender) buildReopenedUpdateMessage(payload *Payload) *slack.Messag
 			Elements: []any{
 				slack.ContextElement{
 					Type: slack.BlockTypeMrkdwn,
-					Text: "Incident started " + formatTimestamp(payload.Incident.StartedAt),
+					Text: slackStartedText(payload.Incident),
 				},
 			},
 		},
@@ -1304,7 +1333,7 @@ func (s *SlackSender) buildReopenedUpdateMessage(payload *Payload) *slack.Messag
 			{
 				Color:    colorDanger,
 				Fallback: fallbackText,
-				Blocks:   blocks,
+				Blocks:   quietSlackBlocks(payload.Incident, blocks),
 			},
 		},
 	}

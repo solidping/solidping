@@ -24,6 +24,7 @@ import {
 import { Badge, badgeVariants } from "@/components/ui/badge";
 import { FlappingBadge } from "@/components/shared/flapping-badge";
 import { IncidentKindChip } from "@/components/shared/incident-kind-chip";
+import { QuietIncidentBadge } from "@/components/shared/quiet-incident-badge";
 import {
   INCIDENT_KINDS,
   incidentKindOf,
@@ -76,6 +77,7 @@ interface IncidentsSearch {
   // Optional (not `| undefined`) so the many links into this page don't all
   // have to spell out `kind: undefined`.
   kind?: IncidentKind;
+  showQuiet?: true;
 }
 
 export const Route = createFileRoute("/orgs/$org/incidents/")({
@@ -102,6 +104,10 @@ export const Route = createFileRoute("/orgs/$org/incidents/")({
     kind: INCIDENT_KINDS.includes(search.kind as IncidentKind)
       ? (search.kind as IncidentKind)
       : undefined,
+    showQuiet:
+      search.showQuiet === true || search.showQuiet === "true"
+        ? true
+        : undefined,
   }),
   component: IncidentsIndexPage,
 });
@@ -266,6 +272,7 @@ function IncidentsIndexPage() {
     showSuppressed,
     checkUid,
     kind: kindFilter,
+    showQuiet,
   } = Route.useSearch();
   const navigate = useNavigate();
   // Below `sm` the start time moves from the When cell to the end of the
@@ -291,6 +298,7 @@ function IncidentsIndexPage() {
     size: 50,
     with: "check",
     hideSuppressed: !showSuppressed,
+    quiet: showQuiet ? "include" : undefined,
   });
 
   // Read-time aggregation (spec 2026-08-24-14). Incidents are per-check, so
@@ -457,6 +465,23 @@ function IncidentsIndexPage() {
             />
             <span>{t("rollup.showRolledUp")}</span>
           </label>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground cursor-pointer">
+            <Switch
+              checked={!!showQuiet}
+              onCheckedChange={(checked) =>
+                navigate({
+                  to: ".",
+                  search: (prev) => ({
+                    ...prev,
+                    showQuiet: checked ? true : undefined,
+                  }),
+                  replace: true,
+                })
+              }
+              data-testid="incidents-show-quiet-toggle"
+            />
+            <span>{t("quiet.show")}</span>
+          </label>
         </div>
         <Button
           variant="outline"
@@ -573,6 +598,7 @@ function IncidentsIndexPage() {
                                 className="text-xs font-normal"
                               />
                             )}
+                            {incident.quiet && <QuietIncidentBadge />}
                             {incident.pagingSuppressed && (
                               <Badge
                                 variant="outline"

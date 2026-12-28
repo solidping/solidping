@@ -57,6 +57,7 @@
   "incidentActions": {
     "ack": "제가 처리합니다",
     "viewIncident": "인시던트 보기",
+    "viewDetails": "자세히 보기",
     "ackExplain": "\"제가 처리합니다\"는 팀에 처리 중임을 알리고 에스컬레이션을 중단합니다.",
     "ackExpires": "이 링크는 {date}까지 유효합니다."
   },

@@ -6642,6 +6642,17 @@ paths:
           schema:
             type: string
           example: "degraded"
+        - name: quiet
+          in: query
+          description: >-
+            Quiet incidents, those of a check with `quietIncidents`: `exclude`
+            (default) leaves them out, `include` lists them with the others,
+            `only` lists nothing else. Any other value answers 400
+            VALIDATION_ERROR.
+          schema:
+            type: string
+            enum: [exclude, include, only]
+            default: exclude
         - name: cursor
           in: query
           description: >-
@@ -18432,6 +18443,17 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any.
+        quietIncidents:
+          type: boolean
+          default: false
+          description: >-
+            The check alerts without a listed incident: a failure and a recovery
+            still notify its channels, but its incidents are quiet. They are left
+            out of the default incident list and the insights, never escalate,
+            never send a reminder and are never published on a status page.
+            Availability still counts them. The dashboard shows the opposite,
+            "Create incidents automatically". Applies from the next incident,
+            an open one keeps its kind.
         inverted:
           type: boolean
           default: false
@@ -19187,6 +19209,17 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any.
+        quietIncidents:
+          type: boolean
+          default: false
+          description: >-
+            The check alerts without a listed incident: a failure and a recovery
+            still notify its channels, but its incidents are quiet. They are left
+            out of the default incident list and the insights, never escalate,
+            never send a reminder and are never published on a status page.
+            Availability still counts them. The dashboard shows the opposite,
+            "Create incidents automatically". Applies from the next incident,
+            an open one keeps its kind. Defaults to false.
         inverted:
           type: boolean
           default: false
@@ -19439,6 +19472,16 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any. Omit to leave unchanged.
+        quietIncidents:
+          type: boolean
+          description: >-
+            The check alerts without a listed incident: a failure and a recovery
+            still notify its channels, but its incidents are quiet. They are left
+            out of the default incident list and the insights, never escalate,
+            never send a reminder and are never published on a status page.
+            Availability still counts them. The dashboard shows the opposite,
+            "Create incidents automatically". Applies from the next incident,
+            an open one keeps its kind. Omit to leave unchanged.
         inverted:
           type: boolean
           description: >-
@@ -19475,6 +19518,18 @@ components:
             Sent explicitly by import/apply: `null` moves a check back to the
             organization default; omit to leave unchanged.
           example: 3600
+        quietIncidents:
+          type: boolean
+          default: false
+          description: >-
+            The check alerts without a listed incident: a failure and a recovery
+            still notify its channels, but its incidents are quiet. They are left
+            out of the default incident list and the insights, never escalate,
+            never send a reminder and are never published on a status page.
+            Availability still counts them. The dashboard shows the opposite,
+            "Create incidents automatically". Applies from the next incident,
+            an open one keeps its kind. Defaults to false on create; omit to leave
+            unchanged.
         inverted:
           type: boolean
           default: false
@@ -20936,6 +20991,12 @@ components:
             reopened — a snapshot, not a live value. 0 (omitted) means it
             opened at the base level, not escalated by the adaptive-recovery
             flapping layer.
+        quiet:
+          type: boolean
+          description: >-
+            True for an incident of a check with `quietIncidents` when it
+            opened: it alerted, but it is not listed by default, not escalated
+            and not published. Omitted when false.
         title:
           type: string
         titleI18n:

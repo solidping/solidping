@@ -27,7 +27,7 @@ const snapshot = (patch: Partial<CheckFormSnapshot> = {}): CheckFormSnapshot => 
   reminderInterval: "inherit",
   failQuorum: { mode: "default", count: "" },
   flapping: { reopenCooldownMultiplier: "", flappingWindowSeconds: "", flapBackoffFactor: "", maxRecoveryMultiplier: "" },
-  incident: { confirmationPeriodSeconds: "", recoveryPeriodSeconds: "" },
+  incident: { quietIncidents: false, confirmationPeriodSeconds: "", recoveryPeriodSeconds: "" },
   degraded: {
     degradedEnabled: true,
     degradedFailures: "",
@@ -98,6 +98,13 @@ describe("checkFormChanges", () => {
   it("still reports an edit that the config does not carry yet", () => {
     const config = { ...(http({ url: "https://acme.com" }) as object), draft: "x" };
     expect(changes({ config })).toEqual([{ key: "config", label: "Identity & target", before: null, after: null }]);
+  });
+
+  it("reports the automatic incidents as the switch reads, not as the stored flag", () => {
+    const quiet = { quietIncidents: true, confirmationPeriodSeconds: "", recoveryPeriodSeconds: "" };
+    expect(changes({ incident: quiet })).toEqual([
+      { key: "autoIncidents", label: "Create incidents automatically", before: "On", after: "Off" },
+    ]);
   });
 
   it("names what the form stores as identifiers", () => {

@@ -51,6 +51,7 @@ import {
   getEventIcon,
 } from "@/components/dashboard/event-display";
 import { useLiveSubscription } from "@/contexts/LiveEventsContext";
+import { QuietIncidentBadge } from "@/components/shared/quiet-incident-badge";
 import { SnoozeDialog } from "@/components/incidents/snooze-dialog";
 import { IncidentCovers } from "@/components/incidents/incident-covers";
 import { useAuth } from "@/contexts/AuthContext";
@@ -639,6 +640,7 @@ function IncidentDetailPage() {
             >
               {isActive ? t("active") : t("resolved")}
             </Badge>
+            {incident.quiet && <QuietIncidentBadge />}
             {isActive && isSnoozed && incident.snoozedUntil && (
               <Badge variant="outline">
                 {t("stateBadges.snoozedUntil", {
@@ -702,7 +704,7 @@ function IncidentDetailPage() {
             />
             <span className="hidden sm:inline">{t("actions.refresh")}</span>
           </Button>
-          {isActive && !incident.acknowledgedAt && !isSnoozed && (
+          {isActive && !incident.quiet && !incident.acknowledgedAt && !isSnoozed && (
             <Button
               variant="outline"
               data-testid="incident-acknowledge-button"
@@ -738,7 +740,7 @@ function IncidentDetailPage() {
               </span>
             </Button>
           )}
-          {isActive && !isSnoozed && (
+          {isActive && !incident.quiet && !isSnoozed && (
             <Button
               variant="outline"
               data-testid="incident-snooze-button"
@@ -1572,6 +1574,7 @@ function BlastRadiusCard({
   const { t } = useTranslation("incidents");
   const { data: children } = useIncidents(org, {
     causedByIncidentUid: incident.uid,
+    quiet: "include",
     size: 50,
     with: "check",
     refetchInterval: incident.state === "active" ? 30_000 : undefined,

@@ -49,6 +49,8 @@ const (
 	schemaKeyConfig          = "config"
 	schemaKeyEnabled         = "enabled"
 	schemaKeyInverted        = "inverted"
+	schemaKeyQuietIncidents  = "quietIncidents"
+	propQuiet                = "quiet"
 	schemaKeyPagination      = "pagination"
 	schemaKeyWindow          = "window"
 	schemaKeyEffectiveFilter = "effectiveFilter"

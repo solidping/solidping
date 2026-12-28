@@ -32,6 +32,7 @@ function formData(overrides: Partial<CheckFormData> = {}): CheckFormData {
     slowAuto: false,
     degradedEnabled: true,
     inverted: true,
+    quietIncidents: false,
     connectionUids: ["conn-1"],
     dependsOn: [{ parentCheckUid: "parent-1", kind: "hard", description: "" }],
     initialDependsOn: [],
@@ -99,6 +100,12 @@ describe("toUpdateCheckRequest", () => {
 
     expect(body).toHaveProperty("inverted");
     expect(body.inverted).toBe(false);
+  });
+
+  it.each([true, false])("forwards quietIncidents: %s to both bodies", (quietIncidents) => {
+    const data = formData({ quietIncidents });
+    expect((toUpdateCheckRequest(data) as Record<string, unknown>).quietIncidents).toBe(quietIncidents);
+    expect((toCreateCheckRequest(data) as Record<string, unknown>).quietIncidents).toBe(quietIncidents);
   });
 
   it("forwards inverted to the POST body on create, false by default", () => {

@@ -101,6 +101,7 @@
     "disabledTitle": "Se desactivó {check}",
     "disabledPreheader": "Se desactivó {check}, por lo que su incidente se cerró.",
     "disabledBody": "La comprobación se desactivó, por lo que este incidente se cerró. No necesariamente se recuperó.",
+    "closedQuietBody": "Eso no significa que el servicio se haya recuperado.",
     "textTitle": "{check} se ha recuperado",
     "textBody": "El incidente de {check} se ha resuelto."
   },

@@ -245,8 +245,11 @@ la réinitialise.
 | Confirmation Period | `confirmationPeriodSeconds` | `confirmationPeriod` | `120` (2 minutes) |
 | Recovery Period | `recoveryPeriodSeconds` | `recoveryPeriod` | `120` (2 minutes) |
 | Regions that must fail | `failQuorum` | `failQuorum` | `default` |
+| Créer les incidents automatiquement | `quietIncidents` (l'inverse) | `quietIncidents` | Activé (`quietIncidents: false`) |
 
-Les deux périodes acceptent 0 à 2592000 secondes (30 jours). Une longue période de confirmation (une semaine, un mois) est la façon d'empêcher un contrôle bruyant et peu critique d'ouvrir des incidents : l'horloge se réinitialise au premier succès, donc un contrôle qui n'échoue qu'occasionnellement n'en ouvre jamais, tandis qu'un contrôle qui échoue continûment en ouvre toujours. L'API prend des secondes,
+Les deux périodes acceptent 0 à 2592000 secondes (30 jours). Une longue
+période de confirmation retarde aussi l'alerte : pour être prévenu sans un incident par
+panne, voir [Alertes sans incident](#quiet). L'API prend des secondes,
 le config as code une durée telle que `90s` ou `2m`.
 
 **L'escalade** reste un compte. `incident.escalated` est envoyé une seule fois, lorsque
@@ -339,6 +342,39 @@ la prochaine évaluation.
 
 Les incidents dégradés ne comptent pas dans la disponibilité du contrôle : la colonne
 **Outages** de la table de disponibilité ne compte que les pannes.
+
+## Alertes sans incident {#quiet}
+
+*Depuis la v0.79*, un contrôle peut alerter sans remplir la liste des incidents. Désactivez
+**Créer les incidents automatiquement** dans la section **Suivi des incidents** du
+formulaire du contrôle, ou définissez `quietIncidents: true` via l'API ou en config as code.
+
+Les pannes de ce contrôle ouvrent alors des incidents **silencieux** :
+
+- Les canaux du contrôle reçoivent une alerte quand la période de confirmation est écoulée,
+  et une autre quand le contrôle est rétabli. Les messages parlent d'une panne et d'un
+  rétablissement, sans numéro d'incident ni bouton **Acknowledge**.
+- Personne n'est appelé : pas de [politique d'escalade](/features/on-call), pas
+  d'`incident.escalated`, pas de [relance](#reminders).
+- Rien n'est annoncé sur une page de statut. Le composant affiche quand même **Down**.
+- Ils n'apparaissent ni dans la liste des incidents, ni sur le tableau de bord, ni dans les
+  statistiques. Activez **Afficher les incidents silencieux** dans la liste pour les voir, ou
+  ouvrez la page du contrôle.
+- Ils comptent toujours comme de l'indisponibilité dans la disponibilité et les SLO.
+
+Le rétablissement, le flap backoff et la réouverture ne changent pas. Les incidents dégradés
+du contrôle sont silencieux aussi. Vous pouvez toujours
+[déclarer un incident](#declaring-an-incident-from-the-dashboard) à la main, il se comporte comme d'habitude.
+
+Le réglage s'applique au prochain incident : un incident ouvert reste tel quel, et une
+rechute après le changement ouvre un nouvel incident. Quand un contrôle dépend d'un contrôle
+silencieux et que les deux sont en panne, son incident n'est pas regroupé sous l'incident
+silencieux, car personne ne serait appelé.
+
+Via l'API, `GET /api/v1/orgs/{org}/incidents` n'inclut pas les incidents silencieux.
+Demandez-les avec `quiet=include`, ou eux seuls avec `quiet=only`. Les canaux PagerDuty et
+webhook reçoivent l'ouverture et la résolution, et la charge utile du webhook porte
+`"quiet": true`.
 
 ## Analyses des incidents {#insights}
 

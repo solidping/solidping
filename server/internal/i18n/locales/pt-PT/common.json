@@ -57,6 +57,7 @@
   "incidentActions": {
     "ack": "Estou nisso",
     "viewIncident": "Ver incidente",
+    "viewDetails": "Ver detalhes",
     "ackExplain": "«Estou nisso» informa a equipa de que o incidente está a ser tratado e interrompe o escalonamento.",
     "ackExpires": "O link funciona até {date}."
   },

@@ -351,6 +351,7 @@ func (h *Handler) handleIncidentsCommand(ctx context.Context, event *Event, cmd 
 	// Build filter
 	filter := &models.ListIncidentsFilter{
 		OrganizationUID: org.UID,
+		HideQuiet:       true,
 		Limit:           10,
 	}
 

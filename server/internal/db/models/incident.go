@@ -124,6 +124,11 @@ type Incident struct {
 	CausedByIncidentUID *string `bun:"caused_by_incident_uid"`
 	// PagingSuppressed gates notifications and escalation: TRUE = skip.
 	PagingSuppressed bool `bun:"paging_suppressed,notnull"`
+	// Quiet is copied from the check when the incident opens and never changes
+	// (spec 2026-12-27-01). A quiet incident alerts the check's own channels, but
+	// it is hidden from the default lists, never escalates, never reminds and is
+	// never published. It is still downtime: availability and SLOs count it.
+	Quiet bool `bun:"quiet,notnull"`
 	// ReminderCount is how many reminders went out for this incident (spec
 	// 2026-10-12-16). It is also the compare-and-set token: a reminder job
 	// carries the count it expects and only the one that bumps it sends.
@@ -298,6 +303,10 @@ type ListIncidentsFilter struct {
 	// incidents overlapping a window.
 	ActiveSince    *time.Time
 	HideSuppressed bool // Optional: hide rolled-up (paging-suppressed) incidents
+	// HideQuiet drops quiet incidents, QuietOnly keeps nothing else. The zero
+	// value returns them, because the callers that measure downtime need them.
+	HideQuiet bool
+	QuietOnly bool
 	// IncludeCoveringDeclared widens CheckUIDs to the declared incidents that
 	// cover one of those checks, directly or through its group (spec
 	// 2026-12-07-01), so they show on the check's page.

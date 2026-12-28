@@ -41,7 +41,8 @@
         "group": "core",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "back-end-ssl",
@@ -57,7 +58,8 @@
         "group": "core",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "marketing site",
@@ -84,7 +86,8 @@
         "group": "public",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "marketing site-domain",
@@ -99,7 +102,8 @@
         "group": "public",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "legacy soap",
@@ -118,7 +122,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "database port",
@@ -133,7 +138,8 @@
         "group": "core",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "secure relay",
@@ -148,7 +154,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "gateway ping",
@@ -161,7 +168,8 @@
         "period": "2m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "bastion",
@@ -175,7 +183,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "syslog relay",
@@ -189,7 +198,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "realtime feed",
@@ -202,7 +212,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "dns lookup",
@@ -221,7 +232,8 @@
         "group": "core",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       }
     ]
   },

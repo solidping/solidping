@@ -300,12 +300,13 @@
 {{define "incident-actions"}}
 {{- $ack := field . "AckURL" -}}
 {{- $incident := field . "IncidentURL" -}}
+{{- $viewLabel := t (print "common.incidentActions.view" (or (field . "ViewKey") "Incident")) -}}
 {{- $ackExpires := date (field . "AckExpiresAt") -}}
 {{if or $ack $incident}}
 <table class="actions-table" role="presentation" cellpadding="0" cellspacing="0" border="0">
     <tr>
         {{if $ack}}<td class="action-cell">{{template "button" dict "URL" $ack "Label" (t "common.incidentActions.ack") "Variant" "primary"}}</td>{{end}}
-        {{if $incident}}<td class="action-cell">{{template "button" dict "URL" $incident "Label" (t "common.incidentActions.viewIncident") "Variant" "secondary"}}</td>{{end}}
+        {{if $incident}}<td class="action-cell">{{template "button" dict "URL" $incident "Label" $viewLabel "Variant" "secondary"}}</td>{{end}}
     </tr>
 </table>
 {{end}}
@@ -323,13 +324,14 @@
 {{define "incident-actions-text"}}
 {{- $ack := field . "AckURL" -}}
 {{- $incident := field . "IncidentURL" -}}
+{{- $viewLabel := t (print "common.incidentActions.view" (or (field . "ViewKey") "Incident")) -}}
 {{- $ackExpires := date (field . "AckExpiresAt") -}}
 {{- if $ack}}
 {{t "common.textField" "label" (t "common.incidentActions.ack") "value" $ack}}
 {{t "common.incidentActions.ackExplain"}}{{if $ackExpires}} {{t "common.incidentActions.ackExpires" "date" $ackExpires}}{{end}}
 {{end}}
 {{- if $incident}}
-{{t "common.textField" "label" (t "common.incidentActions.viewIncident") "value" $incident}}
+{{t "common.textField" "label" $viewLabel "value" $incident}}
 {{end}}
 {{- end}}
 {{- /* footer-text is the plaintext twin of the footer, for a "text" block:

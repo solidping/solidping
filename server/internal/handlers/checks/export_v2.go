@@ -131,9 +131,11 @@ type exportCheckV2 struct {
 	// Inverted flips the meaning of the check's condition (issue #1732).
 	// omitempty like DegradedEnabled above, so a non-inverted check's v2 wire
 	// entry is unchanged from before the field existed.
-	Inverted  bool                 `json:"inverted,omitempty"`
-	DependsOn []ExportedDependency `json:"dependsOn,omitempty"`
-	Knowledge *ExportKnowledge     `json:"knowledge,omitempty"`
+	Inverted bool `json:"inverted,omitempty"`
+	// QuietIncidents: the check alerts without a listed incident (spec 2026-12-27-01).
+	QuietIncidents bool                 `json:"quietIncidents,omitempty"`
+	DependsOn      []ExportedDependency `json:"dependsOn,omitempty"`
+	Knowledge      *ExportKnowledge     `json:"knowledge,omitempty"`
 }
 
 // MarshalExportDocument renders a canonical ExportDocument as pretty-printed
@@ -262,6 +264,7 @@ func buildExportDocumentV2(doc *ExportDocument) (*exportDocumentV2, error) {
 			DegradedEnabled:        check.DegradedEnabled,
 			SlowAuto:               check.SlowAuto,
 			Inverted:               check.Inverted,
+			QuietIncidents:         check.QuietIncidents,
 			DependsOn:              check.DependsOn,
 			Knowledge:              check.Knowledge,
 		}
@@ -397,6 +400,7 @@ func resolveCheckV2(wire *exportCheckV2, defaults *exportDefaultsV2) (ExportChec
 		DegradedEnabled:        wire.DegradedEnabled,
 		SlowAuto:               wire.SlowAuto,
 		Inverted:               wire.Inverted,
+		QuietIncidents:         wire.QuietIncidents,
 		DependsOn:              wire.DependsOn,
 		Knowledge:              wire.Knowledge,
 		Placement:              wire.Placement,

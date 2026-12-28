@@ -188,6 +188,13 @@ func invertedProp() map[string]any {
 	)
 }
 
+func quietIncidentsProp() map[string]any {
+	return boolProp(
+		"True: the check alerts its own channels on failure and recovery without creating a listed " +
+			"incident, an escalation or a status page entry. Default false.",
+	)
+}
+
 func createCheckDef() ToolDefinition {
 	return ToolDefinition{
 		Name: toolCreateCheck,
@@ -239,8 +246,9 @@ func createCheckDef() ToolDefinition {
 				"Automatic placement only: the cloud region slugs the scheduler may choose from, e.g. " +
 					"[\"paris\",\"gravelines\"]. Omit for any cloud region. Implies placement auto.",
 			),
-			schemaKeyEnabled:  boolProp("Whether the check should run. Default true."),
-			schemaKeyInverted: invertedProp(),
+			schemaKeyEnabled:        boolProp("Whether the check should run. Default true."),
+			schemaKeyInverted:       invertedProp(),
+			schemaKeyQuietIncidents: quietIncidentsProp(),
 			schemaKeyPeriod: stringProp(
 				"Check interval as HH:MM:SS, e.g. \"00:00:30\" for 30 seconds, " +
 					"\"00:01:00\" for 1 minute (default).",
@@ -262,13 +270,23 @@ func createCheckDef() ToolDefinition {
 					"Any failure inside the window resets the recovery clock. " +
 					"0 = resolve immediately. Range 0–2592000 (30 days). Default 120.",
 			),
-			"failQuorum": stringProp(failQuorumDescription +
-				" Omit for the default."),
-			"agentUid": stringProp(agentUIDDescription + " Omit for any agent of the location."),
+			"failQuorum": stringProp(failQuorumDescription + " Omit for the default."),
+			"agentUid":   stringProp(agentUIDDescription + " Omit for any agent of the location."),
 		}, []string{schemaKeyConfig}),
 		OutputSchema: checkOutputSchema(),
 		Annotations:  createAnnotations("Create check"),
 	}
+}
+
+// optionalIntArg is the integer argument key, or nil when the call leaves it out.
+func optionalIntArg(args map[string]any, key string) *int {
+	if _, ok := args[key]; !ok {
+		return nil
+	}
+
+	v := getIntArg(args, key, 0)
+
+	return &v
 }
 
 func (h *Handler) toolCreateCheck(ctx context.Context, orgSlug string, args map[string]any) ToolCallResult {
@@ -278,15 +296,16 @@ func (h *Handler) toolCreateCheck(ctx context.Context, orgSlug string, args map[
 	}
 
 	req := checks.CreateCheckRequest{
-		Name:        getStringArg(args, schemaKeyName),
-		Slug:        getStringArg(args, schemaKeySlug),
-		Type:        getStringArg(args, schemaKeyType),
-		Config:      config,
-		Regions:     getStringSliceArg(args, schemaKeyRegions),
-		Enabled:     getBoolArg(args, schemaKeyEnabled),
-		Inverted:    getBoolArg(args, schemaKeyInverted),
-		Description: getStringArg(args, schemaKeyDescription),
-		Labels:      getStringMapArg(args, "labels"),
+		Name:           getStringArg(args, schemaKeyName),
+		Slug:           getStringArg(args, schemaKeySlug),
+		Type:           getStringArg(args, schemaKeyType),
+		Config:         config,
+		Regions:        getStringSliceArg(args, schemaKeyRegions),
+		Enabled:        getBoolArg(args, schemaKeyEnabled),
+		Inverted:       getBoolArg(args, schemaKeyInverted),
+		QuietIncidents: getBoolArg(args, schemaKeyQuietIncidents),
+		Description:    getStringArg(args, schemaKeyDescription),
+		Labels:         getStringMapArg(args, "labels"),
 	}
 
 	if p := getStringArg(args, schemaKeyPeriod); p != "" {
@@ -301,14 +320,8 @@ func (h *Handler) toolCreateCheck(ctx context.Context, orgSlug string, args map[
 	req.RegionPool = getStringSliceArg(args, "regionPool")
 	req.SealedSecrets = sealedSecretsArg(args)
 
-	if _, ok := args["confirmationPeriodSeconds"]; ok {
-		v := getIntArg(args, "confirmationPeriodSeconds", 0)
-		req.ConfirmationPeriodSeconds = &v
-	}
-	if _, ok := args["recoveryPeriodSeconds"]; ok {
-		v := getIntArg(args, "recoveryPeriodSeconds", 0)
-		req.RecoveryPeriodSeconds = &v
-	}
+	req.ConfirmationPeriodSeconds = optionalIntArg(args, "confirmationPeriodSeconds")
+	req.RecoveryPeriodSeconds = optionalIntArg(args, "recoveryPeriodSeconds")
 
 	req.FailQuorum = failQuorumArg(args)
 	req.AgentUID = agentUIDArg(args).Value
@@ -364,6 +377,10 @@ func updateCheckDef() ToolDefinition {
 			schemaKeyInverted: boolProp(
 				"Flip the check's meaning (issue #1732): up reports as down, down/timeout report as up, " +
 					"warning reports as down, error stays error. Omit to leave unchanged.",
+			),
+			schemaKeyQuietIncidents: boolProp(
+				"True: the check alerts its own channels without creating a listed incident, an escalation or a " +
+					"status page entry. An incident already open does not change. Omit to leave unchanged.",
 			),
 			schemaKeyEnabled: boolProp(
 				"Toggle whether the check runs. Set to false to pause the check, true to resume it.",
@@ -429,6 +446,7 @@ func (h *Handler) toolUpdateCheck(ctx context.Context, orgSlug string, args map[
 	}
 	req.Enabled = getBoolArg(args, schemaKeyEnabled)
 	req.Inverted = getBoolArg(args, schemaKeyInverted)
+	req.QuietIncidents = getBoolArg(args, schemaKeyQuietIncidents)
 	req.ResolveOpenIncidents = getBoolArg(args, "resolveOpenIncidents")
 	if v := getStringArg(args, schemaKeyPeriod); v != "" {
 		req.Period = &v
@@ -440,14 +458,8 @@ func (h *Handler) toolUpdateCheck(ctx context.Context, orgSlug string, args map[
 		g := getStringArg(args, "checkGroupUid")
 		req.CheckGroupUID = &g
 	}
-	if _, ok := args["confirmationPeriodSeconds"]; ok {
-		v := getIntArg(args, "confirmationPeriodSeconds", 0)
-		req.ConfirmationPeriodSeconds = &v
-	}
-	if _, ok := args["recoveryPeriodSeconds"]; ok {
-		v := getIntArg(args, "recoveryPeriodSeconds", 0)
-		req.RecoveryPeriodSeconds = &v
-	}
+	req.ConfirmationPeriodSeconds = optionalIntArg(args, "confirmationPeriodSeconds")
+	req.RecoveryPeriodSeconds = optionalIntArg(args, "recoveryPeriodSeconds")
 
 	req.FailQuorum = failQuorumArg(args)
 	req.AgentUID = agentUIDArg(args)
@@ -514,16 +526,17 @@ func checkResponseOutputProps() map[string]any {
 		schemaKeyInverted: boolProp(
 			"True when the check's meaning is flipped (issue #1732): up reports as down, down/timeout as up.",
 		),
-		schemaKeyPeriod:      stringProp("Check interval as HH:MM:SS."),
-		propStatus:           stringProp("Synthesized status: up, down, validating, created or degraded."),
-		schemaKeyRegions:     arrayOfStringsProp("Regions the check runs from."),
-		schemaKeyPlacement:   stringProp("\"pinned\" or \"auto\"."),
-		"labels":             objectProp("Key-value labels."),
-		"checkGroupUid":      stringProp("Check group UID, when the check belongs to a group."),
-		schemaKeyDescription: stringProp("Free-text description."),
-		"statusChangedAt":    stringProp("RFC3339 timestamp of the last status change."),
-		"lastResultAt":       stringProp("RFC3339 timestamp of the newest real result."),
-		schemaKeyCreatedAt:   stringProp("RFC3339 creation timestamp."),
+		schemaKeyQuietIncidents: boolProp("True when the check alerts without creating a listed incident."),
+		schemaKeyPeriod:         stringProp("Check interval as HH:MM:SS."),
+		propStatus:              stringProp("Synthesized status: up, down, validating, created or degraded."),
+		schemaKeyRegions:        arrayOfStringsProp("Regions the check runs from."),
+		schemaKeyPlacement:      stringProp("\"pinned\" or \"auto\"."),
+		"labels":                objectProp("Key-value labels."),
+		"checkGroupUid":         stringProp("Check group UID, when the check belongs to a group."),
+		schemaKeyDescription:    stringProp("Free-text description."),
+		"statusChangedAt":       stringProp("RFC3339 timestamp of the last status change."),
+		"lastResultAt":          stringProp("RFC3339 timestamp of the newest real result."),
+		schemaKeyCreatedAt:      stringProp("RFC3339 creation timestamp."),
 	}
 }
 

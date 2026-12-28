@@ -101,6 +101,7 @@
     "disabledTitle": "{check} 已禁用",
     "disabledPreheader": "{check} 已禁用，因此故障已关闭。",
     "disabledBody": "这个监控项已被禁用，因此故障已关闭。它不一定已经恢复。",
+    "closedQuietBody": "它不一定已经恢复。",
     "textTitle": "{check} 已恢复",
     "textBody": "{check} 的故障已解决。"
   },

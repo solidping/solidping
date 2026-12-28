@@ -23,7 +23,8 @@
         "period": "3m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "API expected codes",
@@ -45,7 +46,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Shop keyword",
@@ -59,7 +61,8 @@
         "period": "5m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "No maintenance banner",
@@ -73,7 +76,8 @@
         "period": "5m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Gateway ping",
@@ -86,7 +90,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Postgres port",
@@ -101,7 +106,8 @@
         "period": "2m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Syslog udp",
@@ -115,7 +121,8 @@
         "period": "2m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Mail relay",
@@ -129,7 +136,8 @@
         "period": "5m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Mailbox pop",
@@ -143,7 +151,8 @@
         "period": "5m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Mailbox imap",
@@ -157,7 +166,8 @@
         "period": "5m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Apex dns",
@@ -170,7 +180,8 @@
         "period": "10m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "IPv6 only tcp",
@@ -185,7 +196,8 @@
         "period": "2m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "IPv4 pinned ping",
@@ -199,7 +211,8 @@
         "period": "1m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Dns pinned v6",
@@ -212,7 +225,8 @@
         "period": "10m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Nightly backup",
@@ -224,7 +238,8 @@
         "confirmationPeriodSeconds": 3600,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Hourly sync",
@@ -235,7 +250,8 @@
         "period": "1h",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Weekly report",
@@ -247,7 +263,8 @@
         "confirmationPeriodSeconds": 2592000,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       }
     ]
   },

@@ -101,6 +101,7 @@
     "disabledTitle": "{check} è stato disattivato",
     "disabledPreheader": "{check} è stato disattivato, quindi il suo incidente è stato chiuso.",
     "disabledBody": "Il controllo è stato disattivato, quindi questo incidente è stato chiuso. Non è detto che si sia ripristinato.",
+    "closedQuietBody": "Non è detto che si sia ripristinato.",
     "textTitle": "{check} si è ripristinato",
     "textBody": "L'incidente di {check} è stato risolto."
   },

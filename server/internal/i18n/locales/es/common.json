@@ -57,6 +57,7 @@
   "incidentActions": {
     "ack": "Me encargo",
     "viewIncident": "Ver incidente",
+    "viewDetails": "Ver detalles",
     "ackExplain": "«Me encargo» avisa a tu equipo de que te ocupas del incidente y detiene el escalado.",
     "ackExpires": "El enlace es válido hasta el {date}."
   },

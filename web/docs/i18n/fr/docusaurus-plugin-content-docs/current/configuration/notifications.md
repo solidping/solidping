@@ -1452,6 +1452,8 @@ ne sont pas livrés »).
   donne `{"failingRegions": ["eu-west"], "regionCount": 1, "failQuorum": 1}`.
   C'est un instantané pris à l'ouverture (ou la réouverture) de l'incident et
   rafraîchi à l'escalade, pas l'état en direct.
+- `quiet` vaut `true` pour un incident d'un contrôle qui
+  [alerte sans incident](../features/incidents.md#quiet), et est absent sinon.
 - Les événements `incident.comment` ajoutent `data.comment`
   (`{"text", "authorName", "source"}`).
 - Les événements `incident.acknowledged` et `incident.unacknowledged` ajoutent

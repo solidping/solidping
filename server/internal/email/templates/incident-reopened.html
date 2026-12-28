@@ -16,9 +16,11 @@
     </table>
     {{template "incident-actions" .}}
 {{end}}
-{{define "text"}}{{t "incident.reopened.textTitle" "check" .CheckName "relapse" .RelapseCount}}
+{{define "text"}}{{if .Quiet}}{{t "incident.reopened.title" "check" .CheckName}}
 
-{{t "incident.reopened.textBody" "check" .CheckName}}
+{{t "incident.reopened.lead"}}{{else}}{{t "incident.reopened.textTitle" "check" .CheckName "relapse" .RelapseCount}}
+
+{{t "incident.reopened.textBody" "check" .CheckName}}{{end}}
 
 {{t "common.textField" "label" (t "common.labels.check") "value" .CheckName}}
 {{if .CheckURL}}{{t "common.textField" "label" (t "common.labels.checkURL") "value" .CheckURL}}
@@ -29,7 +31,7 @@
 {{t "common.textField" "label" (t "incident.labels.relapseCount") "value" .RelapseCount}}
 {{t "common.textField" "label" (t "incident.labels.failureCount") "value" .FailureCount}}
 {{if .IncidentNumber}}{{t "common.textField" "label" (t "common.labels.incident") "value" (printf "#%v" .IncidentNumber)}}
-{{end}}{{t "common.textField" "label" (t "incident.labels.incidentId") "value" .IncidentUID}}
-{{template "incident-actions-text" .}}
+{{end}}{{if not .Quiet}}{{t "common.textField" "label" (t "incident.labels.incidentId") "value" .IncidentUID}}
+{{end}}{{template "incident-actions-text" .}}
 {{t "common.footer.automated"}}
 {{template "footer-text" .}}{{end}}

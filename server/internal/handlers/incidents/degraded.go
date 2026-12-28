@@ -206,6 +206,7 @@ func (s *Service) OpenDegradedIncident(
 
 	incident := models.NewIncident(req.Check.OrganizationUID, req.Check.UID, req.StartedAt, req.Title)
 	incident.Kind = models.IncidentKindDegraded
+	incident.Quiet = req.Check.QuietIncidents
 	incident.TitleI18n = req.TitleI18n
 	incident.Details = req.Snapshot.Details()
 

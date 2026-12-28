@@ -22,7 +22,8 @@
         "period": "5m",
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       }
     ]
   },

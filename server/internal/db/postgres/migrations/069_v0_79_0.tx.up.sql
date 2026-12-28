@@ -6,6 +6,7 @@
 --   SECTION: slow-baseline   checks.slow_auto / slow_baseline / slow_baseline_at
 --   SECTION: agent-lan-access   workers.agent_lan_access
 --   SECTION: check-agent   checks.agent_uid / check_jobs.agent_uid
+--   SECTION: quiet-incidents   checks.quiet_incidents / incidents.quiet
 
 -- ==========================================================================
 -- SECTION: agent-start
@@ -81,3 +82,21 @@ comment on column checks.agent_uid is 'Agent (agents.uid) that alone runs the ch
 --bun:split
 
 comment on column check_jobs.agent_uid is 'Copy of checks.agent_uid: only this agent may claim the job. NULL: any agent of the region.';
+
+--bun:split
+
+-- ==========================================================================
+-- SECTION: quiet-incidents
+--
+-- Spec 2026-12-27-01. Both are false on every existing row: nothing changes on upgrade.
+-- ==========================================================================
+alter table checks    add column if not exists quiet_incidents boolean not null default false;
+alter table incidents add column if not exists quiet           boolean not null default false;
+
+--bun:split
+
+comment on column checks.quiet_incidents is 'The check opens quiet incidents: it alerts its own channels, and nothing is listed, escalated or published.';
+
+--bun:split
+
+comment on column incidents.quiet is 'Copied from checks.quiet_incidents when the incident opens. Hidden from the default lists, still counted as downtime.';

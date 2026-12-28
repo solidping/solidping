@@ -2701,6 +2701,7 @@ All check types support these common options:
 | `recoveryPeriodSeconds` | Seconds of passing results before the incident resolves (`0` = on the first success) | `120` |
 | `reminderIntervalSeconds` | Re-notify the channels every this many seconds while an incident is open and unacknowledged: `0` off, or `900` to `86400`. See [Reminders](./incidents.md#reminders) | `null` (organization default, itself off) |
 | `ipVersion` | Address family to probe over (`auto`, `ipv4`, `ipv6`) | `auto` |
+| `quietIncidents` | Alert without a listed incident, see [Alerts without an incident](./incidents.md#quiet) | `false` |
 | `inverted` | Report a succeeding check as down and a failing one as up — see [Inverted result](#inverted-result) | `false` |
 
 Escalation, checks with several regions (`failQuorum`) and flap backoff: see

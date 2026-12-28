@@ -127,6 +127,9 @@ It exports as `inverted: true` only when set; leaving it out puts the check
 back on the default (`false`), and the plan shows the change. It round-trips:
 the export carries it and an import or apply restores it.
 
+`quietIncidents` works the same way: it exports as `quietIncidents: true` only when
+set (see [Alerts without an incident](./incidents.md#quiet)).
+
 ## What `secrets: stripped` means
 
 Every export carries `secrets: stripped`, and it is a promise about two sets of

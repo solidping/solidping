@@ -171,6 +171,7 @@ func (s *Service) recentFailuresRows(
 		OrganizationUID: orgUID,
 		CheckUIDs:       checkUIDs,
 		Kinds:           []string{models.IncidentKindCheck},
+		HideQuiet:       true,
 		ActiveSince:     &since,
 	})
 	if err != nil {

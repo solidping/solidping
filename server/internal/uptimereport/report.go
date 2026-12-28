@@ -883,6 +883,7 @@ func (b *Builder) insightsIncidents(
 		ActiveSince: &window.Start,
 		Until:       &window.End,
 		Kinds:       []string{models.IncidentKindCheck},
+		HideQuiet:   true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list incidents for insights: %w", err)

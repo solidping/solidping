@@ -57,6 +57,7 @@
   "incidentActions": {
     "ack": "Zajmuję się tym",
     "viewIncident": "Wyświetl incydent",
+    "viewDetails": "Wyświetl szczegóły",
     "ackExplain": "„Zajmuję się tym” informuje Twój zespół, że zajmujesz się sprawą, i zatrzymuje eskalację.",
     "ackExpires": "Link działa do {date}."
   },

@@ -44,6 +44,8 @@ func listIncidentsDef() ToolDefinition {
 					"  check — include the underlying check (slug, type, config)\n" +
 					"Example: \"check\".",
 			),
+			propQuiet: stringProp("What to do with quiet incidents, those of checks with quietIncidents: " +
+				"\"exclude\" (default), \"include\" or \"only\"."),
 			propSize:   intProp(descLimit),
 			propCursor: stringProp(descCursor),
 			"order": stringProp(
@@ -101,6 +103,12 @@ func (h *Handler) toolListIncidents(ctx context.Context, orgSlug string, args ma
 		return errorResult("invalid order: must be asc or desc")
 	}
 	opts.Ascending = ascending
+
+	quiet, ok := incidents.ParseQuietFilter(getStringArg(args, propQuiet))
+	if !ok {
+		return errorResult("invalid quiet: must be exclude, include or only")
+	}
+	opts.Quiet = quiet
 
 	checkUIDs, splitErr := checkfilter.Split(getStringArg(args, propCheckUID))
 	if splitErr != nil {
@@ -322,17 +330,19 @@ func (h *Handler) getIncident(ctx context.Context, orgSlug, uid string, args map
 // documents without freezing the whole DTO into the contract.
 func incidentOutputProps() map[string]any {
 	return map[string]any{
-		propUID:              stringProp("Incident UID."),
-		schemaTypeNumber:     intProp("Short per-org reference, e.g. 42."),
-		propCheckUID:         stringProp("UID of the check the incident is about."),
-		"checkSlug":          stringProp("Slug of that check."),
-		"checkName":          stringProp("Name of that check."),
-		propKind:             stringProp("What the incident is about: check, slo_burn or degraded."),
-		propState:            stringProp("active or resolved."),
-		schemaKeyStartedAt:   stringProp("RFC3339 timestamp when the incident opened."),
-		schemaKeyResolvedAt:  stringProp("RFC3339 timestamp when it resolved; absent while active."),
-		"failureCount":       intProp("Number of failures recorded for the incident."),
-		"relapseCount":       intProp("Number of times the incident reopened."),
+		propUID:             stringProp("Incident UID."),
+		schemaTypeNumber:    intProp("Short per-org reference, e.g. 42."),
+		propCheckUID:        stringProp("UID of the check the incident is about."),
+		"checkSlug":         stringProp("Slug of that check."),
+		"checkName":         stringProp("Name of that check."),
+		propKind:            stringProp("What the incident is about: check, slo_burn or degraded."),
+		propState:           stringProp("active or resolved."),
+		schemaKeyStartedAt:  stringProp("RFC3339 timestamp when the incident opened."),
+		schemaKeyResolvedAt: stringProp("RFC3339 timestamp when it resolved; absent while active."),
+		"failureCount":      intProp("Number of failures recorded for the incident."),
+		"relapseCount":      intProp("Number of times the incident reopened."),
+		propQuiet: boolProp("True for an incident of a check with quietIncidents: it alerted the check's " +
+			"channels, and it is neither escalated nor published."),
 		propTitle:            stringProp("Custom title, when one was set."),
 		schemaKeyDescription: stringProp("Custom description, when one was set."),
 		schemaKeyCheck:       objectProp("Underlying check, when requested with with=check."),

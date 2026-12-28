@@ -2866,6 +2866,9 @@ func applyDegradedFieldsPg(query *bun.UpdateQuery, update *models.CheckUpdate) *
 	if update.Inverted != nil {
 		query = query.Set("inverted = ?", *update.Inverted)
 	}
+	if update.QuietIncidents != nil {
+		query = query.Set("quiet_incidents = ?", *update.QuietIncidents)
+	}
 
 	if update.DegradedEvaluatedAt != nil {
 		query = query.Set("degraded_evaluated_at = ?", *update.DegradedEvaluatedAt)
@@ -4955,6 +4958,14 @@ func applyIncidentsFilter(query *bun.SelectQuery, filter *models.ListIncidentsFi
 
 	if filter.HideSuppressed {
 		query = query.Where("paging_suppressed = ?", false)
+	}
+
+	if filter.HideQuiet {
+		query = query.Where("quiet = ?", false)
+	}
+
+	if filter.QuietOnly {
+		query = query.Where("quiet = ?", true)
 	}
 
 	if filter.AckedOnly {

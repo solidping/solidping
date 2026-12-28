@@ -28,7 +28,8 @@
         "confirmationPeriodSeconds": 600,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Acme API Post",
@@ -44,7 +45,8 @@
         "confirmationPeriodSeconds": 600,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Acme Custom",
@@ -58,7 +60,8 @@
         "confirmationPeriodSeconds": 600,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Acme TCP",
@@ -75,7 +78,8 @@
         "confirmationPeriodSeconds": 600,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Acme Ping",
@@ -89,7 +93,8 @@
         "confirmationPeriodSeconds": 120,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Acme DNS",
@@ -108,7 +113,8 @@
         "confirmationPeriodSeconds": 600,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Acme UDP",
@@ -125,7 +131,8 @@
         "confirmationPeriodSeconds": 600,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Acme SMTP",
@@ -141,7 +148,8 @@
         "confirmationPeriodSeconds": 600,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Acme POP3",
@@ -157,7 +165,8 @@
         "confirmationPeriodSeconds": 600,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       },
       {
         "name": "Acme IMAP",
@@ -172,7 +181,8 @@
         "confirmationPeriodSeconds": 600,
         "degradedEnabled": false,
         "slowAuto": false,
-        "inverted": false
+        "inverted": false,
+        "quietIncidents": false
       }
     ]
   },

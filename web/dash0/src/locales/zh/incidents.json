@@ -244,6 +244,11 @@
     "minutesAgo": "{{count}} 分钟前",
     "justNow": "刚刚"
   },
+  "quiet": {
+    "badge": "静默",
+    "hint": "该监控项只发送通知，不创建故障：不会列出、升级或发布。",
+    "show": "显示静默故障"
+  },
   "rollup": {
     "causedByActive": "已归并到 <strong>{{parent}}</strong> 故障下，根因故障未解决期间会暂停告警通知。",
     "parentLoading": "根因故障",
