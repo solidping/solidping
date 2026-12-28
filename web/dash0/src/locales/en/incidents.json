@@ -244,6 +244,11 @@
     "minutesAgo": "{{count}}m ago",
     "justNow": "just now"
   },
+  "quiet": {
+    "badge": "quiet",
+    "hint": "This check alerts without creating an incident: it is not listed, not escalated and not published.",
+    "show": "Show quiet incidents"
+  },
   "rollup": {
     "causedByActive": "Rolled up under <strong>{{parent}}</strong> incident — paging is suppressed while the root cause is open.",
     "parentLoading": "the root-cause incident",

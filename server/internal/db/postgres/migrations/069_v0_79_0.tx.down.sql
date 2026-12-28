@@ -1,5 +1,9 @@
 -- v0.79.0 — Postgres rollback (parity only; downs are never run in production).
 
+-- SECTION: quiet-incidents
+alter table incidents drop column quiet;
+alter table checks    drop column quiet_incidents;
+
 -- SECTION: check-agent
 drop index if exists checks_agent_uid_idx;
 alter table check_jobs drop column if exists agent_uid;

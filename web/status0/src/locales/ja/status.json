@@ -89,6 +89,7 @@
   "maintenanceUpcoming": "予定されたメンテナンス",
   "maintenancePast": "過去のメンテナンス",
   "maintenanceEndsAt": "{{when}} に終了",
+  "maintenanceUntilFurtherNotice": "追って通知があります",
   "maintenanceInProgress": "実施中",
   "maintenanceStartsInMinutes": "あと {{count}} 分で開始",
   "maintenanceStartsInHours": "あと {{count}} 時間で開始",

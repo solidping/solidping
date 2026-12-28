@@ -83,6 +83,11 @@ function occurrenceIndex(start: Date, recurrence: string, target: Date): number 
 
 export function isActiveAt(w: MaintenanceWindow, t: Date): boolean {
   const start = new Date(w.startAt);
+  // Open-ended one-time window (endAt null): running from start on, never
+  // auto-expires (issue #1877). Recurring windows always carry an end.
+  if (w.endAt === null) {
+    return w.recurrence === "none" && t >= start;
+  }
   const end = new Date(w.endAt);
   if (w.recurrence === "none") return t >= start && t < end;
   if (w.recurrenceEnd && t > new Date(w.recurrenceEnd)) return false;
@@ -113,6 +118,8 @@ export function computeMaintenanceStatus(
   now = new Date(),
 ): MaintenanceStatus {
   if (isActiveAt(w, now)) return "active";
+  // Open-ended one-time: running forever once started — never "past".
+  if (w.recurrence === "none" && w.endAt === null) return "upcoming";
   if (w.recurrence === "none") {
     return now < new Date(w.startAt) ? "upcoming" : "past";
   }

@@ -37,7 +37,7 @@ func TestCLICoverage_MaintenanceWindowLifecycle(t *testing.T) {
 		client.CreateMaintenanceWindowJSONRequestBody{
 			Title:      "CLI coverage window",
 			StartAt:    start,
-			EndAt:      end,
+			EndAt:      &end,
 			Recurrence: &recurrence,
 		})
 	r.NoError(err)
@@ -133,8 +133,9 @@ func TestMaintenanceWindowSetChecks_ValidatesUIDs(t *testing.T) {
 
 	apiClient := cliCovAuthedClient(ctx, t, ts)
 	start := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
+	end := start.Add(time.Hour)
 	createResp, err := apiClient.CreateMaintenanceWindowWithResponse(ctx, TestOrgSlug,
-		client.CreateMaintenanceWindowJSONRequestBody{Title: "w", StartAt: start, EndAt: start.Add(time.Hour)})
+		client.CreateMaintenanceWindowJSONRequestBody{Title: "w", StartAt: start, EndAt: &end})
 	r.NoError(err)
 	r.Equal(201, createResp.StatusCode())
 	windowUID := createResp.JSON201.Uid

@@ -667,6 +667,7 @@ func upsertToCreateRequest(slug string, req *UpsertCheckRequest) CreateCheckRequ
 		DegradedEnabled:           req.DegradedEnabled,
 		SlowAuto:                  req.SlowAuto,
 		Inverted:                  req.Inverted,
+		QuietIncidents:            req.QuietIncidents,
 		SealedSecrets:             req.SealedSecrets,
 	}
 }

@@ -32,7 +32,7 @@
 {{if .DegradedWindowURL}}{{t "common.textField" "label" (t "incident.labels.chartWindow") "value" .DegradedWindowURL}}
 {{end}}{{t "common.textField" "label" (t "incident.labels.startedAt") "value" (date .StartedAt)}}
 {{if .IncidentNumber}}{{t "common.textField" "label" (t "common.labels.incident") "value" (printf "#%v" .IncidentNumber)}}
-{{end}}{{t "common.textField" "label" (t "incident.labels.incidentId") "value" .IncidentUID}}
-{{template "incident-actions-text" (dict "IncidentURL" .IncidentURL)}}
+{{end}}{{if not .Quiet}}{{t "common.textField" "label" (t "incident.labels.incidentId") "value" .IncidentUID}}
+{{end}}{{template "incident-actions-text" (dict "IncidentURL" .IncidentURL "ViewKey" .ViewKey)}}
 {{t "common.footer.automated"}}
 {{template "footer-text" .}}{{end}}

@@ -244,6 +244,11 @@
     "minutesAgo": "{{count}}분 전",
     "justNow": "방금 전"
   },
+  "quiet": {
+    "badge": "조용함",
+    "hint": "이 체크는 인시던트를 만들지 않고 알림만 보냅니다. 목록에 표시되지 않고, 에스컬레이션되거나 게시되지 않습니다.",
+    "show": "조용한 인시던트 보기"
+  },
   "rollup": {
     "causedByActive": "<strong>{{parent}}</strong> 인시던트에 통합되어 있습니다. 근본 원인이 열려 있는 동안 온콜 알림은 보내지 않습니다.",
     "parentLoading": "근본 원인 인시던트",

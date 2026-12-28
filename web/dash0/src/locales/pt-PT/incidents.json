@@ -244,6 +244,11 @@
     "minutesAgo": "há {{count}}m",
     "justNow": "neste momento"
   },
+  "quiet": {
+    "badge": "silencioso",
+    "hint": "Este monitor alerta sem criar um incidente: não é listado, escalado nem publicado.",
+    "show": "Mostrar incidentes silenciosos"
+  },
   "rollup": {
     "causedByActive": "Agregado no incidente <strong>{{parent}}</strong> — a chamada está suprimida enquanto a causa raiz estiver aberta.",
     "parentLoading": "o incidente de causa raiz",

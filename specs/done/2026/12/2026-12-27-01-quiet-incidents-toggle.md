@@ -2,8 +2,9 @@
 
 GitHub issue: https://github.com/solidping/solidping/issues/1826 (and #1263)
 
-In `backlog/` until the reporter answers the two questions asked in #1826: is one alert plus one
-recovery notice enough, and is a record hidden from the default list acceptable?
+Implemented on 2026-12-28 with the defaults below, before the reporter answered the two questions
+asked in #1826: is one alert plus one recovery notice enough, and is a record hidden from the
+default list acceptable?
 
 ## Problem
 
@@ -50,6 +51,23 @@ a second implementation of recovery, flapping, dependency suppression and thread
   long one to avoid incidents, and points to the toggle.
 - No separate alert delay and no repeat (option 3 of #1826): nobody asked for them.
 
+## Decided while implementing
+
+- **Names.** `quietIncidents` on the check (API, config as code, MCP), default `false`, column
+  `checks.quiet_incidents`. The dashboard shows the opposite. `quiet` on the incident, column
+  `incidents.quiet`. The list takes `quiet=exclude|include|only`, default `exclude`.
+- **Relapse after the toggle changed.** It opens a new incident: neither kind turns into the other.
+- **Degraded incidents** of the check are quiet too. SLO burn alerts and declared incidents are not.
+- **Dependencies.** A listed incident is never rolled up under a quiet one, nor held while a quiet
+  ancestor validates: the parent pages nobody, so the child's outage would page nobody. Every other
+  pair rolls up as before.
+- **Who sees them.** Hidden: incident list, dashboard, insights, chat lists, recent failures (the
+  check is not "covered by an incident"). Shown with a badge: the check's own page and the blast
+  radius of a parent. Counted: availability, SLOs, uptime reports, evidence pack, the prompt that
+  closes open incidents when a check is disabled or deleted.
+- **Messages.** No number, no "incident", no acknowledge button, no on-call mention. PagerDuty gets
+  the trigger and the resolve. The webhook payload has `quiet: true`.
+
 ## To verify
 
 - Every caller of `ListIncidents`, one by one: which must see quiet incidents (availability, SLO,
@@ -60,11 +78,11 @@ a second implementation of recovery, flapping, dependency suppression and thread
 
 ## Acceptance Criteria
 
-- [ ] With the toggle off, an outage longer than the confirmation period sends one alert and one
+- [x] With the toggle off, an outage longer than the confirmation period sends one alert and one
       recovery notice, and the default incident list stays empty
-- [ ] No escalation step, reminder or status page publication comes from a quiet incident
-- [ ] The status page component reads Down for the outage, and availability counts it
-- [ ] With the toggle on, nothing changes for existing checks
-- [ ] Toggle available in the API, the OpenAPI file, config as code and MCP; translated in every
+- [x] No escalation step, reminder or status page publication comes from a quiet incident
+- [x] The status page component reads Down for the outage, and availability counts it
+- [x] With the toggle on, nothing changes for existing checks
+- [x] Toggle available in the API, the OpenAPI file, config as code and MCP; translated in every
       dashboard locale
-- [ ] Docs in English and French
+- [x] Docs in English and French

@@ -527,7 +527,7 @@ func TestViewStatusPage_GroupMaintenance(t *testing.T) {
 
 			if tc.target != "none" {
 				win := models.NewMaintenanceWindow(org.UID, "Planned",
-					now.Add(-time.Hour), now.Add(time.Hour))
+					now.Add(-time.Hour), models.TimePtr(now.Add(time.Hour)))
 				r.NoError(svc.db.CreateMaintenanceWindow(ctx, win))
 
 				if tc.target == "group" {

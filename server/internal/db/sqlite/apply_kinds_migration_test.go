@@ -59,11 +59,11 @@ func TestApplyKindsColumnsSQLite(t *testing.T) {
 	r.NoError(svc.CreateChannel(ctx, dup2), "a deleted row frees its slug")
 
 	start := time.Now().Add(time.Hour)
-	win := models.NewMaintenanceWindow(org.UID, "W", start, start.Add(time.Hour))
+	win := models.NewMaintenanceWindow(org.UID, "W", start, models.TimePtr(start.Add(time.Hour)))
 	win.Slug, win.ManagedBy = &slug, &owner
 	r.NoError(svc.CreateMaintenanceWindow(ctx, win))
 
-	winDup := models.NewMaintenanceWindow(org.UID, "W2", start, start.Add(time.Hour))
+	winDup := models.NewMaintenanceWindow(org.UID, "W2", start, models.TimePtr(start.Add(time.Hour)))
 	winDup.Slug = &slug
 	r.Error(svc.CreateMaintenanceWindow(ctx, winDup))
 

@@ -351,6 +351,11 @@ export interface Check {
    * port. The stored status, incidents and availability all follow the flip.
    */
   inverted?: boolean;
+  /**
+   * The check alerts without a listed incident (issue #1826): its incidents
+   * are quiet. The form shows the opposite, "Create incidents automatically".
+   */
+  quietIncidents?: boolean;
   createdAt?: string;
   /**
    * The uid of whoever created this check, absent when nobody did — the
@@ -589,6 +594,11 @@ export interface CreateCheckRequest {
   degradedEnabled?: boolean;
   /** Invert the result: succeeding reports down, failing reports up. */
   inverted?: boolean;
+  /**
+   * The check alerts without a listed incident (issue #1826): its incidents
+   * are quiet. The form shows the opposite, "Create incidents automatically".
+   */
+  quietIncidents?: boolean;
 }
 
 export interface UpdateCheckRequest {
@@ -649,6 +659,11 @@ export interface UpdateCheckRequest {
   /** Invert the result: succeeding reports down, failing reports up. Always
    * sent — a boolean has no "unset" spelling. */
   inverted?: boolean;
+  /**
+   * The check alerts without a listed incident (issue #1826): its incidents
+   * are quiet. The form shows the opposite, "Create incidents automatically".
+   */
+  quietIncidents?: boolean;
 }
 
 export interface OrgResult {
@@ -929,6 +944,8 @@ export interface IncidentDetail {
   lastReopenedAt?: string;
   causedByIncidentUid?: string;
   pagingSuppressed?: boolean;
+  /** Alerts only: not listed, not escalated, not published. */
+  quiet?: boolean;
   details?: IncidentDetails;
 }
 
@@ -1970,7 +1987,7 @@ export function useOpenIncidentsOfChecks(org: string, checkUids: string[], enabl
         const checkUid = checkUids.slice(i, i + MAX_CHECK_UID_FILTER).join(",");
         let cursor: string | undefined;
         do {
-          const params = new URLSearchParams({ state: "active", checkUid, limit: "100" });
+          const params = new URLSearchParams({ state: "active", checkUid, limit: "100", quiet: "include" });
           if (cursor) params.set("cursor", cursor);
           const page = await apiFetch<{ data?: IncidentDetail[]; pagination?: CursorPagination }>(
             `/api/v1/orgs/${org}/incidents?${params.toString()}`,
@@ -3793,6 +3810,8 @@ export function useIncidents(
     size?: number;
     with?: string;
     hideSuppressed?: boolean;
+    // Quiet incidents (issue #1826) are left out unless asked for.
+    quiet?: "include" | "only";
     causedByIncidentUid?: string;
     refetchInterval?: number;
     // Lets a caller gate the query on data that isn't ready yet — e.g. the
@@ -3818,6 +3837,7 @@ export function useIncidents(
       if (options?.size) params.set("limit", options.size.toString());
       if (options?.with) params.set("with", options.with);
       if (options?.hideSuppressed) params.set("hideSuppressed", "true");
+      if (options?.quiet) params.set("quiet", options.quiet);
       if (options?.causedByIncidentUid)
         params.set("causedByIncidentUid", options.causedByIncidentUid);
       const query = params.toString();
@@ -10427,10 +10447,11 @@ export function useCheckJob(org: string, uid: string, opts?: JobsScope) {
 // /checks association endpoint.
 
 // One concrete activation of a (possibly recurring) maintenance window.
-// Mirrors models.Occurrence on the backend.
+// Mirrors models.Occurrence on the backend. `endAt` is null for an open-ended
+// one-time window (issue #1877).
 export interface MaintenanceOccurrence {
   startAt: string;
-  endAt: string;
+  endAt: string | null;
 }
 
 export interface MaintenanceWindow {
@@ -10438,7 +10459,8 @@ export interface MaintenanceWindow {
   title: string;
   description?: string;
   startAt: string;
-  endAt: string;
+  /** null = open-ended one-time window (no end time yet, issue #1877). */
+  endAt: string | null;
   recurrence: "none" | "daily" | "weekly" | "monthly";
   recurrenceEnd?: string;
   createdBy?: string;
@@ -10467,7 +10489,8 @@ export interface CreateMaintenanceWindowRequest {
   title: string;
   description?: string;
   startAt: string;
-  endAt: string;
+  /** null = open-ended one-time window; must be after startAt otherwise. */
+  endAt?: string | null;
   recurrence: string;
   recurrenceEnd?: string | null;
   statusPageUids?: string[];
@@ -10551,6 +10574,30 @@ export function useUpdateMaintenanceWindow(org: string, uid: string) {
         {
           method: "PATCH",
           body: JSON.stringify(request),
+        },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["maintenanceWindows", org] });
+      queryClient.invalidateQueries({
+        queryKey: ["maintenanceWindow", org, uid],
+      });
+    },
+  });
+}
+
+// "End now" on an open-ended one-time window (issue #1877): the server
+// stamps time.Now().UTC() as endAt. 404 when the window is gone; 409 when the
+// window is recurring, has not started yet, or already has an end.
+export function useEndMaintenanceWindow(org: string, uid: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<MaintenanceWindow>(
+        `/api/v1/orgs/${org}/maintenance-windows/${uid}/end`,
+        {
+          method: "POST",
+          body: JSON.stringify({}),
         },
       ),
     onSuccess: () => {

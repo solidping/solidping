@@ -440,7 +440,7 @@ func TestMaintenanceWindowSuppressesPublication(t *testing.T) {
 	s := newPubSetup(t, setupOptions{autoPublish: true, delaySeconds: 0})
 
 	window := models.NewMaintenanceWindow(s.org.UID, "Planned upgrade",
-		s.clk.Now().Add(-time.Hour), s.clk.Now().Add(time.Hour))
+		s.clk.Now().Add(-time.Hour), models.TimePtr(s.clk.Now().Add(time.Hour)))
 	r.NoError(s.dbSvc.CreateMaintenanceWindow(t.Context(), window))
 	r.NoError(s.dbSvc.SetMaintenanceWindowChecks(t.Context(), window.UID, []string{s.check.UID}, nil))
 

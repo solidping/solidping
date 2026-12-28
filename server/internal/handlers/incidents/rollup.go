@@ -179,7 +179,8 @@ func (s *Service) attachChildrenAtLevel(
 			// The cause of the parent is below it only on a graph that holds a
 			// cycle: attaching it back would suppress both, and page nobody.
 			if child.UID == parent.UID ||
-				(parent.CausedByIncidentUID != nil && child.UID == *parent.CausedByIncidentUID) {
+				(parent.CausedByIncidentUID != nil && child.UID == *parent.CausedByIncidentUID) ||
+				!canRollUpUnder(child.Quiet, parent) {
 				continue
 			}
 
@@ -231,6 +232,13 @@ func (s *Service) attachChildToRollupParent(
 		slog.WarnContext(ctx, "Failed to emit rollup event",
 			"childIncidentUid", child.UID, "error", err)
 	}
+}
+
+// canRollUpUnder reports whether a child incident may be suppressed in favor of
+// parent. An ordinary incident never rolls up under a quiet one: the quiet one
+// is not listed, escalated or published, so the outage would page nobody.
+func canRollUpUnder(childQuiet bool, parent *models.Incident) bool {
+	return childQuiet || !parent.Quiet
 }
 
 // findRollupRoot walks parents BFS up to depthCap, restricting to fully-hard
@@ -302,6 +310,10 @@ func (s *Service) findRollupRoot(
 		}
 
 		for _, inc := range incidents {
+			if !canRollUpUnder(child.QuietIncidents, inc) {
+				continue
+			}
+
 			candidateDepth := visited[inc.CheckUID]
 			if best == nil || candidateDepth > bestDepth ||
 				(candidateDepth == bestDepth && inc.StartedAt.Before(best.StartedAt)) {
@@ -403,7 +415,7 @@ func (s *Service) hardAncestorGatesConfirmation(
 
 		for _, uid := range hardParents {
 			ancestor, ok := ancestors[uid]
-			if !ok || ancestor == nil {
+			if !ok || !couldSuppress(ancestor, child) {
 				continue
 			}
 
@@ -430,6 +442,12 @@ func (s *Service) hardAncestorGatesConfirmation(
 	}
 
 	return false
+}
+
+// couldSuppress reports whether an incident of ancestor could suppress one of
+// child (canRollUpUnder). When it could not, there is nothing to wait for.
+func couldSuppress(ancestor, child *models.Check) bool {
+	return ancestor != nil && (child.QuietIncidents || !ancestor.QuietIncidents)
 }
 
 // ancestorHoldRemaining reports whether one ancestor currently gates a child's

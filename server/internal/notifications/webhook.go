@@ -108,6 +108,9 @@ type WebhookIncident struct {
 	// `incident.reminder` (spec 2026-10-12-16). Omitted on every other event,
 	// so existing receivers see the same payload.
 	ReminderCount int `json:"reminderCount,omitempty"`
+	// Quiet is true for an incident of a check that alerts without a listed
+	// incident (spec 2026-12-27-01). Omitted otherwise.
+	Quiet bool `json:"quiet,omitempty"`
 }
 
 // WebhookRegions is the regions block of a webhook incident. FailingRegions
@@ -463,6 +466,7 @@ func (s *WebhookSender) buildPayload(payload *Payload) WebhookPayload {
 		FailureCount:   payload.Incident.FailureCount,
 		RelapseCount:   payload.Incident.RelapseCount,
 		ResolutionType: payload.Incident.ResolutionType,
+		Quiet:          payload.Incident.Quiet,
 	}
 
 	if payload.EventType == eventTypeIncidentReminder {

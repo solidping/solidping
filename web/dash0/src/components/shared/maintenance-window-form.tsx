@@ -31,6 +31,15 @@ import {
 } from "@/components/ui/select";
 import { CheckMultiPicker } from "@/components/shared/check-multi-picker";
 import { MaintenanceScheduleSummary } from "@/components/shared/maintenance-schedule-summary";
+import { TimezoneCombobox } from "@/components/shared/timezone-combobox";
+import {
+  defaultBrowserTimezone,
+  defaultEndInput,
+  defaultStartInput,
+  formatUtcEquivalent,
+  utcToZonedInput,
+  zonedInputToUtc,
+} from "@/lib/maintenance-window-timezone";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { LeaveConfirmDialog } from "@/components/shared/leave-confirm-dialog";
 import { snapshotsEqual } from "@/lib/form-snapshot";
@@ -45,30 +54,6 @@ export interface MaintenanceWindowFormSubmit {
   window: CreateMaintenanceWindowRequest;
   checkUids: string[];
   checkGroupUids: string[];
-}
-
-// Converts an RFC3339/UTC instant to a value suitable for an
-// <input type="datetime-local">, using the instant's UTC wall-clock (no zone,
-// minute precision). Times are entered/stored in UTC so the chosen wall clock
-// matches the backend's UTC recurrence expansion exactly.
-function isoToUtcInput(iso?: string): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return (
-    `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}` +
-    `T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
-  );
-}
-
-// Converts a datetime-local value (interpreted as UTC wall-clock) back to an
-// RFC3339 UTC instant for the API.
-function utcInputToIso(local: string): string {
-  if (!local) return "";
-  const d = new Date(`${local}:00Z`);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toISOString();
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -207,8 +192,37 @@ export function MaintenanceWindowForm({
   );
 
   // --- one-time fields (recurrence === "none") -----------------------------
-  const [startAt, setStartAt] = useState(isoToUtcInput(initialData?.startAt));
-  const [endAt, setEndAt] = useState(isoToUtcInput(initialData?.endAt));
+  // Wall clock is entered in the selected zone and converted to UTC instants
+  // on save (issue #1877). The zone is NOT stored on the window: on both
+  // create and edit the picker defaults to the browser timezone (UTC
+  // fallback), and stored instants are rendered back in that zone.
+  const browserTimezone = useMemo(() => defaultBrowserTimezone(), []);
+  const [timezone, setTimezone] = useState(browserTimezone);
+
+  // datetime-local values interpreted in `timezone`.
+  const toZonedInputValue = (iso: string | null | undefined): string => {
+    if (!iso) return "";
+    const z = utcToZonedInput(iso, browserTimezone);
+    return z ? `${z.date}T${z.time}` : "";
+  };
+  const [startAt, setStartAt] = useState(() => {
+    return (
+      toZonedInputValue(initialData?.startAt) || defaultStartInput(browserTimezone)
+    );
+  });
+  // End defaults to Start + 30 min; it follows Start until edited by hand.
+  // In edit mode the stored End counts as explicit from the start, so changing
+  // Start must never silently rewrite the persisted End (issue #1877).
+  const [endTouched, setEndTouched] = useState(mode === "edit");
+  const [openEnded, setOpenEnded] = useState(
+    initialData?.recurrence === "none" && initialData?.endAt === null,
+  );
+  const [endAt, setEndAt] = useState(() => {
+    if (initialData?.recurrence === "none" && initialData?.endAt === null) {
+      return "";
+    }
+    return toZonedInputValue(initialData?.endAt) || defaultEndInput(defaultStartInput(browserTimezone));
+  });
 
   // --- recurring fields -----------------------------------------------------
   const initialStart = initialData?.startAt
@@ -276,8 +290,11 @@ export function MaintenanceWindowForm({
     title,
     description,
     recurrence,
+    timezone,
     startAt,
     endAt,
+    endTouched,
+    openEnded,
     startTime,
     durationValue,
     durationUnit,
@@ -316,12 +333,26 @@ export function MaintenanceWindowForm({
   // required fields for the chosen recurrence are not yet filled.
   const encode = (): CreateMaintenanceWindowRequest | null => {
     if (recurrence === "none") {
-      if (!startAt || !endAt) return null;
+      // Wall clock entered in `timezone` → UTC instants on save (issue #1877).
+      if (!startAt) return null;
+      const startIso = zonedInputToUtc(
+        startAt.slice(0, 10),
+        startAt.slice(11, 16),
+        timezone,
+      );
+      if (!startIso) return null;
+      const endIso = openEnded
+        ? null
+        : endAt
+          ? zonedInputToUtc(endAt.slice(0, 10), endAt.slice(11, 16), timezone)
+          : null;
+      if (!openEnded && !endIso) return null;
       return {
         title: title.trim(),
         description: description.trim() || undefined,
-        startAt: utcInputToIso(startAt),
-        endAt: utcInputToIso(endAt),
+        startAt: startIso,
+        // null = open-ended one-time window (wire: endAt always serialized).
+        endAt: endIso,
         recurrence: "none",
         recurrenceEnd: null,
         statusPageUids,
@@ -365,7 +396,7 @@ export function MaintenanceWindowForm({
       title: encoded.title || "—",
       description: encoded.description,
       startAt: encoded.startAt,
-      endAt: encoded.endAt,
+      endAt: encoded.endAt ?? null,
       recurrence: encoded.recurrence as Recurrence,
       recurrenceEnd: encoded.recurrenceEnd ?? undefined,
       createdAt: initialData?.createdAt ?? new Date().toISOString(),
@@ -376,8 +407,10 @@ export function MaintenanceWindowForm({
     title,
     description,
     recurrence,
+    timezone,
     startAt,
     endAt,
+    openEnded,
     startTime,
     durationValue,
     durationUnit,
@@ -395,11 +428,22 @@ export function MaintenanceWindowForm({
     if (!title.trim()) next.title = t("form.errors.titleRequired");
 
     if (recurrence === "none") {
-      // Both inputs are UTC wall-clock; compare as UTC instants.
-      const start = startAt ? new Date(`${startAt}:00Z`) : null;
-      const end = endAt ? new Date(`${endAt}:00Z`) : null;
-      if (start && end && end <= start) {
-        next.endAt = t("form.errors.endAfterStart");
+      // Instants are computed from the wall clock in `timezone`; End must be
+      // strictly after Start, unless the window is open-ended (no End).
+      if (!openEnded) {
+        const start = startAt
+          ? zonedInputToUtc(startAt.slice(0, 10), startAt.slice(11, 16), timezone)
+          : null;
+        const end = endAt
+          ? zonedInputToUtc(endAt.slice(0, 10), endAt.slice(11, 16), timezone)
+          : null;
+        if (!start) next.startAt = t("form.errors.startRequired");
+        if (!end) next.endAt = t("form.errors.endRequired");
+        if (start && end && end <= start) {
+          next.endAt = t("form.errors.endAfterStart");
+        }
+      } else if (!startAt) {
+        next.startAt = t("form.errors.startRequired");
       }
     } else {
       if (durationMs <= 0) next.duration = t("form.errors.durationRequired");
@@ -431,8 +475,54 @@ export function MaintenanceWindowForm({
   const canSubmit =
     Boolean(title.trim()) &&
     (recurrence === "none"
-      ? Boolean(startAt && endAt)
+      ? Boolean(startAt) && (openEnded || Boolean(endAt))
       : Boolean(firstDay && startTime && durationMs > 0));
+
+  // One-time schedule handlers. While End has not been edited by hand it
+  // follows Start (+30 min); once edited it stops (issue #1877).
+  const handleStartChange = (value: string) => {
+    setStartAt(value);
+    if (!endTouched) setEndAt(defaultEndInput(value));
+  };
+  const handleEndChange = (value: string) => {
+    setEndAt(value);
+    setEndTouched(true);
+  };
+  // "Open-ended (no end time)": clears and disables End; unticking restores
+  // Start + 30 min and resets the touched flag so End follows Start again.
+  const handleOpenEndedChange = (checked: boolean) => {
+    setOpenEnded(checked);
+    if (checked) {
+      setEndAt("");
+    } else {
+      setEndAt(defaultEndInput(startAt));
+      setEndTouched(false);
+    }
+  };
+  // Zone switch (issue #1877): the picked zone is how the operator *reads* the
+  // schedule, so changing it must preserve the instants — convert the current
+  // wall clocks from the old zone to UTC and re-render them in the new zone
+  // (instead of reinterpreting the same digits in the new zone). endTouched is
+  // left as is; a value that fails to convert is left untouched.
+  const handleTimezoneChange = (next: string) => {
+    if (next === timezone) return;
+    const convert = (value: string): string => {
+      if (!value) return value;
+      const iso = zonedInputToUtc(
+        value.slice(0, 10),
+        value.slice(11, 16),
+        timezone,
+      );
+      if (!iso) return value;
+      const z = utcToZonedInput(iso, next);
+      return z ? `${z.date}T${z.time}` : value;
+    };
+    setStartAt(convert(startAt));
+    if (!openEnded) setEndAt(convert(endAt));
+    setTimezone(next);
+  };
+  // Reset link: shown when the picked zone differs from the browser zone.
+  const handleUseBrowserTimezone = () => handleTimezoneChange(browserTimezone);
 
   // 1–28 options for the day-of-month select.
   const domOptions = Array.from({ length: 28 }, (_, i) => i + 1);
@@ -525,13 +615,52 @@ export function MaintenanceWindowForm({
                 </SelectItem>
               </SelectContent>
             </Select>
-            <p
-              className="text-xs text-muted-foreground"
-              data-testid="mw-utc-note"
-            >
-              {t("form.utcNote")}
-            </p>
+            {recurrence === "none" ? (
+              <p
+                className="text-xs text-muted-foreground"
+                data-testid="mw-timezone-note"
+              >
+                {t("form.timezoneNote", { tz: timezone })}
+              </p>
+            ) : (
+              <p
+                className="text-xs text-muted-foreground"
+                data-testid="mw-utc-note"
+              >
+                {t("form.utcNote")}
+              </p>
+            )}
           </div>
+
+          {recurrence === "none" && (
+            // Timezone picker (issue #1877): searchable IANA combobox, default
+            // browser timezone, reset link when it differs. Same control as
+            // the on-call schedule form.
+            <div className="space-y-2 sm:max-w-xs">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="mw-timezone">{t("form.timezone")}</Label>
+                {browserTimezone && timezone !== browserTimezone && (
+                  <button
+                    type="button"
+                    onClick={handleUseBrowserTimezone}
+                    className="text-xs text-muted-foreground hover:text-foreground hover:underline"
+                    data-testid="mw-timezone-use-browser"
+                  >
+                    {t("form.timezoneUseBrowser", { tz: browserTimezone })}
+                  </button>
+                )}
+              </div>
+              <TimezoneCombobox
+                id="mw-timezone"
+                value={timezone}
+                onChange={handleTimezoneChange}
+                placeholder={t("form.timezonePlaceholder")}
+                searchPlaceholder={t("form.timezoneSearch")}
+                emptyLabel={t("form.noTimezones")}
+                testId="mw-timezone-select"
+              />
+            </div>
+          )}
 
           {recurrence === "none" ? (
             // One-time: full start/end datetimes are correct here.
@@ -543,9 +672,14 @@ export function MaintenanceWindowForm({
                   data-testid="mw-start-input"
                   type="datetime-local"
                   value={startAt}
-                  onChange={(e) => setStartAt(e.target.value)}
+                  onChange={(e) => handleStartChange(e.target.value)}
                   required
                 />
+                {startAt && (
+                  <p className="font-mono text-xs text-muted-foreground" data-testid="mw-start-utc">
+                    {formatUtcEquivalent(startAt.slice(0, 10), startAt.slice(11, 16), timezone) || "—"}{" UTC"}
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="mw-end">{t("form.end")}</Label>
@@ -554,16 +688,45 @@ export function MaintenanceWindowForm({
                   data-testid="mw-end-input"
                   type="datetime-local"
                   value={endAt}
-                  onChange={(e) => setEndAt(e.target.value)}
-                  required
+                  onChange={(e) => handleEndChange(e.target.value)}
+                  disabled={openEnded}
+                  required={!openEnded}
                   aria-invalid={!!errors.endAt}
+                  placeholder={openEnded ? "—" : undefined}
                 />
+                {openEnded ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("form.openEndedHelp")}
+                  </p>
+                ) : (
+                  endAt && (
+                    <p className="font-mono text-xs text-muted-foreground" data-testid="mw-end-utc">
+                      {formatUtcEquivalent(endAt.slice(0, 10), endAt.slice(11, 16), timezone) || "—"}{" UTC"}
+                    </p>
+                  )
+                )}
                 {errors.endAt && (
                   <p className="text-xs text-destructive">{errors.endAt}</p>
                 )}
               </div>
             </div>
-          ) : (
+          ) : null}
+
+          {recurrence === "none" && (
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="mw-open-ended"
+                data-testid="mw-open-ended"
+                checked={openEnded}
+                onCheckedChange={(checked) => handleOpenEndedChange(checked === true)}
+              />
+              <Label htmlFor="mw-open-ended" className="font-normal">
+                {t("form.openEnded")}
+              </Label>
+            </div>
+          )}
+
+          {recurrence !== "none" ? (
             <div className="space-y-4">
               {/* Weekday chips (weekly) */}
               {recurrence === "weekly" && (
@@ -702,7 +865,7 @@ export function MaintenanceWindowForm({
                 </div>
               </div>
             </div>
-          )}
+          ) : null}
 
           {/* Live plain-language summary + next-occurrence preview */}
           {draft && <MaintenanceScheduleSummary window={draft} />}

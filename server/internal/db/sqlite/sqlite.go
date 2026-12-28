@@ -2825,6 +2825,9 @@ func applyDegradedFieldsSQLite(query *bun.UpdateQuery, update *models.CheckUpdat
 	if update.Inverted != nil {
 		query = query.Set("inverted = ?", *update.Inverted)
 	}
+	if update.QuietIncidents != nil {
+		query = query.Set("quiet_incidents = ?", *update.QuietIncidents)
+	}
 
 	if update.DegradedEvaluatedAt != nil {
 		query = query.Set("degraded_evaluated_at = ?", *update.DegradedEvaluatedAt)
@@ -4897,6 +4900,14 @@ func applyIncidentsFilter(query *bun.SelectQuery, filter *models.ListIncidentsFi
 
 	if filter.HideSuppressed {
 		query = query.Where("paging_suppressed = ?", false)
+	}
+
+	if filter.HideQuiet {
+		query = query.Where("quiet = ?", false)
+	}
+
+	if filter.QuietOnly {
+		query = query.Where("quiet = ?", true)
 	}
 
 	if filter.AckedOnly {
@@ -8170,13 +8181,16 @@ func (s *Service) ListMaintenanceWindows(
 
 	switch filter.Status {
 	case "active":
+		// An open-ended window (NULL end_at) runs until ended manually, so it
+		// counts as active once started (issue #1877).
 		query = query.
 			Where("start_at <= ?", now).
-			Where("end_at > ?", now)
+			Where("(end_at is null or end_at > ?)", now)
 	case "upcoming":
 		query = query.Where("start_at > ?", now)
 	case "past":
-		query = query.Where("end_at <= ?", now)
+		// NULL end_at is never past: an open-ended window runs until ended.
+		query = query.Where("end_at is not null and end_at <= ?", now)
 	}
 
 	if filter.Limit > 0 {
@@ -8212,7 +8226,10 @@ func (s *Service) UpdateMaintenanceWindow(
 		query = query.Set("start_at = ?", *update.StartAt)
 	}
 
-	if update.EndAt != nil {
+	if update.ClearEndAt {
+		// Open-ended window: end_at NULL (issue #1877). Wins over EndAt.
+		query = query.Set("end_at = NULL")
+	} else if update.EndAt != nil {
 		query = query.Set("end_at = ?", *update.EndAt)
 	}
 

@@ -95,6 +95,8 @@ import {
   CheckTypeTile,
 } from "@/components/shared/check-type-identity";
 import { CheckMultiPicker } from "@/components/shared/check-multi-picker";
+import { TimezoneCombobox } from "@/components/shared/timezone-combobox";
+import { defaultBrowserTimezone } from "@/lib/maintenance-window-timezone";
 import { CheckGroupPicker } from "@/components/shared/check-group-picker";
 import { NewCheckGroupDialog } from "@/components/shared/new-check-group-dialog";
 import { ParentGroupField } from "@/components/shared/parent-group-field";
@@ -194,6 +196,7 @@ import { Ipv6CapabilityBadge } from "@/components/shared/ipv6-capability";
 import { BrowserCapabilityIcon } from "@/components/shared/browser-capability";
 import { FlappingBadge } from "@/components/shared/flapping-badge";
 import { IncidentKindChip } from "@/components/shared/incident-kind-chip";
+import { QuietIncidentBadge } from "@/components/shared/quiet-incident-badge";
 import {
   formatBudgetSeconds,
   sloBudgetBarClass,
@@ -2580,6 +2583,17 @@ function ButtonsBadgesSection() {
             </div>
           }
           importLine={`import { IncidentKindChip } from "@/components/shared/incident-kind-chip";\n\n<IncidentKindChip kind={incident.kind} state={incident.state} />`}
+        />
+
+        <h3 className="text-sm font-medium">Quiet incident badge</h3>
+        <p className="text-sm text-muted-foreground">
+          An incident of a check that does not create incidents automatically:
+          it alerted, but it is not listed, escalated or published. Its tooltip
+          says so.
+        </p>
+        <ExampleRow
+          preview={<QuietIncidentBadge />}
+          importLine={`import { QuietIncidentBadge } from "@/components/shared/quiet-incident-badge";\n\n{incident.quiet && <QuietIncidentBadge />}`}
         />
 
         <h3 className="text-sm font-medium">Open-incident row tint</h3>
@@ -8044,7 +8058,52 @@ function MaintenanceScheduleSection() {
         </p>
         <MaintenanceScheduleSummary window={sampleWindow} />
       </div>
+
+      <TimezoneComboboxExample />
     </Section>
+  );
+}
+
+function TimezoneComboboxExample() {
+  const [tz, setTz] = useState(defaultBrowserTimezone());
+  const browserTz = defaultBrowserTimezone();
+  return (
+    <div className="space-y-2">
+      <h3 className="text-sm font-medium">Timezone combobox</h3>
+      <p className="text-xs text-muted-foreground">
+        import {"{ TimezoneCombobox }"} from
+        "@/components/shared/timezone-combobox"
+      </p>
+      <p className="text-xs text-muted-foreground">
+        Searchable IANA list over{" "}
+        <code>Intl.supportedValuesOf("timeZone")</code> (UTC fallback). Used
+        by the on-call schedule form and one-time maintenance windows. The
+        caller owns the default (browser zone) and the "use my timezone" reset
+        link shown here when the picked zone differs from the browser zone.
+      </p>
+      <div className="max-w-xs space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm">Timezone</span>
+          {tz !== browserTz && (
+            <button
+              type="button"
+              onClick={() => setTz(browserTz)}
+              className="text-xs text-muted-foreground hover:text-foreground hover:underline"
+            >
+              Use my timezone ({browserTz})
+            </button>
+          )}
+        </div>
+        <TimezoneCombobox
+          value={tz}
+          onChange={setTz}
+          placeholder="Europe/Paris"
+          searchPlaceholder="Search timezones…"
+          emptyLabel="No timezones found"
+          testId="dr-timezone-combobox"
+        />
+      </div>
+    </div>
   );
 }
 

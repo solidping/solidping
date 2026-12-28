@@ -126,6 +126,9 @@ Il n'est exporté sous `inverted: true` que lorsqu'il est défini ; l'omettre re
 la valeur par défaut (`false`), et le plan montre le changement. Le round-trip fonctionne :
 l'export le porte et un import ou un apply le restaure.
 
+`quietIncidents` fonctionne de la même façon : il n'est exporté sous `quietIncidents: true` que
+lorsqu'il est défini (voir [Alertes sans incident](./incidents.md#quiet)).
+
 ## Ce que signifie `secrets: stripped` {#what-secrets-stripped-means}
 
 Chaque export porte `secrets: stripped`, et c'est une promesse sur deux ensembles de clés :

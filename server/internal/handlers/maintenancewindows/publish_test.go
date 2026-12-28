@@ -77,9 +77,10 @@ func TestPublish_CreateAndUpdateRoundTrip(t *testing.T) {
 
 	f := newPublishFixture(t)
 	now := time.Now()
+	now2 := now.Add(2 * time.Hour)
 
 	resp := f.create(t, &CreateRequest{
-		Title: "DB", StartAt: now.Add(time.Hour), EndAt: now.Add(2 * time.Hour),
+		Title: "DB", StartAt: now.Add(time.Hour), EndAt: &now2,
 		StatusPageUIDs: []string{f.page.UID, f.page.UID},
 	})
 	require.Equal(t, []string{f.page.UID}, resp.StatusPageUIDs)
@@ -120,8 +121,9 @@ func TestPublish_ForeignOrgPageRejected(t *testing.T) {
 	require.NoError(t, f.svc.db.CreateStatusPage(ctx, foreign))
 
 	now := time.Now()
+	now2 := now.Add(2 * time.Hour)
 	_, err := f.svc.CreateMaintenanceWindow(ctx, f.org.Slug, &CreateRequest{
-		Title: "x", StartAt: now.Add(time.Hour), EndAt: now.Add(2 * time.Hour),
+		Title: "x", StartAt: now.Add(time.Hour), EndAt: &now2,
 		StatusPageUIDs: []string{foreign.UID},
 	})
 
@@ -129,7 +131,7 @@ func TestPublish_ForeignOrgPageRejected(t *testing.T) {
 	require.ErrorAs(t, err, &unknown)
 	require.Equal(t, "statusPageUids[0]", unknown.Field)
 
-	win := f.create(t, &CreateRequest{Title: "ok", StartAt: now.Add(time.Hour), EndAt: now.Add(2 * time.Hour)})
+	win := f.create(t, &CreateRequest{Title: "ok", StartAt: now.Add(time.Hour), EndAt: &now2})
 	_, err = f.svc.UpdateMaintenanceWindow(ctx, f.org.Slug, win.UID, &UpdateRequest{
 		StatusPageUIDs: []string{"not-a-uuid"},
 	})
@@ -141,9 +143,10 @@ func TestPublish_NotifyOnce(t *testing.T) {
 
 	f := newPublishFixture(t)
 	now := time.Now()
+	now2 := now.Add(2 * time.Hour)
 
 	resp := f.create(t, &CreateRequest{
-		Title: "DB", StartAt: now.Add(time.Hour), EndAt: now.Add(2 * time.Hour),
+		Title: "DB", StartAt: now.Add(time.Hour), EndAt: &now2,
 		StatusPageUIDs: []string{f.page.UID}, NotifySubscribers: true,
 	})
 	f.svc.notifyWG.Wait()
@@ -166,22 +169,23 @@ func TestPublish_NotifyRules(t *testing.T) {
 
 	f := newPublishFixture(t)
 	now := time.Now()
+	now2 := now.Add(2 * time.Hour)
 	yes := true
 
 	// Flag off by default: nothing is sent.
 	off := f.create(t, &CreateRequest{
-		Title: "off", StartAt: now.Add(time.Hour), EndAt: now.Add(2 * time.Hour),
+		Title: "off", StartAt: now.Add(time.Hour), EndAt: &now2,
 		StatusPageUIDs: []string{f.page.UID},
 	})
 
 	// Flag on but no page: nothing to notify.
 	f.create(t, &CreateRequest{
-		Title: "nopage", StartAt: now.Add(time.Hour), EndAt: now.Add(2 * time.Hour), NotifySubscribers: true,
+		Title: "nopage", StartAt: now.Add(time.Hour), EndAt: &now2, NotifySubscribers: true,
 	})
 
 	// Already ended: nobody is told about the past.
 	f.create(t, &CreateRequest{
-		Title: "past", StartAt: now.Add(-3 * time.Hour), EndAt: now.Add(-2 * time.Hour),
+		Title: "past", StartAt: now.Add(-3 * time.Hour), EndAt: models.TimePtr(now.Add(-2 * time.Hour)),
 		StatusPageUIDs: []string{f.page.UID}, NotifySubscribers: true,
 	})
 	f.svc.notifyWG.Wait()

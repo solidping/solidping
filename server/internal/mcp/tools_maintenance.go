@@ -161,8 +161,9 @@ func createMaintenanceWindowDef() ToolDefinition {
 					"Must be earlier than endAt.",
 			),
 			propEndAt: stringProp(
-				"RFC3339 end timestamp (required), e.g. \"2026-05-03T23:00:00Z\". " +
-					"Must be later than startAt.",
+				"RFC3339 end timestamp, e.g. \"2026-05-03T23:00:00Z\". Must be later than " +
+					"startAt. Required for recurring windows (daily/weekly/monthly); omit for " +
+					"a one-time window to make it open-ended (no end time).",
 			),
 			schemaKeyDescription: stringProp("Optional free-text description of the work."),
 			propRecurrence:       stringProp(recurrenceDoc),
@@ -186,7 +187,7 @@ func createMaintenanceWindowDef() ToolDefinition {
 				"Optional (default false): mail the subscribers of the selected pages once, " +
 					"when the window is published. Ignored without statusPageUids.",
 			),
-		}, []string{propTitle, propStartAt, propEndAt}),
+		}, []string{propTitle, propStartAt}),
 		OutputSchema: maintenanceWindowOutputSchema(),
 		Annotations:  createAnnotations("Create maintenance window"),
 	}
@@ -226,16 +227,28 @@ func buildCreateMaintenanceRequest(args map[string]any) (*maintenancewindows.Cre
 	}
 	startStr := getStringArg(args, propStartAt)
 	endStr := getStringArg(args, propEndAt)
-	if startStr == "" || endStr == "" {
-		return nil, "startAt and endAt are required (RFC3339)"
+	if startStr == "" {
+		return nil, "startAt is required (RFC3339)"
 	}
 	start, err := time.Parse(time.RFC3339, startStr)
 	if err != nil {
 		return nil, "startAt must be RFC3339: " + err.Error()
 	}
-	end, err := time.Parse(time.RFC3339, endStr)
-	if err != nil {
-		return nil, "endAt must be RFC3339: " + err.Error()
+
+	var end *time.Time
+	if endStr != "" {
+		parsed, perr := time.Parse(time.RFC3339, endStr)
+		if perr != nil {
+			return nil, "endAt must be RFC3339: " + perr.Error()
+		}
+
+		end = &parsed
+	}
+
+	// Recurring windows need an end; an omitted endAt is open-ended and only
+	// valid for a one-time window.
+	if end == nil && recurrenceOfMCP(getStringArg(args, propRecurrence)) != "none" {
+		return nil, "endAt is required for recurring windows (daily/weekly/monthly)"
 	}
 
 	req := &maintenancewindows.CreateRequest{
@@ -274,10 +287,12 @@ func updateMaintenanceWindowDef() ToolDefinition {
 			"never touches attachments. Requires the mcp scope (mcp:read tokens are " +
 			"refused) and at least the user role in the organization.",
 		InputSchema: objectSchema(map[string]any{
-			propUID:              stringProp("Maintenance window UID (required)."),
-			propTitle:            stringProp("New title for the maintenance window."),
-			propStartAt:          stringProp("New start (RFC3339, e.g. \"2026-05-03T22:00:00Z\")."),
-			propEndAt:            stringProp("New end (RFC3339, for example 2026-10-01T04:00:00Z; must be later than startAt)."),
+			propUID:     stringProp("Maintenance window UID (required)."),
+			propTitle:   stringProp("New title for the maintenance window."),
+			propStartAt: stringProp("New start (RFC3339, e.g. \"2026-05-03T22:00:00Z\")."),
+			propEndAt: stringProp("New end (RFC3339, for example 2026-10-01T04:00:00Z; must be later than startAt). " +
+				"Clearing the end (making a window open-ended) is not supported here: " +
+				"pass endAt: null in a raw API PATCH instead."),
 			schemaKeyDescription: stringProp("New free-text description shown in the UI."),
 			propRecurrence: stringProp(recurrenceDoc +
 				" When updating, omitting this field keeps the current recurrence; " +
@@ -441,4 +456,13 @@ func (h *Handler) toolSetMaintenanceWindowChecks(
 		propCheckUIDs:      checkUIDs,
 		propCheckGroupUIDs: groupUIDs,
 	})
+}
+
+// recurrenceOfMCP maps an omitted recurrence to "none" (the server default).
+func recurrenceOfMCP(r string) string {
+	if r == "" {
+		return "none"
+	}
+
+	return r
 }

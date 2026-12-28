@@ -179,9 +179,14 @@ func (s *Service) exportWindows(
 
 		exported := checks.ExportMaintenanceWindow{
 			Slug: slug, Title: row.Title, Description: deref(row.Description),
-			StartAt: row.StartAt.UTC().Truncate(time.Second), EndAt: row.EndAt.UTC().Truncate(time.Second),
+			StartAt:    row.StartAt.UTC().Truncate(time.Second),
 			Recurrence: row.Recurrence, RecurrenceEnd: row.RecurrenceEnd, Checks: slugs,
 			StatusPages: pageSlugs,
+		}
+		// An open-ended one-time window (NULL end_at) exports without endAt.
+		if row.EndAt != nil {
+			end := row.EndAt.UTC().Truncate(time.Second)
+			exported.EndAt = &end
 		}
 		if row.NotifySubscribers {
 			exported.NotifySubscribers = ptr(true)

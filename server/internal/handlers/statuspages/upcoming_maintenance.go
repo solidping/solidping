@@ -24,9 +24,10 @@ type PublicMaintenance struct {
 	UID   string `json:"uid"`
 	Title string `json:"title"`
 	// Description is operator-authored plain text; omitted when empty.
-	Description string    `json:"description,omitempty"`
-	StartsAt    time.Time `json:"startsAt"`
-	EndsAt      time.Time `json:"endsAt"`
+	Description string     `json:"description,omitempty"`
+	StartsAt    time.Time  `json:"startsAt"`
+	EndsAt      *time.Time `json:"endsAt"`
+	// EndsAt is NULL for an open-ended occurrence ("until further notice").
 	// Active is true while the occurrence is in progress.
 	Active bool `json:"active"`
 	// AffectedResources are the page's own public resource names the window

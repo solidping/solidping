@@ -57,6 +57,7 @@
   "incidentActions": {
     "ack": "Je m'en occupe",
     "viewIncident": "Voir l'incident",
+    "viewDetails": "Voir les détails",
     "ackExplain": "« Je m'en occupe » prévient votre équipe que vous prenez l'incident en charge et arrête l'escalade.",
     "ackExpires": "Le lien est valable jusqu'au {date}."
   },

@@ -202,11 +202,16 @@ test.describe("Maintenance windows", () => {
     await page.getByTestId("mw-new-button").click();
     await page.waitForURL(/\/maintenance-windows\/new/);
 
-    // The "all times are UTC" affordance is visible on the form.
-    await expect(page.getByTestId("mw-utc-note")).toBeVisible();
+    // The one-time form shows the zone note (times entered in the browser's
+    // zone, stored in UTC); the "all times are UTC" note appears only for
+    // recurring windows.
+    await expect(page.getByTestId("mw-timezone-note")).toBeVisible();
 
     await page.getByTestId("mw-recurrence-select").click();
     await page.getByRole("option", { name: "Weekly" }).click();
+
+    // Recurring windows keep the UTC-labeled note.
+    await expect(page.getByTestId("mw-utc-note")).toBeVisible();
 
     // Pick a far-future first day so the preview is non-empty, and Monday.
     await page.getByTestId("mw-first-day-input").fill("2030-01-07"); // a Monday
@@ -381,6 +386,147 @@ test.describe("Maintenance windows", () => {
 
     await page.waitForURL(/\/maintenance-windows\/[^/]+$/, { timeout: 10000 });
     await expect(page.getByRole("heading", { name: newTitle })).toBeVisible();
+  });
+
+  test("timezone picker: browser zone default, UTC override with reset link, UTC equivalents", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+    await gotoList(page);
+    await page.getByTestId("mw-new-button").click();
+    await page.waitForURL(/\/maintenance-windows\/new/);
+
+    // Defaults to the pinned browser zone (America/New_York); no reset link.
+    await expect(page.getByTestId("mw-timezone-select")).toContainText(
+      "America/New_York",
+    );
+    await expect(page.getByTestId("mw-timezone-use-browser")).toHaveCount(0);
+
+    // Times are shown in the picked zone with a UTC cross-check under each
+    // field: 02:00 New York (EST, UTC-5) = 07:00 UTC; end follows +30 min.
+    await page.getByTestId("mw-start-input").fill("2030-01-01T02:00");
+    await expect(page.getByTestId("mw-start-utc")).toContainText("07:00");
+    await expect(page.getByTestId("mw-start-utc")).toContainText("UTC");
+    await expect(page.getByTestId("mw-end-input")).toHaveValue(
+      "2030-01-01T02:30",
+    );
+    await expect(page.getByTestId("mw-end-utc")).toContainText("07:30");
+
+    // Pick UTC via the searchable combobox; the reset link appears.
+    await page.getByTestId("mw-timezone-select").click();
+    await page.locator("[cmdk-input]").fill("UTC");
+    await page.getByRole("option", { name: "UTC", exact: true }).click();
+    await expect(page.getByTestId("mw-timezone-select")).toContainText("UTC");
+    await expect(page.getByTestId("mw-timezone-use-browser")).toBeVisible();
+    await expect(page.getByTestId("mw-timezone-use-browser")).toContainText(
+      "America/New_York",
+    );
+
+    // Switching the picker preserves the instants: 02:00 New York (07:00
+    // UTC) converts to 07:00 wall clock in UTC; the UTC equivalents are
+    // unchanged.
+    await expect(page.getByTestId("mw-start-input")).toHaveValue(
+      "2030-01-01T07:00",
+    );
+    await expect(page.getByTestId("mw-end-input")).toHaveValue(
+      "2030-01-01T07:30",
+    );
+    await expect(page.getByTestId("mw-start-utc")).toContainText("07:00");
+    await expect(page.getByTestId("mw-end-utc")).toContainText("07:30");
+
+    // Reset back to the browser zone: wall clock is converted back to
+    // 02:00 / 02:30 New York; the reset link disappears.
+    await page.getByTestId("mw-timezone-use-browser").click();
+    await expect(page.getByTestId("mw-timezone-use-browser")).toHaveCount(0);
+    await expect(page.getByTestId("mw-start-input")).toHaveValue(
+      "2030-01-01T02:00",
+    );
+    await expect(page.getByTestId("mw-end-input")).toHaveValue(
+      "2030-01-01T02:30",
+    );
+    await expect(page.getByTestId("mw-start-utc")).toContainText("07:00");
+    await expect(page.getByTestId("mw-end-utc")).toContainText("07:30");
+
+    await page.screenshot({
+      path: `${SCREENSHOT_DIR}/maintenance-windows-timezone-picker.png`,
+      fullPage: true,
+    });
+  });
+
+  test("open-ended one-time window: create, detail 'no end time', End now", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+    const suffix = Date.now().toString().slice(-9);
+
+    await gotoList(page);
+    await page.getByTestId("mw-new-button").click();
+    await page.waitForURL(/\/maintenance-windows\/new/);
+    await page.waitForLoadState("networkidle");
+
+    const title = `e2e open-ended ${suffix}`;
+    await page.getByTestId("mw-title-input").fill(title);
+    // Start in the past so the window is active on the detail page.
+    await page.getByTestId("mw-start-input").fill("2020-01-01T02:00");
+
+    // Open-ended: End clears and disables; the summary reads 'no end time'.
+    await page.getByTestId("mw-open-ended").click();
+    await expect(page.getByTestId("mw-end-input")).toBeDisabled();
+    await expect(page.getByTestId("mw-end-input")).toHaveValue("");
+    await expect(page.getByTestId("mw-schedule-summary")).toContainText(
+      "no end time",
+    );
+
+    await page.getByTestId("mw-submit-button").click();
+    await page.waitForURL(/\/maintenance-windows\/[^/]+$/, { timeout: 10000 });
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+
+    // Detail: End row reads "no end time"; the window is active (started in
+    // the past), so "End now" is offered.
+    await expect(page.getByTestId("mw-detail-end")).toContainText(
+      "No end time",
+    );
+    const endNow = page.getByTestId("mw-detail-end-now-button");
+    await expect(endNow).toBeVisible();
+
+    await endNow.click();
+    await expect(page.getByTestId("mw-detail-end-now-dialog")).toBeVisible();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "End window" })
+      .click();
+
+    // The server stamps the end; the End row no longer reads "no end time".
+    await expect(page.getByTestId("mw-detail-end")).not.toContainText(
+      "No end time",
+    );
+
+    await page.screenshot({
+      path: `${SCREENSHOT_DIR}/maintenance-windows-open-ended-ended.png`,
+      fullPage: true,
+    });
+  });
+
+  test("open-ended 'End now' is hidden for a not-yet-started window", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+    const suffix = Date.now().toString().slice(-9);
+
+    await gotoList(page);
+    await page.getByTestId("mw-new-button").click();
+    await page.waitForURL(/\/maintenance-windows\/new/);
+    const title = `e2e open-ended future ${suffix}`;
+    await page.getByTestId("mw-title-input").fill(title);
+    await page.getByTestId("mw-start-input").fill("2030-06-01T02:00");
+    await page.getByTestId("mw-open-ended").click();
+    await page.getByTestId("mw-submit-button").click();
+    await page.waitForURL(/\/maintenance-windows\/[^/]+$/, { timeout: 10000 });
+
+    await expect(page.getByTestId("mw-detail-end")).toContainText(
+      "No end time",
+    );
+    await expect(page.getByTestId("mw-detail-end-now-button")).toHaveCount(0);
   });
 
   test("delete a window via the detail red trash; returns to list", async ({

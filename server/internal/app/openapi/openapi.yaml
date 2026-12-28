@@ -6661,6 +6661,17 @@ paths:
           schema:
             type: string
           example: "degraded"
+        - name: quiet
+          in: query
+          description: >-
+            Quiet incidents, those of a check with `quietIncidents`: `exclude`
+            (default) leaves them out, `include` lists them with the others,
+            `only` lists nothing else. Any other value answers 400
+            VALIDATION_ERROR.
+          schema:
+            type: string
+            enum: [exclude, include, only]
+            default: exclude
         - name: cursor
           in: query
           description: >-
@@ -12019,6 +12030,34 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/v1/orgs/{org}/maintenance-windows/{uid}/end:
+    post:
+      tags: [Maintenance Windows]
+      summary: End an open-ended one-time maintenance window now
+      operationId: endMaintenanceWindow
+      description: >-
+        Stamps the end of an open-ended one-time window (null endAt) at the
+        server's current time. Answers 409 CONFLICT when the window is
+        recurring, has not started yet, or already has an end time.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - $ref: "#/components/parameters/MaintenanceWindowUidPath"
+      responses:
+        "200":
+          description: Maintenance window ended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceWindow"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /api/v1/orgs/{org}/maintenance-windows/{uid}/checks:
     get:
@@ -18423,6 +18462,17 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any.
+        quietIncidents:
+          type: boolean
+          default: false
+          description: >-
+            The check alerts without a listed incident: a failure and a recovery
+            still notify its channels, but its incidents are quiet. They are left
+            out of the default incident list and the insights, never escalate,
+            never send a reminder and are never published on a status page.
+            Availability still counts them. The dashboard shows the opposite,
+            "Create incidents automatically". Applies from the next incident,
+            an open one keeps its kind.
         inverted:
           type: boolean
           default: false
@@ -19178,6 +19228,17 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any.
+        quietIncidents:
+          type: boolean
+          default: false
+          description: >-
+            The check alerts without a listed incident: a failure and a recovery
+            still notify its channels, but its incidents are quiet. They are left
+            out of the default incident list and the insights, never escalate,
+            never send a reminder and are never published on a status page.
+            Availability still counts them. The dashboard shows the opposite,
+            "Create incidents automatically". Applies from the next incident,
+            an open one keeps its kind. Defaults to false.
         inverted:
           type: boolean
           default: false
@@ -19474,6 +19535,16 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any. Omit to leave unchanged.
+        quietIncidents:
+          type: boolean
+          description: >-
+            The check alerts without a listed incident: a failure and a recovery
+            still notify its channels, but its incidents are quiet. They are left
+            out of the default incident list and the insights, never escalate,
+            never send a reminder and are never published on a status page.
+            Availability still counts them. The dashboard shows the opposite,
+            "Create incidents automatically". Applies from the next incident,
+            an open one keeps its kind. Omit to leave unchanged.
         inverted:
           type: boolean
           description: >-
@@ -19510,6 +19581,18 @@ components:
             Sent explicitly by import/apply: `null` moves a check back to the
             organization default; omit to leave unchanged.
           example: 3600
+        quietIncidents:
+          type: boolean
+          default: false
+          description: >-
+            The check alerts without a listed incident: a failure and a recovery
+            still notify its channels, but its incidents are quiet. They are left
+            out of the default incident list and the insights, never escalate,
+            never send a reminder and are never published on a status page.
+            Availability still counts them. The dashboard shows the opposite,
+            "Create incidents automatically". Applies from the next incident,
+            an open one keeps its kind. Defaults to false on create; omit to leave
+            unchanged.
         inverted:
           type: boolean
           default: false
@@ -20971,6 +21054,12 @@ components:
             reopened — a snapshot, not a live value. 0 (omitted) means it
             opened at the base level, not escalated by the adaptive-recovery
             flapping layer.
+        quiet:
+          type: boolean
+          description: >-
+            True for an incident of a check with `quietIncidents` when it
+            opened: it alerted, but it is not listed by default, not escalated
+            and not published. Omitted when false.
         title:
           type: string
         titleI18n:
@@ -25021,6 +25110,8 @@ components:
         endAt:
           type: string
           format: date-time
+          nullable: true
+          description: null for an open-ended occurrence.
 
     ApplyPlanEntry:
       type: object
@@ -25114,6 +25205,10 @@ components:
         endAt:
           type: string
           format: date-time
+          nullable: true
+          description: >-
+            When the window ends. null means open-ended (runs until ended
+            manually; one-time windows only, via the end endpoint).
         recurrence:
           type: string
           description: "One of: none, daily, weekly, monthly"
@@ -25604,7 +25699,7 @@ components:
 
     CreateMaintenanceWindowRequest:
       type: object
-      required: [title, startAt, endAt]
+      required: [title, startAt]
       properties:
         slug:
           type: string
@@ -25619,6 +25714,11 @@ components:
         endAt:
           type: string
           format: date-time
+          nullable: true
+          description: >-
+            When the window ends. Required for recurring windows
+            (daily/weekly/monthly) and must be after startAt; omit for a
+            one-time window to make it open-ended (null endAt).
         recurrence:
           type: string
           description: "One of: none, daily, weekly, monthly"
@@ -25654,6 +25754,12 @@ components:
         endAt:
           type: string
           format: date-time
+          nullable: true
+          # Without it the Go client sends "endAt": null for an unset field.
+          x-omitempty: true
+          description: >-
+            New end. Omit to keep the current one; null clears it (open-ended,
+            one-time windows only); a value must be after startAt.
         recurrence:
           type: string
         recurrenceEnd:

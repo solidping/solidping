@@ -57,6 +57,7 @@
   "incidentActions": {
     "ack": "I'm on it",
     "viewIncident": "View incident",
+    "viewDetails": "View details",
     "ackExplain": "\"I'm on it\" tells your team you are handling it and stops escalation.",
     "ackExpires": "The link works until {date}."
   },

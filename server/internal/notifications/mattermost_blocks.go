@@ -302,7 +302,8 @@ func buildMattermostActions(
 
 	if openURL := incidentDashURL(payload.AppBaseURL, payload.OrgSlug, payload.Incident); openURL != "" {
 		buttons = append(buttons, MattermostBlock{
-			Type: mattermostBlockTypeButton, Text: mattermostButtonOpen, ActionID: mattermostActionIDOpen,
+			Type: mattermostBlockTypeButton, Text: incidentLinkLabel(payload.Incident, mattermostButtonOpen),
+			ActionID: mattermostActionIDOpen,
 		})
 		actions[mattermostActionIDOpen] = MattermostAction{Type: mattermostActionTypeOpenURL, URL: openURL}
 	}
@@ -325,7 +326,7 @@ func buildMattermostActions(
 // unacknowledged incident can be taken from the alert. Comment and resolved
 // notices deliberately do not offer it.
 func canAcknowledge(payload *Payload) bool {
-	if payload == nil || payload.Incident == nil {
+	if payload == nil || payload.Incident == nil || payload.Incident.Quiet {
 		return false
 	}
 

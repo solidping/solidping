@@ -301,6 +301,7 @@ func (h *Handler) openIncidents(ctx context.Context, orgUID string) []*models.In
 		OrganizationUID: orgUID,
 		States:          []models.IncidentState{models.IncidentStateActive},
 		HideSuppressed:  true,
+		HideQuiet:       true,
 	})
 	if err != nil {
 		h.log.WarnContext(ctx, "failed to list open incidents", "orgUid", orgUID, "error", err)

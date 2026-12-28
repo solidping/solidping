@@ -57,6 +57,7 @@
   "incidentActions": {
     "ack": "Me ne occupo",
     "viewIncident": "Vedi l'incidente",
+    "viewDetails": "Vedi i dettagli",
     "ackExplain": "\"Me ne occupo\" comunica al tuo team che stai gestendo la situazione e interrompe l'escalation.",
     "ackExpires": "Il link resta valido fino a {date}."
   },

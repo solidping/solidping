@@ -3630,6 +3630,27 @@ func (e NotificationPagingCoverageCoveredBy) Valid() bool {
 	}
 }
 
+// Defines values for OrgAgentLanAccessMode.
+const (
+	OrgAgentLanAccessModeAll        OrgAgentLanAccessMode = "all"
+	OrgAgentLanAccessModeDefaultAll OrgAgentLanAccessMode = "default-all"
+	OrgAgentLanAccessModeList       OrgAgentLanAccessMode = "list"
+)
+
+// Valid indicates whether the value is a known member of the OrgAgentLanAccessMode enum.
+func (e OrgAgentLanAccessMode) Valid() bool {
+	switch e {
+	case OrgAgentLanAccessModeAll:
+		return true
+	case OrgAgentLanAccessModeDefaultAll:
+		return true
+	case OrgAgentLanAccessModeList:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrgAgentStartReason.
 const (
 	OrgAgentStartReasonBrownout OrgAgentStartReason = "brownout"
@@ -6144,6 +6165,27 @@ func (e ExportEventsParamsFormat) Valid() bool {
 	}
 }
 
+// Defines values for ListIncidentsParamsQuiet.
+const (
+	ListIncidentsParamsQuietExclude ListIncidentsParamsQuiet = "exclude"
+	ListIncidentsParamsQuietInclude ListIncidentsParamsQuiet = "include"
+	ListIncidentsParamsQuietOnly    ListIncidentsParamsQuiet = "only"
+)
+
+// Valid indicates whether the value is a known member of the ListIncidentsParamsQuiet enum.
+func (e ListIncidentsParamsQuiet) Valid() bool {
+	switch e {
+	case ListIncidentsParamsQuietExclude:
+		return true
+	case ListIncidentsParamsQuietInclude:
+		return true
+	case ListIncidentsParamsQuietOnly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListIncidentsParamsOrder.
 const (
 	ListIncidentsParamsOrderAsc  ListIncidentsParamsOrder = "asc"
@@ -7637,6 +7679,9 @@ type Check struct {
 	// Placement Placement intent. `pinned`: `regions` is an explicit list and never moves — if its region goes dark the check goes `stale`. `auto`: the scheduler places the check on `regionCount` healthy regions (candidates: the org default regions, then the system default regions, then every other declared region, filtered by `regionPool` and the regions' capabilities) and moves it off a region that goes dark. Private locations are pinned-only.
 	Placement *CheckPlacement `json:"placement,omitempty"`
 
+	// QuietIncidents The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts them. The dashboard shows the opposite, "Create incidents automatically". Applies from the next incident, an open one keeps its kind.
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
+
 	// RegionCount Automatic placement only — how many regions run the check. Null for a pinned check.
 	RegionCount *int `json:"regionCount"`
 
@@ -8071,6 +8116,9 @@ type CheckListItem struct {
 
 	// Placement Placement intent. `pinned`: `regions` is an explicit list and never moves — if its region goes dark the check goes `stale`. `auto`: the scheduler places the check on `regionCount` healthy regions (candidates: the org default regions, then the system default regions, then every other declared region, filtered by `regionPool` and the regions' capabilities) and moves it off a region that goes dark. Private locations are pinned-only.
 	Placement *CheckListItemPlacement `json:"placement,omitempty"`
+
+	// QuietIncidents The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts them. The dashboard shows the opposite, "Create incidents automatically". Applies from the next incident, an open one keeps its kind.
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
 
 	// RegionCount Automatic placement only — how many regions run the check. Null for a pinned check.
 	RegionCount *int `json:"regionCount"`
@@ -8647,6 +8695,9 @@ type CreateCheckFromTemplateRequest struct {
 	// Placement `pinned` or `auto`. Omitted: an explicit `regions` list means pinned; otherwise the check is placed automatically (unless the organization's own `default_regions` names a private location, which keeps the pinned default). `auto` with a non-empty `regions` is rejected.
 	Placement *CreateCheckFromTemplateRequestPlacement `json:"placement,omitempty"`
 
+	// QuietIncidents The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts them. The dashboard shows the opposite, "Create incidents automatically". Applies from the next incident, an open one keeps its kind. Defaults to false.
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
+
 	// RegionCount Automatic placement: how many regions run the check. Default 2, capped by the number of eligible regions and by the organization's checks-per-minute limit — the response carries a `PLACEMENT_REGION_COUNT_REDUCED` warning when it was reduced. Implies `auto`.
 	RegionCount *int `json:"regionCount,omitempty"`
 
@@ -8774,6 +8825,9 @@ type CreateCheckRequest struct {
 	// Placement `pinned` or `auto`. Omitted: an explicit `regions` list means pinned; otherwise the check is placed automatically (unless the organization's own `default_regions` names a private location, which keeps the pinned default). `auto` with a non-empty `regions` is rejected.
 	Placement *CreateCheckRequestPlacement `json:"placement,omitempty"`
 
+	// QuietIncidents The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts them. The dashboard shows the opposite, "Create incidents automatically". Applies from the next incident, an open one keeps its kind. Defaults to false.
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
+
 	// RegionCount Automatic placement: how many regions run the check. Default 2, capped by the number of eligible regions and by the organization's checks-per-minute limit — the response carries a `PLACEMENT_REGION_COUNT_REDUCED` warning when it was reduced. Implies `auto`.
 	RegionCount *int `json:"regionCount,omitempty"`
 
@@ -8898,8 +8952,10 @@ type CreateJobRequest struct {
 
 // CreateMaintenanceWindowRequest defines model for CreateMaintenanceWindowRequest.
 type CreateMaintenanceWindowRequest struct {
-	Description *string   `json:"description,omitempty"`
-	EndAt       time.Time `json:"endAt"`
+	Description *string `json:"description,omitempty"`
+
+	// EndAt When the window ends. Required for recurring windows (daily/weekly/monthly) and must be after startAt; omit for a one-time window to make it open-ended (null endAt).
+	EndAt *time.Time `json:"endAt"`
 
 	// NotifySubscribers Mail the subscribers of the selected pages once, when the window is published. Pages added later are not notified; editing the dates does not re-notify.
 	NotifySubscribers *bool `json:"notifySubscribers,omitempty"`
@@ -10361,7 +10417,10 @@ type IncidentDetail struct {
 	Postmortem          *string             `json:"postmortem,omitempty"`
 	PostmortemUpdatedAt *time.Time          `json:"postmortemUpdatedAt,omitempty"`
 	PostmortemUpdatedBy *openapi_types.UUID `json:"postmortemUpdatedBy,omitempty"`
-	ResolvedAt          *time.Time          `json:"resolvedAt,omitempty"`
+
+	// Quiet True for an incident of a check with `quietIncidents` when it opened: it alerted, but it is not listed by default, not escalated and not published. Omitted when false.
+	Quiet      *bool      `json:"quiet,omitempty"`
+	ResolvedAt *time.Time `json:"resolvedAt,omitempty"`
 
 	// Severity Declared incidents only.
 	Severity *IncidentDetailSeverity `json:"severity,omitempty"`
@@ -11040,7 +11099,9 @@ type MaintenanceWindow struct {
 	CreatedAt   time.Time `json:"createdAt"`
 	CreatedBy   *string   `json:"createdBy,omitempty"`
 	Description *string   `json:"description,omitempty"`
-	EndAt       time.Time `json:"endAt"`
+
+	// EndAt When the window ends. null means open-ended (runs until ended manually; one-time windows only, via the end endpoint).
+	EndAt *time.Time `json:"endAt"`
 
 	// ManagedBy Name of the `sp apply` manifest that owns this window.
 	ManagedBy       *string                       `json:"managedBy,omitempty"`
@@ -11089,8 +11150,9 @@ type MaintenanceWindowListResponse struct {
 
 // MaintenanceWindowOccurrence defines model for MaintenanceWindowOccurrence.
 type MaintenanceWindowOccurrence struct {
-	EndAt   time.Time `json:"endAt"`
-	StartAt time.Time `json:"startAt"`
+	// EndAt null for an open-ended occurrence.
+	EndAt   *time.Time `json:"endAt"`
+	StartAt time.Time  `json:"startAt"`
 }
 
 // MeResponse defines model for MeResponse.
@@ -11729,13 +11791,22 @@ type OrgAgent struct {
 	DedicatedChecks *int       `json:"dedicatedChecks,omitempty"`
 	EnrolledAt      *time.Time `json:"enrolledAt,omitempty"`
 	Fingerprint     *string    `json:"fingerprint,omitempty"`
-	LastSeenAt      *time.Time `json:"lastSeenAt,omitempty"`
-	MinVersion      string     `json:"minVersion"`
-	Name            string     `json:"name"`
-	Online          bool       `json:"online"`
-	Outdated        bool       `json:"outdated"`
-	Region          string     `json:"region"`
-	RevokedAt       *time.Time `json:"revokedAt,omitempty"`
+
+	// LanAccess What the checks of this agent may reach. It is set on the agent (`SP_AGENT_ALLOWED_NETWORKS`) and only reported here. Null when the agent did not report it (an older agent).
+	LanAccess *struct {
+		// Mode `list` reaches what `networks` lists and nothing else. `default-all` reaches every network without the operator having chosen it: an agent enrolled before the setting existed.
+		Mode OrgAgentLanAccessMode `json:"mode"`
+
+		// Networks For the `list` mode: networks in CIDR notation, `public` (the internet) and `private` (every private network)
+		Networks []string `json:"networks"`
+	} `json:"lanAccess"`
+	LastSeenAt *time.Time `json:"lastSeenAt,omitempty"`
+	MinVersion string     `json:"minVersion"`
+	Name       string     `json:"name"`
+	Online     bool       `json:"online"`
+	Outdated   bool       `json:"outdated"`
+	Region     string     `json:"region"`
+	RevokedAt  *time.Time `json:"revokedAt,omitempty"`
 
 	// StartReason Why the agent started, as it reported it. Absent when it did not
 	StartReason *OrgAgentStartReason `json:"startReason,omitempty"`
@@ -11751,6 +11822,9 @@ type OrgAgent struct {
 	VersionSupported     bool           `json:"versionSupported"`
 	AdditionalProperties map[string]any `json:"-"`
 }
+
+// OrgAgentLanAccessMode `list` reaches what `networks` lists and nothing else. `default-all` reaches every network without the operator having chosen it: an agent enrolled before the setting existed.
+type OrgAgentLanAccessMode string
 
 // OrgAgentStartReason Why the agent started, as it reported it. Absent when it did not
 type OrgAgentStartReason string
@@ -14213,6 +14287,9 @@ type UpdateCheckRequest struct {
 	// Placement Switch the placement intent. `pinned` without `regions` freezes the current placement; `auto` without `regionCount` keeps the current region count (same cost) and keeps every current region that is still eligible and healthy.
 	Placement *UpdateCheckRequestPlacement `json:"placement,omitempty"`
 
+	// QuietIncidents The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts them. The dashboard shows the opposite, "Create incidents automatically". Applies from the next incident, an open one keeps its kind. Omit to leave unchanged.
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
+
 	// RegionCount Automatic placement: how many regions run the check (capped as on create). Implies `auto`.
 	RegionCount *int `json:"regionCount,omitempty"`
 
@@ -14290,7 +14367,9 @@ type UpdateIncidentPublicationRequestState string
 
 // UpdateMaintenanceWindowRequest defines model for UpdateMaintenanceWindowRequest.
 type UpdateMaintenanceWindowRequest struct {
-	Description       *string    `json:"description,omitempty"`
+	Description *string `json:"description,omitempty"`
+
+	// EndAt New end. Omit to keep the current one; null clears it (open-ended, one-time windows only); a value must be after startAt.
 	EndAt             *time.Time `json:"endAt,omitempty"`
 	NotifySubscribers *bool      `json:"notifySubscribers,omitempty"`
 	Recurrence        *string    `json:"recurrence,omitempty"`
@@ -14624,6 +14703,9 @@ type UpsertCheckRequest struct {
 
 	// Placement Declarative placement. `auto` with no `regions` switches an existing pinned check to automatic placement (an empty `regions` is meaningful here); `pinned` without `regions` freezes the current placement.
 	Placement *UpsertCheckRequestPlacement `json:"placement,omitempty"`
+
+	// QuietIncidents The check alerts without a listed incident: a failure and a recovery still notify its channels, but its incidents are quiet. They are left out of the default incident list and the insights, never escalate, never send a reminder and are never published on a status page. Availability still counts them. The dashboard shows the opposite, "Create incidents automatically". Applies from the next incident, an open one keeps its kind. Defaults to false on create; omit to leave unchanged.
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
 
 	// RegionCount Automatic placement: how many regions run the check. Omitted with `placement: auto`: the check's current count.
 	RegionCount *int `json:"regionCount,omitempty"`
@@ -15788,6 +15870,9 @@ type ListIncidentsParams struct {
 	// Kind Filter by incident kind, comma-separated: "check" (an outage), "degraded" (intermittence or latency) and/or "slo_burn" (an SLO error-budget burn alert), e.g. "check,degraded". Absent or empty means every kind. Any other value answers 400 VALIDATION_ERROR.
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty"`
 
+	// Quiet Quiet incidents, those of a check with `quietIncidents`: `exclude` (default) leaves them out, `include` lists them with the others, `only` lists nothing else. Any other value answers 400 VALIDATION_ERROR.
+	Quiet *ListIncidentsParamsQuiet `form:"quiet,omitempty" json:"quiet,omitempty"`
+
 	// Cursor Opaque keyset cursor; pass the previous response's `pagination.cursor` back verbatim. A cursor that cannot be parsed starts from the first page. With `order=asc` it means "strictly after this row" and the response always carries a cursor for its last row, even on the last page (an empty page returns the cursor it was given), so a consumer stores it and resumes from it later.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 
@@ -15800,6 +15885,9 @@ type ListIncidentsParams struct {
 	// With Comma-separated optional fields to include: "check", "members" (members also adds checkGroupSlug). Both are opt-in — the default response includes neither and costs no extra query for them.
 	With *string `form:"with,omitempty" json:"with,omitempty"`
 }
+
+// ListIncidentsParamsQuiet defines parameters for ListIncidents.
+type ListIncidentsParamsQuiet string
 
 // ListIncidentsParamsOrder defines parameters for ListIncidents.
 type ListIncidentsParamsOrder string
@@ -16854,6 +16942,14 @@ func (a *OrgAgent) UnmarshalJSON(b []byte) error {
 		delete(object, "fingerprint")
 	}
 
+	if raw, found := object["lanAccess"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.LanAccess)
+		if err != nil {
+			return fmt.Errorf("error reading 'lanAccess': %w", err)
+		}
+		delete(object, "lanAccess")
+	}
+
 	if raw, found := object["lastSeenAt"]; found {
 		err = runtime.JSONUnmarshal(raw, &a.LastSeenAt)
 		if err != nil {
@@ -17003,6 +17099,13 @@ func (a OrgAgent) MarshalJSON() ([]byte, error) {
 		object["fingerprint"], err = runtime.JSONMarshal(a.Fingerprint)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'fingerprint': %w", err)
+		}
+	}
+
+	if a.LanAccess != nil {
+		object["lanAccess"], err = runtime.JSONMarshal(a.LanAccess)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'lanAccess': %w", err)
 		}
 	}
 
@@ -20280,6 +20383,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /api/v1/orgs/{org}/maintenance-windows/{uid}/checks (the `SetMaintenanceWindowChecks` operationId).
 	SetMaintenanceWindowChecks(ctx context.Context, org OrgPath, uid MaintenanceWindowUidPath, body SetMaintenanceWindowChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndMaintenanceWindow End an open-ended one-time maintenance window now
+	//
+	// Stamps the end of an open-ended one-time window (null endAt) at the server's current time. Answers 409 CONFLICT when the window is recurring, has not started yet, or already has an end time.
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/maintenance-windows/{uid}/end (the `EndMaintenanceWindow` operationId).
+	EndMaintenanceWindow(ctx context.Context, org OrgPath, uid MaintenanceWindowUidPath, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMyNotifications List the caller's notification deliveries
 	//
@@ -28214,6 +28324,23 @@ func (c *Client) SetMaintenanceWindowChecksWithBody(ctx context.Context, org Org
 // Corresponds with PUT /api/v1/orgs/{org}/maintenance-windows/{uid}/checks (the `SetMaintenanceWindowChecks` operationId).
 func (c *Client) SetMaintenanceWindowChecks(ctx context.Context, org OrgPath, uid MaintenanceWindowUidPath, body SetMaintenanceWindowChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetMaintenanceWindowChecksRequest(c.Server, org, uid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndMaintenanceWindow End an open-ended one-time maintenance window now
+//
+// Stamps the end of an open-ended one-time window (null endAt) at the server's current time. Answers 409 CONFLICT when the window is recurring, has not started yet, or already has an end time.
+//
+// Corresponds with POST /api/v1/orgs/{org}/maintenance-windows/{uid}/end (the `EndMaintenanceWindow` operationId).
+func (c *Client) EndMaintenanceWindow(ctx context.Context, org OrgPath, uid MaintenanceWindowUidPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndMaintenanceWindowRequest(c.Server, org, uid)
 	if err != nil {
 		return nil, err
 	}
@@ -41954,6 +42081,18 @@ func NewListIncidentsRequest(server string, org OrgPath, params *ListIncidentsPa
 
 		}
 
+		if params.Quiet != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "quiet", *params.Quiet, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Cursor != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -45097,6 +45236,47 @@ func NewSetMaintenanceWindowChecksRequestWithBody(server string, org OrgPath, ui
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewEndMaintenanceWindowRequest constructs an http.Request for the EndMaintenanceWindow method
+func NewEndMaintenanceWindowRequest(server string, org OrgPath, uid MaintenanceWindowUidPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "uid", uid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/orgs/" + pathParam0 + "/maintenance-windows/" + pathParam1 + "/end"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -56958,6 +57138,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /api/v1/orgs/{org}/maintenance-windows/{uid}/checks (the `SetMaintenanceWindowChecks` operationId).
 	SetMaintenanceWindowChecksWithResponse(ctx context.Context, org OrgPath, uid MaintenanceWindowUidPath, body SetMaintenanceWindowChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*SetMaintenanceWindowChecksResult, error)
+
+	// EndMaintenanceWindowWithResponse End an open-ended one-time maintenance window now
+	//
+	// Stamps the end of an open-ended one-time window (null endAt) at the server's current time. Answers 409 CONFLICT when the window is recurring, has not started yet, or already has an end time.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/maintenance-windows/{uid}/end (the `EndMaintenanceWindow` operationId).
+	EndMaintenanceWindowWithResponse(ctx context.Context, org OrgPath, uid MaintenanceWindowUidPath, reqEditors ...RequestEditorFn) (*EndMaintenanceWindowResult, error)
 
 	// ListMyNotificationsWithResponse List the caller's notification deliveries
 	//
@@ -73655,6 +73844,68 @@ func (r SetMaintenanceWindowChecksResult) ContentType() string {
 	return ""
 }
 
+type EndMaintenanceWindowResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MaintenanceWindow
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EndMaintenanceWindowResult) GetJSON200() *MaintenanceWindow {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r EndMaintenanceWindowResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r EndMaintenanceWindowResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r EndMaintenanceWindowResult) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r EndMaintenanceWindowResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EndMaintenanceWindowResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EndMaintenanceWindowResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EndMaintenanceWindowResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMyNotificationsResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -89088,6 +89339,21 @@ func (c *ClientWithResponses) SetMaintenanceWindowChecksWithResponse(ctx context
 	return ParseSetMaintenanceWindowChecksResult(rsp)
 }
 
+// EndMaintenanceWindowWithResponse End an open-ended one-time maintenance window now
+//
+// Stamps the end of an open-ended one-time window (null endAt) at the server's current time. Answers 409 CONFLICT when the window is recurring, has not started yet, or already has an end time.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/orgs/{org}/maintenance-windows/{uid}/end (the `EndMaintenanceWindow` operationId).
+func (c *ClientWithResponses) EndMaintenanceWindowWithResponse(ctx context.Context, org OrgPath, uid MaintenanceWindowUidPath, reqEditors ...RequestEditorFn) (*EndMaintenanceWindowResult, error) {
+	rsp, err := c.EndMaintenanceWindow(ctx, org, uid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndMaintenanceWindowResult(rsp)
+}
+
 // ListMyNotificationsWithResponse List the caller's notification deliveries
 //
 // Returns a wrapper object for the known response body format(s).
@@ -103462,6 +103728,53 @@ func ParseSetMaintenanceWindowChecksResult(rsp *http.Response) (*SetMaintenanceW
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEndMaintenanceWindowResult parses an HTTP response from a EndMaintenanceWindowWithResponse call
+func ParseEndMaintenanceWindowResult(rsp *http.Response) (*EndMaintenanceWindowResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EndMaintenanceWindowResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MaintenanceWindow
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

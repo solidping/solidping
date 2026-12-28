@@ -244,6 +244,11 @@
     "minutesAgo": "{{count}}m fa",
     "justNow": "proprio ora"
   },
+  "quiet": {
+    "badge": "silenzioso",
+    "hint": "Questo controllo avvisa senza creare un incidente: non viene elencato, né escalato, né pubblicato.",
+    "show": "Mostra gli incidenti silenziosi"
+  },
   "rollup": {
     "causedByActive": "Riportato sotto l'incidente <strong>{{parent}}</strong>: le chiamate in pagina sono sospese finché la causa principale è aperta.",
     "parentLoading": "l'incidente della causa principale",

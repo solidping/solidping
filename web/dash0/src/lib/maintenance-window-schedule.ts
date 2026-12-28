@@ -39,6 +39,16 @@ export function nextOccurrences(
   const count = Math.min(n, MAX_NEXT_OCCURRENCES);
 
   const start = new Date(w.startAt);
+  // Open-ended one-time window: a single occurrence with no end (issue #1877).
+  // Recurring windows always carry an end (the duration); a null end there is
+  // a server contract violation we degrade on rather than crash for.
+  if (w.endAt === null) {
+    if (w.recurrence !== "none") return [];
+    // Mirrors the backend: an open-ended one-time window always has exactly
+    // one live occurrence — upcoming before it starts, active afterwards — so
+    // it is never "past" and the list never drops it. endAt stays null.
+    return [{ startAt: w.startAt, endAt: null }];
+  }
   const end = new Date(w.endAt);
   const durationMs = end.getTime() - start.getTime();
   const recEnd = w.recurrenceEnd ? new Date(w.recurrenceEnd) : null;
@@ -155,8 +165,13 @@ function fmtDateUtc(d: Date): string {
 // locale ordinals.
 export function describeSchedule(w: MaintenanceWindow, t: Translate): string {
   const start = new Date(w.startAt);
-  const end = new Date(w.endAt);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+  // Open-ended one-time window: start shown, no end (issue #1877).
+  if (w.recurrence === "none" && w.endAt === null) {
+    if (Number.isNaN(start.getTime())) return "";
+    return t("summary.onceOpen", { start: fmtDateTime(start) });
+  }
+  const end = w.endAt ? new Date(w.endAt) : null;
+  if (Number.isNaN(start.getTime()) || !end || Number.isNaN(end.getTime())) {
     return "";
   }
 

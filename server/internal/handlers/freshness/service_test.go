@@ -552,7 +552,7 @@ func caseMaintenanceNeverEntersStaleDuringWindow(t *testing.T, newWorld worldFac
 	w.submitAt(t, w.t0, models.ResultStatusUp, "")
 
 	windowEnd := w.t0.Add(time.Hour)
-	window := models.NewMaintenanceWindow(w.org.UID, "deploy", w.t0, windowEnd)
+	window := models.NewMaintenanceWindow(w.org.UID, "deploy", w.t0, models.TimePtr(windowEnd))
 	r.NoError(w.db.CreateMaintenanceWindow(ctx, window))
 	r.NoError(w.db.SetMaintenanceWindowChecks(ctx, window.UID, []string{w.check.UID}, nil))
 
@@ -574,7 +574,8 @@ func caseMaintenanceLeavesStaleDuringWindow(t *testing.T, newWorld worldFactory)
 	w.submitAt(t, w.t0, models.ResultStatusUp, "")
 	r.Equal(1, w.sweepAt(t, w.t0.Add(10*time.Minute)))
 
-	window := models.NewMaintenanceWindow(w.org.UID, "deploy", w.t0.Add(11*time.Minute), w.t0.Add(2*time.Hour))
+	endAt := w.t0.Add(2 * time.Hour)
+	window := models.NewMaintenanceWindow(w.org.UID, "deploy", w.t0.Add(11*time.Minute), &endAt)
 	r.NoError(w.db.CreateMaintenanceWindow(ctx, window))
 	r.NoError(w.db.SetMaintenanceWindowChecks(ctx, window.UID, []string{w.check.UID}, nil))
 
@@ -598,7 +599,8 @@ func caseMaintenanceStaleFailureInWindowReadsValidating(t *testing.T, newWorld w
 	w.submitAt(t, w.t0, models.ResultStatusUp, "")
 	r.Equal(1, w.sweepAt(t, w.t0.Add(10*time.Minute)))
 
-	window := models.NewMaintenanceWindow(w.org.UID, "deploy", w.t0.Add(11*time.Minute), w.t0.Add(2*time.Hour))
+	endAt := w.t0.Add(2 * time.Hour)
+	window := models.NewMaintenanceWindow(w.org.UID, "deploy", w.t0.Add(11*time.Minute), &endAt)
 	r.NoError(w.db.CreateMaintenanceWindow(ctx, window))
 	r.NoError(w.db.SetMaintenanceWindowChecks(ctx, window.UID, []string{w.check.UID}, nil))
 
@@ -620,7 +622,7 @@ func caseMaintenanceNewCheckGetsFirstStatusDuringWindow(t *testing.T, newWorld w
 
 	w := newWorld(t, func(c *models.Check) { c.Status = models.CheckStatusCreated })
 
-	window := models.NewMaintenanceWindow(w.org.UID, "deploy", w.t0, w.t0.Add(2*time.Hour))
+	window := models.NewMaintenanceWindow(w.org.UID, "deploy", w.t0, models.TimePtr(w.t0.Add(2*time.Hour)))
 	r.NoError(w.db.CreateMaintenanceWindow(ctx, window))
 	r.NoError(w.db.SetMaintenanceWindowChecks(ctx, window.UID, []string{w.check.UID}, nil))
 
@@ -642,7 +644,7 @@ func caseMaintenanceNewCheckFailureInWindowReadsValidating(t *testing.T, newWorl
 
 	w := newWorld(t, func(c *models.Check) { c.Status = models.CheckStatusCreated })
 
-	window := models.NewMaintenanceWindow(w.org.UID, "deploy", w.t0, w.t0.Add(2*time.Hour))
+	window := models.NewMaintenanceWindow(w.org.UID, "deploy", w.t0, models.TimePtr(w.t0.Add(2*time.Hour)))
 	r.NoError(w.db.CreateMaintenanceWindow(ctx, window))
 	r.NoError(w.db.SetMaintenanceWindowChecks(ctx, window.UID, []string{w.check.UID}, nil))
 

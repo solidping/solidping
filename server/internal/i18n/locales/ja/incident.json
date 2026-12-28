@@ -101,6 +101,7 @@
     "disabledTitle": "{check} が無効化されました",
     "disabledPreheader": "{check} が無効化されたため、インシデントを終了しました。",
     "disabledBody": "チェックが無効化されたため、このインシデントを終了しました。必ずしも復旧していたわけではありません。",
+    "closedQuietBody": "必ずしも復旧していたわけではありません。",
     "textTitle": "{check} が復旧しました",
     "textBody": "{check} のインシデントは解決済みです。"
   },

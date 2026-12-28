@@ -285,7 +285,7 @@ func incidentsList(ctx context.Context, svc *Service, cmd *Command) (*CommandRes
 		return ephemeral(notConnectedMessage), nil
 	}
 
-	filter := &models.ListIncidentsFilter{OrganizationUID: org.UID, Limit: maxIncidentsListed}
+	filter := &models.ListIncidentsFilter{OrganizationUID: org.UID, HideQuiet: true, Limit: maxIncidentsListed}
 
 	checkSlug := cmd.Flags["check"]
 	if checkSlug == "" && len(cmd.Args) > 0 {

@@ -1229,6 +1229,8 @@ type CheckResponse struct {
 	// error stays error. Always present, like DegradedEnabled: false is a
 	// meaningful, common state, not an absence to omit.
 	Inverted bool `json:"inverted"`
+	// QuietIncidents: the check alerts without a listed incident (spec 2026-12-27-01).
+	QuietIncidents bool `json:"quietIncidents"`
 
 	// FlapState is the check's LIVE adaptive-recovery state (spec
 	// 2026-08-24-05) — the effective (lazy-reset-aware) counterpart of the
@@ -1905,6 +1907,8 @@ type CreateCheckRequest struct {
 	// Inverted flips the meaning of the check's condition (issue #1732).
 	// nil leaves it untouched (create -> false; update -> unchanged).
 	Inverted *bool `json:"inverted,omitempty"`
+	// QuietIncidents: the check alerts without a listed incident (spec 2026-12-27-01).
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
 
 	// EscalationPolicyUID points to the escalation policy that fires when
 	// an incident on this check opens.
@@ -2097,6 +2101,10 @@ func (s *Service) CreateCheck(ctx context.Context, orgSlug string, req CreateChe
 	// explicit false is indistinguishable from it, which is fine on create.
 	if req.Inverted != nil {
 		check.Inverted = *req.Inverted
+	}
+
+	if req.QuietIncidents != nil {
+		check.QuietIncidents = *req.QuietIncidents
 	}
 
 	if req.ConfirmationPeriodSeconds != nil {
@@ -2437,6 +2445,8 @@ type UpdateCheckRequest struct {
 	// Inverted flips the meaning of the check's condition (issue #1732).
 	// nil leaves it untouched (update -> unchanged).
 	Inverted *bool `json:"inverted,omitempty"`
+	// QuietIncidents: the check alerts without a listed incident (spec 2026-12-27-01).
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
 }
 
 // UpsertCheckRequest represents a request to create or update a check by slug.
@@ -2510,6 +2520,8 @@ type UpsertCheckRequest struct {
 	// Inverted flips the meaning of the check's condition (issue #1732).
 	// nil leaves it untouched (create -> false; update -> unchanged).
 	Inverted *bool `json:"inverted,omitempty"`
+	// QuietIncidents: the check alerts without a listed incident (spec 2026-12-27-01).
+	QuietIncidents *bool `json:"quietIncidents,omitempty"`
 
 	DependsOn *[]ExportedDependency `json:"dependsOn,omitempty"`
 
@@ -2836,6 +2848,10 @@ func (s *Service) prepareCheckUpdate(
 	if req.Inverted != nil {
 		update.Inverted = req.Inverted
 	}
+
+	if req.QuietIncidents != nil {
+		update.QuietIncidents = req.QuietIncidents
+	}
 	if req.ConfirmationPeriodSeconds != nil {
 		if vErr := validateIncidentPeriod(*req.ConfirmationPeriodSeconds); vErr != nil {
 			return nil, fmt.Errorf("confirmationPeriodSeconds: %w", vErr)
@@ -3121,6 +3137,7 @@ func (s *Service) UpsertCheck(
 			DegradedEnabled:           req.DegradedEnabled,
 			SlowAuto:                  req.SlowAuto,
 			Inverted:                  req.Inverted,
+			QuietIncidents:            req.QuietIncidents,
 			SealedSecrets:             req.SealedSecrets,
 		}
 		if len(req.Regions) > 0 {
@@ -4323,6 +4340,7 @@ func (s *Service) convertCheckToResponse(check *models.Check) CheckResponse {
 		SlowAuto:                  check.SlowAuto,
 		SlowBaseline:              slowBaselineResponse(check),
 		Inverted:                  check.Inverted,
+		QuietIncidents:            check.QuietIncidents,
 		Sample:                    check.IsSample(),
 		SampleState:               check.SampleState,
 	}
@@ -4649,8 +4667,10 @@ type ExportCheck struct {
 	// Deliberately a plain, always-present bool like DegradedEnabled above:
 	// false is itself a meaningful state (every pre-existing check), not an
 	// absence to omit, so a re-import never reads a stale default into it.
-	Inverted  bool                 `json:"inverted"`
-	DependsOn []ExportedDependency `json:"dependsOn,omitempty"`
+	Inverted bool `json:"inverted"`
+	// QuietIncidents: the check alerts without a listed incident (spec 2026-12-27-01).
+	QuietIncidents bool                 `json:"quietIncidents"`
+	DependsOn      []ExportedDependency `json:"dependsOn,omitempty"`
 	// Knowledge is the check's context and notes (spec 2026-12-11-11),
 	// upserted by apply. Nil leaves them alone.
 	Knowledge *ExportKnowledge `json:"knowledge,omitempty"`
@@ -4929,6 +4949,7 @@ func projectChecksToExport(
 			DegradedEnabled:        check.DegradedEnabled,
 			SlowAuto:               check.SlowAuto,
 			Inverted:               check.Inverted,
+			QuietIncidents:         check.QuietIncidents,
 		}
 
 		if check.Name != nil {
@@ -5722,6 +5743,7 @@ func buildImportUpsertRequest(exportedCheck *ExportCheck, checkGroupUID *string)
 		DegradedEnabled: &exportedCheck.DegradedEnabled,
 		SlowAuto:        &exportedCheck.SlowAuto,
 		Inverted:        &exportedCheck.Inverted,
+		QuietIncidents:  &exportedCheck.QuietIncidents,
 		SealedSecrets:   exportedCheck.SealedSecrets,
 	}
 	if exportedCheck.Period != "" {
@@ -6042,6 +6064,7 @@ func (s *Service) cloneBuildCheck(
 	// The clone computes its own baseline: that one is state.
 	clone.SlowAuto = source.SlowAuto
 	clone.Inverted = source.Inverted
+	clone.QuietIncidents = source.QuietIncidents
 	clone.FailQuorum = source.FailQuorum
 	clone.AgentUID = source.AgentUID
 	clone.FlapBackoffFactor = source.FlapBackoffFactor
