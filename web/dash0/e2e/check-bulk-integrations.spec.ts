@@ -140,8 +140,8 @@ test("creating an integration offers to add it to the existing checks", async ({
     await english(page);
     await page.goto("orgs/test/integrations/new?type=webhook");
     await page.getByTestId("ch-name").fill(marker);
-    await page.getByLabel("Webhook URL").fill("https://acme.com/hook");
-    await page.getByRole("button", { name: "Create integration" }).click();
+    await page.getByTestId("ch-url").fill("https://acme.com/hook");
+    await page.getByTestId("integration-create").click();
     await page.waitForURL(/integrations\/[0-9a-f-]{36}/);
     integration = page.url().match(/integrations\/([0-9a-f-]{36})/)![1];
 
@@ -152,6 +152,19 @@ test("creating an integration offers to add it to the existing checks", async ({
     await expect(page.getByTestId("add-to-checks-dialog")).toBeHidden();
     await expect(page).not.toHaveURL(/addToChecks/);
     expect(await bound(page, token, uids[0])).toContain(integration);
+
+    // A save that turns "Default for new checks" on offers it again.
+    await page.getByRole("switch", { name: "Default for new checks" }).click();
+    await page.getByTestId("integration-save").click();
+    await expect(page.getByTestId("integration-save")).toBeDisabled();
+    uids.push(...(await createChecks(page, token, `${marker} later`, 1)));
+    await page.reload();
+    await page.getByRole("switch", { name: "Default for new checks" }).click();
+    await page.getByTestId("integration-save").click();
+    await page.getByTestId("toast-add-to-checks").press("Enter");
+    await page.getByTestId("add-to-checks-confirm").click();
+    await expect(page.getByTestId("add-to-checks-dialog")).toBeHidden();
+    expect(await bound(page, token, uids[1])).toContain(integration);
   } finally {
     await page.request.delete(`${API_BASE}/api/v1/orgs/test/checks`, {
       headers: auth(token),

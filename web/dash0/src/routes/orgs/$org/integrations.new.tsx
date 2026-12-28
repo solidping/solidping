@@ -384,6 +384,7 @@ function NewIntegrationPage() {
             </Button>
             <Button
               type="submit"
+              data-testid="integration-create"
               disabled={
                 create.isPending || !form?.name || form?.isValid === false
               }

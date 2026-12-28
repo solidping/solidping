@@ -845,6 +845,10 @@ func (m *mockDBService) SetCheckConnections(_ context.Context, _ string, _ []str
 	panic("not implemented")
 }
 
+func (m *mockDBService) ChangeCheckConnections(_ context.Context, _ *models.Check, _, _ []string) error {
+	panic("not implemented")
+}
+
 func (m *mockDBService) ListDefaultChannels(_ context.Context, _ string) ([]*models.Integration, error) {
 	panic("not implemented")
 }

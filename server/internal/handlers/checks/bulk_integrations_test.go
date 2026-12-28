@@ -1,6 +1,7 @@
 package checks_test
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -23,10 +24,10 @@ func (w *placementWorld) integration(t *testing.T, orgUID string, kind models.Co
 }
 
 // boundTo lists the integrations bound to a check.
-func (w *placementWorld) boundTo(t *testing.T, checkUID string) []string {
+func (w *placementWorld) boundTo(ctx context.Context, t *testing.T, checkUID string) []string {
 	t.Helper()
 
-	conns, err := w.db.ListCheckConnectionsWithSettings(t.Context(), checkUID)
+	conns, err := w.db.ListCheckConnectionsWithSettings(ctx, checkUID)
 	require.NoError(t, err)
 
 	uids := make([]string, 0, len(conns))
@@ -71,14 +72,14 @@ func TestBulkUpdateAddsAndRemovesIntegrations(t *testing.T) {
 	r.Equal(second.UID, dry.Data[0].UID)
 	r.Equal(checks.BulkUpdateSkipUnchanged, skipReasons(dry)[first.UID])
 	r.Equal(checks.BulkUpdateSkipNotFound, skipReasons(dry)[missingCheckUID])
-	r.Empty(w.boundTo(t, second.UID))
+	r.Empty(w.boundTo(ctx, t, second.UID))
 
 	resp, err := w.svc.BulkUpdateChecks(ctx, w.org.Slug,
 		bulkRequest(uids, integrationsChange("add", mail, teams, teams), false))
 	r.NoError(err)
 	r.Len(resp.Data, 2, "the first check still lacked teams")
-	r.ElementsMatch([]string{mail, teams}, w.boundTo(t, first.UID))
-	r.ElementsMatch([]string{mail, teams}, w.boundTo(t, second.UID))
+	r.ElementsMatch([]string{mail, teams}, w.boundTo(ctx, t, first.UID))
+	r.ElementsMatch([]string{mail, teams}, w.boundTo(ctx, t, second.UID))
 
 	kept, err := w.db.GetCheckConnection(ctx, first.UID, mail)
 	r.NoError(err)
@@ -89,7 +90,7 @@ func TestBulkUpdateAddsAndRemovesIntegrations(t *testing.T) {
 		[]string{first.UID, second.UID}, integrationsChange("remove", teams), false))
 	r.NoError(err)
 	r.Len(resp.Data, 2)
-	r.Equal([]string{mail}, w.boundTo(t, first.UID), "the other binding stays")
+	r.Equal([]string{mail}, w.boundTo(ctx, t, first.UID), "the other binding stays")
 
 	resp, err = w.svc.BulkUpdateChecks(ctx, w.org.Slug, bulkRequest(
 		[]string{first.UID}, integrationsChange("remove", teams), false))
@@ -102,7 +103,7 @@ func TestBulkUpdateAddsAndRemovesIntegrations(t *testing.T) {
 		[]string{second.UID}, `{"integrations": {"add": ["`+teams+`"], "remove": ["`+mail+`"]}}`, false))
 	r.NoError(err)
 	r.Len(resp.Data, 1)
-	r.Equal([]string{teams}, w.boundTo(t, second.UID))
+	r.Equal([]string{teams}, w.boundTo(ctx, t, second.UID))
 }
 
 // TestBulkUpdateRefusesBadIntegrationChanges: every 400 of spec 2026-12-28-03.
@@ -158,7 +159,7 @@ func TestBulkUpdateRefusesBadIntegrationChanges(t *testing.T) {
 			r.Error(err)
 			r.True(checks.IsBulkUpdateRequestError(err), "a 400, got %v", err)
 			r.Contains(err.Error(), tc.message)
-			r.Empty(w.boundTo(t, check.UID))
+			r.Empty(w.boundTo(ctx, t, check.UID))
 		})
 	}
 }
@@ -184,7 +185,7 @@ func TestBulkUpdateRemovesAnIntegrationThatCannotNotify(t *testing.T) {
 		[]string{check.UID}, `{"integrations": {"add": ["`+off.UID+`"], "remove": ["`+source+`"]}}`, false))
 	r.NoError(err)
 	r.Len(resp.Data, 1)
-	r.Equal([]string{off.UID}, w.boundTo(t, check.UID))
+	r.Equal([]string{off.UID}, w.boundTo(ctx, t, check.UID))
 }
 
 // TestBulkIntegrationsPerCheck: a foreign check is not_found and gets no
@@ -211,8 +212,8 @@ func TestBulkIntegrationsPerCheck(t *testing.T) {
 	r.Empty(resp.Data)
 	r.Equal(checks.BulkUpdateSkipReadOnly, skipReasons(resp)[check.UID])
 	r.Equal(checks.BulkUpdateSkipNotFound, skipReasons(resp)[foreign.UID])
-	r.Empty(w.boundTo(t, check.UID))
-	r.Empty(w.boundTo(t, foreign.UID))
+	r.Empty(w.boundTo(ctx, t, check.UID))
+	r.Empty(w.boundTo(ctx, t, foreign.UID))
 
 	_, err = w.db.DB().ExecContext(ctx, `UPDATE checks SET config = '{}' WHERE uid = ?`, check.UID)
 	r.NoError(err)
@@ -221,7 +222,7 @@ func TestBulkIntegrationsPerCheck(t *testing.T) {
 		[]string{check.UID}, integrationsChange("add", mail), false))
 	r.NoError(err)
 	r.Len(resp.Data, 1)
-	r.Equal([]string{mail}, w.boundTo(t, check.UID))
+	r.Equal([]string{mail}, w.boundTo(ctx, t, check.UID))
 }
 
 // TestBulkIntegrationsStorageFailures: a failed load fails the request with a

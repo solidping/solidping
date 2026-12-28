@@ -2,8 +2,9 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
-import { canNotify, countChecksLackingIntegration, type Integration } from "@/api/hooks";
+import { countChecksLackingIntegration, type Integration } from "@/api/hooks";
 import { Button } from "@/components/ui/button";
+import { offersExistingChecks } from "@/lib/existing-checks";
 
 /**
  * A success toast that also offers "Add to existing checks…" once it knows a
@@ -16,7 +17,8 @@ export function useAddToChecksToast(org: string) {
 
   return (message: string, integration: Pick<Integration, "uid" | "type" | "enabled">) => {
     const id = toast.success(message);
-    if (!integration.enabled || !canNotify(integration.type)) return;
+    // Who can save an integration is an admin, never a viewer.
+    if (!offersExistingChecks(integration, false)) return;
 
     countChecksLackingIntegration(org, integration.uid)
       .then((count) => {

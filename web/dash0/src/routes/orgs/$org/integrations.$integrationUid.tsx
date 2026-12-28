@@ -16,7 +16,6 @@ import {
 import { ArrowLeft, Loader2, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  canNotify,
   useIntegration,
   useUpdateIntegration,
   useDeleteIntegration,
@@ -65,6 +64,7 @@ import {
 } from "@/components/integrations/add-to-existing-checks";
 import { useAddToChecksToast } from "@/components/integrations/use-add-to-checks-toast";
 import { useIsViewer } from "@/lib/setup-guide";
+import { offersExistingChecks } from "@/lib/existing-checks";
 
 export const Route = createFileRoute(
   "/orgs/$org/integrations/$integrationUid",
@@ -378,8 +378,7 @@ function IntegrationDetailPage() {
       auditStreamRequest(form.auditStream, integration.auditStream) !==
         undefined);
 
-  // Binding an integration to a check is open to a user, not to a viewer.
-  const offersChecks = !isViewer && integration.enabled && canNotify(integration.type);
+  const offersChecks = offersExistingChecks(integration, isViewer);
   const closeAddToChecks = (open: boolean) => {
     setAddOpen(open);
     if (!open && addToChecks) {
