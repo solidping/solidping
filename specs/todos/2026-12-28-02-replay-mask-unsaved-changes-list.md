@@ -1,7 +1,7 @@
 ---
 model: opus
 effort: low
-pr: batch
+pr: own
 ---
 
 # The check form's list of unsaved changes shows typed values as page text, so the session replay records them
