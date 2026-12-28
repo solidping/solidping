@@ -24,10 +24,10 @@ func agentIdentityJSON(t *testing.T) (*agents.AgentKeys, []byte) {
 	require.NoError(t, err)
 
 	// A file of an older agent: no sealingIdentities, plus its enrollment.
-	raw, err := json.Marshal(map[string]string{
+	raw, err := json.Marshal(map[string]any{
 		"ed25519PublicKey": keys.Ed25519PublicKey, "ed25519PrivateKey": keys.Ed25519PrivateKey,
 		"x25519Recipient": keys.X25519Recipient, "x25519Identity": keys.X25519Identity,
-		"agentUid": "agent-1", "region": "@dc1",
+		"agentUid": "agent-1", "region": "@dc1", "lanRestricted": true,
 	})
 	require.NoError(t, err)
 
@@ -55,6 +55,7 @@ func assertRotated(t *testing.T, keys *agents.AgentKeys, raw []byte) {
 	r.NoError(json.Unmarshal(raw, &fields))
 	r.Equal("agent-1", fields["agentUid"])
 	r.Equal("@dc1", fields["region"])
+	r.Equal(true, fields["lanRestricted"], "the LAN marker survives a rotation")
 }
 
 func TestAgentKeysRotateFile(t *testing.T) {

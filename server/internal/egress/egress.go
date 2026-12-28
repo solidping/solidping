@@ -40,6 +40,10 @@ const EnvAllowPrivate = "SP_EGRESS_ALLOW_PRIVATE"
 // switch as EnvAllowPrivate.
 const ParamAllowPrivate = "egress.allow_private_targets"
 
+// EnvAgentAllowedNetworks is the setting listing the local networks the checks
+// of a deported agent may reach (spec 2026-12-27-04).
+const EnvAgentAllowedNetworks = "SP_AGENT_ALLOWED_NETWORKS"
+
 // OutputKeyDenied is the machine-readable marker a check result carries when
 // its execution was refused by the egress policy.
 const OutputKeyDenied = "egress_denied"
@@ -66,6 +70,9 @@ type DeniedError struct {
 	Host string
 	// IP is the non-public address it resolved to.
 	IP net.IP
+	// Agent is set when a deported agent refused it: the message then names
+	// the agent's own setting.
+	Agent bool
 }
 
 // Error tells the user what happened and exactly which knob an operator can
@@ -76,6 +83,13 @@ type DeniedError struct {
 // echoing it would turn the refusal itself into an internal-DNS oracle. The
 // resolved IP stays available on the IP field for server-side logs.
 func (e *DeniedError) Error() string {
+	if e.Agent {
+		return fmt.Sprintf(
+			"%s: %s; the operator of this agent can allow the network it is on with %s",
+			ErrDenied.Error(), e.Host, EnvAgentAllowedNetworks,
+		)
+	}
+
 	return fmt.Sprintf(
 		"%s: %s; an operator can allow private targets on this worker with %s=true "+
 			"(system parameter %s)",
@@ -157,6 +171,22 @@ func IsNonPublic(ip net.IP) bool {
 }
 
 func isNonPublicAddr(addr netip.Addr) bool {
+	return inPrefixes(nonPublicPrefixes, effectiveAddr(addr))
+}
+
+func inPrefixes(prefixes []netip.Prefix, addr netip.Addr) bool {
+	for i := range prefixes {
+		if prefixes[i].Contains(addr) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// effectiveAddr is the address a connection to addr really reaches: the IPv4
+// address an IPv4-mapped, NAT64 or 6to4 address embeds, addr itself otherwise.
+func effectiveAddr(addr netip.Addr) netip.Addr {
 	addr = addr.WithZone("")
 
 	// ::ffff:a.b.c.d is a.b.c.d on the wire.
@@ -169,23 +199,17 @@ func isNonPublicAddr(addr netip.Addr) bool {
 
 		for i := range nat64Prefixes {
 			if nat64Prefixes[i].Contains(addr) {
-				return isNonPublicAddr(netip.AddrFrom4([4]byte{raw[12], raw[13], raw[14], raw[15]}))
+				return netip.AddrFrom4([4]byte{raw[12], raw[13], raw[14], raw[15]})
 			}
 		}
 
 		// 6to4 (2002:V4ADDR::/48) is routed towards its embedded IPv4.
 		if sixToFourPrefix.Contains(addr) {
-			return isNonPublicAddr(netip.AddrFrom4([4]byte{raw[2], raw[3], raw[4], raw[5]}))
+			return netip.AddrFrom4([4]byte{raw[2], raw[3], raw[4], raw[5]})
 		}
 	}
 
-	for i := range nonPublicPrefixes {
-		if nonPublicPrefixes[i].Contains(addr) {
-			return true
-		}
-	}
-
-	return false
+	return addr
 }
 
 // LookupFunc resolves a hostname, with net.Resolver.LookupIPAddr's shape.
@@ -239,6 +263,17 @@ func WithPublicOverride(ips ...net.IP) Option {
 	}
 }
 
+// WithAgentPolicy makes the guard a deported agent's: it also allows the
+// non-public addresses of networks, and hostResources says whether checks may
+// use the agent's own host (RefuseHostResource).
+func WithAgentPolicy(networks []netip.Prefix, hostResources bool) Option {
+	return func(g *Guard) {
+		g.agent = true
+		g.networks = networks
+		g.hostResources = hostResources
+	}
+}
+
 // Guard enforces the egress policy on one process's outbound connections.
 //
 // A nil *Guard is valid and allows everything, so callers that were never
@@ -250,6 +285,11 @@ type Guard struct {
 	// classify is IsNonPublic in production; the package's own tests swap it
 	// to exercise the pinned dial against a loopback listener.
 	classify func(net.IP) bool
+	// agent, networks and hostResources are the policy of a deported agent
+	// (WithAgentPolicy).
+	agent         bool
+	networks      []netip.Prefix
+	hostResources bool
 
 	transportOnce sync.Once
 	transport     *http.Transport
@@ -283,12 +323,60 @@ func (g *Guard) AllowsPrivate() bool {
 	return !g.Enforcing()
 }
 
+// OnAgent reports whether the guard is a deported agent's.
+func (g *Guard) OnAgent() bool {
+	return g != nil && g.agent
+}
+
+// RefuseHostResource refuses, on ctx's Recorder too, something of this
+// process's own host that is not a network address (a Unix socket, systemd,
+// the disk), named by what. A shared worker refuses it, since its host belongs
+// to no tenant. A deported agent's host belongs to its operator, so blocking
+// the LAN does not turn it off.
+func (g *Guard) RefuseHostResource(ctx context.Context, what string) error {
+	if !g.Enforcing() || g.hostResources {
+		return nil
+	}
+
+	return g.denied(ctx, what, nil)
+}
+
+// ReachesPrefix reports whether the guard allows at least one address of
+// prefix.
+func (g *Guard) ReachesPrefix(prefix netip.Prefix) bool {
+	if !g.Enforcing() {
+		return true
+	}
+
+	for i := range g.networks {
+		if g.networks[i].Overlaps(prefix) {
+			return true
+		}
+	}
+
+	for i := range nonPublicPrefixes {
+		if nonPublicPrefixes[i].Bits() <= prefix.Bits() && nonPublicPrefixes[i].Contains(prefix.Addr()) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// isNonPublic reports whether the guard refuses ip: a non-public address
+// outside the networks its operator listed.
 func (g *Guard) isNonPublic(ip net.IP) bool {
 	if g == nil || g.classify == nil {
 		return IsNonPublic(ip)
 	}
 
-	return g.classify(ip)
+	return g.classify(ip) && !g.inAllowedNetworks(ip)
+}
+
+func (g *Guard) inAllowedNetworks(ip net.IP) bool {
+	addr, ok := netip.AddrFromSlice(ip)
+
+	return ok && inPrefixes(g.networks, effectiveAddr(addr))
 }
 
 // CheckIP returns a *DeniedError when the guard is enforcing and ip is
@@ -304,7 +392,7 @@ func (g *Guard) CheckHostIP(host string, ip net.IP) error {
 		return nil
 	}
 
-	return &DeniedError{Host: host, IP: ip}
+	return &DeniedError{Host: host, IP: ip, Agent: g.agent}
 }
 
 // CheckAddr is CheckHostIP recording the refusal on ctx's Recorder, for
@@ -319,7 +407,7 @@ func (g *Guard) CheckAddr(ctx context.Context, host string, ip net.IP) error {
 
 // denied records the refusal on ctx's recorder (if any) and returns it.
 func (g *Guard) denied(ctx context.Context, host string, ip net.IP) error {
-	err := &DeniedError{Host: host, IP: ip}
+	err := &DeniedError{Host: host, IP: ip, Agent: g.agent}
 	record(ctx, err)
 
 	return err
@@ -517,7 +605,7 @@ func (g *Guard) controlFor(
 					name = ipStr
 				}
 
-				denied := &DeniedError{Host: name, IP: ip}
+				denied := &DeniedError{Host: name, IP: ip, Agent: g.agent}
 				rec.record(denied)
 
 				return denied

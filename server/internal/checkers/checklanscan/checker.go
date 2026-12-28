@@ -44,6 +44,8 @@ var (
 	ErrNotAllowed    = errors.New("the range is outside the networks this agent may scan (SP_AGENT_DISCOVERY_CIDRS)")
 	ErrEgressRefused = errors.New("LAN scans are not available: the egress policy of this deployment " +
 		"refuses private targets; an operator can allow them with " + egress.EnvAllowPrivate + "=true")
+	ErrAgentRefused = errors.New("the range is outside the local networks this agent may reach: " +
+		"its operator can add it to " + egress.EnvAgentAllowedNetworks)
 )
 
 // Settings say what the process running the check may scan.
@@ -106,7 +108,22 @@ func availability(ctx context.Context, prefixes []netip.Prefix) error {
 		}
 	}
 
-	if checkerdef.EgressEnforcing(ctx) {
+	guard := egress.FromContext(ctx)
+
+	// An agent scans what its guard lets through; the scan skips the other
+	// addresses of the range one by one.
+	if guard.OnAgent() {
+		for i := range prefixes {
+			if !guard.ReachesPrefix(prefixes[i]) {
+				return checkerdef.NewListingError(checkerdef.ListingCodeEgressRefused,
+					fmt.Errorf("%w: %s", ErrAgentRefused, prefixes[i]))
+			}
+		}
+
+		return nil
+	}
+
+	if guard.Enforcing() {
 		return checkerdef.NewListingError(checkerdef.ListingCodeEgressRefused, ErrEgressRefused)
 	}
 

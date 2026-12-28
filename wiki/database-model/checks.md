@@ -19,6 +19,7 @@ Distributed workers that execute monitoring checks. Global, not org-scoped.
 | agent_runtime | text, nullable | Where the agent runs: `kubernetes`, `docker`, `podman` or `binary`. `NULL` = never reported |
 | self_updated | boolean, default false | The agent runs a binary it downloaded on an upgrade request (`SP_AGENT_SELF_UPDATE`), not its image's own |
 | image_version | text, nullable | Version of the image under a self-updated agent; `NULL` otherwise |
+| agent_lan_access | jsonb (SQLite: JSON text), nullable | Which local networks the agent's checks may reach, as it reported it: `{mode, networks}`, `mode` being `all`, `none`, `list` or `default-all`. Informational, never sent back. `NULL` = not reported |
 
 **Foreign Keys**: None
 

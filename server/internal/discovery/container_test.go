@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/egress"
 )
 
 // fakeDockerAPI starts an httptest server that answers the Docker API calls
@@ -186,4 +187,16 @@ func TestListContainersRefusesAnUnlistedSocket(t *testing.T) {
 	require.Error(t, err)
 	require.NotErrorIs(t, err, checkerdef.ErrLocalSocketNotAllowed)
 	require.Eventually(t, func() bool { return accepted.Load() > 0 }, time.Second, 10*time.Millisecond)
+
+	// An agent that blocks its LAN keeps its own listed socket, a shared
+	// worker has none, and neither gets a scheme the client would dial itself.
+	agent := egress.WithGuard(ctx, egress.New(false, egress.WithAgentPolicy(nil, true)))
+	_, err = containerClientOpts(agent, "unix://"+sock)
+	require.NoError(t, err)
+
+	_, err = containerClientOpts(egress.WithGuard(ctx, egress.New(false)), "unix://"+sock)
+	require.ErrorIs(t, err, egress.ErrDenied)
+
+	_, err = containerClientOpts(agent, "npipe:////./pipe/docker_engine")
+	require.ErrorIs(t, err, egress.ErrDenied)
 }

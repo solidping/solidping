@@ -265,6 +265,7 @@ func TestWSBackendRotatesItsSealingKey(t *testing.T) {
 
 			r := require.New(t)
 			identity := enrolledIdentity(t)
+			identity.LANRestricted = true
 			oldRecipient := identity.X25519Recipient
 			saver := &keysSaver{}
 
@@ -290,6 +291,7 @@ func TestWSBackendRotatesItsSealingKey(t *testing.T) {
 			r.Len(saves[0].SealingIdentities, 2, "the new key is on disk before it is registered")
 			r.Equal(oldRecipient, saves[0].X25519Recipient)
 			r.Equal(newRecipient, saves[1].X25519Recipient)
+			r.True(saves[0].LANRestricted && saves[1].LANRestricted, "the LAN marker survives a rotation")
 
 			// The next rotation starts from the new key. (The connect-time
 			// sync may run after it and drop the oldest key, so the count of

@@ -307,3 +307,35 @@ func TestApplyEgressDenialLogsAtDebug(t *testing.T) {
 	r.Contains(logs.String(), "refused by the egress policy")
 	r.Contains(logs.String(), "10.0.0.1")
 }
+
+// A restricted agent keeps ignoring the environment's proxy, and the warning
+// names its own setting.
+func TestAgentEgressGuardLogs(t *testing.T) {
+	clearProxyEnv(t)
+	t.Setenv("HTTPS_PROXY", "http://proxy.acme.com:3128")
+
+	r := require.New(t)
+
+	var buf bytes.Buffer
+
+	logger := slog.New(slog.NewTextHandler(&buf, nil))
+
+	cfg := &config.Config{}
+	cfg.Node.Role = config.NodeRoleAgent
+	cfg.Agent.AllowedNetworks = []string{"192.168.1.0/24"}
+
+	guard := newEgressGuard(cfg, logger)
+	r.True(guard.OnAgent())
+	r.NoError(guard.CheckIP(net.ParseIP("192.168.1.7")))
+	r.Error(guard.CheckIP(net.ParseIP("192.168.2.7")))
+	r.NoError(guard.RefuseHostResource(t.Context(), "systemd:nginx"))
+	r.Contains(buf.String(), "192.168.1.0/24")
+	r.Contains(buf.String(), "Set SP_AGENT_ALLOWED_NETWORKS=all to send checks through the proxy")
+	r.NotContains(buf.String(), "SP_EGRESS_ALLOW_PRIVATE")
+
+	buf.Reset()
+
+	cfg.Agent.AllowedNetworks = []string{"all"}
+	r.False(newEgressGuard(cfg, logger).Enforcing())
+	r.NotContains(buf.String(), "level=WARN")
+}

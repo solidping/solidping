@@ -1,5 +1,8 @@
 -- v0.79.0 — Postgres rollback (parity only; downs are never run in production).
 
+-- SECTION: agent-lan-access
+alter table workers drop column agent_lan_access;
+
 -- SECTION: slow-baseline
 alter table checks drop column slow_baseline_at;
 alter table checks drop column slow_baseline;

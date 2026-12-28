@@ -12,8 +12,8 @@ import (
 
 // newEgressGuard builds the egress guard of the check workers in this process
 // (spec 2026-09-25-19). It is built from THIS process's config because this is
-// the process that dials: a deported agent (private location) allows private
-// targets by default, a SaaS shared worker refuses them, a self-hosted worker
+// the process that dials: a deported agent (private location) follows its own
+// SP_AGENT_ALLOWED_NETWORKS (config.Config.AgentLANAccess), a SaaS shared worker refuses them, a self-hosted worker
 // allows them — see config.Config.EgressAllowsPrivateTargets.
 //
 // Resolution goes through checkerdef.LookupIPAddr so a guarded check keeps the
@@ -27,13 +27,28 @@ func newEgressGuard(cfg *config.Config, logger *slog.Logger) *egress.Guard {
 		logPolicy = logger.Info
 	}
 
+	if cfg.IsAgentMode() {
+		access := cfg.AgentLANAccess()
+
+		logPolicy("Local networks the checks of this agent may reach",
+			"mode", access.Mode,
+			"networks", access.NetworkStrings(),
+			"source", access.Source,
+			"env", egress.EnvAgentAllowedNetworks)
+
+		warnIgnoredProxy(allow, egress.EnvAgentAllowedNetworks+"="+string(config.LANAccessAll), logger)
+
+		return egress.New(allow, egress.WithLookup(checkerdef.LookupIPAddr),
+			egress.WithAgentPolicy(access.Networks, access.HostResources))
+	}
+
 	logPolicy("Egress policy for check targets",
 		"allow_private_targets", allow,
 		"source", cfg.EgressPolicySource(),
 		"env", egress.EnvAllowPrivate,
 		"parameter", egress.ParamAllowPrivate)
 
-	warnIgnoredProxy(allow, logger)
+	warnIgnoredProxy(allow, egress.EnvAllowPrivate+"=true", logger)
 
 	return egress.New(allow, egress.WithLookup(checkerdef.LookupIPAddr))
 }
@@ -43,15 +58,17 @@ func newEgressGuard(cfg *config.Config, logger *slog.Logger) *egress.Guard {
 // 2026-12-01-01): a proxy would hide the destination address from the guard,
 // so the guard wins. Without the warning, an operator who set HTTPS_PROXY
 // would only see checks failing to connect.
-func warnIgnoredProxy(allowPrivate bool, logger *slog.Logger) {
+//
+// setting is what an operator sets to send checks through the proxy.
+func warnIgnoredProxy(allowPrivate bool, setting string, logger *slog.Logger) {
 	if allowPrivate || !checkerdef.ProxyEnvSet() {
 		return
 	}
 
 	logger.Warn("HTTP_PROXY / HTTPS_PROXY are set but checks ignore them: the egress policy is enforcing "+
-		"and a proxy would hide the destination address from it. Set "+egress.EnvAllowPrivate+
-		"=true to send checks through the proxy",
-		"env", egress.EnvAllowPrivate)
+		"and a proxy would hide the destination address from it. Set "+setting+
+		" to send checks through the proxy",
+		"setting", setting)
 }
 
 // EgressGuard returns the worker's egress policy, for the process's other

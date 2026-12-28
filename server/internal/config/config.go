@@ -259,6 +259,15 @@ type AgentConfig struct {
 	// — SP_AGENT_DISCOVERY_CIDRS, comma-separated. Required when discovery is
 	// enabled.
 	DiscoveryCIDRs []string `koanf:"discovery_cidrs"`
+	// AllowedNetworks are the local networks this agent's checks may reach —
+	// SP_AGENT_ALLOWED_NETWORKS, comma-separated CIDRs, or "all" / "none" (spec
+	// 2026-12-27-04). Only the agent's operator sets it, never the server.
+	// Resolve through Config.AgentLANAccess, never this field.
+	AllowedNetworks []string `koanf:"allowed_networks"`
+	// LANRestricted is the marker of the agent's keys (backend.Identity), set
+	// by agent mode once they are loaded: a new agent reaches no local network
+	// until its operator lists it.
+	LANRestricted bool `koanf:"-"`
 	// CheckDiscoveryDisabled stops this agent from listing what the targets
 	// of its checks hold (spec 2026-12-19-02) — SP_AGENT_CHECK_DISCOVERY_ENABLED
 	// =false. The agent then neither runs the listing executor nor reports the
@@ -1138,11 +1147,12 @@ const EnvEgressAllowPrivate = "SP_EGRESS_ALLOW_PRIVATE"
 type EgressConfig struct {
 	// AllowPrivateTargets is TRI-STATE:
 	//
-	//	nil   → derived: allowed on self-hosted and on deported agents
-	//	        (private locations exist to reach private targets), denied on
-	//	        SaaS shared workers
+	//	nil   → derived: allowed on self-hosted, denied on SaaS shared
+	//	        workers; a deported agent follows AgentLANAccess
 	//	true  → allowed, whatever the deployment mode
 	//	false → denied, whatever the node role
+	//
+	// On a deported agent, SP_AGENT_ALLOWED_NETWORKS wins over it.
 	//
 	// Resolve through Config.EgressAllowsPrivateTargets, never this field.
 	AllowPrivateTargets *bool `koanf:"allow_private_targets"`
@@ -1210,13 +1220,18 @@ func applyToolsEnv(cfg *ToolsConfig) {
 // address. It is evaluated where the dial happens — a deported agent answers
 // for itself, a SaaS shared worker for itself — so a check's region placement
 // is what decides which policy applies to it.
+//
+// On a deported agent it is whether nothing is filtered: AgentLANAccess holds
+// the whole answer.
 func (c *Config) EgressAllowsPrivateTargets() bool {
-	if c.Egress.AllowPrivateTargets != nil {
-		return *c.Egress.AllowPrivateTargets
+	if c.IsAgentMode() {
+		access := c.AgentLANAccess()
+
+		return access.AllowsAll()
 	}
 
-	if roles, err := ParseNodeRoles(c.Node.Role); err == nil && roles.Has(NodeRoleAgent) {
-		return true
+	if c.Egress.AllowPrivateTargets != nil {
+		return *c.Egress.AllowPrivateTargets
 	}
 
 	return c.Deployment.Mode != DeploymentModeSaaS
@@ -1225,12 +1240,12 @@ func (c *Config) EgressAllowsPrivateTargets() bool {
 // EgressPolicySource names where EgressAllowsPrivateTargets got its answer,
 // for the startup log line an operator reads when a check is refused.
 func (c *Config) EgressPolicySource() string {
-	if c.Egress.AllowPrivateTargets != nil {
-		return "explicit (" + EnvEgressAllowPrivate + " / egress.allow_private_targets)"
+	if c.IsAgentMode() {
+		return c.AgentLANAccess().Source
 	}
 
-	if roles, err := ParseNodeRoles(c.Node.Role); err == nil && roles.Has(NodeRoleAgent) {
-		return "default for a deported agent"
+	if c.Egress.AllowPrivateTargets != nil {
+		return "explicit (" + EnvEgressAllowPrivate + " / egress.allow_private_targets)"
 	}
 
 	return "default for deployment mode " + c.Deployment.Mode
@@ -1240,6 +1255,10 @@ func (c *Config) EgressPolicySource() string {
 // when an operator chose the policy, DEBUG when it is the derived default, so
 // a default install does not restate it on every boot.
 func (c *Config) EgressPolicyLogLevel() slog.Level {
+	if c.IsAgentMode() {
+		return c.agentPolicyLogLevel()
+	}
+
 	if c.Egress.AllowPrivateTargets != nil {
 		return slog.LevelInfo
 	}
@@ -3578,6 +3597,7 @@ func applyAgentEnv(cfg *AgentConfig) {
 	}
 
 	applyAgentSecurityEnv(cfg)
+	applyAgentAllowedNetworksEnv(cfg)
 
 	if v := os.Getenv("SP_AGENT_DISCOVERY_CIDRS"); v != "" {
 		cfg.DiscoveryCIDRs = nil
@@ -4677,11 +4697,7 @@ func (c *Config) validateNodeConfig() error {
 	}
 
 	if roles.Has(NodeRoleAgent) {
-		if err := c.Agent.checkServerTransport(); err != nil {
-			return err
-		}
-
-		if _, err := c.Agent.MaxIdleWindow(); err != nil {
+		if err := c.Agent.validate(); err != nil {
 			return err
 		}
 	}

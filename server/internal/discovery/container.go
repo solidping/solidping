@@ -95,8 +95,9 @@ func MapContainerSummaries(summaries []container.Summary) []DiscoveredContainer 
 // containerClientOpts builds the Docker client options for endpoint. With no
 // enforcing egress guard on ctx the client keeps its own transport. Under an
 // enforcing guard a unix:// (or any non-tcp) endpoint is refused, since a local
-// socket is not an IP dial the policy can judge, and a tcp:// endpoint is
-// dialed through the guard, pinned to the configured host.
+// socket is not an IP dial the policy can judge (a deported agent still reads
+// its own listed unix sockets), and a tcp:// endpoint is dialed through the
+// guard, pinned to the configured host.
 func containerClientOpts(ctx context.Context, endpoint string) ([]client.Opt, error) {
 	opts := make([]client.Opt, 0, 2) // host + the optional guarded dialer
 	opts = append(opts, client.WithHost(endpoint))
@@ -107,10 +108,18 @@ func containerClientOpts(ctx context.Context, endpoint string) ([]client.Opt, er
 	}
 
 	guard := egress.FromContext(ctx)
-	if !guard.Enforcing() {
+	unixSocket := hostURL.Scheme == "unix"
+
+	if unixSocket {
+		if err := guard.RefuseHostResource(ctx, endpoint); err != nil {
+			return nil, err
+		}
+	}
+
+	if !guard.Enforcing() || unixSocket {
 		// The client dials a unix:// endpoint itself: it must be a listed
 		// Docker socket, like a docker check's host (spec 2026-11-27-03).
-		if hostURL.Scheme == "unix" {
+		if unixSocket {
 			if err := checkerdef.DockerSocketAllowed(checkerdef.DockerSocketAllowlistFrom(ctx), hostURL.Host); err != nil {
 				return nil, err
 			}
@@ -120,7 +129,7 @@ func containerClientOpts(ctx context.Context, endpoint string) ([]client.Opt, er
 	}
 
 	if hostURL.Scheme != schemeTCPLower {
-		denied := &egress.DeniedError{Host: endpoint}
+		denied := &egress.DeniedError{Host: endpoint, Agent: guard.OnAgent()}
 		egress.RecordDenial(ctx, denied)
 
 		return nil, denied

@@ -87,7 +87,9 @@ func Run(ctx context.Context, cfg *config.Config) error {
 			return genErr
 		}
 
-		identity = &backend.Identity{AgentKeys: *keys}
+		// New keys only: an agent that already had keys keeps the local network
+		// access it had (spec 2026-12-27-04).
+		identity = &backend.Identity{AgentKeys: *keys, LANRestricted: true}
 		logger.InfoContext(ctx, "Generated fresh agent keypairs (Ed25519 identity + X25519 encryption)")
 	} else if cfg.Agent.PrintKeys {
 		// Honor the opt-in on every start, not only at enrollment, so an
@@ -97,14 +99,8 @@ func Run(ctx context.Context, cfg *config.Config) error {
 		printIdentityKeys(ctx, cfg, identity, logger, os.Stdout)
 	}
 
-	name := cfg.Agent.Name
-	if name == "" {
-		if hostname, hostErr := os.Hostname(); hostErr == nil {
-			name = hostname
-		} else {
-			name = "agent"
-		}
-	}
+	cfg.Agent.LANRestricted = identity.LANRestricted
+	logLANAccess(ctx, cfg, logger)
 
 	regionIdentities, err := loadRegionIdentities(cfg)
 	if err != nil {
@@ -123,7 +119,7 @@ func Run(ctx context.Context, cfg *config.Config) error {
 	opts = append(opts, backend.WithKeysSaver(keysSaver(cfg, fromEnv)))
 
 	wsBackend := backend.NewWSBackend(
-		cfg.Agent.ServerURL, cfg.Agent.EnrollmentToken, name, identity, persist, opts...,
+		cfg.Agent.ServerURL, cfg.Agent.EnrollmentToken, agentName(cfg), identity, persist, opts...,
 	)
 	updater.Fetcher = wsBackend
 
@@ -157,6 +153,41 @@ func Run(ctx context.Context, cfg *config.Config) error {
 	worker.EnableTasks(wsBackend.TaskClient(), agentTaskSlots)
 
 	return runUntilUpgrade(ctx, logger, worker, wsBackend, upgrader)
+}
+
+// agentName is the display name sent at enrollment.
+func agentName(cfg *config.Config) string {
+	if cfg.Agent.Name != "" {
+		return cfg.Agent.Name
+	}
+
+	if hostname, err := os.Hostname(); err == nil {
+		return hostname
+	}
+
+	return "agent"
+}
+
+// lanAccessWarning is logged at each start by an agent enrolled before the LAN
+// allowlist whose operator has not chosen yet. dash0 and the docs say the same.
+const lanAccessWarning = "Starting " + config.LANAccessGraceEnd + ", you will need to explicitly allow this agent " +
+	"to reach your local network. Set " + config.EnvAgentAllowedNetworks + " on the agent to the networks it may " +
+	"reach, or to \"all\" to keep the current behavior."
+
+// logLANAccess warns about a local network policy the operator should look at.
+// The policy itself is logged with the egress guard.
+func logLANAccess(ctx context.Context, cfg *config.Config, logger *slog.Logger) {
+	access := cfg.AgentLANAccess()
+
+	if access.Mode == config.LANAccessDefaultAll {
+		logger.WarnContext(ctx, lanAccessWarning)
+	}
+
+	if access.Contradicted {
+		logger.WarnContext(ctx, config.EnvAgentAllowedNetworks+" and "+config.EnvEgressAllowPrivate+
+			" contradict each other: "+config.EnvAgentAllowedNetworks+" wins",
+			"mode", access.Mode, "networks", access.NetworkStrings())
+	}
 }
 
 // wireResolvers installs the resolvers the checkers of an agent need. The server
@@ -209,6 +240,8 @@ func backendOptions(
 	// Validated at startup (config.Validate), so the error cannot happen here.
 	maxIdle, _ := cfg.Agent.MaxIdleWindow()
 
+	lanAccess := cfg.AgentLANAccess()
+
 	return []backend.Option{
 		// The agent's OWN `${env:}` allowlist: per-region secrets resolve
 		// only for names this agent's operator listed (spec 2026-10-16-03).
@@ -227,6 +260,8 @@ func backendOptions(
 			System:       &system,
 			StartedAt:    time.Now(),
 		}),
+		// Which local networks its checks may reach, for the dashboard only.
+		backend.WithLANAccess(&agents.LANAccess{Mode: string(lanAccess.Mode), Networks: lanAccess.NetworkStrings()}),
 		// A downloaded binary that reached its server is healthy: reset its
 		// crash counter.
 		backend.WithOnConnected(updater.MarkHealthy),

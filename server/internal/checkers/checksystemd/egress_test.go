@@ -62,3 +62,16 @@ func TestTunnelIsRefused(t *testing.T) {
 	r.Equal(checksystemd.ErrTunnelNotSupported.Error(), result.Output[checkerdef.OutputKeyError])
 	r.Zero(fake.callCount())
 }
+
+// An agent that blocks its LAN still reads its own host.
+func TestRestrictedAgentStillRuns(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	fake := &fakeRunner{out: showInactive}
+
+	ctx, rec := egress.WithRecorder(egress.WithGuard(t.Context(), egress.New(false, egress.WithAgentPolicy(nil, true))))
+	run(t, ctx, fake.run, map[string]any{"unit": "nginx"})
+	r.Nil(rec.Denied())
+	r.Equal(1, fake.callCount())
+}
