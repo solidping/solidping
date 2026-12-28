@@ -628,7 +628,9 @@
       "description": "The name is only shown in SolidPing. The agent is not restarted, and its SP_AGENT_NAME is only read when it enrolls.",
       "notFound": "This agent does not exist, or it was removed.",
       "saved": "Agent renamed",
-      "saveFailed": "Could not rename the agent"
+      "saveFailed": "Could not rename the agent",
+      "relayTitle": "Addresses it relays to",
+      "relayHelp": "Checks that run on SolidPing's servers can go through this agent to these addresses. The list is edited on the agent only."
     },
     "regionEdit": {
       "title": "Edit private location",

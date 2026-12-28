@@ -1566,13 +1566,24 @@
     "noneDirectConnection": "Aucun (connexion directe)",
     "needsHostKeyFingerprint": "nécessite une empreinte de clé d'hôte",
     "notInRegion": "pas dans la région {{region}}",
-    "help": "Faites transiter la cible de ce contrôle par un contrôle ssh ou socks5, pour atteindre des services derrière un bastion ou un proxy. Un contrôle tunnel peut lui-même passer par un autre (jusqu’à 4 sauts). Le nom d’hôte est résolu de l’autre côté, donc les noms privés fonctionnent. Le temps d’établissement du tunnel est signalé séparément sous tunnel_setup_ms et exclu du temps de réponse du contrôle.",
+    "help": "Faites transiter la cible de ce contrôle par un contrôle ssh, un contrôle socks5 ou un emplacement privé dont les agents relaient les connexions, pour atteindre des services derrière un bastion, un proxy ou sur un réseau privé. Un contrôle tunnel peut lui-même passer par un autre (jusqu’à 4 sauts). Le nom d’hôte est résolu de l’autre côté, donc les noms privés fonctionnent. Le temps d’établissement du tunnel est signalé séparément sous tunnel_setup_ms et exclu du temps de réponse du contrôle.",
     "viaTitle": "Tunnel",
     "viaHelp": "Les sondes passent par la connexion de ce contrôle tunnel.",
     "dependentsTitle_one": "Utilisé comme tunnel par {{count}} contrôle",
     "dependentsTitle_other": "Utilisé comme tunnel par {{count}} contrôles",
     "dependentsHelp": "Ces contrôles passent par ce tunnel. Détachez-les avant de supprimer ce contrôle.",
-    "viaTooltip": "via {{name}}"
+    "viaTooltip": "via {{name}}",
+    "location": {
+      "badge": "Emplacement",
+      "runsThrough": "S'exécute sur les serveurs de SolidPing, via {{location}}",
+      "help": "Les serveurs dialoguent avec la cible, et un agent de l'emplacement ouvre la connexion. Il n'atteint que les adresses autorisées sur l'agent lui-même.",
+      "remove": "Ne plus passer par lui",
+      "serversOnly": "seulement pour les contrôles exécutés sur les serveurs de SolidPing",
+      "monitorOn": "La surveillance de {{location}} est réactivée : elle alerte quand l'emplacement est hors ligne.",
+      "monitorFailed": "La surveillance de {{location}} est désactivée et n'a pas pu être réactivée. Demandez à un administrateur de l'activer dans les emplacements privés.",
+      "typeNotRun": "Ses agents ne peuvent pas exécuter de contrôles {{type}}.",
+      "useInstead": "L'exécuter sur les serveurs de SolidPing, via {{location}}"
+    }
   },
   "web": {
     "sendOptional": "Envoyer (optionnel)",

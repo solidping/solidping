@@ -120,6 +120,7 @@
     "auth.signing_key_revoked": "Ключ подписи отозван",
     "agent.sealing_key_rotated": "Ключ шифрования агента сменён",
     "agent.out_of_sync": "Агент рассинхронизирован",
+    "agent.relay_changed": "Адреса ретрансляции агента изменены",
     "private_region.sealing_switched": "Переключено шифрование приватного региона",
     "discovery.scan_started": "Запущено сканирование обнаружения",
     "discovery.scan_canceled": "Сканирование обнаружения отменено",
@@ -159,6 +160,7 @@
     "server_shutdown": "остановка сервера",
     "error": "ошибка"
   },
+  "relayNoAddress": "нет адресов",
   "actorTypes": {
     "user": "пользователь",
     "system": "система",

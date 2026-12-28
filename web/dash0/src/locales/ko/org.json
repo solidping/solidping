@@ -617,7 +617,9 @@
       "description": "이름은 SolidPing에만 표시됩니다. 에이전트는 재시작되지 않으며 SP_AGENT_NAME은 등록 시에만 읽힙니다.",
       "notFound": "이 에이전트가 존재하지 않거나 제거되었습니다.",
       "saved": "에이전트 이름이 변경되었습니다",
-      "saveFailed": "에이전트 이름을 변경할 수 없습니다"
+      "saveFailed": "에이전트 이름을 변경할 수 없습니다",
+      "relayTitle": "중계하는 주소",
+      "relayHelp": "SolidPing 서버에서 실행되는 체크는 이 에이전트를 통해 이 주소들에 접속할 수 있습니다. 목록은 에이전트에서만 편집할 수 있습니다."
     },
     "regionEdit": {
       "title": "프라이빗 위치 편집",

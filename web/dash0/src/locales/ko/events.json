@@ -120,6 +120,7 @@
     "auth.signing_key_revoked": "서명 키 철회됨",
     "agent.sealing_key_rotated": "에이전트 실링 키 교체됨",
     "agent.out_of_sync": "에이전트 동기화 이탈",
+    "agent.relay_changed": "에이전트 중계 주소 변경됨",
     "private_region.sealing_switched": "프라이빗 리전 실링 전환됨",
     "discovery.scan_started": "디스커버리 스캔 시작됨",
     "discovery.scan_canceled": "디스커버리 스캔 취소됨",
@@ -159,6 +160,7 @@
     "server_shutdown": "서버 종료",
     "error": "오류"
   },
+  "relayNoAddress": "주소 없음",
   "actorTypes": {
     "user": "사용자",
     "system": "시스템",

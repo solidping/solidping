@@ -1624,7 +1624,7 @@
     "noneDirectConnection": "Brak (połączenie bezpośrednie)",
     "needsHostKeyFingerprint": "wymaga odcisku klucza hosta",
     "notInRegion": "nie w regionie {{region}}",
-    "help": "Połącz się z celem tej kontroli przez kontrolę ssh lub socks5, aby dotrzeć do usług za bastionem lub proxy. Kontrola tunelowa sama może działać przez inną (do 4 skoków). Nazwa hosta jest rozwiązywana po drugiej stronie, więc prywatne nazwy działają. Czas konfiguracji tunelu jest zgłaszany osobno jako tunnel_setup_ms i wyłączony z czasu odpowiedzi kontroli.",
+    "help": "Połącz się z celem tej kontroli przez kontrolę ssh, kontrolę socks5 lub lokalizację prywatną, której agenci przekazują połączenia, aby dotrzeć do usług za bastionem, proxy lub w sieci prywatnej. Kontrola tunelowa sama może działać przez inną (do 4 skoków). Nazwa hosta jest rozwiązywana po drugiej stronie, więc prywatne nazwy działają. Czas konfiguracji tunelu jest zgłaszany osobno jako tunnel_setup_ms i wyłączony z czasu odpowiedzi kontroli.",
     "viaTitle": "Tunel",
     "viaHelp": "Sondy są łączone przez połączenie tej kontroli tunelowej.",
     "dependentsTitle_one": "Używana jako tunel przez {{count}} kontrolę",
@@ -1632,7 +1632,18 @@
     "dependentsTitle_many": "Używana jako tunel przez {{count}} kontroli",
     "dependentsTitle_other": "Używana jako tunel przez {{count}} kontroli",
     "dependentsHelp": "Te kontrole łączą się przez ten tunel. Odłącz je przed usunięciem tej kontroli.",
-    "viaTooltip": "przez {{name}}"
+    "viaTooltip": "przez {{name}}",
+    "location": {
+      "badge": "Lokalizacja",
+      "runsThrough": "Działa na serwerach SolidPing, przez {{location}}",
+      "help": "Serwery rozmawiają z celem, a połączenie otwiera agent tej lokalizacji. Dociera tylko do adresów dozwolonych na samym agencie.",
+      "remove": "Nie przechodź już przez nią",
+      "serversOnly": "tylko dla kontroli działających na serwerach SolidPing",
+      "monitorOn": "Monitor aktywności {{location}} jest znów włączony: ostrzega, gdy lokalizacja jest offline.",
+      "monitorFailed": "Monitor aktywności {{location}} jest wyłączony i nie udało się go włączyć. Poproś administratora, aby włączył go w lokalizacjach prywatnych.",
+      "typeNotRun": "Jej agenci nie mogą uruchamiać kontroli {{type}}.",
+      "useInstead": "Uruchom na serwerach SolidPing, przez {{location}}"
+    }
   },
   "web": {
     "sendOptional": "Wyślij (opcjonalnie)",

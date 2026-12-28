@@ -1566,13 +1566,24 @@
     "noneDirectConnection": "Nenhum (conexão direta)",
     "needsHostKeyFingerprint": "precisa de uma impressão digital da host key",
     "notInRegion": "fora da região {{region}}",
-    "help": "Conecta-se ao alvo deste monitor por meio de um monitor ssh ou socks5, para alcançar serviços atrás de um bastion ou de um proxy. Um monitor de túnel pode, ele mesmo, passar por outro (até 4 saltos). O hostname é resolvido no lado distante, então nomes privados funcionam. O tempo de configuração do túnel é reportado separadamente como tunnel_setup_ms e excluído do tempo de resposta do monitor.",
+    "help": "Conecta-se ao alvo deste monitor por meio de um monitor ssh, de um monitor socks5 ou de um local privado cujos agentes retransmitem conexões, para alcançar serviços atrás de um bastion, de um proxy ou em uma rede privada. Um monitor de túnel pode, ele mesmo, passar por outro (até 4 saltos). O hostname é resolvido no lado distante, então nomes privados funcionam. O tempo de configuração do túnel é reportado separadamente como tunnel_setup_ms e excluído do tempo de resposta do monitor.",
     "viaTitle": "Túnel",
     "viaHelp": "As sondagens são conectadas por meio da conexão deste monitor de túnel.",
     "dependentsTitle_one": "Usado como túnel por {{count}} monitor",
     "dependentsTitle_other": "Usado como túnel por {{count}} monitores",
     "dependentsHelp": "Esses monitores se conectam por este túnel. Desvincule-os antes de excluir este monitor.",
-    "viaTooltip": "via {{name}}"
+    "viaTooltip": "via {{name}}",
+    "location": {
+      "badge": "Local",
+      "runsThrough": "Executa nos servidores do SolidPing, por meio de {{location}}",
+      "help": "Os servidores conversam com o alvo, e um agente do local abre a conexão. Ele só alcança os endereços permitidos no próprio agente.",
+      "remove": "Parar de passar por ele",
+      "serversOnly": "somente para monitores executados nos servidores do SolidPing",
+      "monitorOn": "O monitor de atividade de {{location}} está ativo novamente: ele alerta quando o local fica offline.",
+      "monitorFailed": "O monitor de atividade de {{location}} está desativado e não pôde ser ativado. Peça a um administrador para ativá-lo nos locais privados.",
+      "typeNotRun": "Os agentes dele não conseguem executar monitores {{type}}.",
+      "useInstead": "Executar nos servidores do SolidPing, por meio de {{location}}"
+    }
   },
   "web": {
     "sendOptional": "Enviar (opcional)",

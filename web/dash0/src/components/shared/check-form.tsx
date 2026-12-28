@@ -136,6 +136,8 @@ import { portForTypeSwitch } from "@/components/checks/form/types/ports";
 import { withCreateDefaults } from "@/components/checks/form/types/create-defaults";
 import { CheckFormFieldsProvider } from "@/components/checks/form/types/context";
 import { TunnelSelect } from "@/components/checks/form/tunnel-select";
+import { RelayLocationNote } from "@/components/checks/form/relay-location-note";
+import { useRelayLocation } from "@/components/checks/form/use-relay-location";
 import { DiscoverySection } from "@/components/checks/form/discovery-section";
 import {
   DISCOVERY_CONFIG_KEY,
@@ -143,7 +145,7 @@ import {
   discoverySettingsFrom,
   DISCOVERY_ON_BY_DEFAULT,
 } from "@/lib/discovery-from-checks";
-import { TUNNEL_CHECK_TYPES } from "@/components/checks/tunnel";
+import { locationOf, TUNNEL_CHECK_TYPES } from "@/components/checks/tunnel";
 import { HostPlacementHint } from "@/components/checks/form/host-placement-hint";
 import { pinnedToPrivateOnly } from "@/components/checks/form/local-socket";
 import {
@@ -776,8 +778,8 @@ export function CheckForm({
   const supportsAutoCreate = checkTypeInfoMap.get(type)?.supportsAutoCreate === true;
   const canEditDiscovery = Boolean(user?.isAdmin);
 
-  // The org's ssh and socks5 checks are the tunnel candidates, filtered
-  // server-side. A check cannot tunnel through itself.
+  // The org's ssh checks, socks5 checks and location monitors are the tunnel
+  // candidates, filtered server-side. A check cannot tunnel through itself.
   const { data: tunnelChecks } = useChecks(org, {
     type: TUNNEL_CHECK_TYPES,
     limit: 100,
@@ -1570,13 +1572,39 @@ const showSlugFromNameOffer =
       w.code !== VALIDATION_CODES.regionNoICMP,
   )?.message;
 
-  const toggleRegion = (slug: string) => {
+  const markRegionsEdited = () => {
     // The checkbox has no id/name, so the form-level blur/input handler cannot
     // see it: record the touch here (see the tunnelCheckUid gating above).
     setTouchedFields((prev) =>
       prev.includes("regionsedited") ? prev : [...prev, "regionsedited"],
     );
     setHasEdits(true);
+  };
+
+  // A check that goes through a private location runs on the servers, so the
+  // location leaves the regions the check runs in.
+  const relayLocation = useRelayLocation({
+    org,
+    type,
+    supportsTunnel,
+    regions: availableRegions,
+    tunnelChecks: tunnelCandidates,
+    tunnelCheckUid,
+    onTunnelChange: setTunnelCheckUid,
+    onPicked: () => {
+      markRegionsEdited();
+      const serverRegions = selectedRegions.filter((slug) => !slug.startsWith("@"));
+      setSelectedRegions(serverRegions);
+      if (serverRegions.length === 0 && eligibleAutoRegions.length > 0) setPlacement("auto");
+    },
+  });
+
+  const toggleRegion = (slug: string) => {
+    markRegionsEdited();
+    // Running in a private location replaces going through one.
+    if (relayLocation.chosen && slug.startsWith("@") && !selectedRegions.includes(slug)) {
+      relayLocation.clear();
+    }
     setSelectedRegions((prev) =>
       prev.includes(slug) ? prev.filter((r) => r !== slug) : [...prev, slug]
     );
@@ -2668,6 +2696,15 @@ const showSlugFromNameOffer =
               privateRegionsOnly={pinnedToPrivateOnly(placement, selectedRegions)}
               canManageLocations={Boolean(user?.isAdmin)}
             />
+            {relayLocation.chosen && (
+              <RelayLocationNote
+                location={regionDisplayLabel(availableRegions, relayLocation.chosen)}
+                onRemove={() => {
+                  relayLocation.clear();
+                  markRegionsEdited();
+                }}
+              />
+            )}
               {showRegions && (
                 <div className="space-y-2" data-testid="check-regions-picker" data-placement={placement}>
                   <Label>{t("form.regions")}</Label>
@@ -2719,7 +2756,11 @@ const showSlugFromNameOffer =
                           const typeUnsupported =
                             !!region.private &&
                             region.capabilities?.[`check-type-${type.replace(/_/g, "-")}`] === "no";
-                          const selected = selectedRegions.includes(region.slug);
+                          // Its agents cannot run this type, but they open its
+                          // connections: ticking the location goes through it.
+                          const relayOnly = relayLocation.isOnlyWay(region);
+                          const relayed = relayOnly && relayLocation.chosen === region.slug;
+                          const selected = selectedRegions.includes(region.slug) || relayed;
                           // A `required` org with a secret typed: a shared
                           // region would make the check unsealable.
                           const sealingLocked = sharedRegionsLocked && !selected && !region.slug.startsWith("@");
@@ -2742,8 +2783,17 @@ const showSlugFromNameOffer =
                             >
                               <Checkbox
                                 checked={selected}
-                                disabled={regionDisabled}
-                                onCheckedChange={() => toggleRegion(region.slug)}
+                                disabled={regionDisabled || (relayOnly && relayLocation.isPending)}
+                                onCheckedChange={() => {
+                                  if (relayed) {
+                                    relayLocation.clear();
+                                    markRegionsEdited();
+                                  } else if (relayOnly && !selected) {
+                                    relayLocation.pick(region.slug);
+                                  } else {
+                                    toggleRegion(region.slug);
+                                  }
+                                }}
                                 data-testid={`region-checkbox-${region.slug}`}
                               />
                               <span className="text-sm" data-testid={`region-name-${region.slug}`}>
@@ -2804,12 +2854,38 @@ const showSlugFromNameOffer =
                                   data-testid={`region-ipv6-${region.slug}`}
                                 />
                               </span>
-                              {typeUnsupported && (
+                              {typeUnsupported && !relayOnly && (
                                 <span
                                   className="w-full text-xs text-muted-foreground"
                                   data-testid={`region-check-type-unsupported-${region.slug}`}
                                 >
                                   {t("form.checkTypeAgentUpgradeHint", { type })}
+                                </span>
+                              )}
+                              {relayOnly && (
+                                <span
+                                  className="w-full text-xs text-muted-foreground"
+                                  data-testid={`region-relay-hint-${region.slug}`}
+                                >
+                                  {/* Picked before the type, or by default: it would never run there. */}
+                                  {selected && !relayed ? (
+                                    <span onClick={(event) => event.preventDefault()}>
+                                      {t("tunnel.location.typeNotRun", { type })}{" "}
+                                      <Button
+                                        type="button"
+                                        variant="link"
+                                        size="sm"
+                                        className="h-auto whitespace-normal p-0 text-left text-xs"
+                                        disabled={relayLocation.isPending}
+                                        onClick={() => relayLocation.pick(region.slug)}
+                                        data-testid={`region-relay-use-${region.slug}`}
+                                      >
+                                        {t("tunnel.location.useInstead", { location: regionName(region) })}
+                                      </Button>
+                                    </span>
+                                  ) : (
+                                    t("tunnel.location.runsThrough", { location: regionName(region) })
+                                  )}
                                 </span>
                               )}
                               {crawlUnsupported && (
@@ -3709,10 +3785,15 @@ const showSlugFromNameOffer =
                 <div className="mt-4" data-testid="check-tunnel-section">
                   <TunnelSelect
                     org={org}
-                    tunnelChecks={tunnelCandidates}
-                    selectedRegions={selectedRegions}
+                    tunnelChecks={tunnelCandidates.filter(relayLocation.isOffered)}
+                    regions={availableRegions}
+                    selectedRegions={showRegions && isAutoPlacement ? [] : selectedRegions}
                     value={tunnelCheckUid}
-                    onChange={setTunnelCheckUid}
+                    onChange={(uid) => {
+                      const location = locationOf(tunnelCandidates.find((check) => check.uid === uid));
+                      if (location) relayLocation.pick(location);
+                      else setTunnelCheckUid(uid);
+                    }}
                     error={getFieldError(fieldErrors, "tunnelCheckUid")}
                     errorId="check-tunnel-error"
                   />

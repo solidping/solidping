@@ -1537,12 +1537,23 @@
     "noneDirectConnection": "无（直连）",
     "needsHostKeyFingerprint": "需要主机密钥指纹",
     "notInRegion": "不在区域 {{region}} 中",
-    "help": "通过某个 ssh 或 socks5 监控项接入这个监控项的目标，以访问堡垒机或代理后面的服务。隧道监控项本身也可以经过另一个隧道（最多 4 跳）。主机名在远端解析，因此私有名称也能用。隧道建立时间单独以 tunnel_setup_ms 报告，不计入该监控项的响应时间。",
+    "help": "通过某个 ssh 监控项、socks5 监控项，或代理可中继连接的私有位置接入这个监控项的目标，以访问堡垒机、代理后面或私有网络中的服务。隧道监控项本身也可以经过另一个隧道（最多 4 跳）。主机名在远端解析，因此私有名称也能用。隧道建立时间单独以 tunnel_setup_ms 报告，不计入该监控项的响应时间。",
     "viaTitle": "隧道",
     "viaHelp": "探测通过这个隧道监控项的连接接入。",
     "dependentsTitle_other": "被 {{count}} 个监控项用作隧道",
     "dependentsHelp": "这些监控项通过这个隧道建立连接。删除这个监控项前先解除它们。",
-    "viaTooltip": "经由 {{name}}"
+    "viaTooltip": "经由 {{name}}",
+    "location": {
+      "badge": "位置",
+      "runsThrough": "在 SolidPing 服务器上运行，经由 {{location}}",
+      "help": "服务器与目标通信，由该位置的代理打开连接。只能访问代理自身允许的地址。",
+      "remove": "不再经由该位置",
+      "serversOnly": "仅适用于在 SolidPing 服务器上运行的监控项",
+      "monitorOn": "{{location}} 的存活监控已重新开启：该位置离线时会发出告警。",
+      "monitorFailed": "{{location}} 的存活监控已关闭，且无法开启。请让管理员在私有位置中开启它。",
+      "typeNotRun": "其代理无法运行 {{type}} 监控项。",
+      "useInstead": "在 SolidPing 服务器上运行，经由 {{location}}"
+    }
   },
   "web": {
     "sendOptional": "发送（可选）",

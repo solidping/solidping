@@ -628,7 +628,9 @@
       "description": "Der Name wird nur in SolidPing angezeigt. Der Agent wird nicht neu gestartet, und sein SP_AGENT_NAME wird nur bei der Registrierung gelesen.",
       "notFound": "Dieser Agent existiert nicht oder wurde entfernt.",
       "saved": "Agent umbenannt",
-      "saveFailed": "Agent konnte nicht umbenannt werden"
+      "saveFailed": "Agent konnte nicht umbenannt werden",
+      "relayTitle": "Adressen, zu denen er weiterleitet",
+      "relayHelp": "Checks auf den Servern von SolidPing können über diesen Agenten zu diesen Adressen gelangen. Die Liste wird nur auf dem Agenten bearbeitet."
     },
     "regionEdit": {
       "title": "Privaten Standort bearbeiten",

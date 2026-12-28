@@ -37,6 +37,7 @@ import {
   TrendingUp,
   Undo2,
   Unplug,
+  Waypoints,
   Radar,
   UserCheck,
   Users,
@@ -160,6 +161,9 @@ export const EVENT_TYPE_REGISTRY: Record<string, { emoji: string; tone: string }
   "agent.sealing_key_rotated": { emoji: "🗝️", tone: TONE_SLATE },
   // Post-quantum sealing keys (issue #1177 part C).
   "agent.out_of_sync": { emoji: "⏳", tone: TONE_AMBER },
+  // The addresses an agent opens connections to for other checks: worth a look
+  // when nobody edited them, hence amber.
+  "agent.relay_changed": { emoji: "🔀", tone: TONE_AMBER },
   "private_region.sealing_switched": { emoji: "🗝️", tone: TONE_SLATE },
   // Discovery scans run from a private location (spec 2026-10-22-04). A refused
   // chunk is amber: the agent's allow-list said no, nothing is broken.
@@ -458,6 +462,7 @@ export const EVENT_TYPE_MARKS: Record<string, EventMark> = {
   "agent.outdated": { icon: Clock, tone: MARK_WARNING },
   "agent.sealing_key_rotated": { icon: KeyRound, tone: MARK_QUIET },
   "agent.out_of_sync": { icon: Clock, tone: MARK_WARNING },
+  "agent.relay_changed": { icon: Waypoints, tone: MARK_WARNING },
   "private_region.sealing_switched": { icon: KeyRound, tone: MARK_QUIET },
   "discovery.scan_started": { icon: Radar, tone: MARK_QUIET },
   "discovery.scan_canceled": { icon: Radar, tone: MARK_QUIET },
@@ -619,6 +624,20 @@ export function getEventAgentRegion(event: {
 }): string | undefined {
   const region = event.payload?.region;
   return typeof region === "string" && region.length > 0 ? region : undefined;
+}
+
+// getEventRelayChange returns the addresses an agent relayed connections to
+// before and after an agent.relay_changed event
+// (models.AgentEventPayloadBefore / AgentEventPayloadAfter). Undefined for every
+// other event type.
+export function getEventRelayChange(event: {
+  eventType?: string;
+  payload?: Record<string, unknown>;
+}): { before: string[]; after: string[] } | undefined {
+  if (event.eventType !== "agent.relay_changed") return undefined;
+  const addresses = (value: unknown) =>
+    Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  return { before: addresses(event.payload?.before), after: addresses(event.payload?.after) };
 }
 
 // getEventAgentConnectionId returns the ID of the agent connection an

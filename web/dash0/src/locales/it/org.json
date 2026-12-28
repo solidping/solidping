@@ -628,7 +628,9 @@
       "description": "Il nome è mostrato solo in SolidPing. L'agente non viene riavviato, e il suo SP_AGENT_NAME viene letto solo quando si registra.",
       "notFound": "Questo agente non esiste, oppure è stato rimosso.",
       "saved": "Agente rinominato",
-      "saveFailed": "Impossibile rinominare l'agente"
+      "saveFailed": "Impossibile rinominare l'agente",
+      "relayTitle": "Indirizzi verso cui inoltra",
+      "relayHelp": "I controlli eseguiti sui server di SolidPing possono passare da questo agente verso questi indirizzi. L'elenco si modifica solo sull'agente."
     },
     "regionEdit": {
       "title": "Modifica la posizione privata",
