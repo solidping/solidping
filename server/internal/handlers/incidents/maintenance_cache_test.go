@@ -68,7 +68,7 @@ func TestMaintenanceWindowTTLCache(t *testing.T) {
 	// A non-recurring window that becomes active 30s after t0 (inside the 60s
 	// TTL) and lasts 1h. At t0 it is NOT active.
 	windowStart := start.Add(30 * time.Second)
-	window := models.NewMaintenanceWindow(org.UID, "deploy", windowStart, windowStart.Add(time.Hour))
+	window := models.NewMaintenanceWindow(org.UID, "deploy", windowStart, models.TimePtr(windowStart.Add(time.Hour)))
 	r.NoError(dbSvc.CreateMaintenanceWindow(ctx, window))
 	r.NoError(dbSvc.SetMaintenanceWindowChecks(ctx, window.UID, []string{check.UID}, nil))
 
@@ -127,7 +127,7 @@ func TestMonthlyMonthEndSuppression(t *testing.T) {
 	// Anchor a monthly window on Jan 31 22:00-23:00.
 	anchorStart := time.Date(2026, 1, 31, 22, 0, 0, 0, time.UTC)
 	window := models.NewMaintenanceWindow(
-		"org-placeholder", "monthly-deploy", anchorStart, anchorStart.Add(time.Hour),
+		"org-placeholder", "monthly-deploy", anchorStart, models.TimePtr(anchorStart.Add(time.Hour)),
 	)
 	window.Recurrence = "monthly"
 
@@ -156,7 +156,7 @@ func TestMonthlyMonthEndSuppression(t *testing.T) {
 
 	// Recreate the window against the real org and attach the check.
 	realWindow := models.NewMaintenanceWindow(
-		org.UID, "monthly-deploy", anchorStart, anchorStart.Add(time.Hour),
+		org.UID, "monthly-deploy", anchorStart, models.TimePtr(anchorStart.Add(time.Hour)),
 	)
 	realWindow.Recurrence = "monthly"
 	r.NoError(dbSvc.CreateMaintenanceWindow(ctx, realWindow))
@@ -212,7 +212,7 @@ func TestNewCheckInMaintenanceSurfacesStatusWriteError(t *testing.T) {
 	check.Status = models.CheckStatusCreated
 	r.NoError(dbSvc.CreateCheck(ctx, check))
 
-	window := models.NewMaintenanceWindow(org.UID, "deploy", start, start.Add(time.Hour))
+	window := models.NewMaintenanceWindow(org.UID, "deploy", start, models.TimePtr(start.Add(time.Hour)))
 	r.NoError(dbSvc.CreateMaintenanceWindow(ctx, window))
 	r.NoError(dbSvc.SetMaintenanceWindowChecks(ctx, window.UID, []string{check.UID}, nil))
 

@@ -170,10 +170,16 @@ func TestMaintenanceWindowRequiredArgs(t *testing.T) {
 			errContains: "title is required",
 		},
 		{
-			name:        "create_maintenance_window rejects missing time bounds",
+			name:        "create_maintenance_window rejects missing startAt",
 			tool:        handler.toolCreateMaintenanceWindow,
 			args:        map[string]any{propTitle: "X"},
-			errContains: "startAt and endAt are required",
+			errContains: "startAt is required",
+		},
+		{
+			name:        "create_maintenance_window rejects recurring window without endAt",
+			tool:        handler.toolCreateMaintenanceWindow,
+			args:        map[string]any{propTitle: "X", propStartAt: "2026-05-03T22:00:00Z", propRecurrence: "weekly"},
+			errContains: "endAt is required for recurring windows",
 		},
 		{
 			name:        "create_maintenance_window rejects malformed startAt",
@@ -245,6 +251,33 @@ func TestBuildCreateMaintenanceRequest_Happy(t *testing.T) {
 	r.Equal(2026, req.StartAt.Year())
 	r.Equal("weekly", req.Recurrence)
 	r.NotNil(req.RecurrenceEnd)
+}
+
+// TestBuildCreateMaintenanceRequest_OpenEnded pins issue #1877: an omitted
+// endAt on a one-time window builds an open-ended create (nil end), while a
+// recurring window without an end is rejected at the tool boundary (the
+// handler's service is nil in unit tests, so the check cannot be delegated).
+func TestBuildCreateMaintenanceRequest_OpenEnded(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	openEnded := map[string]any{
+		propTitle:   "DB freeze",
+		propStartAt: "2026-05-03T22:00:00Z",
+	}
+	req, errMsg := buildCreateMaintenanceRequest(openEnded)
+	r.Empty(errMsg)
+	r.NotNil(req)
+	r.Nil(req.EndAt)
+
+	recurring := map[string]any{
+		propTitle:      "DB upgrade",
+		propStartAt:    "2026-05-03T22:00:00Z",
+		propRecurrence: "weekly",
+	}
+	req, errMsg = buildCreateMaintenanceRequest(recurring)
+	r.Nil(req)
+	r.Contains(errMsg, "endAt is required for recurring windows")
 }
 
 func TestBuildCreateMaintenanceRequest_BadRecurrenceEnd(t *testing.T) {

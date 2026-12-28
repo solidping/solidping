@@ -82,6 +82,7 @@ type noScriptStrings struct {
 	MaintenanceOngoing  string `json:"maintenanceOngoing"`
 	MaintenanceUpcoming string `json:"maintenanceUpcoming"`
 	Ends                string `json:"ends"`
+	UntilFurtherNotice  string `json:"maintenanceUntilFurtherNotice"`
 	NoJSNote            string `json:"noJsNote"`
 	Feed                string `json:"feed"`
 	PoweredBy           string `json:"poweredBy"`
@@ -312,10 +313,21 @@ func noScriptMaintenances(
 	out := make([]noScriptMaintenance, 0, len(windows))
 
 	for i := range windows {
-		when := windows[i].StartsAt.UTC().Format(noScriptTimeLayout) + " → " +
-			windows[i].EndsAt.UTC().Format(noScriptTimeLayout)
-		if ongoing {
+		var when string
+		switch {
+		case windows[i].EndsAt == nil:
+			// Open-ended window: ongoing shows "until further notice",
+			// upcoming/past shows the start time only.
+			if ongoing {
+				when = labels.UntilFurtherNotice
+			} else {
+				when = windows[i].StartsAt.UTC().Format(noScriptTimeLayout)
+			}
+		case ongoing:
 			when = labels.Ends + " " + windows[i].EndsAt.UTC().Format(noScriptTimeLayout)
+		default:
+			when = windows[i].StartsAt.UTC().Format(noScriptTimeLayout) + " → " +
+				windows[i].EndsAt.UTC().Format(noScriptTimeLayout)
 		}
 
 		out = append(out, noScriptMaintenance{Title: windows[i].Title, When: when})

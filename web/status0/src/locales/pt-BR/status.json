@@ -89,6 +89,7 @@
   "maintenanceUpcoming": "Manutenção agendada",
   "maintenancePast": "Manutenções anteriores",
   "maintenanceEndsAt": "Termina {{when}}",
+  "maintenanceUntilFurtherNotice": "Até novo aviso",
   "maintenanceInProgress": "Em andamento",
   "maintenanceStartsInMinutes": "Começa em {{count}} min",
   "maintenanceStartsInHours": "Começa em {{count}} h",

@@ -88,15 +88,16 @@ func (s *Service) windowsOverlapping(
 	out := make([]*models.MaintenanceWindow, 0, len(all))
 
 	for _, window := range all {
+		// An open-ended one-time window (NULL end_at) never ends by itself.
 		end := window.EndAt
 		if window.Recurrence != "" && window.Recurrence != models.RecurrenceNone {
-			end = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
+			end = ptrTime(time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC))
 			if window.RecurrenceEnd != nil {
-				end = *window.RecurrenceEnd
+				end = window.RecurrenceEnd
 			}
 		}
 
-		if window.StartAt.Before(until) && end.After(from) {
+		if window.StartAt.Before(until) && (end == nil || end.After(from)) {
 			out = append(out, window)
 		}
 	}
@@ -201,3 +202,6 @@ func (s *Service) writeAccessReview(ctx context.Context, archive *packWriter, pa
 		return accessreview.WriteCSVWithReview(out, report.Data, report.LastReview)
 	})
 }
+
+// ptrTime returns a pointer to t.
+func ptrTime(t time.Time) *time.Time { return &t }

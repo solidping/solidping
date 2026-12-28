@@ -235,7 +235,10 @@ export interface PublicMaintenance {
   /** Operator-authored plain text; render as text, never markdown. */
   description?: string;
   startsAt: string;
-  endsAt: string;
+  /** RFC3339 end instant, or null when the window is open-ended (no end
+   * time). New servers always serialize the field (null for open-ended); a
+   * missing value from an old/odd server is treated as open-ended too. */
+  endsAt: string | null;
   active: boolean;
   affectedResources: string[];
 }

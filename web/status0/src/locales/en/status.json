@@ -89,6 +89,7 @@
   "maintenanceUpcoming": "Upcoming maintenance",
   "maintenancePast": "Past maintenance",
   "maintenanceEndsAt": "Ends {{when}}",
+  "maintenanceUntilFurtherNotice": "Until further notice",
   "maintenanceInProgress": "In progress",
   "maintenanceStartsInMinutes": "Starts in {{count}} min",
   "maintenanceStartsInHours": "Starts in {{count}} h",

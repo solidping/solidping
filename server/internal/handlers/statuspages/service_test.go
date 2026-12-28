@@ -385,7 +385,7 @@ func TestGetCheckInfo_InMaintenanceFlag(t *testing.T) {
 			r.NoError(svc.db.CreateCheck(ctx, check))
 
 			if start, end, ok := tc.window(); ok {
-				win := models.NewMaintenanceWindow(org.UID, "Planned", start, end)
+				win := models.NewMaintenanceWindow(org.UID, "Planned", start, models.TimePtr(end))
 				r.NoError(svc.db.CreateMaintenanceWindow(ctx, win))
 				r.NoError(svc.db.SetMaintenanceWindowChecks(ctx, win.UID, []string{check.UID}, nil))
 			}

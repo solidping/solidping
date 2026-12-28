@@ -9,14 +9,16 @@ import (
 
 // MaintenanceWindow represents a scheduled maintenance window for an organization.
 type MaintenanceWindow struct {
-	UID             string     `bun:"uid,pk,type:varchar(36)"`
-	OrganizationUID string     `bun:"organization_uid,notnull"`
-	Title           string     `bun:"title,notnull"`
-	Description     *string    `bun:"description"`
-	StartAt         time.Time  `bun:"start_at,notnull"`
-	EndAt           time.Time  `bun:"end_at,notnull"`
-	Recurrence      string     `bun:"recurrence,notnull"`
-	RecurrenceEnd   *time.Time `bun:"recurrence_end"`
+	UID             string    `bun:"uid,pk,type:varchar(36)"`
+	OrganizationUID string    `bun:"organization_uid,notnull"`
+	Title           string    `bun:"title,notnull"`
+	Description     *string   `bun:"description"`
+	StartAt         time.Time `bun:"start_at,notnull"`
+	// EndAt is NULL for an open-ended one-time window: it runs until ended
+	// manually (issue #1877). Recurring windows always have an end.
+	EndAt         *time.Time `bun:"end_at"`
+	Recurrence    string     `bun:"recurrence,notnull"`
+	RecurrenceEnd *time.Time `bun:"recurrence_end"`
 	// Slug is the optional per-org-unique manifest key `sp apply` matches on.
 	// ManagedBy names the manifest that owns the row; prune only deletes rows
 	// it owns.
@@ -44,7 +46,8 @@ type MaintenanceWindowStatusPage struct {
 }
 
 // NewMaintenanceWindow creates a new maintenance window with generated UID.
-func NewMaintenanceWindow(orgUID, title string, startAt, endAt time.Time) *MaintenanceWindow {
+// A nil endAt creates an open-ended window.
+func NewMaintenanceWindow(orgUID, title string, startAt time.Time, endAt *time.Time) *MaintenanceWindow {
 	now := time.Now()
 
 	return &MaintenanceWindow{
@@ -59,6 +62,9 @@ func NewMaintenanceWindow(orgUID, title string, startAt, endAt time.Time) *Maint
 	}
 }
 
+// TimePtr returns a pointer to t, for callers building windows inline.
+func TimePtr(t time.Time) *time.Time { return &t }
+
 // MaintenanceWindowUpdate represents fields that can be updated on a maintenance window.
 type MaintenanceWindowUpdate struct {
 	Title         *string
@@ -71,6 +77,8 @@ type MaintenanceWindowUpdate struct {
 	// over the matching pointer field.
 	ClearDescription   bool
 	ClearRecurrenceEnd bool
+	// ClearEndAt sets end_at to NULL (open-ended). It wins over EndAt.
+	ClearEndAt bool
 	// NotifySubscribers flips the one-shot subscriber notification opt-in.
 	NotifySubscribers *bool
 	// Slug and ManagedBy are written by `sp apply` only.
@@ -118,7 +126,8 @@ const (
 // Occurrence is one concrete activation of a (possibly recurring) maintenance window.
 type Occurrence struct {
 	StartAt time.Time `json:"startAt"`
-	EndAt   time.Time `json:"endAt"`
+	// EndAt is NULL for an open-ended one-time occurrence.
+	EndAt *time.Time `json:"endAt"`
 }
 
 // maxNextOccurrences caps how many occurrences NextOccurrences will ever compute,
@@ -128,7 +137,12 @@ const maxNextOccurrences = 100
 // IsActiveAt determines whether a maintenance window is active at the given time.
 func IsActiveAt(window *MaintenanceWindow, target time.Time) bool {
 	if window.Recurrence == RecurrenceNone {
-		return !target.Before(window.StartAt) && target.Before(window.EndAt)
+		if window.EndAt == nil {
+			// Open-ended: active from the start until ended manually.
+			return !target.Before(window.StartAt)
+		}
+
+		return !target.Before(window.StartAt) && target.Before(*window.EndAt)
 	}
 
 	// Check recurrence end
@@ -142,7 +156,8 @@ func IsActiveAt(window *MaintenanceWindow, target time.Time) bool {
 	}
 
 	adder := adderFor(window.Recurrence)
-	if adder == nil {
+	if adder == nil || window.EndAt == nil {
+		// Recurring windows always carry an end; a NULL one is invalid input.
 		return false
 	}
 
@@ -162,6 +177,8 @@ func Status(window *MaintenanceWindow, now time.Time) string {
 	}
 
 	if window.Recurrence == RecurrenceNone {
+		// An open-ended window that has started is always active (handled
+		// above); before its start it is upcoming, never past.
 		if now.Before(window.StartAt) {
 			return MaintenanceStatusUpcoming
 		}
@@ -189,16 +206,20 @@ func NextOccurrences(window *MaintenanceWindow, from time.Time, n int) []Occurre
 		n = maxNextOccurrences
 	}
 
-	duration := window.EndAt.Sub(window.StartAt)
-
 	if window.Recurrence == RecurrenceNone {
-		if !window.EndAt.After(from) {
+		if window.EndAt != nil && !window.EndAt.After(from) {
 			return nil
 		}
 
 		return []Occurrence{{StartAt: window.StartAt, EndAt: window.EndAt}}
 	}
 
+	// Recurring windows always have an end; guard defensively.
+	if window.EndAt == nil {
+		return nil
+	}
+
+	duration := window.EndAt.Sub(window.StartAt)
 	adder := adderFor(window.Recurrence)
 	if adder == nil {
 		return nil
@@ -234,7 +255,7 @@ func collectOccurrences(
 			continue
 		}
 
-		out = append(out, Occurrence{StartAt: occStart, EndAt: occEnd})
+		out = append(out, Occurrence{StartAt: occStart, EndAt: &occEnd})
 	}
 
 	return out
@@ -350,24 +371,49 @@ func isActiveForRecurrence(
 // single occurrence; a recurring one honors RecurrenceEnd (occurrences starting
 // after it do not exist) and the month-end clamp of NextOccurrences.
 func PreviousOccurrence(window *MaintenanceWindow, now time.Time) *Occurrence {
-	duration := window.EndAt.Sub(window.StartAt)
-
 	if window.Recurrence == RecurrenceNone {
-		if window.EndAt.After(now) {
+		// An open-ended window never has a past occurrence: it runs until
+		// ended manually.
+		if window.EndAt == nil || window.EndAt.After(now) {
 			return nil
 		}
 
 		return &Occurrence{StartAt: window.StartAt, EndAt: window.EndAt}
 	}
 
-	adder := adderFor(window.Recurrence)
-	if adder == nil || now.Before(window.EndAt) {
+	// Recurring windows always have an end; guard defensively.
+	if window.EndAt == nil {
 		return nil
 	}
 
-	// Binary-search the largest index whose occurrence has ended by now
-	// (occurrences are monotonic), with an upper bound from the shortest step
-	// (a month is at least 28 days).
+	duration := window.EndAt.Sub(window.StartAt)
+
+	adder := adderFor(window.Recurrence)
+	if adder == nil {
+		return nil
+	}
+
+	low := lastEndedIndex(window, adder, duration, now)
+
+	// A recurrence end cuts the series: step back to the last allowed start.
+	for low > 0 && window.RecurrenceEnd != nil && adder(window.StartAt, low).After(*window.RecurrenceEnd) {
+		low--
+	}
+
+	occStart := adder(window.StartAt, low)
+	occEnd := occStart.Add(duration)
+
+	if occEnd.After(now) || (window.RecurrenceEnd != nil && occStart.After(*window.RecurrenceEnd)) {
+		return nil
+	}
+
+	return &Occurrence{StartAt: occStart, EndAt: &occEnd}
+}
+
+// lastEndedIndex binary-searches the largest index whose occurrence has ended
+// by now (occurrences are monotonic), with an upper bound from the shortest
+// step (a month is at least 28 days).
+func lastEndedIndex(window *MaintenanceWindow, adder timeAdder, duration time.Duration, now time.Time) int {
 	minStep := 24 * time.Hour
 	switch window.Recurrence {
 	case RecurrenceWeekly:
@@ -387,17 +433,5 @@ func PreviousOccurrence(window *MaintenanceWindow, now time.Time) *Occurrence {
 		}
 	}
 
-	// A recurrence end cuts the series: step back to the last allowed start.
-	for low > 0 && window.RecurrenceEnd != nil && adder(window.StartAt, low).After(*window.RecurrenceEnd) {
-		low--
-	}
-
-	occStart := adder(window.StartAt, low)
-	occEnd := occStart.Add(duration)
-
-	if occEnd.After(now) || (window.RecurrenceEnd != nil && occStart.After(*window.RecurrenceEnd)) {
-		return nil
-	}
-
-	return &Occurrence{StartAt: occStart, EndAt: occEnd}
+	return low
 }

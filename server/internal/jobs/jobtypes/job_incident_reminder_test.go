@@ -286,7 +286,7 @@ func TestIncidentReminder_PausedOrInMaintenanceReschedulesSameSeq(t *testing.T) 
 			t.Helper()
 
 			window := models.NewMaintenanceWindow(env.org.UID, "upgrade",
-				env.clock.Now().Add(-time.Minute), env.clock.Now().Add(time.Hour))
+				env.clock.Now().Add(-time.Minute), models.TimePtr(env.clock.Now().Add(time.Hour)))
 			require.NoError(t, env.db.CreateMaintenanceWindow(t.Context(), window))
 			require.NoError(t, env.db.SetMaintenanceWindowChecks(t.Context(), window.UID,
 				[]string{env.check.UID}, nil))

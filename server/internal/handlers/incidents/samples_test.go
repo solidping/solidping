@@ -220,7 +220,8 @@ func TestPendingSampleSucceedingInMaintenanceBecomesOK(t *testing.T) {
 	ctx := t.Context()
 	check := s.check(t, "sample-http", withSampleState(models.SampleStatePending))
 
-	window := models.NewMaintenanceWindow(s.org.UID, "deploy", s.base.Add(-time.Minute), s.base.Add(time.Hour))
+	endAt := s.base.Add(time.Hour)
+	window := models.NewMaintenanceWindow(s.org.UID, "deploy", s.base.Add(-time.Minute), &endAt)
 	r.NoError(s.dbSvc.CreateMaintenanceWindow(ctx, window))
 	r.NoError(s.dbSvc.SetMaintenanceWindowChecks(ctx, window.UID, []string{check.UID}, nil))
 

@@ -220,6 +220,9 @@ export const DASH0_IDENTICAL_ALLOWLIST: IdenticalAllowlist = {
   "dashboard:onboarding.steps.check.placeholder": ["fr", "de", "es", "zh", "pt-BR", "pt-PT", "ru", "pl", "ja", "ko", "it", "uk"], // "https://example.com"
   "integrations:form.recipientsPlaceholder": ["fr", "de", "es", "zh", "pt-BR", "pt-PT", "ru", "pl", "ja", "ko", "it", "uk"], // "ops@example.com, oncall@example.com"
   "oncall:form.timezonePlaceholder": ["fr", "de", "es", "zh", "pt-BR", "pt-PT", "ru", "ja", "ko", "it", "uk"], // "Europe/Paris"
+  // Maintenance-window timezone picker: same sample IANA zone placeholder as
+  // the on-call combobox (issue #1877). Warsaw for pl, matching its oncall file.
+  "maintenanceWindows:form.timezonePlaceholder": ["fr", "de", "es", "zh", "pt-BR", "pt-PT", "ru", "ja", "ko", "it", "uk"], // "Europe/Paris"
   "org:settings.emailPlaceholder": ["de", "es", "zh", "pt-BR", "pt-PT", "ru", "pl", "ja", "ko", "it", "uk"], // "@example\\.com$"
   "org:settings.embed.placeholder": ["fr", "de", "es", "zh", "pt-BR", "pt-PT", "ru", "pl", "ja", "ko", "it", "uk"], // "https://intranet.acme.com\nhttps://*.acme.com"
   "server:mail.fromNamePlaceholder": ["fr", "de", "es", "zh", "pt-BR", "pt-PT", "ru", "pl", "ja", "ko", "it", "uk"], // "SolidPing"

@@ -24,6 +24,31 @@ A one-time window uses `recurrence: none`. Recurring windows are **anchored to `
 
 Recurring times are anchored in UTC (they shift by an hour in local time across daylight-saving changes).
 
+## Since v0.79: timezone picker, smart defaults and open-ended windows
+
+### Timezone picker for one-time windows
+
+For one-time windows (`recurrence: none`) you can now pick a **timezone** when choosing Start At and End At: the times you enter are interpreted in that timezone instead of UTC, which is what you want for "Friday 02:00 Berlin time". The window is still stored as an absolute RFC3339 instant, so nothing changes server-side. **Recurring windows keep their UTC anchoring for now** — their daily/weekly/monthly slots still repeat in UTC, and are still best chosen with UTC in mind.
+
+### Smart defaults
+
+The window form starts with sensible defaults instead of blank fields:
+
+- **Start At** — now, rounded up to the next 5 minutes.
+- **End At** — Start At plus 30 minutes.
+- While you have not edited End At manually, it **follows Start At** (staying 30 minutes ahead) when you change the start; as soon as you touch End At it stays put.
+
+### Open-ended one-time windows
+
+A one-time window no longer requires an end time. Leave **End At** empty (or tick the "Open-ended (no end time)" checkbox) and the window has no end: in the API, `endAt` is nullable — omit it (or pass `null` in a PATCH) to make a window open-ended.
+
+- An open-ended window is treated as **running** once started: it appears as `active` in the window list and on status pages until you end it.
+- End it with **"End now"** in the window form, or `POST /api/v1/orgs/{org}/maintenance-windows/{uid}/end`, which sets the end to the current instant.
+- On status pages an open-ended window shows **"Until further notice"** instead of an end time; before it starts, only the start time is shown.
+- The end time stays editable afterwards: setting an End At on an open-ended window closes it at that instant, and **clearing End At re-opens** the window (again with no end).
+
+Existing windows are unaffected: their stored times and behavior are exactly as before.
+
 ### Response fields
 
 Every maintenance window returned by the API also carries two read-only, server-computed fields:

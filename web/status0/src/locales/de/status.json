@@ -89,6 +89,7 @@
   "maintenanceUpcoming": "Geplante Wartung",
   "maintenancePast": "Vergangene Wartung",
   "maintenanceEndsAt": "Endet {{when}}",
+  "maintenanceUntilFurtherNotice": "Bis auf Weiteres",
   "maintenanceInProgress": "Läuft",
   "maintenanceStartsInMinutes": "Beginnt in {{count}} Min.",
   "maintenanceStartsInHours": "Beginnt in {{count}} Std.",
