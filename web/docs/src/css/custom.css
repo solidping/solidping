@@ -622,6 +622,72 @@ div.theme-code-block {
   margin: 0;
 }
 
+/* "Since v0.78" (src/theme/SinceVersion): a badge that links to the changelog,
+   green or red once the page is opened with ?version=. The emoji says the same
+   as the colour, for readers who do not tell the two apart. */
+.sp-since {
+  --sp-since: var(--sp-muted);
+  display: inline-block;
+  padding: 0 0.6em;
+  border: 1px solid color-mix(in srgb, var(--sp-since) 40%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sp-since) 9%, transparent);
+  color: var(--sp-since);
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+/* The text wraps around it, so a phone needs nothing special. */
+.sp-since[data-align='text'] {
+  float: right;
+  margin: 0.2em 0 0.2em 1em;
+}
+
+.sp-since[data-align='line'] {
+  display: block;
+  width: fit-content;
+  margin: 0 0 0.6em auto;
+}
+
+.sp-since:hover {
+  border-color: var(--sp-since);
+  color: var(--sp-since);
+  text-decoration: none;
+}
+
+.sp-since[data-support='supported'] {
+  --sp-since: #11713a;
+}
+
+.sp-since[data-support='unsupported'] {
+  --sp-since: #b42318;
+}
+
+html[data-theme='dark'] .sp-since[data-support='supported'] {
+  --sp-since: #5fd38d;
+}
+
+html[data-theme='dark'] .sp-since[data-support='unsupported'] {
+  --sp-since: #ff9a8f;
+}
+
+/* Decoration: the empty text keeps it away from screen readers. */
+.sp-since::before {
+  content: '🏷️' / '';
+  margin-right: 0.4em;
+  font-size: 0.85em;
+}
+
+.sp-since[data-support='supported']::before {
+  content: '✅' / '';
+}
+
+.sp-since[data-support='unsupported']::before {
+  content: '❌' / '';
+}
+
 /* ------------------------------------------------------- prose components */
 
 .markdown blockquote {

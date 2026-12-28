@@ -7,6 +7,10 @@
     // against the file that declares them, so the preset's `@site/*` alias has
     // to be declared again here.
     "baseUrl": null,
+    // docusaurus.config.ts imports its remark plugin with the extension: webpack
+    // follows the imports of the config for its cache and does not try ".ts".
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "paths": {
       "@site/*": ["./*"]
     }
