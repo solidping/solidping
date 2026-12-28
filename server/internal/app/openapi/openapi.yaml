@@ -3099,7 +3099,11 @@ paths:
                         slug: {type: string}
                         reason:
                           type: string
-                          enum: [not_found, read_only, rejected, error]
+                          enum: [not_found, read_only, rejected, error, unchanged]
+                          description: >-
+                            `unchanged`: the check already has (or already
+                            lacks) the integrations of `changes.integrations`,
+                            nothing to write.
                         message: {type: string}
                   warnings:
                     type: array
@@ -3113,7 +3117,11 @@ paths:
           description: >-
             No check, more than 1000 entries in `checkUids` (counted as sent,
             duplicates included), no change, a field a bulk update does not
-            support, or an unknown region
+            support, or an unknown region. With `changes.integrations`: both
+            lists empty or absent, an unknown key inside it, the same UID in
+            `add` and `remove`, more than 100 UIDs in total, a UID that is not
+            a live integration of the organization, an `add` of an integration
+            that cannot notify, or any other change in the same request
           content:
             application/json:
               schema:
@@ -19218,6 +19226,28 @@ components:
         sample:
           type: boolean
           description: "`false` keeps the samples as ordinary checks. `true` is refused."
+        integrations:
+          type: object
+          additionalProperties: false
+          description: >-
+            Notification integrations to add to and remove from every listed
+            check. Not a field of the single-check PATCH (one check uses
+            `/checks/{checkUid}/integrations`). Relative: the other
+            integrations of each check, and the per-check settings of one
+            already there, are untouched. A check that needs no change is
+            `skipped` as `unchanged`. At least one UID, at most 100 in total,
+            none in both lists; `add` takes only integrations that can notify
+            (a disabled one is allowed). It cannot be combined with any other
+            change.
+          properties:
+            add:
+              type: array
+              maxItems: 100
+              items: {type: string}
+            remove:
+              type: array
+              maxItems: 100
+              items: {type: string}
     UpdateCheckRequest:
       type: object
       properties:

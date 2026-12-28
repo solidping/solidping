@@ -5840,10 +5840,11 @@ func (e ListChecksParamsSort) Valid() bool {
 
 // Defines values for BulkUpdateChecks200JSONResponseBodySkippedReason.
 const (
-	BulkUpdateChecks200JSONResponseBodySkippedReasonError    BulkUpdateChecks200JSONResponseBodySkippedReason = "error"
-	BulkUpdateChecks200JSONResponseBodySkippedReasonNotFound BulkUpdateChecks200JSONResponseBodySkippedReason = "not_found"
-	BulkUpdateChecks200JSONResponseBodySkippedReasonReadOnly BulkUpdateChecks200JSONResponseBodySkippedReason = "read_only"
-	BulkUpdateChecks200JSONResponseBodySkippedReasonRejected BulkUpdateChecks200JSONResponseBodySkippedReason = "rejected"
+	BulkUpdateChecks200JSONResponseBodySkippedReasonError     BulkUpdateChecks200JSONResponseBodySkippedReason = "error"
+	BulkUpdateChecks200JSONResponseBodySkippedReasonNotFound  BulkUpdateChecks200JSONResponseBodySkippedReason = "not_found"
+	BulkUpdateChecks200JSONResponseBodySkippedReasonReadOnly  BulkUpdateChecks200JSONResponseBodySkippedReason = "read_only"
+	BulkUpdateChecks200JSONResponseBodySkippedReasonRejected  BulkUpdateChecks200JSONResponseBodySkippedReason = "rejected"
+	BulkUpdateChecks200JSONResponseBodySkippedReasonUnchanged BulkUpdateChecks200JSONResponseBodySkippedReason = "unchanged"
 )
 
 // Valid indicates whether the value is a known member of the BulkUpdateChecks200JSONResponseBodySkippedReason enum.
@@ -5856,6 +5857,8 @@ func (e BulkUpdateChecks200JSONResponseBodySkippedReason) Valid() bool {
 	case BulkUpdateChecks200JSONResponseBodySkippedReasonReadOnly:
 		return true
 	case BulkUpdateChecks200JSONResponseBodySkippedReasonRejected:
+		return true
+	case BulkUpdateChecks200JSONResponseBodySkippedReasonUnchanged:
 		return true
 	default:
 		return false
@@ -7347,16 +7350,22 @@ type BulkCheckChanges struct {
 	AgentUid *string `json:"agentUid"`
 
 	// CheckGroupUid UID of a check group of the org; an empty string takes the checks out of their group.
-	CheckGroupUid             *string                    `json:"checkGroupUid,omitempty"`
-	ConfirmationPeriodSeconds *int                       `json:"confirmationPeriodSeconds,omitempty"`
-	Enabled                   *bool                      `json:"enabled,omitempty"`
-	Period                    *string                    `json:"period,omitempty"`
-	Placement                 *BulkCheckChangesPlacement `json:"placement,omitempty"`
-	RecoveryPeriodSeconds     *int                       `json:"recoveryPeriodSeconds,omitempty"`
-	RegionCount               *int                       `json:"regionCount,omitempty"`
-	RegionPool                *[]string                  `json:"regionPool,omitempty"`
-	Regions                   *[]string                  `json:"regions,omitempty"`
-	ResolveOpenIncidents      *bool                      `json:"resolveOpenIncidents,omitempty"`
+	CheckGroupUid             *string `json:"checkGroupUid,omitempty"`
+	ConfirmationPeriodSeconds *int    `json:"confirmationPeriodSeconds,omitempty"`
+	Enabled                   *bool   `json:"enabled,omitempty"`
+
+	// Integrations Notification integrations to add to and remove from every listed check. Not a field of the single-check PATCH (one check uses `/checks/{checkUid}/integrations`). Relative: the other integrations of each check, and the per-check settings of one already there, are untouched. A check that needs no change is `skipped` as `unchanged`. At least one UID, at most 100 in total, none in both lists; `add` takes only integrations that can notify (a disabled one is allowed). It cannot be combined with any other change.
+	Integrations *struct {
+		Add    *[]string `json:"add,omitempty"`
+		Remove *[]string `json:"remove,omitempty"`
+	} `json:"integrations,omitempty"`
+	Period                *string                    `json:"period,omitempty"`
+	Placement             *BulkCheckChangesPlacement `json:"placement,omitempty"`
+	RecoveryPeriodSeconds *int                       `json:"recoveryPeriodSeconds,omitempty"`
+	RegionCount           *int                       `json:"regionCount,omitempty"`
+	RegionPool            *[]string                  `json:"regionPool,omitempty"`
+	Regions               *[]string                  `json:"regions,omitempty"`
+	ResolveOpenIncidents  *bool                      `json:"resolveOpenIncidents,omitempty"`
 
 	// Sample `false` keeps the samples as ordinary checks. `true` is refused.
 	Sample *bool `json:"sample,omitempty"`
@@ -64426,10 +64435,12 @@ type BulkUpdateChecksResult struct {
 		} `json:"data"`
 		DryRun  bool `json:"dryRun"`
 		Skipped []struct {
-			Message *string                                          `json:"message,omitempty"`
-			Reason  BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
-			Slug    *string                                          `json:"slug,omitempty"`
-			Uid     string                                           `json:"uid"`
+			Message *string `json:"message,omitempty"`
+
+			// Reason `unchanged`: the check already has (or already lacks) the integrations of `changes.integrations`, nothing to write.
+			Reason BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
+			Slug   *string                                          `json:"slug,omitempty"`
+			Uid    string                                           `json:"uid"`
 		} `json:"skipped"`
 		Warnings *[]struct {
 			Code    *string `json:"code,omitempty"`
@@ -64451,10 +64462,12 @@ func (r BulkUpdateChecksResult) GetJSON200() *struct {
 	} `json:"data"`
 	DryRun  bool `json:"dryRun"`
 	Skipped []struct {
-		Message *string                                          `json:"message,omitempty"`
-		Reason  BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
-		Slug    *string                                          `json:"slug,omitempty"`
-		Uid     string                                           `json:"uid"`
+		Message *string `json:"message,omitempty"`
+
+		// Reason `unchanged`: the check already has (or already lacks) the integrations of `changes.integrations`, nothing to write.
+		Reason BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
+		Slug   *string                                          `json:"slug,omitempty"`
+		Uid    string                                           `json:"uid"`
 	} `json:"skipped"`
 	Warnings *[]struct {
 		Code    *string `json:"code,omitempty"`
@@ -96509,10 +96522,12 @@ func ParseBulkUpdateChecksResult(rsp *http.Response) (*BulkUpdateChecksResult, e
 			} `json:"data"`
 			DryRun  bool `json:"dryRun"`
 			Skipped []struct {
-				Message *string                                          `json:"message,omitempty"`
-				Reason  BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
-				Slug    *string                                          `json:"slug,omitempty"`
-				Uid     string                                           `json:"uid"`
+				Message *string `json:"message,omitempty"`
+
+				// Reason `unchanged`: the check already has (or already lacks) the integrations of `changes.integrations`, nothing to write.
+				Reason BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
+				Slug   *string                                          `json:"slug,omitempty"`
+				Uid    string                                           `json:"uid"`
 			} `json:"skipped"`
 			Warnings *[]struct {
 				Code    *string `json:"code,omitempty"`

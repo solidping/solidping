@@ -250,4 +250,55 @@ func runCheckConnections(t *testing.T, fix *fixture) {
 	found, err := svc.GetCheckAny(ctx, check.UID)
 	must.NoError(err)
 	must.Equal(check.UID, found.UID)
+
+	runChangeCheckConnections(t, fix, check, hook.UID, slack.UID)
+}
+
+// runChangeCheckConnections: the relative add / remove of bindings (spec
+// 2026-12-28-03). check starts with no binding.
+func runChangeCheckConnections(t *testing.T, fix *fixture, check *models.Check, hookUID, slackUID string) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+
+	bound := func() []string {
+		conns, err := svc.ListCheckConnectionsWithSettings(ctx, check.UID)
+		must.NoError(err)
+
+		uids := make([]string, 0, len(conns))
+		for _, conn := range conns {
+			uids = append(uids, conn.ConnectionUID)
+		}
+
+		return uids
+	}
+
+	must.NoError(svc.ChangeCheckConnections(ctx, check, []string{hookUID}, nil))
+	must.Equal([]string{hookUID}, bound())
+
+	settings := models.JSONMap{"channel": "#ops"}
+	must.NoError(svc.UpdateCheckConnection(ctx, check.UID, hookUID, &models.CheckConnectionUpdate{Settings: &settings}))
+
+	// Adding it again keeps one row, and its settings, next to the new one.
+	must.NoError(svc.ChangeCheckConnections(ctx, check, []string{hookUID, slackUID}, nil))
+	must.ElementsMatch([]string{hookUID, slackUID}, bound())
+
+	kept, err := svc.GetCheckConnection(ctx, check.UID, hookUID)
+	must.NoError(err)
+	must.NotNil(kept.Settings)
+	must.Equal("#ops", (*kept.Settings)["channel"])
+
+	// Removing one leaves the other alone; removing an absent one is a no-op.
+	must.NoError(svc.ChangeCheckConnections(ctx, check, nil, []string{slackUID}))
+	must.NoError(svc.ChangeCheckConnections(ctx, check, nil, []string{slackUID}))
+	must.Equal([]string{hookUID}, bound())
+
+	// Both in one call.
+	must.NoError(svc.ChangeCheckConnections(ctx, check, []string{slackUID}, []string{hookUID}))
+	must.Equal([]string{slackUID}, bound())
+
+	must.NoError(svc.ChangeCheckConnections(ctx, check, nil, []string{slackUID}))
+	must.Empty(bound())
 }
