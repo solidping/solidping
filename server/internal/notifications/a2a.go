@@ -725,6 +725,11 @@ func buildA2AMessage(payload *Payload, instructions, knowledgeText string) *a2a.
 		noun = "degraded incident"
 	}
 
+	// The check's owner chose alerts without a tracked incident.
+	if incident.Quiet {
+		noun = "quiet " + noun
+	}
+
 	fmt.Fprintf(&text, "SolidPing %s %s: %s%s\n", noun, a2aEventLabel(payload.EventType),
 		incidentRefPrefix(incident), checkName)
 	fmt.Fprintf(&text, "Status: %s\n", status)
@@ -758,6 +763,7 @@ func buildA2AMessage(payload *Payload, instructions, knowledgeText string) *a2a.
 	data := map[string]any{
 		"incidentUid":   incident.UID,
 		"incidentKind":  incident.Kind,
+		"quiet":         incident.Quiet,
 		"checkUid":      check.UID,
 		"checkSlug":     checkSlug,
 		"orgSlug":       payload.OrgSlug,

@@ -78,6 +78,7 @@ func Run(t *testing.T, svc db.Service) {
 		{"check_connections", runCheckConnections},
 		{"coverage_queries", runCoverageQueries},
 		{"incident_members", runIncidentMembers},
+		{"quiet_incidents", runQuietIncidents},
 		{"open_incident_flags", runOpenIncidentFlags},
 		{"incident_targets", runIncidentTargets},
 		{"events_and_labels", runEventsAndLabels},

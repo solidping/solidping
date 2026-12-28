@@ -166,6 +166,7 @@ func (h *Handler) fetchSingleIncident(
 	resp, err := h.incidentsSvc.ListIncidents(ctx, orgSlug, &incidents.ListIncidentsOptions{
 		CheckUIDs: []string{checkUID},
 		States:    []string{state},
+		Quiet:     incidents.QuietInclude,
 		Size:      1,
 	})
 	if err != nil || resp == nil || len(resp.Data) == 0 {

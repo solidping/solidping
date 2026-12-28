@@ -574,6 +574,8 @@ export interface CheckFormData {
   /** Invert the result (succeeding reports down, failing reports up). Always
    * sent — a boolean has no "unset" spelling. */
   inverted?: boolean;
+  /** The check alerts without a listed incident (issue #1826). */
+  quietIncidents?: boolean;
   labels?: Record<string, string>;
   connectionUids?: string[];
   /** Staged "depends on" edges, with the kind + description for each. */
@@ -1119,6 +1121,9 @@ const showSlugFromNameOffer =
   // Result inversion: off unless the check carries it. Unlike degradedEnabled
   // there is no rollout default — a boolean, always sent.
   const [inverted, setInverted] = useState(initialData?.inverted ?? false);
+  const [quietIncidents, setQuietIncidents] = useState(
+    initialData?.quietIncidents ?? false,
+  );
 
   // ── Unsaved-changes guard ─────────────────────────────────────────────────
   // The dirty check compares a snapshot of every persisted field against the
@@ -1135,7 +1140,7 @@ const showSlugFromNameOffer =
   // (reopenCooldownMultiplier, flappingWindowSeconds, flapBackoffFactor,
   // maxRecoveryMultiplier), incident confirmation/recovery periods, degraded
   // detection fields (enabled, failures, failuresWindow, slow, slowWindow,
-  // slowMode, slowThresholdMs), inverted, the editable labels, the selected
+  // slowMode, slowThresholdMs), inverted, quietIncidents, the editable labels, the selected
   // notification channels (order-insensitive) and the staged dependency edges
   // (uid/kind/description, order-insensitive). Ephemeral UI state — errors,
   // submitAttempts, touchedFields, open sections, type search, sample picker,
@@ -1173,6 +1178,7 @@ const showSlugFromNameOffer =
       maxRecoveryMultiplier,
     },
     incident: {
+      quietIncidents,
       confirmationPeriodSeconds,
       recoveryPeriodSeconds,
     },
@@ -2023,6 +2029,7 @@ const showSlugFromNameOffer =
         ...buildDegradedPayload(degradedFields),
         // Result inversion is always sent: a boolean has no "unset" spelling.
         inverted,
+        quietIncidents,
         ...(mode === "create" || labelsDirty ? { labels: { ...labels, ...reservedLabels } } : {}),
         ...(connectionUids !== null ? { connectionUids } : {}),
         ...(dependsOnParents !== null
@@ -2150,6 +2157,7 @@ const showSlugFromNameOffer =
       : (reminderDurationLabel(orgSettings.reminderIntervalSeconds) ?? t("form.reminderIntervalOff"));
 
   const incidentCustomized =
+    quietIncidents ||
     confirmationPeriodSeconds.trim() !== "" ||
     recoveryPeriodSeconds.trim() !== "" ||
     reminderInterval !== REMINDER_INHERIT ||
@@ -2158,10 +2166,15 @@ const showSlugFromNameOffer =
   // reputation) open their incident on the first failing result.
   const defaultConfirmationSeconds =
     checkTypeInfoMap.get(type)?.defaultConfirmationPeriodSeconds ?? 120;
-  const incidentSummary = t("form.summaryIncident", {
-    confirm: confirmationPeriodSeconds.trim() || String(defaultConfirmationSeconds),
-    recover: recoveryPeriodSeconds.trim() || "120",
-  }) + (incidentCustomized ? "" : t("form.summaryDefaultsSuffix"));
+  const incidentSummary = [
+    quietIncidents ? t("form.summaryAlertsOnly") : null,
+    t("form.summaryIncident", {
+      confirm: confirmationPeriodSeconds.trim() || String(defaultConfirmationSeconds),
+      recover: recoveryPeriodSeconds.trim() || "120",
+    }) + (incidentCustomized ? "" : t("form.summaryDefaultsSuffix")),
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   // Degraded detection's own summary. It leads with the slow rule's state
   // because that is the half nothing else in the product reports.
@@ -3424,6 +3437,24 @@ const showSlugFromNameOffer =
                 testId="incident-tracking-docs-link"
               />
             </div>
+            <div className="mb-4 space-y-1">
+              <label
+                htmlFor="auto-incidents"
+                className="flex items-center justify-between gap-4 py-1 text-sm font-medium"
+              >
+                <span>{t("form.autoIncidents")}</span>
+                <Switch
+                  id="auto-incidents"
+                  checked={!quietIncidents}
+                  onCheckedChange={(checked) => setQuietIncidents(!checked)}
+                  aria-describedby="auto-incidents-help"
+                  data-testid="auto-incidents-switch"
+                />
+              </label>
+              <p id="auto-incidents-help" className="text-xs text-muted-foreground">
+                {t("form.autoIncidentsHelp")}
+              </p>
+            </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label htmlFor="confirmationPeriodSeconds" className="text-sm">{t("form.confirmationPeriod")}</Label>
@@ -3520,6 +3551,7 @@ const showSlugFromNameOffer =
               </Label>
               <Select
                 value={reminderInterval}
+                disabled={quietIncidents}
                 onValueChange={(value) => {
                   // Same Radix "" reset signal as the group select above.
                   if (value === "") return;

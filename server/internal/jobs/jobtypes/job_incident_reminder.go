@@ -335,8 +335,8 @@ func ParameterInt(raw any) (int, bool) {
 
 // ScheduleIncidentReminder schedules the next reminder of an incident at
 // from + the check's effective interval. It does nothing when reminders are
-// off for the check, when the incident is not a check outage (degraded and
-// SLO burn incidents never remind), or when the incident does not need paging
+// off for the check, when the incident is not a check outage or is quiet
+// (degraded, SLO burn and quiet incidents never remind), or when the incident does not need paging
 // at `from` (acknowledged, resolved, snoozed, rolled up): the fire-time guard
 // would drop such a job anyway, and not creating it keeps the jobs list
 // honest.
@@ -348,7 +348,7 @@ func ScheduleIncidentReminder(
 		return nil
 	}
 
-	if incident.Kind != models.IncidentKindCheck {
+	if incident.Kind != models.IncidentKindCheck || incident.Quiet {
 		return nil
 	}
 

@@ -57,6 +57,7 @@
   "incidentActions": {
     "ack": "Ich kümmere mich darum",
     "viewIncident": "Vorfall ansehen",
+    "viewDetails": "Details ansehen",
     "ackExplain": "„Ich kümmere mich darum“ teilt Ihrem Team mit, dass Sie den Vorfall übernehmen, und stoppt die Eskalation.",
     "ackExpires": "Der Link gilt bis zum {date}."
   },

@@ -351,6 +351,11 @@ export interface Check {
    * port. The stored status, incidents and availability all follow the flip.
    */
   inverted?: boolean;
+  /**
+   * The check alerts without a listed incident (issue #1826): its incidents
+   * are quiet. The form shows the opposite, "Create incidents automatically".
+   */
+  quietIncidents?: boolean;
   createdAt?: string;
   /**
    * The uid of whoever created this check, absent when nobody did — the
@@ -589,6 +594,11 @@ export interface CreateCheckRequest {
   degradedEnabled?: boolean;
   /** Invert the result: succeeding reports down, failing reports up. */
   inverted?: boolean;
+  /**
+   * The check alerts without a listed incident (issue #1826): its incidents
+   * are quiet. The form shows the opposite, "Create incidents automatically".
+   */
+  quietIncidents?: boolean;
 }
 
 export interface UpdateCheckRequest {
@@ -649,6 +659,11 @@ export interface UpdateCheckRequest {
   /** Invert the result: succeeding reports down, failing reports up. Always
    * sent — a boolean has no "unset" spelling. */
   inverted?: boolean;
+  /**
+   * The check alerts without a listed incident (issue #1826): its incidents
+   * are quiet. The form shows the opposite, "Create incidents automatically".
+   */
+  quietIncidents?: boolean;
 }
 
 export interface OrgResult {
@@ -929,6 +944,8 @@ export interface IncidentDetail {
   lastReopenedAt?: string;
   causedByIncidentUid?: string;
   pagingSuppressed?: boolean;
+  /** Alerts only: not listed, not escalated, not published. */
+  quiet?: boolean;
   details?: IncidentDetails;
 }
 
@@ -1939,7 +1956,7 @@ export function useOpenIncidentsOfChecks(org: string, checkUids: string[], enabl
         const checkUid = checkUids.slice(i, i + MAX_CHECK_UID_FILTER).join(",");
         let cursor: string | undefined;
         do {
-          const params = new URLSearchParams({ state: "active", checkUid, limit: "100" });
+          const params = new URLSearchParams({ state: "active", checkUid, limit: "100", quiet: "include" });
           if (cursor) params.set("cursor", cursor);
           const page = await apiFetch<{ data?: IncidentDetail[]; pagination?: CursorPagination }>(
             `/api/v1/orgs/${org}/incidents?${params.toString()}`,
@@ -3757,6 +3774,8 @@ export function useIncidents(
     size?: number;
     with?: string;
     hideSuppressed?: boolean;
+    // Quiet incidents (issue #1826) are left out unless asked for.
+    quiet?: "include" | "only";
     causedByIncidentUid?: string;
     refetchInterval?: number;
     // Lets a caller gate the query on data that isn't ready yet — e.g. the
@@ -3782,6 +3801,7 @@ export function useIncidents(
       if (options?.size) params.set("limit", options.size.toString());
       if (options?.with) params.set("with", options.with);
       if (options?.hideSuppressed) params.set("hideSuppressed", "true");
+      if (options?.quiet) params.set("quiet", options.quiet);
       if (options?.causedByIncidentUid)
         params.set("causedByIncidentUid", options.causedByIncidentUid);
       const query = params.toString();

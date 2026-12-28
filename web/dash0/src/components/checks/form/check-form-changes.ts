@@ -39,7 +39,7 @@ export interface CheckFormSnapshot {
     flapBackoffFactor: string;
     maxRecoveryMultiplier: string;
   };
-  incident: { confirmationPeriodSeconds: string; recoveryPeriodSeconds: string };
+  incident: { quietIncidents: boolean; confirmationPeriodSeconds: string; recoveryPeriodSeconds: string };
   degraded: {
     degradedEnabled: boolean;
     degradedFailures: string;
@@ -202,6 +202,12 @@ function describe(s: CheckFormSnapshot, names: CheckFormNames, t: TFunction): Fi
       label: t("checks:escalation.policy"),
       raw: s.escalationPolicyUid,
       text: s.escalationPolicyUid === "" ? "" : names.policy(s.escalationPolicyUid),
+    },
+    {
+      key: "autoIncidents",
+      label: t("checks:form.autoIncidents"),
+      raw: incident.quietIncidents,
+      text: onOff(!incident.quietIncidents),
     },
     text("confirmationPeriod", t("checks:form.confirmationPeriod"), seconds(incident.confirmationPeriodSeconds)),
     text("recoveryPeriod", t("checks:form.recoveryPeriod"), seconds(incident.recoveryPeriodSeconds)),

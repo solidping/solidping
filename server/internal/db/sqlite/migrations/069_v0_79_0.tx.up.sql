@@ -6,6 +6,7 @@
 --   SECTION: slow-baseline   checks.slow_auto / slow_baseline / slow_baseline_at
 --   SECTION: agent-lan-access   workers.agent_lan_access
 --   SECTION: check-agent   checks.agent_uid / check_jobs.agent_uid
+--   SECTION: quiet-incidents   checks.quiet_incidents / incidents.quiet
 --   SECTION: agent-relay   agents.server_url
 
 -- ==========================================================================
@@ -50,6 +51,16 @@ alter table check_jobs add column agent_uid text; -- Copy of checks.agent_uid: o
 --bun:split
 
 create index checks_agent_uid_idx on checks (agent_uid) where agent_uid is not null;
+
+--bun:split
+
+-- ==========================================================================
+-- SECTION: quiet-incidents
+--
+-- Spec 2026-12-27-01. Both are false on every existing row: nothing changes on upgrade.
+-- ==========================================================================
+alter table checks    add column quiet_incidents boolean not null default false; -- The check opens quiet incidents: it alerts its own channels, and nothing is listed, escalated or published
+alter table incidents add column quiet           boolean not null default false; -- Copied from checks.quiet_incidents when the incident opens. Hidden from the default lists, still counted as downtime
 
 --bun:split
 

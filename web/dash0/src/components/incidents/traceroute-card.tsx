@@ -276,6 +276,7 @@ export function ResultTracerouteCard({
 }) {
   const { data: incidents } = useIncidents(org, {
     checkUid,
+    quiet: "include",
     size: 25,
     enabled: enabled && !!checkUid,
   });

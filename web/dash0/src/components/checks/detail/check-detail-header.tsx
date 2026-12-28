@@ -271,6 +271,7 @@ export function CheckDetailHeader({
     useIncidents(org, {
       checkUid: check.uid,
       state: "active",
+      quiet: "include",
       size: 100,
       enabled: !!check.uid,
     });

@@ -196,6 +196,7 @@ import { Ipv6CapabilityBadge } from "@/components/shared/ipv6-capability";
 import { BrowserCapabilityIcon } from "@/components/shared/browser-capability";
 import { FlappingBadge } from "@/components/shared/flapping-badge";
 import { IncidentKindChip } from "@/components/shared/incident-kind-chip";
+import { QuietIncidentBadge } from "@/components/shared/quiet-incident-badge";
 import {
   formatBudgetSeconds,
   sloBudgetBarClass,
@@ -2582,6 +2583,17 @@ function ButtonsBadgesSection() {
             </div>
           }
           importLine={`import { IncidentKindChip } from "@/components/shared/incident-kind-chip";\n\n<IncidentKindChip kind={incident.kind} state={incident.state} />`}
+        />
+
+        <h3 className="text-sm font-medium">Quiet incident badge</h3>
+        <p className="text-sm text-muted-foreground">
+          An incident of a check that does not create incidents automatically:
+          it alerted, but it is not listed, escalated or published. Its tooltip
+          says so.
+        </p>
+        <ExampleRow
+          preview={<QuietIncidentBadge />}
+          importLine={`import { QuietIncidentBadge } from "@/components/shared/quiet-incident-badge";\n\n{incident.quiet && <QuietIncidentBadge />}`}
         />
 
         <h3 className="text-sm font-medium">Open-incident row tint</h3>

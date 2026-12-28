@@ -447,11 +447,11 @@ func (s *MSTeamsBotSender) titleAndColor(payload *Payload, checkName string) (st
 		return "🔴 " + checkName + " is DOWN", msteams.CardColorAttention
 	case eventTypeIncidentResolved:
 		if ResolvedByCheckDeletion(payload.Incident) {
-			return "⚪ " + checkName + " was DELETED, incident closed", msteams.CardColorGood
+			return "⚪ " + checkName + " was DELETED" + closedConsequence(payload.Incident), msteams.CardColorGood
 		}
 
 		if ResolvedByCheckDisable(payload.Incident) {
-			return "⚪ " + checkName + " was DISABLED, incident closed", msteams.CardColorGood
+			return "⚪ " + checkName + " was DISABLED" + closedConsequence(payload.Incident), msteams.CardColorGood
 		}
 
 		return "🟢 " + checkName + " has RECOVERED", msteams.CardColorGood
@@ -539,7 +539,7 @@ func (s *MSTeamsBotSender) buildActions(payload *Payload) []msteams.CardAction {
 
 	if url := incidentDashURL(payload.AppBaseURL, payload.OrgSlug, payload.Incident); url != "" {
 		actions = append(actions, msteams.CardAction{
-			Type: msteams.CardActionOpenURL, Title: "View incident", URL: url,
+			Type: msteams.CardActionOpenURL, Title: incidentLinkLabel(payload.Incident, "View incident"), URL: url,
 		})
 	}
 

@@ -118,7 +118,10 @@ func (s *Service) siblingIncidentsAmong(
 		OrganizationUID: incident.OrganizationUID,
 		CheckUIDs:       memberUIDs,
 		Kinds:           []string{models.IncidentKindCheck},
-		Limit:           groupSiblingIncidentLimit,
+		// A quiet incident is never published, so it can neither own an entry
+		// nor keep one open.
+		HideQuiet: true,
+		Limit:     groupSiblingIncidentLimit,
 	}
 	if activeOnly {
 		filter.States = []models.IncidentState{models.IncidentStateActive}

@@ -3,6 +3,10 @@
 -- SECTION: agent-relay
 alter table agents drop column server_url;
 
+-- SECTION: quiet-incidents
+alter table incidents drop column quiet;
+alter table checks    drop column quiet_incidents;
+
 -- SECTION: check-agent
 drop index if exists checks_agent_uid_idx;
 alter table check_jobs drop column agent_uid;

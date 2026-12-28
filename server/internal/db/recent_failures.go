@@ -65,7 +65,8 @@ func ListRecentFailures(
 			SELECT 1 FROM incidents
 			WHERE incidents.organization_uid = ? AND incidents.check_uid = results.check_uid
 			  AND incidents.state = 1 AND incidents.kind = ? AND incidents.deleted_at IS NULL
-		)`, orgUID, models.IncidentKindCheck).
+			  AND incidents.quiet = ?
+		)`, orgUID, models.IncidentKindCheck, false).
 		OrderExpr("MAX(period_start) DESC").
 		OrderExpr("check_uid").
 		Limit(opts.Limit).

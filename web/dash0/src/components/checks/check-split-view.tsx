@@ -139,6 +139,7 @@ function CheckPreview({ org, checkUid, onClose }: { org: string; checkUid: strin
   // /incidents wants the resolved uid, never a slug (see the check page).
   const { data: incidents } = useIncidents(org, {
     checkUid: check?.uid,
+    quiet: "include",
     size: 10,
     enabled: !!check?.uid,
   });

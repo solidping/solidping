@@ -26,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { IncidentKindChip } from "@/components/shared/incident-kind-chip";
+import { QuietIncidentBadge } from "@/components/shared/quiet-incident-badge";
 
 // Rows shown in the "Recent Incidents" card; the underlying query fetches more
 // (chart bands and the stat total need the full list).
@@ -170,6 +171,7 @@ export function CheckRecentIncidentsCard({
                           {t("incidents:detail.declared")}
                         </Badge>
                       )}
+                      {incident.quiet && <QuietIncidentBadge />}
                       {incident.pagingSuppressed && (
                         <Badge variant="outline" className="text-xs">
                           {t("incidents:rollup.rolledUpBadge")}
@@ -193,6 +195,9 @@ export function CheckRecentIncidentsCard({
                 checkUid,
                 state: "all",
                 showSuppressed: undefined,
+                showQuiet: incidents.some((incident) => incident.quiet)
+                  ? true
+                  : undefined,
               }}
               className="text-primary hover:underline"
               data-testid="recent-incidents-view-all"

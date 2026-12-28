@@ -9,6 +9,69 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
+// runQuietIncidents checks the quiet flag (spec 2026-12-27-01): it is stored,
+// the two list filters split on it, and the setting of the check round-trips.
+func runQuietIncidents(t *testing.T, fix *fixture) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+
+	org := models.NewOrganization("quiet-incidents-org", "Quiet Incidents Org")
+	must.NoError(svc.CreateOrganization(ctx, org))
+
+	check := models.NewCheck(org.UID, "quiet-check", "http")
+	must.NoError(svc.CreateCheck(ctx, check))
+
+	setting := true
+	must.NoError(svc.UpdateCheck(ctx, check.UID, &models.CheckUpdate{QuietIncidents: &setting}))
+
+	stored, err := svc.GetCheck(ctx, org.UID, check.UID)
+	must.NoError(err)
+	must.True(stored.QuietIncidents)
+
+	listed := models.NewIncident(org.UID, check.UID, time.Now().Add(-time.Hour), "listed")
+	must.NoError(svc.CreateIncident(ctx, listed))
+
+	resolved := models.IncidentStateResolved
+	must.NoError(svc.UpdateIncident(ctx, listed.UID, &models.IncidentUpdate{State: &resolved}))
+
+	quiet := models.NewIncident(org.UID, check.UID, time.Now(), "quiet")
+	quiet.Quiet = true
+	must.NoError(svc.CreateIncident(ctx, quiet))
+
+	got, err := svc.GetIncident(ctx, org.UID, quiet.UID)
+	must.NoError(err)
+	must.True(got.Quiet)
+
+	cases := []struct {
+		name      string
+		hideQuiet bool
+		quietOnly bool
+		want      []string
+	}{
+		{"every incident", false, false, []string{quiet.UID, listed.UID}},
+		{"without the quiet ones", true, false, []string{listed.UID}},
+		{"the quiet ones", false, true, []string{quiet.UID}},
+	}
+
+	for i := range cases {
+		tcase := &cases[i]
+		rows, _, listErr := svc.ListIncidents(ctx, &models.ListIncidentsFilter{
+			OrganizationUID: org.UID, HideQuiet: tcase.hideQuiet, QuietOnly: tcase.quietOnly, Limit: 10,
+		})
+		must.NoError(listErr, tcase.name)
+
+		uids := make([]string, len(rows))
+		for j := range rows {
+			uids[j] = rows[j].UID
+		}
+
+		must.Equal(tcase.want, uids, tcase.name)
+	}
+}
+
 func runIncidentMembers(t *testing.T, fix *fixture) {
 	t.Helper()
 

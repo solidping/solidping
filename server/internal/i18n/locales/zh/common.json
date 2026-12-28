@@ -57,6 +57,7 @@
   "incidentActions": {
     "ack": "我来处理",
     "viewIncident": "查看故障",
+    "viewDetails": "查看详情",
     "ackExplain": "“我来处理”会告知你的团队你正在处理此故障，并停止升级。",
     "ackExpires": "链接有效期至 {date}。"
   },

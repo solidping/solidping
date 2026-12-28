@@ -251,7 +251,8 @@ func (s *MatrixSender) buildContent(payload *Payload) (string, string) {
 	}
 
 	if incidentURL != "" {
-		formatted += fmt.Sprintf(`<br/><a href="%s">View incident</a>`, html.EscapeString(incidentURL))
+		formatted += fmt.Sprintf(`<br/><a href="%s">%s</a>`,
+			html.EscapeString(incidentURL), incidentLinkLabel(payload.Incident, "View incident"))
 	}
 
 	return plain, formatted

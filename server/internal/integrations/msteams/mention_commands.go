@@ -270,7 +270,7 @@ func (h *Handler) handleIncidentsCommand(ctx context.Context, activity *Activity
 		return h.replyTenantError(ctx, activity, err)
 	}
 
-	filter := &models.ListIncidentsFilter{OrganizationUID: org.UID, Limit: 10}
+	filter := &models.ListIncidentsFilter{OrganizationUID: org.UID, HideQuiet: true, Limit: 10}
 
 	checkSlug := cmd.Flags["check"]
 	if checkSlug == "" && len(cmd.Args) > 0 {

@@ -101,6 +101,7 @@
     "disabledTitle": "{check} foi desativado",
     "disabledPreheader": "{check} foi desativado, por isso o incidente foi encerrado.",
     "disabledBody": "O monitor foi desativado, por isso este incidente foi encerrado. Ele não necessariamente se recuperou.",
+    "closedQuietBody": "Isso não significa que o serviço tenha se recuperado.",
     "textTitle": "{check} se recuperou",
     "textBody": "O incidente de {check} foi resolvido."
   },

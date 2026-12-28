@@ -184,6 +184,12 @@ func runRecentFailures(t *testing.T, fix *fixture) {
 	incident := models.NewIncident(org.UID, uidOf[failBroken], now.Add(-time.Minute), "broken is down")
 	must.NoError(svc.CreateIncident(ctx, incident))
 
+	// A quiet incident is not listed anywhere, so its check is not "already
+	// covered by an incident": it keeps its place by latest failure.
+	quiet := models.NewIncident(org.UID, uidOf[failMany], now.Add(-time.Minute), "many is down")
+	quiet.Quiet = true
+	must.NoError(svc.CreateIncident(ctx, quiet))
+
 	opts := func(limit int, excludeMaintenance bool) *models.RecentFailuresOptions {
 		return &models.RecentFailuresOptions{
 			Since: since, Limit: limit, PerCheck: 5, ExcludeMaintenance: excludeMaintenance,

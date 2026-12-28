@@ -1449,8 +1449,8 @@ func (s *Service) handleFailure(
 	// open: that is an incident update, not silence.
 	s.recordComponentChange(ctx, check, result, incident, &update)
 
-	// Check if we should escalate (once per incident)
-	if incident.EscalatedAt == nil && newFailureCount >= check.EscalationThreshold {
+	// Check if we should escalate (once per incident, never a quiet one)
+	if !incident.Quiet && incident.EscalatedAt == nil && newFailureCount >= check.EscalationThreshold {
 		now := s.clock.Now()
 		update.EscalatedAt = &now
 
@@ -1585,6 +1585,7 @@ func (s *Service) createIncident(
 
 	incident := models.NewIncident(check.OrganizationUID, check.UID, result.PeriodStart, title)
 	incident.TitleI18n = titleI18n
+	incident.Quiet = check.QuietIncidents
 	incident.Details = withFailedComponents(check, result, failureDetails(result))
 	if regions := s.regionsSnapshot(ctx, check, result, eval); regions != nil {
 		incident.Details[regionsDetailsKey] = regions
@@ -1788,6 +1789,12 @@ func (s *Service) tryReopenIncident(
 
 	// Guard: don't reopen manually resolved incidents (has acknowledged_by)
 	if incident.AcknowledgedBy != nil {
+		return false, nil
+	}
+
+	// The quiet flag never changes once an incident is open, so a relapse after
+	// the check's setting changed is a new incident, not this one again.
+	if incident.Quiet != check.QuietIncidents {
 		return false, nil
 	}
 
@@ -2053,6 +2060,12 @@ func (s *Service) queueLifecycleNotifications(
 		// on the only surface where it matters. Channel fan-out above already
 		// ran, so this is notify-only, not silent.
 		if incident.Kind == models.IncidentKindDegraded {
+			return nil
+		}
+
+		// A quiet incident is one alert and one recovery notice: no escalation
+		// policy and no reminder (spec 2026-12-27-01).
+		if incident.Quiet {
 			return nil
 		}
 
@@ -2477,7 +2490,35 @@ type ListIncidentsOptions struct {
 	WithCheck      bool // Include check details in response
 	WithMembers    bool // Include group-incident members and checkGroupSlug in response
 	HideSuppressed bool // Hide rolled-up (paging-suppressed) incidents
-	CausedByUID    string
+	// Quiet says what to do with quiet incidents (spec 2026-12-27-01). The zero
+	// value hides them: a list a person reads does not show them unless asked.
+	Quiet       QuietFilter
+	CausedByUID string
+}
+
+// QuietFilter is what an incident list does with quiet incidents.
+type QuietFilter int
+
+// Quiet filters. The zero value hides them.
+const (
+	QuietExclude QuietFilter = iota
+	QuietInclude
+	QuietOnly
+)
+
+// ParseQuietFilter reads the `quiet` parameter: exclude (also when empty),
+// include or only. ok is false for any other value.
+func ParseQuietFilter(value string) (QuietFilter, bool) {
+	switch value {
+	case "", "exclude":
+		return QuietExclude, true
+	case "include":
+		return QuietInclude, true
+	case "only":
+		return QuietOnly, true
+	default:
+		return QuietExclude, false
+	}
 }
 
 // CheckResponse represents check details embedded in incident responses.
@@ -2554,6 +2595,9 @@ type IncidentResponse struct {
 	Members             []IncidentMemberResponse `json:"members,omitempty"`
 	CausedByIncidentUID *string                  `json:"causedByIncidentUid,omitempty"`
 	PagingSuppressed    bool                     `json:"pagingSuppressed,omitempty"`
+	// Quiet marks an incident of a check that alerts without a listed incident
+	// (spec 2026-12-27-01). Lists leave it out unless quiet=include or only.
+	Quiet bool `json:"quiet,omitempty"`
 	// Details carries the first-failure / latest-relapse snapshot recorded at
 	// incident open/reopen (failure_reason, first_result, and — after a
 	// relapse — last_failure). See failureDetails / lastFailureDetails.
@@ -2649,6 +2693,7 @@ func incidentToResponse(inc *models.Incident) IncidentResponse {
 		CheckGroupUID:       inc.CheckGroupUID,
 		CausedByIncidentUID: inc.CausedByIncidentUID,
 		PagingSuppressed:    inc.PagingSuppressed,
+		Quiet:               inc.Quiet,
 		Details:             inc.Details,
 	}
 }
@@ -2859,6 +2904,8 @@ func buildListIncidentsFilter(orgUID string, opts *ListIncidentsOptions) *models
 		Since:           opts.Since,
 		Until:           opts.Until,
 		HideSuppressed:  opts.HideSuppressed,
+		HideQuiet:       opts.Quiet == QuietExclude,
+		QuietOnly:       opts.Quiet == QuietOnly,
 		CausedByUID:     opts.CausedByUID,
 		Kinds:           opts.Kinds,
 		Limit:           opts.Size + 1, // Fetch one extra to determine hasMore
