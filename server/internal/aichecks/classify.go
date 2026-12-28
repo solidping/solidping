@@ -46,6 +46,8 @@ var connectionMarkers = []string{ //nolint:gochecknoglobals // read-only table
 	"connection refused", "no such host", "dial tcp", "dial udp", "i/o timeout",
 	"connection reset", "network is unreachable", "no route to host", "tls handshake",
 	"context deadline exceeded", "egress",
+	// What checkerdef.PlainErrorText makes of an expired deadline.
+	": timed out",
 }
 
 // ClassifyFailure classifies a js result from its status and output.

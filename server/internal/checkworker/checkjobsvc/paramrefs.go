@@ -33,6 +33,15 @@ import (
 func ParamOverlay(
 	ctx context.Context, store secretref.ParamStore, orgUID string, config map[string]any,
 ) (map[string]any, error) {
+	return ParamOverlayWith(ctx, config, secretref.APIResolver(store, orgUID))
+}
+
+// ParamOverlayWith is ParamOverlay with the resolver supplied by the caller:
+// an organization's agent resolves with the values the server sent it, not
+// with a parameter store.
+func ParamOverlayWith(
+	ctx context.Context, config map[string]any, resolve secretref.ResolveFunc,
+) (map[string]any, error) {
 	// An empty overlay is the common case (most checks reference nothing), and
 	// it is a perfectly good answer — not a missing one.
 	empty := map[string]any{}
@@ -41,8 +50,7 @@ func ParamOverlay(
 		return empty, nil
 	}
 
-	resolved, replaced, err := secretref.ResolveConfig(
-		ctx, config, secretref.APIResolver(store, orgUID))
+	resolved, replaced, err := secretref.ResolveConfig(ctx, config, resolve)
 	if err != nil {
 		return nil, err
 	}

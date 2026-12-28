@@ -174,6 +174,8 @@ type Handler struct {
 	// and reason per interval (never keyed on agent-supplied values). A rejected result is otherwise invisible
 	// server-side: the check simply stops reporting and later goes stale.
 	rejectWarn *agentcrypto.DeprecationThrottle
+	// refusals throttles the "agent connection refused" WARN (refusals.go).
+	refusals refusalLog
 	// autoUpgrade, upgradeCheckInterval and upgradeTimeout drive the rolling
 	// agent upgrade (upgrade.go, spec 2026-11-22-04).
 	autoUpgrade          bool
@@ -245,6 +247,7 @@ func NewHandler(
 		keyStrength:  credentials.SealingKeyStrength,
 		legacyWarn:   agentcrypto.NewDeprecationThrottle(agentcrypto.DefaultDeprecationLogInterval),
 		rejectWarn:   agentcrypto.NewDeprecationThrottle(agentcrypto.DefaultDeprecationLogInterval),
+		refusals:     newRefusalLog(),
 
 		autoUpgrade:          cfg == nil || cfg.Agents.AutoUpgrade(),
 		upgradeCheckInterval: defaultUpgradeCheckInterval,
@@ -610,14 +613,20 @@ func (h *Handler) serveReconnect(
 	signature := req.Header.Get(headerSignature)
 
 	if timestamp == "" || nonce == "" || signature == "" {
-		return h.WriteError(writer, http.StatusUnauthorized, base.ErrorCodeNoToken,
-			"Missing signed agent headers")
+		return h.refuseReconnect(ctx, writer, &refusal{
+			status: http.StatusUnauthorized, code: base.ErrorCodeNoToken,
+			reason: refusalMalformed, detail: "Missing signed agent headers",
+		})
 	}
 
 	// A malformed UID can't name an agent: answer 401 before the lookup, which
 	// Postgres would fail as invalid uuid syntax (and so as a 503 below).
-	if uuid.Validate(agentUID) != nil {
-		return h.WriteError(writer, http.StatusUnauthorized, base.ErrorCodeInvalidToken, "Unknown agent")
+	parsedUID, parseErr := uuid.Parse(agentUID)
+	if parseErr != nil {
+		return h.refuseReconnect(ctx, writer, &refusal{
+			status: http.StatusUnauthorized, code: base.ErrorCodeInvalidToken,
+			reason: refusalMalformed, detail: "Unknown agent",
+		})
 	}
 
 	agent, err := h.dbService.GetAgent(ctx, agentUID)
@@ -626,16 +635,26 @@ func (h *Handler) serveReconnect(
 			return h.writeAuthUnavailable(ctx, writer, "agent lookup failed", err)
 		}
 
-		return h.WriteError(writer, http.StatusUnauthorized, base.ErrorCodeInvalidToken, "Unknown agent")
+		// The canonical form: one UID has several spellings, each of which
+		// would otherwise be its own log line.
+		return h.refuseReconnect(ctx, writer, &refusal{
+			status: http.StatusUnauthorized, code: base.ErrorCodeInvalidToken,
+			reason: refusalUnknown, detail: "Unknown agent", agentUID: parsedUID.String(),
+		})
 	}
 
 	if agent.Status != models.AgentStatusActive {
-		return h.WriteError(writer, http.StatusForbidden, base.ErrorCodeForbidden, "Agent has been revoked")
+		return h.refuseReconnect(ctx, writer, &refusal{
+			status: http.StatusForbidden, code: base.ErrorCodeForbidden,
+			reason: refusalRevoked, detail: "Agent has been revoked", agentUID: agent.UID,
+		})
 	}
 
 	if tsErr := agentcrypto.ValidateTimestamp(timestamp, time.Now(), agentcrypto.DefaultClockSkew); tsErr != nil {
-		return h.WriteError(writer, http.StatusUnauthorized, base.ErrorCodeInvalidToken,
-			"Request timestamp outside the accepted clock skew")
+		return h.refuseReconnect(ctx, writer, &refusal{
+			status: http.StatusUnauthorized, code: base.ErrorCodeInvalidToken, reason: refusalClockSkew,
+			detail: "Request timestamp outside the accepted clock skew", agentUID: agent.UID,
+		})
 	}
 
 	// Cluster-wide replay guard (spec 2026-07-27-01): the nonce store lives in
@@ -650,11 +669,17 @@ func (h *Handler) serveReconnect(
 			return h.writeAuthUnavailable(ctx, writer, "agent nonce store failed", nonceErr, "agent", agent.UID)
 		}
 
-		return h.WriteError(writer, http.StatusUnauthorized, base.ErrorCodeInvalidToken, "Nonce already used")
+		return h.refuseReconnect(ctx, writer, &refusal{
+			status: http.StatusUnauthorized, code: base.ErrorCodeInvalidToken,
+			reason: refusalReplayed, detail: "Nonce already used", agentUID: agent.UID,
+		})
 	}
 
 	if sigErr := h.verifyReconnectSignature(req, agent, timestamp, nonce, signature); sigErr != nil {
-		return h.WriteError(writer, http.StatusUnauthorized, base.ErrorCodeInvalidToken, "Invalid signature")
+		return h.refuseReconnect(ctx, writer, &refusal{
+			status: http.StatusUnauthorized, code: base.ErrorCodeInvalidToken,
+			reason: refusalBadSignature, detail: "Invalid signature", agentUID: agent.UID,
+		})
 	}
 
 	live := newLiveness()
@@ -1605,7 +1630,7 @@ func (h *Handler) handleClaim(
 
 				continue
 			}
-		} else if sealErr := h.sealConnectionForOrgAgent(ctx, state.agent, job, &wireJob); sealErr != nil {
+		} else if sealErr := h.sealForOrgAgent(ctx, state, job, &wireJob); sealErr != nil {
 			h.dropUnsealableJob(ctx, state, job, sealErr)
 
 			continue
@@ -1651,7 +1676,7 @@ func (h *Handler) attachTunnel(
 		return true
 	}
 
-	hops, err := h.buildTunnelHops(ctx, state.agent, job, tunnelUID)
+	hops, err := h.buildTunnelHops(ctx, state, job, tunnelUID)
 	if err != nil {
 		h.dropTunnelJob(ctx, state, job, err)
 
@@ -1680,8 +1705,9 @@ func (h *Handler) attachTunnel(
 // agent path). Returns an error naming the fix when the route cannot be built,
 // which the caller turns into a dropped job + error result.
 func (h *Handler) buildTunnelHops(
-	ctx context.Context, agent *models.Agent, job *models.CheckJob, tunnelUID string,
+	ctx context.Context, state *connState, job *models.CheckJob, tunnelUID string,
 ) ([]agentcrypto.AgentJobTunnel, error) {
+	agent := state.agent
 	checks := map[string]*models.Check{}
 
 	uids, err := tunnel.WalkChain(tunnelUID, []string{job.CheckUID}, func(uid string) (string, error) {
@@ -1723,6 +1749,14 @@ func (h *Handler) buildTunnelHops(
 			}
 
 			block.ConfigSealed = sealed
+		} else {
+			params, paramErr := h.sealParamsForOrgAgent(
+				ctx, state, hopCheck.OrganizationUID, hopCheck.UID, hopCheck.Config, hopCheck.ConfigSealed)
+			if paramErr != nil {
+				return nil, paramErr
+			}
+
+			block.ParamsSealed = params
 		}
 
 		hops = append(hops, block)

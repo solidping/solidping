@@ -387,7 +387,7 @@ func TestPerformICMPPingsLostPacketsReportedAsLoss(t *testing.T) {
 			continue
 		}
 
-		r.ErrorIs(res.Error, context.DeadlineExceeded)
+		r.EqualError(res.Error, "no reply within "+timeout.String())
 	}
 
 	r.Equal(3, received)

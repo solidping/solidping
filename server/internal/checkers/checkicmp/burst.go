@@ -49,6 +49,8 @@ var (
 	// errReassemblyTimeExceeded fails a packet whose fragments never all
 	// reached the target, which a large packet_size makes possible.
 	errReassemblyTimeExceeded = errors.New("fragment reassembly time exceeded")
+	// errNoReply fails a packet nothing answered in time.
+	errNoReply = errors.New("no reply")
 	// errTTLUnsupported is a configured TTL on a socket exposing no way to set it.
 	errTTLUnsupported = errors.New("socket does not support setting the ttl")
 )
@@ -357,7 +359,7 @@ func (s *burstState) collect() []pingResult {
 		if s.answered[i] {
 			out = append(out, s.results[i])
 		} else {
-			out = append(out, pingResult{Success: false, Error: context.DeadlineExceeded})
+			out = append(out, pingResult{Success: false, Error: fmt.Errorf("%w within %s", errNoReply, s.timeout)})
 		}
 	}
 

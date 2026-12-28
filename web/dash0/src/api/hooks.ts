@@ -9318,9 +9318,9 @@ export function useDismissGroup(org: string) {
   });
 }
 
-// useDismissChecks dismisses several discovered checks one by one: the rows
-// of a group on the suggestions of a check, which the group dismissal of a
-// scan does not scope to a source.
+// useDismissChecks dismisses several discovered checks one by one: the
+// selected rows, or the rows of a group on the suggestions of a check, which
+// the group dismissal of a scan does not scope to a source.
 export function useDismissChecks(org: string) {
   const queryClient = useQueryClient();
   return useMutation({

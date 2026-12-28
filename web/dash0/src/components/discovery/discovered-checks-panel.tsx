@@ -1,12 +1,14 @@
 // The suggested checks of a scan or of a source check (spec 2026-12-19-04):
-// the grouped table, the selection, "Promote selected", Dismiss on a row or a
-// group (with their confirmations), and Restore on a dismissed row.
+// the grouped table, the selection, "Promote selected" and "Dismiss selected",
+// Dismiss on a row or a group (with their confirmations), and Restore on a
+// dismissed row.
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { CirclePlus } from "lucide-react";
+import { CirclePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -46,7 +48,7 @@ export interface DiscoveredChecksPanelProps {
   /** What an empty list says. */
   emptyTitle: string;
   emptyDescription: string;
-  /** Shown left of "Promote selected". */
+  /** Shown left of the actions on the selection. */
   heading?: ReactNode;
 }
 
@@ -72,16 +74,21 @@ export function DiscoveredChecksPanel({
   const [pendingDismissCheck, setPendingDismissCheck] = useState<DiscoveredCheck | null>(null);
   const [pendingDismissGroup, setPendingDismissGroup] = useState<CheckGroup | null>(null);
 
+  const [confirmDismissSelected, setConfirmDismissSelected] = useState(false);
+
   const groups = useMemo(() => groupChecks(rows), [rows]);
+  const selectable = useMemo(() => rows.filter(isSelectable), [rows]);
   // A row that left the list (promoted, dismissed) leaves the selection too.
-  const selectedUids = useMemo(() => {
-    const live = new Set(rows.filter(isSelectable).map((r) => r.uid));
-    return Object.keys(selected).filter((uid) => selected[uid] && live.has(uid));
-  }, [selected, rows]);
-  const hasPromotable = rows.some(isSelectable);
+  const selectedRows = useMemo(() => selectable.filter((r) => selected[r.uid]), [selectable, selected]);
+  const selectedUids = useMemo(() => selectedRows.map((r) => r.uid), [selectedRows]);
+  const allSelected = selectable.length > 0 && selectedRows.length === selectable.length;
+  const selectionBusy = promote.isPending || dismissChecks.isPending;
 
   const toggleCheck = (uid: string) =>
     setSelected((prev) => ({ ...prev, [uid]: !prev[uid] }));
+
+  const toggleAll = () =>
+    setSelected(allSelected ? {} : Object.fromEntries(selectable.map((r) => [r.uid, true])));
 
   const toggleGroup = (group: CheckGroup, checked: boolean) =>
     setSelected((prev) => {
@@ -126,6 +133,23 @@ export function DiscoveredChecksPanel({
     });
   };
 
+  const handleDismissSelected = () => {
+    if (selectedUids.length === 0) return;
+    dismissChecks.mutate(selectedUids, {
+      onSuccess: () => {
+        toast.success(t("dismissed"));
+        setSelected({});
+        onChanged();
+      },
+      // The rows dismissed before the failure leave the list; the others stay
+      // selected for another try.
+      onError: () => {
+        toast.error(t("dismissFailed"));
+        onChanged();
+      },
+    });
+  };
+
   const handleDismissGroup = () => {
     if (!pendingDismissGroup) return;
     const done = {
@@ -162,17 +186,41 @@ export function DiscoveredChecksPanel({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">{heading}</div>
-        {hasPromotable && (
-          <Button
-            onClick={handlePromote}
-            disabled={selectedUids.length === 0 || promote.isPending}
-            data-testid="discovery-promote-selected"
-          >
-            <CirclePlus className="mr-1 h-4 w-4" />
-            {t("promoteSelected", { count: selectedUids.length })}
-          </Button>
+        {selectable.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              className="text-destructive hover:text-destructive"
+              onClick={() => setConfirmDismissSelected(true)}
+              disabled={selectedUids.length === 0 || selectionBusy}
+              data-testid="discovery-dismiss-selected"
+            >
+              <Trash2 className="mr-1 h-4 w-4" />
+              {t("dismissSelected", { count: selectedUids.length })}
+            </Button>
+            <Button
+              onClick={handlePromote}
+              disabled={selectedUids.length === 0 || selectionBusy}
+              data-testid="discovery-promote-selected"
+            >
+              <CirclePlus className="mr-1 h-4 w-4" />
+              {t("promoteSelected", { count: selectedUids.length })}
+            </Button>
+          </div>
         )}
       </div>
+
+      {selectable.length > 0 && (
+        // Aligned with the checkboxes of the group cards below.
+        <label className="flex w-fit cursor-pointer items-center gap-2 px-6 py-1 text-sm">
+          <Checkbox
+            checked={allSelected ? true : selectedUids.length > 0 ? "indeterminate" : false}
+            onCheckedChange={toggleAll}
+            data-testid="discovery-select-all"
+          />
+          {t("selectAll")}
+        </label>
+      )}
 
       {isLoading ? (
         <div className="space-y-2">
@@ -220,6 +268,32 @@ export function DiscoveredChecksPanel({
           <AlertDialogFooter>
             <AlertDialogCancel data-testid="discovery-dismiss-cancel">{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={handleDismissCheck} data-testid="discovery-dismiss-confirm">
+              {t("dismiss")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmDismissSelected} onOpenChange={setConfirmDismissSelected}>
+        <AlertDialogContent data-testid="discovery-dismiss-selected-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("dismissSelectedConfirmTitle", { count: selectedUids.length })}
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <ul className="max-h-60 space-y-1 overflow-y-auto break-words">
+                {selectedRows.map((r) => (
+                  <li key={r.uid}>{r.name}</li>
+                ))}
+              </ul>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="discovery-dismiss-selected-cancel">{t("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDismissSelected}
+              data-testid="discovery-dismiss-selected-confirm"
+            >
               {t("dismiss")}
             </AlertDialogAction>
           </AlertDialogFooter>

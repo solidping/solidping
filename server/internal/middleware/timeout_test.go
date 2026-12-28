@@ -3,7 +3,10 @@ package middleware_test
 import (
 	"bytes"
 	"context"
+	"database/sql"
+	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -11,7 +14,10 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"github.com/uptrace/bun"
 
+	"github.com/fclairamb/solidping/server/internal/db/sqlite"
+	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/httpx"
 	"github.com/fclairamb/solidping/server/internal/middleware"
 )
@@ -349,4 +355,389 @@ func TestRequestTimeout_BulkApplyHasItsOwnBudget(t *testing.T) {
 	w := httptest.NewRecorder()
 	_ = handler(w, newBunRequest("30.0.0.5", "/api/v1/orgs/acme/checks"))
 	r.Equal(http.StatusTeapot, w.Code, "an ordinary route keeps the short deadline")
+}
+
+// timeoutLog is what the middleware logged, one map per line.
+type timeoutLog struct{ buf bytes.Buffer }
+
+func (l *timeoutLog) option() middleware.TimeoutOption {
+	return middleware.WithTimeoutLogger(slog.New(slog.NewJSONHandler(&l.buf, nil)))
+}
+
+func (l *timeoutLog) lines(t *testing.T) []map[string]any {
+	t.Helper()
+
+	var lines []map[string]any
+
+	for dec := json.NewDecoder(bytes.NewReader(l.buf.Bytes())); dec.More(); {
+		line := map[string]any{}
+		require.NoError(t, dec.Decode(&line))
+		lines = append(lines, line)
+	}
+
+	return lines
+}
+
+// TestRequestTimeout_LogsOneLinePer504 pins who gets a line: a client answered
+// with a 504 for an expired budget, whoever wrote it, and nobody else.
+func TestRequestTimeout_LogsOneLinePer504(t *testing.T) {
+	t.Parallel()
+
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+
+	handlerBase := base.NewHandlerBase(nil)
+
+	cases := []struct {
+		name       string
+		budget     time.Duration
+		path       string
+		handler    func(cancel func()) httpx.HandlerFunc
+		wantStatus int
+		wantLines  int
+		wantBody   string
+	}{
+		{
+			name:   "handler never returns",
+			budget: 20 * time.Millisecond,
+			handler: func(func()) httpx.HandlerFunc {
+				return func(http.ResponseWriter, *http.Request) error {
+					<-release
+					return nil
+				}
+			},
+			wantStatus: http.StatusGatewayTimeout, wantLines: 1, wantBody: "REQUEST_TIMEOUT",
+		},
+		{
+			name:   "handler answers as soon as the context ends",
+			budget: 20 * time.Millisecond,
+			handler: func(func()) httpx.HandlerFunc {
+				return func(w http.ResponseWriter, req *http.Request) error {
+					<-req.Context().Done()
+					return handlerBase.WriteInternalError(w, req, req.Context().Err())
+				}
+			},
+			wantStatus: http.StatusGatewayTimeout, wantLines: 1, wantBody: "REQUEST_TIMEOUT",
+		},
+		{
+			name:   "handler gives up without answering",
+			budget: 20 * time.Millisecond,
+			handler: func(func()) httpx.HandlerFunc {
+				return func(_ http.ResponseWriter, req *http.Request) error {
+					<-req.Context().Done()
+					return req.Context().Err()
+				}
+			},
+			wantStatus: http.StatusGatewayTimeout, wantLines: 1, wantBody: "REQUEST_TIMEOUT",
+		},
+		{
+			name:   "client gone, handler still running",
+			budget: time.Minute,
+			handler: func(cancel func()) httpx.HandlerFunc {
+				return func(http.ResponseWriter, *http.Request) error {
+					cancel()
+					<-release
+					return nil
+				}
+			},
+			wantStatus: 499,
+		},
+		{
+			name:   "client gone, handler answers",
+			budget: time.Minute,
+			handler: func(cancel func()) httpx.HandlerFunc {
+				return func(w http.ResponseWriter, req *http.Request) error {
+					cancel()
+					return handlerBase.WriteInternalError(w, req, req.Context().Err())
+				}
+			},
+			wantStatus: 499,
+		},
+		{
+			name:   "200 committed before the deadline",
+			budget: 200 * time.Millisecond,
+			handler: func(func()) httpx.HandlerFunc {
+				return func(w http.ResponseWriter, req *http.Request) error {
+					w.WriteHeader(http.StatusOK)
+					<-req.Context().Done()
+					return nil
+				}
+			},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:   "504 of an upstream, within the budget",
+			budget: time.Minute,
+			handler: func(func()) httpx.HandlerFunc {
+				return func(w http.ResponseWriter, _ *http.Request) error {
+					w.WriteHeader(http.StatusGatewayTimeout)
+					return nil
+				}
+			},
+			wantStatus: http.StatusGatewayTimeout,
+		},
+		{
+			name:       "fast request",
+			budget:     time.Minute,
+			handler:    func(func()) httpx.HandlerFunc { return okHandler() },
+			wantStatus: http.StatusOK,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			// Who answers first is a race: the outcome must be the same each time.
+			for range 20 {
+				r := require.New(t)
+
+				ctx, cancel := context.WithCancel(t.Context())
+
+				var log timeoutLog
+
+				w := httptest.NewRecorder()
+				rec := middleware.NewStatusRecorder(w)
+				handler := middleware.RequestTimeout(tc.budget, log.option())(tc.handler(cancel))
+				err := handler(rec, newBunRequest("30.0.1.1", "/api/v1/orgs/acme/results").WithContext(ctx))
+				cancel()
+
+				r.Equal(tc.wantStatus, rec.Status(err))
+
+				lines := log.lines(t)
+				r.Len(lines, tc.wantLines)
+
+				if tc.wantBody != "" {
+					r.Contains(w.Body.String(), tc.wantBody)
+				}
+
+				if tc.wantLines == 1 {
+					r.Equal("WARN", lines[0]["level"])
+					r.Equal("Request timed out, answering 504", lines[0]["msg"])
+					r.Equal(http.MethodGet, lines[0]["method"])
+					r.Equal("/api/v1/orgs/acme/results", lines[0]["path"])
+					r.InDelta(tc.budget, lines[0]["budget"], 0)
+					r.GreaterOrEqual(lines[0]["elapsed"], lines[0]["budget"])
+					r.InDelta(0, lines[0]["statements_running"], 0)
+					r.NotContains(lines[0], "statement_operation")
+					r.NotContains(lines[0], "pool_open", "no pool was given")
+				}
+			}
+		})
+	}
+}
+
+// TestRequestTimeout_HandlerAnswersWithTheRouteDetail pins that the body of the
+// 504 does not depend on who writes it on a route with its own detail either.
+func TestRequestTimeout_HandlerAnswersWithTheRouteDetail(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	// The bulk budget is minutes long, so the parent's deadline ends it.
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+
+	handlerBase := base.NewHandlerBase(nil)
+	handler := middleware.RequestTimeout(time.Second)(func(w http.ResponseWriter, req *http.Request) error {
+		<-req.Context().Done()
+		return handlerBase.WriteInternalError(w, req, req.Context().Err())
+	})
+
+	w := httptest.NewRecorder()
+	r.NoError(handler(w, newBunRequest("30.0.1.2", "/api/v1/orgs/acme/apply").WithContext(ctx)))
+	r.Equal(http.StatusGatewayTimeout, w.Code)
+	r.Contains(w.Body.String(), "re-running it is safe")
+}
+
+// TestRequestTimeout_LogSaysWhatTheRequestWaitedFor runs real statements on a
+// pool of one connection.
+func TestRequestTimeout_LogSaysWhatTheRequestWaitedFor(t *testing.T) {
+	t.Parallel()
+
+	const (
+		budget = 300 * time.Millisecond
+		secret = "s3cr3t-argument"
+		// Never ends by itself: the deadline interrupts it.
+		endless = "(WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT count(*) FROM n) > 0"
+	)
+
+	count := func(req *http.Request, database *bun.DB, where string) error {
+		// A table that has rows: the condition is evaluated for each of them.
+		_, err := database.NewSelect().Table("sqlite_master").
+			Where("name <> ?", secret).Where(where).Count(req.Context())
+
+		return err
+	}
+
+	cases := []struct {
+		name          string
+		holdPool      bool
+		handler       func(req *http.Request, database *bun.DB) error
+		wantRunning   int
+		wantDone      int
+		wantOperation string
+		wantInUse     int
+	}{
+		{
+			name: "blocked in a statement",
+			handler: func(req *http.Request, database *bun.DB) error {
+				if err := count(req, database, "1 = 1"); err != nil {
+					return err
+				}
+
+				return count(req, database, endless)
+			},
+			wantRunning: 1, wantDone: 1, wantOperation: "SELECT", wantInUse: -1,
+		},
+		{
+			name: "waiting outside of the database",
+			handler: func(req *http.Request, database *bun.DB) error {
+				if err := count(req, database, "1 = 1"); err != nil {
+					return err
+				}
+
+				<-req.Context().Done()
+
+				return req.Context().Err()
+			},
+			wantDone: 1,
+		},
+		{
+			name:     "waiting for the only connection",
+			holdPool: true,
+			handler: func(req *http.Request, database *bun.DB) error {
+				return count(req, database, "1 = 1")
+			},
+			wantRunning: 1, wantOperation: "SELECT", wantInUse: 1,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			dbService, err := sqlite.New(t.Context(), sqlite.Config{InMemory: true})
+			r.NoError(err)
+			t.Cleanup(func() { _ = dbService.Close() })
+			r.NoError(dbService.Initialize(t.Context()))
+
+			database := dbService.DB()
+
+			if tc.holdPool {
+				conn, connErr := database.Conn(t.Context())
+				r.NoError(connErr)
+
+				defer func() { _ = conn.Close() }()
+			}
+
+			var log timeoutLog
+
+			handlerBase := base.NewHandlerBase(nil)
+			handler := middleware.RequestTimeout(budget, log.option(), middleware.WithPoolStats(database.Stats))(
+				func(w http.ResponseWriter, req *http.Request) error {
+					return handlerBase.WriteInternalError(w, req, tc.handler(req, database))
+				})
+
+			w := httptest.NewRecorder()
+			r.NoError(handler(w, newBunRequest("30.0.1.3", "/api/v1/orgs/acme/results")))
+			r.Equal(http.StatusGatewayTimeout, w.Code)
+
+			lines := log.lines(t)
+			r.Len(lines, 1)
+
+			line := lines[0]
+			r.InDelta(tc.wantRunning, line["statements_running"], 0)
+			r.InDelta(tc.wantDone, line["statements_done"], 0)
+			r.InDelta(1, line["pool_max_open"], 0)
+			r.Contains(line, "pool_open")
+			r.Contains(line, "pool_idle")
+			r.Contains(line, "pool_wait_count")
+			r.Contains(line, "pool_wait_duration")
+
+			// An interrupted statement may or may not have given its connection
+			// back yet: nothing to assert then.
+			if tc.wantInUse >= 0 {
+				r.InDelta(tc.wantInUse, line["pool_in_use"], 0)
+			}
+
+			if tc.wantRunning > 0 {
+				r.Equal(tc.wantOperation, line["statement_operation"])
+				r.Equal("sqlite_master", line["statement_table"])
+				r.Greater(line["statement_elapsed"], float64(0))
+				r.LessOrEqual(line["statement_elapsed"], float64(budget))
+			}
+
+			r.NotContains(log.buf.String(), secret)
+			r.NotContains(log.buf.String(), "RECURSIVE")
+		})
+	}
+}
+
+// The pool is only read when a line is written, and a nil reader is no pool.
+func TestRequestTimeout_PoolStatsReadOnlyForALine(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	var reads int
+
+	stats := middleware.WithPoolStats(func() sql.DBStats {
+		reads++
+		return sql.DBStats{}
+	})
+
+	r.NoError(middleware.RequestTimeout(time.Minute, stats)(okHandler())(
+		httptest.NewRecorder(), newBunRequest("30.0.1.4", "/api/v1/orgs/acme/checks")))
+	r.Zero(reads)
+
+	var log timeoutLog
+
+	slow := func(_ http.ResponseWriter, req *http.Request) error {
+		<-req.Context().Done()
+		return nil
+	}
+	r.NoError(middleware.RequestTimeout(time.Millisecond, log.option(), middleware.WithPoolStats(nil))(slow)(
+		httptest.NewRecorder(), newBunRequest("30.0.1.4", "/api/v1/orgs/acme/checks")))
+	r.Len(log.lines(t), 1)
+	r.NotContains(log.buf.String(), "pool_")
+}
+
+// lateContext is past its deadline, but its timer has not fired.
+type lateContext struct{ context.Context } //nolint:containedctx // a context is what it fakes
+
+func (lateContext) Deadline() (time.Time, bool) { return time.Now().Add(-time.Millisecond), true }
+
+// A handler that gives up just before the context's timer fires gets the 504
+// too, unless its error has nothing to do with the deadline.
+func TestRequestTimeout_HandlerReturnsBeforeTheTimer(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		err       error
+		wantLines int
+	}{
+		"echo of the deadline": {err: context.DeadlineExceeded, wantLines: 1},
+		"unrelated error":      {err: io.ErrUnexpectedEOF},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			var log timeoutLog
+
+			handler := middleware.RequestTimeout(time.Minute, log.option())(
+				func(http.ResponseWriter, *http.Request) error { return tc.err })
+
+			w := httptest.NewRecorder()
+			req := newBunRequest("30.0.1.5", "/api/v1/orgs/acme/checks").WithContext(lateContext{t.Context()})
+			r.ErrorIs(handler(w, req), tc.err)
+			r.Len(log.lines(t), tc.wantLines)
+
+			if tc.wantLines == 1 {
+				r.Equal(http.StatusGatewayTimeout, w.Code)
+			} else {
+				r.Empty(w.Body.String())
+			}
+		})
+	}
 }

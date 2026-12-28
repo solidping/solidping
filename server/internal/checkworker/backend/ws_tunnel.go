@@ -2,17 +2,20 @@ package backend
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
 	"github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkssh"
+	"github.com/fclairamb/solidping/server/internal/checkworker/checkjobsvc"
 	"github.com/fclairamb/solidping/server/internal/crypto/credentials"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/integrations/sshtunnel"
 	"github.com/fclairamb/solidping/server/internal/integrations/tunnel"
 	"github.com/fclairamb/solidping/server/internal/secretref"
+	"github.com/fclairamb/solidping/server/internal/secretref/mask"
 )
 
 // buildTunnelConfig turns a dispatched tunnel block into a ready-to-dial SSH
@@ -42,9 +45,8 @@ func buildTunnelConfig(
 	// refuses anything else, so a `${param:}` here fails loudly with the same
 	// "unresolved secret reference" the rest of the pipeline produces — which
 	// the caller turns into a tunnel_failed error result — rather than dialing
-	// with the literal. `${param:}` is not supported in a bastion config: the
-	// tunnel block is resolved from a check row on a path that holds no
-	// parameter store.
+	// with the literal. The `${param:}` values the server sent with the block
+	// are already in place (unsealTunnelBlock).
 	resolved, _, refErr := secretref.ResolveConfig(ctx, merged, secretref.ExecutionResolver(allowEnv))
 	if refErr != nil {
 		return nil, refErr
@@ -64,8 +66,31 @@ func buildTunnelConfig(
 
 // unsealTunnelBlock opens a tunnel block's sealed envelope with the agent's
 // identities and merges the secrets over its public config. The secrets are
-// bound to the tunnel check's own target (spec 2026-11-11-01).
+// bound to the tunnel check's own target (spec 2026-11-11-01). The
+// `${param:…}` references are replaced by the values sent with the block.
 func unsealTunnelBlock(
+	ctx context.Context, identities []string, block *agents.AgentJobTunnel, checkType checkerdef.CheckType,
+) (map[string]any, error) {
+	merged, err := openTunnelBlock(ctx, identities, block, checkType)
+	if err != nil {
+		return nil, err
+	}
+
+	params, err := openParams(identities, block.ParamsSealed)
+	if err != nil {
+		return nil, err
+	}
+
+	overlay, err := checkjobsvc.ParamOverlayWith(ctx, merged, paramsResolver(params))
+	if err != nil {
+		return nil, err
+	}
+
+	return credentials.MergeConfig(merged, overlay), nil
+}
+
+// openTunnelBlock is the credential half of unsealTunnelBlock.
+func openTunnelBlock(
 	ctx context.Context, identities []string, block *agents.AgentJobTunnel, checkType checkerdef.CheckType,
 ) (map[string]any, error) {
 	if block.ConfigSealed == nil || *block.ConfigSealed == "" {
@@ -155,8 +180,15 @@ func (b *WSBackend) armJobTunnel(ctx context.Context, job *models.CheckJob, wire
 		return true
 	}
 
-	hops, err := buildTunnelHops(ctx, b.unsealIdentities(), wireJob, b.envRefAllow)
+	identities := b.unsealIdentities()
+	paramValues := tunnelParamValues(identities, wireJob)
+
+	hops, err := buildTunnelHops(ctx, identities, wireJob, b.envRefAllow)
 	if err != nil {
+		if len(paramValues) > 0 {
+			err = errors.New(mask.ErrorText(paramValues, err.Error())) //nolint:err113 // the same error, masked
+		}
+
 		b.logger.WarnContext(ctx, "tunnel not available on this agent",
 			"check_uid", job.CheckUID, "error", err)
 		b.submitTunnelError(ctx, job, err)
@@ -172,6 +204,9 @@ func (b *WSBackend) armJobTunnel(ctx context.Context, job *models.CheckJob, wire
 	}
 
 	b.registerTunnel(tunnelUID, hops)
+
+	// The run masks the parameters of its tunnel like its own.
+	job.OverlaySecretValues = append(job.OverlaySecretValues, paramValues...)
 
 	return true
 }

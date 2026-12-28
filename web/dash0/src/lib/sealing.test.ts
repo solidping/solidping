@@ -10,6 +10,7 @@ import {
   BINDING_KEY,
   canonicalTarget,
   normalizeTargetURL,
+  paramRefNames,
   targetChanged,
   targetDigest,
   generateRegionKey,
@@ -81,6 +82,28 @@ describe("sealing", () => {
     );
     expect(await open(hybridFixture.identity, sealed.ct)).toEqual({ password: "p", basicAuth: "a:b" });
     expect(await open(other.identity, sealed.ct)).toEqual({ password: "p", basicAuth: "a:b" });
+  });
+
+  it("finds the names of the referenced parameters", () => {
+    expect(
+      paramRefNames({
+        community: "${param:b}",
+        headers: { "X-Key": "x ${param:a} ${param:b}" },
+        list: ["${param:c}", 3, null],
+        other: "${env:HOME} ${var:uuid}",
+      }),
+    ).toEqual(["a", "b", "c"]);
+    expect(paramRefNames({ password: "p" })).toEqual([]);
+  });
+
+  it("sends the parameter names next to the ciphertext, never in place of it", async () => {
+    const secrets = { community: "${param:snmp}" };
+    const sealed = await sealSecrets([{ recipient: hybridFixture.recipient }], secrets);
+    expect(sealed.paramRefs).toEqual(["snmp"]);
+    expect(await open(hybridFixture.identity, sealed.ct)).toEqual(secrets);
+
+    const plain = await sealSecrets([{ recipient: hybridFixture.recipient }], { password: "p" });
+    expect(plain).not.toHaveProperty("paramRefs");
   });
 
   it("refuses an empty recipient list", async () => {
