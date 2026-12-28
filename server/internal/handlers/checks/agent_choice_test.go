@@ -92,7 +92,7 @@ func (w *agentWorld) remove(agent *models.Agent) {
 
 func dockerCheckRequest(slug string, agent *models.Agent, checkRegions ...string) checks.CreateCheckRequest {
 	req := checks.CreateCheckRequest{
-		Name: slug, Slug: slug, Type: "docker", Config: map[string]any{"container": slug}, Regions: checkRegions,
+		Name: slug, Slug: slug, Type: "docker", Config: map[string]any{"containerName": slug}, Regions: checkRegions,
 	}
 	if agent != nil {
 		req.AgentUID = &agent.UID
@@ -331,7 +331,7 @@ func TestAgentWarnings(t *testing.T) {
 		return &resp
 	}
 
-	docker := map[string]any{"container": "web"}
+	docker := map[string]any{"containerName": "web"}
 	r.Contains(warningCodes(validate("docker", docker, nil, "@office", "").Warnings), checks.CodeAgentChoiceSuggested)
 	r.Empty(warningCodes(validate("docker", docker, nil, "@paris", "").Warnings), "one agent: nothing to choose")
 	r.Empty(warningCodes(validate("tcp", map[string]any{"host": "acme.test", "port": 443}, nil, "@office", "").Warnings))
@@ -698,7 +698,7 @@ func TestAgentUIDEndpoints(t *testing.T) {
 		return rec.Body.String()
 	}
 
-	create := `{"name":"Web","slug":"web","type":"docker","config":{"container":"web"},"regions":["@office"],"agentUid":"`
+	create := `{"name":"Web","slug":"web","type":"docker","config":{"containerName":"web"},"regions":["@office"],"agentUid":"`
 	r.Contains(call(http.MethodPost, "", create+w.bistro.UID+`"}`, http.StatusBadRequest), checks.CodeInvalidAgent)
 
 	var created struct {
@@ -776,7 +776,7 @@ func TestAgentChoiceStoreFailures(t *testing.T) {
 			arm()
 
 			_, _ = w.svc.ValidateCheck(w.t.Context(), w.org.Slug, &checks.ValidateCheckRequest{
-				Type: "docker", Config: map[string]any{"container": "web"}, Regions: []string{"@office"},
+				Type: "docker", Config: map[string]any{"containerName": "web"}, Regions: []string{"@office"},
 				AgentUID: &w.nas.UID, ExcludeCheckUID: created.UID,
 			})
 		},
@@ -787,7 +787,7 @@ func TestAgentChoiceStoreFailures(t *testing.T) {
 
 			_, _ = w.svc.ImportChecks(w.t.Context(), w.org.Slug, &checks.ExportDocument{
 				Version: 2, Checks: []checks.ExportCheck{{
-					Name: "renamed", Slug: "web", Type: "docker", Config: map[string]any{"container": "web"}, AgentName: "nas",
+					Name: "renamed", Slug: "web", Type: "docker", Config: map[string]any{"containerName": "web"}, AgentName: "nas",
 				}},
 			}, false)
 		},

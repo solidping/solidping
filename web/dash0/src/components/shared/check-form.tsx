@@ -3272,7 +3272,7 @@ const showSlugFromNameOffer =
                 }}
                 cleared={agentChoice.uid !== "" && !agentHolds ? agentChoice.name : undefined}
                 listing={discoverySettings.enabled}
-                warnings={(snapshotDirty ? fieldWarnings : (initialData?.regionWarnings ?? [])).filter(isAgentFinding)}
+                warnings={(isEdit && !snapshotDirty ? (initialData?.regionWarnings ?? []) : fieldWarnings).filter(isAgentFinding)}
                 error={getFieldError(fieldErrors, "agentUid")}
                 canManageLocations={Boolean(user?.isAdmin)}
               />
