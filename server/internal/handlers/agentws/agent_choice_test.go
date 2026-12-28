@@ -1,6 +1,7 @@
 package agentws_test
 
 import (
+	"log/slog"
 	"testing"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/handlers/agentws"
 )
 
 // chooseAgent runs a check on one agent, as the checks API does.
@@ -67,12 +69,14 @@ func TestCheckRunsOnItsAgentOnly(t *testing.T) {
 }
 
 // The agent changes during a run: the late result is dropped, and the new
-// agent runs the check once the lease ends.
+// agent runs the check once the lease ends. A normal race: nothing is logged as
+// a refused result.
 func TestAgentChangedDuringARun(t *testing.T) {
 	t.Parallel()
 
 	r := require.New(t)
-	e := newEnv(t)
+	logs := &logRecorder{}
+	e := newEnvConfigured(t, nil, func(h *agentws.Handler) { h.SetLogger(slog.New(logs)) })
 	ctx := t.Context()
 
 	umbrel, _, umbrelHello := e.enroll(e.mintToken(), "umbrel")
@@ -87,11 +91,19 @@ func TestAgentChangedDuringARun(t *testing.T) {
 	e.chooseAgent(check, nasHello.AgentUID)
 	r.Empty(claimedJobs(t, nas, "c2"), "the lease of the run in flight still holds")
 
+	before := len(logs.dump())
 	late := roundTrip(t, umbrel, agentcrypto.ClientFrame{
 		Type: agentcrypto.MsgTypeResult, ID: "r1", JobUID: jobs[0].UID, Status: int(models.ResultStatusDown),
 	})
 	r.Equal(agentcrypto.MsgTypeError, late.Type)
 	r.Equal("CONFLICT", late.Code)
+	r.Len(logs.messages("agent result dropped: the check now runs on another agent"), 1)
+	r.Empty(logs.messages(logResultRejected))
+
+	for _, line := range logs.dump()[before:] {
+		r.NotContains(line, " WARN ")
+		r.NotContains(line, " ERROR ")
+	}
 
 	results, err := e.dbSvc.DB().NewSelect().Model((*models.Result)(nil)).
 		Where("check_uid = ?", check.UID).Where("worker_uid IS NOT NULL").Count(ctx)
