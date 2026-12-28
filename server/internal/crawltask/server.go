@@ -239,12 +239,12 @@ func nextDue(
 }
 
 // scopeJobs restricts the due jobs to the worker's scope: for an agent, its
-// exact region and org; for a cloud worker, the cloud regions it serves (the
+// exact region and org, without the jobs of another agent; for a cloud worker, the cloud regions it serves (the
 // same rule as the check_jobs cloud claim: a NULL region, or a region the
 // worker's own one starts with), never a private one.
 func scopeJobs(query *bun.SelectQuery, identity *workertasks.WorkerIdentity) *bun.SelectQuery {
 	if identity.IsAgent {
-		return query.
+		return checkjobsvc.AgentScopeWhere(query, "check_job.agent_uid", identity.UID).
 			Where("check_job.region = ?", identity.Region).
 			Where("check_job.organization_uid = ?", identity.OrgUID)
 	}
@@ -270,6 +270,7 @@ func (s *Server) startRun(
 	task := models.NewWorkerTask(job.OrganizationUID, Kind, identity.Region)
 	task.CheckUID = &job.CheckUID
 	task.Payload = models.JSONMap{payloadJobUID: job.UID}
+	task.TargetWorkerUID = job.AgentUID
 
 	created, err := s.deps.Tasks.CreateIfNone(ctx, tx, task)
 	if err != nil {

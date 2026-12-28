@@ -4,6 +4,7 @@
 --
 --   SECTION: agent-start   workers.started_at / start_reason
 --   SECTION: slow-baseline   checks.slow_auto / slow_baseline / slow_baseline_at
+--   SECTION: check-agent   checks.agent_uid / check_jobs.agent_uid
 
 -- ==========================================================================
 -- SECTION: agent-start
@@ -42,3 +43,27 @@ comment on column checks.slow_baseline is 'Evaluator state: usual response time 
 --bun:split
 
 comment on column checks.slow_baseline_at is 'Evaluator state: when slow_baseline was last computed. NULL: never computed.';
+
+--bun:split
+
+-- ==========================================================================
+-- SECTION: check-agent
+--
+-- Spec 2026-12-28-01. The one agent of a private location that runs the check.
+-- NULL = any agent of the location, so no existing check changes. Not a
+-- foreign key: the check keeps naming an agent that was revoked or deleted.
+-- ==========================================================================
+alter table checks     add column if not exists agent_uid uuid;
+alter table check_jobs add column if not exists agent_uid uuid;
+
+--bun:split
+
+create index if not exists checks_agent_uid_idx on checks (agent_uid) where agent_uid is not null;
+
+--bun:split
+
+comment on column checks.agent_uid is 'Agent (agents.uid) that alone runs the check. NULL: any agent of its private location.';
+
+--bun:split
+
+comment on column check_jobs.agent_uid is 'Copy of checks.agent_uid: only this agent may claim the job. NULL: any agent of the region.';

@@ -1517,10 +1517,10 @@ func (h *Handler) handleFrame(
 // org-less scope that does not set it.
 func agentClaimScope(agent *models.Agent) checkjobsvc.AgentScope {
 	if agent.IsSystem() {
-		return checkjobsvc.AgentScope{Region: agent.Region, System: true}
+		return checkjobsvc.AgentScope{Region: agent.Region, System: true, AgentUID: agent.UID}
 	}
 
-	return checkjobsvc.AgentScope{OrgUID: agent.OrgUID(), Region: agent.Region}
+	return checkjobsvc.AgentScope{OrgUID: agent.OrgUID(), Region: agent.Region, AgentUID: agent.UID}
 }
 
 // claimScope is the scope of one claim: the agent's own, narrowed to what it
@@ -2106,6 +2106,12 @@ func (h *Handler) handleResult(
 		return
 	}
 
+	if !agentChosenFor(state.agent, job) {
+		h.rejectMovedJobResult(ctx, conn, state, frame)
+
+		return
+	}
+
 	output, metrics, diagnostics := h.maskAgentResult(ctx, job, frame)
 
 	resp, err := h.workersSvc.SubmitResult(ctx, &workers.SubmitResultRequest{
@@ -2157,8 +2163,35 @@ func (h *Handler) handleResult(
 	})
 }
 
-// agentOwnsJob reports whether a job is inside an agent's scope, mirroring
-// exactly what agentClaimScope allows it to claim.
+// agentChosenFor reports whether the agent may run a job of its scope: always
+// for a job any agent of the location may take, and only the chosen one for a
+// job that names an agent (spec 2026-12-28-01). With agentOwnsJob it mirrors
+// what agentClaimScope allows it to claim.
+func agentChosenFor(agent *models.Agent, job *models.CheckJob) bool {
+	return job.AgentUID == nil || *job.AgentUID == agent.UID
+}
+
+// jobMovedReason is the title of the error frame answering a result whose
+// check was moved to another agent during the run.
+const jobMovedReason = "the check now runs on another agent"
+
+// rejectMovedJobResult drops the result of a run that was in flight when its
+// check was moved to another agent. A normal race, not a scope violation: no
+// WARN. The lease is left to end, then the chosen agent claims the job.
+func (h *Handler) rejectMovedJobResult(
+	ctx context.Context, conn *websocket.Conn, state *connState, frame *agentcrypto.ClientFrame,
+) {
+	h.logger.DebugContext(ctx, "agent result dropped: the check now runs on another agent",
+		"agent", state.agent.UID, "job_uid", logPrefix(frame.JobUID), "status", frame.Status)
+
+	_ = wsjson.Write(ctx, conn, agentcrypto.ServerFrame{
+		Type: agentcrypto.MsgTypeError, ID: frame.ID,
+		Code: string(base.ErrorCodeConflict), Title: jobMovedReason,
+	})
+}
+
+// agentOwnsJob reports whether a job is inside an agent's organization and
+// region (agentChosenFor adds the chosen agent).
 func agentOwnsJob(agent *models.Agent, job *models.CheckJob) bool {
 	if job == nil || job.Region == nil || *job.Region != agent.Region {
 		return false
@@ -2308,31 +2341,10 @@ func oversized(payload map[string]any) bool {
 // open: its own X25519 key or a region key it advertises (spec 2026-11-08-01
 // §7). A system agent gets a per-claim re-seal instead (sealJobForSystemAgent).
 func withAgentSealFingerprints(ctx context.Context, agent *models.Agent, capabilities []string) context.Context {
-	if !agent.Can(models.CapabilityStoredCredentials) {
-		return checkjobsvc.WithSealFingerprints(ctx, []string{})
-	}
-
-	if agent.IsSystem() || (agent.SealingPublicKey == "" && agent.PreviousSealingPublicKey == nil &&
-		agent.NextSealingKey() == "") {
+	fingerprints, filtered := sealing.AgentFingerprints(agent, capabilities)
+	if !filtered {
 		return ctx
 	}
 
-	var fingerprints []string
-	if agent.SealingPublicKey != "" {
-		fingerprints = append(fingerprints, credentials.RecipientFingerprint(agent.SealingPublicKey))
-	}
-
-	// The next key (issue #1177 part C) opens what is sealed to it once the
-	// region switched, before this connection reloaded the agent.
-	if next := agent.NextSealingKey(); next != "" {
-		fingerprints = append(fingerprints, credentials.RecipientFingerprint(next))
-	}
-
-	// During the re-wrap window after a rotation the agent still holds the old
-	// identity, so it keeps claiming jobs sealed to it.
-	if agent.PreviousSealingPublicKey != nil && *agent.PreviousSealingPublicKey != "" {
-		fingerprints = append(fingerprints, credentials.RecipientFingerprint(*agent.PreviousSealingPublicKey))
-	}
-
-	return checkjobsvc.WithSealFingerprints(ctx, append(fingerprints, sealing.RegionKeyFingerprints(capabilities)...))
+	return checkjobsvc.WithSealFingerprints(ctx, fingerprints)
 }

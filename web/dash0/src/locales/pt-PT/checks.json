@@ -2501,5 +2501,79 @@
     "incidentNotes": {
       "title": "Notas escritas por agentes de IA durante este incidente"
     }
+  },
+  "agentChoice": {
+    "label": "Executar em",
+    "any": "Qualquer agente desta localização",
+    "choose": "Escolher um agente",
+    "status": {
+      "online": "online",
+      "offline": "offline",
+      "revoked": "revogado",
+      "deleted": "eliminado"
+    },
+    "help": "Nenhum outro agente o substitui quando está offline: a verificação mostra «Sem dados».",
+    "cleared": "A escolha de {{agent}} foi removida: uma verificação executada num único agente tem exatamente uma região, a localização desse agente.",
+    "listingMoved": "Esta verificação vai listar o que é executado em {{agent}}. As verificações criadas a partir de {{previous}} continuam a ser executadas em {{previous}}.",
+    "restoreMonitor": "Reativar o monitor",
+    "warnings": {
+      "suggested": "Esta verificação observa a própria máquina do agente. Escolha o agente em que é executada.",
+      "cannotRun": "{{agent}} não suporta este tipo de verificação: não será executada lá.",
+      "noIcmp": "{{agent}} não consegue enviar pings ICMP: a verificação não será executada lá.",
+      "secrets": "{{agent}} ainda não consegue ler os segredos desta verificação. Não será executada até que sejam partilhados com ele ou introduzidos novamente.",
+      "notMonitored": "Ninguém é alertado se {{agent}} ficar offline: o monitor da sua localização está desativado."
+    },
+    "errors": {
+      "type": "Este tipo de verificação não é executado num agente.",
+      "regions": "Uma verificação executada num único agente tem exatamente uma região, uma localização privada.",
+      "unknown": "Este agente já não existe. Escolha outro.",
+      "revoked": "Este agente está revogado. Escolha outro.",
+      "region": "Este agente está noutra localização. Escolha outro."
+    },
+    "runsOn": "Executada em {{agent}}",
+    "openAgent": "Abrir o agente",
+    "away": {
+      "offline": "{{agent}} está offline",
+      "revoked": "{{agent}} foi revogado",
+      "deleted": "{{agent}} foi eliminado",
+      "body": "Esta verificação só é executada nesse agente: não tem dados até o agente voltar ou a verificação ser executada noutro."
+    },
+    "dedicated": {
+      "title": "Verificações executadas apenas neste agente",
+      "count_one": "{{count}} verificação é executada apenas neste agente",
+      "count_many": "{{count}} de verificações são executadas apenas neste agente",
+      "count_other": "{{count}} verificações são executadas apenas neste agente",
+      "none": "Nenhuma verificação é executada apenas neste agente.",
+      "revoke_one": "{{count}} verificação é executada apenas em {{agent}}. Mostra «Sem dados» até ser movida.",
+      "revoke_many": "{{count}} de verificações são executadas apenas em {{agent}}. Mostram «Sem dados» até serem movidas.",
+      "revoke_other": "{{count}} verificações são executadas apenas em {{agent}}. Mostram «Sem dados» até serem movidas."
+    },
+    "move": {
+      "label": "Mover para",
+      "button_one": "Mover {{count}} verificação",
+      "button_many": "Mover {{count}} de verificações",
+      "button_other": "Mover {{count}} verificações",
+      "done_one": "{{count}} verificação movida",
+      "done_many": "{{count}} de verificações movidas",
+      "done_other": "{{count}} verificações movidas",
+      "link": "Mover",
+      "unreadable": "O novo agente ainda não consegue ler os segredos destas verificações. Não serão executadas até que os segredos sejam partilhados com ele ou introduzidos novamente."
+    },
+    "keep": {
+      "title": "Verificações de {{location}} que observam a própria máquina do agente",
+      "beforeSecond": "Com um segundo agente, cada execução poderia observar uma ou outra máquina.",
+      "several": "Qualquer agente desta localização pode executá-las, pelo que cada execução pode observar outra máquina.",
+      "button_one": "Manter esta verificação em {{agent}}",
+      "button_many": "Manter estas {{count}} de verificações em {{agent}}",
+      "button_other": "Manter estas {{count}} verificações em {{agent}}",
+      "buttonNoAgent_one": "Manter esta verificação num único agente",
+      "buttonNoAgent_many": "Manter estas {{count}} de verificações num único agente",
+      "buttonNoAgent_other": "Manter estas {{count}} verificações num único agente",
+      "done": "Estas verificações são agora executadas apenas em {{agent}}",
+      "skipped_one": "Não foi possível alterar {{count}} verificação",
+      "skipped_many": "Não foi possível alterar {{count}} de verificações",
+      "skipped_other": "Não foi possível alterar {{count}} verificações",
+      "continue": "Continuar para o token"
+    }
   }
 }

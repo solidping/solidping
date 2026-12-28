@@ -1694,6 +1694,8 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	orgAgentsAdmin.PATCH("/agents/:uid", agentsAdminHandler.UpdateAgent)
 	orgAgentsAdmin.DELETE("/agents/:uid", agentsAdminHandler.RevokeAgent)
 	orgAgentsAdmin.POST("/agents/:uid/rotate-sealing-key", agentsAdminHandler.RotateSealingKey)
+	// The checks that only run on an agent follow its replacement (spec 2026-12-28-01).
+	orgAgentsAdmin.POST("/agents/:uid/move-checks", checksHandler.MoveAgentChecks)
 
 	// Files + attachments. Created HERE rather than next to the /files routes
 	// below because three later blocks need them: the agent upload endpoint,

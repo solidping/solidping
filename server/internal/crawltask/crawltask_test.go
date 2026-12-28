@@ -440,3 +440,34 @@ func TestCrawlCapabilityIsPublished(t *testing.T) {
 	r.Equal(Kind, NewExecutor(nil).Kind())
 	r.Equal([]string{"ipv4"}, regions.StripTaskCapabilities([]string{"ipv4", Capability}))
 }
+
+// A crawl that runs on one agent is only claimed by it (spec 2026-12-28-01),
+// as a run and as a due job.
+func TestCrawlRunsOnTheChosenAgent(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	h := newHarness(t, newSQLite(t), nil)
+	web := site(t, 2)
+	check := h.crawl(h.org.UID, "@dc1", siteConfig(web.URL))
+	umbrel, nas := agentWorker(h.org.UID, "@dc1"), agentWorker(h.org.UID, "@dc1")
+
+	_, err := h.db.DB().NewUpdate().Model((*models.CheckJob)(nil)).
+		Set("agent_uid = ?", umbrel.UID).Where("check_uid = ?", check.UID).Exec(t.Context())
+	r.NoError(err)
+
+	r.Nil(h.slice(nas), "a due crawl of another agent")
+	r.Empty(h.tasksOf(check))
+
+	r.NotNil(h.slice(umbrel))
+
+	tasks := h.tasksOf(check)
+	if len(tasks) > 0 {
+		r.Equal(umbrel.UID, *tasks[0].TargetWorkerUID)
+		r.Nil(h.slice(nas), "the run in progress of another agent")
+	}
+
+	since := time.Now().Add(-time.Minute)
+	h.runToEnd(umbrel, check)
+	r.NotEmpty(h.results(check, since))
+}

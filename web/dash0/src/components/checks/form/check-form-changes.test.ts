@@ -21,6 +21,7 @@ const snapshot = (patch: Partial<CheckFormSnapshot> = {}): CheckFormSnapshot => 
   discovery: discoverySettingsFrom(undefined),
   ipVersion: "auto",
   regions: { placement: "pinned", regionCount: undefined, selected: ["eu1"] },
+  agentUid: "",
   regionSpread: { value: "", unit: "seconds" },
   tracerouteOnFailure: "inherit",
   reminderInterval: "inherit",
@@ -48,6 +49,7 @@ const names: CheckFormNames = {
   group: (uid) => (uid ? `group ${uid}` : "No group"),
   policy: (uid) => `policy ${uid}`,
   region: (slug) => slug.toUpperCase(),
+  agent: (uid) => `agent ${uid}`,
   connection: (uid) => `channel ${uid}`,
   check: (uid) => `check ${uid}`,
 };

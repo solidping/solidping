@@ -2501,5 +2501,72 @@
     "incidentNotes": {
       "title": "Notes written by AI agents during this incident"
     }
+  },
+  "agentChoice": {
+    "label": "Run on",
+    "any": "Any agent of this location",
+    "choose": "Choose an agent",
+    "status": {
+      "online": "online",
+      "offline": "offline",
+      "revoked": "revoked",
+      "deleted": "deleted"
+    },
+    "help": "No other agent takes over when it is offline: the check shows No data.",
+    "cleared": "The choice of {{agent}} was dropped: a check that runs on one agent has exactly one region, the location of that agent.",
+    "listingMoved": "This check will list what runs on {{agent}}. Checks created from {{previous}} keep running on {{previous}}.",
+    "restoreMonitor": "Turn the monitor back on",
+    "warnings": {
+      "suggested": "This check looks at the agent's own machine. Choose the agent it runs on.",
+      "cannotRun": "{{agent}} does not support this check type: the check will not run there.",
+      "noIcmp": "{{agent}} cannot send ICMP pings: the check will not run there.",
+      "secrets": "{{agent}} cannot read this check's secrets yet. The check will not run until they are shared with it or entered again.",
+      "notMonitored": "Nobody is alerted if {{agent}} goes offline: the monitor of its location is off."
+    },
+    "errors": {
+      "type": "This check type does not run on an agent.",
+      "regions": "A check that runs on one agent has exactly one region, a private location.",
+      "unknown": "This agent no longer exists. Choose another one.",
+      "revoked": "This agent is revoked. Choose another one.",
+      "region": "This agent is in another location. Choose another one."
+    },
+    "runsOn": "Runs on {{agent}}",
+    "openAgent": "Open the agent",
+    "away": {
+      "offline": "{{agent}} is offline",
+      "revoked": "{{agent}} was revoked",
+      "deleted": "{{agent}} was deleted",
+      "body": "This check only runs on that agent, so it has no data until the agent is back or the check runs on another one."
+    },
+    "dedicated": {
+      "title": "Checks that only run on this agent",
+      "count_one": "{{count}} check only runs on this agent",
+      "count_other": "{{count}} checks only run on this agent",
+      "none": "No check only runs on this agent.",
+      "revoke_one": "{{count}} check only runs on {{agent}}. It shows No data until it is moved.",
+      "revoke_other": "{{count}} checks only run on {{agent}}. They show No data until they are moved."
+    },
+    "move": {
+      "label": "Move them to",
+      "button_one": "Move {{count}} check",
+      "button_other": "Move {{count}} checks",
+      "done_one": "{{count}} check moved",
+      "done_other": "{{count}} checks moved",
+      "link": "Move them",
+      "unreadable": "The new agent cannot read the secrets of these checks yet. They will not run until the secrets are shared with it or entered again."
+    },
+    "keep": {
+      "title": "Checks of {{location}} that look at the agent's own machine",
+      "beforeSecond": "With a second agent, each run could look at either machine.",
+      "several": "Any agent of this location may run them, so each run may look at another machine.",
+      "button_one": "Keep this check on {{agent}}",
+      "button_other": "Keep these {{count}} checks on {{agent}}",
+      "buttonNoAgent_one": "Keep this check on one agent",
+      "buttonNoAgent_other": "Keep these {{count}} checks on one agent",
+      "done": "These checks now only run on {{agent}}",
+      "skipped_one": "{{count}} check could not be changed",
+      "skipped_other": "{{count}} checks could not be changed",
+      "continue": "Continue to the token"
+    }
   }
 }

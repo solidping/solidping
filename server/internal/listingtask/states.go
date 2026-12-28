@@ -3,6 +3,7 @@ package listingtask
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/uptrace/bun"
 
@@ -81,6 +82,29 @@ func DiscoveryOn(config map[string]any) bool {
 	settings, err := checkerdef.DiscoverySettingsFrom(config)
 
 	return err == nil && settings.Enabled
+}
+
+// AgentChanged applies the lifecycle of a check that now lists from another
+// agent of its private location (spec 2026-12-28-01): the listing of the
+// previous agent is canceled, the next one is due at once, and nothing the
+// previous agent listed counts as missing (discovery.MoveSource).
+func AgentChanged(ctx context.Context, idb bun.IDB, tasks Canceler, checkUID string) error {
+	if tasks != nil {
+		if _, err := tasks.Cancel(ctx, workertasks.CancelFilter{CheckUID: checkUID, Kind: Kind}); err != nil {
+			return err
+		}
+	}
+
+	if _, err := idb.NewUpdate().Model((*models.CheckDiscoveryState)(nil)).
+		Set("last_started_at = NULL").
+		Set("listing_hash = NULL").
+		Set("updated_at = ?", time.Now().UTC()).
+		Where("check_uid = ?", checkUID).
+		Exec(ctx); err != nil {
+		return fmt.Errorf("restart the listing state: %w", err)
+	}
+
+	return discovery.MoveSource(ctx, idb, checkUID)
 }
 
 // OffLifecycle applies the lifecycle of a check whose discovery was turned

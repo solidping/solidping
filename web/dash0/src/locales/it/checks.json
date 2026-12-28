@@ -2501,5 +2501,79 @@
     "incidentNotes": {
       "title": "Note scritte dagli agenti AI durante questo incidente"
     }
+  },
+  "agentChoice": {
+    "label": "Esegui su",
+    "any": "Qualsiasi agente di questa posizione",
+    "choose": "Scegli un agente",
+    "status": {
+      "online": "online",
+      "offline": "fuori linea",
+      "revoked": "revocato",
+      "deleted": "eliminato"
+    },
+    "help": "Nessun altro agente subentra quando è fuori linea: il controllo mostra «Nessun dato».",
+    "cleared": "La scelta di {{agent}} è stata rimossa: un controllo eseguito su un solo agente ha esattamente una regione, la posizione di quell'agente.",
+    "listingMoved": "Questo controllo elencherà ciò che è in esecuzione su {{agent}}. I controlli creati da {{previous}} continuano a essere eseguiti su {{previous}}.",
+    "restoreMonitor": "Riattiva il monitor",
+    "warnings": {
+      "suggested": "Questo controllo osserva la macchina dell'agente. Scegli l'agente su cui viene eseguito.",
+      "cannotRun": "{{agent}} non supporta questo tipo di controllo: il controllo non verrà eseguito lì.",
+      "noIcmp": "{{agent}} non può inviare ping ICMP: il controllo non verrà eseguito lì.",
+      "secrets": "{{agent}} non può ancora leggere i segreti di questo controllo. Il controllo non verrà eseguito finché non gli saranno condivisi o inseriti di nuovo.",
+      "notMonitored": "Nessuno viene avvisato se {{agent}} va fuori linea: il monitor della sua posizione è disattivato."
+    },
+    "errors": {
+      "type": "Questo tipo di controllo non viene eseguito su un agente.",
+      "regions": "Un controllo eseguito su un solo agente ha esattamente una regione, una posizione privata.",
+      "unknown": "Questo agente non esiste più. Scegline un altro.",
+      "revoked": "Questo agente è revocato. Scegline un altro.",
+      "region": "Questo agente è in un'altra posizione. Scegline un altro."
+    },
+    "runsOn": "Eseguito su {{agent}}",
+    "openAgent": "Apri l'agente",
+    "away": {
+      "offline": "{{agent}} è fuori linea",
+      "revoked": "{{agent}} è stato revocato",
+      "deleted": "{{agent}} è stato eliminato",
+      "body": "Questo controllo viene eseguito solo su quell'agente: non ha dati finché l'agente non torna o il controllo non viene eseguito su un altro."
+    },
+    "dedicated": {
+      "title": "Controlli eseguiti solo su questo agente",
+      "count_one": "{{count}} controllo viene eseguito solo su questo agente",
+      "count_many": "{{count}} di controlli vengono eseguiti solo su questo agente",
+      "count_other": "{{count}} controlli vengono eseguiti solo su questo agente",
+      "none": "Nessun controllo viene eseguito solo su questo agente.",
+      "revoke_one": "{{count}} controllo viene eseguito solo su {{agent}}. Mostra «Nessun dato» finché non viene spostato.",
+      "revoke_many": "{{count}} di controlli vengono eseguiti solo su {{agent}}. Mostrano «Nessun dato» finché non vengono spostati.",
+      "revoke_other": "{{count}} controlli vengono eseguiti solo su {{agent}}. Mostrano «Nessun dato» finché non vengono spostati."
+    },
+    "move": {
+      "label": "Spostali su",
+      "button_one": "Sposta {{count}} controllo",
+      "button_many": "Sposta {{count}} di controlli",
+      "button_other": "Sposta {{count}} controlli",
+      "done_one": "{{count}} controllo spostato",
+      "done_many": "{{count}} di controlli spostati",
+      "done_other": "{{count}} controlli spostati",
+      "link": "Spostali",
+      "unreadable": "Il nuovo agente non può ancora leggere i segreti di questi controlli. Non verranno eseguiti finché i segreti non gli saranno condivisi o inseriti di nuovo."
+    },
+    "keep": {
+      "title": "Controlli di {{location}} che osservano la macchina dell'agente",
+      "beforeSecond": "Con un secondo agente, ogni esecuzione potrebbe osservare l'una o l'altra macchina.",
+      "several": "Qualsiasi agente di questa posizione può eseguirli, quindi ogni esecuzione può osservare un'altra macchina.",
+      "button_one": "Mantieni questo controllo su {{agent}}",
+      "button_many": "Mantieni questi {{count}} di controlli su {{agent}}",
+      "button_other": "Mantieni questi {{count}} controlli su {{agent}}",
+      "buttonNoAgent_one": "Mantieni questo controllo su un solo agente",
+      "buttonNoAgent_many": "Mantieni questi {{count}} di controlli su un solo agente",
+      "buttonNoAgent_other": "Mantieni questi {{count}} controlli su un solo agente",
+      "done": "Questi controlli ora vengono eseguiti solo su {{agent}}",
+      "skipped_one": "Impossibile modificare {{count}} controllo",
+      "skipped_many": "Impossibile modificare {{count}} di controlli",
+      "skipped_other": "Impossibile modificare {{count}} controlli",
+      "continue": "Continua al token"
+    }
   }
 }

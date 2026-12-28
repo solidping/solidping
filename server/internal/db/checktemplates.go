@@ -45,6 +45,10 @@ func ApplyCheckMarkerFilters(query *bun.SelectQuery, filter *models.ListChecksFi
 		query = query.Where("uid IN (" + GoneFromSourceCheckUIDsSQL + ")")
 	}
 
+	if filter.AgentUID != nil {
+		query = query.Where("agent_uid = ?", *filter.AgentUID)
+	}
+
 	return query
 }
 

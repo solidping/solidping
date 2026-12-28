@@ -10,7 +10,7 @@ export interface CheckFormProblem {
 }
 
 const AUTH_FIELDS = ["username", "password", "basicauth", "secretheaders", "secretmetadata"];
-const SCHEDULING_FIELDS = ["period", "regions", "regioncount", "regionspread", "placement"];
+const SCHEDULING_FIELDS = ["period", "regions", "regioncount", "regionspread", "placement", "agentuid"];
 const ADVANCED_FIELDS = [
   "timeout",
   "tunnelcheckuid",

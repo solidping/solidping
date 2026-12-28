@@ -2421,5 +2421,65 @@
     "incidentNotes": {
       "title": "此事件期间 AI 代理写的笔记"
     }
+  },
+  "agentChoice": {
+    "label": "运行于",
+    "any": "此位置的任意代理",
+    "choose": "选择代理",
+    "status": {
+      "online": "在线",
+      "offline": "离线",
+      "revoked": "已吊销",
+      "deleted": "已删除"
+    },
+    "help": "它离线时不会有其他代理接替：检查会显示“无数据”。",
+    "cleared": "已取消对 {{agent}} 的选择：只在一个代理上运行的检查只能有一个区域，即该代理所在的位置。",
+    "listingMoved": "此检查将列出 {{agent}} 上运行的内容。从 {{previous}} 创建的检查仍在 {{previous}} 上运行。",
+    "restoreMonitor": "重新开启监控",
+    "warnings": {
+      "suggested": "此检查查看的是代理自身的机器。请选择运行它的代理。",
+      "cannotRun": "{{agent}} 不支持此检查类型：检查不会在其上运行。",
+      "noIcmp": "{{agent}} 无法发送 ICMP ping：检查不会在其上运行。",
+      "secrets": "{{agent}} 尚无法读取此检查的机密。在与其共享或重新输入之前，检查不会运行。",
+      "notMonitored": "{{agent}} 离线时不会有人收到告警：其位置的监控已关闭。"
+    },
+    "errors": {
+      "type": "此检查类型不在代理上运行。",
+      "regions": "只在一个代理上运行的检查只能有一个区域，即一个私有位置。",
+      "unknown": "该代理已不存在。请选择其他代理。",
+      "revoked": "该代理已吊销。请选择其他代理。",
+      "region": "该代理位于其他位置。请选择其他代理。"
+    },
+    "runsOn": "运行于 {{agent}}",
+    "openAgent": "打开代理",
+    "away": {
+      "offline": "{{agent}} 已离线",
+      "revoked": "{{agent}} 已被吊销",
+      "deleted": "{{agent}} 已被删除",
+      "body": "此检查只在该代理上运行：在代理恢复或检查改在其他代理上运行之前，没有数据。"
+    },
+    "dedicated": {
+      "title": "只在此代理上运行的检查",
+      "count_other": "{{count}} 个检查只在此代理上运行",
+      "none": "没有只在此代理上运行的检查。",
+      "revoke_other": "{{count}} 个检查只在 {{agent}} 上运行。在移动之前，它们显示“无数据”。"
+    },
+    "move": {
+      "label": "移动到",
+      "button_other": "移动 {{count}} 个检查",
+      "done_other": "已移动 {{count}} 个检查",
+      "link": "移动",
+      "unreadable": "新代理尚无法读取这些检查的机密。在与其共享或重新输入之前，它们不会运行。"
+    },
+    "keep": {
+      "title": "{{location}} 中查看代理自身机器的检查",
+      "beforeSecond": "有了第二个代理后，每次运行可能查看其中任意一台机器。",
+      "several": "此位置的任意代理都可以运行它们，因此每次运行可能查看不同的机器。",
+      "button_other": "将这 {{count}} 个检查保留在 {{agent}} 上",
+      "buttonNoAgent_other": "将这 {{count}} 个检查保留在一个代理上",
+      "done": "这些检查现在只在 {{agent}} 上运行",
+      "skipped_other": "{{count}} 个检查无法更改",
+      "continue": "继续获取令牌"
+    }
   }
 }

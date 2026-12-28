@@ -118,35 +118,35 @@ func TestHasLiveAgentWith(t *testing.T) {
 	addAgent("@dc1", "stale", []string{"ipv4", CapabilityDiscovery}, time.Now().Add(-time.Hour))
 	addAgent("@dc2", "other", []string{"ipv4", CapabilityDiscovery}, time.Now())
 
-	ok, err := svc.HasLiveAgentWith(ctx, org.UID, "@dc1", CapabilityDiscovery)
+	ok, err := svc.HasLiveAgentWith(ctx, org.UID, "@dc1", "", CapabilityDiscovery)
 	r.NoError(err)
 	r.False(ok, "neither the plain agent nor the stale one counts")
 
-	ok, err = svc.HasLiveAgentWith(ctx, org.UID, "@dc2", CapabilityDiscovery)
+	ok, err = svc.HasLiveAgentWith(ctx, org.UID, "@dc2", "", CapabilityDiscovery)
 	r.NoError(err)
 	r.True(ok, "positive control: a live agent reporting discovery")
 
 	addAgent("@dc1", "live", []string{CapabilityDiscovery}, time.Now())
 
-	ok, err = svc.HasLiveAgentWith(ctx, org.UID, "@dc1", CapabilityDiscovery)
+	ok, err = svc.HasLiveAgentWith(ctx, org.UID, "@dc1", "", CapabilityDiscovery)
 	r.NoError(err)
 	r.True(ok)
 
 	// Every capability on the same agent (spec 2026-12-19-05, A6): an agent
 	// older than LAN listings reports discovery without check-discovery.
-	ok, err = svc.HasLiveAgentWith(ctx, org.UID, "@dc1", CapabilityDiscovery, CapabilityCheckDiscovery)
+	ok, err = svc.HasLiveAgentWith(ctx, org.UID, "@dc1", "", CapabilityDiscovery, CapabilityCheckDiscovery)
 	r.NoError(err)
 	r.False(ok, "an older agent reporting only discovery is ignored")
 
 	addAgent("@dc1", "lister", []string{CapabilityCheckDiscovery}, time.Now())
 
-	ok, err = svc.HasLiveAgentWith(ctx, org.UID, "@dc1", CapabilityDiscovery, CapabilityCheckDiscovery)
+	ok, err = svc.HasLiveAgentWith(ctx, org.UID, "@dc1", "", CapabilityDiscovery, CapabilityCheckDiscovery)
 	r.NoError(err)
 	r.False(ok, "two agents with one capability each do not make one capable agent")
 
 	addAgent("@dc1", "both", []string{CapabilityDiscovery, CapabilityCheckDiscovery}, time.Now())
 
-	ok, err = svc.HasLiveAgentWith(ctx, org.UID, "@dc1", CapabilityDiscovery, CapabilityCheckDiscovery)
+	ok, err = svc.HasLiveAgentWith(ctx, org.UID, "@dc1", "", CapabilityDiscovery, CapabilityCheckDiscovery)
 	r.NoError(err)
 	r.True(ok)
 }
