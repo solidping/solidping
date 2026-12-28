@@ -15225,7 +15225,7 @@ type ListChecksParams struct {
 	// GoneFromSource "true" keeps the checks promoted from a thing that is gone from the source check that listed it (it missed `discovery.goneAfter` listings in a row). Such a check keeps running. Absent or "false" does not filter; any other value is a `VALIDATION_ERROR`.
 	GoneFromSource *ListChecksParamsGoneFromSource `form:"goneFromSource,omitempty" json:"goneFromSource,omitempty"`
 
-	// AgentUid Keeps the checks that only run on this agent.
+	// AgentUid Keeps the checks that only run on this agent. A value that is not a uuid is a `VALIDATION_ERROR`.
 	AgentUid *string `form:"agentUid,omitempty" json:"agentUid,omitempty"`
 
 	// Template "true" lists the check templates only. Absent or "false" leaves the templates out: a template never runs and is not a monitored check. Any other value is a `VALIDATION_ERROR`.

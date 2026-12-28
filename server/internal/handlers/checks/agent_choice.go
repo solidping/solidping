@@ -111,6 +111,23 @@ func chosenAgentUID(value *string) *string {
 	return &uid
 }
 
+// parseAgentFilter reads the `?agentUid=` list filter: nil when absent. The uid
+// is returned in its canonical form, the one stored.
+func parseAgentFilter(raw string) (*string, *AgentChoiceError) {
+	if raw == "" {
+		return nil, nil
+	}
+
+	parsed, err := uuid.Parse(raw)
+	if err != nil {
+		return nil, &AgentChoiceError{Rule: AgentRuleUnknown, Message: "agentUid must be the uid of an agent"}
+	}
+
+	uid := parsed.String()
+
+	return &uid, nil
+}
+
 // singlePrivateRegion returns the one private location a check runs in, or ""
 // when it has no region, several, or a cloud one.
 func singlePrivateRegion(checkRegions []string) string {

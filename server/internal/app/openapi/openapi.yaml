@@ -2951,7 +2951,9 @@ paths:
             enum: ["true", "false"]
         - name: agentUid
           in: query
-          description: Keeps the checks that only run on this agent.
+          description: >-
+            Keeps the checks that only run on this agent. A value that is not a
+            uuid is a `VALIDATION_ERROR`.
           schema:
             type: string
         - name: template

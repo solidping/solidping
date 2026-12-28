@@ -279,6 +279,20 @@ func TestUpdateCheckHoldsTheRegionsToItsAgent(t *testing.T) {
 	_, err = w.patch(created.UID, &checks.UpdateCheckRequest{AgentUID: on(w.bistro)})
 	requireRule(t, err, checks.AgentRuleRegion)
 
+	// A request that does not name the agent keeps it, revoked then deleted.
+	for state, leave := range map[string]func(*models.Agent){"revoked": w.revoke, "deleted": w.remove} {
+		gone := w.agent(state, "@office")
+		check := w.check("on-"+state, gone)
+		leave(gone)
+
+		kept, patchErr := w.patch(check.UID, &checks.UpdateCheckRequest{Name: &name})
+		r.NoError(patchErr, state)
+		r.Equal(name, *kept.Name)
+		r.Equal(&checks.CheckAgent{UID: gone.UID, Name: state, Status: state}, kept.Agent)
+		r.Equal(gone.UID, *w.get(check.UID).AgentUID)
+		r.Equal(gone.UID, *w.job(check.UID).AgentUID)
+	}
+
 	w.remove(w.umbrel)
 
 	updated, err := w.patch(created.UID, &checks.UpdateCheckRequest{Name: &name, AgentUID: on(w.umbrel)})
@@ -602,7 +616,18 @@ func exerciseMoveAgentChecks(t *testing.T, w *agentWorld) {
 	r.Equal(w.umbrel.UID, *w.get(other.UID).AgentUID)
 
 	w.remove(w.umbrel)
-	moved, err = move(w.umbrel, nil)
+	spare := w.agent("spare", "@office")
+	moved, err = move(w.umbrel, spare)
+	r.NoError(err, "deleted, to a named agent")
+	r.Equal(3, moved.Count)
+
+	for _, uid := range []string{web.UID, data.UID, other.UID} {
+		r.Equal(spare.UID, *w.get(uid).AgentUID)
+		r.Equal(spare.UID, *w.job(uid).AgentUID)
+	}
+
+	w.remove(spare)
+	moved, err = move(spare, nil)
 	r.NoError(err, "deleted, to any agent")
 	r.Equal(3, moved.Count)
 	r.Nil(w.get(web.UID).AgentUID)
@@ -630,6 +655,35 @@ func exerciseMoveAgentChecks(t *testing.T, w *agentWorld) {
 	r.NoError(err)
 	r.Len(stale, 1)
 	r.Equal(web.UID, stale[0].UID)
+
+	// data runs on fresh, and its job still names another agent.
+	_, err = w.patch(data.UID, &checks.UpdateCheckRequest{AgentUID: on(fresh)})
+	r.NoError(err)
+
+	_, err = w.db.DB().NewUpdate().Model((*models.CheckJob)(nil)).
+		Set("agent_uid = ?", spare.UID).Where("check_uid = ?", data.UID).Exec(ctx)
+	r.NoError(err)
+
+	webJob, dataJob := w.job(web.UID), w.job(data.UID)
+
+	repaired, err := w.svc.ReconcileStaleJobSchedules(ctx)
+	r.NoError(err)
+	r.Equal(2, repaired)
+
+	requireRepaired := func(before *models.CheckJob, agentUID *string) {
+		after := w.job(before.CheckUID)
+		r.Equal(before.UID, after.UID)
+		r.Equal(agentUID, after.AgentUID)
+		r.Equal(before.Period, after.Period)
+		r.True(before.ScheduledAt.Equal(*after.ScheduledAt))
+		r.True(before.EffectiveScheduledAt.Equal(*after.EffectiveScheduledAt))
+	}
+	requireRepaired(webJob, nil)
+	requireRepaired(dataJob, &fresh.UID)
+
+	repaired, err = w.svc.ReconcileStaleJobSchedules(ctx)
+	r.NoError(err)
+	r.Zero(repaired)
 }
 
 func moveRouter(w *agentWorld, h *checks.Handler) *httpx.Router {
@@ -709,6 +763,14 @@ func TestAgentUIDEndpoints(t *testing.T) {
 	r.NoError(json.Unmarshal([]byte(call(http.MethodPost, "", create+w.umbrel.UID+`"}`, http.StatusCreated)), &created))
 	r.Contains(call(http.MethodGet, "?agentUid="+w.umbrel.UID, "", http.StatusOK), created.UID)
 	r.NotContains(call(http.MethodGet, "?agentUid="+w.nas.UID, "", http.StatusOK), created.UID)
+	r.Contains(call(http.MethodGet, "?agentUid=urn:uuid:"+w.umbrel.UID, "", http.StatusOK), created.UID)
+
+	var refused base.ValidationError
+
+	r.NoError(json.Unmarshal([]byte(call(http.MethodGet, "?agentUid=umbrel", "", http.StatusBadRequest)), &refused))
+	r.Equal(string(base.ErrorCodeValidationError), refused.Code)
+	r.Len(refused.Fields, 1)
+	r.Equal("agentUid", refused.Fields[0].Name)
 
 	r.Contains(call(http.MethodPatch, "/"+created.UID, `{"name":"Site"}`, http.StatusOK), `"name":"umbrel"`)
 	r.NotContains(call(http.MethodPatch, "/"+created.UID, `{"agentUid":null}`, http.StatusOK), `"agent"`)

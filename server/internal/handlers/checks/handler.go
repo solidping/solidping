@@ -494,7 +494,12 @@ func (h *Handler) ListChecks(writer http.ResponseWriter, req *http.Request) erro
 	opts.GoneFromSource = gone
 
 	// The checks that only run on one agent (spec 2026-12-28-01).
-	opts.AgentUID = chosenAgentUID(new(query.Get(fieldAgentUID)))
+	agentUID, agentErr := parseAgentFilter(query.Get(fieldAgentUID))
+	if agentErr != nil {
+		return h.writeAgentChoiceError(writer, fieldAgentUID, agentErr)
+	}
+
+	opts.AgentUID = agentUID
 
 	// Parse sort ordering (opt-in). "group", "targetHost" and "attention" are
 	// recognized; any other non-empty value is a validation error rather than
