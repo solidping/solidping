@@ -722,7 +722,7 @@ under **Server → Discord**:
 | Bot token | `SP_DISCORD_BOT_TOKEN` | Authenticates every outbound call |
 | Public key | `SP_DISCORD_PUBLIC_KEY` | Verifies Discord's signed interaction requests |
 | Gateway enabled | `SP_DISCORD_GATEWAY_ENABLED` | Turns on the inbound WebSocket |
-| Read every message | `SP_DISCORD_MESSAGE_CONTENT_INTENT` | Asks Discord for the `MESSAGE_CONTENT` intent (default `true`). Since v0.80 |
+| Read every message | `SP_DISCORD_MESSAGE_CONTENT_INTENT` | Asks Discord for the `MESSAGE_CONTENT` intent (default `true`). Since v0.79 |
 
 #### Discord application setup
 
@@ -782,10 +782,10 @@ Three things are worth understanding before you turn the bot on:
   messages and of messages that mention the bot without it. Discord reviews this
   intent once your application reaches 10,000 users, counted as everyone who can
   see the bot across its servers. If you do not capture every reply, set
-  `SP_DISCORD_MESSAGE_CONTENT_INTENT=false` (since v0.80), restart, then turn the
+  `SP_DISCORD_MESSAGE_CONTENT_INTENT=false` (since v0.79), restart, then turn the
   intent off in the Discord Developer Portal. The dashboard then no longer offers
   the capture. If Discord refuses the intent, SolidPing reconnects without it and
-  logs a warning. Before v0.80 the intent was always requested, and the Gateway
+  logs a warning. Before v0.79 the intent was always requested, and the Gateway
   could not connect without it.
 
 Full operator setup notes live in `wiki/discord/README.md` in the SolidPing

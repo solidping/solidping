@@ -741,7 +741,7 @@ sous **Server → Discord** :
 | Bot token | `SP_DISCORD_BOT_TOKEN` | Authentifie chaque appel sortant |
 | Public key | `SP_DISCORD_PUBLIC_KEY` | Vérifie les requêtes d'interaction signées de Discord |
 | Gateway enabled | `SP_DISCORD_GATEWAY_ENABLED` | Active le WebSocket entrant |
-| Read every message | `SP_DISCORD_MESSAGE_CONTENT_INTENT` | Demande à Discord l'intent `MESSAGE_CONTENT` (`true` par défaut). Depuis la v0.80 |
+| Read every message | `SP_DISCORD_MESSAGE_CONTENT_INTENT` | Demande à Discord l'intent `MESSAGE_CONTENT` (`true` par défaut). Depuis la v0.79 |
 
 #### Configuration de l'application Discord {#discord-application-setup}
 
@@ -806,10 +806,10 @@ Trois choses valent la peine d'être comprises avant d'activer le bot :
   soumet cet intent à une vérification dès que votre application atteint
   10 000 utilisateurs, c'est-à-dire toutes les personnes qui peuvent voir le bot
   sur ses serveurs. Si vous n'enregistrez pas chaque réponse, définissez
-  `SP_DISCORD_MESSAGE_CONTENT_INTENT=false` (depuis la v0.80), redémarrez, puis
+  `SP_DISCORD_MESSAGE_CONTENT_INTENT=false` (depuis la v0.79), redémarrez, puis
   désactivez l'intent dans le Discord Developer Portal. Le tableau de bord ne
   propose alors plus cet enregistrement. Si Discord refuse l'intent, SolidPing se
-  reconnecte sans lui et journalise un avertissement. Avant la v0.80, l'intent
+  reconnecte sans lui et journalise un avertissement. Avant la v0.79, l'intent
   était toujours demandé et le Gateway ne pouvait pas se connecter sans lui.
 
 Les notes complètes de configuration opérateur vivent dans
