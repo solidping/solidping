@@ -332,6 +332,24 @@ func (s *Service) UpdateAgentLastSeen(ctx context.Context, uid string, at time.T
 	return nil
 }
 
+// UpdateAgentConnected records a new connection of an agent, and the address of
+// the server that holds it.
+func (s *Service) UpdateAgentConnected(ctx context.Context, uid, serverURL string, at time.Time) error {
+	_, err := s.db.NewUpdate().
+		Model((*models.Agent)(nil)).
+		Set("last_seen_at = ?", at).
+		Set("server_url = ?", serverURL).
+		Set("updated_at = ?", at).
+		Where("uid = ?", uid).
+		Where("deleted_at IS NULL").
+		Exec(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to update agent connection: %w", err)
+	}
+
+	return nil
+}
+
 // RevokeAgent marks an agent revoked.
 func (s *Service) RevokeAgent(ctx context.Context, orgUID, uid string) error {
 	now := time.Now()

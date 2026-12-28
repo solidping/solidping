@@ -1,5 +1,8 @@
 -- v0.79.0 — SQLite rollback (parity only; downs are never run in production).
 
+-- SECTION: agent-relay
+alter table agents drop column server_url;
+
 -- SECTION: quiet-incidents
 alter table incidents drop column quiet;
 alter table checks    drop column quiet_incidents;

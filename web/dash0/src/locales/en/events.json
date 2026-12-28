@@ -120,6 +120,7 @@
     "auth.signing_key_revoked": "Signing Key Revoked",
     "agent.sealing_key_rotated": "Agent Sealing Key Rotated",
     "agent.out_of_sync": "Agent Out Of Sync",
+    "agent.relay_changed": "Agent Relay Addresses Changed",
     "private_region.sealing_switched": "Private Region Sealing Switched",
     "discovery.scan_started": "Discovery Scan Started",
     "discovery.scan_canceled": "Discovery Scan Canceled",
@@ -159,6 +160,7 @@
     "server_shutdown": "server shutdown",
     "error": "error"
   },
+  "relayNoAddress": "no address",
   "actorTypes": {
     "user": "user",
     "system": "system",

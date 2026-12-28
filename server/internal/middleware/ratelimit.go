@@ -193,6 +193,11 @@ const realtimeStreamSuffix = "/events/ws"
 // claims, and the per-org check-rate entitlement at dispatch.
 const agentStreamPath = "/api/v1/agent/ws"
 
+// agentRelayPath is the WebSocket of a worker that runs a check through an
+// agent: as long as the check, or as the connection the check keeps. A signed
+// ticket is asked before the upgrade.
+const agentRelayPath = "/api/v1/agent/relay"
+
 func isExcluded(path string) bool {
 	if !strings.HasPrefix(path, limitedPrefix) {
 		return true
@@ -205,7 +210,7 @@ func isExcluded(path string) bool {
 	if strings.HasPrefix(path, "/api/v1/orgs/") && strings.HasSuffix(path, realtimeStreamSuffix) {
 		return true
 	}
-	if path == agentStreamPath {
+	if path == agentStreamPath || path == agentRelayPath {
 		return true
 	}
 	return false

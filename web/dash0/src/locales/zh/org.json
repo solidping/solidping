@@ -617,7 +617,9 @@
       "description": "名称仅在 SolidPing 中显示。代理不会重启，其 SP_AGENT_NAME 仅在注册时读取。",
       "notFound": "该代理不存在或已被移除。",
       "saved": "代理已重命名",
-      "saveFailed": "无法重命名代理"
+      "saveFailed": "无法重命名代理",
+      "relayTitle": "可中继的地址",
+      "relayHelp": "在 SolidPing 服务器上运行的监控项可以经由此代理访问这些地址。该列表只能在代理上编辑。"
     },
     "regionEdit": {
       "title": "编辑私有位置",

@@ -1571,13 +1571,24 @@
     "noneDirectConnection": "Ninguno (conexión directa)",
     "needsHostKeyFingerprint": "necesita una huella de clave de host",
     "notInRegion": "no está en la región {{region}}",
-    "help": "Dirija el destino de esta comprobación a través de una comprobación ssh o socks5, para alcanzar servicios detrás de un bastión o un proxy. Una comprobación de túnel puede pasar a su vez por otra (hasta 4 saltos). El nombre de host se resuelve en el otro extremo, por lo que los nombres privados funcionan. El tiempo de establecimiento del túnel se informa por separado como tunnel_setup_ms y se excluye del tiempo de respuesta de la comprobación.",
+    "help": "Dirija el destino de esta comprobación a través de una comprobación ssh, una comprobación socks5 o una ubicación privada cuyos agentes retransmiten conexiones, para alcanzar servicios detrás de un bastión, un proxy o en una red privada. Una comprobación de túnel puede pasar a su vez por otra (hasta 4 saltos). El nombre de host se resuelve en el otro extremo, por lo que los nombres privados funcionan. El tiempo de establecimiento del túnel se informa por separado como tunnel_setup_ms y se excluye del tiempo de respuesta de la comprobación.",
     "viaTitle": "Túnel",
     "viaHelp": "Las sondas pasan por la conexión de esta comprobación de túnel.",
     "dependentsTitle_one": "Usado como túnel por {{count}} comprobación",
     "dependentsTitle_other": "Usado como túnel por {{count}} comprobaciones",
     "dependentsHelp": "Estas comprobaciones pasan por este túnel. Desvincúlalas antes de eliminar esta comprobación.",
-    "viaTooltip": "a través de {{name}}"
+    "viaTooltip": "a través de {{name}}",
+    "location": {
+      "badge": "Ubicación",
+      "runsThrough": "Se ejecuta en los servidores de SolidPing, a través de {{location}}",
+      "help": "Los servidores hablan con el destino y un agente de la ubicación abre la conexión. Solo llega a las direcciones permitidas en el propio agente.",
+      "remove": "Dejar de pasar por ella",
+      "serversOnly": "solo para comprobaciones que se ejecutan en los servidores de SolidPing",
+      "monitorOn": "La supervisión de {{location}} vuelve a estar activa: avisa cuando la ubicación está desconectada.",
+      "monitorFailed": "La supervisión de {{location}} está desactivada y no se pudo activar. Pide a un administrador que la active en las ubicaciones privadas.",
+      "typeNotRun": "Sus agentes no pueden ejecutar comprobaciones {{type}}.",
+      "useInstead": "Ejecutarla en los servidores de SolidPing, a través de {{location}}"
+    }
   },
   "web": {
     "sendOptional": "Enviar (opcional)",

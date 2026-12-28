@@ -165,13 +165,14 @@ func TestEvidenceAllowlistNamesRealRoutes(t *testing.T) {
 
 // evidenceOtherAuthRoutes authenticate outside RequireAuth: the MCP resource
 // server refuses an evidence token itself (hasMCPAccess), the agent socket
-// takes an agent key, not a user credential.
+// takes an agent key and its relay a ticket, not a user credential.
 //
 //nolint:gochecknoglobals // Effectively a constant table.
 var evidenceOtherAuthRoutes = map[string]bool{
-	"GET /api/v1/agent/ws": true,
-	"POST /api/v1/mcp":     true,
-	"DELETE /api/v1/mcp":   true,
+	"GET /api/v1/agent/ws":    true,
+	"GET /api/v1/agent/relay": true,
+	"POST /api/v1/mcp":        true,
+	"DELETE /api/v1/mcp":      true,
 }
 
 // TestEvidenceTokenThroughTheRouteTable walks the REAL route table: an

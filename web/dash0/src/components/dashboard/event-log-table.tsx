@@ -9,6 +9,7 @@ import {
   getEventAgentName,
   getEventAgentConnectionId,
   getEventAgentRegion,
+  getEventRelayChange,
   getEventRegionName,
   getEventChannelName,
   getEventChannelUid,
@@ -62,6 +63,8 @@ function isAgentConnectionEvent(eventType?: string): boolean {
 //   reader has about an agent row (which agent, which private location, why
 //   it dropped), answered from the payload the backend already records.
 //
+// - agent.relay_changed: `name · region · addresses before → after`.
+//
 // Returns null when there is nothing to add (every other event type,
 // historical rows without the payload keys), so callers can skip rendering
 // the wrapping element entirely.
@@ -83,6 +86,22 @@ function getEventDetail(
       reason ? t(`disconnectReasons.${reason}`) : undefined,
     ].filter(Boolean);
     return parts.length > 0 ? parts.join(" · ") : null;
+  }
+
+  const relayChange = getEventRelayChange(event);
+  if (relayChange) {
+    const list = (addresses: string[]) => addresses.join(", ") || t("relayNoAddress");
+    return (
+      <span className="break-words" data-testid="event-detail-relay">
+        {[
+          getEventAgentName(event),
+          getEventAgentRegion(event),
+          `${list(relayChange.before)} → ${list(relayChange.after)}`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </span>
+    );
   }
 
   // auth.login_failed: which account was tried, as typed (it may match no

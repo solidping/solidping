@@ -49,6 +49,11 @@ it dropped (`ping timeout`, `revoked`, `server shutdown` or `error`) on a
 disconnect — and the **Related** column links the agent to
 **Organization → Private locations**.
 
+Since v0.79, an `agent.relay_changed` row records a change of the
+[addresses a small device relays to](./private-locations.md#relay): the agent,
+its private location, and the list before and after. The list is edited on the
+device, so a row you do not expect deserves a look.
+
 Before v0.73, discovery scans recorded `discovery.scan_started` and
 `discovery.scan_canceled` (with the type and, for a scan run from a private
 location, the location), and `discovery.chunk_refused` when an agent refused a

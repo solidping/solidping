@@ -1571,13 +1571,24 @@
     "noneDirectConnection": "Keiner (direkte Verbindung)",
     "needsHostKeyFingerprint": "benötigt einen Host-Schlüssel-Fingerabdruck",
     "notInRegion": "nicht in Region {{region}}",
-    "help": "Leiten Sie das Ziel dieses Checks über einen ssh- oder socks5-Check, um Dienste hinter einem Bastion oder Proxy zu erreichen. Ein Tunnel-Check kann selbst über einen anderen laufen (bis zu 4 Hops). Der Hostname wird auf der Gegenseite aufgelöst, sodass private Namen funktionieren. Die Tunnel-Einrichtungszeit wird separat als tunnel_setup_ms gemeldet und von der Antwortzeit des Checks ausgeschlossen.",
+    "help": "Leiten Sie das Ziel dieses Checks über einen ssh-Check, einen socks5-Check oder einen privaten Standort, dessen Agenten Verbindungen weiterleiten, um Dienste hinter einem Bastion, einem Proxy oder in einem privaten Netzwerk zu erreichen. Ein Tunnel-Check kann selbst über einen anderen laufen (bis zu 4 Hops). Der Hostname wird auf der Gegenseite aufgelöst, sodass private Namen funktionieren. Die Tunnel-Einrichtungszeit wird separat als tunnel_setup_ms gemeldet und von der Antwortzeit des Checks ausgeschlossen.",
     "viaTitle": "Tunnel",
     "viaHelp": "Die Checks laufen über die Verbindung dieses Tunnel-Checks.",
     "dependentsTitle_one": "Als Tunnel von {{count}} Check verwendet",
     "dependentsTitle_other": "Als Tunnel von {{count}} Checks verwendet",
     "dependentsHelp": "Diese Checks laufen über diesen Tunnel. Trennen Sie sie, bevor Sie diesen Check löschen.",
-    "viaTooltip": "über {{name}}"
+    "viaTooltip": "über {{name}}",
+    "location": {
+      "badge": "Standort",
+      "runsThrough": "Läuft auf den Servern von SolidPing, über {{location}}",
+      "help": "Die Server sprechen mit dem Ziel, und ein Agent des Standorts öffnet die Verbindung. Er erreicht nur die Adressen, die auf dem Agenten selbst erlaubt sind.",
+      "remove": "Nicht mehr darüber leiten",
+      "serversOnly": "nur für Checks, die auf den Servern von SolidPing laufen",
+      "monitorOn": "Die Überwachung von {{location}} ist wieder eingeschaltet: Sie alarmiert, wenn der Standort offline ist.",
+      "monitorFailed": "Die Überwachung von {{location}} ist aus und konnte nicht eingeschaltet werden. Bitten Sie einen Administrator, sie bei den privaten Standorten einzuschalten.",
+      "typeNotRun": "Seine Agenten können keine {{type}}-Checks ausführen.",
+      "useInstead": "Auf den Servern von SolidPing ausführen, über {{location}}"
+    }
   },
   "web": {
     "sendOptional": "Senden (optional)",

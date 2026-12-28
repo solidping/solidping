@@ -120,6 +120,7 @@
     "auth.signing_key_revoked": "Ключ підпису відкликано",
     "agent.sealing_key_rotated": "Ключ шифрування агента замінено (ротація)",
     "agent.out_of_sync": "Агент розсинхронізовано",
+    "agent.relay_changed": "Адреси ретрансляції агента змінено",
     "private_region.sealing_switched": "Шифрування приватного регіону змінено",
     "discovery.scan_started": "Сканування виявлення розпочато",
     "discovery.scan_canceled": "Сканування виявлення скасовано",
@@ -159,6 +160,7 @@
     "server_shutdown": "сервер зупинено",
     "error": "помилка"
   },
+  "relayNoAddress": "немає адрес",
   "actorTypes": {
     "user": "користувач",
     "system": "система",

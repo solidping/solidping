@@ -806,6 +806,40 @@ able to read them yet: SolidPing warns you when you choose it, and the check
 runs there once they are shared with it or typed again.
 :::
 
+### Checks a small device cannot run {#relay}
+
+*Since v0.79.* An ESP32 board runs `icmp`, `dns`, `tcp` and `http` checks itself.
+For the other TCP-based types (databases, brokers, mail, SSH and more), it can
+open the connection for a check that runs on SolidPing's servers. The check form
+offers it when you pick the location: *Runs on SolidPing's servers, through
+Home*. How it behaves is described in
+[Tunnels](./tunnels.md#through-a-private-location).
+
+Nothing is relayed until you allow it **on the board itself**: hold its button
+for 5 seconds, join its network and fill the **Addresses other checks may reach**
+field of its setup page, one address per line, 16 at most:
+
+| Line | Allows |
+|---|---|
+| `192.168.1.20:5432` | One port of one address |
+| `nas.lan:22` | One port of a host, by its name on your network |
+| `192.168.1.0/24:5432` | One port of a whole range |
+| `192.168.0.0/16` | Every port of a range |
+
+- The board itself, multicast, broadcast and link-local (`169.254.x.x`) addresses
+  are always refused. An address of the internet is refused too, unless a line
+  names it.
+- The rules apply to the address a name resolves to: a name that is not on the
+  list cannot be used to reach an address that is not.
+- The dashboard shows the list on the agent's page but cannot change it, and a
+  change is recorded in the [events](./events.md) of the organization
+  (`agent.relay_changed`).
+- The list is about relayed checks only. The checks the board runs itself are
+  not limited by it.
+
+Keep the list as short as the checks need. Whoever can edit the checks of your
+organization can reach what is on it.
+
 ### Parameters in a check of a private location {#parameters}
 
 *Since v0.79*, `${param:KEY}` works in the checks of a private location, in the
@@ -1011,6 +1045,7 @@ copy may exist.
 | Enrollment can't be replayed | Single-use token, atomic consume, hash-only at rest |
 | Server can't read sealed-only secrets | age multi-recipient encryption to agent keys (hybrid ML-KEM-768 + X25519) |
 | Runaway agent can't flood | Per-org check-rate entitlement enforced at dispatch |
+| Relayed checks can't roam your network | [List of allowed addresses](#relay), empty by default, edited on the device only and enforced there |
 
 ### Known limitations
 

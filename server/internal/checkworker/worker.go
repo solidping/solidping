@@ -1862,6 +1862,13 @@ func (r *CheckWorker) executeJob(
 		outcome = r.retryWithFullTimeout(ctx, logger, attempt, outcome)
 	}
 
+	if outcome.offline {
+		logger.InfoContext(ctx, "The private location of the check is offline; no result",
+			"check_uid", checkJob.CheckUID)
+
+		return r.deferOffline(ctx, checkJob)
+	}
+
 	if outcome.tunnelErr != nil {
 		// The tunnel is the prerequisite: the target probe never runs, and the
 		// result says "tunnel failed" rather than blaming the target.

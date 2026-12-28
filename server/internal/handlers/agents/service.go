@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/uptrace/bun"
@@ -39,10 +40,12 @@ const maxEnrollmentTokenTTL = 30 * 24 * time.Hour
 
 // Service errors.
 var (
-	ErrOrgNotFound      = errors.New("organization not found")
-	ErrRegionNotFound   = errors.New("private region not found")
-	ErrRegionExists     = errors.New("a private region with this slug already exists")
-	ErrRegionHasAgents  = errors.New("private region still has enrolled agents; revoke them first")
+	ErrOrgNotFound     = errors.New("organization not found")
+	ErrRegionNotFound  = errors.New("private region not found")
+	ErrRegionExists    = errors.New("a private region with this slug already exists")
+	ErrRegionHasAgents = errors.New("private region still has enrolled agents; revoke them first")
+	// ErrRegionIsTunnel means that checks go through the location.
+	ErrRegionIsTunnel   = errors.New("checks run through this private location; change them first")
 	ErrAgentNotFound    = errors.New("agent not found")
 	ErrInvalidExpiresIn = errors.New("expiresIn must be a positive duration no greater than 30 days")
 	ErrDeviceApproved   = errors.New("this device code is already approved in another organization")
@@ -81,6 +84,8 @@ type Service struct {
 // no dependency on the checks handler package.
 type LivenessMonitors interface {
 	EnsurePrivateLocationMonitor(ctx context.Context, orgUID, slug string) (*models.Check, error)
+	// PrivateLocationDependents names the checks that go through a location.
+	PrivateLocationDependents(ctx context.Context, orgUID, slug string) ([]string, error)
 	RemovePrivateLocationMonitor(ctx context.Context, orgUID, slug string) error
 	EnablePrivateLocationMonitor(ctx context.Context, orgUID, slug string) (*models.Check, error)
 	PrivateLocationMonitors(ctx context.Context, orgUID string) (map[string]*models.Check, error)
@@ -463,6 +468,17 @@ func (s *Service) DeletePrivateRegion(ctx context.Context, orgSlug, slug string)
 
 	if len(active) > 0 {
 		return fmt.Errorf("%w: %d active", ErrRegionHasAgents, len(active))
+	}
+
+	if s.monitors != nil {
+		dependents, depErr := s.monitors.PrivateLocationDependents(ctx, org.UID, slug)
+		if depErr != nil {
+			return depErr
+		}
+
+		if len(dependents) > 0 {
+			return fmt.Errorf("%w: %s", ErrRegionIsTunnel, strings.Join(dependents, ", "))
+		}
 	}
 
 	if err := s.regions.SetOrgCustomRegions(ctx, org.UID, kept); err != nil {

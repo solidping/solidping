@@ -200,6 +200,21 @@ function AgentEditForm({ org, agent }: { org: string; agent: AgentInfo }) {
               </p>
             )}
           </div>
+          {agent.description?.relay && (
+            <div className="space-y-1 text-sm" data-testid="agent-edit-relay">
+              <p className="font-medium">{t("privateLocations.agentEdit.relayTitle")}</p>
+              <p className="text-muted-foreground">
+                {t("privateLocations.agentEdit.relayHelp")}
+              </p>
+              <ul className="flex flex-wrap gap-1.5">
+                {agent.description.relay.allow.map((address) => (
+                  <li key={address}>
+                    <code className="rounded bg-muted px-1.5 py-0.5 text-xs">{address}</code>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {agent.status === "active" && (
             <AgentRotateKeyAction org={org} agent={agent} variant="button" />
           )}

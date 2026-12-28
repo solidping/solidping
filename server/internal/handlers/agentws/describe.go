@@ -19,6 +19,7 @@ func (h *Handler) handleDescribe(
 ) {
 	description := &models.AgentDescription{
 		Device: frame.Device, Software: frame.Software, CheckTypes: frame.CheckTypes, Capabilities: frame.Capabilities,
+		Relay: frame.Relay,
 	}
 
 	err := description.Validate()
@@ -31,11 +32,16 @@ func (h *Handler) handleDescribe(
 		return
 	}
 
+	relayBefore := state.agent.Description.RelayOrNil()
+
 	// The connection goes on with the new description even when it cannot be
 	// stored: the agent sends it again on the next one.
 	if err = db.SetAgentDescription(ctx, h.dbService.DB(), state.agent, description); err != nil {
 		h.logger.WarnContext(ctx, "could not store the agent's description", "error", err, "agent", state.agent.UID)
 	}
+
+	h.updateRelay(ctx, conn, state)
+	h.recordRelayChange(ctx, state.agent, relayBefore, description.Relay)
 
 	state.described = true
 	state.caps, state.capsDirty = description.CapabilitySet(), true

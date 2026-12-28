@@ -5,14 +5,15 @@ title: Tunnels
 
 # Tunnels
 
-Sondez des services joignables uniquement par une **machine bastion** ou un **proxy
-SOCKS5** — réseaux privés, services internes à un VPC, base de données derrière une jump box
+Sondez des services joignables uniquement par une **machine bastion**, un **proxy
+SOCKS5** ou un **petit appareil dans un emplacement privé** — réseaux privés, services internes à un VPC, base de données derrière une jump box
 — sans rien déployer de nouveau. Si vous faites déjà tourner SSH ou un proxy SOCKS, vous avez
 déjà tout ce qu'il faut.
 
 Un contrôle capable de tunnel porte une référence (`tunnelCheckUid`) vers un **contrôle
-tunnel** de la même organisation : un [contrôle `ssh`](./check-types.md#ssh) (un bastion) ou
-un [contrôle `socks5`](./check-types.md#socks5) (un proxy). À chaque exécution, le worker
+tunnel** de la même organisation : un [contrôle `ssh`](./check-types.md#ssh) (un bastion),
+un [contrôle `socks5`](./check-types.md#socks5) (un proxy) ou, depuis la v0.79, le moniteur
+d'un [emplacement privé](#through-a-private-location). À chaque exécution, le worker
 ouvre une route fraîche à travers lui et appelle la cible du contrôle via cette route. Un
 contrôle tunnel peut lui-même être tunnelé, ce qui construit une
 [chaîne](#chained-tunnels).
@@ -48,8 +49,8 @@ joignable depuis l'extérieur.
    - Pour un proxy SOCKS5 : un contrôle `socks5` avec son `host`, son `port` (défaut
      `1080`) et, quand le proxy le demande, un `username` et un `password`.
 2. **Sur le contrôle que vous voulez tunnelé**, ouvrez **Advanced → Run through a
-   tunnel** et choisissez le contrôle tunnel. La liste montre les contrôles ssh et socks5,
-   chacun avec son type.
+   tunnel** et choisissez le contrôle tunnel. La liste montre les contrôles ssh, les
+   contrôles socks5 et les emplacements privés, chacun avec son type.
 
 Le bastion ou le proxy est maintenant surveillé pour lui-même, et il est l'unique foyer de
 ses identifiants : ils sont stockés chiffrés au repos sur ce seul contrôle, et il n'y a pas
@@ -72,6 +73,50 @@ utilisateur/mot de passe, et facultativement un `CONNECT` vers un `testTarget` ;
   (non autorisé par le jeu de règles, échec général) est un échec de **tunnel**.
 - Il n'y a pas d'équivalent de clé d'hôte : la règle du `expected_fingerprint` ne s'applique
   qu'aux sauts ssh. Préférez un proxy sur un réseau auquel vous faites confiance.
+
+## Via un emplacement privé {#through-a-private-location}
+
+*Depuis la v0.79.* Un petit agent comme une carte ESP32 n'exécute lui-même que quelques
+types de contrôle. Pour les autres, il peut ouvrir la connexion et laisser un serveur faire
+le reste : le contrôle s'exécute sur les serveurs de SolidPing, et ses octets passent par la
+carte.
+
+```mermaid
+flowchart LR
+    Server["SolidPing's server<br/>(runs the check)"] <-->|the board's own connection| Board["ESP32 board<br/>(private location)"]
+    Board --> Target["PostgreSQL<br/>192.168.1.20:5432"]
+```
+
+1. **Autorisez les adresses sur la carte.** Sur sa page de configuration, listez ce à quoi
+   elle peut se connecter, une adresse par ligne. La liste est vide par défaut, et la carte ne
+   relaie alors rien. Elle ne se modifie pas depuis le tableau de bord. Voir
+   [ce qu'une ligne peut contenir](./private-locations.md#relay).
+2. **Choisissez l'emplacement dans le formulaire du contrôle.** Dans le sélecteur de régions,
+   un emplacement qui ne peut pas exécuter le type de contrôle indique *S'exécute sur les
+   serveurs de SolidPing, via Maison*. Cochez-le. Pour un type que la carte exécute aussi
+   elle-même (`http`, `tcp`), choisissez plutôt l'emplacement dans **Advanced → Run through a
+   tunnel**.
+
+À savoir :
+
+- Le tunnel est l'emplacement, pas une carte précise : `tunnelCheckUid` contient l'UID du
+  moniteur de l'emplacement. Avec plusieurs cartes, n'importe laquelle qui est en ligne et qui
+  relaie est utilisée.
+- Les identifiants du contrôle restent sur le serveur. La carte ne voit que les octets qui la
+  traversent, chiffrés quand le protocole l'est.
+- C'est la carte qui résout le nom d'hôte, sur son propre réseau.
+- **Tant qu'aucune carte de l'emplacement n'est en ligne, le contrôle ne donne aucun
+  résultat** et s'exécute de nouveau dans la minute qui suit le retour d'une carte. C'est le
+  moniteur de l'emplacement qui alerte. Le formulaire le réactive si vous l'aviez désactivé.
+- Une adresse absente de la liste de la carte est une erreur de tunnel, pas une cible tombée.
+  Une carte qui porte déjà trop de connexions (6 à la fois) aussi.
+- `relay_connect_ms` est le temps que la carte a mis à se connecter à la cible, et
+  `relay_round_trip_ms` le temps d'un aller-retour jusqu'à la carte, inclus dans le temps de
+  réponse du contrôle. `relay_agent`, dans la sortie, nomme la carte.
+- TCP et IPv4 uniquement. D'autres sauts peuvent suivre l'emplacement dans une
+  [chaîne](#chained-tunnels) : serveur, carte, puis un bastion SSH du réseau privé.
+- Le contrôle lui-même s'exécute sur les serveurs : il ne peut pas s'exécuter aussi dans un
+  emplacement privé.
 
 ## Tunnels chaînés {#chained-tunnels}
 
@@ -174,7 +219,7 @@ ne s'applique que lorsqu'il est utilisé comme tunnel.
 ## Les noms sont résolus par le bastion ou le proxy {#names-are-resolved-by-the-bastion-or-the-proxy}
 
 Le nom d'hôte de la cible est envoyé à travers le tunnel **verbatim** et résolu sur le
-bastion ou le proxy, pas par le worker. C'est le but : `internal-api.private` ne signifie
+bastion, le proxy ou la carte, pas par le worker. C'est le but : `internal-api.private` ne signifie
 rien pour un résolveur de worker cloud, mais se résout correctement de l'autre côté —
 si bien que les noms DNS privés fonctionnent exactement comme quand vous vous connectez en
 SSH vous-même.
@@ -226,6 +271,7 @@ Un échec du **tunnel** est rapporté distinctement d'un échec de la **cible** 
 | Ce qui s'est passé | Résultat |
 |---|---|
 | Bastion ou proxy injoignable, échec d'auth, clé d'hôte divergente, transfert refusé | `error`, sortie `tunnel failed: …` plus un marqueur `tunnel_failed: true` (et, sur une chaîne, le saut fautif). La cible n'est jamais sondée. |
+| Aucune carte de l'emplacement privé n'est en ligne | Aucun résultat : le contrôle s'exécute de nouveau au retour d'une carte, et le moniteur de l'emplacement alerte. |
 | Tunnel bon, cible refusée / expirée / renvoyant autre chose | Le résultat normal `down` / `timeout` du contrôle |
 
 Ainsi un bastion cassé se lit comme un bastion cassé, pas comme dix services tombant d'un
@@ -253,11 +299,13 @@ contrôle explique toujours pourquoi il ne tourne pas.
 ## Règles et limites {#rules-and-limits}
 
 - Le contrôle référencé doit être **dans la même organisation** et doit être un contrôle
-  **`ssh`** (avec **`expected_fingerprint`** défini) ou un contrôle **`socks5`**.
+  **`ssh`** (avec **`expected_fingerprint`** défini), un contrôle **`socks5`** ou le moniteur
+  d'un emplacement privé.
 - Les **chaînes** sont limitées à 4 sauts, sans boucles (voir
   [Tunnels chaînés](#chained-tunnels)).
 - **Supprimer un contrôle tunnel que d'autres contrôles tunnelent est refusé**
-  (`409`), en listant les dépendants. Détachez-les d'abord. La page de détail du contrôle
+  (`409`), en listant les dépendants, de même que supprimer un emplacement privé par lequel
+  ils passent. Détachez-les d'abord. La page de détail du contrôle
   tunnel montre la même liste.
 - La dépendance est **au niveau de la configuration, pas de l'exécution** : désactiver ou
   mettre en pause le contrôle tunnel n'**arrête** pas les contrôles qui le tunnelent — un

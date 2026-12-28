@@ -1,7 +1,9 @@
 // Package tunnel resolves a check's `tunnelCheckUid` into a live dialer,
 // whatever the referenced check is: an `ssh` bastion (internal/integrations/
-// sshtunnel) or a `socks5` proxy (internal/integrations/socks5tunnel), and
-// whether that tunnel check is itself tunneled (a chain of hops).
+// sshtunnel), a `socks5` proxy (internal/integrations/socks5tunnel) or the
+// monitor of a private location, whose agents relay the connections
+// (internal/integrations/relaytunnel), and whether that tunnel check is itself
+// tunneled (a chain of hops).
 //
 // A chain is walked from the check's own `tunnelCheckUid` through each hop's
 // `tunnelCheckUid` (cycle refused, at most MaxHops hops), then dialed from the
@@ -17,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/integrations/relaytunnel"
 	"github.com/fclairamb/solidping/server/internal/integrations/socks5tunnel"
 	"github.com/fclairamb/solidping/server/internal/integrations/sshtunnel"
 )
@@ -28,9 +31,9 @@ const MaxHops = 4
 const opLoad = "load"
 
 var (
-	// ErrNotTunnelCheck means the referenced check exists but is neither an
-	// ssh nor a socks5 check.
-	ErrNotTunnelCheck = errors.New("tunnel: referenced check is not a tunnel (ssh or socks5)")
+	// ErrNotTunnelCheck means the referenced check exists but is not of a type
+	// that can be a tunnel.
+	ErrNotTunnelCheck = errors.New("tunnel: referenced check is not a tunnel (ssh, socks5 or private-location)")
 	// ErrTunnelCycle means following the `tunnelCheckUid` references comes
 	// back to a check already on the route.
 	ErrTunnelCycle = errors.New("tunnel: the tunnel chain loops back on itself")
@@ -83,16 +86,22 @@ func IsTunnelError(err error) bool {
 		chainErr  *Error
 		sshErr    *sshtunnel.Error
 		socks5Err *socks5tunnel.Error
+		relayErr  *relaytunnel.Error
 	)
 
 	return errors.As(err, &hopErr) || errors.As(err, &chainErr) ||
-		errors.As(err, &sshErr) || errors.As(err, &socks5Err)
+		errors.As(err, &sshErr) || errors.As(err, &socks5Err) || errors.As(err, &relayErr)
 }
 
 // IsTunnelType reports whether checks of this type can be referenced as a
 // tunnel.
 func IsTunnelType(checkType string) bool {
-	return checkType == string(checkerdef.CheckTypeSSH) || checkType == string(checkerdef.CheckTypeSOCKS5)
+	switch checkerdef.CheckType(checkType) { //nolint:exhaustive // the other types are not tunnels
+	case checkerdef.CheckTypeSSH, checkerdef.CheckTypeSOCKS5, checkerdef.CheckTypePrivateLocation:
+		return true
+	default:
+		return false
+	}
 }
 
 // ParentFunc returns the `tunnelCheckUid` of the tunnel check uid ("" when it

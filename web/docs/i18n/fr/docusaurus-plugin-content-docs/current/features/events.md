@@ -46,6 +46,11 @@ l'agent sous le libellé — son nom et sa localisation privée, plus la raison 
 (`ping timeout`, `revoked`, `server shutdown` ou `error`) en cas de déconnexion — et la colonne
 **Related** lie l'agent à **Organization → Private locations**.
 
+Depuis la v0.79, une ligne `agent.relay_changed` enregistre une modification des
+[adresses vers lesquelles un petit appareil relaie](./private-locations.md#relay) : l'agent, sa
+localisation privée, et la liste avant et après. La liste se modifie sur l'appareil : une ligne
+que vous n'attendiez pas mérite un coup d'œil.
+
 Avant v0.73, les balayages de découverte enregistraient `discovery.scan_started` et
 `discovery.scan_canceled` (avec le type et, pour un balayage exécuté depuis une localisation
 privée, la localisation), et `discovery.chunk_refused` lorsqu'un agent refusait un morceau d'un

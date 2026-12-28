@@ -1,5 +1,5 @@
-// The two check-detail surfaces of the tunnel edge (ssh or socks5), one per
-// direction.
+// The two check-detail surfaces of the tunnel edge (ssh, socks5 or a private
+// location's monitor), one per direction.
 //
 // `TunnelVia` shows the dependent's side ("this check dials through <bastion>").
 // `TunnelDependents` shows the bastion's side ("used as a tunnel by N checks") —
@@ -57,8 +57,7 @@ export function TunnelVia({ org, check }: { org: string; check: Check }) {
 /** The checks that tunnel through this one. Renders nothing unless there are any. */
 export function TunnelDependents({ org, check }: { org: string; check: Check }) {
   const { t } = useTranslation("checks");
-  // Only ssh and socks5 checks can be a tunnel, so nothing else can have
-  // dependents.
+  // Only some check types can be a tunnel, so nothing else can have dependents.
   const isTunnel = isTunnelType(check.type);
   const { data: allChecks } = useChecks(org, { limit: 100 });
 

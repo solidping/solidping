@@ -88,6 +88,7 @@ export const ALL_EVENT_TYPES = [
   "agent.outdated",
   "agent.sealing_key_rotated",
   "agent.out_of_sync",
+  "agent.relay_changed",
 
   "private_region.sealing_switched",
 

@@ -11,6 +11,7 @@ import {
   getEventAgentConnectionId,
   getEventAgentName,
   getEventAgentRegion,
+  getEventRelayChange,
   getEventDisconnectReason,
   getEventFailedLogin,
   getEventEmoji,
@@ -279,6 +280,7 @@ describe("EVENT_TYPE_REGISTRY pins the binding emoji per event type", () => {
     ["agent.outdated", "⏳"],
     ["agent.sealing_key_rotated", "🗝️"],
     ["agent.out_of_sync", "⏳"],
+    ["agent.relay_changed", "🔀"],
     ["private_region.sealing_switched", "🗝️"],
     // Discovery scans (spec 2026-10-22-05).
     ["discovery.scan_started", "📡"],
@@ -460,6 +462,16 @@ describe("agent identity getters read the payload, and nothing else", () => {
     expect(getEventAgentName(regionOnly)).toBeUndefined();
     expect(getEventAgentRegion(regionOnly)).toBe("@acme-paris");
     expect(getEventDisconnectReason(regionOnly)).toBe("revoked");
+  });
+
+  it("reads the relayed addresses before and after a change", () => {
+    expect(
+      getEventRelayChange({
+        eventType: "agent.relay_changed",
+        payload: { ...fullPayload.payload, before: null, after: ["192.168.1.0/24:5432", 7] },
+      }),
+    ).toEqual({ before: [], after: ["192.168.1.0/24:5432"] });
+    expect(getEventRelayChange(fullPayload)).toBeUndefined();
   });
 
   it("reads the connection ID that pairs a connect with its disconnect", () => {

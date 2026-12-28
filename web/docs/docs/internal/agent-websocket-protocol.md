@@ -47,6 +47,7 @@ server's Go types and tested against them, so they cannot drift:
 
 - **Transport**: one WebSocket per worker at `GET /api/v1/agent/ws`, opened by
   the worker. Text messages, one JSON object each, at most 256 KiB per frame.
+  Binary messages only exist for a worker that [relays connections](#relay).
 - **Request and response**: every frame the worker sends carries an `id` of its
   choice; the server's answer carries the same `id`. Requests may be
   pipelined: answers can arrive out of order.
@@ -321,6 +322,7 @@ changes.
 | `device` | The hardware model, at most 64 characters. Display only, separate from the agent's name. Omit it when there is nothing to say. |
 | `checkTypes` | Required. The [check types](#check-types-config-and-results) it runs, with their API names (`freebox_line`) and plugin types (`x-…`) included. **It never receives a job of another type**, and no job at all with `[]`. |
 | `capabilities` | Required. What it can do on top of its checks. See [Capabilities](#capabilities). |
+| `relay` | Since v0.79, with the capability `relay`: `{"allow": ["192.168.1.0/24:5432"], "maxStreams": 6}`. `allow` is the list of addresses it opens connections to, as its owner wrote it, at most 16. It is shown in the dashboard, and a change is recorded in the organization's events. `maxStreams` is how many connections it keeps open at once. See [Relaying connections](#relay). |
 | `uptimeSeconds` | Since v0.79. How long ago the worker started, a whole number. A duration, so that a wrong clock does not matter. The dashboard counts up from there: do not send it again on the same connection. Omit it when unknown: the server then forgets the previous one. |
 | `startReason` | Since v0.79. Why it started, with `uptimeSeconds`: `power-on`, `restart`, `update`, `crash`, `watchdog` (it had stopped responding), `brownout` (the power supply dipped) or `unknown`. Any other value is ignored. |
 | `autoUpgrade`, `runtime`, `system`, `pool`, `plugins` | Optional, as on `enroll` and `claim`. |
@@ -583,6 +585,7 @@ announces `false` and never receives it.
 | `discovery`, `crawl`, `check-discovery` | Worker tasks (network scans, crawls, listings of checks with discovery on) the worker runs. | Not covered here: they use separate signed HTTP routes. |
 | `rotate-key` | The worker can rotate its sealing key on request. | Enables the admin's "Rotate sealing key" action. |
 | `params` | The worker replaces `${param:NAME}` references with the values of `paramsSealed`. Since v0.79. | Without it, a job of a private region that references a parameter gets an error result and is not handed out. |
+| `relay` | The worker opens connections for checks that run on the server. Since v0.79. | The server may send it [binary messages](#relay). Without it, it never does. |
 | `region-key-<fingerprint>` | The worker holds the region's shared sealing key with that fingerprint. | Jobs sealed to the region key are handed out. |
 
 ### Before `describe`
@@ -746,6 +749,58 @@ A worker that implements neither omits `diagnostics` and ignores both frames.
 The attachment route is documented in the
 [wiki](https://github.com/solidping/solidping/blob/main/wiki/api-specification/agents.md).
 
+## Relaying connections {#relay}
+
+Since v0.79. A worker too small to run a check type can open the connection for
+it: the check runs on a server, and the worker moves the bytes between the
+server and the target. It is optional. A worker offers it with the capability
+`relay` and the `relay` object in [`describe`](#describe).
+
+The messages are **binary** WebSocket messages on the same connection. The JSON
+frames go on as usual between them. Several connections share the WebSocket, each
+as a numbered **stream**. All numbers are big-endian.
+
+Every message starts with 4 bytes: the type (1 byte), the flags (1 byte, `0`,
+ignored) and the stream number (2 bytes, never `0`, chosen by the server).
+
+| Type | Direction | After the 4 bytes |
+|---|---|---|
+| `1` open | server to worker | network (1 byte: `1` TCP, `2` UDP), a zero byte, port (2), connect timeout in ms (4), time limit of the stream in ms (4, `0` for none), window (4): how many bytes the worker may send, then the host, 1 to 255 bytes: a name or an IPv4 address |
+| `2` opened | worker to server | reason (1), 3 zero bytes, name lookup time in ms (2), connect time in ms (2), window (4): how many bytes the server may send, then a text of at most 255 bytes: the address used (`10.0.0.2:22`), or the detail of the failure |
+| `3` data | both | 1 to 2048 bytes of the connection |
+| `4` window | both | how many **more** bytes the other side may send (4) |
+| `5` end | both | nothing: the sender has no more data to send (a TCP half close) |
+| `6` reset | both | reason (1), then an optional text: the stream is over at once, without an answer |
+
+| Reason | | Reason | |
+|---|---|---|---|
+| `0` | Opened, or closed normally | `6` | Too many streams |
+| `1` | Connection refused | `7` | Not supported (UDP today) |
+| `2` | No route to the host | `8` | The target broke the connection |
+| `3` | The target did not answer in time | `9` | The time limit was reached |
+| `4` | The name does not resolve | `10` | Failure of the worker itself |
+| `5` | The address is not on the worker's list | `11` | The worker is offline (a server says it, never a worker) |
+
+Rules for the worker:
+
+- Answer every `open` with one `opened`, before its connect timeout, even while
+  a check runs. Data may follow at once in the same direction.
+- Check the target against the list of the worker, **after** resolving the name,
+  and connect to the address that was checked. Refuse the worker's own address,
+  broadcast, multicast and link-local addresses, and a public address no line
+  names.
+- Never send more than the window. Give bytes back with `window` only once they
+  were written to the target: that is what keeps the memory of the worker bounded.
+- A stream ends when both sides sent `end`, on a `reset`, at its time limit, or
+  with the WebSocket. Ignore a message for a stream that no longer exists, and an
+  unknown type.
+- Data beyond the window or a message too short for its type is a protocol error:
+  the server closes the WebSocket.
+
+The same messages, in both directions, are used between a check worker and the
+server that holds the agent's connection (`GET /api/v1/agent/relay`, with a ticket
+the check worker signs). An agent never uses that route.
+
 ## The claim loop
 
 ```mermaid
@@ -821,3 +876,4 @@ A worker that does the following works with today's server:
 - [ ] Waits for `scheduledAt`, sends one `result` per job with `duration` in milliseconds.
 - [ ] Reports an error result for a job it cannot run, instead of skipping it.
 - [ ] Ignores unknown frames and fields, and never sends a frame the server did not announce.
+- [ ] Reports `relay` only if it opens connections for others, with a list its owner controls.
