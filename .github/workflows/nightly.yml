@@ -383,19 +383,19 @@ jobs:
             scanners: misconfig
           - name: image-nightly
             scan-type: image
-            scan-ref: ghcr.io/fclairamb/solidping:nightly
+            scan-ref: ghcr.io/solidping/solidping:nightly
             scanners: vuln
           - name: image-latest
             scan-type: image
-            scan-ref: ghcr.io/fclairamb/solidping:latest
+            scan-ref: ghcr.io/solidping/solidping:latest
             scanners: vuln
           - name: image-latest-chrome
             scan-type: image
-            scan-ref: ghcr.io/fclairamb/solidping:latest-chrome
+            scan-ref: ghcr.io/solidping/solidping:latest-chrome
             scanners: vuln
           - name: image-sp
             scan-type: image
-            scan-ref: ghcr.io/fclairamb/solidping/sp:latest
+            scan-ref: ghcr.io/solidping/solidping/sp:latest
             scanners: vuln
     steps:
       - uses: actions/checkout@v7.0.1

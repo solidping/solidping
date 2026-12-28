@@ -10,7 +10,7 @@ généré, des volumes persistants et un Postgres géré. SolidPing y tourne com
 seul service à partir de l'image publiée, avec SQLite sur un volume.
 
 Pour les contrôles navigateur, utilisez plutôt l'image
-`ghcr.io/fclairamb/solidping:latest-chrome` (voir [Docker](./docker.md#browser-checks)).
+`ghcr.io/solidping/solidping:latest-chrome` (voir [Docker](./docker.md#browser-checks)).
 
 ## Ce que vous obtenez {#what-you-get}
 
@@ -22,7 +22,7 @@ pour utiliser le Postgres géré de Railway à la place.
 ## Déployer depuis le tableau de bord {#deploy-from-the-dashboard}
 
 1. Créez un nouveau projet, puis **Deploy a Docker Image** avec
-   `ghcr.io/fclairamb/solidping:0.70`.
+   `ghcr.io/solidping/solidping:0.78`.
 2. Cliquez droit sur le service, **Attach volume**, et montez-le à `/data`.
 3. Dans **Variables**, ajoutez :
 

@@ -186,7 +186,7 @@ donne le numéro, `988` ici) :
 ```yaml
 services:
   solidping:
-    image: ghcr.io/fclairamb/solidping:latest
+    image: ghcr.io/solidping/solidping:latest
     ports:
       - "4000:4000"
     volumes:

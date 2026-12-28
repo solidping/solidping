@@ -302,5 +302,20 @@
     "stateBrowser": "Выключено: ваш браузер отправляет Do Not Track или Global Privacy Control.",
     "allow": "Разрешить аналитику",
     "withdraw": "Отключить аналитику"
+  },
+  "formBar": {
+    "sections": "Разделы формы",
+    "noChanges": "Нет изменений",
+    "changes_one": "{{count}} изменение",
+    "changes_few": "{{count}} изменения",
+    "changes_many": "{{count}} изменений",
+    "changes_other": "{{count}} изменения",
+    "toFix_one": "Исправить: {{count}}",
+    "toFix_few": "Исправить: {{count}}",
+    "toFix_many": "Исправить: {{count}}",
+    "toFix_other": "Исправить: {{count}}",
+    "hasErrors": "есть поля, которые нужно исправить",
+    "notSet": "не задано",
+    "edited": "Изменено"
   }
 }

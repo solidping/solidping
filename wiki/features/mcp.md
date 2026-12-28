@@ -440,7 +440,7 @@ here. The image already defaults to SQLite under `/data`:
       "command": "docker",
       "args": ["run", "-i", "--rm", "--no-healthcheck",
                "--entrypoint", "/app/solidping", "-v", "solidping-data:/data",
-               "ghcr.io/fclairamb/solidping", "mcp", "--stdio"]
+               "ghcr.io/solidping/solidping", "mcp", "--stdio"]
     }
   }
 }

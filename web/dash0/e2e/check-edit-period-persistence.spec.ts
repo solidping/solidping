@@ -57,7 +57,6 @@ test.describe("Check edit — confirmation/recovery period persistence", () => {
     await page.waitForURL(/\/edit$/, { timeout: 10000 });
     await page.waitForLoadState("networkidle");
 
-    // Non-default values auto-open the section; expand defensively regardless.
     await expandSection(page, "section-incident-tracking-trigger");
     await expect(page.getByTestId("confirmation-period-input")).toHaveValue("240");
     await expect(page.getByTestId("recovery-period-input")).toHaveValue("180");

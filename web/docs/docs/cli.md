@@ -61,7 +61,7 @@ There is no bare binary to download — every asset ships compressed. `sp` links
 In CI, or anywhere you would rather not manage a binary, use the image:
 
 ```bash
-docker run --rm -v "$PWD:/w" -w /w ghcr.io/fclairamb/solidping/sp \
+docker run --rm -v "$PWD:/w" -w /w ghcr.io/solidping/solidping/sp \
   checks validate config.yaml
 ```
 

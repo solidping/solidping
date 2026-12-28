@@ -101,7 +101,7 @@ function CheckEditPage() {
 
   if (isLoading || waitingForFreshData) {
     return (
-      <div className="space-y-6 max-w-2xl">
+      <div className="space-y-6 max-w-[54rem]">
         <div className="flex items-center gap-4">
           <Skeleton className="h-10 w-10 rounded" />
           <Skeleton className="h-8 w-48" />
@@ -149,7 +149,7 @@ function CheckEditPage() {
     };
 
     return (
-      <div className="space-y-6 max-w-2xl">
+      <div className="space-y-6 max-w-[54rem]">
         <Alert data-testid="demo-check-note">
           <FlaskConical />
           <AlertDescription>{t("org:demo.seededCheck")}</AlertDescription>

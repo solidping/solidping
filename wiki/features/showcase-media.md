@@ -278,7 +278,7 @@ they match the run log line for line.
   binary built from the working tree (`make build-dash0 copy-dash0
   build-backend`). `GET /api/v1/regions` returned the one `default` region
 - **Terminal segment:** `docker run -p 4000:4000 -v solidping-data:/data
-  ghcr.io/fclairamb/solidping`, held past `Starting HTTP server`. **Not
+  ghcr.io/solidping/solidping`, held past `Starting HTTP server`. **Not
   re-filmed:** reused from the 2026-09-16 take (the segment has no dashboard
   and no regions on it), copied into `showcase/output/terminal/` before running
   `postprocess.ts`. `terminal.ts` refuses to run while :4000 is held, and a

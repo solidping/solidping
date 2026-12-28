@@ -74,7 +74,7 @@ export function CollapsibleSection({
       id={id}
       open={open}
       onOpenChange={setOpen}
-      className={cn("scroll-mt-4 rounded-lg border bg-card", className)}
+      className={cn("scroll-mt-[var(--form-bar-height,1rem)] rounded-lg border bg-card", className)}
     >
       <CollapsibleTrigger
         type="button"

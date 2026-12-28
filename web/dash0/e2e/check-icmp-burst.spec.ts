@@ -92,8 +92,7 @@ test.describe("ICMP burst form fields", () => {
     expect(created.config.count).toBe(10);
     expect(created.config.interval).toBe("100ms");
 
-    // Edit route reopens on the stored values (the section auto-expands
-    // because it holds non-defaults) — displayed back in ms.
+    // Edit route reopens on the stored values, displayed back in ms.
     await page.goto(`orgs/test/checks/${uid}/edit`);
     await page.waitForLoadState("networkidle");
     await expandSection(page, "check-icmp-burst-section");
