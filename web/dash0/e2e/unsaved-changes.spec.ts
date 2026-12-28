@@ -214,6 +214,88 @@ test.describe("Unsaved changes guard", () => {
     }
   });
 
+  test("changing the type of a dirty new check never prompts; leaving does", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+    const dialog = page.getByTestId("unsaved-changes-dialog");
+    const nameInput = page.getByTestId("check-name-input");
+    const typeSelect = page.getByTestId("check-type-select");
+    const pickType = async (label: RegExp, value: string) => {
+      await typeSelect.click();
+      await page.getByRole("option", { name: label }).first().click();
+      // The type is mirrored in the URL, so the navigation went through.
+      await expect(page).toHaveURL(new RegExp(`checkType=${value}(&|$)`));
+      await expect(dialog).toHaveCount(0);
+    };
+
+    await page.goto(`${DASH_BASE}/orgs/test/checks/new`);
+    await expect(nameInput).toBeVisible();
+
+    // The first pick alone makes the form dirty; the second used to prompt.
+    await pickType(/^TCP/, "tcp");
+    await pickType(/^DNS/, "dns");
+    await nameInput.fill("Acme resolver");
+    await pickType(/^TCP/, "tcp");
+    await expect(nameInput).toHaveValue("Acme resolver");
+
+    // Reload and tab close still prompt.
+    expect(
+      await page.evaluate(
+        () =>
+          window.dispatchEvent(
+            new Event("beforeunload", { cancelable: true }),
+          ) === false,
+      ),
+    ).toBe(true);
+
+    // The same route in another org is another page. Driven through the router:
+    // no single link goes there from the form.
+    await page.evaluate(() => {
+      const { __TSR_ROUTER__: router } = window as unknown as {
+        __TSR_ROUTER__: { navigate: (opts: unknown) => Promise<void> };
+      };
+      void router.navigate({
+        to: "/orgs/$org/checks/new",
+        params: { org: "acme" },
+      });
+    });
+    await expect(dialog).toBeVisible();
+    await dialog.getByTestId("unsaved-stay").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/orgs\/test\/checks\/new\?/);
+
+    await page
+      .getByTestId("app-sidebar")
+      .getByRole("link", { name: "Checks" })
+      .click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByTestId("unsaved-leave").click();
+    await expect(page).toHaveURL(/\/orgs\/test\/checks\/?(\?.*)?$/);
+  });
+
+  test("opening a template from a dirty new check prompts", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+    await page.goto(`${DASH_BASE}/orgs/test/checks/new`);
+    const nameInput = page.getByTestId("check-name-input");
+    await nameInput.fill("Acme website");
+
+    // Same path, but `?template=` replaces the form.
+    await page.getByTestId("check-new-from-url-toggle").click();
+    await page
+      .getByTestId("check-template-url-input")
+      .fill("https://acme.com/api/v1/orgs/acme/check-templates/website");
+    await page.getByTestId("check-template-url-submit").click();
+
+    const dialog = page.getByTestId("unsaved-changes-dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByTestId("unsaved-stay").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(nameInput).toHaveValue("Acme website");
+  });
+
   test("beforeunload is prevented only while the check form is dirty", async ({
     authenticatedPage,
   }) => {

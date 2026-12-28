@@ -575,6 +575,10 @@ export interface CheckFormData {
   sealedSecrets?: SealedSecrets;
 }
 
+// `?template=` swaps the new-check page's form for the template one, so the
+// unsaved-changes guard treats a change of it as leaving.
+const FORM_REPLACING_SEARCH_PARAMS = ["template"] as const;
+
 interface CheckFormProps {
   org: string;
   mode: "create" | "edit";
@@ -1188,7 +1192,7 @@ const showSlugFromNameOffer =
     };
   }, []);
   const dirty = snapshotDirty && !savedBypass;
-  const { blocker } = useUnsavedChanges(dirty);
+  const { blocker } = useUnsavedChanges(dirty, FORM_REPLACING_SEARCH_PARAMS);
   const [error, setError] = useState<string | null>(null);
   // Bumped on every submit attempt; collapsible sections that own a live
   // validation error read it via expandSignal to force-expand + scroll.
