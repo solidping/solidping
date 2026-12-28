@@ -1,4 +1,5 @@
 import { test, expect, API_BASE, type Page } from "./fixtures";
+import { expandSection } from "./section-helpers";
 
 // Coverage for spec 2026-08-28-12: the HTTP check form's Advanced section
 // never showed or preserved jsonPathAssertions — JsonAssertionEditor existed
@@ -98,12 +99,11 @@ test.describe("HTTP check JSONPath assertions", () => {
     // Saving the assertion must not have clobbered the URL/other fields.
     expect(created.config.url).toBe("https://acme.com/json-assertions");
 
-    // Reload the edit page: Advanced auto-opens (it holds a non-default
-    // value — see httpOptionsSummary), so the assertion is visible without a
-    // click. This is the exact regression the spec fixes: before the wiring,
+    // Reload the edit page: the Advanced section shows the assertion. This is the exact regression the spec fixes: before the wiring,
     // fromConfig never read jsonPathAssertions, so the editor stayed empty
     // here and the next save would have silently dropped it.
     await page.goto(`orgs/test/checks/${uid}/edit`);
+    await expandSection(page, "section-advanced-trigger");
     await expect(page.getByTestId("json-assertion-editor")).toBeVisible();
     await expect(page.getByTestId("json-assertion-path")).toHaveValue(
       "$.status",
@@ -157,6 +157,7 @@ test.describe("HTTP check JSONPath assertions", () => {
     const { uid } = await createResp.json();
 
     await page.goto(`orgs/test/checks/${uid}/edit`);
+    await expandSection(page, "section-advanced-trigger");
     await expect(page.getByTestId("json-assertion-editor")).toBeVisible();
 
     await page.getByTestId("json-assertion-remove").click();

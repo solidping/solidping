@@ -55,8 +55,7 @@ test.describe("Check labels", () => {
     await page.getByTestId("check-submit-button").click();
     await page.waitForURL(/\/checks\/[0-9a-f-]{36}(\?.*)?$/, { timeout: 10000 });
 
-    // Reload via the edit page and assert the chip is preserved. The section
-    // auto-opens because labels are set; expand defensively regardless.
+    // Reload via the edit page and assert the chip is preserved.
     await page.goto(page.url().split("?")[0] + "/edit");
     await page.waitForLoadState("networkidle");
     await expandSection(page, "section-organization-trigger");

@@ -4,8 +4,9 @@ import { expandSection } from "./section-helpers";
 // Coverage for spec 2026-07-11-15: the check form uses progressive disclosure —
 // less-common fields live in collapsed-by-default CollapsibleSections that must
 // still (a) force-expand + reveal a field with a validation error on submit,
-// (b) load expanded when they already hold non-default values, and (c) never
-// hide the Save action behind the tuning knobs (sticky footer).
+// (b) load expanded on a new check prefilled with non-default values, but stay
+// closed with their summary on an existing one, and (c) never hide the Save
+// action behind the tuning knobs (the section bar, issue #1820).
 test.describe("Check form progressive disclosure", () => {
   test("force-expands a collapsed section that owns a validation error on submit", async ({
     authenticatedPage,
@@ -74,7 +75,7 @@ test.describe("Check form progressive disclosure", () => {
     );
   });
 
-  test("saves via the sticky footer without expanding any section", async ({
+  test("saves via the section bar without expanding any section", async ({
     authenticatedPage,
   }) => {
     const page = authenticatedPage;
@@ -86,7 +87,7 @@ test.describe("Check form progressive disclosure", () => {
     await page.getByTestId("check-name-input").fill(checkName);
     await page.getByTestId("check-url-input").fill("https://example.com/pd-save");
 
-    // The submit button lives in the always-visible sticky footer — saving
+    // The submit button lives in the always-visible section bar — saving
     // never requires opening or scrolling past a collapsible section.
     await page.getByTestId("check-submit-button").click();
     await page.waitForURL(/\/checks\/[0-9a-f]{8}-/, { timeout: 10000 });

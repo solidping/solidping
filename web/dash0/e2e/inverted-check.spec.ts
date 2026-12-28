@@ -245,7 +245,7 @@ test.describe("Inverted check — create/edit roundtrip (real server)", () => {
     expect(patchBody?.inverted).toBe(true);
 
     // Readback: a fresh edit page loads the persisted flag — the switch starts
-    // on and the section auto-opens because the value is non-default.
+    // on.
     await page.goto(page.url().replace(/\?.*$/, "") + "/edit?section=inverted");
     await page.waitForLoadState("networkidle");
     await expect(page.getByTestId("check-name-input")).toBeVisible();

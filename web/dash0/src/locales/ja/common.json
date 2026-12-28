@@ -299,5 +299,14 @@
     "stateBrowser": "オフ：ブラウザーが Do Not Track または Global Privacy Control を送信しています。",
     "allow": "分析を許可",
     "withdraw": "分析をオフにする"
+  },
+  "formBar": {
+    "sections": "フォームのセクション",
+    "noChanges": "変更なし",
+    "changes_other": "{{count}} 件の変更",
+    "toFix_other": "要修正 {{count}} 件",
+    "hasErrors": "修正が必要な項目あり",
+    "notSet": "未設定",
+    "edited": "編集済み"
   }
 }

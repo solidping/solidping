@@ -300,5 +300,16 @@
     "stateBrowser": "Disattivo: il tuo browser invia Do Not Track o Global Privacy Control.",
     "allow": "Consenti gli analytics",
     "withdraw": "Disattiva gli analytics"
+  },
+  "formBar": {
+    "sections": "Sezioni del modulo",
+    "noChanges": "Nessuna modifica",
+    "changes_one": "{{count}} modifica",
+    "changes_other": "{{count}} modifiche",
+    "toFix_one": "{{count}} da correggere",
+    "toFix_other": "{{count}} da correggere",
+    "hasErrors": "contiene campi da correggere",
+    "notSet": "non impostato",
+    "edited": "Modificato"
   }
 }
