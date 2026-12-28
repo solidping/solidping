@@ -41,10 +41,13 @@ function titleFor(support: Support, version: string): string {
 export default function SinceVersion({
   version,
   to,
+  align,
   children,
 }: {
   version: string;
   to: string;
+  /** Right edge of the text beside it, or of a line of its own. Inline without it. */
+  align?: "text" | "line";
   children: ReactNode;
 }): ReactNode {
   const { search } = useLocation();
@@ -52,7 +55,13 @@ export default function SinceVersion({
   const support = isBrowser ? supportFor(version, search) : "unknown";
 
   return (
-    <Link to={to} className="sp-since" data-support={support} title={titleFor(support, version)}>
+    <Link
+      to={to}
+      className="sp-since"
+      data-align={align}
+      data-support={support}
+      title={titleFor(support, version)}
+    >
       {children}
     </Link>
   );

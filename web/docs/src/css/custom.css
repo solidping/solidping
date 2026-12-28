@@ -623,7 +623,7 @@ div.theme-code-block {
 }
 
 /* "Since v0.78" (src/theme/SinceVersion): a badge that links to the changelog,
-   green or red once the page is opened with ?version=. The mark says the same
+   green or red once the page is opened with ?version=. The emoji says the same
    as the colour, for readers who do not tell the two apart. */
 .sp-since {
   --sp-since: var(--sp-muted);
@@ -637,6 +637,18 @@ div.theme-code-block {
   font-weight: 600;
   line-height: 1.6;
   white-space: nowrap;
+}
+
+/* The text wraps around it, so a phone needs nothing special. */
+.sp-since[data-align='text'] {
+  float: right;
+  margin: 0.2em 0 0.2em 1em;
+}
+
+.sp-since[data-align='line'] {
+  display: block;
+  width: fit-content;
+  margin: 0 0 0.6em auto;
 }
 
 .sp-since:hover {
@@ -661,12 +673,19 @@ html[data-theme='dark'] .sp-since[data-support='unsupported'] {
   --sp-since: #ff9a8f;
 }
 
+/* Decoration: the empty text keeps it away from screen readers. */
+.sp-since::before {
+  content: '🏷️' / '';
+  margin-right: 0.4em;
+  font-size: 0.85em;
+}
+
 .sp-since[data-support='supported']::before {
-  content: '✓ ' / '';
+  content: '✅' / '';
 }
 
 .sp-since[data-support='unsupported']::before {
-  content: '✕ ' / '';
+  content: '❌' / '';
 }
 
 /* ------------------------------------------------------- prose components */
