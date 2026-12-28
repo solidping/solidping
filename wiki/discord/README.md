@@ -135,7 +135,7 @@ the intents. Every other message arrives with an empty `content`.
 An IDENTIFY that asks for an intent the application does not have is closed with
 code **4014**. The supervisor then drops `MESSAGE_CONTENT` until the next restart
 and reconnects, so only the capture of thread replies is lost. Versions before
-v0.80 retried the same IDENTIFY forever: on those, never turn the intent off in
+v0.79 retried the same IDENTIFY forever: on those, never turn the intent off in
 the portal.
 
 ## 5. Transports
