@@ -2541,20 +2541,16 @@
     "dedicated": {
       "title": "Verificações que só rodam neste agente",
       "count_one": "{{count}} verificação só roda neste agente",
-      "count_many": "{{count}} de verificações só rodam neste agente",
       "count_other": "{{count}} verificações só rodam neste agente",
       "none": "Nenhuma verificação roda só neste agente.",
       "revoke_one": "{{count}} verificação só roda em {{agent}}. Ela mostra “Sem dados” até ser movida.",
-      "revoke_many": "{{count}} de verificações só rodam em {{agent}}. Elas mostram “Sem dados” até serem movidas.",
       "revoke_other": "{{count}} verificações só rodam em {{agent}}. Elas mostram “Sem dados” até serem movidas."
     },
     "move": {
       "label": "Mover para",
       "button_one": "Mover {{count}} verificação",
-      "button_many": "Mover {{count}} de verificações",
       "button_other": "Mover {{count}} verificações",
       "done_one": "{{count}} verificação movida",
-      "done_many": "{{count}} de verificações movidas",
       "done_other": "{{count}} verificações movidas",
       "link": "Mover",
       "unreadable": "O novo agente ainda não consegue ler os segredos destas verificações. Elas não vão rodar até que os segredos sejam compartilhados com ele ou digitados novamente."
@@ -2564,14 +2560,11 @@
       "beforeSecond": "Com um segundo agente, cada execução poderia observar uma ou outra máquina.",
       "several": "Qualquer agente deste local pode executá-las, então cada execução pode observar outra máquina.",
       "button_one": "Manter esta verificação em {{agent}}",
-      "button_many": "Manter estas {{count}} de verificações em {{agent}}",
       "button_other": "Manter estas {{count}} verificações em {{agent}}",
       "buttonNoAgent_one": "Manter esta verificação em um único agente",
-      "buttonNoAgent_many": "Manter estas {{count}} de verificações em um único agente",
       "buttonNoAgent_other": "Manter estas {{count}} verificações em um único agente",
       "done": "Estas verificações agora só rodam em {{agent}}",
       "skipped_one": "Não foi possível alterar {{count}} verificação",
-      "skipped_many": "Não foi possível alterar {{count}} de verificações",
       "skipped_other": "Não foi possível alterar {{count}} verificações",
       "continue": "Continuar para o token"
     }
