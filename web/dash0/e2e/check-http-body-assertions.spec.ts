@@ -1,4 +1,5 @@
 import { test, expect, API_BASE, type Page } from "./fixtures";
+import { expandSection } from "./section-helpers";
 
 // Coverage for spec 2026-09-16-12: the HTTP check form gained a Body
 // assertions section, so a plain-text endpoint (the ASP.NET Core health
@@ -99,11 +100,11 @@ test.describe("HTTP check body assertions", () => {
     expect(created.config).not.toHaveProperty("body_assertions");
     expect(created.config.url).toBe("https://acme.com/DictionaryApi/health");
 
-    // Reload the edit page: Advanced auto-opens because the check holds a
-    // non-default value (httpOptionsSummary), so the assertion is visible
-    // without a click. The ignore-case checkbox must come back checked — a
+    // Reload the edit page: the Advanced section shows the assertion. The
+    // ignore-case checkbox must come back checked — a
     // flag that silently resets is the whole class of bug this guards.
     await page.goto(`orgs/test/checks/${uid}/edit`);
+    await expandSection(page, "section-advanced-trigger");
     await expect(page.getByTestId("body-assertion-editor")).toBeVisible();
     await expect(page.getByTestId("body-assertion-value")).toHaveValue(
       "Healthy",
@@ -190,6 +191,7 @@ test.describe("HTTP check body assertions", () => {
     const { uid } = await createResp.json();
 
     await page.goto(`orgs/test/checks/${uid}/edit`);
+    await expandSection(page, "section-advanced-trigger");
     await expect(page.getByTestId("body-assertion-editor")).toBeVisible();
 
     await page.getByTestId("body-assertion-remove").click();
@@ -245,6 +247,7 @@ test.describe("HTTP check body assertions", () => {
     // Two editors on one form: the testIdPrefix split is what keeps them from
     // colliding, and a save must preserve both trees.
     await page.goto(`orgs/test/checks/${uid}/edit`);
+    await expandSection(page, "section-advanced-trigger");
     await expect(page.getByTestId("json-assertion-editor")).toBeVisible();
     await expect(page.getByTestId("body-assertion-editor")).toBeVisible();
     await expect(page.getByTestId("json-assertion-path")).toHaveValue(

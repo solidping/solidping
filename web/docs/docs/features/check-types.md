@@ -20,6 +20,27 @@ SolidPing supports **51 check types** across multiple categories for monitoring 
 To hand someone a link that opens the create form with a check already filled in, see
 [Share pre-filled check links](../guides/prefill-check-links.md).
 
+## The check form {#check-form}
+
+*Since v0.79.*
+
+The form that creates and edits a check is one page with a bar that stays at
+the top of the screen:
+
+- **Section links** (Basics, Scheduling, Notifications, Incident tracking,
+  Advanced) scroll to a part of the form. A dot marks a part that differs from
+  the defaults, a red mark one with a field to fix.
+- **Cancel** and **Save** are always in reach.
+- On an existing check, the number of **unsaved changes** opens the list of
+  the edited fields, with the old and the new value. The value of a secret is
+  never shown.
+- When a field is not valid, **N to fix** takes its place. It opens the section
+  of the first field to fix and puts the cursor in it.
+
+Less common options are in sections that you open. On an existing check they
+start closed, with a summary of their values and a *customized* badge when they
+differ from the defaults.
+
 ## Network Checks
 
 ### HTTP/HTTPS {#httphttps}

@@ -1,4 +1,5 @@
 import { test, expect, API_BASE, type Page } from "./fixtures";
+import { expandSection } from "./section-helpers";
 
 // Coverage for spec 2026-10-03-01: the HTTP check form's Advanced section
 // gained an "HTTP version" select (1.1 / 2 / 3). 1.1 is the default and is
@@ -54,9 +55,9 @@ test.describe("HTTP check httpVersion", () => {
     expect(resp.status()).toBe(200);
     expect((await resp.json()).config.httpVersion).toBe("2");
 
-    // The Advanced section auto-opens on the edit page: it holds a
-    // non-default value.
+    // The edit page reads it back.
     await page.goto(`orgs/test/checks/${uid}/edit`);
+    await expandSection(page, "section-advanced-trigger");
     await expect(page.getByTestId("check-http-version-select")).toContainText(
       "HTTP/2",
     );

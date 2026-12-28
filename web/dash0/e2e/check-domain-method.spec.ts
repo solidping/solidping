@@ -1,4 +1,5 @@
 import { test, expect, API_BASE, type Page } from "./fixtures";
+import { expandSection } from "./section-helpers";
 
 // Coverage for spec 2026-08-15-05: the domain check form's Advanced section
 // gained a "Lookup method" select (auto/rdap/whois) driving the backend's
@@ -84,9 +85,10 @@ test.describe("Domain check lookup method", () => {
     const created = await getCheck(page, token, uid);
     expect(created.config.method).toBe("whois");
 
-    // Reload the edit page — the Advanced section auto-opens (non-default
-    // value) and the select reflects the saved method.
+    // Reload the edit page: the select in the Advanced section reflects the
+    // saved method.
     await page.goto(`orgs/test/checks/${uid}/edit`);
+    await expandSection(page, "section-advanced-trigger");
     await expect(page.getByTestId("check-domain-method-select")).toContainText(
       "WHOIS only",
     );

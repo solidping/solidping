@@ -32,6 +32,9 @@ import { isPassiveCheckType } from "@/lib/check-scheduling";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { LeaveConfirmDialog } from "@/components/shared/leave-confirm-dialog";
 import { snapshotsEqual } from "@/lib/form-snapshot";
+import { FormSectionBar } from "@/components/shared/form-section-bar";
+import { checkFormChanges, type CheckFormSnapshot } from "@/components/checks/form/check-form-changes";
+import { checkFormProblems, isValidTimeout, type CheckFormGroup } from "@/components/checks/form/check-form-problems";
 import { lastPlacementSeed, pruneLastPlacement, type LastPlacement } from "@/lib/last-placement";
 import {
   FAIL_QUORUM_MAX,
@@ -111,6 +114,7 @@ import {
   useIntegrations,
   useCheckConnections,
   useCheckDependencies,
+  useEscalationPolicies,
   useOrgSettings,
   canNotify,
 } from "@/api/hooks";
@@ -820,6 +824,7 @@ const showSlugFromNameOffer =
   const [labelsDirty, setLabelsDirty] = useState(false);
 
   const { data: connections } = useIntegrations(org);
+  const { data: escalationPolicies } = useEscalationPolicies(org);
   const { data: existingBindings } = useCheckConnections(
     org,
     mode === "edit" ? initialData?.uid : undefined,
@@ -1112,7 +1117,7 @@ const showSlugFromNameOffer =
   // (uid/kind/description, order-insensitive). Ephemeral UI state — errors,
   // submitAttempts, touchedFields, open sections, type search, sample picker,
   // secret mode UI — is excluded.
-  const buildFormSnapshot = (): Record<string, unknown> => ({
+  const buildFormSnapshot = (): CheckFormSnapshot => ({
     type,
     enabled,
     name,
@@ -1171,10 +1176,8 @@ const showSlugFromNameOffer =
   const depsLoaded = dependsOnParents !== null;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately keyed on the seeding flags only; see comment above
   const baselineSnapshot = useMemo(() => buildFormSnapshot(), [bindingsLoaded, depsLoaded]);
-  const snapshotDirty = !snapshotsEqual(
-    buildFormSnapshot(),
-    baselineSnapshot,
-  );
+  const currentSnapshot = buildFormSnapshot();
+  const snapshotDirty = !snapshotsEqual(currentSnapshot, baselineSnapshot);
   // Flipped around the submit call so the guard stays silent for the
   // post-save navigation (which happens before this component re-renders);
   // reset on failure so the guard comes back for further edits.
@@ -1192,6 +1195,10 @@ const showSlugFromNameOffer =
   // Bumped on every submit attempt; collapsible sections that own a live
   // validation error read it via expandSignal to force-expand + scroll.
   const [submitAttempts, setSubmitAttempts] = useState(0);
+  // Bumped by "N to fix" in the section bar: same effect on the page as a
+  // refused submit (sections open, first invalid field focused), no submit.
+  const [problemsShown, setProblemsShown] = useState(0);
+  const revealSignal = submitAttempts + problemsShown;
   // Identifiers (id / name / data-testid) of the form controls the user focused
   // or edited, for the touched-or-submitted error gating.
   const [touchedFields, setTouchedFields] = useState<readonly string[]>([]);
@@ -1698,10 +1705,10 @@ const showSlugFromNameOffer =
   // control inside one does not exist in the DOM until that section's
   // expandSignal opens it. Rather than probing the DOM for hidden controls,
   // each section that can own a validation error bumps its expandSignal on
-  // submitAttempts, and this effect waits briefly for the expanded control to
+  // revealSignal, and this effect waits briefly for the expanded control to
   // mount before focusing the first one in document order.
   useEffect(() => {
-    if (submitAttempts === 0) return;
+    if (revealSignal === 0) return;
     let raf = 0;
     let cancelled = false;
     const deadline = performance.now() + 500;
@@ -1722,7 +1729,7 @@ const showSlugFromNameOffer =
       cancelled = true;
       cancelAnimationFrame(raf);
     };
-  }, [submitAttempts]);
+  }, [revealSignal]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1754,12 +1761,11 @@ const showSlugFromNameOffer =
     // removes it from config (the server caps at 30s and stays
     // authoritative).
     if (!isPassiveCheckType(type) && timeoutSeconds !== "") {
-      const timeoutValue = parseInt(timeoutSeconds, 10);
-      if (isNaN(timeoutValue) || timeoutValue < 1 || timeoutValue > 30) {
+      if (!isValidTimeout(timeoutSeconds)) {
         setError(t("form.timeoutRangeError"));
         return;
       }
-      config.timeout = `${timeoutValue}s`;
+      config.timeout = `${parseInt(timeoutSeconds, 10)}s`;
     }
 
     if (failQuorumCountError) {
@@ -2023,7 +2029,7 @@ const showSlugFromNameOffer =
   const aiChecksEnabled = useAIChecksEnabled();
   const title = isEdit ? t("form.editCheck") : t("form.newCheck");
   const subtitle = isEdit ? t("form.editCheckSubtitle") : t("form.newCheckSubtitle");
-  const submitLabel = isEdit ? t("form.saveChanges") : t("form.createCheck");
+  const submitLabel = isEdit ? t("common:save") : t("form.createCheck");
   const pendingLabel = isEdit ? t("form.savingEllipsis") : t("form.creating");
 
   const selectedTypeLabel = localizedCheckTypes.find((ct) => ct.value === type)?.label || type;
@@ -2202,10 +2208,77 @@ const showSlugFromNameOffer =
   // renders, and says what a group is when there are none yet.
   const hasNoGroups = availableGroups.length === 0;
 
-  // A section opens on load when it holds non-default values OR is the target of
-  // a `?section=<id>` deep-link (which the mount effect above also scrolls to).
+  // A section opens on load when it is the target of a `?section=<id>` deep-link
+  // (which the mount effect above also scrolls to). On a new check it also opens
+  // when it was prefilled with non-default values, to be reviewed before the
+  // creation. On an existing check it stays closed: its summary and its
+  // "customized" badge say what it holds (issue #1820).
   const sectionOpen = (id: string, hasValues: boolean) =>
-    hasValues || initialSection === id;
+    initialSection === id || (!isEdit && hasValues);
+
+  // What must be fixed, by section. A required field left empty is known to the
+  // type module only, and shows once a submit was attempted.
+  const problems = checkFormProblems([
+    ...fieldErrors.map((fe) => fe.name),
+    ...(submitAttempts > 0
+      ? serialized.errors
+          .map((fe) => fe.name)
+          .filter((field) => !initialData?.configPrivateKeys?.includes(field))
+      : []),
+    ...(submitAttempts > 0 && !isPassiveCheckType(type) && !isValidTimeout(timeoutSeconds) ? ["timeout"] : []),
+    ...(slugError ? ["slug"] : []),
+    ...(regionSpreadError ? ["regionSpread"] : []),
+    ...(failQuorumCountError ? ["failQuorum"] : []),
+  ], authSection !== undefined);
+  const problemSections = new Set(problems.map((problem) => problem.section));
+  const groupHasProblem = (group: CheckFormGroup) => problems.some((problem) => problem.group === group);
+
+  // The list of unsaved changes exists on an existing check only: on a new one
+  // every field is new.
+  const nameOf = <T extends { uid: string; name?: string | null }>(items: readonly T[] | undefined, uid: string) =>
+    items?.find((item) => item.uid === uid)?.name || uid.slice(0, 8);
+  const changes = isEdit && snapshotDirty
+    ? checkFormChanges(
+        baselineSnapshot,
+        currentSnapshot,
+        {
+          secretFields: activeSecretFields ?? [],
+          group: (uid) => (uid ? nameOf(availableGroups, uid) : t("form.noGroup")),
+          policy: (uid) => nameOf(escalationPolicies, uid),
+          region: (regionSlug) => regionDisplayLabel(availableRegions, regionSlug),
+          connection: (uid) => nameOf(connections, uid),
+          check: (uid) => {
+            const parent = dependsOnParents?.find((p) => p.uid === uid)?.label;
+            const stored = existingDeps?.dependsOn.find((e) => e.parentCheck.uid === uid)?.parentCheck;
+            return parent ?? (stored ? resolveCheckRefLabel(stored) : nameOf(tunnelChecks, uid));
+          },
+        },
+        t,
+      )
+    : [];
+
+  const sectionLinks = [
+    {
+      id: "basics",
+      label: t("form.sectionBasics"),
+      customized: authSummary.customized || orgCustomized,
+      error: groupHasProblem("basics"),
+    },
+    { id: "scheduling", label: t("form.scheduling"), error: groupHasProblem("scheduling") },
+    { id: "notifications", label: t("form.notifications"), error: groupHasProblem("notifications") },
+    {
+      id: "incidents",
+      label: t("form.incidentTracking"),
+      customized: incidentCustomized || degradedCustomized || flappingCustomized || depCount > 0,
+      error: groupHasProblem("incidents"),
+    },
+    {
+      id: "advanced-settings",
+      label: t("form.advanced"),
+      customized: invertedCustomized || (!isPassiveCheckType(type) && advancedCustomized),
+      error: groupHasProblem("advanced-settings"),
+    },
+  ];
 
   return (
     <CheckFormFieldsProvider
@@ -2224,7 +2297,7 @@ const showSlugFromNameOffer =
         privateRegionsOnly: pinnedToPrivateOnly(placement, selectedRegions),
       }}
     >
-      <div className="space-y-6 max-w-2xl" ref={formRootRef}>
+      <div className="max-w-[54rem] space-y-6" ref={formRootRef}>
         <LeaveConfirmDialog blocker={blocker} />
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" onClick={onCancel} aria-label={t("common:back")}>
@@ -2271,12 +2344,25 @@ const showSlugFromNameOffer =
           onClick={markEdited}
           className="space-y-4"
         >
+          <FormSectionBar
+            sections={sectionLinks}
+            changes={isEdit ? changes : null}
+            problemCount={problems.length}
+            onShowProblems={() => setProblemsShown((n) => n + 1)}
+            onCancel={onCancel}
+            isPending={isPending}
+            submitLabel={submitLabel}
+            pendingLabel={pendingLabel}
+            testIdPrefix="check"
+          />
+
           {error && (
             <Alert variant="destructive" data-testid="check-form-error">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
 
+          <FormGroup id="basics">
           {/* 1. Identity & target — always visible */}
           <Card>
             <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
@@ -2507,6 +2593,168 @@ const showSlugFromNameOffer =
             </CardContent>
           </Card>
 
+          {authSection && AuthFields && (
+            <CollapsibleSection
+              id="authentication"
+              data-testid="section-authentication-trigger"
+              title={t("form.authenticationAndSecrets")}
+              summary={authSummary.text}
+              customized={authSummary.customized}
+              defaultOpen={
+                sectionOpen("authentication", authSummary.customized) ||
+                // The secrets have to be typed again: say so in sight.
+                secretsReplacing ||
+                secretModeSwitched
+              }
+              expandSignal={problemSections.has("authentication") ? revealSignal : 0}
+            >
+              {hasSecretFields && (
+                <SecretEncryptionPanel
+                  mode={secretMode}
+                  onModeChange={(next) => {
+                    setSecretModeChoice(next);
+                    setSecretModeSwitched(false);
+                    // Changing mode opens every secret input, to be typed again.
+                    if (next !== secretMode) setSecretsReplacing(true);
+                  }}
+                  required={sealingRequired}
+                  blocker={sealingBlocker}
+                  recipients={sealingInfo?.recipients ?? []}
+                  regions={sealingRegions}
+                  storedSealed={storedSealed}
+                  switchedNotice={secretModeSwitched}
+                  replacing={secretsReplacing}
+                  onReplace={() => setSecretsReplacing(true)}
+                />
+              )}
+              {secretLock && (
+                <p className="text-xs text-muted-foreground" data-testid="secret-inputs-locked">
+                  {secretLock}
+                </p>
+              )}
+              {sealedTargetChanged && (
+                <p className="text-xs text-amber-600 dark:text-amber-400" data-testid="sealed-target-changed">
+                  {t("checks:sealing.targetChanged")}
+                </p>
+              )}
+              <AuthFields
+                state={configState}
+                onChange={handleConfigChange}
+                errors={fieldErrors}
+              />
+            </CollapsibleSection>
+          )}
+
+          <CollapsibleSection
+            id="organization"
+            data-testid="section-organization-trigger"
+            title={t("form.organization")}
+            summary={orgSummary}
+            customized={orgCustomized}
+            defaultOpen={sectionOpen("organization", orgCustomized)}
+            expandSignal={problemSections.has("organization") ? revealSignal : 0}
+          >
+
+              <div className="space-y-2">
+                <Label htmlFor="slug">{mode === "create" ? t("form.slugOptional") : t("form.slug")}</Label>
+                <Input id="slug" type="text" placeholder="my-check" value={slug} onChange={(e) => setSlug(e.target.value)} data-testid="check-slug-input" className={slugError || slugTakenError ? "border-destructive" : ""} aria-invalid={slugError || slugTakenError ? true : undefined} aria-describedby={slugError ? "check-slug-error" : slugTakenError ? "check-slug-taken-error" : "check-slug-hint"} />
+                {slugError ? (
+                  <p id="check-slug-error" className="text-xs text-destructive">{slugError}</p>
+                ) : slugTakenError ? (
+                  // Live collision (spec 2026-08-26-05). Advisory by nature —
+                  // the slug can be claimed between this answer and the save,
+                  // which is why creation still answers 409 — but seeing it
+                  // while typing beats seeing it after a failed submit.
+                  <p
+                    id="check-slug-taken-error"
+                    className="text-xs text-destructive"
+                    data-testid="check-slug-taken-error"
+                  >
+                    {slugTakenError.message}
+                  </p>
+                ) : (
+                  <p id="check-slug-hint" className="text-xs text-muted-foreground">{t("form.slugHint")}</p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label>{t("form.labels")}</Label>
+                <LabelInput
+                  org={org}
+                  value={labels}
+                  onChange={(next) => {
+                    setLabels(next);
+                    setLabelsDirty(true);
+                  }}
+                />
+                <p className="text-xs text-muted-foreground">{t("form.labelsHint")}</p>
+                {Object.keys(reservedLabels).length > 0 && (
+                  <div className="flex flex-wrap gap-1" data-testid="check-reserved-labels">
+                    {Object.entries(reservedLabels).map(([key, value]) => (
+                      <Badge key={key} variant="secondary" className="max-w-full truncate font-mono text-xs" title={t("templates.reservedLabel")}>
+                        {key}: {value}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2" data-testid="check-group-field" data-group-uid={checkGroupUid}>
+                <Label htmlFor="group">{t("form.groupOptional")}</Label>
+                <div className="flex items-center gap-2">
+                  <Select value={checkGroupUid || "none"} onValueChange={(v) => {
+                      // Radix answers "" when the controlled value names an item
+                      // it has not registered yet — which is exactly the frame
+                      // after a group is created inline and selected in the same
+                      // commit. Every real item here carries a non-empty value
+                      // ("none" clears), so "" is only ever that reset signal and
+                      // must not be written back over the fresh selection.
+                      if (v === "") return;
+                      setCheckGroupUid(v === "none" ? "" : v);
+                    }}>
+                    <SelectTrigger id="group" className="flex-1" data-testid="check-group-select"><SelectValue placeholder={t("form.noGroup")} /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{t("form.noGroup")}</SelectItem>
+                      <CheckGroupSelectItems groups={availableGroups} testIdPrefix="check-group-option-" />
+                    </SelectContent>
+                  </Select>
+                  {/* Creating a group is a write the demo allowlist refuses, so
+                      a demo session gets the field without the dead button. */}
+                  {!user?.isDemo && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setShowNewGroup(true)}
+                      data-testid="check-form-new-group-button"
+                    >
+                      <FolderPlus className="h-4 w-4 sm:mr-2" />
+                      <span className="hidden sm:inline">{t("newGroup")}</span>
+                    </Button>
+                  )}
+                </div>
+                {hasNoGroups && (
+                  <p
+                    className="text-xs text-muted-foreground"
+                    data-testid="check-group-empty-hint"
+                  >
+                    {t("form.groupEmptyHint")}
+                  </p>
+                )}
+              </div>
+
+              <NewCheckGroupDialog
+                org={org}
+                open={showNewGroup}
+                onOpenChange={setShowNewGroup}
+                onCreated={(group) => {
+                  setInlineGroups((prev) => [...prev, group]);
+                  setCheckGroupUid(group.uid);
+                }}
+              />
+          </CollapsibleSection>
+          </FormGroup>
+
+          <FormGroup id="scheduling">
           {/* 2. Scheduling — always visible */}
           <Card>
             <CardHeader>
@@ -2972,7 +3220,9 @@ const showSlugFromNameOffer =
               )}
             </CardContent>
           </Card>
+          </FormGroup>
 
+          <FormGroup id="notifications">
           {/* 3. Notifications — always visible */}
           <Card>
             <CardHeader>
@@ -3013,189 +3263,9 @@ const showSlugFromNameOffer =
               />
             </CardContent>
           </Card>
+          </FormGroup>
 
-          {/* 4. Collapsible sections — collapsed unless customized */}
-          {authSection && AuthFields && (
-            <CollapsibleSection
-              id="authentication"
-              data-testid="section-authentication-trigger"
-              title={t("form.authenticationAndSecrets")}
-              summary={authSummary.text}
-              customized={authSummary.customized}
-              defaultOpen={sectionOpen("authentication", authSummary.customized)}
-            >
-              {hasSecretFields && (
-                <SecretEncryptionPanel
-                  mode={secretMode}
-                  onModeChange={(next) => {
-                    setSecretModeChoice(next);
-                    setSecretModeSwitched(false);
-                    // Changing mode opens every secret input, to be typed again.
-                    if (next !== secretMode) setSecretsReplacing(true);
-                  }}
-                  required={sealingRequired}
-                  blocker={sealingBlocker}
-                  recipients={sealingInfo?.recipients ?? []}
-                  regions={sealingRegions}
-                  storedSealed={storedSealed}
-                  switchedNotice={secretModeSwitched}
-                  replacing={secretsReplacing}
-                  onReplace={() => setSecretsReplacing(true)}
-                />
-              )}
-              {secretLock && (
-                <p className="text-xs text-muted-foreground" data-testid="secret-inputs-locked">
-                  {secretLock}
-                </p>
-              )}
-              {sealedTargetChanged && (
-                <p className="text-xs text-amber-600 dark:text-amber-400" data-testid="sealed-target-changed">
-                  {t("checks:sealing.targetChanged")}
-                </p>
-              )}
-              <AuthFields
-                state={configState}
-                onChange={handleConfigChange}
-                errors={fieldErrors}
-              />
-            </CollapsibleSection>
-          )}
-
-          <CollapsibleSection
-            id="organization"
-            data-testid="section-organization-trigger"
-            title={t("form.organization")}
-            summary={orgSummary}
-            customized={orgCustomized}
-            defaultOpen={sectionOpen("organization", orgCustomized)}
-            expandSignal={slugError || slugTakenError ? submitAttempts : 0}
-          >
-
-              <div className="space-y-2">
-                <Label htmlFor="slug">{mode === "create" ? t("form.slugOptional") : t("form.slug")}</Label>
-                <Input id="slug" type="text" placeholder="my-check" value={slug} onChange={(e) => setSlug(e.target.value)} data-testid="check-slug-input" className={slugError || slugTakenError ? "border-destructive" : ""} aria-invalid={slugError || slugTakenError ? true : undefined} aria-describedby={slugError ? "check-slug-error" : slugTakenError ? "check-slug-taken-error" : "check-slug-hint"} />
-                {slugError ? (
-                  <p id="check-slug-error" className="text-xs text-destructive">{slugError}</p>
-                ) : slugTakenError ? (
-                  // Live collision (spec 2026-08-26-05). Advisory by nature —
-                  // the slug can be claimed between this answer and the save,
-                  // which is why creation still answers 409 — but seeing it
-                  // while typing beats seeing it after a failed submit.
-                  <p
-                    id="check-slug-taken-error"
-                    className="text-xs text-destructive"
-                    data-testid="check-slug-taken-error"
-                  >
-                    {slugTakenError.message}
-                  </p>
-                ) : (
-                  <p id="check-slug-hint" className="text-xs text-muted-foreground">{t("form.slugHint")}</p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label>{t("form.labels")}</Label>
-                <LabelInput
-                  org={org}
-                  value={labels}
-                  onChange={(next) => {
-                    setLabels(next);
-                    setLabelsDirty(true);
-                  }}
-                />
-                <p className="text-xs text-muted-foreground">{t("form.labelsHint")}</p>
-                {Object.keys(reservedLabels).length > 0 && (
-                  <div className="flex flex-wrap gap-1" data-testid="check-reserved-labels">
-                    {Object.entries(reservedLabels).map(([key, value]) => (
-                      <Badge key={key} variant="secondary" className="max-w-full truncate font-mono text-xs" title={t("templates.reservedLabel")}>
-                        {key}: {value}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-2" data-testid="check-group-field" data-group-uid={checkGroupUid}>
-                <Label htmlFor="group">{t("form.groupOptional")}</Label>
-                <div className="flex items-center gap-2">
-                  <Select value={checkGroupUid || "none"} onValueChange={(v) => {
-                      // Radix answers "" when the controlled value names an item
-                      // it has not registered yet — which is exactly the frame
-                      // after a group is created inline and selected in the same
-                      // commit. Every real item here carries a non-empty value
-                      // ("none" clears), so "" is only ever that reset signal and
-                      // must not be written back over the fresh selection.
-                      if (v === "") return;
-                      setCheckGroupUid(v === "none" ? "" : v);
-                    }}>
-                    <SelectTrigger id="group" className="flex-1" data-testid="check-group-select"><SelectValue placeholder={t("form.noGroup")} /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">{t("form.noGroup")}</SelectItem>
-                      <CheckGroupSelectItems groups={availableGroups} testIdPrefix="check-group-option-" />
-                    </SelectContent>
-                  </Select>
-                  {/* Creating a group is a write the demo allowlist refuses, so
-                      a demo session gets the field without the dead button. */}
-                  {!user?.isDemo && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setShowNewGroup(true)}
-                      data-testid="check-form-new-group-button"
-                    >
-                      <FolderPlus className="h-4 w-4 sm:mr-2" />
-                      <span className="hidden sm:inline">{t("newGroup")}</span>
-                    </Button>
-                  )}
-                </div>
-                {hasNoGroups && (
-                  <p
-                    className="text-xs text-muted-foreground"
-                    data-testid="check-group-empty-hint"
-                  >
-                    {t("form.groupEmptyHint")}
-                  </p>
-                )}
-              </div>
-
-              <NewCheckGroupDialog
-                org={org}
-                open={showNewGroup}
-                onOpenChange={setShowNewGroup}
-                onCreated={(group) => {
-                  setInlineGroups((prev) => [...prev, group]);
-                  setCheckGroupUid(group.uid);
-                }}
-              />
-          </CollapsibleSection>
-
-          <CollapsibleSection
-            id="dependencies"
-            data-testid="section-dependencies-trigger"
-            title={t("form.dependencies")}
-            summary={depsSummary}
-            customized={depCount > 0}
-            defaultOpen={sectionOpen("dependencies", depCount > 0)}
-          >
-            {/* Dependency edges are POST/PATCH/DELETE .../dependencies —
-                also outside the demo allowlist, so the picker could only ever
-                end in a refusal. (Allowlisting edges BETWEEN two visitor-owned
-                checks would be a reasonable ownership-bounded extension later;
-                it is not needed to fix the save.) */}
-            {user?.isDemo ? (
-              <DemoReadOnlyNote testId="check-dependencies-demo-note" />
-            ) : (
-              <DependsOnFormSection
-                org={org}
-                checkUid={mode === "edit" ? initialData?.uid : undefined}
-                parents={dependsOnParents ?? []}
-                onAdd={addParent}
-                onRemove={removeParent}
-                onChange={updateParent}
-              />
-            )}
-          </CollapsibleSection>
-
+          <FormGroup id="incidents">
           <CollapsibleSection
             id="incident-tracking"
             data-testid="section-incident-tracking-trigger"
@@ -3203,7 +3273,7 @@ const showSlugFromNameOffer =
             summary={incidentSummary}
             customized={incidentCustomized}
             defaultOpen={sectionOpen("incident-tracking", incidentCustomized)}
-            expandSignal={failQuorumCountError ? submitAttempts : 0}
+            expandSignal={problemSections.has("incident-tracking") ? revealSignal : 0}
           >
             <div className="flex justify-end -mb-2">
               <DocsLink
@@ -3577,41 +3647,6 @@ const showSlugFromNameOffer =
             </div>
           </CollapsibleSection>
 
-          {/* Result inversion (issue #1732): one switch, all check types. It
-              flips the meaning of the verdict — a succeeding probe reports
-              down and a failing one up — so the section stays minimal. */}
-          <CollapsibleSection
-            id="inverted"
-            data-testid="section-inverted-trigger"
-            title={t("form.invertedSummary")}
-            summary={invertedSummary}
-            customized={invertedCustomized}
-            defaultOpen={sectionOpen("inverted", invertedCustomized)}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <p className="text-xs text-muted-foreground">
-                {t("form.invertedHelp")}
-              </p>
-              <DocsLink
-                href="https://docs.solidping.io/features/check-types#inverted-result"
-                className="shrink-0"
-                testId="inverted-docs-link"
-              />
-            </div>
-            <label
-              htmlFor="inverted"
-              className="flex items-center justify-between gap-4 py-1 text-sm font-medium"
-            >
-              <span>{t("form.inverted")}</span>
-              <Switch
-                id="inverted"
-                checked={inverted}
-                onCheckedChange={setInverted}
-                data-testid="inverted-switch"
-              />
-            </label>
-          </CollapsibleSection>
-
           <CollapsibleSection
             id="flapping"
             data-testid="section-flapping-trigger"
@@ -3653,6 +3688,70 @@ const showSlugFromNameOffer =
             </div>
           </CollapsibleSection>
 
+          <CollapsibleSection
+            id="dependencies"
+            data-testid="section-dependencies-trigger"
+            title={t("form.dependencies")}
+            summary={depsSummary}
+            customized={depCount > 0}
+            defaultOpen={sectionOpen("dependencies", depCount > 0)}
+          >
+            {/* Dependency edges are POST/PATCH/DELETE .../dependencies —
+                also outside the demo allowlist, so the picker could only ever
+                end in a refusal. (Allowlisting edges BETWEEN two visitor-owned
+                checks would be a reasonable ownership-bounded extension later;
+                it is not needed to fix the save.) */}
+            {user?.isDemo ? (
+              <DemoReadOnlyNote testId="check-dependencies-demo-note" />
+            ) : (
+              <DependsOnFormSection
+                org={org}
+                checkUid={mode === "edit" ? initialData?.uid : undefined}
+                parents={dependsOnParents ?? []}
+                onAdd={addParent}
+                onRemove={removeParent}
+                onChange={updateParent}
+              />
+            )}
+          </CollapsibleSection>
+          </FormGroup>
+
+          <FormGroup id="advanced-settings">
+          {/* Result inversion (issue #1732): one switch, all check types. It
+              flips the meaning of the verdict — a succeeding probe reports
+              down and a failing one up — so the section stays minimal. */}
+          <CollapsibleSection
+            id="inverted"
+            data-testid="section-inverted-trigger"
+            title={t("form.invertedSummary")}
+            summary={invertedSummary}
+            customized={invertedCustomized}
+            defaultOpen={sectionOpen("inverted", invertedCustomized)}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-xs text-muted-foreground">
+                {t("form.invertedHelp")}
+              </p>
+              <DocsLink
+                href="https://docs.solidping.io/features/check-types#inverted-result"
+                className="shrink-0"
+                testId="inverted-docs-link"
+              />
+            </div>
+            <label
+              htmlFor="inverted"
+              className="flex items-center justify-between gap-4 py-1 text-sm font-medium"
+            >
+              <span>{t("form.inverted")}</span>
+              <Switch
+                id="inverted"
+                checked={inverted}
+                onCheckedChange={setInverted}
+                data-testid="inverted-switch"
+              />
+            </label>
+          </CollapsibleSection>
+
           {!isPassiveCheckType(type) && (
             <CollapsibleSection
               id="advanced"
@@ -3661,19 +3760,7 @@ const showSlugFromNameOffer =
               summary={advancedSummary}
               customized={advancedCustomized}
               defaultOpen={sectionOpen("advanced", advancedCustomized || !!timeoutError)}
-              expandSignal={
-                timeoutError ||
-                getFieldError(fieldErrors, "tunnelCheckUid") ||
-                getFieldError(fieldErrors, "ipVersion") ||
-                // Fields rendered by the type's AdvancedTypeFields component.
-                getFieldError(fieldErrors, "expectedFinalUrl") ||
-                getFieldError(fieldErrors, "unix_socket") ||
-                getFieldError(fieldErrors, "maxAge") ||
-                getFieldError(fieldErrors, "maxPages") ||
-                getFieldError(fieldErrors, "maxRunDuration")
-                  ? submitAttempts
-                  : 0
-              }
+              expandSignal={problemSections.has("advanced") ? revealSignal : 0}
             >
               <div className="space-y-2">
                 <Label htmlFor="check-timeout">{t("form.timeout")}</Label>
@@ -3790,17 +3877,22 @@ const showSlugFromNameOffer =
               )}
             </CollapsibleSection>
           )}
-
-          {/* Sticky footer — save without scrolling past the tuning knobs */}
-          <div className="sticky bottom-(--safe-bottom) z-10 flex justify-end gap-2 rounded-lg border bg-background/95 px-4 py-3 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/80">
-            <Button type="button" variant="outline" onClick={onCancel} data-testid="check-cancel-button">{t("form.cancel")}</Button>
-            <Button type="submit" disabled={isPending} data-testid="check-submit-button" data-submit-shortcut>
-              {isPending ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />{pendingLabel}</>) : submitLabel}
-            </Button>
-          </div>
+          </FormGroup>
         </form>
       </div>
     </CheckFormFieldsProvider>
+  );
+}
+
+/** A group of sections the bar links to. */
+function FormGroup({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <div
+      id={id}
+      className="scroll-mt-(--form-bar-height) space-y-4 [&_:is(input,textarea,button)]:scroll-mt-(--form-bar-height)"
+    >
+      {children}
+    </div>
   );
 }
 
