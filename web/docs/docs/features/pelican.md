@@ -12,9 +12,9 @@ each server, and pauses it when the server is deleted. It works with the hosted
 service and with a self-hosted server.
 
 The plugin needs Pelican 1.0.1 or later (1.x). It is not part of the SolidPing
-binary or Docker image: it lives in
-[`integrations/pelican/`](https://github.com/fclairamb/solidping/tree/main/integrations/pelican)
-of the repository.
+binary or Docker image: it has its own
+repository, [`solidping/pelican`](https://github.com/solidping/pelican), and its
+own versions.
 
 ## What it does
 
@@ -35,9 +35,10 @@ dedicated administrator for it.
 
 ## Installation
 
-Build the zip with `integrations/pelican/build.sh` (needs `jq` and `zip`) and
-import it under **Admin > Plugins**, or copy the folder
-`integrations/pelican/solidping` to the panel's `plugins/` directory, then:
+Download `solidping-<version>.zip` from the
+[latest release](https://github.com/solidping/pelican/releases/latest) and import
+it under **Admin > Plugins**, or unzip it in the panel's `plugins/` directory,
+then:
 
 ```bash
 php artisan p:plugin:install solidping

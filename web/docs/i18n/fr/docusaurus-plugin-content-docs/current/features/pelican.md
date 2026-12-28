@@ -12,9 +12,9 @@ contrôle par serveur et le met en pause quand le serveur est supprimé. Elle
 fonctionne avec le service hébergé comme avec un serveur auto-hébergé.
 
 L'extension demande Pelican 1.0.1 ou plus récent (1.x). Elle ne fait partie ni
-du binaire ni de l'image Docker de SolidPing : elle se trouve dans
-[`integrations/pelican/`](https://github.com/fclairamb/solidping/tree/main/integrations/pelican)
-du dépôt.
+du binaire ni de l'image Docker de SolidPing : elle a son propre
+dépôt, [`solidping/pelican`](https://github.com/solidping/pelican), et ses propres
+versions.
 
 ## Ce qu'elle fait {#what-it-does}
 
@@ -36,9 +36,10 @@ administrateur dédié.
 
 ## Installation {#installation}
 
-Construisez le zip avec `integrations/pelican/build.sh` (`jq` et `zip` requis) et
-importez-le dans **Admin > Plugins**, ou copiez le dossier
-`integrations/pelican/solidping` dans le répertoire `plugins/` du panneau, puis :
+Téléchargez `solidping-<version>.zip` depuis la
+[dernière version](https://github.com/solidping/pelican/releases/latest) et
+importez-le dans **Admin > Plugins**, ou décompressez-le dans le répertoire
+`plugins/` du panneau, puis :
 
 ```bash
 php artisan p:plugin:install solidping
