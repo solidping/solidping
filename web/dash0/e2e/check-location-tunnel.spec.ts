@@ -14,6 +14,11 @@ interface Location {
   monitorUid: string;
 }
 
+// What a test made on the server, removed after it: a location left behind
+// gives every later spec of this worker a second region.
+const madeChecks: string[] = [];
+const madeLocations: string[] = [];
+
 async function authHeaders(page: Page): Promise<Record<string, string>> {
   const resp = await page.request.post(`${API_BASE}/api/v1/auth/login`, {
     data: { org: "test", email: "test@test.com", password: "test" },
@@ -28,6 +33,7 @@ async function createLocation(page: Page, headers: Record<string, string>, slug:
     data: { slug, name: "E2E Home" },
   });
   expect(resp.ok()).toBeTruthy();
+  madeLocations.push(slug);
   return { slug: `@${slug}`, monitorUid: (await resp.json()).livenessMonitor.uid };
 }
 
@@ -51,10 +57,25 @@ async function getCheck(page: Page, headers: Record<string, string>, uid: string
 async function submitAndGetUid(page: Page): Promise<string> {
   await page.getByTestId("check-submit-button").click();
   await page.waitForURL(/\/checks\/[0-9a-f]{8}-/, { timeout: 10000 });
-  return page.url().match(/\/checks\/([0-9a-f-]{36})/)![1];
+  const uid = page.url().match(/\/checks\/([0-9a-f-]{36})/)![1];
+  madeChecks.push(uid);
+  return uid;
 }
 
 test.describe("a check through a private location", () => {
+  test.afterEach(async ({ page }) => {
+    if (madeLocations.length === 0) return;
+    const headers = await authHeaders(page);
+    // The checks first: a location cannot be deleted under them.
+    for (const uid of madeChecks.splice(0)) {
+      await page.request.delete(`${API_BASE}/api/v1/orgs/test/checks/${uid}`, { headers });
+    }
+    for (const slug of madeLocations.splice(0)) {
+      const resp = await page.request.delete(`${API_BASE}/api/v1/orgs/test/private-regions/${slug}`, { headers });
+      expect(resp.ok()).toBeTruthy();
+    }
+  });
+
   test("ticking a location that cannot run the type goes through it", async ({ authenticatedPage: page }) => {
     const headers = await authHeaders(page);
     const location = await createLocation(page, headers, "e2e-relay-form");
