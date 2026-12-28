@@ -34,6 +34,7 @@ type depsStore struct {
 	createCalls atomic.Int32
 }
 
+//nolint:revive // the name comes from db.Service
 func (s *depsStore) GetCheckByUidOrSlug(ctx context.Context, orgUID, ident string) (*models.Check, error) {
 	if s.parentErr != nil {
 		return nil, s.parentErr
@@ -105,10 +106,12 @@ func (w *placementWorld) depend(
 }
 
 // parentsOf maps the parents of a check to the kind of each edge.
-func (w *placementWorld) parentsOf(t *testing.T, childUID string) map[string]models.CheckDependencyKind {
+func (w *placementWorld) parentsOf(
+	ctx context.Context, t *testing.T, childUID string,
+) map[string]models.CheckDependencyKind {
 	t.Helper()
 
-	edges, err := w.db.ListCheckDependencyParents(t.Context(), childUID)
+	edges, err := w.db.ListCheckDependencyParents(ctx, childUID)
 	require.NoError(t, err)
 
 	parents := make(map[string]models.CheckDependencyKind, len(edges))
@@ -205,17 +208,17 @@ func TestBulkDependsOn(t *testing.T) {
 
 		if dryRun {
 			r.Zero(store.createCalls.Load())
-			r.Empty(w.parentsOf(t, fresh), "a dry run writes nothing")
+			r.Empty(w.parentsOf(ctx, t, fresh), "a dry run writes nothing")
 		}
 	}
 
 	hard, soft := models.CheckDependencyKindHard, models.CheckDependencyKindSoft
-	r.Equal(map[string]models.CheckDependencyKind{parent: hard}, w.parentsOf(t, fresh))
-	r.Equal(map[string]models.CheckDependencyKind{parent: hard, grandparent: soft}, w.parentsOf(t, withParent),
+	r.Equal(map[string]models.CheckDependencyKind{parent: hard}, w.parentsOf(ctx, t, fresh))
+	r.Equal(map[string]models.CheckDependencyKind{parent: hard, grandparent: soft}, w.parentsOf(ctx, t, withParent),
 		"the other parent stays")
-	r.Equal(map[string]models.CheckDependencyKind{parent: soft}, w.parentsOf(t, already), "the kind is kept")
-	r.Empty(w.parentsOf(t, top))
-	r.Empty(w.parentsOf(t, template))
+	r.Equal(map[string]models.CheckDependencyKind{parent: soft}, w.parentsOf(ctx, t, already), "the kind is kept")
+	r.Empty(w.parentsOf(ctx, t, top))
+	r.Empty(w.parentsOf(ctx, t, template))
 
 	edge, err := w.db.FindCheckDependencyEdge(ctx, parent, fresh)
 	r.NoError(err)
@@ -227,7 +230,7 @@ func TestBulkDependsOn(t *testing.T) {
 	r.NoError(err)
 	r.Empty(resp.Data)
 	r.Equal(checks.BulkUpdateSkipUnchanged, skipOf(t, resp, fresh).Reason)
-	r.Equal(map[string]models.CheckDependencyKind{parent: hard}, w.parentsOf(t, fresh))
+	r.Equal(map[string]models.CheckDependencyKind{parent: hard}, w.parentsOf(ctx, t, fresh))
 }
 
 // TestBulkDependsOnEmptyDescription: "" is no description.
@@ -293,7 +296,7 @@ func TestBulkUpdateRefusesBadDependsOn(t *testing.T) {
 			r.Error(err)
 			r.True(checks.IsBulkUpdateRequestError(err), "a 400, got %v", err)
 			r.Contains(err.Error(), tc.message)
-			r.Empty(w.parentsOf(t, child))
+			r.Empty(w.parentsOf(ctx, t, child))
 		})
 	}
 }
@@ -324,8 +327,8 @@ func TestBulkDependsOnSkipsWhatTheCallerMayNotWrite(t *testing.T) {
 	r.Equal(checks.BulkUpdateSkipReadOnly, reasons[parent])
 	r.Equal(checks.BulkUpdateSkipReadOnly, reasons[child])
 	r.Equal(checks.BulkUpdateSkipNotFound, reasons[foreign.UID])
-	r.Empty(w.parentsOf(t, child))
-	r.Empty(w.parentsOf(t, foreign.UID))
+	r.Empty(w.parentsOf(ctx, t, child))
+	r.Empty(w.parentsOf(ctx, t, foreign.UID))
 }
 
 // TestBulkDependsOnConcurrentAdd: an edge another request adds after the graph
@@ -334,16 +337,17 @@ func TestBulkDependsOnConcurrentAdd(t *testing.T) {
 	t.Parallel()
 
 	r := require.New(t)
+	ctx := t.Context()
 	w := newPlacementWorld(t, 0, "gravelines", "paris")
 	parent := w.create(t, checks.CreateCheckRequest{}).UID
 	child := w.create(t, checks.CreateCheckRequest{}).UID
 
-	resp, err := w.withStore(t, &depsStore{concurrent: true}).BulkUpdateChecks(t.Context(), w.org.Slug,
+	resp, err := w.withStore(t, &depsStore{concurrent: true}).BulkUpdateChecks(ctx, w.org.Slug,
 		bulkRequest([]string{child}, dependsOnChange(parent, "hard"), false))
 	r.NoError(err)
 	r.Empty(resp.Data)
 	r.Equal(checks.BulkUpdateSkipUnchanged, skipOf(t, resp, child).Reason)
-	r.Len(w.parentsOf(t, child), 1)
+	r.Len(w.parentsOf(ctx, t, child), 1)
 }
 
 // TestBulkDependsOnStorageFailures: a failed load fails the request with a

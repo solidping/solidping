@@ -49,7 +49,8 @@ func TestAncestors(t *testing.T) {
 		{
 			"diamond",
 			[]Edge{edge("top", "left"), edge("top", "right"), edge("left", "end"), edge("right", "end")},
-			"end", []string{"left", "right", "top"},
+			"end",
+			[]string{"left", "right", "top"},
 		},
 		{"on a cycle", []Edge{edge("a", "b"), edge("b", "a")}, "a", []string{"a", "b"}},
 		{"below a cycle", []Edge{edge("a", "b"), edge("b", "a"), edge("b", "c")}, "c", []string{"a", "b"}},

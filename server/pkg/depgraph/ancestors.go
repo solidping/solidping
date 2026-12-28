@@ -6,7 +6,8 @@ package depgraph
 // only when it is part of such a cycle.
 func Ancestors(edges []Edge, uid string) map[string]struct{} {
 	parents := make(map[string][]string, len(edges))
-	for _, edge := range edges {
+	for idx := range edges {
+		edge := &edges[idx]
 		parents[edge.ChildUID] = append(parents[edge.ChildUID], edge.ParentUID)
 	}
 
