@@ -626,7 +626,8 @@ export interface UpdateCheckRequest {
   /** A UID assigns it, "" clears it (inherit), omit leaves unchanged. */
   escalationPolicyUid?: string;
   config?: Record<string, unknown>;
-  /** A non-empty list pins the check; [] puts it back on the default placement. */
+  /** A non-empty list pins the check; [] puts it back on the default placement,
+   * and is required with `placement: auto` to leave a private location. */
   regions?: string[];
   /** `auto` keeps the current count and still-healthy regions; `pinned` freezes them. */
   placement?: CheckPlacement;

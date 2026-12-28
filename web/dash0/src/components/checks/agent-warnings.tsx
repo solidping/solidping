@@ -2,7 +2,16 @@ import { AlertTriangle } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { agentWarningKey, type AgentFinding } from "@/lib/check-agent";
+
+/** Going through the location of the agent instead of running on it. */
+export interface RelayOffer {
+  /** The location, as shown. */
+  location: string;
+  isPending: boolean;
+  onUse: () => void;
+}
 
 /**
  * What the server says about the agent a check runs on (spec 2026-12-28-01):
@@ -13,12 +22,15 @@ export function AgentWarnings({
   agentName,
   warnings,
   canManageLocations,
+  relay,
 }: {
   org: string;
   agentName: string;
   warnings: readonly AgentFinding[];
   /** The private locations page is for the org's admins. */
   canManageLocations: boolean;
+  /** Set when the location relays this check type: the way out of `cannotRun`. */
+  relay?: RelayOffer;
 }) {
   const { t } = useTranslation("checks");
 
@@ -45,6 +57,19 @@ export function AgentWarnings({
             >
               {t("agentChoice.restoreMonitor")}
             </Link>
+          )}
+          {key === "cannotRun" && relay && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto whitespace-normal p-0 text-left"
+              disabled={relay.isPending}
+              onClick={relay.onUse}
+              data-testid="check-agent-use-relay"
+            >
+              {t("tunnel.location.useInstead", { location: relay.location })}
+            </Button>
           )}
         </AlertDescription>
       </Alert>

@@ -72,7 +72,7 @@ var (
 			"the official Docker image, which runs as a non-root user. See " + checkicmp.DocsURL)
 	errPrivateRegionAuto = errors.New(
 		"regions: a check whose regions include a private (@) region cannot use automatic placement — " +
-			"remove the private region first, or keep placement \"pinned\"")
+			"send an empty regions list with placement \"auto\" to leave the private region, or keep placement \"pinned\"")
 )
 
 // isPlacementError reports whether err is a placement request rejection — a
@@ -113,6 +113,15 @@ type placementRequest struct {
 	RegionsSet  bool
 	RegionCount *int
 	RegionPool  *[]string
+}
+
+// dropsPrivateRegion reports that automatic placement would take the check out
+// of a private region the caller did not give up. `placement: auto` with an
+// empty region list gives up every current region.
+func (r *placementRequest) dropsPrivateRegion(current []string) bool {
+	givenUp := r.Placement != nil && r.RegionsSet && len(r.Regions) == 0
+
+	return !givenUp && slices.ContainsFunc(current, regions.IsPrivateRegion)
 }
 
 // placementOutcome is what the check will store.
@@ -409,7 +418,8 @@ func (s *Service) requestedIntent(ctx context.Context, orgUID string, req *place
 //     regions already include a private (@) one and the resolved intent is
 //     auto: that combination is rejected outright (errPrivateRegionAuto)
 //     rather than silently dropping the private region and falling back to
-//     auto without it.
+//     auto without it. `placement: auto` with `regions: []` names both halves
+//     (leave these regions, place the check elsewhere), so it is accepted.
 //   - `regionCount` / `regionPool` set: automatic.
 //   - an auto check whose config changed (a new ipVersion or tunnel may change
 //     which regions are eligible) or that is re-enabled: re-evaluated, which
@@ -434,11 +444,12 @@ func (s *Service) resolveUpdatePlacement(
 		return nil, err
 	}
 
-	// Auto never places into, or out of, a private (@) region: a check whose
-	// stored regions include one must stay pinned. Mirrors the bulk switch's
-	// private_region skip (placement_bulk.go), but as a hard rejection here
-	// since a PATCH is a single check the caller can fix.
-	if intent == models.PlacementAuto && slices.ContainsFunc(check.Regions, regions.IsPrivateRegion) {
+	// Auto never places into, or silently out of, a private (@) region: a check
+	// whose stored regions include one stays pinned unless the request empties
+	// the regions itself. Mirrors the bulk switch's private_region skip
+	// (placement_bulk.go), but as a hard rejection here since a PATCH is a
+	// single check the caller can fix.
+	if intent == models.PlacementAuto && req.dropsPrivateRegion(check.Regions) {
 		return nil, errPrivateRegionAuto
 	}
 

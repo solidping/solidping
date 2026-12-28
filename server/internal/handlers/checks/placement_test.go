@@ -360,6 +360,30 @@ func TestUpdateToAutoRejectsPrivateRegion(t *testing.T) {
 	r.Equal([]string{"@office", "paris"}, stillUnchanged.Regions)
 }
 
+// TestUpdateToAutoLeavesPrivateRegionWhenAsked: `placement: auto` with an empty
+// regions list gives the private region up explicitly. It is what the dashboard
+// sends when a check pinned to a private location stops running there.
+func TestUpdateToAutoLeavesPrivateRegionWhenAsked(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	ctx := t.Context()
+	w := newPlacementWorld(t, 0, "gravelines", "paris")
+
+	private := w.create(t, checks.CreateCheckRequest{Regions: []string{"@office"}})
+	r.Equal([]string{"@office"}, w.jobRegions(t, private.UID))
+
+	count := 1
+	moved, err := w.svc.UpdateCheck(ctx, w.org.Slug, private.UID, &checks.UpdateCheckRequest{
+		Placement: strPtr(models.PlacementAuto), Regions: &[]string{}, RegionCount: &count,
+	})
+	r.NoError(err)
+	r.Equal(models.PlacementAuto, moved.Placement)
+	r.Len(moved.Regions, 1)
+	r.NotContains(moved.Regions, "@office")
+	r.Equal(moved.Regions, w.jobRegions(t, private.UID), "the private location's job is gone")
+}
+
 // TestPassiveChecksAreNeverAutoPlaced: a heartbeat has no region to place.
 func TestPassiveChecksAreNeverAutoPlaced(t *testing.T) {
 	t.Parallel()

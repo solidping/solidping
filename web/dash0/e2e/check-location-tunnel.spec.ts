@@ -123,6 +123,41 @@ test.describe("a check through a private location", () => {
     expect(refused.status()).toBe(409);
   });
 
+  test("a check pinned to a location that cannot run it is moved to go through it", async ({
+    authenticatedPage: page,
+  }) => {
+    const headers = await authHeaders(page);
+    const location = await createLocation(page, headers, "e2e-relay-edit");
+    const resp = await page.request.post(`${API_BASE}/api/v1/orgs/test/checks`, {
+      headers,
+      data: {
+        name: `E2E Relay Edit ${Date.now()}`,
+        type: "redis",
+        config: { host: "192.168.1.20", port: 6379 },
+        regions: [location.slug],
+      },
+    });
+    expect(resp.status()).toBe(201);
+    const { uid } = await resp.json();
+    madeChecks.push(uid);
+    expect((await getCheck(page, headers, uid)).regions).toEqual([location.slug]);
+    await mockRegions(page, location, { relay: "yes", "check-type-redis": "no" });
+
+    await page.goto(`orgs/test/checks/${uid}/edit`);
+    await expect(page.getByTestId(`region-relay-hint-${location.slug}`)).toContainText("Its agents cannot run redis checks.");
+    await page.getByTestId(`region-relay-use-${location.slug}`).click();
+    await expect(page.getByTestId("check-relay-location-note")).toContainText(
+      "Runs on SolidPing's servers, through E2E Home",
+    );
+    await page.getByTestId("check-submit-button").click();
+    await page.waitForURL((url) => url.pathname.endsWith(`/checks/${uid}`), { timeout: 10000 });
+
+    const moved = await getCheck(page, headers, uid);
+    expect(moved.config.tunnelCheckUid).toBe(location.monitorUid);
+    expect(moved.placement).toBe("auto");
+    expect(moved.regions).not.toContain(location.slug);
+  });
+
   test("the tunnel selector offers a location only when its agents relay", async ({ authenticatedPage: page }) => {
     const headers = await authHeaders(page);
     const location = await createLocation(page, headers, "e2e-relay-select");

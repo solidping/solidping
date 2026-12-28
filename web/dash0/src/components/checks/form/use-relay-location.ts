@@ -69,6 +69,10 @@ export function useRelayLocation({
     isPending: enableMonitor.isPending,
     /** The location's agents only open connections for this check type. */
     isOnlyWay: (region: RegionDefinition) => supportsTunnel && needsRelay(region, type),
+    /** An agent of the location opens connections for this check type, even if
+     * another one can run it. */
+    isPossible: (region: RegionDefinition | undefined) =>
+      supportsTunnel && region !== undefined && relaysConnections(region),
     /** The locations usable as a tunnel, the current one included even offline. */
     isOffered: (check: Check) => {
       const slug = locationOf(check);
