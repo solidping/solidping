@@ -114,9 +114,9 @@
         "/^web/docs/i18n/fr/docusaurus-plugin-content-docs/current/installation/fly-io\\.md$/"
       ],
       "matchStrings": [
-        "ghcr\\.io/fclairamb/solidping:(?<currentValue>\\d+\\.\\d+(?:\\.\\d+)?)\\b"
+        "ghcr\\.io/solidping/solidping:(?<currentValue>\\d+\\.\\d+(?:\\.\\d+)?)\\b"
       ],
-      "depNameTemplate": "ghcr.io/fclairamb/solidping",
+      "depNameTemplate": "ghcr.io/solidping/solidping",
       "datasourceTemplate": "docker"
     },
     {

@@ -58,7 +58,7 @@ spec:
     spec:
       containers:
         - name: solidping
-          image: ghcr.io/fclairamb/solidping:latest
+          image: ghcr.io/solidping/solidping:latest
           ports:
             - containerPort: 4000
           env:
@@ -190,7 +190,7 @@ spec:
     spec:
       containers:
         - name: solidping
-          image: ghcr.io/fclairamb/solidping:latest
+          image: ghcr.io/solidping/solidping:latest
           env:
             - name: SP_FILESTORAGE_LOCAL_ROOT
               value: "/data/files"
@@ -245,7 +245,7 @@ complète des variables.
 Le chart est publié à chaque release :
 
 ```bash
-helm install solidping oci://ghcr.io/fclairamb/charts/solidping \
+helm install solidping oci://ghcr.io/solidping/charts/solidping \
   --set baseUrl=https://status.example.com
 ```
 
@@ -254,7 +254,7 @@ Il tourne sur SQLite par défaut. Pour tourner sur PostgreSQL via un cluster
 (l'opérateur CNPG doit être installé) :
 
 ```bash
-helm install solidping oci://ghcr.io/fclairamb/charts/solidping \
+helm install solidping oci://ghcr.io/solidping/charts/solidping \
   --set baseUrl=https://status.example.com \
   --set database.cnpg.enabled=true
 ```
@@ -280,7 +280,7 @@ un Secret et définissez `encryption.existingSecret` :
 ```bash
 kubectl create secret generic solidping-encryption \
   --from-literal=master-key="$(openssl rand -base64 32)"
-helm install solidping oci://ghcr.io/fclairamb/charts/solidping \
+helm install solidping oci://ghcr.io/solidping/charts/solidping \
   --set baseUrl=https://status.example.com \
   --set encryption.existingSecret=solidping-encryption
 ```
@@ -380,7 +380,7 @@ spec:
     spec:
       containers:
         - name: solidping
-          image: ghcr.io/fclairamb/solidping:latest
+          image: ghcr.io/solidping/solidping:latest
           env:
             - name: SP_REGION
               value: "us-east-1"
@@ -397,7 +397,7 @@ headless **à chaque Deployment de checks-worker** et parlez-lui via localhost :
     spec:
       containers:
         - name: solidping
-          image: ghcr.io/fclairamb/solidping:latest
+          image: ghcr.io/solidping/solidping:latest
           env:
             - name: SP_CHECKERS_BROWSER_CDP_URL
               value: "ws://127.0.0.1:9222"

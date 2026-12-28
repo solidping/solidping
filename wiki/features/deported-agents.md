@@ -77,7 +77,7 @@ none of the exec-based recipes that look obvious actually work.
 
 - `kubectl exec … base64 …` fails outright: `exec: "base64": executable file
   not found in $PATH`. Verified against the real image — a filesystem export
-  of `ghcr.io/fclairamb/solidping:latest` has no `base64`/`tar`/`sh`/`bash`/
+  of `ghcr.io/solidping/solidping:latest` has no `base64`/`tar`/`sh`/`bash`/
   `busybox` binary anywhere in it, and `docker exec <container> /bin/sh` fails
   with `stat /bin/sh: no such file or directory`.
 - `kubectl cp` fails too, and for a different reason: it doesn't ask the API

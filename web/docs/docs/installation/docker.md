@@ -23,7 +23,7 @@ docker run -d \
   -p 4000:4000 \
   -v solidping-data:/data \
   -e SP_ADMIN_PASSWORD='solidpass' \
-  ghcr.io/fclairamb/solidping:latest
+  ghcr.io/solidping/solidping:latest
 ```
 
 `SP_ADMIN_PASSWORD` is the password of the first login (see
@@ -55,7 +55,7 @@ docker run -d \
   -e SP_DB_TYPE=postgres \
   -e SP_DB_URL="postgresql://user:password@host:5432/solidping" \
   -e SP_ADMIN_PASSWORD='solidpass' \
-  ghcr.io/fclairamb/solidping:latest
+  ghcr.io/solidping/solidping:latest
 ```
 
 #### PostgreSQL over its Unix socket
@@ -73,7 +73,7 @@ docker run -d \
   -v /var/run/postgresql:/var/run/postgresql \
   -e SP_DB_TYPE=postgres \
   -e SP_DB_URL="postgresql://user:password@/solidping?host=/var/run/postgresql&sslmode=disable" \
-  ghcr.io/fclairamb/solidping:latest
+  ghcr.io/solidping/solidping:latest
 ```
 
 A non-default port needs `&port=5433` (it names the socket file,
@@ -158,7 +158,7 @@ services:
       retries: 5
 
   solidping:
-    image: ghcr.io/fclairamb/solidping:latest
+    image: ghcr.io/solidping/solidping:latest
     ports:
       - "4000:4000"
     environment:
@@ -222,7 +222,7 @@ The same screen asks for your own email address while the account still uses
 `latest` is the latest stable release. To update to it:
 
 ```bash
-docker pull ghcr.io/fclairamb/solidping:latest
+docker pull ghcr.io/solidping/solidping:latest
 docker rm -f solidping
 # Run the docker run command again
 ```
@@ -280,7 +280,7 @@ The default image is distroless and ships no browser. For
 `-chrome` variant, which is the same release on a headless Chrome base:
 
 ```bash
-docker run -d -p 4000:4000 -v solidping-data:/data ghcr.io/fclairamb/solidping:latest-chrome
+docker run -d -p 4000:4000 -v solidping-data:/data ghcr.io/solidping/solidping:latest-chrome
 ```
 
 Tags: `<version>-chrome`, `<major>.<minor>-chrome` and `latest-chrome`. It is

@@ -2920,7 +2920,7 @@ scripts utilisant le navigateur aux régions dont la liste de capacités montre 
 contrôle `js` est planifié comme contrôle `js` et n'est pas routé vers une région capable de
 navigateur pour vous.
 
-**3. L'image `-chrome`.** `ghcr.io/fclairamb/solidping:latest-chrome` est l'image de version
+**3. L'image `-chrome`.** `ghcr.io/solidping/solidping:latest-chrome` est l'image de version
 avec un Chrome headless dedans et
 `SP_CHECKERS_BROWSER_CHROME_PATH` déjà défini : un `docker run` suffit, voir
 [Installation Docker](../installation/docker.md#browser-checks).

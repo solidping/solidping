@@ -113,7 +113,7 @@ owns that convention. The *format* rules do not.
 
 Every tag publishes compressed-only archives with version-free names
 (`sp-darwin-amd64.gz`, `sp-linux-arm64.gz`, `sp-windows-amd64.zip`, … — six
-platforms) plus a `sp-checksums.txt`, and a `ghcr.io/fclairamb/solidping/sp`
+platforms) plus a `sp-checksums.txt`, and a `ghcr.io/solidping/solidping/sp`
 image:
 
 ```yaml
@@ -129,7 +129,7 @@ image:
 or, with no download at all:
 
 ```bash
-docker run --rm -v "$PWD:/w" -w /w ghcr.io/fclairamb/solidping/sp \
+docker run --rm -v "$PWD:/w" -w /w ghcr.io/solidping/solidping/sp \
   checks validate config.yaml
 ```
 

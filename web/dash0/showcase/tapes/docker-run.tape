@@ -27,7 +27,7 @@ Set Framerate 25
 Set TypingSpeed 22ms
 
 Sleep 300ms
-Type "docker run -p 4000:4000 -v solidping-data:/data ghcr.io/fclairamb/solidping"
+Type "docker run -p 4000:4000 -v solidping-data:/data ghcr.io/solidping/solidping"
 Sleep 350ms
 Enter
 

@@ -199,7 +199,7 @@ test.describe.serial("Register an agent wizard", () => {
     await page.getByTestId("wizard-continue-to-run").click();
     await expect(page.getByTestId("wizard-step-run-agent")).toBeVisible();
 
-    const pinned = "ghcr.io/fclairamb/solidping:1.2.3";
+    const pinned = "ghcr.io/solidping/solidping:1.2.3";
 
     const dockerRun = page.getByTestId("wizard-snippet-docker-run");
     await expect(dockerRun).toContainText(pinned);

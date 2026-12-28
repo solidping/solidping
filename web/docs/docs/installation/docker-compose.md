@@ -32,7 +32,7 @@ services:
       retries: 5
 
   solidping:
-    image: ghcr.io/fclairamb/solidping:latest
+    image: ghcr.io/solidping/solidping:latest
     ports:
       - "4000:4000"
     environment:
@@ -120,7 +120,7 @@ services:
       retries: 5
 
   solidping:
-    image: ghcr.io/fclairamb/solidping:latest
+    image: ghcr.io/solidping/solidping:latest
     restart: unless-stopped
     ports:
       - "4000:4000"
@@ -218,7 +218,7 @@ services:
       retries: 5
 
   solidping:
-    image: ghcr.io/fclairamb/solidping:latest
+    image: ghcr.io/solidping/solidping:latest
     restart: unless-stopped
     environment:
       SP_DB_TYPE: postgres

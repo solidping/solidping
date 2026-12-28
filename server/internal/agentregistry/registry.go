@@ -55,7 +55,7 @@ const (
 	// DefaultUpstream is the registry the images are published to.
 	DefaultUpstream = "https://ghcr.io"
 	// DefaultUpstreamRepository is the image's path on the upstream.
-	DefaultUpstreamRepository = "fclairamb/solidping"
+	DefaultUpstreamRepository = "solidping/solidping"
 	// DefaultTagTTL is how long a tag's resolution to a digest is cached.
 	// Short on purpose: `current` must follow a server upgrade or rollback.
 	DefaultTagTTL = 5 * time.Minute

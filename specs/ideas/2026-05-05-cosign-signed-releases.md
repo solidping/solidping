@@ -35,7 +35,7 @@ Keyless GitHub Actions flow, roughly:
 
 ```yaml
 - uses: sigstore/cosign-installer@v3
-- run: cosign sign --yes ghcr.io/fclairamb/solidping@${{ steps.build.outputs.digest }}
+- run: cosign sign --yes ghcr.io/solidping/solidping@${{ steps.build.outputs.digest }}
   env:
     COSIGN_EXPERIMENTAL: "1"
 ```
@@ -50,7 +50,7 @@ Keyless GitHub Actions flow, roughly:
 If we sign, we should document the verification command in the README so operators who care can use it:
 
 ```bash
-cosign verify ghcr.io/fclairamb/solidping:vX.Y \
+cosign verify ghcr.io/solidping/solidping:vX.Y \
   --certificate-identity-regexp "https://github.com/solidping/solidping/.*" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```

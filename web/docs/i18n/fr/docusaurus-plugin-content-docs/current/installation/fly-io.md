@@ -11,7 +11,7 @@ comme une seule Machine directement à partir de l'image publiée, avec SQLite
 sur un volume. Rien à cloner ni à construire : un seul `fly.toml` suffit.
 
 Pour les contrôles navigateur, utilisez plutôt l'image
-`ghcr.io/fclairamb/solidping:latest-chrome` (voir [Docker](./docker.md#browser-checks)).
+`ghcr.io/solidping/solidping:latest-chrome` (voir [Docker](./docker.md#browser-checks)).
 
 ## Ce que vous obtenez {#what-you-get}
 
@@ -36,7 +36,7 @@ primary_region = "cdg"
 
 [build]
   # The published image. Fly resolves the tag when you deploy, never on a restart.
-  image = "ghcr.io/fclairamb/solidping:latest"
+  image = "ghcr.io/solidping/solidping:latest"
 
 [env]
   SP_BASE_URL = "https://my-solidping.fly.dev"
@@ -133,7 +133,7 @@ de l'image n'a pas `CAP_NET_RAW` : les contrôles ICMP échouent avec
 `Dockerfile` de deux lignes placé à côté de `fly.toml` :
 
 ```dockerfile
-FROM ghcr.io/fclairamb/solidping:latest
+FROM ghcr.io/solidping/solidping:latest
 USER 0
 ```
 
@@ -159,7 +159,7 @@ Conservez le volume `/data` : les fichiers téléversés y sont toujours stocké
 Lancez `fly deploy`. Fly ne récupère l'image qu'au déploiement, jamais lors
 d'un redémarrage : `latest` reste donc sur la version de votre dernier
 déploiement jusqu'au suivant. Pour choisir quand arrive une nouvelle version
-mineure, fixez-en une (`ghcr.io/fclairamb/solidping:0.78` suit les versions
+mineure, fixez-en une (`ghcr.io/solidping/solidping:0.78` suit les versions
 correctives de cette version mineure) et changez-la lors de la mise à niveau. Les migrations de base de données s'exécutent au
 démarrage.
 

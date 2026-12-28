@@ -32,12 +32,12 @@ describe("parseTapeTarget", () => {
   it("reads back the port, the volume and the image", () => {
     expect(
       parseTapeTarget(
-        "docker run -p 4000:4000 -v solidping-data:/data ghcr.io/fclairamb/solidping",
+        "docker run -p 4000:4000 -v solidping-data:/data ghcr.io/solidping/solidping",
       ),
     ).toEqual({
       port: 4000,
       volume: "solidping-data",
-      image: "ghcr.io/fclairamb/solidping",
+      image: "ghcr.io/solidping/solidping",
     });
   });
 
@@ -62,7 +62,7 @@ describe("the committed tape", () => {
 
   it("types the one-liner the docs publish", () => {
     expect(readTapeCommand(tape)).toBe(
-      "docker run -p 4000:4000 -v solidping-data:/data ghcr.io/fclairamb/solidping",
+      "docker run -p 4000:4000 -v solidping-data:/data ghcr.io/solidping/solidping",
     );
   });
 
