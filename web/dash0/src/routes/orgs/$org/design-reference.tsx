@@ -4948,7 +4948,7 @@ function FormSectionBarSection() {
     <Section
       id="form-section-bar"
       title="Form section bar"
-      description="Sticky bar of a long form: links to its groups of sections, the unsaved changes with their old and new values, Cancel and Save. One row when it fits, else the buttons above the links. A dot marks a customized group, a red mark one with a field to fix. Pass changes={null} on a create form. It must be a direct child of the form, whose scroll targets take scroll-mt-(--form-bar-height). It replaces a sticky footer. Used by the check form."
+      description="Sticky bar of a long form: links to its groups of sections, the unsaved changes with their old and new values, Cancel and Save. One row when it fits, else the buttons above the links. A dot marks a customized group, a red mark one with a field to fix. Pass changes={null} on a create form. It must be a direct child of the form, whose scroll targets take scroll-mt-(--form-bar-height). It replaces a sticky footer. The old and new values are typed values printed as text, so the list puts ph-no-capture on them to keep them out of the PostHog session replay; any component that prints typed values as text must do the same. Used by the check form."
     >
       <div className="grid gap-3 rounded-md border bg-card p-4">
         <form className="space-y-4" onSubmit={(e) => e.preventDefault()}>

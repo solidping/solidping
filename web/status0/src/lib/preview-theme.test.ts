@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { acceptPreviewThemeEvent, applyPreviewMode, isPreviewThemeMessage } from "./preview-css";
+import {
+  acceptPreviewThemeEvent,
+  announcePreviewReady,
+  applyPreviewMode,
+  isPreviewThemeMessage,
+} from "./preview-css";
 
 describe("isPreviewThemeMessage", () => {
   test("accepts a well-formed message", () => {
@@ -65,5 +70,27 @@ describe("acceptPreviewThemeEvent", () => {
 
   test("rejects a bad shape even from the same origin", () => {
     expect(acceptPreviewThemeEvent({ origin: "https://a.test", data: { type: "sp:preview-theme" } }, "https://a.test")).toBeNull();
+  });
+});
+
+describe("announcePreviewReady", () => {
+  const frame = (embedded: boolean) => {
+    const posted: unknown[][] = [];
+    const parent = { postMessage: (...args: unknown[]) => posted.push(args) };
+    const self = { parent, location: { origin: "https://status.acme.test" } } as unknown as Window;
+    if (!embedded) Object.assign(self, { parent: self, postMessage: parent.postMessage });
+    return { posted, self };
+  };
+
+  test("tells the embedder, on its own origin only", () => {
+    const { posted, self } = frame(true);
+    announcePreviewReady(self);
+    expect(posted).toEqual([[{ type: "sp:preview-ready" }, "https://status.acme.test"]]);
+  });
+
+  test("says nothing when the page is not embedded", () => {
+    const { posted, self } = frame(false);
+    announcePreviewReady(self);
+    expect(posted).toEqual([]);
   });
 });

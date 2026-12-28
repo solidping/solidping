@@ -2541,20 +2541,16 @@
     "dedicated": {
       "title": "Contrôles qui ne s'exécutent que sur cet agent",
       "count_one": "{{count}} contrôle ne s'exécute que sur cet agent",
-      "count_many": "{{count}} de contrôles ne s'exécutent que sur cet agent",
       "count_other": "{{count}} contrôles ne s'exécutent que sur cet agent",
       "none": "Aucun contrôle ne s'exécute uniquement sur cet agent.",
       "revoke_one": "{{count}} contrôle ne s'exécute que sur {{agent}}. Il affiche « Aucune donnée » tant qu'il n'est pas déplacé.",
-      "revoke_many": "{{count}} de contrôles ne s'exécutent que sur {{agent}}. Ils affichent « Aucune donnée » tant qu'ils ne sont pas déplacés.",
       "revoke_other": "{{count}} contrôles ne s'exécutent que sur {{agent}}. Ils affichent « Aucune donnée » tant qu'ils ne sont pas déplacés."
     },
     "move": {
       "label": "Les déplacer vers",
       "button_one": "Déplacer {{count}} contrôle",
-      "button_many": "Déplacer {{count}} de contrôles",
       "button_other": "Déplacer {{count}} contrôles",
       "done_one": "{{count}} contrôle déplacé",
-      "done_many": "{{count}} de contrôles déplacés",
       "done_other": "{{count}} contrôles déplacés",
       "link": "Les déplacer",
       "unreadable": "Le nouvel agent ne peut pas encore lire les secrets de ces contrôles. Ils ne s'exécuteront pas tant que les secrets ne lui sont pas partagés ou saisis à nouveau."
@@ -2564,14 +2560,11 @@
       "beforeSecond": "Avec un deuxième agent, chaque exécution pourrait observer l'une ou l'autre machine.",
       "several": "N'importe quel agent de cet emplacement peut les exécuter : chaque exécution peut observer une autre machine.",
       "button_one": "Garder ce contrôle sur {{agent}}",
-      "button_many": "Garder ces {{count}} de contrôles sur {{agent}}",
       "button_other": "Garder ces {{count}} contrôles sur {{agent}}",
       "buttonNoAgent_one": "Garder ce contrôle sur un seul agent",
-      "buttonNoAgent_many": "Garder ces {{count}} de contrôles sur un seul agent",
       "buttonNoAgent_other": "Garder ces {{count}} contrôles sur un seul agent",
       "done": "Ces contrôles ne s'exécutent plus que sur {{agent}}",
       "skipped_one": "{{count}} contrôle n'a pas pu être modifié",
-      "skipped_many": "{{count}} de contrôles n'ont pas pu être modifiés",
       "skipped_other": "{{count}} contrôles n'ont pas pu être modifiés",
       "continue": "Continuer vers le jeton"
     }
