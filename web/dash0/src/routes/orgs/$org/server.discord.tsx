@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/card";
 import { DocsLink } from "@/components/shared/docs-link";
 import { ApiError } from "@/api/client";
+import { useDiscordMessageContent } from "@/api/public-config";
 import { DiscordSetupPanel } from "@/components/server/discord-setup-panel";
 import {
   useDiscordGatewayStatus,
@@ -36,6 +37,7 @@ export const Route = createFileRoute("/orgs/$org/server/discord")({
 const KEY_ENABLED = "auth.discord.enabled";
 const KEY_PUBLIC_KEY = "auth.discord.public_key";
 const KEY_GATEWAY_ENABLED = "auth.discord.gateway_enabled";
+const KEY_MESSAGE_CONTENT = "auth.discord.message_content_intent";
 
 function DiscordSettingsPage() {
   const { t, i18n } = useTranslation(["server", "common"]);
@@ -44,6 +46,9 @@ function DiscordSettingsPage() {
   const { data: status } = useDiscordGatewayStatus();
 
   const [gatewayEnabled, setGatewayEnabled] = useState(false);
+  const [messageContentEdit, setMessageContentEdit] = useState<boolean | null>(
+    null,
+  );
   const [publicKey, setPublicKey] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -53,6 +58,13 @@ function DiscordSettingsPage() {
 
   const discordEnabled = Boolean(getParam(KEY_ENABLED)?.value);
   const persistedGatewayEnabled = Boolean(getParam(KEY_GATEWAY_ENABLED)?.value);
+  // The backend default is ON, so an absent row is not "off". The effective
+  // value also covers an instance that sets it by environment variable.
+  const effectiveMessageContent = useDiscordMessageContent();
+  const persistedMessageContent = Boolean(
+    getParam(KEY_MESSAGE_CONTENT)?.value ?? effectiveMessageContent,
+  );
+  const messageContent = messageContentEdit ?? persistedMessageContent;
   const persistedPublicKey = String(getParam(KEY_PUBLIC_KEY)?.value ?? "");
 
   // Seed the form from the persisted parameters the moment they arrive, and
@@ -66,11 +78,13 @@ function DiscordSettingsPage() {
   if (params !== seededFrom) {
     setSeededFrom(params);
     setGatewayEnabled(persistedGatewayEnabled);
+    setMessageContentEdit(null);
     setPublicKey(persistedPublicKey);
   }
 
   const isDirty =
     gatewayEnabled !== persistedGatewayEnabled ||
+    messageContent !== persistedMessageContent ||
     publicKey !== persistedPublicKey;
 
   const handleSave = async (e: React.FormEvent) => {
@@ -85,6 +99,14 @@ function DiscordSettingsPage() {
           setParam.mutateAsync({
             key: KEY_GATEWAY_ENABLED,
             value: gatewayEnabled,
+          }),
+        );
+      }
+      if (messageContent !== persistedMessageContent) {
+        writes.push(
+          setParam.mutateAsync({
+            key: KEY_MESSAGE_CONTENT,
+            value: messageContent,
           }),
         );
       }
@@ -212,12 +234,28 @@ function DiscordSettingsPage() {
               </Label>
             </div>
 
+            <div className="flex items-center gap-3">
+              <Switch
+                id="discordMessageContent"
+                data-testid="discord-message-content"
+                checked={messageContent}
+                onCheckedChange={setMessageContentEdit}
+                disabled={setParam.isPending || !gatewayEnabled}
+              />
+              <Label htmlFor="discordMessageContent">
+                {t(
+                  "server:discord.bot.messageContentLabel",
+                  "Read every message (MESSAGE_CONTENT intent)",
+                )}
+              </Label>
+            </div>
+
             <Alert data-testid="discord-intent-hint">
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
                 {t(
                   "server:discord.bot.intentHint",
-                  "The Gateway needs the privileged MESSAGE_CONTENT intent, enabled under Bot → Privileged Gateway Intents. Discord grants it freely below 100 servers and requires a review above that. Without it the bot connects but every message arrives empty, so thread comments and mention commands silently do nothing.",
+                  "Only needed to capture every thread reply as an incident comment. Mention commands and direct messages work without it. When it is on, also enable Message Content Intent under Bot → Privileged Gateway Intents. Discord reviews this intent once the app reaches 10,000 users.",
                 )}
               </AlertDescription>
             </Alert>

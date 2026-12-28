@@ -3,11 +3,13 @@ package discord
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/config"
@@ -175,6 +177,7 @@ func newGatewayHarness(t *testing.T, ingestion string) *gatewayHarness {
 	cfg := &config.Config{
 		Discord: config.DiscordOAuthConfig{
 			Enabled: true, GatewayEnabled: true, BotToken: discordTestBotTokenGW,
+			MessageContentIntent: true,
 		},
 	}
 
@@ -235,15 +238,14 @@ func (h *gatewayHarness) start(t *testing.T) {
 	h.conn = h.dialed(t, 0)
 	h.sendHello(t, h.conn)
 
-	// The supervisor must IDENTIFY, with the privileged MESSAGE_CONTENT intent.
+	// The supervisor must IDENTIFY, with MESSAGE_CONTENT only when configured.
 	identify := h.conn.nextSent(t)
 	require.Equal(t, opIdentify, identify.Op)
 
 	var payload identifyPayload
 	require.NoError(t, json.Unmarshal(identify.D, &payload))
 	require.Equal(t, discordTestBotTokenGW, payload.Token)
-	require.NotZero(t, payload.Intents&intentMessageContent,
-		"without MESSAGE_CONTENT every inbound message arrives with empty content")
+	require.Equal(t, h.sup.cfg.Discord.MessageContentIntent, payload.Intents&intentMessageContent != 0)
 	require.NotZero(t, payload.Intents&intentGuildMessages)
 
 	h.sendReady(t, h.conn, 1)
@@ -673,4 +675,64 @@ func TestGateway_InvalidSessionReIdentifies(t *testing.T) {
 
 	next := second.nextSent(t)
 	r.Equal(opIdentify, next.Op, "an invalidated session must re-IDENTIFY, not RESUME again")
+}
+
+// TestGateway_WithoutMessageContentIntent — with the intent turned off, a
+// mention command still works (Discord delivers its content anyway) and a
+// thread reply is never captured, even in "all" mode.
+func TestGateway_WithoutMessageContentIntent(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	h := newGatewayHarness(t, models.DiscordCommentIngestionAll)
+	h.sup.cfg.Discord.MessageContentIntent = false
+	h.start(t) // asserts the IDENTIFY does not carry the intent
+
+	h.trackThread(t, "T-1")
+	h.conn.push(t, "MESSAGE_CREATE", 2, GatewayMessage{
+		ID: "M-100", ChannelID: "T-1", GuildID: h.guild,
+		Content: "restarting the pod",
+		Author:  &User{ID: "U-ALICE", Username: "alice"},
+		Type:    messageTypeDefault,
+	})
+	h.conn.push(t, "MESSAGE_CREATE", 3, GatewayMessage{
+		ID: "M-101", ChannelID: "C-ALERTS", GuildID: h.guild,
+		Content: "<@" + botUserIDGW + "> help",
+		Author:  &User{ID: "U-ALICE", Username: "alice"},
+		Type:    messageTypeDefault,
+	})
+
+	// Frames are handled in order: once the mention is answered, the reply
+	// before it has been seen and skipped.
+	r.Eventually(func() bool {
+		for _, msg := range h.fake.messages() {
+			if msg.ChannelID == "C-ALERTS" {
+				return true
+			}
+		}
+
+		return false
+	}, 2*time.Second, 20*time.Millisecond, "a mention command must still be answered")
+	r.Empty(h.inc.CommentIncident())
+}
+
+// TestGateway_RefusedIntentReconnectsWithout — Discord closes with 4014 when
+// the app lost the MESSAGE_CONTENT intent. The bot must come back without it
+// instead of repeating an IDENTIFY that can never succeed.
+func TestGateway_RefusedIntentReconnectsWithout(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	h := newGatewayHarness(t, models.DiscordCommentIngestionAll)
+	h.sup.sessionID = "stale-session"
+
+	h.sup.dropRefusedIntent(h.ctx, fmt.Errorf("reading gateway frame: %w",
+		websocket.CloseError{Code: 4004, Reason: "Authentication failed"}))
+	r.NotZero(h.sup.intents()&intentMessageContent, "only 4014 is about intents")
+	r.Equal("stale-session", h.sup.sessionID)
+
+	h.sup.dropRefusedIntent(h.ctx, fmt.Errorf("reading gateway frame: %w",
+		websocket.CloseError{Code: closeDisallowedIntents, Reason: "Disallowed intent(s)."}))
+	r.Equal(baseGatewayIntents, h.sup.intents())
+	r.Empty(h.sup.sessionID, "a refused session must not be resumed")
 }

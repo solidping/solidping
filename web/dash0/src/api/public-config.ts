@@ -183,6 +183,17 @@ export function useDiscordBotEnabled(): boolean {
 }
 
 /**
+ * Whether the instance reads the content of every Discord message (the
+ * MESSAGE_CONTENT intent). Only capturing every thread reply needs it. An
+ * absent value means an older server, which always asked for the intent.
+ */
+export function useDiscordMessageContent(): boolean {
+  const { data } = usePublicConfig();
+
+  return data?.discord?.messageContent ?? true;
+}
+
+/**
  * The instance's server-provided SMS capability. Mirrors the backend's
  * resolved `config.SMSConfig.Active()` / `config.VoiceConfig.Active()` rules.
  *

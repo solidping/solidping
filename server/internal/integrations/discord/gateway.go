@@ -31,26 +31,28 @@ const (
 
 // Gateway intents.
 //
-// MESSAGE_CONTENT is PRIVILEGED. Without it Discord delivers message events
-// with an empty `content`, so inbound comment ingestion and mention commands
-// silently do nothing — the failure mode is a bot that connects, looks healthy,
-// and ignores everything anyone types at it. Discord grants it freely below 100
-// guilds and gates it behind review above that; see wiki/discord/README.md.
+// MESSAGE_CONTENT is PRIVILEGED and optional (config MessageContentIntent).
+// Without it Discord still delivers the content of DMs and of messages that
+// mention the bot, so commands and the support inbox work. Every other message
+// arrives with an empty `content`, so capturing every thread reply cannot.
+// Discord reviews the intent once an app reaches 10,000 users, and closes the
+// connection with code 4014 when an app identifies with an intent it does not
+// have; see wiki/discord/README.md.
 //
 // DIRECT_MESSAGES is what makes Discord deliver a DM to the bot at all (spec
-// 2026-08-22-02). Unlike Slack's im:history it is NOT privileged and requires no
-// user re-authorization — it is a constant plus a gateway reconnect. Note that
-// MESSAGE_CONTENT above is what keeps DM bodies from arriving empty; without it
-// DM capture would record a stream of blank messages, the same silent failure
-// the comment above documents for guild messages.
+// 2026-08-22-02). It is not privileged.
 const (
 	intentGuilds         = 1 << 0
 	intentGuildMessages  = 1 << 9
 	intentDirectMessages = 1 << 12
 	intentMessageContent = 1 << 15
 
-	gatewayIntents = intentGuilds | intentGuildMessages | intentDirectMessages | intentMessageContent
+	baseGatewayIntents = intentGuilds | intentGuildMessages | intentDirectMessages
 )
+
+// closeDisallowedIntents is the Gateway close code for an IDENTIFY that asks
+// for a privileged intent the application does not have.
+const closeDisallowedIntents websocket.StatusCode = 4014
 
 // DefaultGatewayURL is Discord's public Gateway entry point.
 const DefaultGatewayURL = "wss://gateway.discord.gg/?v=10&encoding=json"
@@ -155,6 +157,11 @@ type GatewaySupervisor struct {
 	sessionID        string
 	resumeGatewayURL string
 	lastSequence     *int
+
+	// messageContentRefused is set when Discord closed the connection because
+	// of the MESSAGE_CONTENT intent. The next cycles do without it, so losing
+	// the intent costs the thread-reply capture and not the whole connection.
+	messageContentRefused bool
 }
 
 // NewGatewaySupervisor constructs a supervisor wired to svc and cfg. It does
@@ -241,6 +248,7 @@ func (g *GatewaySupervisor) Run(ctx context.Context) error {
 		if err := g.runOnce(ctx, token); err != nil && !errors.Is(err, context.Canceled) {
 			g.recordError(err)
 			g.log.WarnContext(ctx, "Discord Gateway cycle ended", "error", err)
+			g.dropRefusedIntent(ctx, err)
 		}
 
 		g.setConnected(false)
@@ -249,6 +257,44 @@ func (g *GatewaySupervisor) Run(ctx context.Context) error {
 			return ctx.Err()
 		}
 	}
+}
+
+// requestsMessageContent reports whether this supervisor asks Discord for the
+// content of every message.
+func (g *GatewaySupervisor) requestsMessageContent() bool {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+
+	return g.cfg != nil && g.cfg.Discord.MessageContentIntent && !g.messageContentRefused
+}
+
+// intents is the bit field sent in IDENTIFY.
+func (g *GatewaySupervisor) intents() int {
+	if g.requestsMessageContent() {
+		return baseGatewayIntents | intentMessageContent
+	}
+
+	return baseGatewayIntents
+}
+
+// dropRefusedIntent reacts to a 4014 close: it stops asking for
+// MESSAGE_CONTENT and starts a new session, instead of retrying an IDENTIFY
+// that Discord will refuse every time.
+func (g *GatewaySupervisor) dropRefusedIntent(ctx context.Context, err error) {
+	if websocket.CloseStatus(err) != closeDisallowedIntents || !g.requestsMessageContent() {
+		return
+	}
+
+	g.mu.Lock()
+	g.messageContentRefused = true
+	g.mu.Unlock()
+
+	g.clearSession()
+
+	g.log.WarnContext(ctx, "Discord refused the MESSAGE_CONTENT intent: reconnecting without it. "+
+		"Thread replies are no longer captured as comments; mention commands and direct messages still work. "+
+		"Enable the intent in the Discord Developer Portal and restart, "+
+		"or set SP_DISCORD_MESSAGE_CONTENT_INTENT=false")
 }
 
 // runOnce performs one full connect → identify/resume → dispatch cycle.
@@ -351,7 +397,7 @@ func (g *GatewaySupervisor) handshake(ctx context.Context, conn gatewayConn, tok
 
 	return g.send(ctx, conn, opIdentify, identifyPayload{
 		Token:   token,
-		Intents: gatewayIntents,
+		Intents: g.intents(),
 		Properties: identifyProperties{
 			OS: "linux", Browser: clientIdentity, Device: clientIdentity,
 		},

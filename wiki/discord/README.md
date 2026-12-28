@@ -45,6 +45,7 @@ Under **Server → Discord** in the dashboard, or by environment variable:
 | Bot token | `auth.discord.bot_token` | `SP_DISCORD_BOT_TOKEN` | yes |
 | Public key | `auth.discord.public_key` | `SP_DISCORD_PUBLIC_KEY` | no |
 | Gateway enabled | `auth.discord.gateway_enabled` | `SP_DISCORD_GATEWAY_ENABLED` | no |
+| Read every message | `auth.discord.message_content_intent` | `SP_DISCORD_MESSAGE_CONTENT_INTENT` (default `true`) | no |
 
 The public key is deliberately **not** secret: it is a public verification key
 Discord prints on the application's own settings page, and an operator needs to
@@ -110,10 +111,12 @@ Those are scopes the login provider already requests, so
 
 ## 4. The `MESSAGE_CONTENT` intent
 
-**Request it early.** Discord grants `MESSAGE_CONTENT` freely while an
-application is in fewer than **100 guilds**, and gates it behind a manual
-review above that threshold. An application that grows past 100 guilds without
-having requested it loses inbound message content until the review completes.
+The intent is optional: `SP_DISCORD_MESSAGE_CONTENT_INTENT=false` stops asking
+for it. Discord grants it freely until the application reaches **10,000 users**
+(unique users who can see the bot across its servers; the older limit was 100
+servers), then gives 90 days to request a review, renewed every year. Without a
+request it removes the intent. See Discord's
+[review guide](https://docs.discord.com/developers/gateway/getting-started-with-privileged-intent-review).
 
 What depends on it:
 
@@ -122,14 +125,18 @@ What depends on it:
 | Incident alerts, thread follow-ups, resolve edits | REST (outbound) | no |
 | Acknowledge / Escalate buttons | HTTPS interactions endpoint, or Gateway | no |
 | `/solidping …` slash commands | HTTPS interactions endpoint, or Gateway | no |
-| `@SolidPing …` mention commands | Gateway | **yes** |
-| Thread replies → incident comments | Gateway | **yes** |
+| `@SolidPing …` mention commands | Gateway | no |
+| Direct messages → support inbox | Gateway | no |
+| Every thread reply → incident comment (`comment_ingestion: all`) | Gateway | **yes** |
 
-The failure mode is quiet, which is why it is worth calling out: without the
-intent the bot connects, the status page says **Connected**, and every inbound
-message arrives with an empty `content`. The Gateway logs
-`Discord message has no content — is the MESSAGE_CONTENT intent enabled?` when
-it sees this on a message inside a tracked incident thread.
+Discord delivers the content of DMs and of messages that mention the bot whatever
+the intents. Every other message arrives with an empty `content`.
+
+An IDENTIFY that asks for an intent the application does not have is closed with
+code **4014**. The supervisor then drops `MESSAGE_CONTENT` until the next restart
+and reconnects, so only the capture of thread replies is lost. Versions before
+v0.80 retried the same IDENTIFY forever: on those, never turn the intent off in
+the portal.
 
 ## 5. Transports
 
@@ -216,7 +223,7 @@ which need no registration at all.
 |---|---|
 | Discord refuses to save the interactions URL | Public key not set in SolidPing, or set to a different application's key |
 | Buttons do nothing, endpoint shows as deactivated in Discord | Signature verification failed a probe — check the public key |
-| Bot connects but ignores every message | `MESSAGE_CONTENT` intent not enabled |
+| Thread replies never captured in `all` mode | `MESSAGE_CONTENT` intent off in SolidPing, or refused by Discord (look for `Discord refused the MESSAGE_CONTENT intent` in the log) |
 | Thread replies ignored, commands work | `comment_ingestion` is `explicit` (the default) |
 | Late resolve messages missing | Manage Threads permission not granted — the thread archived and cannot be re-opened |
 | Alerts stop after moving the channel | The stored `channel_id` no longer exists; re-pick a destination |

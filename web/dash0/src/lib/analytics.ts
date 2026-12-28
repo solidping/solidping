@@ -146,6 +146,7 @@ export interface DemoPublicConfig {
  */
 export interface DiscordPublicConfig {
   botEnabled: boolean;
+  messageContent?: boolean;
 }
 
 /** Whether the in-app bug-report button is offered, from GET /api/v1/config. */

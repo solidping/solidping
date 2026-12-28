@@ -143,6 +143,10 @@ type DemoPublicConfig struct {
 // exposed: the browser only needs to know whether to render the button.
 type DiscordPublicConfig struct {
 	BotEnabled bool `json:"botEnabled"`
+	// MessageContent is false when the instance does not ask Discord for the
+	// content of ordinary messages, so the dashboard does not offer to capture
+	// every thread reply.
+	MessageContent bool `json:"messageContent"`
 }
 
 // BugReportPublicConfig tells the dashboard whether to render the bug-report
@@ -271,8 +275,11 @@ func Build(cfg *config.Config) Response {
 		}
 	}
 
-	if cfg != nil && cfg.Discord.BotConfigured() {
-		resp.Discord = DiscordPublicConfig{BotEnabled: true}
+	if cfg != nil {
+		resp.Discord = DiscordPublicConfig{
+			BotEnabled:     cfg.Discord.BotConfigured(),
+			MessageContent: cfg.Discord.MessageContentIntent,
+		}
 	}
 
 	if cfg != nil && cfg.Demo.Enabled {

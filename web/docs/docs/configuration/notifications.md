@@ -722,6 +722,7 @@ under **Server → Discord**:
 | Bot token | `SP_DISCORD_BOT_TOKEN` | Authenticates every outbound call |
 | Public key | `SP_DISCORD_PUBLIC_KEY` | Verifies Discord's signed interaction requests |
 | Gateway enabled | `SP_DISCORD_GATEWAY_ENABLED` | Turns on the inbound WebSocket |
+| Read every message | `SP_DISCORD_MESSAGE_CONTENT_INTENT` | Asks Discord for the `MESSAGE_CONTENT` intent (default `true`). Since v0.80 |
 
 #### Discord application setup
 
@@ -747,7 +748,8 @@ address.
    Gateway is on: with no endpoint URL, Discord delivers button presses and
    slash commands over the Gateway instead, which needs no inbound access.
 4. **Bot → Privileged Gateway Intents**: enable **Message Content Intent** if
-   you turn the Gateway on.
+   you turn the Gateway on, unless you set `SP_DISCORD_MESSAGE_CONTENT_INTENT`
+   to `false`.
 
 If `SP_BASE_URL` is still `http://localhost:4000`, Discord redirects the browser
 to localhost. Set it to the address users reach SolidPing on. The dashboard
@@ -771,17 +773,20 @@ Three things are worth understanding before you turn the bot on:
   are not rejected. With no public key configured, SolidPing rejects every
   interaction rather than trusting it — so buttons and slash commands do nothing
   until the key is set.
-- **The Gateway needs the privileged `MESSAGE_CONTENT` intent.** Buttons and
-  slash commands arrive over HTTPS when an Interactions Endpoint URL is set, and
-  over the Gateway when it is not. Discord has no HTTP event subscription
-  for ordinary messages — everything a human *types* (a thread reply that should
-  become an incident comment, an `@SolidPing checks list`) only arrives over the
-  Gateway. Enable the intent under **Bot → Privileged Gateway Intents** in the
-  Discord Developer Portal. Discord grants it freely while your application is
-  in fewer than 100 servers and requires a review above that, so request it
-  early if you expect to grow. Without the intent the bot connects and looks
-  healthy, but every message arrives with empty content and it silently ignores
-  everything.
+- **Everything a human types arrives over the Gateway.** Buttons and slash
+  commands arrive over HTTPS when an Interactions Endpoint URL is set, and over
+  the Gateway when it is not. Discord has no HTTP event subscription for ordinary
+  messages, such as a thread reply or an `@SolidPing checks list`.
+- **The privileged `MESSAGE_CONTENT` intent is only needed to capture every
+  thread reply as an incident comment.** Discord delivers the text of direct
+  messages and of messages that mention the bot without it. Discord reviews this
+  intent once your application reaches 10,000 users, counted as everyone who can
+  see the bot across its servers. If you do not capture every reply, set
+  `SP_DISCORD_MESSAGE_CONTENT_INTENT=false` (since v0.80), restart, then turn the
+  intent off in the Discord Developer Portal. The dashboard then no longer offers
+  the capture. If Discord refuses the intent, SolidPing reconnects without it and
+  logs a warning. Before v0.80 the intent was always requested, and the Gateway
+  could not connect without it.
 
 Full operator setup notes live in `wiki/discord/README.md` in the SolidPing
 repository.

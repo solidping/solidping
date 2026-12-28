@@ -368,7 +368,8 @@
       "publicKeyLabel": "Klucz publiczny aplikacji",
       "publicKeyHelp": "Skopiuj go z portalu deweloperskiego Discord → Twoja aplikacja → General Information. Bez niego każde oddziaływanie jest odrzucane, a przyciski i polecenia slash nic nie robią.",
       "gatewayEnableLabel": "Włącz bramę Discord Gateway (wiadomości przychodzące)",
-      "intentHint": "Gateway wymaga uprzywilejowanego zamiaru MESSAGE_CONTENT, włączonego w Bot → Privileged Gateway Intents. Discord przyznaje go bezpłatnie poniżej 100 serwerów i wymaga przeglądu powyżej tej liczby. Bez niego bot się łączy, ale każda wiadomość przychodzi pusta, więc komentarze w wątkach i polecenia z wzmianką po cichu nic nie robią.",
+      "messageContentLabel": "Odczytuj wszystkie wiadomości (intencja MESSAGE_CONTENT)",
+      "intentHint": "Potrzebne tylko do zapisywania każdej odpowiedzi w wątku jako komentarza incydentu. Polecenia z wzmianką i wiadomości prywatne działają bez tego. Po włączeniu włącz też Message Content Intent w Bot → Privileged Gateway Intents. Discord weryfikuje tę intencję, gdy aplikacja osiągnie 10 000 użytkowników.",
       "restartHint": "Zmiana tych ustawień obowiązuje po następnym ponownym uruchomieniu serwera."
     },
     "status": {

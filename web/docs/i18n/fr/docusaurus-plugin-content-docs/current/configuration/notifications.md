@@ -741,6 +741,7 @@ sous **Server → Discord** :
 | Bot token | `SP_DISCORD_BOT_TOKEN` | Authentifie chaque appel sortant |
 | Public key | `SP_DISCORD_PUBLIC_KEY` | Vérifie les requêtes d'interaction signées de Discord |
 | Gateway enabled | `SP_DISCORD_GATEWAY_ENABLED` | Active le WebSocket entrant |
+| Read every message | `SP_DISCORD_MESSAGE_CONTENT_INTENT` | Demande à Discord l'intent `MESSAGE_CONTENT` (`true` par défaut). Depuis la v0.80 |
 
 #### Configuration de l'application Discord {#discord-application-setup}
 
@@ -794,17 +795,22 @@ Trois choses valent la peine d'être comprises avant d'activer le bot :
   si ces sondes ne sont pas rejetées. Sans clé publique configurée, SolidPing
   rejette toute interaction plutôt que de s'y fier — donc les boutons et slash
   commands ne font rien tant que la clé n'est pas définie.
-- **Le Gateway exige le intent privilégié `MESSAGE_CONTENT`.** Les boutons et
-  slash commands arrivent en HTTPS quand une URL d'Interactions Endpoint est
-  définie, et via le Gateway sinon. Discord n'a pas d'abonnement HTTP aux
-  événements pour les messages ordinaires — tout ce qu'un humain *tape* (une
-  réponse de thread qui devrait devenir un commentaire d'incident, un
-  `@SolidPing checks list`) n'arrive que via le Gateway. Activez le intent sous
-  **Bot → Privileged Gateway Intents** dans le Discord Developer Portal.
-  Discord l'accorde librement tant que votre application est dans moins de 100
-  serveurs et exige une revue au-delà, donc demandez-le tôt si vous comptez
-  croître. Sans le intent, le bot se connecte et paraît sain, mais chaque
-  message arrive avec un contenu vide et il ignore silencieusement tout.
+- **Tout ce qu'un humain tape arrive par le Gateway.** Les boutons et slash
+  commands arrivent en HTTPS quand une URL d'Interactions Endpoint est définie,
+  et via le Gateway sinon. Discord n'a pas d'abonnement HTTP aux événements pour
+  les messages ordinaires, comme une réponse de thread ou un
+  `@SolidPing checks list`.
+- **L'intent privilégié `MESSAGE_CONTENT` ne sert qu'à enregistrer chaque réponse
+  de thread comme commentaire d'incident.** Sans lui, Discord livre quand même le
+  texte des messages privés et des messages qui mentionnent le bot. Discord
+  soumet cet intent à une vérification dès que votre application atteint
+  10 000 utilisateurs, c'est-à-dire toutes les personnes qui peuvent voir le bot
+  sur ses serveurs. Si vous n'enregistrez pas chaque réponse, définissez
+  `SP_DISCORD_MESSAGE_CONTENT_INTENT=false` (depuis la v0.80), redémarrez, puis
+  désactivez l'intent dans le Discord Developer Portal. Le tableau de bord ne
+  propose alors plus cet enregistrement. Si Discord refuse l'intent, SolidPing se
+  reconnecte sans lui et journalise un avertissement. Avant la v0.80, l'intent
+  était toujours demandé et le Gateway ne pouvait pas se connecter sans lui.
 
 Les notes complètes de configuration opérateur vivent dans
 `wiki/discord/README.md` dans le dépôt SolidPing.

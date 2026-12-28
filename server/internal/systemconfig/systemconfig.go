@@ -107,6 +107,7 @@ const (
 	KeyDiscordBotToken          ParameterKey = "auth.discord.bot_token"
 	KeyDiscordPublicKey         ParameterKey = "auth.discord.public_key"
 	KeyDiscordGatewayEnabled    ParameterKey = "auth.discord.gateway_enabled"
+	KeyDiscordMessageContent    ParameterKey = "auth.discord.message_content_intent"
 	KeyGoogleEnabled            ParameterKey = "auth.google.enabled"
 	KeyGitHubEnabled            ParameterKey = "auth.github.enabled"
 	KeyGitLabEnabled            ParameterKey = "auth.gitlab.enabled"
@@ -1010,6 +1011,14 @@ func getKnownParameters() []ParameterDefinition {
 			Secret: false,
 			ApplyFunc: func(cfg *config.Config, value any) {
 				cfg.Discord.GatewayEnabled = parseBool(value, cfg.Discord.GatewayEnabled)
+			},
+		},
+		{
+			Key:    KeyDiscordMessageContent,
+			EnvVar: "SP_DISCORD_MESSAGE_CONTENT_INTENT",
+			Secret: false,
+			ApplyFunc: func(cfg *config.Config, value any) {
+				cfg.Discord.MessageContentIntent = parseBool(value, cfg.Discord.MessageContentIntent)
 			},
 		},
 		{

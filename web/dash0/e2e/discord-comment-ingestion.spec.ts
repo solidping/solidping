@@ -16,6 +16,7 @@ type PatchBody = { settings?: Record<string, unknown> };
 async function stubDiscordIntegration(
   page: import("./fixtures").Page,
   commentIngestion?: string,
+  messageContent?: boolean,
 ) {
   const state = { lastPatch: null as PatchBody | null };
 
@@ -41,7 +42,7 @@ async function stubDiscordIntegration(
         telegram: { enabled: false },
         sms: { enabled: false, voiceEnabled: false },
         demo: { enabled: false },
-        discord: { botEnabled: true },
+        discord: { botEnabled: true, messageContent },
       }),
     });
   });
@@ -137,6 +138,19 @@ test.describe("Discord comment ingestion toggle", () => {
     // An absent key means `explicit`. The toggle has to SAY that, or an operator
     // reads "off" off the switch while the backend does something else.
     await expect(toggle).toHaveAttribute("data-state", "unchecked");
+  });
+
+  test("is not offered when the instance does not read message content", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+    await stubDiscordIntegration(page, undefined, false);
+
+    await page.goto(`orgs/test/integrations/${CHANNEL_UID}`);
+
+    // Positive control: the Discord panel is rendered.
+    await expect(page.getByTestId("discord-mention-on-call")).toBeVisible();
+    await expect(page.getByTestId("discord-comment-ingestion")).toHaveCount(0);
   });
 
   test("reflects the stored 'all' preference", async ({

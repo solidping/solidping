@@ -366,7 +366,8 @@
       "publicKeyLabel": "Clé publique de l'application",
       "publicKeyHelp": "Copiez-la depuis le Discord Developer Portal → votre application → General Information. Sans elle, chaque interaction est rejetée et les boutons comme les commandes slash ne font rien.",
       "gatewayEnableLabel": "Activer la Gateway Discord (messages entrants)",
-      "intentHint": "La Gateway nécessite l'intent privilégié MESSAGE_CONTENT, à activer sous Bot → Privileged Gateway Intents. Discord l'accorde librement en dessous de 100 serveurs et exige une vérification au-delà. Sans lui, le bot se connecte mais chaque message arrive vide : les commentaires de fil et les commandes par mention ne font silencieusement rien.",
+      "messageContentLabel": "Lire tous les messages (intent MESSAGE_CONTENT)",
+      "intentHint": "Nécessaire uniquement pour enregistrer chaque réponse d'un fil comme commentaire d'incident. Les commandes par mention et les messages privés fonctionnent sans lui. S'il est activé, activez aussi Message Content Intent sous Bot → Privileged Gateway Intents. Discord soumet cet intent à une vérification dès que l'application atteint 10 000 utilisateurs.",
       "restartHint": "Ces modifications prennent effet au prochain redémarrage du serveur."
     },
     "status": {

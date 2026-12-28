@@ -68,13 +68,12 @@ func TestGatewayIntentsIncludeDirectMessages(t *testing.T) {
 	t.Parallel()
 
 	r := require.New(t)
-	r.NotZero(gatewayIntents&intentDirectMessages,
+	r.NotZero(baseGatewayIntents&intentDirectMessages,
 		"DIRECT_MESSAGES must be requested or Discord never delivers a DM")
-	// MESSAGE_CONTENT must stay: without it DM bodies arrive empty, the same
-	// silent failure the guild path already documents.
-	r.NotZero(gatewayIntents & intentMessageContent)
-	r.NotZero(gatewayIntents & intentGuildMessages)
-	r.NotZero(gatewayIntents & intentGuilds)
+	r.NotZero(baseGatewayIntents & intentGuildMessages)
+	r.NotZero(baseGatewayIntents & intentGuilds)
+	r.Zero(baseGatewayIntents&intentMessageContent,
+		"MESSAGE_CONTENT is privileged and must stay optional")
 }
 
 // TestDirectMessageIsCaptured — a DM has no guild, and used to be dropped by
@@ -163,10 +162,10 @@ func TestOwnDirectMessagesAreNotRecaptured(t *testing.T) {
 	r.Len(h.threads(t), 1)
 }
 
-// TestEmptyDMBodyRecordsTheLikelyCause — an empty content means the privileged
-// MESSAGE_CONTENT intent is not actually granted. Recording the cause beats a
-// blank line that reads like an empty message.
-func TestEmptyDMBodyRecordsTheLikelyCause(t *testing.T) {
+// TestEmptyDMBodyIsExplained — Discord delivers the text of a DM whatever the
+// intents, so an empty content is an image or a sticker. Saying so beats a
+// blank line in the inbox.
+func TestEmptyDMBodyIsExplained(t *testing.T) {
 	t.Parallel()
 
 	r := require.New(t)
@@ -183,5 +182,5 @@ func TestEmptyDMBodyRecordsTheLikelyCause(t *testing.T) {
 	messages, err := h.inbox.ListMessages(context.Background(), threads[0].UID, 0)
 	r.NoError(err)
 	r.Len(messages, 1)
-	r.Contains(messages[0].Body, "MESSAGE_CONTENT")
+	r.Contains(messages[0].Body, "without text")
 }
