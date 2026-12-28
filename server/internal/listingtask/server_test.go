@@ -250,7 +250,9 @@ func TestRunNow(t *testing.T) {
 	h.setConfig(check, models.JSONMap{"discoverCount": 2})
 	r.NoError(SyncStates(ctx, h.db.DB(), check))
 
-	started, reason, err := h.srv.start(ctx, h.org.UID, check.UID, check.Type, "", "", 0, true)
+	started, reason, err := h.srv.start(ctx, &startRequest{
+		orgUID: h.org.UID, checkUID: check.UID, checkType: check.Type, manual: true,
+	})
 	r.NoError(err)
 	r.False(started)
 	r.Equal(ReasonDiscoveryOff, reason)
@@ -654,7 +656,9 @@ func TestDatabaseErrors(t *testing.T) {
 
 	r.NoError(h.db.Close())
 
-	_, _, err := h.srv.start(ctx, h.org.UID, uid, "sleep", "", "", time.Minute, false)
+	_, _, err := h.srv.start(ctx, &startRequest{
+		orgUID: h.org.UID, checkUID: uid, checkType: "sleep", period: time.Minute,
+	})
 	r.Error(err)
 
 	_, err = h.srv.taskRegion(ctx, "eu", "worker")

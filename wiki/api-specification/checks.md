@@ -159,6 +159,18 @@ field, on POST, PATCH, PUT-by-slug and on import/apply alike (spec
 `GET /checks?internal=` still filters on it. A **clone** of an internal check is
 a normal, metered check: the flag is not copied.
 
+`agentUid` (uuid or `null`, spec 2026-12-28-01; accepted on POST, PATCH, bulk
+PATCH and PUT-by-slug) is the one agent that runs the check, `null` for any agent
+of the location. A `400 VALIDATION_ERROR` on `agentUid` when the check has not
+exactly one private region, the type does not run on an agent, or the agent is
+unknown, not active or in another location. A `PATCH` of `regions` that makes the
+stored agent invalid is refused unless it also changes or clears `agentUid`; one
+that touches neither stays valid when the agent is gone. Responses add a
+read-only `agent: {uid, name, status}` (`online`, `offline`, `revoked`,
+`deleted`). Advisory codes in `regionWarnings` and in the answer of `/validate`:
+`AGENT_CHOICE_SUGGESTED`, `AGENT_CANNOT_RUN_TYPE`, `AGENT_NO_ICMP`,
+`AGENT_CANNOT_READ_SECRETS`, `AGENT_NOT_MONITORED`.
+
 ### GET /api/v1/orgs/:org/checks/:checkUid
 Get a single check by UID or slug. Auth: required
 
@@ -299,7 +311,7 @@ Response `200 { requestedAt, regions: [{ region, status }] }`, `status` always
 | Status | When |
 |---|---|
 | 404 | org or check not found |
-| 409 | the check is disabled or has no job row |
+| 409 | the check is disabled or has no job row, or the one agent it runs on is not online (the detail names it) |
 | 429 `RATE_LIMITED` | 3 per check per minute and 60 per org per hour (browser, js, rdp, vnc: 1 and 20); `Retry-After` in seconds |
 
 Windows: state entries `run-now.check.<uid>` and `run-now.org`, admitted
@@ -329,7 +341,7 @@ normally (no forced capture).
 |---|---|
 | 400 | check type is not `browser` or `js` |
 | 404 | org or check not found |
-| 409 | the check has no scheduled job (disabled) |
+| 409 | the check has no scheduled job (disabled), or the one agent it runs on is not online |
 | 429 `RATE_LIMITED` | 1 per check per minute, or 20 per org per hour; `Retry-After` in seconds |
 
 The limits are DB-backed fixed windows (`state_entries`, org-scoped keys
@@ -575,6 +587,11 @@ Each `ExportCheck` carries an optional `dependsOn` array of
 `{parentSlug, kind, description?}` entries, sorted by `parentSlug` for
 deterministic diffs. The field is `omitempty` — exports for orgs with no
 dep edges stay byte-identical to the pre-dependsOn shape.
+
+A check that runs on one agent carries `agentUid` and `agentName`. An import or
+an apply takes the uid when it is an active agent of the location, else the name
+when exactly one active agent has it, else that check fails. Without them, the
+check runs on any agent.
 
 > **Back-compat note (2026-06-20):** export/import were previously gated by
 > authentication only (any org member). They are now **admin-only**, alongside

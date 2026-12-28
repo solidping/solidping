@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { LanAccessWarning } from "@/components/shared/agent-lan-access";
+import { KeepChecksOffer, MoveAgentChecks, offersToKeepChecks } from "@/components/shared/agent-checks";
 import { AgentRotateKeyAction } from "@/components/shared/agent-rotate-key";
 import { AgentSealingState } from "@/components/shared/agent-sealing-state";
 import {
@@ -54,6 +55,7 @@ import {
   usePrivateRegions,
   useRevokeAgent,
   useVersion,
+  type AgentInfo,
   type MintedEnrollmentToken,
   type PrivateLocationState,
   type PrivateRegion,
@@ -90,6 +92,7 @@ function PrivateLocationsPage() {
     <div className="space-y-6">
       <OutdatedAgentsBanner org={org} />
       <LanAccessBanner org={org} />
+      <KeepChecksOffers org={org} />
       <RegionsCard org={org} />
       <AgentsCard org={org} />
       <TokensCard org={org} />
@@ -141,6 +144,16 @@ function OutdatedAgentsBanner({ org }: { org: string }) {
   );
 }
 
+// Several agents in a location, and checks that look at their own machine on
+// any of them (spec 2026-12-28-01): the offer stays while there are some.
+function KeepChecksOffers({ org }: { org: string }) {
+  const { data: regions } = usePrivateRegions(org);
+
+  return (regions ?? [])
+    .filter((region) => region.agentCount > 1)
+    .map((region) => <KeepChecksOffer key={region.slug} org={org} region={region} />);
+}
+
 // ---------------------------------------------------------------------------
 // Private regions
 // ---------------------------------------------------------------------------
@@ -186,7 +199,12 @@ function LocationStateBadge({ region }: { region: PrivateRegion }) {
 function LivenessMonitorCell({ org, region }: { org: string; region: PrivateRegion }) {
   const { t } = useTranslation(["org"]);
   const enable = useEnableLivenessMonitor(org);
+  const { data: agents } = useAgents(org);
   const monitor = region.livenessMonitor;
+  // Nobody hears about these going offline while the monitor is off.
+  const unwatched = (agents ?? []).filter(
+    (agent) => agent.region === region.region && agent.status === "active" && (agent.dedicatedChecks ?? 0) > 0,
+  );
 
   if (region.livenessMonitorOff || !monitor) {
     return (
@@ -203,6 +221,13 @@ function LivenessMonitorCell({ org, region }: { org: string; region: PrivateRegi
         >
           {t("privateLocations.regions.monitorEnable", "Turn on")}
         </Button>
+        {unwatched.length > 0 && (
+          <span className="basis-full text-xs text-amber-600" data-testid={`unwatched-agents-${region.slug}`}>
+            {t("checks:agentChoice.warnings.notMonitored", {
+              agent: unwatched.map((agent) => agent.name).join(", "),
+            })}
+          </span>
+        )}
       </div>
     );
   }
@@ -233,6 +258,9 @@ function RegionsCard({ org }: { org: string }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PrivateRegion | null>(null);
   const [minted, setMinted] = useState<MintedEnrollmentToken | null>(null);
+  // The location whose local checks to keep on its agent before a token is shown.
+  const [offering, setOffering] = useState<string | null>(null);
+  const offeredRegion = regions?.find((region) => region.slug === offering);
 
   const onCreate = async () => {
     setFormError(null);
@@ -251,6 +279,7 @@ function RegionsCard({ org }: { org: string }) {
 
   const onMint = async (regionSlug: string) => {
     setFormError(null);
+    setOffering(null);
     try {
       const token = await mintToken.mutateAsync({ regionSlug });
       setMinted(token);
@@ -394,7 +423,9 @@ function RegionsCard({ org }: { org: string }) {
                           size="icon"
                           title={t("privateLocations.regions.mint", "New enrollment token")}
                           data-testid={`mint-token-${region.slug}`}
-                          onClick={() => onMint(region.slug)}
+                          onClick={() =>
+                            offersToKeepChecks(region) ? setOffering(region.slug) : void onMint(region.slug)
+                          }
                           disabled={mintToken.isPending}
                         >
                           <KeyRound className="h-4 w-4" />
@@ -495,6 +526,31 @@ function RegionsCard({ org }: { org: string }) {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Before the token: a second agent may take these checks. */}
+      <Dialog open={!!offeredRegion} onOpenChange={(open) => !open && setOffering(null)}>
+        <DialogContent className="max-w-2xl" data-testid="keep-checks-dialog">
+          <DialogHeader>
+            <DialogTitle>{t("privateLocations.regions.mint", "New enrollment token")}</DialogTitle>
+            <DialogDescription className="sr-only">{t("checks:agentChoice.keep.beforeSecond")}</DialogDescription>
+          </DialogHeader>
+          {offeredRegion && (
+            <>
+              <KeepChecksOffer org={org} region={offeredRegion} />
+              <div className="flex justify-end">
+                <Button
+                  variant="outline"
+                  onClick={() => void onMint(offeredRegion.slug)}
+                  disabled={mintToken.isPending}
+                  data-testid="keep-checks-continue"
+                >
+                  {t("checks:agentChoice.keep.continue")}
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <TokenRevealDialog org={org} minted={minted} onClose={() => setMinted(null)} />
     </Card>
   );
@@ -564,6 +620,25 @@ function TokenRevealDialog({
 // ---------------------------------------------------------------------------
 // Agents
 // ---------------------------------------------------------------------------
+
+// How many checks only run on an agent, and the way to move them once it is
+// away for good.
+function DedicatedChecksLink({ org, agent }: { org: string; agent: AgentInfo }) {
+  const { t } = useTranslation("checks");
+  if (!agent.dedicatedChecks) return null;
+
+  return (
+    <Link
+      to="/orgs/$org/organization/private-locations/agents/$uid"
+      params={{ org, uid: agent.uid }}
+      className="mt-1 block text-xs text-primary underline-offset-4 hover:underline"
+      data-testid={`agent-dedicated-checks-${agent.uid}`}
+    >
+      {t("agentChoice.dedicated.count", { count: agent.dedicatedChecks })}
+      {!agent.online && ` · ${t("agentChoice.move.link")}`}
+    </Link>
+  );
+}
 
 function AgentsCard({ org }: { org: string }) {
   const { t } = useTranslation(["org", "common"]);
@@ -736,6 +811,7 @@ function AgentsCard({ org }: { org: string }) {
                       <Badge variant={agent.status === "active" ? "default" : "destructive"}>
                         {agent.status}
                       </Badge>
+                      <DedicatedChecksLink org={org} agent={agent} />
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
@@ -757,19 +833,21 @@ function AgentsCard({ org }: { org: string }) {
                         {agent.status === "active" && (
                           <AgentRotateKeyAction org={org} agent={agent} />
                         )}
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title={
-                            agent.status === "active"
-                              ? t("privateLocations.agents.revoke", "Revoke agent")
-                              : t("privateLocations.agents.remove", "Remove agent")
-                          }
-                          data-testid={`revoke-agent-${agent.uid}`}
-                          onClick={() => setPendingRevoke(agent.uid)}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
+                        {agent.status !== "deleted" && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title={
+                              agent.status === "active"
+                                ? t("privateLocations.agents.revoke", "Revoke agent")
+                                : t("privateLocations.agents.remove", "Remove agent")
+                            }
+                            data-testid={`revoke-agent-${agent.uid}`}
+                            onClick={() => setPendingRevoke(agent.uid)}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -800,6 +878,21 @@ function AgentsCard({ org }: { org: string }) {
                   )}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {/* Said and offered, never a block: a compromised agent must be
+              revoked at once (spec 2026-12-28-01). */}
+          {pendingAgent && (
+            <div className="space-y-3">
+              {(pendingAgent.dedicatedChecks ?? 0) > 0 && (
+                <p className="text-sm font-medium" data-testid="revoke-agent-dedicated-checks">
+                  {t("checks:agentChoice.dedicated.revoke", {
+                    count: pendingAgent.dedicatedChecks,
+                    agent: pendingAgent.name,
+                  })}
+                </p>
+              )}
+              <MoveAgentChecks org={org} agent={pendingAgent} />
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>{t("privateLocations.cancel", "Cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={confirmRevoke} data-testid="confirm-revoke-agent">

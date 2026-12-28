@@ -249,7 +249,7 @@ type capableAgents struct {
 	asked *[]string
 }
 
-func (c capableAgents) HasLiveAgentWith(_ context.Context, _, _ string, capabilities ...string) (bool, error) {
+func (c capableAgents) HasLiveAgentWith(_ context.Context, _, _, _ string, capabilities ...string) (bool, error) {
 	*c.asked = capabilities
 
 	return c.live, nil

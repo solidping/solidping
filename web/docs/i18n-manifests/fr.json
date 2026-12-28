@@ -123,8 +123,8 @@
       "translatedHash": "sha256:be16bacf6e7ee6a4f8e7dfc00c47c8ebb324c7495e1a04d92dc23e1a63019e97"
     },
     "features/check-types.md": {
-      "sourceHash": "sha256:8c94eebe9b4f879c263f8a30d03e9569318f0529cf786e2e9b36dc498f9a60d1",
-      "translatedHash": "sha256:93671e731866cd82dd7fbcef45bf3e49f3b23605a2a546f8be68b0f03c5193c1"
+      "sourceHash": "sha256:e2288dca71922920b3c0f2ef9e9694105929786dc6356341e6cf0e923351b2dc",
+      "translatedHash": "sha256:e6d652eb8786b3c5fcf9ed1b44ed39800dcf852172f72d2760a498f988545398"
     },
     "features/config-as-code.md": {
       "sourceHash": "sha256:028d860bd037570192ed19ddf839852a5b4e118e68b6eac505f776b24cb81cdc",
@@ -143,8 +143,8 @@
       "translatedHash": "sha256:48e90c9b74234f5a952494af883a4e08431164cdff9e60b11078e20e094b834f"
     },
     "features/discovery.md": {
-      "sourceHash": "sha256:97461660d4f177515c09edb6ed18d8746e435828fc1bdfad3d22bc5d3369938a",
-      "translatedHash": "sha256:19f6d68ee0df25665d7e8808751e51899e4eca9fa0c530398b6a7a8f45ed82a8"
+      "sourceHash": "sha256:1dd8d71a01eb81f5baf3f0737e2159c0ed8aae2b5ac2f3b6bff72630197c07f7",
+      "translatedHash": "sha256:93b7edb6cc6f2d78d632d3c0784edaeedd3804c670297a5e53da19ff91cc3563"
     },
     "features/embedded-push.md": {
       "sourceHash": "sha256:7d700d2f55347b4c3c95d8f0d00075c56134c3209a510ebdedbed7c5a12aa070",
@@ -255,8 +255,8 @@
       "translatedHash": "sha256:e8cf1ecbc39dca91ee9f44c221a832604a3fd1d9f945b4a7ef21e5881378e0db"
     },
     "features/private-locations.md": {
-      "sourceHash": "sha256:6b7d43b1838afc681e59eea15a2af97f51416ec99069db2dfaf32e737a8793f2",
-      "translatedHash": "sha256:ad36629b10274d5338ab1ac0610857ea80f6ad1e5dd982a0d195a563b4cfa9e0"
+      "sourceHash": "sha256:71cfb3b914c21147faa7a1082ff08c915bb06479a68ca3f6dd2dbaf13baf4b1b",
+      "translatedHash": "sha256:446b1f7a6d8a5fd3fb9dd011e37d35f5ff4f37f96c163a28e27c09cf360b14b4"
     },
     "features/region-placement.md": {
       "sourceHash": "sha256:6fe646ebc3ecf8a5ab917c135eae77aabdce2567db675f151de8d4271961279d",

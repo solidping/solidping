@@ -58,6 +58,9 @@ exclusivement par vos agents.
 > entrée (pour le slug actuel ou précédent de votre organisation) et est normalisée ; les
 > installations existantes sont réécrites automatiquement lors de la mise à niveau.
 
+Un plan limite le nombre d'agents de votre organisation, toutes localisations confondues, et non
+le nombre de localisations.
+
 ## 2. Générer un jeton d'enrôlement {#2-mint-an-enrollment-token}
 
 Sur la ligne de la localisation, générez un **jeton d'enrôlement** (`spe_…`). Il est affiché
@@ -255,6 +258,9 @@ docker run -d --name solidping-agent \
 
 Dans Docker Compose, cela donne `group_add: ["<gid>"]`, avec le gid issu de
 `stat -c %g /var/run/docker.sock`.
+
+Dans une localisation à plusieurs agents, choisissez [l'agent sur lequel le contrôle
+s'exécute](#run-on-one-agent) : les autres ont d'autres conteneurs.
 
 ### Récupérer la valeur de `SP_AGENT_KEYS` {#getting-the-sp_agent_keys-value}
 
@@ -630,7 +636,7 @@ découverte, avec le compte de service de son propre pod et sans identifiant sto
 Enrôlez plusieurs agents dans la même localisation — chacun avec **sa propre** identité
 (propre Secret) et un jeton d'enrôlement chacun. Ils partagent le travail via le même mécanisme de
 bail que les workers cloud — si un agent meurt, ses baux expirent et un frère reprend les
-contrôles. Ne pointez jamais deux répliques de pod vers le même Secret de clés : deux agents
+contrôles, sauf ceux qui [s'exécutent sur un seul agent](#run-on-one-agent). Ne pointez jamais deux répliques de pod vers le même Secret de clés : deux agents
 présentant la même identité sont indiscernables pour le serveur, donnez donc à chaque réplique la
 sienne.
 
@@ -651,7 +657,9 @@ quand l'un d'eux s'arrête.
   tension est écrit à côté de la durée.
 - **Un moniteur de vivacité par localisation.** Créer une localisation crée aussi un contrôle,
   `Private location: <name>`, qui passe down quand aucun des agents de la localisation n'est
-  connecté, et qui avertit quand certains ne le sont pas. Il notifie via votre politique
+  connecté, et qui avertit quand certains ne le sont pas. Depuis la v0.79, il passe
+  aussi down quand un agent hors ligne a des contrôles qui
+  [ne s'exécutent que sur lui](#run-on-one-agent). Il notifie via votre politique
   d'escalade et vos intégrations comme tout contrôle, peut se trouver sous une fenêtre de
   maintenance pendant une mise à niveau planifiée d'agent, et ne compte pas dans votre quota de
   contrôles.
@@ -726,6 +734,67 @@ de l'enveloppe côté serveur, il s'enregistre donc normalement et est marqué
 *needs re-seal* jusqu'à ce qu'un agent existe.)
 :::
 
+### Exécuter un contrôle sur un seul agent {#run-on-one-agent}
+
+*Depuis la v0.79.*
+
+Les agents d'une localisation sont interchangeables : n'importe lequel exécute n'importe quel
+contrôle de la localisation. Cela convient à un contrôle de `https://intranet.acme.com`, pas à un
+contrôle qui regarde la machine de l'agent : un socket Docker local, un contrôle
+[host](./check-types.md#host) ou [systemd](./check-types.md#systemd), une cible sur `localhost`.
+Avec deux agents, un tel contrôle regarderait une machine, puis l'autre.
+
+Sous les régions, le formulaire d'un contrôle a un réglage **Exécuter sur** : **N'importe quel agent de cet emplacement** (par
+défaut), ou un agent désigné par son nom. Dans l'API, c'est le champ `agentUid` du contrôle,
+`null` pour n'importe quel agent.
+
+- Un contrôle qui s'exécute sur un seul agent a exactement une région, la localisation de cet
+  agent. Sélectionner une autre région annule le choix, et le formulaire le dit.
+- Le formulaire suggère de choisir un agent quand le contrôle regarde la machine de l'agent et que
+  la localisation a au moins deux agents. Il n'empêche jamais d'enregistrer.
+- Les listages et les crawls du contrôle s'exécutent sur le même agent, ainsi que les contrôles
+  créés à partir de ses listages.
+- Quand vous ajoutez un deuxième agent, le tableau de bord liste les contrôles qui regardent la
+  machine du premier et propose de les y garder. Rien ne change sans un clic de votre part.
+- Un export contient `agentUid` et `agentName`. Un import prend l'uid si c'est un agent actif de la
+  localisation, sinon le nom si un seul agent actif le porte. Sinon, le contrôle est refusé.
+
+**Quand l'agent est hors ligne**, aucun autre agent ne prend le relais. Le contrôle affiche
+**Aucune donnée**, n'ouvre pas d'incident lui-même, et une exécution immédiate répond que l'agent est
+hors ligne. Une seule alerte couvre tous ses contrôles : le
+[moniteur de vivacité](./check-types.md#private-location-liveness) de la localisation passe down,
+avec le nombre de contrôles qui ne s'exécutent que sur cet agent. Si vous avez désactivé ce
+moniteur, personne n'est alerté, et le formulaire le dit.
+
+:::caution Contrôles qui dépendent du moniteur de vivacité
+Le moniteur est alors down alors que les autres agents de la localisation fonctionnent encore. Si
+vous avez fait [dépendre](./check-dependencies.md) des contrôles de ce moniteur à la main, les
+incidents de ceux qui s'exécutent sur les autres agents lui sont rattachés pendant ce temps.
+:::
+
+**Pour remplacer un agent**, enrôlez le nouveau, puis déplacez vers lui les contrôles de l'ancien.
+Un agent réinstallé est un nouvel agent pour SolidPing, sauf s'il a gardé ses clés. Le déplacement
+est proposé sur la page de l'agent, sur la page Private Locations pour un agent hors ligne,
+révoqué ou supprimé, et dans la fenêtre qui révoque un agent. La révocation n'est jamais bloquée :
+les contrôles restés sur un agent révoqué affichent **Aucune donnée** et le moniteur reste down
+jusqu'à ce que vous les déplaciez. Dans l'API :
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"toAgentUid": "<uid of the new agent>"}' \
+  https://solidping.example.com/api/v1/orgs/acme/agents/<uid of the old agent>/move-checks
+```
+
+`"toAgentUid": null` remet les contrôles sur n'importe quel agent.
+
+:::note Cela ne cache pas les secrets du contrôle
+Les secrets du contrôle restent chiffrés pour chaque agent actif de sa localisation, ce qui rend le
+déplacement possible. Pour les cacher aux autres agents, utilisez une localisation séparée. Un agent
+arrivé après la saisie des secrets peut ne pas encore pouvoir les lire : SolidPing vous prévient
+quand vous le choisissez, et le contrôle s'y exécute une fois qu'ils sont partagés avec lui ou
+saisis à nouveau.
+:::
+
 ### Paramètres dans un contrôle d'une localisation privée {#parameters}
 
 *Depuis la v0.79*, `${param:KEY}` fonctionne dans les contrôles d'une localisation
@@ -779,8 +848,10 @@ l'opérateur de l'agent décide de ce qui peut être scanné.
    ```
 
    La liste contient des préfixes IPv4 masqués. Loopback, `0.0.0.0`, les plages link-local et
-   multicast sont refusées, et une liste invalide arrête l'agent au démarrage. Redémarrez l'agent :
-   la ligne de la localisation dans **Private locations** affiche alors un badge **Discovery**.
+   multicast sont refusées, et une liste invalide arrête l'agent au démarrage. Les réseaux doivent
+   aussi être dans [`SP_AGENT_ALLOWED_NETWORKS`](#local-networks), sinon leurs hôtes ne sont pas
+   sondés. Redémarrez l'agent : la ligne de la localisation dans **Private locations** affiche alors
+   un badge **Discovery**.
 2. Ouvrez **Organisation → Découverte → Nouveau contrôle d'inventaire**,
    choisissez **LAN scan**, saisissez les CIDRs (ils doivent être inclus dans
    la liste de l'agent), et exécutez le contrôle depuis la localisation.
@@ -963,8 +1034,8 @@ son marketing :
   liste avec l'agent qui prend le listage, qui doit avoir la capacité
   `check-discovery` (`SP_AGENT_CHECK_DISCOVERY_ENABLED`, activée par défaut).
   Un contrôle `docker` sur un socket local, dans une localisation à deux
-  agents, liste les deux hôtes tour à tour. Donnez à un tel contrôle une
-  localisation à un seul agent.
+  agents, liste les deux hôtes tour à tour : choisissez
+  [l'agent sur lequel il s'exécute](#run-on-one-agent).
   La section Découverte du formulaire d'un contrôle le dit aussi : pour une
   localisation dont aucun agent ne déclare la capacité, elle prévient que le
   contrôle n'y fera pas d'inventaire tant qu'un agent n'est pas mis à jour ou

@@ -75,8 +75,8 @@ audit of every path that matches a private region, done as part of the change.
 
 | # | Path | File | Org predicate |
 |---|---|---|---|
-| 1 | Deported-agent job claim | `checkjobsvc.AgentScope.apply` → `ClaimJobsForAgent` | `organization_uid = scope.OrgUID`, and `AgentScope.validate` fails closed on an org-less non-system scope |
-| 2 | Agent result submission | `agentws.agentOwnsJob` | `job.OrganizationUID == agent.OrgUID()` for org agents |
+| 1 | Deported-agent job claim | `checkjobsvc.AgentScope.apply` → `ClaimJobsForAgent` | `organization_uid = scope.OrgUID`, and `AgentScope.validate` fails closed on an org-less non-system scope. Within the org and region, a job with `check_jobs.agent_uid` only goes to that agent (`AgentScope.AgentUID`, spec 2026-12-28-01) |
+| 2 | Agent result submission | `agentws.agentOwnsJob`, then `agentws.agentChosenFor` | `agentOwnsJob`: `job.OrganizationUID == agent.OrgUID()` for org agents. `agentChosenFor`: `job.AgentUID` is unset or this agent |
 | 3 | Agent claim scope construction | `agentws.agentClaimScope` | carries `agent.OrgUID()` |
 | 4 | Reseal after enroll/revoke | `agents.Service.ResealRegion(ctx, orgUID, region)` | lists checks with `ListChecks(ctx, orgUID, …)`; `regionTargeted` only compares strings *within* that org's checks |
 | 5 | Recipient lookup for sealing | `db.ListActiveAgentsByRegion(ctx, orgUID, region)` | `organization_uid = ?` in both dialects |
@@ -87,7 +87,7 @@ audit of every path that matches a private region, done as part of the change.
 | 10 | **Cloud** worker claim | `checkjobsvc.ClaimJobs` / `ClaimJobsForCheck` (`cloudScope`) | **no org predicate — by design**, a cloud region is shared across orgs. Safe because it now *explicitly* excludes `region LIKE '@%'` in SQL, on top of `ValidateWorkerRegion` refusing an `@` worker region and `MatchesRegion` being exact-only for private regions |
 | 11a | Agent claim, built-in types | `AgentScope.CheckTypes` | a built-in job only goes to an agent reporting `check-type-<type>`; no report = the frozen `legacyCheckTypes` (spec 2026-11-26-02) |
 | 11 | System (platform) agent claim | `AgentScope{System: true}` | no org predicate, and `validate()` **rejects** a system scope pointed at an `@…` region outright |
-| 12 | Worker task claim (`workertasks.Service.Claim`, `/api/v1/agent/tasks/claim`) | `workertasks.Service.Claim` | Org agents: `organization_uid = identity.OrgUID` **and** the exact region. Cloud workers: the exact region, no org predicate. System agents are excluded (the routes refuse them) |
+| 12 | Worker task claim (`workertasks.Service.Claim`, `/api/v1/agent/tasks/claim`) | `workertasks.Service.Claim` | Org agents: `organization_uid = identity.OrgUID` **and** the exact region. Cloud workers: the exact region, no org predicate. System agents are excluded (the routes refuse them). A task with `target_worker_uid` (listing or crawl of a check that runs on one agent) only goes to that worker |
 
 Conclusion of the audit: the isolation was *already* carried by
 `organization_uid` on every private path — the org slug inside the string was

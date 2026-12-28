@@ -219,6 +219,16 @@ read at enrollment. Returns the agent row, as in the list.
 ### DELETE /api/v1/orgs/:org/agents/:uid
 Deregister an agent. Its key is invalidated and further connects are refused.
 
+### POST /api/v1/orgs/:org/agents/:uid/move-checks
+Move every check that only runs on this agent (spec 2026-12-28-01). Body
+`{"toAgentUid": "<uid>"}`, an active agent of the same location, or `null` for
+any agent; the key is required. All or nothing, with a version per check. The
+source may be offline, revoked or deleted. Returns `{count, cannotReadSecrets}`:
+the moved checks whose secrets the target cannot open yet.
+
+The agent list gives `dedicatedChecks`, the checks that only run on each agent,
+and keeps a deleted agent (status `deleted`) while it has some.
+
 ### POST /api/v1/orgs/:org/agents/:uid/rotate-sealing-key
 Ask a connected agent to rotate its sealing key (issue #1177 part B). The
 server sends the unsolicited `rotate-key-request` frame down the agent's

@@ -5,6 +5,7 @@
 --   SECTION: agent-start   workers.started_at / start_reason
 --   SECTION: slow-baseline   checks.slow_auto / slow_baseline / slow_baseline_at
 --   SECTION: agent-lan-access   workers.agent_lan_access
+--   SECTION: check-agent   checks.agent_uid / check_jobs.agent_uid
 
 -- ==========================================================================
 -- SECTION: agent-start
@@ -32,3 +33,19 @@ alter table checks add column slow_baseline_at text; -- Evaluator state: when sl
 -- Spec 2026-12-27-04. NULL = not reported (an older agent).
 -- ==========================================================================
 alter table workers add column agent_lan_access text; -- JSON {mode, networks}: the local networks the agent says its checks may reach. NULL = not reported
+
+--bun:split
+
+-- ==========================================================================
+-- SECTION: check-agent
+--
+-- Spec 2026-12-28-01. The one agent of a private location that runs the check.
+-- NULL = any agent of the location, so no existing check changes. Not a
+-- foreign key: the check keeps naming an agent that was revoked or deleted.
+-- ==========================================================================
+alter table checks     add column agent_uid text; -- Agent (agents.uid) that alone runs the check. NULL = any agent of its private location
+alter table check_jobs add column agent_uid text; -- Copy of checks.agent_uid: only this agent may claim the job. NULL = any agent of the region
+
+--bun:split
+
+create index checks_agent_uid_idx on checks (agent_uid) where agent_uid is not null;

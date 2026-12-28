@@ -23,6 +23,28 @@ Pour transmettre à quelqu'un un lien qui ouvre le formulaire de création avec 
 déjà pré-rempli, voir
 [Partager des liens de contrôle pré-remplis](../guides/prefill-check-links.md).
 
+## Le formulaire d'un contrôle {#check-form}
+
+*Depuis la v0.79.*
+
+Le formulaire qui crée et modifie un contrôle tient en une page, avec une barre qui reste en haut
+de l'écran :
+
+- **Les liens de section** (Général, Planification, Notifications, Suivi des incidents, Avancé)
+  mènent à une partie du formulaire. Un point signale une partie qui diffère des valeurs par
+  défaut, une marque rouge une partie avec un champ à corriger. Sur un téléphone, ils forment un
+  menu qui porte le nom de la partie que vous lisez.
+- **Annuler** et **Enregistrer** sont toujours à portée.
+- Sur un contrôle existant, le nombre de **modifications** non enregistrées ouvre la liste des
+  champs modifiés, avec l'ancienne et la nouvelle valeur. La valeur d'un secret n'est jamais
+  affichée.
+- Quand un champ n'est pas valide, **N à corriger** prend sa place. Il ouvre la section du premier
+  champ à corriger et y place le curseur.
+
+Les options moins courantes sont dans des sections à ouvrir. Sur un contrôle existant, elles sont
+fermées au départ, avec un résumé de leurs valeurs et un badge *personnalisé* quand elles diffèrent
+des valeurs par défaut.
+
 ## Contrôles réseau {#network-checks}
 
 ### HTTP/HTTPS {#httphttps}
@@ -2125,6 +2147,10 @@ services:
 
 Avec `docker run`, utilisez `--group-add 988`.
 
+Dans une localisation privée à plusieurs agents, choisissez [l'agent sur lequel le contrôle
+s'exécute](./private-locations.md#run-on-one-agent) : chaque agent voit les conteneurs de sa
+propre machine.
+
 ### Analyse LAN {#lan-scan}
 
 *Depuis v0.73.* Un contrôle `lan-scan` liste les hôtes d'une plage réseau et
@@ -2205,6 +2231,9 @@ l'hôte, et une région partagée ne rapporte jamais sur son propre hôte. Un co
 peut pas non plus tourner via un tunnel SSH.
 :::
 
+Si la localisation a plusieurs agents, choisissez [celui sur lequel le contrôle
+s'exécute](./private-locations.md#run-on-one-agent).
+
 ### Ressources de l'hôte {#host}
 
 Rapportez l'usage disque, mémoire et CPU de l'hôte sur lequel SolidPing tourne, en natif :
@@ -2245,6 +2274,9 @@ Sur SolidPing Cloud (SaaS), un contrôle host doit tourner depuis l'une des loca
 partagée ne rapporte jamais sur son propre hôte. Un contrôle host ne peut pas non plus tourner
 via un tunnel SSH.
 :::
+
+Si la localisation a plusieurs agents, choisissez [celui sur lequel le contrôle
+s'exécute](./private-locations.md#run-on-one-agent).
 
 ### Serveur de jeu A2S (Source / Steam) {#a2s-game-server-source--steam}
 
@@ -2814,6 +2846,8 @@ vous-même.
 |---|---|---|
 | chaque agent actif vu dans les 5 dernières minutes | Disponible | `2 agents connected` |
 | certains agents vus, d'autres non | Avertissement | `1 of 2 agents offline: office-2 last seen 13:41 UTC` |
+| un agent non vu, et des contrôles activés [ne s'exécutent que sur lui](./private-locations.md#run-on-one-agent) (depuis la v0.79) | Indisponible | `umbrel offline since 13:41 UTC: 10 checks only run on it` |
+| un agent révoqué ou supprimé a encore des contrôles activés qui ne s'exécutent que sur lui (depuis la v0.79) | Indisponible | `umbrel was revoked: 10 checks only run on it` |
 | aucun agent vu dans les 5 dernières minutes | Indisponible | `No agent connected since 13:41 UTC` |
 | aucun agent enrôlé encore | En attente | rien n'est écrit, pas d'incident |
 

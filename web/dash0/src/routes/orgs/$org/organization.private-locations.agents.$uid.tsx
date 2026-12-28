@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { useAgents, useUpdateAgent, type AgentInfo } from "@/api/hooks";
 import { ApiError } from "@/api/client";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -19,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QueryErrorView } from "@/components/shared/error-views";
 import { AgentLanAccess, LanAccessWarning } from "@/components/shared/agent-lan-access";
+import { AgentChecksCard } from "@/components/shared/agent-checks";
 import { AgentRotateKeyAction } from "@/components/shared/agent-rotate-key";
 
 // Agent edit page: the name is display only (the agent's SP_AGENT_NAME is
@@ -68,7 +70,53 @@ function AgentEditPage() {
     );
   }
 
-  return <AgentEditForm org={org} agent={agent} />;
+  return (
+    <div className="space-y-4">
+      {agent.status === "deleted" ? (
+        <DeletedAgentHeader org={org} agent={agent} />
+      ) : (
+        <AgentEditForm org={org} agent={agent} />
+      )}
+      <AgentChecksCard org={org} agent={agent} />
+    </div>
+  );
+}
+
+function BackButton({ org }: { org: string }) {
+  const { t } = useTranslation(["org"]);
+
+  return (
+    <Button
+      asChild
+      variant="ghost"
+      size="sm"
+      data-testid="agent-edit-back-button"
+    >
+      <Link
+        to="/orgs/$org/organization/private-locations"
+        params={{ org }}
+        data-testid="agent-edit-back-link"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        {t("privateLocations.reseal.back")}
+      </Link>
+    </Button>
+  );
+}
+
+// A deleted agent is only listed for the checks it left behind.
+function DeletedAgentHeader({ org, agent }: { org: string; agent: AgentInfo }) {
+  const { t } = useTranslation("checks");
+
+  return (
+    <div className="space-y-2" data-testid="agent-deleted">
+      <BackButton org={org} />
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-xl font-semibold tracking-tight">{agent.name}</h1>
+        <Badge variant="destructive">{t("agentChoice.status.deleted")}</Badge>
+      </div>
+    </div>
+  );
 }
 
 function AgentEditForm({ org, agent }: { org: string; agent: AgentInfo }) {
@@ -104,21 +152,7 @@ function AgentEditForm({ org, agent }: { org: string; agent: AgentInfo }) {
       className="max-w-2xl space-y-4"
       data-testid="agent-edit-form"
     >
-      <Button
-        asChild
-        variant="ghost"
-        size="sm"
-        data-testid="agent-edit-back-button"
-      >
-        <Link
-          to="/orgs/$org/organization/private-locations"
-          params={{ org }}
-          data-testid="agent-edit-back-link"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("privateLocations.reseal.back")}
-        </Link>
-      </Button>
+      <BackButton org={org} />
       <LanAccessWarning agents={[agent]} data-testid="lan-access-warning" />
       <Card>
         <CardHeader>

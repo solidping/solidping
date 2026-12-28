@@ -654,6 +654,8 @@ export const DASH0_IDENTICAL_ALLOWLIST: IdenticalAllowlist = {
   "maintenanceWindows:duration.minutesShort": ["pt-BR", "pt-PT"], // "m" — unit symbol
   "org:accessReview.tokens": ["pt-BR", "pt-PT"], // "Tokens" — technical term both variants use
   "org:ai.claude.title": ["pt-BR", "pt-PT", "pl", "it"], // "Claude (web / desktop)" — product name
+  "checks:agentChoice.status.offline": ["de", "pt-PT", "pl"], // "offline"
+  "checks:agentChoice.status.online": ["de", "pt-PT", "pl", "it"], // "online"
   "org:privateLocations.agents.offline": ["pt-BR", "pt-PT", "pl"], // "Offline" — protocol, format or technical label Portuguese keeps in English
   "org:privateLocations.agents.online": ["pt-BR", "pt-PT", "pl", "it"], // "Online" — protocol, format or technical label Portuguese keeps in English
   "org:privateLocations.regions.onlineCount": ["pt-BR", "pt-PT", "pl", "it"], // "{{online}}/{{total}} online" — counters with the word online

@@ -27,6 +27,8 @@ export interface CheckFormSnapshot {
   discovery: DiscoveryFormSettings;
   ipVersion: string;
   regions: { placement: string; regionCount: number | undefined; selected: string[] };
+  /** The one agent the check runs on, "" for any (spec 2026-12-28-01). */
+  agentUid: string;
   regionSpread: { value: string; unit: string };
   tracerouteOnFailure: string;
   reminderInterval: string;
@@ -59,6 +61,7 @@ export interface CheckFormNames {
   group: (uid: string) => string;
   policy: (uid: string) => string;
   region: (slug: string) => string;
+  agent: (uid: string) => string;
   connection: (uid: string) => string;
   check: (uid: string) => string;
 }
@@ -174,6 +177,12 @@ function describe(s: CheckFormSnapshot, names: CheckFormNames, t: TFunction): Fi
         regions.placement === "auto"
           ? t("checks:form.placement.autoSummary", { count: regions.regionCount ?? 2 })
           : regions.selected.map(names.region).join(", "),
+    },
+    {
+      key: "agent",
+      label: t("checks:agentChoice.label"),
+      raw: s.agentUid,
+      text: s.agentUid ? names.agent(s.agentUid) : t("checks:agentChoice.any"),
     },
     {
       key: "regionSpread",

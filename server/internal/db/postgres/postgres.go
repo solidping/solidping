@@ -2087,6 +2087,7 @@ func createCheckJobs(ctx context.Context, tx bun.Tx, check *models.Check) error 
 		checkJob.ConfigSealed = check.ConfigSealed
 		checkJob.Encrypted = check.ConfigPrivate != nil
 		checkJob.Region = &regionCopy
+		checkJob.AgentUID = check.AgentUID
 		checkJob.ScheduledAt = &scheduledAt
 
 		if _, err := tx.NewInsert().Model(checkJob).Exec(ctx); err != nil {
@@ -2774,6 +2775,13 @@ func applyPlacementPg(query *bun.UpdateQuery, update *models.CheckUpdate) *bun.U
 		query = query.Set("fail_quorum = NULL")
 	case update.FailQuorum != nil:
 		query = query.Set("fail_quorum = ?", *update.FailQuorum)
+	}
+
+	switch {
+	case update.ClearAgentUID:
+		query = query.Set("agent_uid = NULL")
+	case update.AgentUID != nil:
+		query = query.Set("agent_uid = ?", *update.AgentUID)
 	}
 
 	return query

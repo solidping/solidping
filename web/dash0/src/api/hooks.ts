@@ -282,6 +282,10 @@ export interface Check {
    * 2026-10-17-05 §17). Undefined when there is none.
    */
   regionWarnings?: { name: string; message: string; code?: string }[];
+  /** The one agent of the private location the check runs on; absent is any
+   * agent (spec 2026-12-28-01). */
+  agentUid?: string;
+  agent?: CheckAgent;
   /**
    * Where the check runs. For a pinned check, the user's explicit list; for an
    * automatically placed one, the CURRENT placement, chosen by the scheduler
@@ -450,9 +454,35 @@ export interface RegionDefinition {
   status?: "online" | "offline";
   /** When an offline region's last worker was seen. */
   offlineSince?: string;
+  /** Private locations only: their active agents, for the "Run on" setting of
+   * a check (spec 2026-12-28-01). Absent on older servers. */
+  agents?: RegionAgent[];
+}
+
+/** An agent as any member of the organization may see it. */
+export interface RegionAgent {
+  uid: string;
+  name: string;
+  online: boolean;
+}
+
+/** The one agent a check runs on, and its state (spec 2026-12-28-01). */
+export interface CheckAgent {
+  uid: string;
+  name: string;
+  status: "online" | "offline" | "revoked" | "deleted";
+}
+
+/** A check, as listed beside an agent or a private location. */
+export interface AgentCheckRef {
+  uid: string;
+  slug?: string;
+  name?: string;
 }
 
 export interface CreateCheckRequest {
+  /** The one agent of the private location the check runs on; null is any. */
+  agentUid?: string | null;
   /** Secrets sealed in the browser (spec 2026-11-08-01). */
   sealedSecrets?: SealedSecrets;
   /** Per-check path-trace policy: `inherit`, `on` or `off` (spec
@@ -562,6 +592,9 @@ export interface CreateCheckRequest {
 }
 
 export interface UpdateCheckRequest {
+  /** The one agent of the private location the check runs on; null puts it back
+   * to any agent, omit leaves it unchanged (spec 2026-12-28-01). */
+  agentUid?: string | null;
   /** Replaces every stored secret with a browser-sealed blob. */
   sealedSecrets?: SealedSecrets;
   /** With `enabled: false`, also close the check's open incidents (spec
@@ -949,6 +982,8 @@ function buildChecksUrl(
     q?: string;
     type?: string;
     checkGroupUid?: string;
+    /** Only the checks that run on this agent and no other. */
+    agentUid?: string;
     internal?: string;
     /** "true": only the first-boot samples; "false": none of them. */
     sample?: string;
@@ -971,6 +1006,7 @@ function buildChecksUrl(
   if (options?.type) params.set("type", options.type);
   if (options?.checkGroupUid)
     params.set("checkGroupUid", options.checkGroupUid);
+  if (options?.agentUid) params.set("agentUid", options.agentUid);
   if (options?.internal) params.set("internal", options.internal);
   if (options?.sample) params.set("sample", options.sample);
   if (options?.template) params.set("template", options.template);
@@ -993,6 +1029,8 @@ export function useChecks(
     /** Comma-separated check types, e.g. "ssh" or "http,tcp". */
     type?: string;
     checkGroupUid?: string;
+    /** Only the checks that run on this agent and no other. */
+    agentUid?: string;
     /** "true": only the first-boot samples; "false": none of them. */
     sample?: string;
     /** "true": only the check templates. */
@@ -1851,6 +1889,7 @@ export function useChecksMatching(org: string, filters: BulkCheckFilters, enable
 
 /** The fields of a check PATCH a bulk update accepts (spec 2026-11-05-01). */
 export interface BulkCheckChanges {
+  agentUid?: string | null;
   enabled?: boolean;
   resolveOpenIncidents?: boolean;
   period?: string;
@@ -1872,6 +1911,9 @@ export interface BulkUpdateChecksResponse {
   skipped: { uid: string; slug?: string; reason: string; message?: string }[];
   warnings?: { name: string; message: string; code?: string }[];
 }
+
+/** The most checks one bulk update accepts (server cap). */
+const MAX_BULK_CHECKS = 1000;
 
 function bulkUpdateChecks(
   org: string,
@@ -10550,6 +10592,9 @@ export interface PrivateRegion {
   /** The org turned the monitor off (deleted, which is remembered, or
    * disabled). The page offers a one-click re-enable. */
   livenessMonitorOff?: boolean;
+  /** Checks that look at the agent's own machine while any agent of the
+   * location may run them (spec 2026-12-28-01). */
+  localChecks?: AgentCheckRef[];
   /** Egress families this location's LIVE agents report — today only `ipv6`,
    * three-state ("yes" / "no" / "unknown"). See spec 2026-08-15-11. */
   capabilities?: Record<string, string>;
@@ -10607,7 +10652,8 @@ export interface AgentInfo {
   /** What the agent says it is. Null: an agent that predates it, the usual
    * SolidPing agent. */
   description?: AgentDescription | null;
-  status: "active" | "revoked";
+  /** `deleted`: only listed for the checks that still only run on it. */
+  status: "active" | "revoked" | "deleted";
   lastSeenAt?: string;
   enrolledAt: string;
   revokedAt?: string;
@@ -10661,6 +10707,9 @@ export interface AgentInfo {
   /** How long the agent may stay silent before it counts as offline:
    * max(5 min, 5 x maxIdleSeconds). */
   offlineAfterSeconds?: number;
+  /** How many checks only run on this agent (spec 2026-12-28-01). A deleted
+   * agent stays listed, with the status `deleted`, as long as it has some. */
+  dedicatedChecks?: number;
 }
 
 export interface EnrollmentToken {
@@ -10849,6 +10898,55 @@ export function useRotateAgentSealingKey(org: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["agents", org] });
     },
+  });
+}
+
+/** Everything that shows which agent a check runs on. */
+function invalidateAgentChoice(queryClient: QueryClient, org: string) {
+  for (const key of ["agents", "private-regions", "regions", "checks", "check"]) {
+    queryClient.invalidateQueries({ queryKey: [key, org] });
+  }
+}
+
+export interface MoveAgentChecksResponse {
+  count: number;
+  /** Moved checks whose secrets the new agent cannot open yet. */
+  cannotReadSecrets: AgentCheckRef[];
+}
+
+/** Moves every check that only runs on an agent to another one of its
+ * location, or to any agent (null) (spec 2026-12-28-01). */
+export function useMoveAgentChecks(org: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ uid, toAgentUid }: { uid: string; toAgentUid: string | null }) =>
+      apiFetch<MoveAgentChecksResponse>(`/api/v1/orgs/${org}/agents/${uid}/move-checks`, {
+        method: "POST",
+        body: JSON.stringify({ toAgentUid }),
+      }),
+    onSuccess: () => invalidateAgentChoice(queryClient, org),
+  });
+}
+
+/** Keeps checks any agent may run on one agent. Returns the ones the server
+ * left out. */
+export function useKeepChecksOnAgent(org: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ checkUids, agentUid }: { checkUids: string[]; agentUid: string }) => {
+      const skipped: BulkUpdateChecksResponse["skipped"] = [];
+      for (let i = 0; i < checkUids.length; i += MAX_BULK_CHECKS) {
+        const page = await bulkUpdateChecks(org, {
+          checkUids: checkUids.slice(i, i + MAX_BULK_CHECKS),
+          changes: { agentUid },
+        });
+        skipped.push(...page.skipped);
+      }
+      return skipped;
+    },
+    onSettled: () => invalidateAgentChoice(queryClient, org),
   });
 }
 

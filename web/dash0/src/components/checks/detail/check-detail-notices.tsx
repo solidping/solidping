@@ -6,9 +6,11 @@ import { formatDuration } from "@/lib/check-detail-format";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { CheckRegionOutageBanner } from "@/components/shared/region-outage-banner";
+import { CheckAgentNotice } from "@/components/checks/check-agent-notice";
 import { NeedsResealAlert } from "@/components/checks/needs-reseal-alert";
 import { RegionWarningsAlert } from "@/components/checks/region-warnings-alert";
 import { CheckRegionalIssueBanner } from "@/components/checks/regional-issue-banner";
+import { isAgentFinding } from "@/lib/check-agent";
 
 /**
  * The warnings shown above a check's summary cards: credentials to re-seal,
@@ -42,7 +44,8 @@ export function CheckDetailNotices({
           </Badge>
         </div>
       )}
-      <RegionWarningsAlert warnings={check.regionWarnings} />
+      <CheckAgentNotice org={org} check={check} isAdmin={!!authUser?.isAdmin} />
+      <RegionWarningsAlert warnings={check.regionWarnings?.filter((warning) => !isAgentFinding(warning))} />
 
       {/* Region outage (spec 2026-09-25-03): a region this check runs from is
           offline. Blind (every region down) means the check is not running at

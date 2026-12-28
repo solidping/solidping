@@ -19,6 +19,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/fclairamb/solidping/server/internal/checkagent"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/notifier"
@@ -295,6 +296,11 @@ func (s *Service) RunNow(ctx context.Context, orgSlug, identifier string) (*RunN
 
 	if len(jobs) == 0 {
 		return nil, ErrNoScheduledJob
+	}
+
+	// The one agent the check runs on is away: nobody would take the run.
+	if err := checkagent.AssertOnline(ctx, s.db.DB(), check); err != nil {
+		return nil, err
 	}
 
 	// Microsecond precision, the finest both engines store, so the value

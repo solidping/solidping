@@ -158,6 +158,23 @@ func checkTypeScope(query *bun.SelectQuery, types []string) *bun.SelectQuery {
 	})
 }
 
+// AgentRuns reports whether an agent that reported these capabilities is
+// handed the jobs of a check type: the rule of AgentScope.apply, as a function
+// of one type. described says they come from the agent's description, which
+// lists all it runs.
+func AgentRuns(checkType string, capabilities []string, described bool) bool {
+	if checkerdef.CheckType(checkType).IsPlugin() {
+		return slices.Contains(PluginTypesFromCapabilities(capabilities), checkType)
+	}
+
+	types := CheckTypesFromCapabilities(capabilities)
+	if len(types) == 0 && !described {
+		types = legacyCheckTypes
+	}
+
+	return slices.Contains(types, checkType)
+}
+
 // decodeCheckTypeSlug maps a capability slug back to the check type: a type
 // such as `freebox_line` is reported as `freebox-line`, a capability name being
 // `[a-z0-9-]+`. A slug that matches no known type is kept as is.

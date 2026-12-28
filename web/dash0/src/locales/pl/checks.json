@@ -2661,5 +2661,86 @@
     "incidentNotes": {
       "title": "Notatki zapisane przez agentów AI podczas tego incydentu"
     }
+  },
+  "agentChoice": {
+    "label": "Uruchamiaj na",
+    "any": "Dowolny agent tej lokalizacji",
+    "choose": "Wybierz agenta",
+    "status": {
+      "online": "online",
+      "offline": "offline",
+      "revoked": "unieważniony",
+      "deleted": "usunięty"
+    },
+    "help": "Żaden inny agent nie przejmuje pracy, gdy ten jest offline: kontrola pokazuje „Brak danych”.",
+    "cleared": "Wybór agenta {{agent}} został usunięty: kontrola działająca na jednym agencie ma dokładnie jeden region, lokalizację tego agenta.",
+    "listingMoved": "Ta kontrola wyświetli listę tego, co działa na {{agent}}. Kontrole utworzone z {{previous}} nadal działają na {{previous}}.",
+    "restoreMonitor": "Włącz monitor ponownie",
+    "warnings": {
+      "suggested": "Ta kontrola sprawdza maszynę samego agenta. Wybierz agenta, na którym ma działać.",
+      "cannotRun": "{{agent}} nie obsługuje tego typu kontroli: kontrola nie będzie tam działać.",
+      "noIcmp": "{{agent}} nie może wysyłać pingów ICMP: kontrola nie będzie tam działać.",
+      "secrets": "{{agent}} nie może jeszcze odczytać sekretów tej kontroli. Kontrola nie zadziała, dopóki nie zostaną mu udostępnione lub wpisane ponownie.",
+      "notMonitored": "Nikt nie dostanie alertu, gdy {{agent}} przejdzie w tryb offline: monitor jego lokalizacji jest wyłączony."
+    },
+    "errors": {
+      "type": "Ten typ kontroli nie działa na agencie.",
+      "regions": "Kontrola działająca na jednym agencie ma dokładnie jeden region, prywatną lokalizację.",
+      "unknown": "Ten agent już nie istnieje. Wybierz innego.",
+      "revoked": "Ten agent jest unieważniony. Wybierz innego.",
+      "region": "Ten agent należy do innej lokalizacji. Wybierz innego."
+    },
+    "runsOn": "Działa na {{agent}}",
+    "openAgent": "Otwórz agenta",
+    "away": {
+      "offline": "{{agent}} jest offline",
+      "revoked": "{{agent}} został unieważniony",
+      "deleted": "{{agent}} został usunięty",
+      "body": "Ta kontrola działa tylko na tym agencie, więc nie ma danych, dopóki agent nie wróci lub kontrola nie zacznie działać na innym."
+    },
+    "dedicated": {
+      "title": "Kontrole działające tylko na tym agencie",
+      "count_one": "{{count}} kontrola działa tylko na tym agencie",
+      "count_few": "{{count}} kontrole działają tylko na tym agencie",
+      "count_many": "{{count}} kontroli działa tylko na tym agencie",
+      "count_other": "{{count}} kontroli działa tylko na tym agencie",
+      "none": "Żadna kontrola nie działa tylko na tym agencie.",
+      "revoke_one": "{{count}} kontrola działa tylko na {{agent}}. Pokazuje „Brak danych”, dopóki nie zostanie przeniesiona.",
+      "revoke_few": "{{count}} kontrole działają tylko na {{agent}}. Pokazują „Brak danych”, dopóki nie zostaną przeniesione.",
+      "revoke_many": "{{count}} kontroli działa tylko na {{agent}}. Pokazują „Brak danych”, dopóki nie zostaną przeniesione.",
+      "revoke_other": "{{count}} kontroli działa tylko na {{agent}}. Pokazują „Brak danych”, dopóki nie zostaną przeniesione."
+    },
+    "move": {
+      "label": "Przenieś na",
+      "button_one": "Przenieś {{count}} kontrolę",
+      "button_few": "Przenieś {{count}} kontrole",
+      "button_many": "Przenieś {{count}} kontroli",
+      "button_other": "Przenieś {{count}} kontroli",
+      "done_one": "Przeniesiono {{count}} kontrolę",
+      "done_few": "Przeniesiono {{count}} kontrole",
+      "done_many": "Przeniesiono {{count}} kontroli",
+      "done_other": "Przeniesiono {{count}} kontroli",
+      "link": "Przenieś",
+      "unreadable": "Nowy agent nie może jeszcze odczytać sekretów tych kontroli. Nie zadziałają, dopóki sekrety nie zostaną mu udostępnione lub wpisane ponownie."
+    },
+    "keep": {
+      "title": "Kontrole lokalizacji {{location}}, które sprawdzają maszynę samego agenta",
+      "beforeSecond": "Przy drugim agencie każde uruchomienie mogłoby sprawdzać jedną albo drugą maszynę.",
+      "several": "Może je uruchomić dowolny agent tej lokalizacji, więc każde uruchomienie może sprawdzać inną maszynę.",
+      "button_one": "Zachowaj tę kontrolę na {{agent}}",
+      "button_few": "Zachowaj te {{count}} kontrole na {{agent}}",
+      "button_many": "Zachowaj te {{count}} kontroli na {{agent}}",
+      "button_other": "Zachowaj te {{count}} kontroli na {{agent}}",
+      "buttonNoAgent_one": "Zachowaj tę kontrolę na jednym agencie",
+      "buttonNoAgent_few": "Zachowaj te {{count}} kontrole na jednym agencie",
+      "buttonNoAgent_many": "Zachowaj te {{count}} kontroli na jednym agencie",
+      "buttonNoAgent_other": "Zachowaj te {{count}} kontroli na jednym agencie",
+      "done": "Te kontrole działają teraz tylko na {{agent}}",
+      "skipped_one": "Nie udało się zmienić {{count}} kontroli",
+      "skipped_few": "Nie udało się zmienić {{count}} kontroli",
+      "skipped_many": "Nie udało się zmienić {{count}} kontroli",
+      "skipped_other": "Nie udało się zmienić {{count}} kontroli",
+      "continue": "Przejdź do tokenu"
+    }
   }
 }

@@ -1,6 +1,7 @@
 package checkworker
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/audit"
+	"github.com/fclairamb/solidping/server/internal/checkagent"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/checkworker/backend"
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -38,15 +40,25 @@ func TestPrivateLocationEvaluationTable(t *testing.T) {
 	now := time.Date(2026, 9, 25, 13, 50, 0, 0, time.UTC)
 	stale := time.Date(2026, 9, 25, 13, 41, 0, 0, time.UTC)
 
+	nas := plAgent("nas", models.AgentStatusActive, ago(now, time.Second))
+	umbrelUp := plAgent("umbrel", models.AgentStatusActive, ago(now, time.Second))
+	umbrel := plAgent("umbrel", models.AgentStatusActive, &stale)
+	revoked := plAgent("umbrel", models.AgentStatusRevoked, &stale)
+	deleted := plAgent("umbrel", models.AgentStatusRevoked, &stale)
+	deleted.DeletedAt = &stale
+
 	tests := []struct {
 		name          string
 		agents        []*models.Agent
+		dependents    []checkagent.Dependent
 		everEvaluated bool
 		wantGrace     bool
 		wantStatus    checkerdef.Status
 		wantMessage   string
 		wantOnline    int
 		wantTotal     int
+		// wantDependents is nil when the output lists none.
+		wantDependents []map[string]any
 	}{
 		{
 			name:        "one agent seen 30s ago is up",
@@ -125,6 +137,50 @@ func TestPrivateLocationEvaluationTable(t *testing.T) {
 			wantMessage: "No agent connected since 2026-09-24 13:50 UTC",
 			wantTotal:   1,
 		},
+		{
+			name:        "every agent some checks only run on is connected: up",
+			agents:      []*models.Agent{nas, umbrelUp},
+			dependents:  []checkagent.Dependent{{Agent: umbrelUp, Checks: 10}},
+			wantStatus:  checkerdef.StatusUp,
+			wantMessage: "2 agents connected",
+			wantOnline:  2, wantTotal: 2,
+		},
+		{
+			name:        "an agent some checks only run on is offline: down, naming it",
+			agents:      []*models.Agent{nas, umbrel},
+			dependents:  []checkagent.Dependent{{Agent: umbrel, Checks: 10}},
+			wantStatus:  checkerdef.StatusDown,
+			wantMessage: "umbrel offline since 13:41 UTC: 10 checks only run on it",
+			wantOnline:  1, wantTotal: 2,
+			wantDependents: []map[string]any{{"name": "umbrel", "status": "offline", "checks": 10}},
+		},
+		{
+			name:        "a revoked agent one check only runs on is down until the check is moved",
+			agents:      []*models.Agent{nas, revoked},
+			dependents:  []checkagent.Dependent{{Agent: revoked, Checks: 1}},
+			wantStatus:  checkerdef.StatusDown,
+			wantMessage: "umbrel was revoked: 1 check only runs on it",
+			wantOnline:  1, wantTotal: 1,
+			wantDependents: []map[string]any{{"name": "umbrel", "status": "revoked", "checks": 1}},
+		},
+		{
+			name:        "a deleted agent is named too",
+			agents:      []*models.Agent{nas},
+			dependents:  []checkagent.Dependent{{Agent: deleted, Checks: 2}},
+			wantStatus:  checkerdef.StatusDown,
+			wantMessage: "umbrel was deleted: 2 checks only run on it",
+			wantOnline:  1, wantTotal: 1,
+			wantDependents: []map[string]any{{"name": "umbrel", "status": "deleted", "checks": 2}},
+		},
+		{
+			name:           "no agent connected at all keeps its message and names the checks",
+			agents:         []*models.Agent{umbrel},
+			dependents:     []checkagent.Dependent{{Agent: umbrel, Checks: 10}},
+			wantStatus:     checkerdef.StatusDown,
+			wantMessage:    "No agent connected since 13:41 UTC: 10 checks only run on umbrel",
+			wantTotal:      1,
+			wantDependents: []map[string]any{{"name": "umbrel", "status": "offline", "checks": 10}},
+		},
 	}
 
 	for _, tt := range tests {
@@ -132,7 +188,7 @@ func TestPrivateLocationEvaluationTable(t *testing.T) {
 			t.Parallel()
 			r := require.New(t)
 
-			status, output, grace := privateLocationEvaluation("@office", tt.agents, tt.everEvaluated, now)
+			status, output, grace := privateLocationEvaluation("@office", tt.agents, tt.dependents, tt.everEvaluated, now)
 			if tt.wantGrace {
 				r.True(grace)
 				r.Nil(output)
@@ -147,6 +203,12 @@ func TestPrivateLocationEvaluationTable(t *testing.T) {
 			r.Equal(tt.wantTotal, output[outputKeyAgentsTotal])
 			r.Equal("@office", output[outputKeyRegion])
 			r.Equal(true, output[outputKeyEvaluation])
+
+			if tt.wantDependents == nil {
+				r.NotContains(output, outputKeyDependentAgents)
+			} else {
+				r.Equal(tt.wantDependents, output[outputKeyDependentAgents])
+			}
 		})
 	}
 }
@@ -334,4 +396,79 @@ func TestPrivateLocationMonitorIgnoresAnotherOrgsAgents(t *testing.T) {
 	r.NoError(err)
 	r.Empty(env.evaluations(t, check.UID), "the foreign agent does not enroll this org's location")
 	r.Equal(models.CheckStatusCreated, env.check(t, check.UID).Status)
+}
+
+// Ten checks only run on an agent that goes offline while the location still
+// has another one: one incident and one notification for all of them, the
+// location's own, closed when the agent is back.
+func TestTenChecksOfAnOfflineAgentAreOneIncident(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	env, ctx := newPassiveEvalEnv(t)
+	env.svc.Jobs = jobsvc.NewService(env.db.DB(), env.db, env.svc.EventNotifier, nil)
+	evaluator := env.evaluator(t, "jobs-node-a")
+	monitor := env.privateLocationMonitor(t, 0)
+
+	channel := models.NewIntegration(env.org.UID, models.ConnectionTypeWebhook, "hook")
+	r.NoError(env.db.CreateChannel(ctx, channel))
+	r.NoError(env.db.CreateCheckConnection(ctx, models.NewCheckConnection(monitor.UID, channel.UID, env.org.UID)))
+
+	umbrel := env.enrollAgent(t, "umbrel", ago(time.Now(), time.Second))
+	nas := env.enrollAgent(t, "nas", ago(time.Now(), time.Second))
+
+	pinned := make([]string, 0, 10)
+
+	for i := range 10 {
+		check := models.NewCheck(env.org.UID, fmt.Sprintf("container-%d", i), string(checkerdef.CheckTypeDocker))
+		check.Regions = []string{"@office"}
+		check.AgentUID = &umbrel.UID
+		r.NoError(env.db.CreateCheck(ctx, check))
+
+		pinned = append(pinned, check.UID)
+	}
+
+	evaluate := func(want models.CheckStatus) {
+		env.setLastSeen(t, nas, time.Now())
+		env.makeDue(t, monitor)
+
+		_, _, err := evaluator.RunOnce(ctx)
+		r.NoError(err)
+		r.Equal(want, env.check(t, monitor.UID).Status)
+	}
+
+	notified := func() int {
+		count, err := env.db.DB().NewSelect().Model((*models.Job)(nil)).
+			Where("organization_uid = ?", env.org.UID).
+			Where("type = ?", "notification").Count(ctx)
+		r.NoError(err)
+
+		return count
+	}
+
+	evaluate(models.CheckStatusUp)
+
+	env.setLastSeen(t, umbrel, time.Now().Add(-10*time.Minute))
+	evaluate(models.CheckStatusDown)
+	evaluate(models.CheckStatusDown)
+
+	incidents, err := env.db.DB().NewSelect().Model((*models.Incident)(nil)).
+		Where("organization_uid = ?", env.org.UID).Count(ctx)
+	r.NoError(err)
+	r.Equal(1, incidents, "one incident, whatever the number of checks")
+	r.Equal(1, notified(), "one notification")
+
+	rows := env.evaluations(t, monitor.UID)
+	r.Contains(rows[len(rows)-1].Output[outputKeyMessage], "10 checks only run on it")
+
+	for _, uid := range pinned {
+		r.Empty(env.evaluations(t, uid), "a check of an offline agent has no result, not a failure")
+	}
+
+	env.setLastSeen(t, umbrel, time.Now())
+	evaluate(models.CheckStatusUp)
+
+	incident, err := env.db.FindActiveIncidentByCheckUID(ctx, monitor.UID)
+	r.Error(err)
+	r.Nil(incident)
 }
