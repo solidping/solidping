@@ -81,7 +81,10 @@ import {
   type TelegramChatsResult,
   canNotify,
 } from "@/api/hooks";
-import { useDiscordBotEnabled } from "@/api/public-config";
+import {
+  useDiscordBotEnabled,
+  useDiscordMessageContent,
+} from "@/api/public-config";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { WebPushEnableButton } from "@/components/notifications/WebPushEnableButton";
 import { deriveDeviceLabel } from "@/lib/browser-detection";
@@ -2698,8 +2701,13 @@ function DiscordCommentIngestionSwitch({
   onChange,
 }: DiscordSwitchProps) {
   const { t } = useTranslation("integrations");
+  const messageContent = useDiscordMessageContent();
 
   const checked = settings.comment_ingestion === "all";
+
+  // The instance does not read ordinary Discord messages, so there is nothing
+  // to capture and the switch would do nothing.
+  if (!messageContent) return null;
 
   return (
     <div className="flex items-start justify-between gap-3 rounded border bg-background p-3">

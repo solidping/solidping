@@ -366,7 +366,8 @@
       "publicKeyLabel": "Application public key",
       "publicKeyHelp": "Copy it from the Discord Developer Portal → your application → General Information. Without it, every interaction is rejected and buttons and slash commands do nothing.",
       "gatewayEnableLabel": "Enable the Discord Gateway (inbound messages)",
-      "intentHint": "The Gateway needs the privileged MESSAGE_CONTENT intent, enabled under Bot → Privileged Gateway Intents. Discord grants it freely below 100 servers and requires a review above that. Without it the bot connects but every message arrives empty, so thread comments and mention commands silently do nothing.",
+      "messageContentLabel": "Read every message (MESSAGE_CONTENT intent)",
+      "intentHint": "Only needed to capture every thread reply as an incident comment. Mention commands and direct messages work without it. When it is on, also enable Message Content Intent under Bot → Privileged Gateway Intents. Discord reviews this intent once the app reaches 10,000 users.",
       "restartHint": "Changing these takes effect on the next server restart."
     },
     "status": {

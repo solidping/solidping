@@ -365,7 +365,8 @@
       "publicKeyLabel": "应用公钥",
       "publicKeyHelp": "从 Discord 开发者门户 → 你的应用 → General Information 复制。没有它，所有交互都会被拒绝，按钮和斜杠命令都不会有任何反应。",
       "gatewayEnableLabel": "启用 Discord Gateway（入站消息）",
-      "intentHint": "Gateway 需要特权 MESSAGE_CONTENT intent，请在 Bot → Privileged Gateway Intents 中启用。服务器少于 100 个时 Discord 会直接授予，超过则需审核。没有它，机器人能连接，但所有消息都是空的，因此帖子评论和提及命令会静默失效。",
+      "messageContentLabel": "读取所有消息（MESSAGE_CONTENT intent）",
+      "intentHint": "仅在需要将每条帖子回复保存为故障评论时才需要。提及命令和私信无需它即可使用。启用后，还请在 Bot → Privileged Gateway Intents 中启用 Message Content Intent。应用达到 10,000 名用户后，Discord 会审核此 intent。",
       "restartHint": "更改这些设置会在下次服务器重启后生效。"
     },
     "status": {

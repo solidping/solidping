@@ -16,9 +16,15 @@ type DiscordOAuthConfig struct {
 	// GatewayEnabled toggles the Discord Gateway (outgoing WebSocket)
 	// supervisor. It is what makes inbound thread replies and mention commands
 	// possible at all: Discord has no HTTP event subscription for plain
-	// messages. Default false — it needs the privileged MESSAGE_CONTENT
-	// intent, which Discord gates behind review once an app reaches 100 guilds.
+	// messages. Default false: it is one more long-lived outgoing connection.
 	GatewayEnabled bool `koanf:"gateway_enabled"`
+	// MessageContentIntent makes the Gateway ask for the privileged
+	// MESSAGE_CONTENT intent. Only capturing EVERY thread reply as a comment
+	// needs it: Discord delivers the content of DMs and of messages that
+	// mention the bot without it. Discord reviews this intent once the app
+	// reaches 10,000 users, so an instance that does not use the capture turns
+	// it off. Default true, so an upgrade changes nothing.
+	MessageContentIntent bool `koanf:"message_content_intent"`
 }
 
 // Paths Discord redirects back to, appended to SP_BASE_URL. Login and the bot

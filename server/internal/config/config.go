@@ -3011,7 +3011,7 @@ func Load() (*Config, error) {
 		// panics — what Sentry is actually good at — are captured at 100%
 		// regardless of this setting.
 		Sentry:  SentryConfig{TracesSampleRate: 0.0},
-		Discord: DiscordOAuthConfig{Enabled: false},
+		Discord: DiscordOAuthConfig{Enabled: false, MessageContentIntent: true},
 		OIDC:    OIDCOAuthConfig{Enabled: false},
 		// Enforcing confidential-client secrets is the safe default; see
 		// OAuthConfig.EnforceClientSecret for the escape hatch.

@@ -365,7 +365,8 @@
       "publicKeyLabel": "アプリケーション公開鍵",
       "publicKeyHelp": "Discord Developer Portal → 自分のアプリケーション → General Information からコピーしてください。設定しないと、すべてのインタラクションが拒否され、ボタンやスラッシュコマンドは何もしません。",
       "gatewayEnableLabel": "Discord Gateway を有効にする（受信メッセージ）",
-      "intentHint": "Gateway には特権インテントの MESSAGE_CONTENT が必要で、Bot → Privileged Gateway Intents で有効にします。Discord は 100 サーバー未満では自由に付与し、それ以上では審査を要求します。設定しなくても bot は接続しますが、すべてのメッセージが空で届くため、スレッドへのコメントやメンションコマンドは黙って何もしません。",
+      "messageContentLabel": "すべてのメッセージを読み取る（MESSAGE_CONTENT インテント）",
+      "intentHint": "スレッドの返信をすべてインシデントコメントとして保存する場合にのみ必要です。メンションコマンドとダイレクトメッセージはこれがなくても動作します。オンにする場合は、Bot → Privileged Gateway Intents で Message Content Intent も有効にしてください。アプリのユーザーが 10,000 人に達すると、Discord はこのインテントを審査します。",
       "restartHint": "これらの変更は次回のサーバー再起動時に有効になります。"
     },
     "status": {

@@ -137,6 +137,10 @@ func (g *GatewaySupervisor) ingestThreadComment(ctx context.Context, msg *Gatewa
 		return // a reply in a thread we don't track
 	}
 
+	if !g.requestsMessageContent() {
+		return // the instance does not read ordinary messages
+	}
+
 	if msg.Content == "" {
 		// Empty content on a message that IS a human reply means the privileged
 		// MESSAGE_CONTENT intent is not granted. Say so once per message rather
@@ -251,10 +255,10 @@ func (g *GatewaySupervisor) captureDirectMessage(ctx context.Context, msg *Gatew
 
 	body := msg.Content
 	if strings.TrimSpace(body) == "" {
-		// An empty body here means the MESSAGE_CONTENT intent is not actually
-		// granted. Record the fact rather than a blank line, so the cause is
-		// legible in the inbox instead of looking like an empty message.
-		body = "(empty Discord message — the bot may be missing the MESSAGE_CONTENT intent)"
+		// Discord delivers the text of a DM whatever the intents, so an empty
+		// body is a message without text (an image, a sticker). Say so rather
+		// than recording a blank line.
+		body = "(Discord message without text, such as an image or a sticker)"
 	}
 
 	g.svc.support.CaptureSafe(ctx, &support.Inbound{

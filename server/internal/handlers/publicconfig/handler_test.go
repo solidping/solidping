@@ -415,7 +415,10 @@ func TestBuildDiscordBotEnabled(t *testing.T) {
 	r.NoError(err)
 	r.NotContains(string(raw), "bot-token")
 	r.NotContains(string(raw), "secret")
-	r.Contains(string(raw), `"discord":{"botEnabled":true}`)
+	r.Contains(string(raw), `"discord":{"botEnabled":true,"messageContent":false}`)
+
+	full.Discord.MessageContentIntent = true
+	r.True(publicconfig.Build(full).Discord.MessageContent)
 
 	r.False(publicconfig.Build(&config.Config{}).Discord.BotEnabled)
 }

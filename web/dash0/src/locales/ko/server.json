@@ -365,7 +365,8 @@
       "publicKeyLabel": "애플리케이션 공개 키",
       "publicKeyHelp": "Discord Developer Portal에서 애플리케이션 → 일반 정보로 이동해 복사하세요. 없으면 모든 인터랙션이 거부되고 버튼과 슬래시 명령이 동작하지 않습니다.",
       "gatewayEnableLabel": "Discord Gateway 활성화 (인바운드 메시지)",
-      "intentHint": "Gateway에는 Bot → Privileged Gateway Intents에서 활성화해야 하는 권한 MESSAGE_CONTENT 인텐트가 필요합니다. Discord는 100개 미만의 서버에서는 자유롭게 부여하고 그 이상은 검토를 요구합니다. 없으면 봇은 연결되지만 모든 메시지가 비어 있어 스레드 댓글과 멘션 명령이 조용히 동작하지 않습니다.",
+      "messageContentLabel": "모든 메시지 읽기 (MESSAGE_CONTENT 인텐트)",
+      "intentHint": "모든 스레드 답글을 인시던트 댓글로 저장할 때만 필요합니다. 멘션 명령과 다이렉트 메시지는 이 인텐트 없이도 작동합니다. 켜는 경우 Bot → Privileged Gateway Intents에서 Message Content Intent도 활성화하세요. 앱 사용자가 10,000명에 도달하면 Discord가 이 인텐트를 검토합니다.",
       "restartHint": "이 설정 변경은 다음 서버 재시작에 적용됩니다."
     },
     "status": {

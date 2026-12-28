@@ -17,6 +17,7 @@ const GATEWAY_STATUS_URL = "**/api/v1/integrations/discord/gateway/status";
 const KEY_ENABLED = "auth.discord.enabled";
 const KEY_PUBLIC_KEY = "auth.discord.public_key";
 const KEY_GATEWAY_ENABLED = "auth.discord.gateway_enabled";
+const KEY_MESSAGE_CONTENT = "auth.discord.message_content_intent";
 
 interface ParamRow {
   key: string;
@@ -143,9 +144,8 @@ test.describe("Discord Gateway settings", () => {
       /none/i,
     );
 
-    // The MESSAGE_CONTENT hint is the one piece of operator knowledge that
-    // cannot be derived from the status: the bot connects and reports Connected
-    // without the intent, and every inbound message arrives empty.
+    // What the MESSAGE_CONTENT intent is for cannot be derived from the status:
+    // the bot reports Connected with or without it.
     await expect(page.getByTestId("discord-intent-hint")).toBeVisible();
   });
 
@@ -243,6 +243,12 @@ test.describe("Discord Gateway settings", () => {
 
     await page.getByTestId("discord-public-key-input").fill("00112233aabbccdd");
     await page.getByTestId("discord-gateway-enabled").click();
+    // On by default: no stored row does not mean off.
+    await expect(page.getByTestId("discord-message-content")).toHaveAttribute(
+      "data-state",
+      "checked",
+    );
+    await page.getByTestId("discord-message-content").click();
     await page.getByTestId("discord-save").click();
 
     // The public key is deliberately NOT secret: an operator has to read it back
@@ -257,6 +263,10 @@ test.describe("Discord Gateway settings", () => {
     await expect
       .poll(() => puts.find((put) => put.key === KEY_GATEWAY_ENABLED)?.body.value)
       .toBe(true);
+
+    await expect
+      .poll(() => puts.find((put) => put.key === KEY_MESSAGE_CONTENT)?.body.value)
+      .toBe(false);
 
     // The regression guard: nothing may be written to a bare `discord.*`
     // namespace the backend never loads.
