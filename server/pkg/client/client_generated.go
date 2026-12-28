@@ -3588,30 +3588,6 @@ func (e NotificationPagingCoverageCoveredBy) Valid() bool {
 	}
 }
 
-// Defines values for OrgAgentLanAccessMode.
-const (
-	OrgAgentLanAccessModeAll        OrgAgentLanAccessMode = "all"
-	OrgAgentLanAccessModeDefaultAll OrgAgentLanAccessMode = "default-all"
-	OrgAgentLanAccessModeList       OrgAgentLanAccessMode = "list"
-	OrgAgentLanAccessModeNone       OrgAgentLanAccessMode = "none"
-)
-
-// Valid indicates whether the value is a known member of the OrgAgentLanAccessMode enum.
-func (e OrgAgentLanAccessMode) Valid() bool {
-	switch e {
-	case OrgAgentLanAccessModeAll:
-		return true
-	case OrgAgentLanAccessModeDefaultAll:
-		return true
-	case OrgAgentLanAccessModeList:
-		return true
-	case OrgAgentLanAccessModeNone:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for OrgAgentStartReason.
 const (
 	OrgAgentStartReasonBrownout OrgAgentStartReason = "brownout"
@@ -11631,22 +11607,13 @@ type OncallUserRef struct {
 type OrgAgent struct {
 	EnrolledAt  *time.Time `json:"enrolledAt,omitempty"`
 	Fingerprint *string    `json:"fingerprint,omitempty"`
-
-	// LanAccess Which local networks the checks of this agent may reach. It is set on the agent (`SP_AGENT_ALLOWED_NETWORKS`) and only reported here. Null when the agent did not report it (an older agent).
-	LanAccess *struct {
-		// Mode `default-all` reaches every network without the operator having chosen it: an agent enrolled before the setting existed.
-		Mode OrgAgentLanAccessMode `json:"mode"`
-
-		// Networks The allowed networks in CIDR notation, for the `list` mode
-		Networks []string `json:"networks"`
-	} `json:"lanAccess"`
-	LastSeenAt *time.Time `json:"lastSeenAt,omitempty"`
-	MinVersion string     `json:"minVersion"`
-	Name       string     `json:"name"`
-	Online     bool       `json:"online"`
-	Outdated   bool       `json:"outdated"`
-	Region     string     `json:"region"`
-	RevokedAt  *time.Time `json:"revokedAt,omitempty"`
+	LastSeenAt  *time.Time `json:"lastSeenAt,omitempty"`
+	MinVersion  string     `json:"minVersion"`
+	Name        string     `json:"name"`
+	Online      bool       `json:"online"`
+	Outdated    bool       `json:"outdated"`
+	Region      string     `json:"region"`
+	RevokedAt   *time.Time `json:"revokedAt,omitempty"`
 
 	// StartReason Why the agent started, as it reported it. Absent when it did not
 	StartReason *OrgAgentStartReason `json:"startReason,omitempty"`
@@ -11660,9 +11627,6 @@ type OrgAgent struct {
 	VersionSupported     bool           `json:"versionSupported"`
 	AdditionalProperties map[string]any `json:"-"`
 }
-
-// OrgAgentLanAccessMode `default-all` reaches every network without the operator having chosen it: an agent enrolled before the setting existed.
-type OrgAgentLanAccessMode string
 
 // OrgAgentStartReason Why the agent started, as it reported it. Absent when it did not
 type OrgAgentStartReason string
@@ -16725,14 +16689,6 @@ func (a *OrgAgent) UnmarshalJSON(b []byte) error {
 		delete(object, "fingerprint")
 	}
 
-	if raw, found := object["lanAccess"]; found {
-		err = runtime.JSONUnmarshal(raw, &a.LanAccess)
-		if err != nil {
-			return fmt.Errorf("error reading 'lanAccess': %w", err)
-		}
-		delete(object, "lanAccess")
-	}
-
 	if raw, found := object["lastSeenAt"]; found {
 		err = runtime.JSONUnmarshal(raw, &a.LastSeenAt)
 		if err != nil {
@@ -16875,13 +16831,6 @@ func (a OrgAgent) MarshalJSON() ([]byte, error) {
 		object["fingerprint"], err = runtime.JSONMarshal(a.Fingerprint)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'fingerprint': %w", err)
-		}
-	}
-
-	if a.LanAccess != nil {
-		object["lanAccess"], err = runtime.JSONMarshal(a.LanAccess)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'lanAccess': %w", err)
 		}
 	}
 
