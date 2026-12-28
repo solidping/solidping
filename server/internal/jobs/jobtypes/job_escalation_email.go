@@ -265,13 +265,13 @@ func retryEscalationEmail(
 	err := queueEscalationEmail(ctx, jctx, cfg, recorded)
 	if err == nil {
 		log.WarnContext(ctx, "escalation email refused temporarily, it will be retried",
-			"recipient", cfg.Address, "error", cause)
+			"recipient", email.RedactAddress(cfg.Address), "error", cause)
 
 		return 1
 	}
 
 	log.WarnContext(ctx, "failed to send escalation email, and to queue its retry",
-		"recipient", cfg.Address, "error", cause, "queueError", err)
+		"recipient", email.RedactAddress(cfg.Address), "error", cause, "queueError", err)
 	_ = jctx.DBService.MarkIncidentNotificationFailedByUID(ctx, cfg.NotificationUID, time.Now(), cause.Error())
 
 	return 0

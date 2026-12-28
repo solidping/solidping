@@ -19,10 +19,10 @@ import (
 
 // realSender is the production sender, enabled, pointed at a port nobody
 // answers on: only the seed address is refused before a connection.
-func realSender() *email.SMTPSender {
+func realSender(logger *slog.Logger) *email.SMTPSender {
 	return email.NewSender(&config.EmailConfig{
 		Enabled: true, Host: "127.0.0.1", Port: 1, From: "a@acme.test", Protocol: "none", AuthType: "noauth",
-	}, slog.Default())
+	}, logger)
 }
 
 // A job queued before the upgrade is done, not failed and not retried, and its
@@ -34,21 +34,24 @@ func TestEmailJobRun_SeedAddressIsDone(t *testing.T) {
 
 	var buf bytes.Buffer
 
+	logger := slog.New(slog.NewTextHandler(&buf, nil))
 	run := &EmailJobRun{config: EmailJobConfig{To: []string{defaults.Email}, Subject: "s", Text: "x"}}
 	jctx := &jobdef.JobContext{
 		Job:      &models.Job{},
-		Services: &services.Registry{EmailSender: realSender()},
-		Logger:   slog.New(slog.NewTextHandler(&buf, nil)),
+		Services: &services.Registry{EmailSender: realSender(logger)},
+		Logger:   logger,
 	}
 
 	r.NoError(run.Run(t.Context(), jctx))
 	r.Equal(false, jctx.Job.Output["sent"])
 	r.Equal(email.ErrSeedAddress.Error(), jctx.Job.Output["message"])
-	r.NotContains(buf.String(), "Email sent successfully")
+	r.NotContains(buf.String(), "Email sent")
 
 	// Control: any other address does reach the server, and is retried.
 	run.config.To = []string{"alice@acme.com"}
 	r.True(jobdef.IsRetryable(run.Run(t.Context(), jctx)))
+	r.Contains(buf.String(), "failed to send email")
+	r.NotContains(buf.String(), "alice@acme.com")
 }
 
 func TestEnqueueUptimeReportEmail_SkipsTheSeedAddress(t *testing.T) {
@@ -99,7 +102,7 @@ func TestEscalationEmail_SeedAddressIsAFailedPage(t *testing.T) {
 
 	r.Equal(1, page(), "positive control: counted when the sender accepts it")
 
-	world.env.jctx.Services.EmailSender = realSender()
+	world.env.jctx.Services.EmailSender = realSender(slog.Default())
 	r.Equal(0, page())
 
 	r.NoError(world.run(world.step.UID, 0, true))
