@@ -839,6 +839,44 @@ test.describe("Status page appearance editor", () => {
       .not.toBe(FOREST_LIGHT);
   });
 
+  // The iframe's `load` event fires before its page has fetched its data and
+  // started listening: a draft changed in between has to be sent again.
+  test("a preset clicked before the preview has loaded its data still reaches it", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+    const slug = await createStatusPage(page, Date.now().toString().slice(-9));
+
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(
+      (url) => url.pathname === `/api/v1/status-pages/test/${slug}`,
+      async (route) => {
+        await held;
+        await route.continue();
+      },
+    );
+
+    const previewLoaded = page.waitForEvent("requestfinished", (request) =>
+      request.url().includes(`/test/${slug}?preview=1`),
+    );
+    await openAppearance(page);
+    await expect(page.getByTestId("theme-editor")).toBeVisible();
+    await previewLoaded;
+    await expect(previewRoot(page)).toBeAttached({ timeout: 30000 });
+
+    await page.getByTestId("theme-preset-forest").click();
+    await expect(page.getByTestId("color-field-light-background-hex")).toHaveValue(FOREST_LIGHT);
+    // Past the editor's 300 ms debounce: the draft has been posted to a page
+    // that is not listening yet.
+    await page.waitForTimeout(1500);
+    release();
+
+    await expect
+      .poll(() => backgroundOf(previewRoot(page)), { timeout: 15000 })
+      .toBe(FOREST_LIGHT);
+  });
+
   test("a theme can be copied, exported and imported as JSON", async ({ authenticatedPage }) => {
     const page = authenticatedPage;
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);

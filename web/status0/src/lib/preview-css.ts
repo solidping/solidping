@@ -13,10 +13,16 @@ import type { ThemeSettings } from "@/lib/theme-css";
  * preview to light or dark by toggling `html.dark`, WITHOUT writing the
  * visitor's stored preference; `null` hands control back to that preference.
  * Each message replaces the previous draft wholesale.
+ *
+ * The page answers with `{type: "sp:preview-ready"}` once it listens: its
+ * listeners only exist after its data is fetched, well after the iframe's
+ * `load`, so the editor sends its drafts again then.
  */
 export const PREVIEW_THEME_MESSAGE_TYPE = "sp:preview-theme";
 
 export type PreviewMode = "light" | "dark" | null;
+
+export const PREVIEW_READY_MESSAGE_TYPE = "sp:preview-ready";
 
 export interface PreviewThemeMessage {
   type: typeof PREVIEW_THEME_MESSAGE_TYPE;
@@ -167,4 +173,21 @@ export function usePreviewTheme(fetched: ThemeSettings | undefined): ThemeSettin
 
   if (draft) return draft.theme ?? undefined;
   return fetched;
+}
+
+/** Tells the embedding editor, on our own origin only, to send its drafts. */
+export function announcePreviewReady(self: Window): void {
+  if (self.parent === self) return;
+  self.parent.postMessage({ type: PREVIEW_READY_MESSAGE_TYPE }, self.location.origin);
+}
+
+/**
+ * Announces a preview page as ready. Call it AFTER usePreviewCss and
+ * usePreviewTheme: effects run in order, so their listeners exist by then.
+ */
+export function useAnnouncePreviewReady(): void {
+  useEffect(() => {
+    if (!isPreviewMode()) return;
+    announcePreviewReady(window);
+  }, []);
 }
