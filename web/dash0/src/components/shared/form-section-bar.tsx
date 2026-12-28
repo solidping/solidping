@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronDown, CircleAlert, Loader2, Pencil, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { FormChange } from "@/lib/form-changes";
+import { NO_CAPTURE_CLASS } from "@/lib/no-capture";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -333,7 +334,14 @@ export function FormSectionBar({
   );
 }
 
-/** "2 changes", and what they are: field, old value, new value. */
+/**
+ * "2 changes", and what they are: field, old value, new value.
+ *
+ * The values are typed ones shown as page text, which the session replay would
+ * record: `maskAllInputs` only covers form fields. Every value is therefore
+ * blocked with `ph-no-capture`, whatever its key, so a new field cannot be
+ * missed. The label of the field stays readable in the replay.
+ */
 function ChangeList({ changes }: { changes: FormChange[] }) {
   const { t } = useTranslation("common");
   const titleId = useId();
@@ -369,8 +377,8 @@ function ChangeList({ changes }: { changes: FormChange[] }) {
                 <div className="text-muted-foreground">{t("formBar.edited")}</div>
               ) : (
                 <>
-                  <div className="line-clamp-3 text-muted-foreground">{value(change.before)}</div>
-                  <div className="line-clamp-3">
+                  <div className={cn("line-clamp-3 text-muted-foreground", NO_CAPTURE_CLASS)}>{value(change.before)}</div>
+                  <div className={cn("line-clamp-3", NO_CAPTURE_CLASS)}>
                     <span className="text-muted-foreground">→ </span>
                     {value(change.after)}
                   </div>

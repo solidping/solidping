@@ -76,6 +76,25 @@ describe("checkFormChanges", () => {
     expect(JSON.stringify(list)).not.toContain("hunter2");
   });
 
+  // Shown to the person who edits, on purpose: what keeps the address (its local
+  // part is a token) out of the session replay is the `ph-no-capture` of the
+  // list, see form-section-bar.test.tsx.
+  it("reports both values of a changed delivery address", () => {
+    const smtp = (address: string) =>
+      moduleFor("smtp").fromConfig({ host: "mail.acme.com", send_email: "true", mail_from: "probe@acme.com", delivery_to: address });
+    const list = changes(
+      { config: smtp("new-token@inbox.acme.com") },
+      { type: "smtp", config: smtp("old-token@inbox.acme.com") },
+    );
+    expect(list).toEqual([
+      expect.objectContaining({
+        key: "config.delivery_to",
+        before: "old-token@inbox.acme.com",
+        after: "new-token@inbox.acme.com",
+      }),
+    ]);
+  });
+
   it("still reports an edit that the config does not carry yet", () => {
     const config = { ...(http({ url: "https://acme.com" }) as object), draft: "x" };
     expect(changes({ config })).toEqual([{ key: "config", label: "Identity & target", before: null, after: null }]);
