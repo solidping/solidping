@@ -2142,7 +2142,8 @@
       "failed": "Não foi possível excluir os monitores",
       "partial_one": "{{count}} monitor não pôde ser excluído",
       "partial_other": "{{count}} monitores não puderam ser excluídos",
-      "integrations": "Integrações"
+      "integrations": "Integrações",
+      "dependsOn": "Depende de"
     },
     "integrations": {
       "title_one": "Integrações de {{count}} monitor",
@@ -2165,6 +2166,25 @@
       "updated_one": "{{count}} monitor atualizado",
       "updated_other": "{{count}} monitores atualizados",
       "failed": "Não foi possível atualizar as integrações"
+    },
+    "dependsOn": {
+      "title_one": "Adicionar uma dependência a {{count}} monitor",
+      "title_other": "Adicionar uma dependência a {{count}} monitores",
+      "pick": "Escolha o monitor do qual estes monitores dependem. As outras dependências ficam como estão.",
+      "willUpdate_one": "{{count}} monitor dependerá de {{name}}.",
+      "willUpdate_other": "{{count}} monitores dependerão de {{name}}.",
+      "unchanged_one": "{{count}} já depende dele.",
+      "unchanged_other": "{{count}} já dependem dele.",
+      "self": "1 é o próprio monitor pai.",
+      "loop_one": "{{count}} criaria um ciclo.",
+      "loop_other": "{{count}} criariam um ciclo.",
+      "willSkip_one": "{{count}} monitor ficará inalterado.",
+      "willSkip_other": "{{count}} monitores ficarão inalterados.",
+      "previewFailed": "Não foi possível pré-visualizar a alteração",
+      "confirm": "Adicionar dependência",
+      "updated_one": "Dependência adicionada a {{count}} monitor",
+      "updated_other": "Dependência adicionada a {{count}} monitores",
+      "failed": "Não foi possível adicionar a dependência"
     }
   },
   "systemd": {

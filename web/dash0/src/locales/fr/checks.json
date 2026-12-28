@@ -2142,7 +2142,8 @@
       "failed": "Impossible de supprimer les checks",
       "partial_one": "{{count}} check n'a pas pu être supprimé",
       "partial_other": "{{count}} checks n'ont pas pu être supprimés",
-      "integrations": "Intégrations"
+      "integrations": "Intégrations",
+      "dependsOn": "Dépend de"
     },
     "integrations": {
       "title_one": "Intégrations de {{count}} contrôle",
@@ -2165,6 +2166,25 @@
       "updated_one": "{{count}} contrôle mis à jour",
       "updated_other": "{{count}} contrôles mis à jour",
       "failed": "Impossible de mettre à jour les intégrations"
+    },
+    "dependsOn": {
+      "title_one": "Ajouter une dépendance à {{count}} contrôle",
+      "title_other": "Ajouter une dépendance à {{count}} contrôles",
+      "pick": "Choisissez le contrôle dont dépendent ces contrôles. Leurs autres dépendances ne changent pas.",
+      "willUpdate_one": "{{count}} contrôle dépendra de {{name}}.",
+      "willUpdate_other": "{{count}} contrôles dépendront de {{name}}.",
+      "unchanged_one": "{{count}} en dépend déjà.",
+      "unchanged_other": "{{count}} en dépendent déjà.",
+      "self": "1 est le parent lui-même.",
+      "loop_one": "{{count}} créerait une boucle.",
+      "loop_other": "{{count}} créeraient une boucle.",
+      "willSkip_one": "{{count}} contrôle restera inchangé.",
+      "willSkip_other": "{{count}} contrôles resteront inchangés.",
+      "previewFailed": "Impossible de prévisualiser le changement",
+      "confirm": "Ajouter la dépendance",
+      "updated_one": "Dépendance ajoutée à {{count}} contrôle",
+      "updated_other": "Dépendance ajoutée à {{count}} contrôles",
+      "failed": "Impossible d'ajouter la dépendance"
     }
   },
   "systemd": {

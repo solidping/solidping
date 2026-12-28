@@ -2072,7 +2072,8 @@
       "deleted_other": "{{count}} 件のチェックを削除しました",
       "failed": "チェックを削除できませんでした",
       "partial_other": "{{count}} 件のチェックを削除できませんでした",
-      "integrations": "インテグレーション"
+      "integrations": "インテグレーション",
+      "dependsOn": "依存先"
     },
     "integrations": {
       "title_other": "{{count}} 件のチェックのインテグレーション",
@@ -2089,6 +2090,19 @@
       "confirm": "適用",
       "updated_other": "{{count}} 件のチェックを更新しました",
       "failed": "インテグレーションを更新できませんでした"
+    },
+    "dependsOn": {
+      "title_other": "{{count}} 件のチェックに依存関係を追加",
+      "pick": "これらのチェックが依存するチェックを選択します。他の依存関係は変わりません。",
+      "willUpdate_other": "{{count}} 件のチェックが {{name}} に依存するようになります。",
+      "unchanged_other": "{{count}} 件はすでに依存しています。",
+      "self": "1 件は親チェック自身です。",
+      "loop_other": "{{count}} 件は循環を発生させます。",
+      "willSkip_other": "{{count}} 件のチェックは変更されません。",
+      "previewFailed": "変更をプレビューできませんでした",
+      "confirm": "依存関係を追加",
+      "updated_other": "{{count}} 件のチェックに依存関係を追加しました",
+      "failed": "依存関係を追加できませんでした"
     }
   },
   "systemd": {

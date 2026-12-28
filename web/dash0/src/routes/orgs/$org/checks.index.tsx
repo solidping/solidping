@@ -49,6 +49,7 @@ import { AutoPlacementBulkDialog } from "@/components/checks/auto-placement-bulk
 import { SetRegionsBulkDialog } from "@/components/checks/set-regions-bulk";
 import { MoveGroupBulkDialog } from "@/components/checks/move-group-bulk";
 import { SetPeriodBulkDialog } from "@/components/checks/set-period-bulk";
+import { AddDependencyBulkDialog } from "@/components/checks/add-dependency-bulk";
 import { SetIntegrationsBulkDialog } from "@/components/checks/set-integrations-bulk";
 import { DeleteBulkDialog } from "@/components/checks/delete-bulk";
 import { SetEnabledBulkDialog } from "@/components/checks/set-enabled-bulk";
@@ -1810,6 +1811,7 @@ function ChecksIndexPage() {
   const [moveGroupOpen, setMoveGroupOpen] = useState(false);
   const [setPeriodOpen, setSetPeriodOpen] = useState(false);
   const [setIntegrationsOpen, setSetIntegrationsOpen] = useState(false);
+  const [addDependencyOpen, setAddDependencyOpen] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkDisableOpen, setBulkDisableOpen] = useState(false);
   const [bulkEnableOpen, setBulkEnableOpen] = useState(false);
@@ -2312,6 +2314,13 @@ function ChecksIndexPage() {
         checkUids={selectedList}
         open={setIntegrationsOpen}
         onOpenChange={setSetIntegrationsOpen}
+        onApplied={clearSelection}
+      />
+      <AddDependencyBulkDialog
+        org={org}
+        checkUids={selectedList}
+        open={addDependencyOpen}
+        onOpenChange={setAddDependencyOpen}
         onApplied={clearSelection}
       />
       <SetPeriodBulkDialog
@@ -3135,6 +3144,14 @@ function ChecksIndexPage() {
             data-testid="checks-bulk-integrations-button"
           >
             {t("bulkSelection.bulk.integrations")}…
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setAddDependencyOpen(true)}
+            data-testid="checks-bulk-depends-on-button"
+          >
+            {t("bulkSelection.bulk.dependsOn")}…
           </Button>
           <Button
             variant="outline"

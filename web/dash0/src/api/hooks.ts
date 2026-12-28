@@ -1903,6 +1903,8 @@ export interface BulkCheckChanges {
   recoveryPeriodSeconds?: number;
   /** Bulk only, and alone: bindings added to and removed from each check. */
   integrations?: { add?: string[]; remove?: string[] };
+  /** Bulk only, and alone: one parent check added to each check. */
+  dependsOn?: { parentCheckUid: string; kind: DependencyKind; description?: string };
 }
 
 /** Response of PATCH /checks: the checks updated (or that would be) and the
@@ -1910,7 +1912,8 @@ export interface BulkCheckChanges {
 export interface BulkUpdateChecksResponse {
   dryRun: boolean;
   data: { uid: string; slug?: string; name?: string }[];
-  skipped: { uid: string; slug?: string; reason: string; message?: string }[];
+  /** `code` (DEPENDENCY_SELF, DEPENDENCY_CYCLE) tells some rejections apart. */
+  skipped: { uid: string; slug?: string; reason: string; code?: string; message?: string }[];
   warnings?: { name: string; message: string; code?: string }[];
 }
 
@@ -2012,6 +2015,9 @@ export function useBulkUpdateChecks(org: string) {
       queryClient.invalidateQueries({ queryKey: ["bulkUpdateChecksPreview", org] });
       // The bindings of a check, when the changes are integrations.
       queryClient.invalidateQueries({ queryKey: ["checkConnections", org] });
+      // Its dependencies and the graph, when the change is a parent.
+      queryClient.invalidateQueries({ queryKey: ["dependencies", org] });
+      queryClient.invalidateQueries({ queryKey: ["dependencyGraph", org] });
       // Disabling can resolve the checks' open incidents (issue 1750).
       queryClient.invalidateQueries({ queryKey: ["incidents", org] });
       // A bulk move to group "none" changes the rail's Ungrouped counter

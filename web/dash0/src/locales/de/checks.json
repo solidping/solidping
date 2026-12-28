@@ -2142,7 +2142,8 @@
       "failed": "Die Checks konnten nicht gelöscht werden",
       "partial_one": "{{count}} Check konnte nicht gelöscht werden",
       "partial_other": "{{count}} Checks konnten nicht gelöscht werden",
-      "integrations": "Integrationen"
+      "integrations": "Integrationen",
+      "dependsOn": "Hängt ab von"
     },
     "integrations": {
       "title_one": "Integrationen von {{count}} Check",
@@ -2165,6 +2166,25 @@
       "updated_one": "{{count}} Check aktualisiert",
       "updated_other": "{{count}} Checks aktualisiert",
       "failed": "Die Integrationen konnten nicht aktualisiert werden"
+    },
+    "dependsOn": {
+      "title_one": "Abhängigkeit zu {{count}} Check hinzufügen",
+      "title_other": "Abhängigkeit zu {{count}} Checks hinzufügen",
+      "pick": "Wählen Sie den Check, von dem diese Checks abhängen. Ihre anderen Abhängigkeiten bleiben unverändert.",
+      "willUpdate_one": "{{count}} Check wird von {{name}} abhängen.",
+      "willUpdate_other": "{{count}} Checks werden von {{name}} abhängen.",
+      "unchanged_one": "{{count}} hängt bereits davon ab.",
+      "unchanged_other": "{{count}} hängen bereits davon ab.",
+      "self": "1 ist der übergeordnete Check selbst.",
+      "loop_one": "{{count}} würde eine Schleife erzeugen.",
+      "loop_other": "{{count}} würden eine Schleife erzeugen.",
+      "willSkip_one": "{{count}} Check bleibt unverändert.",
+      "willSkip_other": "{{count}} Checks bleiben unverändert.",
+      "previewFailed": "Die Änderung konnte nicht geprüft werden",
+      "confirm": "Abhängigkeit hinzufügen",
+      "updated_one": "Abhängigkeit zu {{count}} Check hinzugefügt",
+      "updated_other": "Abhängigkeit zu {{count}} Checks hinzugefügt",
+      "failed": "Die Abhängigkeit konnte nicht hinzugefügt werden"
     }
   },
   "systemd": {

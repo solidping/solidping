@@ -2072,7 +2072,8 @@
       "deleted_other": "{{count}}개 체크가 삭제되었습니다",
       "failed": "체크를 삭제할 수 없습니다",
       "partial_other": "{{count}}개 체크를 삭제하지 못했습니다",
-      "integrations": "통합"
+      "integrations": "통합",
+      "dependsOn": "의존 대상"
     },
     "integrations": {
       "title_other": "체크 {{count}}개의 통합",
@@ -2089,6 +2090,19 @@
       "confirm": "적용",
       "updated_other": "체크 {{count}}개를 업데이트했습니다",
       "failed": "통합을 업데이트할 수 없습니다"
+    },
+    "dependsOn": {
+      "title_other": "체크 {{count}}개에 의존성 추가",
+      "pick": "이 체크들이 의존하는 체크를 선택하세요. 다른 의존성은 그대로 유지됩니다.",
+      "willUpdate_other": "체크 {{count}}개가 {{name}}에 의존하게 됩니다.",
+      "unchanged_other": "{{count}}개는 이미 의존하고 있습니다.",
+      "self": "1개는 상위 체크 자신입니다.",
+      "loop_other": "{{count}}개는 순환을 만듭니다.",
+      "willSkip_other": "체크 {{count}}개는 변경되지 않습니다.",
+      "previewFailed": "변경 사항을 미리 볼 수 없습니다",
+      "confirm": "의존성 추가",
+      "updated_other": "체크 {{count}}개에 의존성을 추가했습니다",
+      "failed": "의존성을 추가할 수 없습니다"
     }
   },
   "systemd": {

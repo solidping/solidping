@@ -18,6 +18,9 @@ export interface CheckPickerProps {
   selectedLabel?: string;
   /** Optional data-testid for the trigger button (e.g. "badge-check-select"). */
   triggerTestId?: string;
+  /** Forwarded to the Radix Popover. Set it when the picker is inside a modal
+   * dialog, whose scroll lock otherwise stops the list from scrolling. */
+  modal?: boolean;
 }
 
 const SEARCH_DEBOUNCE_MS = 150;
@@ -32,6 +35,7 @@ export function CheckPicker({
   disabled,
   selectedLabel,
   triggerTestId,
+  modal,
 }: CheckPickerProps) {
   const { t } = useTranslation(["dependencies", "common"]);
   const [open, setOpen] = useState(false);
@@ -113,7 +117,7 @@ export function CheckPicker({
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen} modal={modal}>
       <PopoverTrigger asChild>
         <Button
           type="button"

@@ -2142,7 +2142,8 @@
       "failed": "Could not delete the checks",
       "partial_one": "{{count}} check could not be deleted",
       "partial_other": "{{count}} checks could not be deleted",
-      "integrations": "Integrations"
+      "integrations": "Integrations",
+      "dependsOn": "Depends on"
     },
     "integrations": {
       "title_one": "Integrations of {{count}} check",
@@ -2165,6 +2166,25 @@
       "updated_one": "{{count}} check updated",
       "updated_other": "{{count}} checks updated",
       "failed": "Could not update the integrations"
+    },
+    "dependsOn": {
+      "title_one": "Add a dependency to {{count}} check",
+      "title_other": "Add a dependency to {{count}} checks",
+      "pick": "Choose the check these checks rely on. Their other dependencies stay as they are.",
+      "willUpdate_one": "{{count}} check will depend on {{name}}.",
+      "willUpdate_other": "{{count}} checks will depend on {{name}}.",
+      "unchanged_one": "{{count}} already does.",
+      "unchanged_other": "{{count}} already do.",
+      "self": "1 is the parent itself.",
+      "loop_one": "{{count}} would create a loop.",
+      "loop_other": "{{count}} would create a loop.",
+      "willSkip_one": "{{count}} check will be left untouched.",
+      "willSkip_other": "{{count}} checks will be left untouched.",
+      "previewFailed": "Could not preview the change",
+      "confirm": "Add dependency",
+      "updated_one": "Dependency added to {{count}} check",
+      "updated_other": "Dependency added to {{count}} checks",
+      "failed": "Could not add the dependency"
     }
   },
   "systemd": {
