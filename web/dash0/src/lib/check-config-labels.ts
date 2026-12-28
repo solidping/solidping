@@ -10,6 +10,7 @@ import type { TFunction } from "i18next";
  */
 const CONFIG_LABELS: Record<string, string | readonly string[]> = {
   ai: "misc.script",
+  allservers: "game.allServers",
   allowedhosts: "misc.jsAllowedHosts",
   apikey: "game.apiKey",
   "reputation.apikey": "reputation.apiKey",
