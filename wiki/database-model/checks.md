@@ -120,7 +120,7 @@ incident up under its root cause.
 - `parent_check_uid` → checks(uid)
 - `child_check_uid` → checks(uid)
 
-**Constraints**: unique on (parent_check_uid, child_check_uid); check `parent_check_uid <> child_check_uid`
+**Constraints**: unique on (parent_check_uid, child_check_uid), soft-deleted rows included (adding a removed edge again takes over its row, with a new uid); check `parent_check_uid <> child_check_uid`
 
 ---
 

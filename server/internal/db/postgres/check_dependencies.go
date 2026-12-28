@@ -11,10 +11,36 @@ import (
 )
 
 // CreateCheckDependency inserts a new edge.
+//
+// The unique (parent, child) constraint also covers soft-deleted rows, so
+// adding a removed edge again conflicts with its old row. That row is taken
+// over by the new edge, uid included: the caller's dep.UID is the stored one,
+// and the removed uid stays gone. An active edge is left untouched and reported
+// as models.ErrCheckDependencyExists.
 func (s *Service) CreateCheckDependency(ctx context.Context, dep *models.CheckDependency) error {
-	_, err := s.db.NewInsert().Model(dep).Exec(ctx)
+	res, err := s.db.NewInsert().
+		Model(dep).
+		On("CONFLICT (parent_check_uid, child_check_uid) DO UPDATE").
+		Set("uid = EXCLUDED.uid").
+		Set("organization_uid = EXCLUDED.organization_uid").
+		Set("kind = EXCLUDED.kind").
+		Set("description = EXCLUDED.description").
+		Set("created_at = EXCLUDED.created_at").
+		Set("updated_at = EXCLUDED.updated_at").
+		Set("deleted_at = NULL").
+		Where("\"check_dependency\".deleted_at IS NOT NULL").
+		Exec(ctx)
 	if err != nil {
 		return fmt.Errorf("create check dependency: %w", err)
+	}
+
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("create check dependency rows affected: %w", err)
+	}
+
+	if affected == 0 {
+		return models.ErrCheckDependencyExists
 	}
 
 	return nil
