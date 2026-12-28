@@ -229,6 +229,22 @@ func (s *Service) createPrivateLocationMonitor(
 	return s.db.GetCheck(ctx, orgUID, response.UID)
 }
 
+// PrivateLocationDependents names the checks that go through a private
+// location: it cannot be deleted before them.
+func (s *Service) PrivateLocationDependents(ctx context.Context, orgUID, slug string) ([]string, error) {
+	monitor, err := s.PrivateLocationMonitor(ctx, orgUID, slug)
+	if err != nil || monitor == nil {
+		return nil, err
+	}
+
+	dependents, err := s.db.ListChecksByTunnelCheckUID(ctx, orgUID, monitor.UID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list tunnel dependents: %w", err)
+	}
+
+	return dependentLabels(dependents), nil
+}
+
 // RemovePrivateLocationMonitor deletes the monitor of a private location that
 // is being deleted. It records NO opt-out: the location itself is gone. Call it
 // after the location was removed from the org's definitions.

@@ -9,17 +9,21 @@ import (
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/checkers/checksocks5"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkssh"
+	"github.com/fclairamb/solidping/server/internal/integrations/relaytunnel"
 	"github.com/fclairamb/solidping/server/internal/integrations/socks5tunnel"
 	"github.com/fclairamb/solidping/server/internal/integrations/sshtunnel"
 )
 
 // HopConfig is one ready-to-dial hop: the tunnel check's uid and type, and
-// its decrypted config (SSH or SOCKS5, the other is nil).
+// its decrypted config (SSH, SOCKS5 or Location, the others are nil).
 type HopConfig struct {
 	UID    string
 	Type   checkerdef.CheckType
 	SSH    *checkssh.SSHConfig
 	SOCKS5 *checksocks5.SOCKS5Config
+	// Location is a private location, and relays finds its agents.
+	Location *relaytunnel.Location
+	relays   *relaytunnel.Router
 }
 
 // hopDialer is what every hop type provides once established.
@@ -70,6 +74,20 @@ func (c *Chain) TunnelFailure() error {
 
 	if err := c.hops[last].dialer.TunnelFailure(); err != nil {
 		return c.hopError(last, err)
+	}
+
+	return nil
+}
+
+// RelayTimings returns what the agent of the private location the route goes
+// through measured, nil for a route without one.
+func (c *Chain) RelayTimings() *relaytunnel.Timings {
+	if c == nil || len(c.hops) == 0 {
+		return nil
+	}
+
+	if location, ok := c.hops[0].dialer.(*relaytunnel.Dialer); ok {
+		return location.Timings()
 	}
 
 	return nil
@@ -149,6 +167,14 @@ func dialHop(ctx context.Context, hop HopConfig, parent checkerdef.ContextDialer
 		}
 
 		return dialer, nil, nil
+	// Its agents connect from their own network: always the outermost hop.
+	case hop.Type == checkerdef.CheckTypePrivateLocation && hop.Location != nil && parent == nil:
+		dialer, err := relaytunnel.Dial(ctx, hop.relays, *hop.Location)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		return dialer, dialer, nil
 	default:
 		return nil, nil, &Error{Op: opLoad, Err: fmt.Errorf("%w: %s is %q", ErrNotTunnelCheck, hop.UID, hop.Type)}
 	}

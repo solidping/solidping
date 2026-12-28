@@ -41,6 +41,23 @@ type AgentDescription struct {
 	CheckTypes []string `json:"checkTypes"`
 	// Capabilities are what it can do on top of its checks (Capability*).
 	Capabilities []string `json:"capabilities"`
+	// Relay is what the agent relays connections to, nil when it relays none.
+	Relay *AgentRelay `json:"relay,omitempty"`
+}
+
+// Relays reports whether checks that run on a server can go through the agent.
+// Unlike for a check type, an agent without a description never can.
+func (d *AgentDescription) Relays() bool {
+	return d != nil && slices.Contains(d.Capabilities, CapabilityRelay)
+}
+
+// RelayOrNil is Relay, nil without a description.
+func (d *AgentDescription) RelayOrNil() *AgentRelay {
+	if d == nil {
+		return nil
+	}
+
+	return d.Relay
 }
 
 // CapabilitySet is the description as one set of the names stored in
@@ -72,6 +89,10 @@ func (d *AgentDescription) Validate() error {
 
 	if len(d.Software) > maxDescriptionText || len(d.Device) > maxDescriptionText {
 		return fmt.Errorf("%w: device or software too long", ErrInvalidAgentDescription)
+	}
+
+	if err := d.Relay.validate(); err != nil {
+		return err
 	}
 
 	if err := ValidateCapabilitySet(d.CapabilitySet()); err != nil {

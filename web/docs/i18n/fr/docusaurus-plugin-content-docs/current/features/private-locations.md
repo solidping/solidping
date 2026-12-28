@@ -795,6 +795,39 @@ quand vous le choisissez, et le contrôle s'y exécute une fois qu'ils sont part
 saisis à nouveau.
 :::
 
+### Les contrôles qu'un petit appareil ne peut pas exécuter {#relay}
+
+*Depuis la v0.79.* Une carte ESP32 exécute elle-même les contrôles `icmp`, `dns`, `tcp` et
+`http`. Pour les autres types basés sur TCP (bases de données, brokers, messagerie, SSH et
+plus), elle peut ouvrir la connexion d'un contrôle qui s'exécute sur les serveurs de SolidPing.
+Le formulaire de contrôle le propose quand vous choisissez la localisation : *S'exécute sur les
+serveurs de SolidPing, via Maison*. Son fonctionnement est décrit dans
+[Tunnels](./tunnels.md#through-a-private-location).
+
+Rien n'est relayé tant que vous ne l'autorisez pas **sur la carte elle-même** : maintenez son
+bouton 5 secondes, rejoignez son réseau et remplissez le champ **Addresses other checks may
+reach** de sa page de configuration, une adresse par ligne, 16 au plus :
+
+| Ligne | Autorise |
+|---|---|
+| `192.168.1.20:5432` | Un port d'une adresse |
+| `nas.lan:22` | Un port d'une machine, par son nom sur votre réseau |
+| `192.168.1.0/24:5432` | Un port de toute une plage |
+| `192.168.0.0/16` | Tous les ports d'une plage |
+
+- La carte elle-même et les adresses multicast, broadcast et link-local (`169.254.x.x`) sont
+  toujours refusées. Une adresse d'internet l'est aussi, sauf si une ligne la nomme.
+- Les règles s'appliquent à l'adresse vers laquelle un nom se résout : un nom absent de la liste
+  ne permet pas d'atteindre une adresse qui n'y est pas.
+- Le tableau de bord montre la liste sur la page de l'agent mais ne peut pas la changer, et une
+  modification est enregistrée dans les [événements](./events.md) de l'organisation
+  (`agent.relay_changed`).
+- La liste ne concerne que les contrôles relayés. Ceux que la carte exécute elle-même ne sont
+  pas limités par elle.
+
+Gardez la liste aussi courte que vos contrôles le permettent. Quiconque peut modifier les
+contrôles de votre organisation peut atteindre ce qui s'y trouve.
+
 ### Paramètres dans un contrôle d'une localisation privée {#parameters}
 
 *Depuis la v0.79*, `${param:KEY}` fonctionne dans les contrôles d'une localisation
@@ -999,6 +1032,7 @@ exister.
 | L'enrôlement ne peut pas être rejoué | Jeton à usage unique, consommation atomique, hachage seul au repos |
 | Le serveur ne peut pas lire les secrets sealed-only | Chiffrement age multi-destinataires pour les clés d'agent (hybride ML-KEM-768 + X25519) |
 | Un agent emballé ne peut pas inonder | Droit de taux de contrôles par organisation garanti lors de la distribution |
+| Les contrôles relayés ne se promènent pas sur votre réseau | [Liste d'adresses autorisées](#relay), vide par défaut, modifiée uniquement sur l'appareil et appliquée par lui |
 
 ### Limitations connues {#known-limitations}
 

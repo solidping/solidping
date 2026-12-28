@@ -120,6 +120,7 @@
     "auth.signing_key_revoked": "署名鍵を失効",
     "agent.sealing_key_rotated": "エージェントのシーリングキーをローテーション",
     "agent.out_of_sync": "エージェントが非同期",
+    "agent.relay_changed": "エージェントの中継先アドレスを変更",
     "private_region.sealing_switched": "プライベートリージョンのシーリング方式を切り替え",
     "discovery.scan_started": "ディスカバリースキャンを開始",
     "discovery.scan_canceled": "ディスカバリースキャンをキャンセル",
@@ -159,6 +160,7 @@
     "server_shutdown": "サーバー停止",
     "error": "エラー"
   },
+  "relayNoAddress": "アドレスなし",
   "actorTypes": {
     "user": "ユーザー",
     "system": "システム",

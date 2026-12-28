@@ -10702,6 +10702,16 @@ export interface AgentDescription {
   checkTypes: string[];
   /** What it can do on top of its checks. */
   capabilities: string[];
+  /** The connections it opens for checks running elsewhere. Absent when it
+   * opens none. */
+  relay?: AgentRelay;
+}
+
+export interface AgentRelay {
+  /** The addresses it accepts, edited on the agent only. */
+  allow: string[];
+  /** How many connections it keeps open at once. */
+  maxStreams: number;
 }
 
 export interface AgentInfo {

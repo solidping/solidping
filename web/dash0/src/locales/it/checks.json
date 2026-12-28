@@ -1571,13 +1571,24 @@
     "noneDirectConnection": "Nessuno (connessione diretta)",
     "needsHostKeyFingerprint": "richiede un fingerprint della host key",
     "notInRegion": "non nella regione {{region}}",
-    "help": "Compone il target di questo controllo attraverso un controllo ssh o socks5, per raggiungere servizi dietro un bastion o un proxy. Un controllo tunnel può a sua volta girare attraverso un altro (fino a 4 hop). L'hostname viene risolto dal lato lontano, quindi i nomi privati funzionano. Il tempo di configurazione del tunnel viene riportato separatamente come tunnel_setup_ms ed escluso dal tempo di risposta del controllo.",
+    "help": "Compone il target di questo controllo attraverso un controllo ssh, un controllo socks5 o una posizione privata i cui agenti inoltrano le connessioni, per raggiungere servizi dietro un bastion, un proxy o in una rete privata. Un controllo tunnel può a sua volta girare attraverso un altro (fino a 4 hop). L'hostname viene risolto dal lato lontano, quindi i nomi privati funzionano. Il tempo di configurazione del tunnel viene riportato separatamente come tunnel_setup_ms ed escluso dal tempo di risposta del controllo.",
     "viaTitle": "Tunnel",
     "viaHelp": "Le sonde vengono composte attraverso la connessione di questo controllo tunnel.",
     "dependentsTitle_one": "Usato come tunnel da {{count}} controllo",
     "dependentsTitle_other": "Usato come tunnel da {{count}} controlli",
     "dependentsHelp": "Questi controlli si compongono attraverso questo tunnel. Staccali prima di eliminare questo controllo.",
-    "viaTooltip": "tramite {{name}}"
+    "viaTooltip": "tramite {{name}}",
+    "location": {
+      "badge": "Posizione",
+      "runsThrough": "Gira sui server di SolidPing, attraverso {{location}}",
+      "help": "I server parlano con il target e un agente della posizione apre la connessione. Raggiunge solo gli indirizzi consentiti sull'agente stesso.",
+      "remove": "Non passare più da qui",
+      "serversOnly": "solo per i controlli eseguiti sui server di SolidPing",
+      "monitorOn": "Il monitoraggio di attività di {{location}} è di nuovo attivo: avvisa quando la posizione è offline.",
+      "monitorFailed": "Il monitoraggio di attività di {{location}} è disattivato e non è stato possibile attivarlo. Chiedi a un amministratore di attivarlo nelle posizioni private.",
+      "typeNotRun": "I suoi agenti non possono eseguire controlli {{type}}.",
+      "useInstead": "Eseguilo sui server di SolidPing, attraverso {{location}}"
+    }
   },
   "web": {
     "sendOptional": "Invio (facoltativo)",

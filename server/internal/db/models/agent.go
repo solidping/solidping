@@ -75,6 +75,9 @@ type Agent struct {
 	Fingerprint string     `bun:"fingerprint,notnull"`
 	Status      string     `bun:"status,notnull"`
 	LastSeenAt  *time.Time `bun:"last_seen_at"`
+	// ServerURL is the address of the server that last held the connection of
+	// the agent, for the workers that run checks through it (package relay).
+	ServerURL *string `bun:"server_url"`
 	// Parameters are the connection parameters the agent set with the
 	// set-parameter frame (agent_parameters.go). Nil: none.
 	Parameters *AgentParameters `bun:"parameters,type:jsonb"`

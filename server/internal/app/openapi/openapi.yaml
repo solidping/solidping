@@ -97,6 +97,34 @@ tags:
 
 paths:
   # Deported agents
+  /api/v1/agent/relay:
+    get:
+      tags: [Agents]
+      summary: Open connections through an agent connected to this server
+      operationId: relayThroughAgent
+      description: >
+        Internal: used by the check workers of the same installation. A worker
+        whose check goes through a private location connects here, as a
+        WebSocket, to the server that holds the connection of the location's
+        agent. Authenticated with a ticket the worker signs for one agent and
+        one check, valid for a minute (`Authorization: Bearer`), never with a
+        user's token.
+      security: []
+      responses:
+        "101":
+          description: WebSocket that carries the connections, as binary messages
+        "401":
+          description: Missing, forged or expired ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The agent is not connected to this server, or relays nothing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/agent/releases/{version}/{asset}:
     get:
       tags: [Agents]
@@ -26420,6 +26448,8 @@ components:
           type: string
           enum: [power-on, restart, update, crash, watchdog, brownout, unknown]
           description: Why the agent started, as it reported it. Absent when it did not
+        description:
+          $ref: "#/components/schemas/AgentDescription"
         agentUid:
           type: string
           description: The agent behind the row, agent kinds only
@@ -26512,6 +26542,45 @@ components:
           type: string
           format: date-time
 
+    AgentDescription:
+      type: object
+      nullable: true
+      description: What the agent says it is. Null for an agent that predates it.
+      additionalProperties: true
+      properties:
+        device:
+          type: string
+          description: The device it runs on, for an agent that is one
+        software:
+          type: string
+        checkTypes:
+          type: array
+          nullable: true
+          items:
+            type: string
+          description: The check types it runs itself. Null means all of them
+        capabilities:
+          type: array
+          nullable: true
+          items:
+            type: string
+          description: "`relay` when the checks of a server can go through it"
+        relay:
+          type: object
+          description: >
+            What it connects to for the checks of a server. The list is edited
+            on the agent itself, never through this API.
+          required: [allow]
+          properties:
+            allow:
+              type: array
+              items:
+                type: string
+              description: "Addresses, names or CIDR ranges, with an optional port: `192.168.1.0/24:5432`"
+            maxStreams:
+              type: integer
+              description: How many connections it holds at once
+
     SystemRegionConfig:
       type: object
       required: [regions, defaultRegions]
@@ -26586,7 +26655,7 @@ components:
             request omits it. Absent: the usual default (120).
         supportsTunnel:
           type: boolean
-          description: The type can run through a tunnel — an ssh or socks5 check, possibly chained (`tunnelCheckUid`).
+          description: The type can run through a tunnel — an ssh check, a socks5 check or the monitor of a private location whose agent relays connections, possibly chained (`tunnelCheckUid`).
         supportsDiscovery:
           type: boolean
           description: The type lists what its target holds (a docker check lists its containers) and accepts the `discovery` config key.

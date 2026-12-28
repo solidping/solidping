@@ -7,6 +7,7 @@
 --   SECTION: agent-lan-access   workers.agent_lan_access
 --   SECTION: check-agent   checks.agent_uid / check_jobs.agent_uid
 --   SECTION: quiet-incidents   checks.quiet_incidents / incidents.quiet
+--   SECTION: agent-relay   agents.server_url
 
 -- ==========================================================================
 -- SECTION: agent-start
@@ -100,3 +101,14 @@ comment on column checks.quiet_incidents is 'The check opens quiet incidents: it
 --bun:split
 
 comment on column incidents.quiet is 'Copied from checks.quiet_incidents when the incident opens. Hidden from the default lists, still counted as downtime.';
+
+--bun:split
+
+-- ==========================================================================
+-- SECTION: agent-relay
+-- ==========================================================================
+alter table agents add column if not exists server_url text;
+
+--bun:split
+
+comment on column agents.server_url is 'Address of the server that last held the connection of the agent, for the workers that run checks through it. NULL: never connected since this column exists.';

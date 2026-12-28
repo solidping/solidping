@@ -36,7 +36,7 @@
     },
     "configuration/index.md": {
       "sourceHash": "sha256:a98bc78da66a02525baa37dcb25e4033dc092fda0d80c05746782d4adba0176a",
-      "translatedHash": "sha256:7d53e1004ce31e9986ed0a2a1d6ae8958b05fb6ed82c91d1e9d5accce7832c57"
+      "translatedHash": "sha256:4348abd4af4573fc205717d771d9387f9a30b94e6d71e8b052c7d73211a8d246"
     },
     "configuration/notifications.md": {
       "sourceHash": "sha256:17196c7a81c4317275dc49ae3f9a95e0b66313d20bef9becf77d3491a7ff1308",
@@ -151,8 +151,8 @@
       "translatedHash": "sha256:43ab34a9cb92b054448ca2ae3f6aeedd6163c03886311f2d12a15167c96aea05"
     },
     "features/events.md": {
-      "sourceHash": "sha256:a90735e7515fc35ab0a9558021162acd9dd1279d8c386ed1f74d051d86990767",
-      "translatedHash": "sha256:de4aa548f0058b943230c09d2ffb6d794886a64c97f8e799cb3721205a91c9b4"
+      "sourceHash": "sha256:f3c393c41731f37623f2d25d991345d97662b5dd8ee65fca53e19f1683612e03",
+      "translatedHash": "sha256:ef3615ded91fdd2b1105c42aa0f429952b11c8e0d8d8ed5a4c47c028d28cd8bf"
     },
     "features/evidence-api.md": {
       "sourceHash": "sha256:ae5e9bdcb9b5489fdf36f0f281446bb88c24e8af1061134a5d34f5d5979fff2c",
@@ -255,8 +255,8 @@
       "translatedHash": "sha256:e8cf1ecbc39dca91ee9f44c221a832604a3fd1d9f945b4a7ef21e5881378e0db"
     },
     "features/private-locations.md": {
-      "sourceHash": "sha256:71cfb3b914c21147faa7a1082ff08c915bb06479a68ca3f6dd2dbaf13baf4b1b",
-      "translatedHash": "sha256:446b1f7a6d8a5fd3fb9dd011e37d35f5ff4f37f96c163a28e27c09cf360b14b4"
+      "sourceHash": "sha256:20753a94e29a1d3f07c922a58b14c725f717e0fd7c19574c989f939a1aeeefee",
+      "translatedHash": "sha256:794aded1545c8b89ea53946e97ce34a5dc01615ed40aabdb4bce1d7e99b00c29"
     },
     "features/region-placement.md": {
       "sourceHash": "sha256:6fe646ebc3ecf8a5ab917c135eae77aabdce2567db675f151de8d4271961279d",
@@ -303,8 +303,8 @@
       "translatedHash": "sha256:a45cee777d8a9537f026d5a19a9af3aae44c224e46c34023218fa8a481efcea4"
     },
     "features/tunnels.md": {
-      "sourceHash": "sha256:8083fa68a0aecc24ffddf3511cbdc99a877e8dd7070d9c48ad7c675d21ed211e",
-      "translatedHash": "sha256:a156173894c8553a8be4711fa185a311306fff9af5205f8bf6949131b804ec5c"
+      "sourceHash": "sha256:c733c42753e15880cdd3af33da0c720affb0e4a3b321958310f412c15ea6ff12",
+      "translatedHash": "sha256:6be38069fd22194333f11bf11c1b4a06a6452d959ebff0e2b4ad62df7cb1c77b"
     },
     "guides/3d-printers.md": {
       "sourceHash": "sha256:3611e8f8cc1ee54dc9c7bc3c13a34a6ffbd20cdb8bd9bf6b83367961983e690f",

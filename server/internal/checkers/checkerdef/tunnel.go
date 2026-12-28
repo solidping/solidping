@@ -93,6 +93,16 @@ const (
 // would be dominated by SSH handshakes rather than by the target's response.
 const MetricKeyTunnelSetupMs = "tunnel_setup_ms"
 
+// Metrics and output of a check that goes through a private location: how long
+// the agent took to connect to the target, how long a request takes to reach
+// the agent and come back, and the agent's name. The first two are part of the
+// check's measured duration.
+const (
+	MetricKeyRelayConnectMs   = "relay_connect_ms"
+	MetricKeyRelayRoundTripMs = "relay_round_trip_ms"
+	OutputKeyRelayAgent       = "relay_agent"
+)
+
 // TunnelCheckUIDFrom extracts the tunnel check reference from a raw check
 // config map. Returns ("", false) when absent, not a string, or empty.
 func TunnelCheckUIDFrom(configMap map[string]any) (string, bool) {

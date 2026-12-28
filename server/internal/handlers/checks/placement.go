@@ -557,8 +557,13 @@ func (s *Service) autoPlace(
 		}
 	}
 
+	candidates, err := s.tunnelCandidates(ctx, subject.orgUID, subject.config, env.candidates)
+	if err != nil {
+		return nil, err
+	}
+
 	input := &regions.PlacementInput{
-		Candidates:   env.candidates,
+		Candidates:   candidates,
 		Pool:         pool,
 		Required:     regions.RequiredCapabilities(subject.checkType, subject.config),
 		Capabilities: env.capabilities,

@@ -5,14 +5,15 @@ title: Tunnels
 
 # Tunnels
 
-Probe services that are only reachable through a **bastion host** or a
-**SOCKS5 proxy** — private networks, VPC-internal services, a database behind a
+Probe services that are only reachable through a **bastion host**, a
+**SOCKS5 proxy** or a **small device in a private location** — private networks, VPC-internal services, a database behind a
 jump box — with nothing new to deploy. If you already run SSH or a SOCKS proxy,
 you already have everything you need.
 
 A tunnel-capable check carries a reference (`tunnelCheckUid`) to a **tunnel
 check** in the same organization: an [`ssh` check](./check-types.md#ssh) (a
-bastion) or a [`socks5` check](./check-types.md#socks5) (a proxy). At each
+bastion), a [`socks5` check](./check-types.md#socks5) (a proxy) or, since v0.79,
+the monitor of a [private location](#through-a-private-location). At each
 execution the worker opens a fresh route through it and dials the check's
 target through that route. A tunnel check can itself be tunneled, which builds
 a [chain](#chained-tunnels).
@@ -48,8 +49,8 @@ agent when nothing is reachable from outside at all.
    - For a SOCKS5 proxy: a `socks5` check with its `host`, `port` (default
      `1080`) and, when the proxy asks for it, a `username` and `password`.
 2. **On the check you want to tunnel**, open **Advanced → Run through a
-   tunnel** and pick the tunnel check. The list shows ssh and socks5 checks,
-   each with its type.
+   tunnel** and pick the tunnel check. The list shows ssh checks, socks5 checks
+   and private locations, each with its type.
 
 The bastion or proxy is now monitored in its own right, and it is the single
 home for its credentials: they are stored encrypted at rest on that one check,
@@ -73,6 +74,47 @@ authentication, and optionally a `CONNECT` to a `testTarget`; see
   **tunnel** failure.
 - There is no host-key equivalent: the `expected_fingerprint` rule only applies
   to ssh hops. Prefer a proxy on a network you trust.
+
+## Through a private location {#through-a-private-location}
+
+*Since v0.79.* A small agent such as an ESP32 board only runs a few check types
+itself. For the others, it can open the connection and let a server do the rest:
+the check runs on SolidPing's servers, and its bytes go through the board.
+
+```mermaid
+flowchart LR
+    Server["SolidPing's server<br/>(runs the check)"] <-->|the board's own connection| Board["ESP32 board<br/>(private location)"]
+    Board --> Target["PostgreSQL<br/>192.168.1.20:5432"]
+```
+
+1. **Allow the addresses on the board.** On its setup page, list what it may
+   connect to, one address per line. The list is empty by default, and the board
+   then relays nothing. It cannot be changed from the dashboard. See
+   [what a line may contain](./private-locations.md#relay).
+2. **Pick the location in the check form.** In the region picker, a location that
+   cannot run the check type says *Runs on SolidPing's servers, through Home*.
+   Tick it. For a type the board also runs itself (`http`, `tcp`), pick the
+   location in **Advanced → Run through a tunnel** instead.
+
+What to know:
+
+- The tunnel is the location, not one board: `tunnelCheckUid` holds the UID of
+  the location's monitor. With several boards, any of them that is online and
+  relays is used.
+- The credentials of the check stay on the server. The board only sees the bytes
+  that go through it, encrypted when the protocol is.
+- The board resolves the host name, on its own network.
+- **While no board of the location is online, the check gives no result** and runs
+  again within a minute of a board's return. The location's monitor is what
+  alerts. The form turns it back on if you had turned it off.
+- An address that is not on the board's list is a tunnel error, not a target that
+  is down. So is a board that already carries too many connections (6 at once).
+- `relay_connect_ms` is the time the board took to connect to the target, and
+  `relay_round_trip_ms` the time a message takes to the board and back, which the
+  check's response time includes. `relay_agent` in the output names the board.
+- TCP and IPv4 only. Hops can follow the location in a [chain](#chained-tunnels):
+  server, board, then an SSH bastion of the private network.
+- The check itself runs on the servers, so it cannot also run in a private location.
 
 ## Chained tunnels {#chained-tunnels}
 
@@ -174,7 +216,7 @@ requirement applies only when it is used as a tunnel.
 ## Names are resolved by the bastion or the proxy
 
 The target hostname is sent through the tunnel **verbatim** and resolved on the
-bastion or the proxy, not by the worker. That is the point: `internal-api.private` means
+bastion, the proxy or the board, not by the worker. That is the point: `internal-api.private` means
 nothing to a cloud worker's resolver, but resolves correctly on the far side —
 so private DNS names work exactly as they do when you SSH in yourself.
 
@@ -226,6 +268,7 @@ A failure of the **tunnel** is reported distinctly from a failure of the
 | What happened | Result |
 |---|---|
 | Bastion or proxy unreachable, auth failed, host key mismatch, forward refused | `error`, output `tunnel failed: …` plus a `tunnel_failed: true` marker (and, on a chain, the failing hop). The target is never probed. |
+| No board of the private location is online | No result: the check runs again when one is back, and the location's monitor alerts. |
 | Tunnel fine, target refused / timed out / returned the wrong thing | The check's normal `down` / `timeout` result |
 
 So a broken bastion reads as a broken bastion, not as ten services going down at
@@ -253,11 +296,13 @@ explains why it isn't running.
 ## Rules and limits
 
 - The referenced check must be **in the same organization** and must be an
-  **`ssh`** check (with **`expected_fingerprint`** set) or a **`socks5`** check.
+  **`ssh`** check (with **`expected_fingerprint`** set), a **`socks5`** check or
+  the monitor of a private location.
 - **Chains** are limited to 4 hops, without loops (see
   [Chained tunnels](#chained-tunnels)).
 - **Deleting a tunnel check that other checks tunnel through is refused**
-  (`409`), listing the dependents. Detach them first. The tunnel check's detail
+  (`409`), listing the dependents, and so is deleting a private location they go
+  through. Detach them first. The tunnel check's detail
   page shows the same list.
 - The dependency is **config-level, not runtime-level**: disabling or pausing
   the tunnel check does **not** stop the checks that tunnel through it — a

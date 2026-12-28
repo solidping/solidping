@@ -1129,6 +1129,10 @@ func (m *mockDBService) UpdateAgentLastSeen(_ context.Context, _ string, _ time.
 	panic("not implemented")
 }
 
+func (m *mockDBService) UpdateAgentConnected(_ context.Context, _, _ string, _ time.Time) error {
+	panic("not implemented")
+}
+
 func (m *mockDBService) RevokeAgent(_ context.Context, _, _ string) error {
 	panic("not implemented")
 }

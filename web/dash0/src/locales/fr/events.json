@@ -120,6 +120,7 @@
     "auth.signing_key_revoked": "Clé de signature révoquée",
     "agent.sealing_key_rotated": "Clé de chiffrement de l'agent changée",
     "agent.out_of_sync": "Agent désynchronisé",
+    "agent.relay_changed": "Adresses relayées par l'agent modifiées",
     "private_region.sealing_switched": "Lieu privé passé aux clés post-quantiques",
     "discovery.scan_started": "Scan de découverte démarré",
     "discovery.scan_canceled": "Scan de découverte annulé",
@@ -159,6 +160,7 @@
     "server_shutdown": "arrêt du serveur",
     "error": "erreur"
   },
+  "relayNoAddress": "aucune adresse",
   "actorTypes": {
     "user": "utilisateur",
     "system": "système",

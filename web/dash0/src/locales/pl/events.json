@@ -120,6 +120,7 @@
     "auth.signing_key_revoked": "Unieważniono klucz podpisywania",
     "agent.sealing_key_rotated": "Zmieniono klucz pieczętowania agenta",
     "agent.out_of_sync": "Agent niezsynchronizowany",
+    "agent.relay_changed": "Zmieniono adresy przekazywane przez agenta",
     "private_region.sealing_switched": "Przełączono pieczętowanie regionu prywatnego",
     "discovery.scan_started": "Rozpoczęto skanowanie odkrywania",
     "discovery.scan_canceled": "Anulowano skanowanie odkrywania",
@@ -159,6 +160,7 @@
     "server_shutdown": "wyłączenie serwera",
     "error": "błąd"
   },
+  "relayNoAddress": "brak adresu",
   "actorTypes": {
     "user": "użytkownik",
     "system": "system",

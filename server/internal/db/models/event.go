@@ -414,6 +414,11 @@ const (
 	// `server_version`, `legacy`. Written once per agent and server version,
 	// alongside an email to the org's owners and admins. Never pages.
 	EventTypeAgentOutdated EventType = "agent.outdated"
+	// EventTypeAgentRelayChanged records a change of the addresses one of the
+	// org's agents relays connections to. The list is edited on the agent
+	// itself, so there is no actor. Target is the agent; payload: `region`,
+	// `before` and `after` (the lists, empty when it relays nothing).
+	EventTypeAgentRelayChanged EventType = "agent.relay_changed"
 	// EventTypeSigningKeyRotated records a super admin rotating the JWT signing
 	// key (spec 2026-12-20-02). Payload: `kid` (the new key), `trigger`.
 	EventTypeSigningKeyRotated EventType = "auth.signing_key_rotated"
@@ -472,6 +477,10 @@ const (
 	// AgentEventPayloadConnectionID identifies one connection: its
 	// agent.connected and agent.disconnected events carry the same value.
 	AgentEventPayloadConnectionID = "connection_id"
+	// AgentEventPayloadBefore and AgentEventPayloadAfter are the two lists of
+	// agent.relay_changed.
+	AgentEventPayloadBefore = "before"
+	AgentEventPayloadAfter  = "after"
 
 	// AgentDisconnectReasonPingTimeout: the agent stopped answering keepalive
 	// pings (host down, network cut).

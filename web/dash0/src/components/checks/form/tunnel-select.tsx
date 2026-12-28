@@ -1,5 +1,6 @@
 // The shared "Run through a tunnel" selector: the candidates are the org's ssh
-// bastions and socks5 proxies, each shown with its type badge.
+// bastions, its socks5 proxies and the private locations whose agents relay
+// connections (each stood for by its liveness monitor), with their type badge.
 //
 // Unlike the per-type `Fields` modules, this is protocol-agnostic: it edits the
 // well-known `tunnelCheckUid` config key, exactly like the shared per-check
@@ -18,8 +19,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Check } from "@/api/hooks";
-import { checkLabel } from "@/components/checks/tunnel";
+import type { Check, RegionDefinition } from "@/api/hooks";
+import { checkLabel, LOCATION_CHECK_TYPE, locationOf } from "@/components/checks/tunnel";
+import { regionDisplayLabel } from "@/lib/region-label";
 
 // TUNNEL_NONE_VALUE is the sentinel for "no tunnel". Radix's Select cannot hold
 // an empty-string item value, so "None" carries this and is mapped back to ""
@@ -28,8 +30,11 @@ const TUNNEL_NONE_VALUE = "__none__";
 
 export interface TunnelSelectProps {
   org: string;
-  /** The org's ssh and socks5 checks — candidates to tunnel through. */
+  /** The org's ssh checks, socks5 checks and location monitors — candidates to
+   * tunnel through. */
   tunnelChecks: Check[];
+  /** The org's regions, to name the private locations. */
+  regions: RegionDefinition[] | undefined;
   /** The regions the check being edited runs in (its resolved region slugs). */
   selectedRegions: string[];
   value: string;
@@ -82,9 +87,18 @@ const TUNNEL_TYPE_LABELS: Record<string, string> = {
   socks5: "SOCKS5",
 };
 
+// candidateLabel names a location by the location, not by its monitor.
+function candidateLabel(check: Check, regions: RegionDefinition[] | undefined): string {
+  const location = locationOf(check);
+  return location && regions?.some((region) => region.slug === location)
+    ? regionDisplayLabel(regions, location)
+    : checkLabel(check);
+}
+
 export function TunnelSelect({
   org,
   tunnelChecks,
+  regions,
   selectedRegions,
   value,
   onChange,
@@ -160,17 +174,21 @@ export function TunnelSelect({
             </SelectItem>
             {tunnelChecks.map((check) => {
               const verified = hasFingerprint(check);
-              const uncoveredRegion = regionIncompatibility(
-                check,
-                selectedRegions,
-              );
+              // A server opens the relayed connection, never another agent.
+              const isLocation = check.type === LOCATION_CHECK_TYPE;
+              const runsOnAgents = selectedRegions.some((region) => region.startsWith("@"));
+              const uncoveredRegion = isLocation
+                ? null
+                : regionIncompatibility(check, selectedRegions);
               // A fingerprint gap and a region gap are both blocking; report the
               // fingerprint first (it is the harder prerequisite).
               const disabledReason = !verified
                 ? t("tunnel.needsHostKeyFingerprint")
-                : uncoveredRegion
-                  ? t("tunnel.notInRegion", { region: uncoveredRegion })
-                  : null;
+                : isLocation && runsOnAgents
+                  ? t("tunnel.location.serversOnly")
+                  : uncoveredRegion
+                    ? t("tunnel.notInRegion", { region: uncoveredRegion })
+                    : null;
               return (
                 <SelectItem
                   key={check.uid}
@@ -185,9 +203,11 @@ export function TunnelSelect({
                     className="mr-1 rounded border px-1 text-[10px] font-medium text-muted-foreground"
                     data-testid="check-tunnel-option-type"
                   >
-                    {TUNNEL_TYPE_LABELS[check.type ?? ""] ?? check.type}
+                    {isLocation
+                      ? t("tunnel.location.badge")
+                      : (TUNNEL_TYPE_LABELS[check.type ?? ""] ?? check.type)}
                   </span>
-                  {checkLabel(check)}
+                  {candidateLabel(check, regions)}
                   {disabledReason && ` — ${disabledReason}`}
                 </SelectItem>
               );

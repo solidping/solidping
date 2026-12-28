@@ -1571,13 +1571,24 @@
     "noneDirectConnection": "None (direct connection)",
     "needsHostKeyFingerprint": "needs a host key fingerprint",
     "notInRegion": "not in region {{region}}",
-    "help": "Dial this check's target through an ssh or socks5 check, to reach services behind a bastion or a proxy. A tunnel check can itself run through another one (up to 4 hops). The hostname is resolved on the far side, so private names work. Tunnel setup time is reported separately as tunnel_setup_ms and excluded from the check's response time.",
+    "help": "Dial this check's target through an ssh check, a socks5 check, or a private location whose agents relay connections, to reach services behind a bastion, a proxy or on a private network. A tunnel check can itself run through another one (up to 4 hops). The hostname is resolved on the far side, so private names work. Tunnel setup time is reported separately as tunnel_setup_ms and excluded from the check's response time.",
     "viaTitle": "Tunnel",
     "viaHelp": "Probes are dialed through this tunnel check's connection.",
     "dependentsTitle_one": "Used as tunnel by {{count}} check",
     "dependentsTitle_other": "Used as tunnel by {{count}} checks",
     "dependentsHelp": "These checks dial through this tunnel. Detach them before deleting this check.",
-    "viaTooltip": "via {{name}}"
+    "viaTooltip": "via {{name}}",
+    "location": {
+      "badge": "Location",
+      "runsThrough": "Runs on SolidPing's servers, through {{location}}",
+      "help": "The servers talk to the target, and an agent of the location opens the connection. It only reaches the addresses allowed on the agent itself.",
+      "remove": "Stop going through it",
+      "serversOnly": "only for checks that run on SolidPing's servers",
+      "monitorOn": "The monitor of {{location}} is on again: it alerts when the location is offline.",
+      "monitorFailed": "The monitor of {{location}} is off and could not be turned on. Ask an administrator to turn it on in the private locations.",
+      "typeNotRun": "Its agents cannot run {{type}} checks.",
+      "useInstead": "Run it on SolidPing's servers, through {{location}}"
+    }
   },
   "web": {
     "sendOptional": "Send (optional)",

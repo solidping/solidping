@@ -125,8 +125,13 @@ func (s *Service) ReplaceAutoChecks(ctx context.Context, req ReplacementRequest)
 func (s *Service) replaceOne(
 	ctx context.Context, check *models.Check, env *placementEnv, req *ReplacementRequest,
 ) (PlacementChange, bool, error) {
+	candidates, err := s.tunnelCandidates(ctx, check.OrganizationUID, check.Config, env.candidates)
+	if err != nil {
+		return PlacementChange{}, false, err
+	}
+
 	eligible := regions.Eligible(&regions.PlacementInput{
-		Candidates:   env.candidates,
+		Candidates:   candidates,
 		Pool:         check.RegionPool,
 		Required:     regions.RequiredCapabilities(check.Type, check.Config),
 		Capabilities: env.capabilities,
