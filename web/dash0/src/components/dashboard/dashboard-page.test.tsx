@@ -8,7 +8,8 @@
  * card (and its Reset) standing where the banner would.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 
 const filterState = vi.hoisted(() => ({
   // Org-wide counters (always served) and the filtered ones (while a filter
@@ -16,6 +17,15 @@ const filterState = vi.hoisted(() => ({
   orgStats: { total: 3, enabled: 3, disabled: 0, byStatus: {}, down: 0, hardDown: 0, oldestEnabledCheckCreatedAt: null, samples: 0 },
   scopedStats: { total: 0, enabled: 0, disabled: 0, byStatus: {}, down: 0, hardDown: 0, oldestEnabledCheckCreatedAt: null, samples: 0 },
   checksPages: [] as { data?: unknown[] }[],
+  // Run the real useInfiniteChecks (over the mocked apiFetch below) instead of
+  // the canned pages: the polling tests need a query that really polls.
+  realChecksQuery: false,
+}));
+
+const apiFetch = vi.hoisted(() => vi.fn());
+vi.mock("@/api/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/client")>()),
+  apiFetch,
 }));
 
 vi.mock("react-i18next", () => ({
@@ -74,26 +84,34 @@ function query(data: unknown, extra: Record<string, unknown> = {}) {
   };
 }
 
-vi.mock("@/api/hooks", () => ({
-  useCheckGroups: () => ({ data: [], isLoading: false }),
-  useCheckStatsCounts: (_org: string, opts?: { filter?: unknown; enabled?: boolean }) =>
-    query(
-      opts?.enabled === false ? undefined : opts?.filter ? filterState.scopedStats : filterState.orgStats,
-    ),
-  useCheckStatsAvailability: (_org: string, opts?: { enabled?: boolean }) =>
-    query(opts?.enabled === false ? undefined : {}),
-  useRecentFailures: () =>
-    query({ data: [], total: 0, window: { periodStartAfter: "", hours: 24 } }),
-  useOpenPublications: () => [],
-  useIncidents: () =>
-    query({ data: [], total: 0 }, { error: null }),
-  useInfiniteChecks: (_org: string, opts?: { enabled?: boolean }) =>
-    query(
-      opts?.enabled === false ? undefined : { pages: filterState.checksPages },
-      { isSuccess: opts?.enabled !== false, isError: false, hasNextPage: false, isFetchingNextPage: false, isFetchNextPageError: false },
-    ),
-  useOrgAvailabilityBucketsPages: () => query(undefined),
-}));
+vi.mock("@/api/hooks", async (importOriginal) => {
+  const { useInfiniteChecks: realInfiniteChecks } =
+    await importOriginal<typeof import("@/api/hooks")>();
+  return {
+    useCheckGroups: () => ({ data: [], isLoading: false }),
+    useCheckStatsCounts: (_org: string, opts?: { filter?: unknown; enabled?: boolean }) =>
+      query(
+        opts?.enabled === false ? undefined : opts?.filter ? filterState.scopedStats : filterState.orgStats,
+      ),
+    useCheckStatsAvailability: (_org: string, opts?: { enabled?: boolean }) =>
+      query(opts?.enabled === false ? undefined : {}),
+    useRecentFailures: () =>
+      query({ data: [], total: 0, window: { periodStartAfter: "", hours: 24 } }),
+    useOpenPublications: () => [],
+    useIncidents: () =>
+      query({ data: [], total: 0 }, { error: null }),
+    useInfiniteChecks: (...args: Parameters<typeof realInfiniteChecks>) => {
+      if (filterState.realChecksQuery) return realInfiniteChecks(...args);
+      // An unresolved ?group= holds the query back.
+      const enabled = args[2]?.enabled !== false;
+      return query(
+        enabled ? { pages: filterState.checksPages } : undefined,
+        { isSuccess: enabled, isError: false, hasNextPage: false, isFetchingNextPage: false, isFetchNextPageError: false },
+      );
+    },
+    useOrgAvailabilityBucketsPages: () => query(undefined),
+  };
+});
 
 // The page's one-time prompts and the filter bar are components of their own
 // with their own queries: stubs keep this test about the page's structure.
@@ -138,6 +156,7 @@ beforeEach(() => {
   filterState.orgStats = { total: 3, enabled: 3, disabled: 0, byStatus: {}, down: 0, hardDown: 0, oldestEnabledCheckCreatedAt: null, samples: 0 };
   filterState.scopedStats = { total: 0, enabled: 0, disabled: 0, byStatus: {}, down: 0, hardDown: 0, oldestEnabledCheckCreatedAt: null, samples: 0 };
   filterState.checksPages = [];
+  filterState.realChecksQuery = false;
 });
 
 afterEach(cleanup);
@@ -248,5 +267,76 @@ describe("OrgDashboardPage under a filter", () => {
     expect(screen.getByTestId("overall-status-banner")).toBeTruthy();
     expect(within(screen.getByTestId("kpi-tile-monitored")).getByText("3")).toBeTruthy();
     expect(screen.getAllByTestId("glance-row")).toHaveLength(3);
+  });
+});
+
+describe("OrgDashboardPage checks list polling", () => {
+  const POLL_MS = 30_000; // CHECKS_LIST_POLL_MS, as mocked above
+  let visibility: DocumentVisibilityState;
+
+  function setVisibility(next: DocumentVisibilityState) {
+    visibility = next;
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    });
+  }
+
+  const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    visibility = "visible";
+    vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
+    filterState.realChecksQuery = true;
+    apiFetch.mockReset();
+    apiFetch.mockResolvedValue({ data: [makeCheck("c1", "Alpha")] });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  async function renderDashboard() {
+    // Same staleTime as the app (main.tsx): the refresh on return must not
+    // depend on the list being stale.
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: 60_000, retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <OrgDashboardPage org="acme" />
+      </QueryClientProvider>,
+    );
+    await advance(0);
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+  }
+
+  it("polls while the tab is visible", async () => {
+    await renderDashboard();
+    await advance(POLL_MS + 100);
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+    await advance(POLL_MS);
+    expect(apiFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("stops polling in a hidden tab", async () => {
+    await renderDashboard();
+    setVisibility("hidden");
+    await advance(POLL_MS * 5);
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes once when the tab becomes visible again, then resumes polling", async () => {
+    await renderDashboard();
+    setVisibility("hidden");
+    // Away for less than a poll interval, so the list is still fresh.
+    await advance(POLL_MS / 2);
+    setVisibility("visible");
+    await advance(100);
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+    await advance(POLL_MS);
+    expect(apiFetch).toHaveBeenCalledTimes(3);
   });
 });

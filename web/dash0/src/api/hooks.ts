@@ -1247,7 +1247,11 @@ export function useInfiniteChecks(
    * describes how often to refresh a cache entry, not which entry it is).
    * Kept as a second parameter so it can never accidentally fork the key.
    */
-  queryOptions?: { refetchInterval?: number; enabled?: boolean },
+  queryOptions?: {
+    refetchInterval?: number;
+    refetchOnWindowFocus?: boolean | "always";
+    enabled?: boolean;
+  },
 ) {
   return useInfiniteQuery({
     queryKey: ["checks", "infinite", org, options],
@@ -1262,6 +1266,10 @@ export function useInfiniteChecks(
     getNextPageParam: (lastPage) => lastPage.pagination?.cursor,
     enabled: !!org && (queryOptions?.enabled ?? true),
     refetchInterval: queryOptions?.refetchInterval,
+    // Omitted when unset: an explicit undefined would hide the client default.
+    ...(queryOptions?.refetchOnWindowFocus !== undefined && {
+      refetchOnWindowFocus: queryOptions.refetchOnWindowFocus,
+    }),
   });
 }
 
