@@ -45,18 +45,35 @@ func TestFromMapErrors(t *testing.T) {
 	t.Parallel()
 
 	for name, input := range map[string]map[string]any{
-		"url not a string":    {"url": 1},
-		"fractional percent":  {"maxCpuPercent": 1.5},
-		"percent not number":  {"maxDiskPercent": "10"},
-		"bad timeout":         {"timeout": "soon"},
-		"timeout not string":  {"timeout": 5},
-		"server not a string": {"server": true},
+		"url not a string":          {"url": 1},
+		"fractional percent":        {"maxCpuPercent": 1.5},
+		"percent not number":        {"maxDiskPercent": "10"},
+		"bad timeout":               {"timeout": "soon"},
+		"timeout not string":        {"timeout": 5},
+		"server not a string":       {"server": true},
+		"all servers not a boolean": {"allServers": "yes"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			require.Error(t, (&PterodactylConfig{}).FromMap(input))
 		})
 	}
+}
+
+func TestAllServers(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	raw := map[string]any{"url": "https://panel.acme.com", "apiKey": "ptlc_x", "allServers": true}
+
+	cfg := &PterodactylConfig{}
+	r.NoError(cfg.FromMap(raw))
+	r.True(cfg.AllServers)
+	r.NoError(cfg.Validate())
+	r.Equal(raw, cfg.GetConfig())
+
+	r.NoError(cfg.FromMap(map[string]any{"allServers": false}))
+	r.NotContains(cfg.GetConfig(), KeyAllServers, "off is the default")
 }
 
 func TestValidate(t *testing.T) {
@@ -70,13 +87,16 @@ func TestValidate(t *testing.T) {
 		mutate func(c *PterodactylConfig)
 		key    string
 	}{
-		"missing url":     {func(c *PterodactylConfig) { c.URL = "" }, KeyURL},
-		"ftp url":         {func(c *PterodactylConfig) { c.URL = "ftp://panel.acme.com" }, KeyURL},
-		"no host":         {func(c *PterodactylConfig) { c.URL = "https://" }, KeyURL},
-		"credentials":     {func(c *PterodactylConfig) { c.URL = "https://a:b@panel.acme.com" }, KeyURL},
-		"query":           {func(c *PterodactylConfig) { c.URL = "https://panel.acme.com/?x=1" }, KeyURL},
-		"missing key":     {func(c *PterodactylConfig) { c.APIKey = "" }, KeyAPIKey},
-		"bad server":      {func(c *PterodactylConfig) { c.Server = "../etc" }, KeyServer},
+		"missing url": {func(c *PterodactylConfig) { c.URL = "" }, KeyURL},
+		"ftp url":     {func(c *PterodactylConfig) { c.URL = "ftp://panel.acme.com" }, KeyURL},
+		"no host":     {func(c *PterodactylConfig) { c.URL = "https://" }, KeyURL},
+		"credentials": {func(c *PterodactylConfig) { c.URL = "https://a:b@panel.acme.com" }, KeyURL},
+		"query":       {func(c *PterodactylConfig) { c.URL = "https://panel.acme.com/?x=1" }, KeyURL},
+		"missing key": {func(c *PterodactylConfig) { c.APIKey = "" }, KeyAPIKey},
+		"bad server":  {func(c *PterodactylConfig) { c.Server = "../etc" }, KeyServer},
+		"all servers of one server": {func(c *PterodactylConfig) {
+			c.Server, c.AllServers = "1a2b3c4d", true
+		}, KeyAllServers},
 		"percent too big": {func(c *PterodactylConfig) { c.MaxDiskPercent = 101 }, KeyMaxDiskPercent},
 		"negative":        {func(c *PterodactylConfig) { c.MaxCPUPercent = -1 }, KeyMaxCPUPercent},
 		"timeout too big": {func(c *PterodactylConfig) { c.Timeout = time.Minute }, keyTimeout},

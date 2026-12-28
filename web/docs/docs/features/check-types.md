@@ -1993,8 +1993,10 @@ The check reports online players, max players, MOTD, and version. It fails if th
 game server panel (or a Pelican panel, which keeps the same Client API) through
 its Client API. It only reads: it never starts, stops or changes a server.
 
-Create a **Client API key** (`ptlc_…`) in the panel, under *Account*, then *API
-Credentials*. Application keys (`ptla_…`) are refused. The key is a secret: it
+On Pelican, the [Pelican plugin](./pelican.md) sets all of this up from the panel.
+
+Create a **Client API key** (`ptlc_…`, or `pacc_…` on Pelican) in the panel, under
+*Account*, then *API Credentials*. Application keys (`ptla_…`) are refused. The key is a secret: it
 is encrypted at rest and never shown again.
 
 | Field | Type | Required | Description |
@@ -2002,6 +2004,7 @@ is encrypted at rest and never shown again.
 | `url` | string | Yes | Panel URL, like `https://panel.acme.com` |
 | `apiKey` | string | Yes | Client API key, secret |
 | `server` | string | No | Server identifier, the 8 characters of its address in the panel. Empty: the check watches the panel itself |
+| `allServers` | bool | No | Panel mode only, since v0.79: see every server of the panel, with an [administrator's key](#pterodactyl-key). Default `false`: only the servers the key's owner owns or shares |
 | `maxCpuPercent` | int | No | Warn above this share of the server's CPU limit (0 = off) |
 | `maxMemoryPercent` | int | No | Warn above this share of the server's memory limit (0 = off) |
 | `maxDiskPercent` | int | No | Warn above this share of the server's disk limit (0 = off) |
@@ -2016,9 +2019,39 @@ list them: each server is suggested as a server check on the same panel
 default allocation (autonomous: players reach the game whatever the panel
 does). Other games get no game check, since their query port is not the game
 port; the server check still covers them. A server check promoted from the
-listing takes the panel check's API key. That works only when the key was
-stored by the server: a key encrypted in the browser for a private location
-cannot be copied, and the server check is then created by hand.
+listing takes the panel check's API key. That works only when the server can
+read the key: on a private location, it is encrypted for the agents and cannot
+be copied, and the server check is then created by hand.
+
+*Since v0.79*, the panel check can also
+[create these checks by itself](./discovery.md#game-panels), and pause them when
+their server is deleted:
+
+```json
+{
+  "url": "https://panel.acme.com",
+  "apiKey": "ptlc_...",
+  "allServers": true,
+  "discovery": { "period": "5m", "autoCreate": "all" }
+}
+```
+
+#### The key of the panel {#pterodactyl-key}
+
+*Since v0.79.*
+
+- **Scope.** A panel lists to a key only the servers its owner owns or shares.
+  With `allServers`, the key of an administrator lists them all. If the key is not
+  an administrator's, the panel answers with an empty list: the check is then
+  down with the reason, and no check is paused.
+- **Safety.** An administrator's key gives wide access to the panel. Create a
+  dedicated user for SolidPing, and restrict the key to the IP of SolidPing in the
+  panel.
+- **A new key.** Change it on the panel check: the checks that discovery created
+  take it at once, if they are on the same URL and still hold the previous key. A
+  check with another key, promoted by hand or managed by config-as-code keeps its
+  own. Do not change the URL in the same save: a key never goes to another
+  address.
 
 **Server mode** (`server` set). The state the panel reports decides:
 

@@ -277,7 +277,7 @@ func failure(output map[string]any, start time.Time, err error) *checkerdef.Resu
 		// The key is throttled, the panel is fine: not the target's failure.
 		status = checkerdef.StatusError
 	case errors.Is(err, ErrKeyRefused), errors.Is(err, ErrServerNotFound), errors.Is(err, ErrNotAPanel),
-		errors.Is(err, ErrUnexpectedStatus), errors.Is(err, ErrResponseTooLarge):
+		errors.Is(err, ErrUnexpectedStatus), errors.Is(err, ErrResponseTooLarge), errors.Is(err, ErrNotAdministrator):
 		status = checkerdef.StatusDown
 	}
 

@@ -579,6 +579,10 @@ export interface CheckFormData {
   sealedSecrets?: SealedSecrets;
 }
 
+// `?template=` swaps the new-check page's form for the template one, so the
+// unsaved-changes guard treats a change of it as leaving.
+const FORM_REPLACING_SEARCH_PARAMS = ["template"] as const;
+
 interface CheckFormProps {
   org: string;
   mode: "create" | "edit";
@@ -774,6 +778,7 @@ export function CheckForm({
   // an admin changes the setting; anyone else saves the stored value as is.
   const supportsDiscovery = checkTypeInfoMap.get(type)?.supportsDiscovery === true;
   const supportsAutoCreate = checkTypeInfoMap.get(type)?.supportsAutoCreate === true;
+  const autoCreateFromLabels = checkTypeInfoMap.get(type)?.autoCreateFromLabels === true;
   const canEditDiscovery = Boolean(user?.isAdmin);
 
   // The org's ssh and socks5 checks are the tunnel candidates, filtered
@@ -1190,7 +1195,7 @@ const showSlugFromNameOffer =
     };
   }, []);
   const dirty = snapshotDirty && !savedBypass;
-  const { blocker } = useUnsavedChanges(dirty);
+  const { blocker } = useUnsavedChanges(dirty, FORM_REPLACING_SEARCH_PARAMS);
   const [error, setError] = useState<string | null>(null);
   // Bumped on every submit attempt; collapsible sections that own a live
   // validation error read it via expandSignal to force-expand + scroll.
@@ -1458,7 +1463,9 @@ const showSlugFromNameOffer =
     // value back unchanged, so the save passes the server's admin gate.
     if (supportsDiscovery) {
       const stored = initialData?.config?.[DISCOVERY_CONFIG_KEY];
-      const next = canEditDiscovery ? discoveryConfigValue(discoverySettings, supportsAutoCreate) : stored;
+      const next = canEditDiscovery
+        ? discoveryConfigValue(discoverySettings, { supportsAutoCreate, autoCreateFromLabels })
+        : stored;
       if (next !== undefined && next !== null) shared[DISCOVERY_CONFIG_KEY] = next;
     }
     return assembleSubmittedConfig({
@@ -1478,6 +1485,7 @@ const showSlugFromNameOffer =
     ipVersion,
     supportsDiscovery,
     supportsAutoCreate,
+    autoCreateFromLabels,
     canEditDiscovery,
     discoverySettings,
     initialData?.config,
@@ -2547,6 +2555,7 @@ const showSlugFromNameOffer =
                   autoPlacement={isAutoPlacement}
                   availableRegions={availableRegions}
                   supportsAutoCreate={supportsAutoCreate}
+                  autoCreateFromLabels={autoCreateFromLabels}
                   host={typeof serialized.config.host === "string" ? serialized.config.host : undefined}
                   error={getFieldError(fieldErrors, "discovery")}
                 />

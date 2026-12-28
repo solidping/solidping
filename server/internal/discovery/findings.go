@@ -602,7 +602,7 @@ func CountSeen(ctx context.Context, idb bun.IDB, sourceUID, region string, since
 
 // hashVersion changes when a suggester gives something else for the same
 // findings, so the next listing is recorded again.
-const hashVersion = 2
+const hashVersion = 3
 
 // PageHash is the hash of a one-page listing, to recognize one identical to the
 // last one. It covers what the suggestions are built from beside the findings:
