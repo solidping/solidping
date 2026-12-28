@@ -312,6 +312,36 @@ refuse them, and `regions.StripTaskCapabilities` drops the capability they
 report. The claim predicate is in the audit table of
 [`../conventions/regions.md`](../conventions/regions.md).
 
+### 5. Relayed connections (ESP32 boards)
+
+An agent that reports the `relay` capability opens TCP connections for checks
+that run on a **server**. User docs:
+[`features/tunnels.md`](../../web/docs/docs/features/tunnels.md#through-a-private-location);
+wire format: the protocol page, [Relaying connections](../../web/docs/docs/internal/agent-websocket-protocol.md#relay).
+How the pieces fit:
+
+- **A location is a tunnel.** `checks.tunnel_check_uid` points at the
+  location's liveness monitor (type `private-location`), the way it points at an
+  `ssh` or `socks5` check. Chains, cycle detection, the 4 hop limit and the
+  delete guard come from the existing tunnel code. `relaytunnel` is the dialer.
+- **The connection lives on one server.** The server that holds an agent's
+  WebSocket registers it in `relay.Hub` and writes its own address in
+  `agents.server_url` (`SP_INTERNAL_URL`, default `SP_BASE_URL`). A worker in the
+  same process takes the hub. Any other one opens
+  `GET /api/v1/agent/relay` on that address with a ticket: a 60-second JWT for
+  one org, agent and check, signed with an HKDF key derived from the session key
+  ring. Workers without the database (system agents) cannot do either: a relayed
+  check is refused in, and never placed on, a region only they serve.
+- **Offline is not a result.** No connected agent, a server that does not
+  answer, or an agent lost during the check ends the attempt without a result and
+  defers the job by a minute. The monitor of the location is what alerts, so
+  saving a relayed check requires it to exist, and the form re-enables it.
+- **The list is the board's.** `describe.relay.allow` is what the board enforces;
+  the server only shows it and records `agent.relay_changed`. The server cannot
+  edit it on purpose: a stolen dashboard session must not open a network.
+- **Flow control is per stream.** The board announces 4 KiB windows, so the
+  server never has more than that in flight per stream, whatever the target does.
+
 ---
 
 ## The security boundary
@@ -857,6 +887,7 @@ Open bug: [`2026-07-20-02-private-locations-token-dialog-dirty-rendering`](../..
 | Agent-side client | `server/internal/checkworker/backend/ws.go` |
 | Claim scope (`AgentScope`) | `server/internal/checkworker/checkjobsvc/service.go` |
 | Shared submit path / accounting | `server/internal/handlers/workers/service.go` |
+| Relayed connections | `server/internal/relay/` (messages, streams, hub, tickets), `server/internal/integrations/relaytunnel/` (dialer), `server/internal/handlers/agentws/relay.go` |
 | Post-exec math | `server/internal/checkworker/scheduling/scheduling.go` (`PostExec`) |
 | System-token seeding | `server/internal/app/systemagents.go` |
 | Fleet GC | `server/internal/jobs/jobtypes/job_agent_gc.go` |
