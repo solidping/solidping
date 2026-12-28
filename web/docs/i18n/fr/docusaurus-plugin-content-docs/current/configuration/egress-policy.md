@@ -21,11 +21,12 @@ se connecter à des **adresses non publiques**.
 |---|---|
 | Auto-hébergé (`SP_DEPLOYMENT_MODE=self-hosted`, le défaut) | Autorisées |
 | Workers partagés SaaS (`SP_DEPLOYMENT_MODE=saas`) | **Refusées** |
-| [Agent de localisation privée](/features/private-locations) (`SP_NODE_ROLE=agent`) | Autorisées |
+| [Agent de localisation privée](/features/private-locations) (`SP_NODE_ROLE=agent`) | Les réseaux que son opérateur liste, aucun par défaut ; toutes les adresses pour un agent enrôlé avant la v0.79 (voir [Agents de localisation privée](#agents)) |
 
 La politique est évaluée dans le processus qui établit la connexion, à partir
 de sa propre configuration. Un contrôle placé sur une localisation privée
-s'exécute sur votre agent et peut atteindre votre réseau. Le même contrôle
+s'exécute sur votre agent et peut atteindre les réseaux que vous y avez
+autorisés. Le même contrôle
 placé sur une région SaaS partagée s'exécute sur un worker partagé et est
 refusé.
 
@@ -39,6 +40,21 @@ La variable d'environnement l'emporte sur le paramètre système. Le paramètre
 est lu au démarrage, donc redémarrez les workers après l'avoir changé. Les
 agents n'ont pas de base de données et ne lisent que la variable
 d'environnement.
+
+### Agents de localisation privée {#agents}
+
+*Depuis la v0.79*, l'opérateur d'un agent liste les réseaux locaux que ses
+contrôles peuvent atteindre, sur l'agent lui-même :
+`SP_AGENT_ALLOWED_NETWORKS=192.168.1.0/24,fd00:1::/64`, `all` ou `none`. Ce
+réglage l'emporte sur `SP_EGRESS_ALLOW_PRIVATE` ; quand les deux se
+contredisent, l'agent journalise un avertissement. Le serveur ne peut pas le
+modifier. Voir
+[Choisir les réseaux locaux que l'agent peut atteindre](/features/private-locations#local-networks)
+pour les défauts et le changement du **1er juillet 2027**.
+
+Un réseau listé vaut pour tout ce qui suit : redirections, noms qui résolvent
+vers une adresse privée, pilotes, scripts et contrôles navigateur. Les formes
+IPv6 qui portent une adresse IPv4 sont comparées comme cette adresse IPv4.
 
 ## Ce qui est refusé {#what-is-refused}
 
@@ -86,6 +102,13 @@ an operator can allow private targets on this worker with SP_EGRESS_ALLOW_PRIVAT
 (system parameter egress.allow_private_targets)
 ```
 
+Sur un agent, il nomme le réglage propre à l'agent :
+
+```
+target resolves to a non-public address, denied by egress policy: internal.acme.com;
+the operator of this agent can allow the network it is on with SP_AGENT_ALLOWED_NETWORKS
+```
+
 Le message nomme l'hôte que vous avez configuré, jamais l'adresse vers
 laquelle il a résolu : sur un worker partagé, cette adresse vient du DNS
 interne du worker. L'adresse résolue n'est écrite que dans le journal du
@@ -102,9 +125,9 @@ jamais lancé vers une adresse refusée.
 | postgresql, mysql, mssql, oracle, mongodb, redis, clickhouse, kafka, rabbitmq (API de management incluse), mqtt | Chaque connexion ouverte par le driver |
 | js | Chaque appel `http`, socket et websocket, et chaque sous-contrôle |
 | dns, dnsbl | Un `nameserver` personnalisé. Le résolveur système du worker n'est pas une cible et n'est pas gardé |
-| freebox_line, kubernetes | L'URL de base de la box, le serveur d'API du cluster |
+| freebox_line, kubernetes | L'URL de base de la box, le serveur d'API du cluster. Sur un agent avec `SP_K8S_ALLOW_IN_CLUSTER=true`, le serveur d'API de son propre cluster est autorisé |
 | browser, js `browser.open()` | Chaque connexion que Chrome établit, WebSockets compris, via un proxy gardé ; l'URL naviguée avant que Chrome ne la charge (voir les limites) |
-| Tout contrôle avec un [tunnel](/features/tunnels) | Le premier saut seulement (le bastion SSH ou le proxy SOCKS5 contacté depuis le worker). Ce qu'il atteint — la cible, ou les sauts suivants d'une chaîne — est son propre réseau, pas celui du worker |
+| Tout contrôle avec un [tunnel](/features/tunnels) | Le premier saut seulement (le bastion SSH ou le proxy SOCKS5 contacté depuis le worker). Ce qu'il atteint — la cible, ou les sauts suivants d'une chaîne — est son propre réseau, pas celui du worker : autoriser un bastion autorise ce qu'il peut atteindre |
 | domain | Non gardé : il interroge les serveurs RDAP et WHOIS des registres, pas un hôte que vous choisissez |
 | heartbeat, email, private_location | Non gardés : passifs, ils n'établissent aucune connexion sortante |
 
@@ -112,7 +135,9 @@ jamais lancé vers une adresse refusée.
 
 Une politique stricte ignore `HTTP_PROXY` / `HTTPS_PROXY` pour les contrôles :
 un proxy cacherait l'adresse de destination au garde. SolidPing journalise un
-avertissement au démarrage quand elles sont définies et ignorées. Sous une
+avertissement au démarrage quand elles sont définies et ignorées. Un agent fait
+de même, sauf quand `SP_AGENT_ALLOWED_NETWORKS=all` (ou son équivalent)
+s'applique. Sous une
 politique permissive, les contrôles les traversent ; voir
 [Proxy HTTP sortant](/configuration/outbound-proxy). Le proxy d'egress gardé du
 navigateur n'est jamais chaîné à un proxy d'environnement.
@@ -286,7 +311,8 @@ politique :
   s'exécuter depuis une
   [localisation privée](../features/private-locations.md#scan-the-locations-network) :
   son agent scanne son propre réseau, borné par la liste d'autorisation propre
-  à l'agent. Sous une politique stricte, une localisation privée est le seul
+  à l'agent (`SP_AGENT_DISCOVERY_CIDRS`) et par les réseaux que ses contrôles
+  peuvent atteindre. Sous une politique stricte, une localisation privée est le seul
   moyen de lister un LAN.
 - **Chaque adresse sondée est vérifiée** avant tout echo ICMP, connexion TCP ou
   recherche DNS inverse, et les connexions TCP passent par la politique. Pour

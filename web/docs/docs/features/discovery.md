@@ -98,6 +98,9 @@ page. A range covers at most 16,777,216 addresses.
   `SP_AGENT_DISCOVERY_ENABLED=true`, and only for a range inside its
   `SP_AGENT_DISCOVERY_CIDRS`: see
   [Scan the location's network](./private-locations.md#scan-the-locations-network).
+  The addresses its checks may not reach
+  ([`SP_AGENT_ALLOWED_NETWORKS`](./private-locations.md#local-networks)) are not
+  probed, and the check is down when that is the whole range.
   The listing waits for such an agent; when the location has none, its state
   says `no_capable_worker`.
 - **On the server**, a LAN listing runs where the egress policy allows private

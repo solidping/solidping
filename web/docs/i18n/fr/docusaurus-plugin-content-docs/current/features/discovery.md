@@ -104,6 +104,9 @@ au plus 16 777 216 adresses.
   agent démarré avec `SP_AGENT_DISCOVERY_ENABLED=true`, et seulement pour une
   plage incluse dans son `SP_AGENT_DISCOVERY_CIDRS` : voir
   [Analyser le réseau de la localisation](./private-locations.md#scan-the-locations-network).
+  Les adresses que ses contrôles ne peuvent pas atteindre
+  ([`SP_AGENT_ALLOWED_NETWORKS`](./private-locations.md#local-networks)) ne sont
+  pas sondées, et le contrôle est down quand c'est toute la plage.
   Le listage attend un tel agent ; quand la localisation n'en a aucun, son
   état indique `no_capable_worker`.
 - **Sur le serveur**, un listage LAN s'exécute là où la politique de sortie

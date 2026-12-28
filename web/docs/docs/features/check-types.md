@@ -1849,7 +1849,8 @@ probes at a time, one second a probe. See [Discovery](./discovery.md).
 
 On a [private location agent](./private-locations.md), a LAN listing runs only
 when the agent was started with `SP_AGENT_DISCOVERY_ENABLED=true` and the range
-is inside `SP_AGENT_DISCOVERY_CIDRS`. A check outside those limits is down,
+is inside `SP_AGENT_DISCOVERY_CIDRS` and in the
+[networks its checks may reach](./private-locations.md#local-networks). A check outside those limits is down,
 with the reason. Under an [egress policy](../configuration/egress-policy.md)
 that refuses private targets, the check is down too: the server does not scan
 networks. A host must be missed by 4 complete listings in a row before it

@@ -107,6 +107,7 @@ docker run -d --name solidping-agent \
   -e SP_NODE_ROLE=agent \
   -e SP_AGENT_SERVER_URL=https://solidping.example.com \
   -e SP_AGENT_ENROLLMENT_TOKEN=spe_… \
+  -e SP_AGENT_ALLOWED_NETWORKS=192.168.1.0/24 \
   solidping.example.com/solidping:current
 ```
 
@@ -136,6 +137,62 @@ Chaque connexion ultérieure s'authentifie avec une signature Ed25519 sur
 protégé contre le rejeu) — il n'y a aucun jeton bearer à voler, et la base de données ne
 détient que des clés publiques.
 
+### Choisir les réseaux locaux que l'agent peut atteindre {#local-networks}
+
+*Depuis la v0.79.* Les contrôles sont créés sur le serveur, mais ils s'exécutent sur votre réseau.
+`SP_AGENT_ALLOWED_NETWORKS`, défini **sur l'agent**, liste les réseaux locaux qu'ils peuvent
+atteindre. Les adresses publiques restent toujours joignables.
+
+| Valeur | Ce que les contrôles peuvent atteindre |
+|---|---|
+| `192.168.1.0/24,10.0.5.10/32,fd00:1::/64` | Les adresses publiques, et ces réseaux seulement |
+| `none` | Les adresses publiques seulement |
+| `all` | Toutes les adresses |
+
+Les adresses de boucle locale et link-local (`127.0.0.1`, `169.254.169.254`...) comptent comme
+locales : elles sont refusées sauf si vous les listez. Une entrée invalide, comme `192.168.1.5/24`
+au lieu de `192.168.1.0/24`, arrête l'agent au démarrage avec un message qui la nomme.
+
+Seul l'agent décide. Le serveur affiche le réglage sur les pages **Localisations privées** et n'en
+envoie jamais. Pour le modifier, changez la variable et redémarrez l'agent.
+
+**Sans la variable**, la première de ces règles qui correspond s'applique :
+
+1. `SP_EGRESS_ALLOW_PRIVATE`, si vous l'avez défini : `true` vaut `all`, `false` vaut `none`.
+2. Un agent enrôlé avec la v0.79 ou une version ultérieure n'atteint aucun réseau local. Il le sait
+   grâce à un marqueur conservé avec ses clés, qui les suit dans `SP_AGENT_KEYS` et lors d'une
+   rotation de clé.
+3. Un agent enrôlé avant la v0.79 atteint encore toutes les adresses.
+
+:::warning Agents enrôlés avant la v0.79
+À partir du 1er juillet 2027, vous devrez autoriser explicitement cet agent à atteindre votre réseau
+local. Définissez `SP_AGENT_ALLOWED_NETWORKS` sur l'agent avec les réseaux qu'il peut atteindre, ou
+avec `all` pour garder le comportement actuel. D'ici là, l'agent journalise un avertissement à chaque
+démarrage et le tableau de bord en affiche un. Le défaut change avec une version publiée : un agent
+garde donc son comportement tant que vous ne le mettez pas à jour.
+:::
+
+Bon à savoir :
+
+- **Les agents d'une même localisation partagent ses contrôles.** Donnez-leur la même valeur : sinon,
+  un contrôle d'une cible locale échoue chaque fois que l'agent restreint l'exécute. La page de la
+  localisation prévient quand ils diffèrent, et les commandes d'installation partent de ce
+  qu'atteignent les agents en ligne de la localisation.
+- **Un tunnel va plus loin.** Avec un [tunnel SSH ou SOCKS5](./tunnels.md), seule la connexion au
+  bastion ou au proxy est vérifiée. Autoriser un bastion autorise tout ce qu'il peut atteindre.
+- **La machine de l'agent est à part.** Le socket Docker, les sockets Unix, systemd et le contrôle
+  `host` ne sont pas des accès réseau : ils continuent de fonctionner, dans les limites de leurs
+  propres listes. Ils ne s'arrêtent qu'avec `SP_EGRESS_ALLOW_PRIVATE=false`.
+- **Kubernetes in-cluster** ne demande que `SP_K8S_ALLOW_IN_CLUSTER=true`, pas l'adresse du serveur
+  d'API.
+- **Un proxy HTTP est ignoré** sauf si la valeur est `all` : il masquerait la destination. Voir
+  [Proxy HTTP sortant](/configuration/outbound-proxy).
+- **Les scans réseau ont leur propre liste**, `SP_AGENT_DISCOVERY_CIDRS`. Un scan atteint les adresses
+  que les deux listes autorisent. Voir
+  [Scanner le réseau de la localisation](#scan-the-locations-network).
+- **La connexion de l'agent à son serveur** n'est jamais filtrée, même quand le serveur est sur le
+  réseau local.
+
 ### Sur une machine Linux sans Docker {#linux-without-docker}
 
 Depuis la v0.79, le tableau de bord donne aussi une installation en une ligne, dans l'onglet **Linux**
@@ -159,6 +216,13 @@ service et attend que l'agent soit inscrit. Son identité se trouve dans `/var/l
   `--agent-allow-insecure`.
 - L'agent exécute la dernière version publiée et ne suit pas celle du serveur : mettez le paquet à jour
   avec le système (`apt upgrade`, `dnf upgrade`...), puis redémarrez le service.
+- Pour que les contrôles atteignent des réseaux locaux, ajoutez le [réglage](#local-networks) au fichier
+  d'environnement, puis redémarrez le service :
+
+  ```bash
+  echo 'SP_AGENT_ALLOWED_NETWORKS=192.168.1.0/24' | sudo tee -a /var/lib/solidping/config.env
+  sudo systemctl restart solidping
+  ```
 - Pour le retirer, révoquez l'agent dans le tableau de bord, puis lancez le script avec
   `--uninstall --purge`.
 
@@ -247,7 +311,8 @@ puis désélectionnez la variable et redémarrez — et considérez l'agent comm
 | `SP_AGENT_KEYS` | — | Identité JSON en base64 pour les déploiements uniquement par variables d'environnement (l'emporte sur le fichier) |
 | `SP_AGENT_NAME` | hostname | Nom d'affichage montré dans le tableau de bord, envoyé à l'enrôlement. Renommez l'agent plus tard avec l'icône crayon sur la page Private locations |
 | `SP_NODE_NAME` | hostname | Épingle l'identité du worker. Sans lui, le slug du worker est dérivé du hostname (tronqué), de sorte qu'un pod qui reçoit un nouveau nom à chaque redémarrage atterrit sur une nouvelle ligne `workers` à chaque fois |
-| `SP_EGRESS_ALLOW_PRIVATE` | `true` sur un agent | Si les contrôles peuvent atteindre des adresses non publiques. Un agent existe pour atteindre votre réseau privé, donc il les autorise sauf si vous définissez `false`. Voir [Politique d'egress](/configuration/egress-policy) |
+| `SP_AGENT_ALLOWED_NETWORKS` | `none`, ou `all` pour un agent enrôlé avant la v0.79 | Les réseaux locaux que les contrôles peuvent atteindre : préfixes IPv4 et IPv6 séparés par des virgules (`192.168.1.0/24,fd00:1::/64`), `all` ou `none`. Voir [Choisir les réseaux locaux](#local-networks) |
+| `SP_EGRESS_ALLOW_PRIVATE` | non défini | Lu quand `SP_AGENT_ALLOWED_NETWORKS` n'est pas défini : `true` vaut `all`, `false` vaut `none` et refuse aussi la machine de l'agent (socket Docker, sockets Unix, systemd, contrôle `host`). Voir [Politique d'egress](/configuration/egress-policy) |
 | `SP_AGENT_DISCOVERY_ENABLED` | `false` | Permet à cet agent d'exécuter les listages des [contrôles `lan-scan`](#scan-the-locations-network). Ne le définissez jamais sur un agent système |
 | `SP_AGENT_DISCOVERY_CIDRS` | — | Préfixes IPv4 séparés par des virgules qu'un listage LAN peut sonder, p. ex. `10.0.0.0/8,192.168.0.0/16`. Requis lorsque la découverte est activée |
 | `SP_AGENT_CHECK_DISCOVERY_ENABLED` | `true` | Permet à cet agent de lister ce que contiennent les cibles de ses contrôles, pour les contrôles avec la [découverte depuis un contrôle](./discovery.md#from-a-check) activée. Avec `false`, l'agent ne déclare plus la capacité `check-discovery` : les listages de la localisation attendent un autre agent, ou affichent `no_capable_worker` |
@@ -532,6 +597,9 @@ spec:
               value: agent
             - name: SP_AGENT_SERVER_URL
               value: https://solidping.example.com
+            # Les réseaux locaux que les contrôles peuvent atteindre, "all" ou "none".
+            - name: SP_AGENT_ALLOWED_NETWORKS
+              value: "10.0.0.0/8"
             # Pins the worker identity across restarts.
             - name: SP_NODE_NAME
               value: dc1-agent
@@ -892,10 +960,13 @@ son marketing :
   localisation dont aucun agent ne déclare la capacité, elle prévient que le
   contrôle n'y fera pas d'inventaire tant qu'un agent n'est pas mis à jour ou
   autorisé (*depuis v0.73*).
-- **La liste d'autorisation ne borne que la découverte.** `SP_AGENT_DISCOVERY_CIDRS` limite ce
-  qu'un listage LAN peut sonder. Les contrôles et les requêtes de trace peuvent déjà atteindre tout
-  hôte vers lequel l'agent route, de sorte que le filtrage réseau de l'hôte de l'agent est la vraie
-  frontière.
+- **Deux listes, deux rôles.** `SP_AGENT_DISCOVERY_CIDRS` limite ce qu'un listage LAN peut sonder. Ce
+  que les contrôles et les traces de chemin peuvent atteindre est limité par
+  [`SP_AGENT_ALLOWED_NETWORKS`](#local-networks), qui s'applique aussi aux listages.
+- **Un agent antérieur à la v0.79 perd le marqueur.** Si vous démarrez une version plus ancienne avec
+  les clés d'un agent plus récent et qu'elle réécrit le fichier de clés, l'agent atteint de nouveau
+  toutes les adresses. Définissez `SP_AGENT_ALLOWED_NETWORKS`, comme le font les commandes
+  d'installation, et le marqueur n'a plus d'importance.
 - **Le DNS inverse passe par le résolveur de l'agent.** Les noms des hôtes actifs sont résolus par
   l'agent, pas par le serveur.
 - **ICMP nécessite un privilège.** Les sondes de vivacité nécessitent `NET_RAW` ou la sysctl

@@ -20,11 +20,11 @@ to **non-public addresses**.
 |---|---|
 | Self-hosted (`SP_DEPLOYMENT_MODE=self-hosted`, the default) | Allowed |
 | SaaS shared workers (`SP_DEPLOYMENT_MODE=saas`) | **Denied** |
-| [Private-location agent](/features/private-locations) (`SP_NODE_ROLE=agent`) | Allowed |
+| [Private-location agent](/features/private-locations) (`SP_NODE_ROLE=agent`) | The networks its operator lists, none by default; every address for an agent enrolled before v0.79 (see [Private-location agents](#agents)) |
 
 The policy is evaluated in the process that dials, from its own configuration.
-A check placed on a private location runs on your agent and may reach your
-network. The same check placed on a shared SaaS region runs on a shared worker
+A check placed on a private location runs on your agent and may reach the
+networks you allowed on it. The same check placed on a shared SaaS region runs on a shared worker
 and is refused.
 
 ## Configuration
@@ -36,6 +36,19 @@ and is refused.
 The environment variable wins over the system parameter. The parameter is read
 at startup, so restart the workers after changing it. Agents have no database
 and only read the environment variable.
+
+### Private-location agents {#agents}
+
+*Since v0.79*, the operator of an agent lists the local networks its checks may
+reach, on the agent itself: `SP_AGENT_ALLOWED_NETWORKS=192.168.1.0/24,fd00:1::/64`,
+`all` or `none`. It wins over `SP_EGRESS_ALLOW_PRIVATE`; when the two contradict
+each other, the agent logs a warning. The server cannot change it. See
+[Choose the local networks the agent may reach](/features/private-locations#local-networks)
+for the defaults and the change of **July 1, 2027**.
+
+A listed network applies to everything below: redirects, names that resolve to a
+private address, drivers, scripts and browser checks. IPv6 forms that carry an
+IPv4 address are compared as that IPv4 address.
 
 ## What is refused
 
@@ -82,6 +95,13 @@ an operator can allow private targets on this worker with SP_EGRESS_ALLOW_PRIVAT
 (system parameter egress.allow_private_targets)
 ```
 
+On an agent, it names the agent's own setting instead:
+
+```
+target resolves to a non-public address, denied by egress policy: internal.acme.com;
+the operator of this agent can allow the network it is on with SP_AGENT_ALLOWED_NETWORKS
+```
+
 The message names the host you configured, never the address it resolved to:
 on a shared worker that address comes from the worker's internal DNS. The
 resolved address is only written to the server log.
@@ -97,9 +117,9 @@ towards a refused address.
 | postgresql, mysql, mssql, oracle, mongodb, redis, clickhouse, kafka, rabbitmq (incl. the management API), mqtt | Every connection the driver opens |
 | js | Every `http`, socket and websocket call, and every sub-check |
 | dns, dnsbl | A custom `nameserver`. The worker's own system resolver is not a target and is not guarded |
-| freebox_line, kubernetes | The box's base URL, the cluster's API server |
+| freebox_line, kubernetes | The box's base URL, the cluster's API server. On an agent with `SP_K8S_ALLOW_IN_CLUSTER=true`, the API server of its own cluster is allowed |
 | browser, js `browser.open()` | Every connection Chrome makes, WebSockets included, through a guarded proxy; the navigated URL before Chrome loads it (see limits) |
-| Any check with a [tunnel](/features/tunnels) | The first hop only (the SSH bastion or SOCKS5 proxy dialed from the worker). What it reaches — the target, or the next hops of a chain — is its own network, not the worker's |
+| Any check with a [tunnel](/features/tunnels) | The first hop only (the SSH bastion or SOCKS5 proxy dialed from the worker). What it reaches — the target, or the next hops of a chain — is its own network, not the worker's: allowing a bastion allows what it can reach |
 | domain | Not guarded: it queries the registries' RDAP and WHOIS servers, not a host you choose |
 | heartbeat, email, private_location | Not guarded: passive, they make no outbound connection |
 
@@ -107,7 +127,8 @@ towards a refused address.
 
 An enforcing policy ignores `HTTP_PROXY` / `HTTPS_PROXY` for checks: a proxy
 would hide the destination address from the guard. SolidPing logs a warning at
-startup when they are set and ignored. Under a permissive policy checks go
+startup when they are set and ignored. An agent does the same unless
+`SP_AGENT_ALLOWED_NETWORKS=all` (or its equivalent) applies. Under a permissive policy checks go
 through them; see [Outbound HTTP proxy](/configuration/outbound-proxy). The
 browser's guarded egress proxy is never chained to an environment proxy.
 
@@ -270,7 +291,8 @@ follows the same policy:
   nothing. A public-only LAN listing would only turn the server into an
   internet port scanner. A `lan-scan` check can still run from a
   [private location](../features/private-locations.md#scan-the-locations-network):
-  its agent scans its own network, bounded by the agent's own allow-list.
+  its agent scans its own network, bounded by the agent's own allow-list
+  (`SP_AGENT_DISCOVERY_CIDRS`) and by the networks its checks may reach.
   Under an enforcing policy, a private location is the only way to list a
   LAN.
 - **Every probed address is checked** before any ICMP echo, TCP connect or
