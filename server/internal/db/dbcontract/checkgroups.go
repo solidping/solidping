@@ -55,7 +55,7 @@ func runCheckGroups(t *testing.T, fix *fixture) {
 	must.NoError(err)
 	must.Equal([]string{member.UID}, uids)
 
-	counts, err := svc.GetCheckGroupStatusCounts(ctx, fix.org.UID)
+	counts, err := svc.GetCheckGroupStatusCounts(ctx, fix.org.UID, models.CheckStatusViewInternal)
 	must.NoError(err)
 	must.Contains(counts, group.UID)
 

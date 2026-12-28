@@ -73,6 +73,7 @@ func Run(t *testing.T, svc db.Service) {
 		{"entitlements", runEntitlements},
 		{"status_pages", runStatusPages},
 		{"status_page_aggregates", runStatusPageAggregates},
+		{"public_check_status", runPublicCheckStatus},
 		{"status_page_aggregate_targets", runStatusPageAggregateTargets},
 		{"check_connections", runCheckConnections},
 		{"coverage_queries", runCoverageQueries},
