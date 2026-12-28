@@ -136,7 +136,8 @@ export function AcquisitionPromptCard({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select
-              value={source}
+              // "" until an answer is picked: undefined would make it uncontrolled.
+              value={source ?? ""}
               onValueChange={(v) => setSource(v as AcquisitionSource)}
             >
               <SelectTrigger

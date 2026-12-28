@@ -276,7 +276,17 @@ export function OrgDashboardPage({
       limit: GLANCE_PAGE_SIZE,
       ...statsFilter,
     },
-    { enabled: filterReady },
+    {
+      enabled: filterReady,
+      // Deliberately NOT stretched while live: a `results` hint no longer
+      // invalidates the checks-list roots (spec 2026-08-09-07), so this poll is
+      // what keeps the glance card's per-run cells fresh between status
+      // transitions — see CHECKS_LIST_POLL_MS. React Query pauses it while the
+      // tab is hidden, which a timer calling refetch() would not; "always"
+      // then catches up on return even if the list is not stale yet.
+      refetchInterval: CHECKS_LIST_POLL_MS,
+      refetchOnWindowFocus: "always",
+    },
   );
   // The org's own counters, whatever the filter: they decide between the
   // dashboard and the empty-org onboarding, and feed the one-time prompts.
@@ -320,17 +330,6 @@ export function OrgDashboardPage({
     refetchInterval: stretchWhileLive(INCIDENT_POLL_MS, incidentsLive),
   });
   const publicOnly = publicOnlyIssues(openPublications);
-
-  // Manual polling for checks: a tick + refetch(), which reloads the loaded
-  // pages in order. Deliberately NOT stretched while live: a `results`
-  // hint no longer invalidates the checks-list roots (spec 2026-08-09-07), so
-  // this tick is what keeps the glance card's per-run cells fresh between
-  // status transitions — see CHECKS_LIST_POLL_MS.
-  const checkTick = useTick(CHECKS_LIST_POLL_MS);
-  useEffect(() => {
-    if (checkTick) checksQuery.refetch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checkTick]);
 
   const { checks, uidPages } = useMemo(
     () => flattenCheckPages(checksQuery.data?.pages),
