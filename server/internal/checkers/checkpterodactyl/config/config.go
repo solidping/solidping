@@ -27,6 +27,7 @@ const (
 	KeyURL              = "url"
 	KeyAPIKey           = "apiKey"
 	KeyServer           = "server"
+	KeyAllServers       = "allServers"
 	KeyMaxCPUPercent    = "maxCpuPercent"
 	KeyMaxMemoryPercent = "maxMemoryPercent"
 	KeyMaxDiskPercent   = "maxDiskPercent"
@@ -46,10 +47,13 @@ var serverIdentifier = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 type PterodactylConfig struct {
 	// URL is the base URL of the panel (https://panel.acme.com).
 	URL string `json:"url"`
-	// APIKey is a Client API key (ptlc_...). A secret: encrypted at rest.
+	// APIKey is a Client API key (ptlc_..., or pacc_... on Pelican). A secret: encrypted at rest.
 	APIKey string `json:"apiKey"`
 	// Server is the identifier of one server (8 characters, or its UUID).
 	Server string `json:"server,omitempty"`
+	// AllServers makes the panel check see every server of the panel, not only
+	// those the key's owner owns or shares. Needs an administrator's key.
+	AllServers bool `json:"allServers,omitempty"`
 	// MaxCPUPercent, MaxMemoryPercent and MaxDiskPercent are warning
 	// thresholds in percent of the server's own limits. 0 disables one. A
 	// limit of 0 (unlimited) in the panel disables it too.
@@ -71,6 +75,12 @@ func (c *PterodactylConfig) FromMap(configMap map[string]any) error {
 		} else if configMap[field.key] != nil {
 			return checkerdef.NewConfigError(field.key, "must be a string")
 		}
+	}
+
+	if value, ok := configMap[KeyAllServers].(bool); ok {
+		c.AllServers = value
+	} else if configMap[KeyAllServers] != nil {
+		return checkerdef.NewConfigError(KeyAllServers, "must be a boolean")
 	}
 
 	for _, field := range c.percentFields() {
@@ -117,6 +127,10 @@ func (c *PterodactylConfig) GetConfig() map[string]any {
 		cfg[KeyServer] = c.Server
 	}
 
+	if c.AllServers {
+		cfg[KeyAllServers] = true
+	}
+
 	for _, field := range c.percentFields() {
 		if *field.dst != 0 {
 			cfg[field.key] = *field.dst
@@ -142,6 +156,11 @@ func (c *PterodactylConfig) Validate() error {
 
 	if c.Server != "" && !serverIdentifier.MatchString(c.Server) {
 		return checkerdef.NewConfigError(KeyServer, "must be the server identifier (letters, digits and dashes)")
+	}
+
+	if c.AllServers && c.Server != "" {
+		return checkerdef.NewConfigError(KeyAllServers,
+			"cannot be set with server: a check on one server does not list the servers of the panel")
 	}
 
 	for _, field := range c.percentFields() {

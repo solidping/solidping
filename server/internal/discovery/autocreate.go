@@ -34,8 +34,8 @@ const (
 
 // Reasons of the versions discovery writes when a thing goes and comes back.
 const (
-	reasonRemoved = "discovery: container removed"
-	reasonBack    = "discovery: container listed again"
+	reasonRemoved = "discovery: removed from its source"
+	reasonBack    = "discovery: listed again by its source"
 )
 
 // AutoCreatable returns the rows of a source and region the mode creates a
@@ -71,6 +71,9 @@ func AutoCreatable(
 
 		switch metadataString(row.Metadata, metadataKeyAutoCreate) {
 		case checkerdef.AutoCreateLabeled:
+			// The thing asks for its checks: a container by its labels, a game
+			// server by being installed, which a one-off thing never is. The
+			// modes a type accepts are checked on save (AutoCreateFromLabels).
 			out = append(out, row)
 		case checkerdef.AutoCreateAll:
 			if mode == checkerdef.AutoCreateAll && row.CreatedAt.Before(since) {
@@ -113,6 +116,33 @@ func CreatedAutomatically(row *models.DiscoveredCheck) bool {
 	_, ok := row.Applied[appliedEnabledKey].(bool)
 
 	return ok && row.PromotedToCheckUID != nil
+}
+
+// AutomaticCheckUIDs returns the checks created automatically from the listings
+// of a source and not deleted since.
+func AutomaticCheckUIDs(ctx context.Context, idb bun.IDB, sourceUID string) ([]string, error) {
+	var rows []*models.DiscoveredCheck
+
+	if err := idb.NewSelect().Model(&rows).
+		Where("source_check_uid = ?", sourceUID).
+		Where("deleted_at IS NULL").
+		Where("dismissed_at IS NULL").
+		Where("promoted_to_check_uid IS NOT NULL").
+		Where("applied IS NOT NULL").
+		Order("group_key ASC", "item_key ASC").
+		Scan(ctx); err != nil {
+		return nil, fmt.Errorf("load the checks created automatically: %w", err)
+	}
+
+	uids := make([]string, 0, len(rows))
+
+	for _, row := range rows {
+		if CreatedAutomatically(row) {
+			uids = append(uids, *row.PromotedToCheckUID)
+		}
+	}
+
+	return uids, nil
 }
 
 // StoreCreationError keeps on a row why its check could not be created.

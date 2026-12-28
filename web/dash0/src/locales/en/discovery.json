@@ -102,6 +102,9 @@
     },
     "labeledNote": "A check is created for each container with the label solidping.auto=true, or with a solidping.check.<key> label.",
     "allNote": "A check is created for each container of this host, except those with the label solidping.enable=false.",
+    "allServersOption": "For all servers",
+    "allServersNote": "A check is created for each server the key can see. Delete a check to leave its server out.",
+    "hintServersAuto": "The check also lists the servers of this panel and creates checks for them. A check is paused when its server is deleted, and resumed when it is back.",
     "address": "Address of the Docker host",
     "addressHint": "Host name or IP where the published ports of the containers answer.",
     "addressMissing": "Without it, no check is created for the published ports."
@@ -135,7 +138,7 @@
     },
     "warnings": {
       "check_quota_reached": "Check quota reached: some checks were not created",
-      "agent_outdated": "Upgrade the agent: it does not see stopped containers, so no check is paused"
+      "agent_outdated": "Upgrade the agent: it cannot tell what was removed, so no check is paused"
     }
   },
   "suggestions": {

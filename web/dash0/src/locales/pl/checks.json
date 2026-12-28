@@ -1286,6 +1286,8 @@
     "apiKeyHelp": "Klucz API klienta (ptlc_…), utworzony w panelu w sekcji Konto, a następnie Poświadczenia API. Klucze aplikacji (ptla_…) są odrzucane. Kontrola tylko odczytuje.",
     "serverOptional": "Identyfikator serwera (opcjonalnie)",
     "serverHelp": "Pozostaw puste, aby obserwować sam panel; włącz odkrywanie poniżej, aby wylistować jego serwery. Ustaw go (8 znaków w adresie serwera w panelu), aby obserwować stan i użycie tego serwera.",
+    "allServers": "Wszystkie serwery panelu",
+    "allServersHelp": "Wymaga klucza API administratora. Bez niego wymieniane są tylko serwery, które ten użytkownik posiada lub współdzieli.",
     "usageThresholds": "Ostrzeżenia o użyciu (opcjonalnie)",
     "usageThresholdsHelp": "Ostrzegaj, gdy serwer przekroczy ten udział własnego limitu. Zasób bez limitu w panelu nigdy nie jest porównywany.",
     "maxCpuPercent": "Maks. CPU (%)",

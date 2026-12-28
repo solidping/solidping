@@ -49,7 +49,28 @@ export type DiscoverySchedule = "periodic" | "manual";
  * checks, or create them for the labelled containers or for all of them.
  */
 export type DiscoveryAutoCreate = "off" | "labeled" | "all";
-export const DISCOVERY_AUTO_CREATE_MODES: DiscoveryAutoCreate[] = ["off", "labeled", "all"];
+
+/** What a type accepts for the automatic creation of checks, as the server declares it. */
+export interface AutoCreateSupport {
+  supportsAutoCreate?: boolean;
+  /** What the type lists carries labels and publishes ports: "labeled" and the address exist. */
+  autoCreateFromLabels?: boolean;
+}
+
+/** autoCreateModes are the modes the form offers for a type. */
+export function autoCreateModes(support: AutoCreateSupport): DiscoveryAutoCreate[] {
+  if (!support.supportsAutoCreate) return [];
+  return support.autoCreateFromLabels ? ["off", "labeled", "all"] : ["off", "all"];
+}
+
+/**
+ * autoCreateMode is the mode a type applies: "off" for one it refuses, which a
+ * form keeps when its type changes.
+ */
+export function autoCreateMode(settings: DiscoveryFormSettings, support: AutoCreateSupport): DiscoveryAutoCreate {
+  const mode = settings.autoCreate ?? "off";
+  return autoCreateModes(support).includes(mode) ? mode : "off";
+}
 
 export interface DiscoveryFormSettings {
   enabled: boolean;
@@ -119,32 +140,28 @@ export function discoverySettingsFrom(
 }
 
 /** createsChecks tells whether the listings of a check create checks: never those of a manual one. */
-export function createsChecks(settings: DiscoveryFormSettings): boolean {
-  return (
-    settings.enabled &&
-    settings.schedule === "periodic" &&
-    (settings.autoCreate === "labeled" || settings.autoCreate === "all")
-  );
+export function createsChecks(settings: DiscoveryFormSettings, support: AutoCreateSupport): boolean {
+  return settings.enabled && settings.schedule === "periodic" && autoCreateMode(settings, support) !== "off";
 }
 
 /**
  * discoveryConfigValue is what the form writes in the key: undefined when off.
  * A manual check carries no period, "Gone after" nor automatic creation: the
  * server refuses them. The keys of the automatic creation are written only for
- * a type that has it.
+ * a type that accepts them.
  */
 export function discoveryConfigValue(
   settings: DiscoveryFormSettings,
-  supportsAutoCreate = false,
+  support: AutoCreateSupport = {},
 ): Record<string, unknown> | undefined {
   if (!settings.enabled) return undefined;
   const address = settings.address?.trim();
-  const shared = supportsAutoCreate && address ? { address } : {};
+  const shared = support.supportsAutoCreate && support.autoCreateFromLabels && address ? { address } : {};
   if (settings.schedule === "manual") return { schedule: "manual", ...shared };
   return {
     period: settings.period,
     goneAfter: settings.goneAfter,
-    ...(supportsAutoCreate && createsChecks(settings) ? { autoCreate: settings.autoCreate } : {}),
+    ...(createsChecks(settings, support) ? { autoCreate: settings.autoCreate } : {}),
     ...shared,
   };
 }
