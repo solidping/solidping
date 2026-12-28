@@ -1670,7 +1670,7 @@ func (m *mockDBService) DeleteCheckGroup(_ context.Context, _ string) error {
 }
 
 func (m *mockDBService) GetCheckGroupStatusCounts(
-	_ context.Context, _ string,
+	_ context.Context, _ string, _ models.CheckStatusView,
 ) (map[string]map[models.CheckStatus]int, error) {
 	panic("not implemented")
 }

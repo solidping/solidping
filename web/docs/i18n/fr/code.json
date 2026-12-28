@@ -486,5 +486,14 @@
   },
   "docsHome.help.tour.text": {
     "message": "Une vidéo et des captures d'écran du tableau de bord, enregistrées depuis la vraie interface."
+  },
+  "sinceVersion.unknown": {
+    "message": "Lire le journal des modifications de la v{version}"
+  },
+  "sinceVersion.supported": {
+    "message": "Cela vaut pour votre version : c'est arrivé avec la v{version}. Lire le journal des modifications."
+  },
+  "sinceVersion.unsupported": {
+    "message": "Votre version est trop ancienne : il faut la v{version} ou plus récente. Lire le journal des modifications."
   }
 }

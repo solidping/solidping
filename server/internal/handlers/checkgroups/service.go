@@ -178,7 +178,7 @@ func (s *Service) ListCheckGroups(ctx context.Context, orgSlug string) ([]CheckG
 		return nil, err
 	}
 
-	statusCounts, err := s.db.GetCheckGroupStatusCounts(ctx, org.UID)
+	statusCounts, err := s.db.GetCheckGroupStatusCounts(ctx, org.UID, models.CheckStatusViewInternal)
 	if err != nil {
 		return nil, err
 	}
@@ -368,7 +368,7 @@ func (s *Service) fetchGroupResponse(ctx context.Context, orgUID, groupUID strin
 		return CheckGroupResponse{}, err
 	}
 
-	statusCounts, err := s.db.GetCheckGroupStatusCounts(ctx, orgUID)
+	statusCounts, err := s.db.GetCheckGroupStatusCounts(ctx, orgUID, models.CheckStatusViewInternal)
 	if err != nil {
 		return CheckGroupResponse{}, err
 	}

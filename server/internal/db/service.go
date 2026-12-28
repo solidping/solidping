@@ -1442,8 +1442,11 @@ type Service interface {
 	// per-status count of its enabled, non-deleted member checks (check_group_uid
 	// -> status -> count). Ungrouped checks and groups with no enabled members
 	// are simply absent from the map. Feeds models.RollupGroupStatus and the
-	// memberStatusCounts API field (spec 2026-08-01-01).
-	GetCheckGroupStatusCounts(ctx context.Context, orgUID string) (map[string]map[models.CheckStatus]int, error)
+	// memberStatusCounts API field (spec 2026-08-01-01). view selects the
+	// stored status (dashboard) or the one a status page shows.
+	GetCheckGroupStatusCounts(
+		ctx context.Context, orgUID string, view models.CheckStatusView,
+	) (map[string]map[models.CheckStatus]int, error)
 	// GetCheckStatusCounts returns the org-wide (status, enabled) histogram of
 	// non-deleted, non-internal checks — one GROUP BY, never a
 	// load-all-and-count, so the dashboard's KPI counters stay correct past the
@@ -1610,7 +1613,8 @@ type Service interface {
 		ctx context.Context, resourceUIDs []string, enabledOnly bool,
 	) (map[string][]string, error)
 	// GetStatusPageResourceMemberStatusCounts counts, per aggregate resource,
-	// its enabled non-deleted members by status (the group roll-up filters).
+	// its enabled non-deleted members by public status (the group roll-up
+	// filters, models.CheckStatusViewPublic).
 	GetStatusPageResourceMemberStatusCounts(
 		ctx context.Context, orgUID string, resourceUIDs []string,
 	) (map[string]map[models.CheckStatus]int, error)
