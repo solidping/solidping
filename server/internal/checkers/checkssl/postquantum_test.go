@@ -87,6 +87,7 @@ func TestBuildResult_PostQuantum(t *testing.T) {
 		{
 			name: "classical and expiry critical stays down", curve: tls.X25519, leafDays: 3, params: required,
 			wantStatus: checkerdef.StatusDown, wantExchange: "X25519", wantPQWarning: true,
+			wantError: `certificate "leaf.example.com" expires in 3 days (critical threshold: 7)`,
 		},
 	}
 
@@ -349,6 +350,7 @@ func TestBuildResult_PostQuantumCertificate(t *testing.T) {
 		{
 			name: "expiring classical chain stays down", chain: []*x509.Certificate{rsaExpiring},
 			curve: tls.X25519MLKEM768, params: certRequired, wantStatus: checkerdef.StatusDown, wantCertFlag: true,
+			wantError: `certificate "leaf.example.com" expires in 3 days (critical threshold: 7)`,
 		},
 	}
 
