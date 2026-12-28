@@ -55,6 +55,7 @@ import { cn } from "@/lib/utils";
 import { STATUS_UPDATE_KINDS, statusUpdateKindTone } from "@/lib/status-update-kind";
 import { STATUS_BASE } from "@/lib/base-path";
 import { localizeGenerated } from "@/lib/localized-text";
+import { statusPageLabel } from "@/lib/status-page-label";
 
 interface StatusUpdatesIndexSearch {
   q?: string;
@@ -337,7 +338,7 @@ function StatusUpdatesIndexPage() {
             <SelectItem value="all">{t("statusUpdates:filters.allPages")}</SelectItem>
             {(pages ?? []).map((p) => (
               <SelectItem key={p.uid} value={p.uid}>
-                {p.name}
+                {statusPageLabel(p)}
               </SelectItem>
             ))}
           </SelectContent>

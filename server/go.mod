@@ -31,7 +31,7 @@ require (
 	github.com/crewjam/saml v0.6.5
 	github.com/dlclark/regexp2/v2 v2.18.0
 	github.com/docker/go-units v0.5.0
-	github.com/dop251/goja v0.0.0-20261226180733-aa887c09d6ec
+	github.com/dop251/goja v0.0.0-20261227120842-3189570005ad
 	github.com/dreamscached/minequery/v2 v2.5.0
 	github.com/dustin/go-humanize v1.1.0
 	github.com/eclipse/paho.mqtt.golang v1.5.2
@@ -98,7 +98,7 @@ require (
 	github.com/uptrace/bun/dialect/pgdialect v1.2.18
 	github.com/uptrace/bun/dialect/sqlitedialect v1.2.18
 	github.com/uptrace/bun/driver/pgdriver v1.2.18
-	github.com/urfave/cli/v3 v3.17.0
+	github.com/urfave/cli/v3 v3.17.1
 	github.com/vanng822/go-premailer v1.39.0
 	github.com/wneessen/go-mail v0.8.2
 	github.com/xdg-go/scram v1.4.1

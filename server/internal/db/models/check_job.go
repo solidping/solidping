@@ -130,9 +130,16 @@ type CheckJob struct {
 	// referenced password out of the worker's logs.
 	ParamOverlay map[string]any `bun:"-"`
 
+	// ParamsSealed is the sealed envelope of the parameter values an
+	// organization's agent received with the job (agents.AgentJob.ParamsSealed,
+	// issue #1885), until the agent backend turned it into ParamOverlay.
+	// Agent side only; transient, never persisted.
+	ParamsSealed *string `bun:"-" json:"-"`
+
 	// OverlaySecretValues are the secrets ParamOverlay carries that replace
 	// no reference in Config: the password an mqtt check's connectionUid
-	// resolved to (issue #1410). The worker masks them in the result like a
+	// resolved to (issue #1410), and on an agent the parameters referenced
+	// inside its sealed secrets (issue #1885). The worker masks them in the result like a
 	// resolved reference. Transient, never persisted, serialized or logged.
 	OverlaySecretValues []string `bun:"-" json:"-"`
 

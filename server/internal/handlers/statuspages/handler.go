@@ -30,6 +30,7 @@ const slugValidationMsg = "Slug must start with a lowercase letter, be 3-100 cha
 const visibilityPublic = "public"
 
 const (
+	fieldName           = "name"
 	fieldSlug           = "slug"
 	fieldSelector       = "selector"
 	fieldBody           = "body"
@@ -889,11 +890,15 @@ func (h *Handler) handleVerifyError(writer http.ResponseWriter, request *http.Re
 	return h.handlePageError(writer, request, err)
 }
 
-// mapPasswordError maps the password/visibility validation errors to a
+// mapNameOrPasswordError maps the name and password/visibility validation errors to a
 // VALIDATION_ERROR response. Returns handled=false when err is neither, so the
 // caller can fall through to its own switch.
-func (h *Handler) mapPasswordError(writer http.ResponseWriter, err error) (bool, error) {
+func (h *Handler) mapNameOrPasswordError(writer http.ResponseWriter, err error) (bool, error) {
 	switch {
+	case errors.Is(err, ErrNameRequired):
+		return true, h.WriteValidationError(writer, "Name required", []base.ValidationErrorField{
+			{Name: fieldName, Message: "The name cannot be empty"},
+		})
 	case errors.Is(err, ErrInvalidVisibility):
 		return true, h.WriteValidationError(writer, "Invalid visibility", []base.ValidationErrorField{
 			{Name: fieldVisibility, Message: "Must be one of: public, private, password"},
@@ -916,7 +921,7 @@ func (h *Handler) handleCreatePageError(writer http.ResponseWriter, request *htt
 		return result
 	}
 
-	if handled, result := h.mapPasswordError(writer, err); handled {
+	if handled, result := h.mapNameOrPasswordError(writer, err); handled {
 		return result
 	}
 
@@ -964,7 +969,7 @@ func (h *Handler) handleUpdatePageError(writer http.ResponseWriter, request *htt
 		return result
 	}
 
-	if handled, result := h.mapPasswordError(writer, err); handled {
+	if handled, result := h.mapNameOrPasswordError(writer, err); handled {
 		return result
 	}
 

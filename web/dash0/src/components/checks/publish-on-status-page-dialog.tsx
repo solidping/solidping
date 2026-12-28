@@ -11,6 +11,7 @@ import {
   findCheckPublications,
   type CheckPublication,
 } from "@/lib/check-publication";
+import { statusPageLabel } from "@/lib/status-page-label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -183,7 +184,7 @@ export function PublishOnStatusPageDialog({
               >
                 <div className="flex items-center gap-2 pb-2 text-sm font-medium">
                   <Globe className="h-4 w-4 text-muted-foreground" />
-                  {page.name}
+                  {statusPageLabel(page)}
                 </div>
                 {(page.sections ?? []).length === 0 && (
                   <p className="text-xs text-muted-foreground">
@@ -215,7 +216,7 @@ export function PublishOnStatusPageDialog({
                             onAdded={() => {
                               toast.success(
                                 t("checks:publish.added", {
-                                  page: page.name,
+                                  page: statusPageLabel(page),
                                   section: section.name,
                                 }),
                               );

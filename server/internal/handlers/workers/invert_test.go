@@ -1,6 +1,7 @@
 package workers_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -114,6 +115,29 @@ func TestRecordResultNonInvertedUnchanged(t *testing.T) {
 	row := results[check.UID]
 	r.Equal(int(models.ResultStatusUp), *row.Status)
 	r.Equal(models.JSONMap{"message": "all good"}, row.Output)
+}
+
+// TestRecordResultHidesInternalErrors: an agent of any version may send the
+// text of a Go error; the stored result says it in plain words.
+func TestRecordResultHidesInternalErrors(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	env, check := invertedRecordEnv(t, false)
+
+	r.NoError(env.svc.RecordResult(t.Context(), &models.CheckJob{
+		UID:             "job-plain-error",
+		OrganizationUID: env.org.UID,
+		CheckUID:        check.UID,
+		Check:           check,
+	}, &workers.SubmitResultRequest{
+		Status: int(models.ResultStatusDown),
+		Output: map[string]any{"error": context.DeadlineExceeded.Error()},
+	}))
+
+	results, err := env.dbSvc.GetLastResultForChecks(t.Context(), env.org.UID, []string{check.UID})
+	r.NoError(err)
+	r.Equal("the check timed out", results[check.UID].Output["error"])
 }
 
 // TestRecordResultInvertedTimeoutKeepsRawRequestStatus: ApplyInverted must not

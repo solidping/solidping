@@ -6663,7 +6663,7 @@ func (s *Service) applyRegionSealing(
 		return false, nil
 	}
 
-	sealed, sealErr := credentials.SealForRecipients(recipients, private)
+	sealed, sealErr := sealing.SealSecrets(recipients, private)
 	if sealErr != nil {
 		return false, fmt.Errorf("seal check config: %w", sealErr)
 	}

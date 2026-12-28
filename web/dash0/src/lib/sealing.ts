@@ -29,6 +29,9 @@ export interface SealedSecrets {
   bound?: boolean;
   /** The target list the binding was digested over (spec 2026-11-12-02). */
   targetFields?: string[];
+  /** Names of the `${param:NAME}` parameters the secrets reference: the server
+   * sends their values to the agent, and cannot read the names from `ct`. */
+  paramRefs?: string[];
 }
 
 /** Error code of a write sealed to a recipient set that is no longer current. */
@@ -349,6 +352,23 @@ export function withoutSecretKeys(
 }
 
 /**
+ * The names of the `${param:NAME}` references held by any string of a config
+ * value, sorted and distinct (the Go `secretref.ParamNames`).
+ */
+export function paramRefNames(value: unknown): string[] {
+  const names = new Set<string>();
+  const visit = (item: unknown) => {
+    if (typeof item === "string") {
+      for (const match of item.matchAll(/\$\{param:([^}]+)\}/g)) names.add(match[1]);
+    } else if (item !== null && typeof item === "object") {
+      Object.values(item).forEach(visit);
+    }
+  };
+  visit(value);
+  return [...names].sort();
+}
+
+/**
  * Seals a secret map to every recipient. The plaintext is the JSON object of
  * the secrets, which the agent merges into the check config. With a target,
  * it also carries the `_binding` to the check's type and target fields
@@ -380,6 +400,7 @@ export async function sealSecrets(
       digest: await targetDigest(target.targetFields, target.config),
     };
   }
+  const paramRefs = paramRefNames(secrets);
   const ct = await encrypter.encrypt(JSON.stringify(plain));
   const fingerprints = await Promise.all(
     recipients.map(({ recipient }) => recipientFingerprint(recipient)),
@@ -391,6 +412,7 @@ export async function sealSecrets(
     fingerprints: fingerprints.sort(),
     ct: toBase64(ct),
     ...(target ? { bound: true, targetFields: [...target.targetFields] } : {}),
+    ...(paramRefs.length > 0 ? { paramRefs } : {}),
   };
 }
 

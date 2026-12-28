@@ -8947,8 +8947,10 @@ type CreateStatusPageRequest struct {
 	MaintenancePastDays *int `json:"maintenancePastDays,omitempty"`
 
 	// MaintenanceUpcomingDays How many days ahead the public page announces a published maintenance window (default 7). 0 hides the upcoming block. Outside 0-90 is a VALIDATION_ERROR.
-	MaintenanceUpcomingDays *int   `json:"maintenanceUpcomingDays,omitempty"`
-	Name                    string `json:"name"`
+	MaintenanceUpcomingDays *int `json:"maintenanceUpcomingDays,omitempty"`
+
+	// Name Must contain at least one character that is not a space.
+	Name string `json:"name"`
 
 	// Password WRITE-ONLY. Required when visibility is "password". Minimum 6 characters. Never returned — reads expose hasPassword instead.
 	Password *string `json:"password,omitempty"`
@@ -14346,8 +14348,10 @@ type UpdateStatusPageRequest struct {
 	MaintenancePastDays *int `json:"maintenancePastDays,omitempty"`
 
 	// MaintenanceUpcomingDays How many days ahead the public page announces a published maintenance window (default 7). 0 hides the upcoming block. Outside 0-90 is a VALIDATION_ERROR.
-	MaintenanceUpcomingDays *int    `json:"maintenanceUpcomingDays,omitempty"`
-	Name                    *string `json:"name,omitempty"`
+	MaintenanceUpcomingDays *int `json:"maintenanceUpcomingDays,omitempty"`
+
+	// Name Must contain at least one character that is not a space.
+	Name *string `json:"name,omitempty"`
 
 	// Password WRITE-ONLY. A non-empty value sets/replaces the unlock password (invalidating every outstanding unlock cookie); "" clears it (refused while visibility is still "password"); omitting it leaves the stored one untouched.
 	Password *string `json:"password,omitempty"`

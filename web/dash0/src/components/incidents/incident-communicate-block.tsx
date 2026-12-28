@@ -48,6 +48,7 @@ import {
 import { publicationStateLabel } from "@/lib/publication-labels";
 import { STATUS_BASE } from "@/lib/base-path";
 import { liveCheckUid } from "@/lib/incident-check";
+import { statusPageLabel } from "@/lib/status-page-label";
 
 /** What the public page does when the page has no value (status0's default). */
 export const DEFAULT_PUBLIC_REFRESH_SECONDS = 30;
@@ -319,7 +320,7 @@ export function IncidentCommunicateBlock({
                               className="text-xs hover:underline"
                               data-testid="communicate-page-link"
                             >
-                              {page.name}
+                              {statusPageLabel(page)}
                             </a>
                           )}
                         </div>

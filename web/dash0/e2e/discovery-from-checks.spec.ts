@@ -472,6 +472,29 @@ test.describe("Discovery from checks", () => {
     await expect(row(3)).toHaveAttribute("data-state", "new");
   });
 
+  test("Select all and Dismiss selected clear the suggestions with one confirmation, on a phone", async ({
+    authenticatedPage: page,
+  }) => {
+    const a = await api(page);
+    const source = await createSource(a);
+    await waitForListing(a, source.uid);
+    await page.setViewportSize({ width: 375, height: 800 });
+
+    await page.goto(`orgs/${ORG}/organization/discovery/checks/${source.uid}`);
+    await expect(page.getByTestId("discovery-check-row")).toHaveCount(3);
+    await expect(page.getByTestId("discovery-dismiss-selected")).toBeDisabled();
+    await page.getByTestId("discovery-select-all").click();
+    await expect(page.getByTestId("discovery-dismiss-selected")).toHaveText("Dismiss selected (3)");
+    await noHorizontalScroll(page);
+
+    await page.getByTestId("discovery-dismiss-selected").click();
+    await expect(page.getByTestId("discovery-dismiss-selected-dialog").getByRole("listitem")).toHaveCount(3);
+    await page.getByTestId("discovery-dismiss-selected-confirm").click();
+    await expect(page.getByTestId("discovery-tab-dismissed-count")).toHaveText("3");
+    await expect(page.getByTestId("discovery-tab-new-count")).toHaveText("0");
+    await expect(page.getByTestId("discovery-select-all")).toHaveCount(0);
+  });
+
   test("the page of a source check shows its counts and the checks that depend on it", async ({
     authenticatedPage: page,
   }) => {

@@ -255,6 +255,38 @@ test.describe("Sidebar navigation groups", () => {
     await expect(sidebar.getByRole("link", { name: "On-call", exact: true })).toBeVisible();
   });
 
+  test("the group of the current page can be collapsed, and opens again when navigation enters it", async ({
+    page,
+  }) => {
+    const orgSlug = await loginAsPlainMember(page);
+    await page.goto(`${DASH_BASE}/orgs/${orgSlug}/maintenance-windows`);
+
+    const sidebar = page.getByTestId("app-sidebar");
+    const toggle = sidebar.getByTestId("sidebar-group-public-status-toggle");
+    const statusPages = sidebar.getByRole("link", { name: "Status Pages", exact: true });
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(statusPages).toBeVisible();
+
+    const saved = page.waitForResponse(
+      (r) => r.url().includes("/ui-state/sidebar.groups") && r.request().method() === "PUT",
+    );
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(statusPages).toBeHidden();
+    expect((await saved).ok()).toBe(true);
+
+    // Outside the group it stays as the user left it.
+    await sidebar.getByRole("link", { name: "Checks", exact: true }).click();
+    await page.waitForURL(/\/checks/);
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    // Back in history is a navigation into the group.
+    await page.goBack();
+    await page.waitForURL(/\/maintenance-windows/);
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(statusPages).toBeVisible();
+  });
+
   test("every grouped item is reachable, and the dropped entries are gone", async ({
     authenticatedPage,
   }) => {

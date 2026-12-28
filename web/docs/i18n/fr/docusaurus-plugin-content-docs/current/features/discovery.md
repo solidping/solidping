@@ -457,7 +457,9 @@ contrôle suggéré :
   ligne porte sa relation à la source : **Dépend de la source** (une
   dépendance forte au contrôle source), ou **Autonome** pour ne pas créer la
   dépendance.
-- **Écartez** une ligne, ou tout un groupe : elle passe dans **Écartés** et y
+- **Écartez** une ligne, tout un groupe, ou toutes les lignes sélectionnées à
+  la fois avec **Ignorer la sélection** (**Tout sélectionner** coche toute la
+  liste) : elle passe dans **Écartés** et y
   reste à travers tous les inventaires suivants. **Restaurer** la ramène dans
   **Nouveaux**.
 - **Découvrir maintenant** refait l'inventaire sans attendre la période, et la

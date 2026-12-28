@@ -542,7 +542,7 @@ func TestAcceptReplyMatchesTimeExceeded(t *testing.T) {
 				// Not ours: the packet is still waiting, so it reports the
 				// plain per-packet timeout.
 				r.False(out[1].Success)
-				r.ErrorIs(out[1].Error, context.DeadlineExceeded)
+				r.ErrorIs(out[1].Error, errNoReply)
 			}
 		})
 	}

@@ -213,7 +213,8 @@ const (
 
 // HandlerBase provides common functionality for HTTP handlers.
 type HandlerBase struct {
-	cfg *config.Config
+	cfg    *config.Config
+	logger *slog.Logger // nil: slog.Default()
 }
 
 // NewHandlerBase creates a new HandlerBase with the given configuration.
@@ -346,9 +347,22 @@ func (h *HandlerBase) WriteErrorErr(
 // server broke", so taking the request is what makes every 500 visible without
 // each new handler having to remember. When no hub is on the context (a unit
 // test, a non-HTTP caller) the capture is a silent no-op.
+//
+// Two kinds of error are not server faults and answer otherwise: the echo of
+// the request's own context having ended (504 or 499, see EndedContextStatus;
+// middleware.RequestTimeout logs the 504), and a slow database (503).
 func (h *HandlerBase) WriteInternalError(writer http.ResponseWriter, req *http.Request, err error) error {
+	switch EndedContextStatus(req.Context(), err) {
+	case http.StatusGatewayTimeout:
+		return h.WriteJSON(writer, http.StatusGatewayTimeout, RequestTimeoutResponse(req.Context()))
+	case StatusClientClosedRequest:
+		writer.WriteHeader(StatusClientClosedRequest)
+
+		return nil
+	}
+
 	if kind := TransientDBErrorKind(err); kind != "" {
-		slog.WarnContext(req.Context(), "Database too slow, answering 503", "kind", kind, "path", req.URL.Path)
+		h.log().WarnContext(req.Context(), "Database too slow, answering 503", "kind", kind, "path", req.URL.Path)
 		writer.Header().Set("Retry-After", strconv.Itoa(transientRetryAfterSeconds))
 
 		return h.writeJSONError(
@@ -369,6 +383,15 @@ func (h *HandlerBase) WriteInternalError(writer http.ResponseWriter, req *http.R
 		"Internal server error",
 		err,
 	)
+}
+
+// log returns the logger of the handler.
+func (h *HandlerBase) log() *slog.Logger {
+	if h.logger != nil {
+		return h.logger
+	}
+
+	return slog.Default()
 }
 
 // ExtractRemoteAddr extracts the caller's IP address from a request for

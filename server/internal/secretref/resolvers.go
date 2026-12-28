@@ -164,9 +164,10 @@ func APIResolver(store ParamStore, orgUID string) ResolveFunc {
 
 // ExecutionResolver resolves `${env:}` from this process's environment and
 // FAILS on anything else. It is the last stop: a `${param:}` still present here
-// means the API could not resolve it (a deleted parameter, or a private-region
-// agent whose sealed envelope the server cannot open), and the check must go
-// visibly red rather than send the literal `${param:…}` to the target.
+// means nobody could resolve it (a deleted parameter, or sealed secrets saved
+// without the names they reference, see credentials.SealedParamRefs), and the
+// check must go visibly red rather than send the literal `${param:…}` to the
+// target.
 //
 // It also generates `${var:…}` values, from one var resolver per call: one
 // ExecutionResolver is one run, so every occurrence of `${var:uuid}` in it gets

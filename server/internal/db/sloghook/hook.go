@@ -85,8 +85,11 @@ func New(verbose bool, backend string, slowThreshold time.Duration) *QueryHook {
 	return &QueryHook{Verbose: verbose, Backend: backend, SlowThreshold: slowThreshold}
 }
 
-// BeforeQuery is called before executing a query.
-func (h *QueryHook) BeforeQuery(ctx context.Context, _ *bun.QueryEvent) context.Context {
+// BeforeQuery is called before executing a query, and before it gets a
+// connection. It registers the statement with the request's tracker, if any.
+func (h *QueryHook) BeforeQuery(ctx context.Context, event *bun.QueryEvent) context.Context {
+	trackerFromContext(ctx).begin(event)
+
 	return ctx
 }
 
@@ -95,6 +98,8 @@ func (h *QueryHook) BeforeQuery(ctx context.Context, _ *bun.QueryEvent) context.
 // a slog line at DEBUG (success, below threshold), WARN (slow success), or
 // WARN (failure) level.
 func (h *QueryHook) AfterQuery(ctx context.Context, event *bun.QueryEvent) {
+	trackerFromContext(ctx).end(event)
+
 	duration := time.Since(event.StartTime)
 	operation := event.Operation()
 

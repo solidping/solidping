@@ -45,6 +45,11 @@ func TestClassifyFailure(t *testing.T) {
 			aichecks.FailureConnection,
 		},
 		{
+			"deadline in plain words", models.ResultStatusError,
+			map[string]any{"error": "script error: GoError: timed out"},
+			aichecks.FailureConnection,
+		},
+		{
 			"no such host", models.ResultStatusError,
 			map[string]any{"error": "script error: lookup acme.invalid: no such host"},
 			aichecks.FailureConnection,

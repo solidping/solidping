@@ -472,7 +472,7 @@ type CheckTypeMeta struct {
 	// Enabled for every TCP-dialing type that routes its probe through the
 	// context dialer: http, tcp, the mail protocols (smtp/imap/pop3), ssl, the
 	// database drivers (postgres/mysql/mssql/oracle), and the client-library
-	// types (redis/mongodb/rabbitmq/kafka/grpc/websocket/ftp/mqtt). UDP/ICMP
+	// types (redis/mongodb/rabbitmq/kafka/grpc/websocket/ftp/sftp/mqtt). UDP/ICMP
 	// types cannot — SSH direct-tcpip forwards TCP only. Also enabled for js:
 	// its http.* helper and tcp/udp/websocket socket handles honor the dialer,
 	// and sub-checks of a type that itself lacks SupportsTunnel are refused
@@ -578,7 +578,7 @@ var checkTypesRegistry = []CheckTypeMeta{
 	{Type: CheckTypeRedis, Labels: []string{labelSafe, labelReqDatabaseDriver, labelCatDatabase}, Description: "Check Redis server health", SupportsTunnel: true, SupportsLocalSocket: true},
 	{Type: CheckTypeMongoDB, Labels: []string{labelSafe, labelReqDatabaseDriver, labelCatDatabase}, Description: "Check MongoDB database health", SupportsTunnel: true, SupportsLocalSocket: true},
 	{Type: CheckTypeFTP, Labels: []string{labelSafe, labelReqFileProtocol, labelCatRemoteAccess}, Description: "Check FTP server availability", SupportsTunnel: true},
-	{Type: CheckTypeSFTP, Labels: []string{labelSafe, labelReqFileProtocol, labelCatRemoteAccess}, Description: "Check SFTP server availability"},
+	{Type: CheckTypeSFTP, Labels: []string{labelSafe, labelReqFileProtocol, labelCatRemoteAccess}, Description: "Check SFTP server availability", SupportsTunnel: true},
 	{Type: CheckTypeJS, Labels: []string{labelUnsafe, labelReqScripting, labelCatOther}, Description: "Run custom JavaScript scripts", MinPeriod: 30 * time.Second, DefaultPeriod: time.Minute, SupportsTunnel: true},
 	{Type: CheckTypeMSSQL, Labels: []string{labelSafe, labelReqDatabaseDriver, labelCatDatabase}, Description: "Check Microsoft SQL Server health", SupportsTunnel: true},
 	{Type: CheckTypeOracle, Labels: []string{labelSafe, labelReqDatabaseDriver, labelCatDatabase}, Description: "Check Oracle Database health", SupportsTunnel: true},

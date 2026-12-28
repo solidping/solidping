@@ -256,9 +256,8 @@ func TestTunnelConfigMaterializesSecretReferences(t *testing.T) {
 }
 
 // TestTunnelConfigRefusesAnUnresolvableReference is the failure half: a
-// `${param:}` cannot be resolved on this path (the tunnel block is built from a
-// check row, with no parameter store in reach), so it must fail loudly with the
-// standard "unresolved secret reference" — which the caller turns into a
+// `${param:}` whose value the server did not send with the block (an older
+// server) must fail loudly with the standard "unresolved secret reference" — which the caller turns into a
 // tunnel_failed error result — rather than dialing with the literal.
 func TestTunnelConfigRefusesAnUnresolvableReference(t *testing.T) {
 	t.Parallel()
@@ -272,6 +271,38 @@ func TestTunnelConfigRefusesAnUnresolvableReference(t *testing.T) {
 	_, err := buildTunnelConfig(t.Context(), nil, &agents.AgentJobTunnel{CheckUID: "ssh-ref", Config: config}, nil)
 	r.ErrorIs(err, secretref.ErrUnresolved)
 	r.Contains(err.Error(), "unresolved secret reference: param:bastion-password")
+}
+
+// TestTunnelConfigFillsInSentParameters: the values the server sent with the
+// block replace the references, inside the sealed secrets too (issue #1885).
+func TestTunnelConfigFillsInSentParameters(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	srv := sshtunneltest.Start(t)
+	keys, err := agents.GenerateAgentKeys()
+	r.NoError(err)
+
+	sealed, err := credentials.SealForRecipients(
+		[]string{keys.X25519Recipient}, map[string]any{"password": "${param:bastion-password}"})
+	r.NoError(err)
+	params, err := credentials.SealForRecipients(
+		[]string{keys.X25519Recipient}, map[string]any{"bastion-password": srv.Password})
+	r.NoError(err)
+
+	config := tunnelPublicConfig(srv)
+	delete(config, "password")
+
+	block := agents.AgentJobTunnel{CheckUID: "ssh-ref", Config: config, ConfigSealed: &sealed, ParamsSealed: &params}
+	identities := []string{keys.X25519Identity}
+
+	cfg, err := buildTunnelConfig(t.Context(), identities, &block, nil)
+	r.NoError(err)
+	r.Equal(srv.Password, cfg.Password)
+
+	r.Equal([]string{srv.Password},
+		tunnelParamValues(identities, &agents.AgentJob{TunnelHops: []agents.AgentJobTunnel{block}}),
+		"the run masks the parameters of its tunnel")
 }
 
 // TestBuildTunnelConfigRefusesRetargetedBastion: a browser-sealed SSH blob is

@@ -8,7 +8,7 @@
     },
     "cli.md": {
       "sourceHash": "sha256:1c9fdb0c314769ab6533f767976dafbe4f4ab7ee08d537c810dd6bfe339e9056",
-      "translatedHash": "sha256:a0ed39d869725dc68375a3c1ca31860bd3d757a37a9d6841b5abc897737750f5"
+      "translatedHash": "sha256:4106d999676989242cf5379d67b55e72ee8f0240a34e415ad9a9474484d74ff9"
     },
     "configuration/analytics.md": {
       "sourceHash": "sha256:b26e646de963a1cf6b30c172080c4d6eac65b05616964f44d3b6044a24a29f6f",
@@ -107,8 +107,8 @@
       "translatedHash": "sha256:f515fee5fef4aef936d541a120783dec997aeedf11a274ebad2987f8904e8d3b"
     },
     "features/browser-sealed-secrets.md": {
-      "sourceHash": "sha256:5be81fdaae03b7c102bd3bc26ed12deff0148facd3c28616f0798eaba6524fbe",
-      "translatedHash": "sha256:d5c82e638bcb1ef52b92d7c4d24e6dabea77d20e75e65a04bfc5fa8556bfc1f6"
+      "sourceHash": "sha256:8212789347dcd131f10b76d3438d22ee0ba68688349c12adc7badfa3b4f58899",
+      "translatedHash": "sha256:31603fad849a92fb17c02efd6ff6dd8866f445e877ebf9b3e55498cf6b859034"
     },
     "features/check-dependencies.md": {
       "sourceHash": "sha256:837851777dabb9b1175961b04a840248b3dd5ce14eb6458cb6d8ac994eb7dc00",
@@ -123,8 +123,8 @@
       "translatedHash": "sha256:be16bacf6e7ee6a4f8e7dfc00c47c8ebb324c7495e1a04d92dc23e1a63019e97"
     },
     "features/check-types.md": {
-      "sourceHash": "sha256:2ed41e4cf1990171f28c0a943246a9a2005d24dd9a5e34e735615d5677c4efd5",
-      "translatedHash": "sha256:ececb5e361b98d27e5958fb4f9b315850ec94ed90179796bee75ca2db6d7741d"
+      "sourceHash": "sha256:c983d78bac6a0112c2c1fb7f1a1c801c8650377ea10834a594e5dc56d6cee0d6",
+      "translatedHash": "sha256:95a67fadaac27ad43a27672e0da177e524e7a7b6cb556028d88f48fd29fb340c"
     },
     "features/config-as-code.md": {
       "sourceHash": "sha256:028d860bd037570192ed19ddf839852a5b4e118e68b6eac505f776b24cb81cdc",
@@ -143,8 +143,8 @@
       "translatedHash": "sha256:48e90c9b74234f5a952494af883a4e08431164cdff9e60b11078e20e094b834f"
     },
     "features/discovery.md": {
-      "sourceHash": "sha256:b63cf876785f2fd40352aa49878d65e9e5dbed5062ce5efc76761c7734ad3b72",
-      "translatedHash": "sha256:7edeaeac70e2360fdc2a1bba7ce814438c9b77fa12d207e776f7e1460ff1ee22"
+      "sourceHash": "sha256:7f252ba901c497311bec5361984a1b26554f89e640518ec0fd45c1be2ac2656c",
+      "translatedHash": "sha256:9a0d540a5160aabe03a6011a58cd52ba4d82a598d5d5bc3cf7357fea14803352"
     },
     "features/embedded-push.md": {
       "sourceHash": "sha256:7d700d2f55347b4c3c95d8f0d00075c56134c3209a510ebdedbed7c5a12aa070",
@@ -256,7 +256,7 @@
     },
     "features/private-locations.md": {
       "sourceHash": "sha256:6b7d43b1838afc681e59eea15a2af97f51416ec99069db2dfaf32e737a8793f2",
-      "translatedHash": "sha256:c5853ba47e73c060fc7ba83ff017daf8fdb51843653dc7dcaac60c70d8ba9aba"
+      "translatedHash": "sha256:06bdfedcd48cda037ab940140147bca2c340b8a4d168472b7df1aa3583182335"
     },
     "features/region-placement.md": {
       "sourceHash": "sha256:6fe646ebc3ecf8a5ab917c135eae77aabdce2567db675f151de8d4271961279d",
@@ -288,7 +288,7 @@
     },
     "features/status-pages.md": {
       "sourceHash": "sha256:d82071718e77f94c90adfae27244cf7eaf0bbde0f323bce3fd745f68fbafcc39",
-      "translatedHash": "sha256:e0b6573dc36336cb75a1f61fe4e807d1754c2a4f7dc02572edba0c87dc830faa"
+      "translatedHash": "sha256:0c8eb98c938ba8c8c0177d324f1c298bc562c6abefe415c8b459a211cb32e3e1"
     },
     "features/support-inbox.md": {
       "sourceHash": "sha256:b49e242c9e57647e60aff21e0c1ddbb25289d86fd11d50e3c6315cbc91503a2a",
@@ -303,8 +303,8 @@
       "translatedHash": "sha256:f21d7bc9a469e8215add0387897cbee7022884df2ebfd76271bb187c3e097331"
     },
     "features/tunnels.md": {
-      "sourceHash": "sha256:a59e8d70f71b9aa8469a8cbc21e66aaa12457a78041a566116c5871684084dc0",
-      "translatedHash": "sha256:c877d03e35ded0c5568b131f7c2529c7b6221e8789a5428a207673821cc49876"
+      "sourceHash": "sha256:8083fa68a0aecc24ffddf3511cbdc99a877e8dd7070d9c48ad7c675d21ed211e",
+      "translatedHash": "sha256:a156173894c8553a8be4711fa185a311306fff9af5205f8bf6949131b804ec5c"
     },
     "guides/3d-printers.md": {
       "sourceHash": "sha256:3611e8f8cc1ee54dc9c7bc3c13a34a6ffbd20cdb8bd9bf6b83367961983e690f",

@@ -649,6 +649,32 @@ de l'enveloppe côté serveur, il s'enregistre donc normalement et est marqué
 *needs re-seal* jusqu'à ce qu'un agent existe.)
 :::
 
+### Paramètres dans un contrôle d'une localisation privée {#parameters}
+
+*Depuis la v0.79*, `${param:KEY}` fonctionne dans les contrôles d'une localisation
+privée, dans les champs secrets (un mot de passe, une communauté SNMP) comme dans
+les autres. Voir [paramètres et références](/cli#secrets-parameters-and-references).
+
+Le serveur ne peut pas ouvrir les secrets scellés pour vos agents, donc il ne peut
+pas y remplacer une référence. À l'enregistrement du contrôle, les noms des
+paramètres utilisés sont stockés à côté des secrets chiffrés, jamais leurs valeurs.
+À chaque exécution, le serveur envoie les valeurs chiffrées pour l'agent, qui les
+met en place juste avant le contrôle. La modification d'un paramètre s'applique dès
+l'exécution suivante, sans rien réenregistrer.
+
+- Le serveur et les agents doivent être en v0.79 ou plus récent. Un agent plus
+  ancien renvoie une erreur qui demande de le mettre à jour.
+- Pour un contrôle enregistré avant la mise à jour, saisissez et enregistrez ses
+  secrets une fois de plus.
+- Un paramètre ne peut pas être utilisé dans la cible (URL, hôte, port, base de
+  données) d'un contrôle avec des secrets chiffrés : le modifier les enverrait vers
+  un autre hôte. Écrivez la cible elle-même.
+- Les paramètres sont stockés par le serveur, qui peut les lire. Pour un secret que
+  seuls vos agents doivent lire, saisissez-le dans le contrôle, ou utilisez
+  `${env:NAME}` sur l'agent.
+- Les listings et les crawls lancés depuis une localisation privée ne reçoivent pas
+  les paramètres.
+
 ### Crawler depuis une localisation privée {#crawl-from-a-private-location}
 
 Un [crawl de site web](./check-types.md#website-crawl) peut cibler une localisation privée : ses

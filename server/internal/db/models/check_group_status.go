@@ -14,7 +14,9 @@ package models
 //  1. No considered members (or the map only contains CheckStatusCreated
 //     entries) → CheckStatusCreated.
 //  2. All considered members down → CheckStatusDown.
-//  3. Some but not all down → CheckStatusDegraded.
+//  3. Some but not all down → CheckStatusDegraded. So is a member that reads
+//     degraded itself, which only the public counts contain (a failure still
+//     being confirmed, see Check.PublicStatus).
 //  4. No down, at least one validating → CheckStatusValidating (a failure
 //     already observed outranks "up, but something to report").
 //  5. No down/validating, at least one warning → CheckStatusWarning.
@@ -23,8 +25,7 @@ package models
 //     created, and one stale member keeps the group from reading green.
 //  7. Otherwise, at least one up → CheckStatusUp.
 //  8. Falls back to CheckStatusCreated (e.g. members whose status doesn't
-//     match any of the above — in practice only CheckStatusCreated, since
-//     CheckStatusDegraded is never a live per-check status).
+//     match any of the above — in practice only CheckStatusCreated).
 func RollupGroupStatus(counts map[CheckStatus]int) CheckStatus {
 	down, total := GroupCounts(counts)
 	if total == 0 {
@@ -34,7 +35,7 @@ func RollupGroupStatus(counts map[CheckStatus]int) CheckStatus {
 	switch {
 	case down == total:
 		return CheckStatusDown
-	case down > 0:
+	case down > 0, counts[CheckStatusDegraded] > 0:
 		return CheckStatusDegraded
 	case counts[CheckStatusValidating] > 0:
 		return CheckStatusValidating
