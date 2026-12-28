@@ -137,7 +137,7 @@ listes de sauts, donnez au processus SolidPing l'un des éléments suivants.
 ```yaml
 services:
   solidping:
-    image: ghcr.io/fclairamb/solidping:latest
+    image: ghcr.io/solidping/solidping:latest
     cap_add:
       - NET_RAW
 ```

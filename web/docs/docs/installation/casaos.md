@@ -10,7 +10,7 @@ home-server operating systems built around a one-click app store. SolidPing publ
 `linux/amd64`, `linux/arm64` and `linux/riscv64` images, so it runs on the Raspberry Pi and ARM NAS
 hardware most CasaOS/ZimaOS boxes use, as well as x86.
 
-For browser checks, use the `ghcr.io/fclairamb/solidping:latest-chrome` image instead (see [Docker](./docker.md#browser-checks)).
+For browser checks, use the `ghcr.io/solidping/solidping:latest-chrome` image instead (see [Docker](./docker.md#browser-checks)).
 
 ## From the store
 
@@ -28,7 +28,7 @@ file:
 name: solidping
 services:
   solidping:
-    image: ghcr.io/fclairamb/solidping:latest
+    image: ghcr.io/solidping/solidping:latest
     container_name: solidping
     network_mode: bridge
     restart: unless-stopped

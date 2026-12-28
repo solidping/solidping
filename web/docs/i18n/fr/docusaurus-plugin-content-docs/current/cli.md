@@ -73,7 +73,7 @@ registre des contrôles à configuration seule (pas de `client-go`, `go-ora`, `g
 En CI, ou partout où vous préférez ne pas gérer un binaire, utilisez l'image :
 
 ```bash
-docker run --rm -v "$PWD:/w" -w /w ghcr.io/fclairamb/solidping/sp \
+docker run --rm -v "$PWD:/w" -w /w ghcr.io/solidping/solidping/sp \
   checks validate config.yaml
 ```
 

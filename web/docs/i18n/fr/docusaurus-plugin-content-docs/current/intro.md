@@ -80,7 +80,7 @@ La façon la plus rapide de commencer est avec Docker :
 docker run --pull always -p 4000:4000 --name solidping --hostname solidping \
   -v solidping-data:/data \
   -e SP_ADMIN_PASSWORD='solidpass' \
-  ghcr.io/fclairamb/solidping:latest
+  ghcr.io/solidping/solidping:latest
 ```
 
 L'image stocke la base de données SQLite et les blobs téléversés (logos d'org,

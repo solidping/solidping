@@ -227,3 +227,28 @@ func TestCheckDefsExposeFailQuorum(t *testing.T) {
 	r.Equal("2", string(*failQuorumArg(map[string]any{"failQuorum": float64(2)})))
 	r.Equal("2.5", string(*failQuorumArg(map[string]any{"failQuorum": 2.5})))
 }
+
+// The agent a check runs on is an argument of both tools: absent leaves it
+// alone, null or "" is any agent (spec 2026-12-28-01).
+func TestAgentUIDArg(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	for name, def := range map[string]ToolDefinition{"create": createCheckDef(), "update": updateCheckDef()} {
+		schema, ok := def.InputSchema.(map[string]any)
+		r.True(ok)
+		props, ok := schema[schemaKeyProperties].(map[string]any)
+		r.True(ok)
+		r.Containsf(props, "agentUid", "%s exposes agentUid", name)
+	}
+
+	r.False(agentUIDArg(map[string]any{}).Set)
+
+	for _, value := range []any{nil, ""} {
+		cleared := agentUIDArg(map[string]any{"agentUid": value})
+		r.True(cleared.Set)
+		r.Empty(*cleared.Value)
+	}
+
+	r.Equal("a-uid", *agentUIDArg(map[string]any{"agentUid": "a-uid"}).Value)
+}

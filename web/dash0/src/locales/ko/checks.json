@@ -275,7 +275,6 @@
     "flapBackoffFactorHelp": "플래핑이 발생할 때마다 요구 복구 시간에 이 값을 곱합니다. 1이면 끕니다.",
     "maxRecoveryMultiplier": "최대 복구 배수",
     "maxRecoveryMultiplierHelp": "요구 복구 시간은 기본 복구 기간 × 이 값을 넘지 않습니다.",
-    "saveChanges": "변경 사항 저장",
     "creating": "생성 중...",
     "urlRequired": "URL은 필수입니다",
     "hostRequired": "호스트는 필수입니다",
@@ -305,6 +304,7 @@
     "newCheckSubtitle": "새 모니터링 체크를 만듭니다",
     "createCheck": "체크 만들기",
     "savingEllipsis": "저장 중...",
+    "sectionBasics": "기본",
     "identityTitle": "식별 정보와 대상",
     "identityDescription": "무엇을 모니터링할지, 나중에 어떻게 찾을지",
     "enabled": "활성",
@@ -2423,6 +2423,66 @@
     },
     "incidentNotes": {
       "title": "이 인시던트 동안 AI 에이전트가 작성한 노트"
+    }
+  },
+  "agentChoice": {
+    "label": "실행할 에이전트",
+    "any": "이 위치의 모든 에이전트",
+    "choose": "에이전트 선택",
+    "status": {
+      "online": "온라인",
+      "offline": "오프라인",
+      "revoked": "해지됨",
+      "deleted": "삭제됨"
+    },
+    "help": "오프라인일 때 다른 에이전트가 대신하지 않습니다. 체크에 '데이터 없음'이 표시됩니다.",
+    "cleared": "{{agent}} 선택이 해제되었습니다. 한 에이전트에서 실행되는 체크의 리전은 그 에이전트의 위치 하나뿐입니다.",
+    "listingMoved": "이 체크는 {{agent}}에서 실행 중인 항목을 나열합니다. {{previous}}에서 만든 체크는 계속 {{previous}}에서 실행됩니다.",
+    "restoreMonitor": "모니터 다시 켜기",
+    "warnings": {
+      "suggested": "이 체크는 에이전트 자신의 머신을 확인합니다. 실행할 에이전트를 선택하세요.",
+      "cannotRun": "{{agent}}은(는) 이 체크 유형을 지원하지 않아 체크가 그곳에서 실행되지 않습니다.",
+      "noIcmp": "{{agent}}은(는) ICMP ping을 보낼 수 없어 체크가 그곳에서 실행되지 않습니다.",
+      "secrets": "{{agent}}은(는) 아직 이 체크의 시크릿을 읽을 수 없습니다. 공유되거나 다시 입력될 때까지 체크가 실행되지 않습니다.",
+      "notMonitored": "{{agent}}이(가) 오프라인이 되어도 아무도 알림을 받지 않습니다. 해당 위치의 모니터가 꺼져 있습니다."
+    },
+    "errors": {
+      "type": "이 체크 유형은 에이전트에서 실행되지 않습니다.",
+      "regions": "한 에이전트에서 실행되는 체크의 리전은 비공개 위치 하나뿐입니다.",
+      "unknown": "이 에이전트는 더 이상 없습니다. 다른 에이전트를 선택하세요.",
+      "revoked": "이 에이전트는 해지되었습니다. 다른 에이전트를 선택하세요.",
+      "region": "이 에이전트는 다른 위치에 있습니다. 다른 에이전트를 선택하세요."
+    },
+    "runsOn": "{{agent}}에서 실행",
+    "openAgent": "에이전트 열기",
+    "away": {
+      "offline": "{{agent}}이(가) 오프라인입니다",
+      "revoked": "{{agent}}이(가) 해지되었습니다",
+      "deleted": "{{agent}}이(가) 삭제되었습니다",
+      "body": "이 체크는 그 에이전트에서만 실행됩니다. 에이전트가 돌아오거나 체크가 다른 에이전트에서 실행될 때까지 데이터가 없습니다."
+    },
+    "dedicated": {
+      "title": "이 에이전트에서만 실행되는 체크",
+      "count_other": "체크 {{count}}개가 이 에이전트에서만 실행됩니다",
+      "none": "이 에이전트에서만 실행되는 체크가 없습니다.",
+      "revoke_other": "체크 {{count}}개가 {{agent}}에서만 실행됩니다. 옮길 때까지 '데이터 없음'이 표시됩니다."
+    },
+    "move": {
+      "label": "옮길 곳",
+      "button_other": "체크 {{count}}개 옮기기",
+      "done_other": "체크 {{count}}개를 옮겼습니다",
+      "link": "옮기기",
+      "unreadable": "새 에이전트는 아직 이 체크들의 시크릿을 읽을 수 없습니다. 시크릿이 공유되거나 다시 입력될 때까지 실행되지 않습니다."
+    },
+    "keep": {
+      "title": "에이전트 자신의 머신을 확인하는 {{location}}의 체크",
+      "beforeSecond": "두 번째 에이전트가 있으면 실행할 때마다 둘 중 어느 머신이든 확인할 수 있습니다.",
+      "several": "이 위치의 모든 에이전트가 실행할 수 있어 실행할 때마다 다른 머신을 확인할 수 있습니다.",
+      "button_other": "이 체크 {{count}}개를 {{agent}}에 유지",
+      "buttonNoAgent_other": "이 체크 {{count}}개를 한 에이전트에 유지",
+      "done": "이제 이 체크들은 {{agent}}에서만 실행됩니다",
+      "skipped_other": "체크 {{count}}개를 변경하지 못했습니다",
+      "continue": "토큰으로 계속"
     }
   }
 }

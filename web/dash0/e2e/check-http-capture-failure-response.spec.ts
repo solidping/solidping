@@ -1,4 +1,5 @@
 import { test, expect, API_BASE, type Page } from "./fixtures";
+import { expandSection } from "./section-helpers";
 
 // Coverage for spec 2026-08-20-01: the HTTP check form's Advanced section
 // gained a "Capture the failing response" switch (capture_failure_response).
@@ -102,9 +103,10 @@ test.describe("HTTP check capture_failure_response", () => {
     expect(created.config).not.toHaveProperty("verifySsl");
     expect(created.config).not.toHaveProperty("followRedirects");
 
-    // Reload the edit page: Advanced auto-opens (it holds a non-default
-    // value), so the switch and its notice are visible without a click.
+    // Reload the edit page: the Advanced section shows the switch and its
+    // notice.
     await page.goto(`orgs/test/checks/${uid}/edit`);
+    await expandSection(page, "section-advanced-trigger");
     await expect(
       page.getByTestId("check-capture-failure-response-switch"),
     ).toHaveAttribute("aria-checked", "true");

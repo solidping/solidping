@@ -10,6 +10,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/fclairamb/solidping/server/internal/checkagent"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
@@ -72,6 +73,10 @@ type PrivateLocationReader interface {
 	// PrivateLocationAgents returns every non-deleted agent of the org bound to
 	// exactly this private region (`@<slug>`), active and revoked.
 	PrivateLocationAgents(ctx context.Context, orgUID, region string) ([]*models.Agent, error)
+	// PrivateLocationDependents returns the agents of this private region that
+	// enabled checks only run on, with how many: revoked and deleted agents
+	// included (spec 2026-12-28-01).
+	PrivateLocationDependents(ctx context.Context, orgUID, region string) ([]checkagent.Dependent, error)
 	// LastAgentDisconnect returns the newest `agent.disconnected` event of an
 	// agent of this private region, or nil when there is none.
 	LastAgentDisconnect(ctx context.Context, orgUID, region string) (*models.Event, error)

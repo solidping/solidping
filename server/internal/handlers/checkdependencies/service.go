@@ -498,8 +498,8 @@ func (s *Service) Create(
 	}
 
 	dep := models.NewCheckDependency(orgUID, parent.UID, child.UID, kind, req.Description)
-	if err := s.db.CreateCheckDependency(ctx, dep); err != nil {
-		return DependencyResponse{}, fmt.Errorf("create: %w", err)
+	if err := s.insertEdge(ctx, dep); err != nil {
+		return DependencyResponse{}, err
 	}
 
 	checkMap := map[string]CheckRef{
@@ -508,6 +508,21 @@ func (s *Service) Create(
 	}
 
 	return buildDependencyResponse(dep, checkMap), nil
+}
+
+// insertEdge stores the edge. A concurrent request may have added the same one
+// since the caller looked it up: that is a duplicate too, not a server error.
+func (s *Service) insertEdge(ctx context.Context, dep *models.CheckDependency) error {
+	err := s.db.CreateCheckDependency(ctx, dep)
+	if errors.Is(err, models.ErrCheckDependencyExists) {
+		return ErrDuplicate
+	}
+
+	if err != nil {
+		return fmt.Errorf("create: %w", err)
+	}
+
+	return nil
 }
 
 // assertNoCycle reports ErrCycle if adding (parent → child) would create a cycle.

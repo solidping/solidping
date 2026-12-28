@@ -302,5 +302,20 @@
     "stateBrowser": "Wyłączone: Twoja przeglądarka wysyła sygnał Do Not Track lub Global Privacy Control.",
     "allow": "Zezwól na analitykę",
     "withdraw": "Wyłącz analitykę"
+  },
+  "formBar": {
+    "sections": "Sekcje formularza",
+    "noChanges": "Brak zmian",
+    "changes_one": "{{count}} zmiana",
+    "changes_few": "{{count}} zmiany",
+    "changes_many": "{{count}} zmian",
+    "changes_other": "{{count}} zmiany",
+    "toFix_one": "{{count}} do poprawy",
+    "toFix_few": "{{count}} do poprawy",
+    "toFix_many": "{{count}} do poprawy",
+    "toFix_other": "{{count}} do poprawy",
+    "hasErrors": "zawiera pola do poprawy",
+    "notSet": "nie ustawiono",
+    "edited": "Zmieniono"
   }
 }

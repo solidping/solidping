@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"strings"
 
@@ -142,8 +143,8 @@ func (r *EmailJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) error {
 		return jobdef.NewPermanentError(fmt.Errorf("%w: %d invalid", ErrEmailInvalidRecipient, len(invalid)))
 	}
 
-	log.InfoContext(ctx, "Preparing email",
-		"to", r.config.To,
+	log.DebugContext(ctx, "Preparing email",
+		"to", email.RedactAddresses(r.config.To),
 		"subject", r.config.Subject,
 		"template", r.config.Template,
 	)
@@ -163,11 +164,11 @@ func (r *EmailJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) error {
 		return fmt.Errorf("building email message: %w", err)
 	}
 
-	// Send the email
-	log.InfoContext(ctx, "Sending email",
-		"to", r.config.To,
-		"subject", r.config.Subject,
-	)
+	// The sender logs the send and its outcome, with these attributes.
+	msg.LogAttrs = []slog.Attr{
+		slog.String("template", r.config.Template),
+		slog.String("job_uid", jctx.Job.UID),
+	}
 
 	result, err := jctx.Services.EmailSender.Send(ctx, msg)
 	if err != nil {
@@ -184,11 +185,6 @@ func (r *EmailJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) error {
 	}
 
 	jctx.Job.Output = output
-
-	log.InfoContext(ctx, "Email sent successfully",
-		"to", r.config.To,
-		"subject", r.config.Subject,
-	)
 
 	return nil
 }

@@ -51,7 +51,11 @@ import {
   isDisabled,
   IMPACT_LEVELS,
 } from "@/lib/status-style";
-import { usePreviewCss, usePreviewTheme } from "@/lib/preview-css";
+import {
+  useAnnouncePreviewReady,
+  usePreviewCss,
+  usePreviewTheme,
+} from "@/lib/preview-css";
 import { themeToCss } from "@/lib/theme-css";
 import { displayLocale } from "@/lib/display-locale";
 
@@ -701,6 +705,7 @@ export function StatusPageView({
   // Structured theme (settings.theme) as CSS variables; rendered before the
   // custom CSS so the operator's stylesheet still wins over it.
   const themeCss = themeToCss(usePreviewTheme(page.settings?.theme));
+  useAnnouncePreviewReady();
 
   // Favicon: written from here rather than from index.html so it also applies
   // on a custom domain, where the served document is the same SPA shell for

@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -87,6 +88,8 @@ type createPlan struct {
 	// placement is the resolved placement (spec 2026-09-25-06); regions above
 	// is its region list.
 	placement *placementOutcome
+	// agentUID is the one agent the check runs on; nil is any.
+	agentUID *string
 }
 
 // planCreateCheck runs every request-level rule the create path enforces and
@@ -198,11 +201,13 @@ func (s *Service) planCreateCheck(
 
 	resolvedRegions := placement.regions
 
+	agentUID, agentErr := s.planCreateAgent(ctx, org.UID, &req, resolvedRegions)
+
 	// Demo-session payload rules (spec 2026-09-06-02). Deliberately AFTER
 	// ResolveRegionsForCheck so the region rule is applied to the resolved,
 	// about-to-be-stored set rather than to the raw request.
-	if demoErr := assertDemoCheckShape(ctx, req.Type, period, resolvedRegions); demoErr != nil {
-		return nil, demoErr
+	if err := cmp.Or(assertDemoCheckShape(ctx, req.Type, period, resolvedRegions), agentErr); err != nil {
+		return nil, err
 	}
 
 	// Normalize the config into its canonical stored shape (e.g. HTTP's
@@ -315,6 +320,7 @@ func (s *Service) planCreateCheck(
 		effective:        effective,
 		userProvidedSlug: userProvidedSlug,
 		placement:        placement,
+		agentUID:         agentUID,
 	}, nil
 }
 
@@ -441,8 +447,6 @@ func (s *Service) planUpdateCheck(
 		return periodErr
 	}
 
-	regionsForCheck := existing.JobRegions()
-
 	// The same placement resolution the real update runs (spec 2026-09-25-06),
 	// from the same PATCH the upsert would build — so an unknown regionPool
 	// slug, a contradiction between regions and placement, or a pool no
@@ -466,8 +470,9 @@ func (s *Service) planUpdateCheck(
 		return fmt.Errorf("failed to resolve regions: %w", placementErr)
 	}
 
-	if placement != nil {
-		regionsForCheck = placement.regions
+	regionsForCheck, agentErr := s.planUpsertAgent(ctx, existing, req.AgentUID, placement)
+	if agentErr != nil {
+		return agentErr
 	}
 
 	if req.Config != nil && checkHoldsSecretConfig(existing) {
@@ -649,6 +654,7 @@ func upsertToCreateRequest(slug string, req *UpsertCheckRequest) CreateCheckRequ
 		TracerouteOnFailure:       req.TracerouteOnFailure,
 		ReminderIntervalSeconds:   copyIntPtr(req.ReminderIntervalSeconds.Value),
 		FailQuorum:                req.FailQuorum,
+		AgentUID:                  chosenAgentUID(req.AgentUID.Value),
 		ReopenCooldownMultiplier:  req.ReopenCooldownMultiplier,
 		FlappingWindowSeconds:     req.FlappingWindowSeconds,
 		FlapBackoffFactor:         req.FlapBackoffFactor,

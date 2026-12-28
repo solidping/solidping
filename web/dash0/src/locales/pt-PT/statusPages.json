@@ -71,6 +71,7 @@
     "thresholdDegradedLabel": "Limite degradado (%)",
     "thresholdDegradedPlaceholder": "99.0 (predefinido)",
     "thresholdHint": "As barras de disponibilidade ficam verdes no limite operacional ou acima dele, âmbar entre os dois e vermelhas abaixo do limite degradado. Deixe um campo vazio para usar a predefinição da plataforma.",
+    "thresholdsInvalid": "O limite degradado ({{degraded}}%) tem de ser superior a 0 e inferior ao limite operacional ({{up}}%), que pode ser no máximo 100%. Um campo vazio equivale ao seu valor predefinido.",
     "excludeMaintenance": "Excluir da disponibilidade a manutenção planeada",
     "excludeMaintenanceHint": "As sondas executadas durante uma janela de manutenção ativa não contam para as barras nem para a percentagem de disponibilidade. Uma barra que falhou apenas durante a manutenção aparece na cor de manutenção.",
     "showResponseTimeHint": "Apresenta o gráfico do tempo de resposta de cada monitor",

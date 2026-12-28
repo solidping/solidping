@@ -493,6 +493,14 @@ func (h *Handler) ListChecks(writer http.ResponseWriter, req *http.Request) erro
 	opts.Sample, opts.Template = sample, template
 	opts.GoneFromSource = gone
 
+	// The checks that only run on one agent (spec 2026-12-28-01).
+	agentUID, agentErr := parseAgentFilter(query.Get(fieldAgentUID))
+	if agentErr != nil {
+		return h.writeAgentChoiceError(writer, fieldAgentUID, agentErr)
+	}
+
+	opts.AgentUID = agentUID
+
 	// Parse sort ordering (opt-in). "group", "targetHost" and "attention" are
 	// recognized; any other non-empty value is a validation error rather than
 	// a silently-ignored no-op. Empty/absent keeps the default created_at DESC
@@ -1268,7 +1276,8 @@ func isCheckFieldValidationError(err error) bool {
 // malformed or out-of-bounds duration, a refused degraded-detection setting,
 // and `"sample": true`.
 func isNamedFieldError(err error) bool {
-	return isDurationFieldError(err) || isDegradedFieldError(err) || errors.Is(err, errSampleNotSettable)
+	return isDurationFieldError(err) || isDegradedFieldError(err) || errors.Is(err, errSampleNotSettable) ||
+		errors.As(err, new(*AgentChoiceError))
 }
 
 // isDurationFieldError reports a period outside its type's bounds, or a
@@ -1297,6 +1306,11 @@ func (h *Handler) writeCheckFieldValidationError(
 				Rule:    placementRuleOf(err),
 			}},
 		})
+	}
+
+	var agentErr *AgentChoiceError
+	if errors.As(err, &agentErr) {
+		return h.writeAgentChoiceError(writer, fieldAgentUID, agentErr)
 	}
 
 	if errors.Is(err, errSampleNotSettable) {
@@ -1416,6 +1430,10 @@ func (h *Handler) handleCloneError(writer http.ResponseWriter, request *http.Req
 				Rule:    configErr.Rule,
 			},
 		})
+	}
+
+	if errors.As(err, new(*AgentChoiceError)) {
+		return h.writeCheckFieldValidationError(writer, request, err)
 	}
 
 	switch {

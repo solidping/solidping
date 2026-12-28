@@ -165,8 +165,7 @@ test.describe("IP version selector", () => {
       await expect(ipVersionRow).toContainText("ipv6");
     }
 
-    // Editing reopens on the stored value — the Advanced section auto-expands
-    // because a pinned family counts as a customized advanced option.
+    // Editing reopens on the stored value.
     await page.goto(`orgs/test/checks/${uid}/edit`);
     await page.waitForLoadState("networkidle");
     await expandSection(page, "section-advanced-trigger");

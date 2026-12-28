@@ -40,6 +40,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/handlers/attachments"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/jmap"
+	"github.com/fclairamb/solidping/server/internal/listingtask"
 	"github.com/fclairamb/solidping/server/internal/notifier"
 	"github.com/fclairamb/solidping/server/internal/regionquorum"
 	"github.com/fclairamb/solidping/server/internal/regions"
@@ -116,6 +117,9 @@ type ValidateCheckRequest struct {
 	// "all", "majority" or a whole number (a JSON number or string). Absent
 	// leaves it unchanged (create: default).
 	FailQuorum *regionquorum.Value `json:"failQuorum,omitempty"`
+	// AgentUID is the one agent of the private location the check runs on
+	// (spec 2026-12-28-01); null or absent is any agent of the location.
+	AgentUID *string `json:"agentUid,omitempty"`
 	// Adaptive resolution / flapping settings (spec 2026-06-30-07).
 	FlappingWindowSeconds *int `json:"flappingWindowSeconds,omitempty"`
 	FlapBackoffFactor     *int `json:"flapBackoffFactor,omitempty"`
@@ -1148,6 +1152,10 @@ type CheckResponse struct {
 	// check, which has no regions.
 	FailQuorum          *regionquorum.Value `json:"failQuorum,omitempty"`
 	EffectiveFailQuorum *int                `json:"effectiveFailQuorum,omitempty"`
+	// AgentUID is the one agent of the private location the check runs on, nil
+	// for any of them. Agent says which one it is and its state.
+	AgentUID *string     `json:"agentUid,omitempty"`
+	Agent    *CheckAgent `json:"agent,omitempty"`
 	// RegionalIssue is set (detail, with=region_freshness) while some, but
 	// fewer than the quorum, of the check's regions are failing: the check is
 	// `warning` and no incident opens.
@@ -1383,9 +1391,11 @@ type ListChecksOptions struct {
 	// GoneFromSource keeps the checks whose thing is gone from the source
 	// that listed it (`?goneFromSource=true`).
 	GoneFromSource bool
-	Labels         map[string]string
-	CheckGroupUID  *string
-	Query          string
+	// AgentUID keeps the checks that only run on this agent (`?agentUid=`).
+	AgentUID      *string
+	Labels        map[string]string
+	CheckGroupUID *string
+	Query         string
 	// Types optionally restricts the listing to given check types (`?type=ssh`).
 	// The dashboard's tunnel selector needs "the org's ssh checks" and there is
 	// no other primitive for it; comma-separated multi-value, per the API's
@@ -1464,6 +1474,7 @@ func (s *Service) ListChecks(ctx context.Context, orgSlug string, opts ListCheck
 		Sample:           opts.Sample,
 		Template:         opts.Template,
 		GoneFromSource:   opts.GoneFromSource,
+		AgentUID:         opts.AgentUID,
 		Limit:            opts.Limit,
 		SortByGroup:      sortByGroup,
 		SortByTargetHost: sortByTargetHost,
@@ -1554,6 +1565,13 @@ func (s *Service) ListChecks(ctx context.Context, orgSlug string, opts ListCheck
 			responses[i].LastStatusChange = lastStatusChangeOf(checks[i])
 		}
 	}
+
+	withAgents := make([]*CheckResponse, len(responses))
+	for i := range responses {
+		withAgents[i] = &responses[i]
+	}
+
+	s.attachAgents(ctx, org.UID, withAgents...)
 
 	if opts.IncludeDiscovery {
 		found, discErr := s.discoveryOf(ctx, checks)
@@ -1862,6 +1880,9 @@ type CreateCheckRequest struct {
 	// "all", "majority" or a whole number (a JSON number or string). Absent
 	// leaves it unchanged (create: default).
 	FailQuorum *regionquorum.Value `json:"failQuorum,omitempty"`
+	// AgentUID is the one agent of the private location the check runs on
+	// (spec 2026-12-28-01); null or absent is any agent of the location.
+	AgentUID *string `json:"agentUid,omitempty"`
 
 	// Adaptive resolution / flapping settings.
 	ReopenCooldownMultiplier *int `json:"reopenCooldownMultiplier,omitempty"`
@@ -1977,6 +1998,7 @@ func (s *Service) CreateCheck(ctx context.Context, orgSlug string, req CreateChe
 	// runs: credential sealing keys off the check's private regions.
 	check.Regions = resolvedRegions
 	plan.placement.applyTo(check)
+	check.AgentUID = plan.agentUID
 
 	// Split the (already normalized and validated) config's secrets out and
 	// encrypt them under the org DEK — and/or seal them to the private
@@ -2156,6 +2178,9 @@ func (s *Service) CreateCheck(ctx context.Context, orgSlug string, req CreateChe
 		s.regionCapabilityWarnings(ctx, org.UID, check.Type, check.Config, check.Regions),
 		plan.placement.warnings...,
 	)
+	response.Warnings = append(response.Warnings, s.checkAgentWarnings(ctx, check)...)
+
+	s.attachAgents(ctx, org.UID, &response)
 
 	// A brand-new check that matches a status page selector has to appear on
 	// that page with no manual action — that is the entire point of dynamic
@@ -2198,7 +2223,10 @@ func (s *Service) GetCheck(
 	// A plugin-type check whose regions have no worker that loaded the
 	// plugin never runs there (spec 2026-10-17-05 §17). Detail-only, and a
 	// no-op for every other type.
-	response.RegionWarnings = s.pluginRegionWarnings(ctx, org.UID, check.Type, check.Regions)
+	response.RegionWarnings = append(
+		s.pluginRegionWarnings(ctx, org.UID, check.Type, check.Regions), s.checkAgentWarnings(ctx, check)...)
+
+	s.attachAgents(ctx, org.UID, &response)
 
 	// Fetch and attach labels
 	labels, err := s.db.GetLabelsForCheck(ctx, check.UID)
@@ -2390,6 +2418,9 @@ type UpdateCheckRequest struct {
 	// "all", "majority" or a whole number (a JSON number or string). Absent
 	// leaves it unchanged (create: default).
 	FailQuorum *regionquorum.Value `json:"failQuorum,omitempty"`
+	// AgentUID is the one agent of the private location the check runs on
+	// (spec 2026-12-28-01); null puts it back to any agent, absent leaves it unchanged.
+	AgentUID OptionalString `json:"agentUid,omitzero"`
 
 	// Adaptive resolution / flapping settings.
 	ReopenCooldownMultiplier *int `json:"reopenCooldownMultiplier,omitempty"`
@@ -2461,6 +2492,9 @@ type UpsertCheckRequest struct {
 	// "all", "majority" or a whole number (a JSON number or string). Absent
 	// leaves it unchanged (create: default).
 	FailQuorum *regionquorum.Value `json:"failQuorum,omitempty"`
+	// AgentUID is the one agent of the private location the check runs on
+	// (spec 2026-12-28-01); null puts it back to any agent, absent leaves it unchanged.
+	AgentUID OptionalString `json:"agentUid,omitzero"`
 
 	// Adaptive resolution / flapping settings. nil leaves the value untouched
 	// (create → system default; update → unchanged).
@@ -2656,6 +2690,7 @@ func (s *Service) prepareCheckUpdate(
 		return nil, fmt.Errorf("failed to resolve regions: %w", placementErr)
 	}
 
+	regionsBefore := check.Regions
 	regionsChanged := placement != nil
 	if regionsChanged {
 		// A browser-sealed blob is sealed to the recipients of the current
@@ -2688,6 +2723,13 @@ func (s *Service) prepareCheckUpdate(
 	// ("Accept current records", spec 2026-10-03-04) once the write landed.
 	configBefore := check.Config
 	before := *check
+
+	if agentErr := s.applyAgentUpdate(
+		ctx, check, isTemplateLabels(storedLabels), req.AgentUID, regionsBefore, &update,
+	); agentErr != nil {
+		return nil, agentErr
+	}
+
 	if req.Config != nil || req.SealedSecrets != nil {
 		if cfgErr := s.applyConfigUpdate(
 			ctx, check, configPatchBase(check, req), req.SealedSecrets, &update,
@@ -2847,6 +2889,42 @@ func (s *Service) prepareCheckUpdate(
 	}, nil
 }
 
+// followCheckUpdate brings the jobs of an updated check in line with it when its
+// regions, agent, period, spread, enabled flag or config changed (a
+// regionSpread-only edit re-levels the per-region phases).
+func (s *Service) followCheckUpdate(ctx context.Context, plan *checkUpdatePlan, req *UpdateCheckRequest) error {
+	agentChanged := plan.update.AgentUID != nil || plan.update.ClearAgentUID
+
+	if !plan.regionsChanged && !agentChanged && req.Period == nil && req.RegionSpread == nil &&
+		req.Enabled == nil && req.Config == nil {
+		return nil
+	}
+
+	updatedCheck, err := s.db.GetCheck(ctx, plan.check.OrganizationUID, plan.check.UID)
+	if err != nil {
+		return err
+	}
+
+	// A region_spread-only edit changes the phase stagger but nothing on the
+	// job row, so force a re-level in that case (period / region changes are
+	// already detected from the row itself).
+	relevel := req.RegionSpread != nil
+	if err := s.reconcileCheckJobs(ctx, updatedCheck, relevel); err != nil {
+		return fmt.Errorf("failed to reconcile check jobs: %w", err)
+	}
+
+	if !agentChanged {
+		return nil
+	}
+
+	// The listings of the new machine are not compared with those of the old one.
+	if err := listingtask.AgentChanged(ctx, s.db.DB(), s.tasks, updatedCheck.UID); err != nil {
+		return fmt.Errorf("restart the listing of the check: %w", err)
+	}
+
+	return nil
+}
+
 // writeCheckUpdate persists a prepared PATCH and its follow-ups: jobs,
 // incidents, labels, status page sections.
 //
@@ -2855,7 +2933,7 @@ func (s *Service) writeCheckUpdate(
 	ctx context.Context, plan *checkUpdatePlan, req *UpdateCheckRequest,
 ) (CheckResponse, error) {
 	check, update, placement := plan.check, plan.update, plan.placement
-	regionsChanged, configBefore := plan.regionsChanged, plan.configBefore
+	configBefore := plan.configBefore
 
 	// Update check in DB. A rename carries the same optimistic-slug gap as
 	// creation — validateAndCheckSlugConflict above only proves the slug was
@@ -2890,22 +2968,8 @@ func (s *Service) writeCheckUpdate(
 		return CheckResponse{}, resolveErr
 	}
 
-	// Reconcile check jobs if regions, period, spread, enabled, or config
-	// changed (a regionSpread-only edit re-levels the per-region phases).
-	if regionsChanged || req.Period != nil || req.RegionSpread != nil ||
-		req.Enabled != nil || req.Config != nil {
-		updatedCheck, fetchErr := s.db.GetCheck(ctx, check.OrganizationUID, check.UID)
-		if fetchErr != nil {
-			return CheckResponse{}, fetchErr
-		}
-
-		// A region_spread-only edit changes the phase stagger but nothing on the
-		// job row, so force a re-level in that case (period / region changes are
-		// already detected from the row itself).
-		relevel := req.RegionSpread != nil
-		if reconcileErr := s.reconcileCheckJobs(ctx, updatedCheck, relevel); reconcileErr != nil {
-			return CheckResponse{}, fmt.Errorf("failed to reconcile check jobs: %w", reconcileErr)
-		}
+	if jobsErr := s.followCheckUpdate(ctx, plan, req); jobsErr != nil {
+		return CheckResponse{}, jobsErr
 	}
 
 	// Discovery turned off by this save (spec 2026-12-19-02, section 12).
@@ -2949,6 +3013,10 @@ func (s *Service) writeCheckUpdate(
 	if placement != nil {
 		response.Warnings = append(response.Warnings, placement.warnings...)
 	}
+
+	response.Warnings = append(response.Warnings, s.checkAgentWarnings(ctx, updatedCheck)...)
+
+	s.attachAgents(ctx, check.OrganizationUID, &response)
 
 	// Fetch and attach labels
 	if labelErr := s.attachResponseLabels(ctx, &response, updatedCheck); labelErr != nil {
@@ -3055,6 +3123,7 @@ func (s *Service) UpsertCheck(
 			TracerouteOnFailure:       req.TracerouteOnFailure,
 			ReminderIntervalSeconds:   req.ReminderIntervalSeconds,
 			FailQuorum:                req.FailQuorum,
+			AgentUID:                  req.AgentUID,
 			ReopenCooldownMultiplier:  req.ReopenCooldownMultiplier,
 			FlappingWindowSeconds:     req.FlappingWindowSeconds,
 			FlapBackoffFactor:         req.FlapBackoffFactor,
@@ -4048,6 +4117,7 @@ func newCheckJobFor(check *models.Check, planWeight int, region *string, schedul
 	job.ConfigSealed = check.ConfigSealed
 	job.Encrypted = check.ConfigPrivate != nil
 	job.Region = region
+	job.AgentUID = check.AgentUID
 	job.ScheduledAt = &scheduledAt
 	job.EffectiveScheduledAt = &scheduledAt
 	job.PlanWeight = planWeight
@@ -4084,7 +4154,11 @@ func (s *Service) syncExistingJob(
 		existing.Period != check.Period ||
 		existing.Type != check.Type
 
-	contentChanged := existing.PlanWeight != planWeight ||
+	// The one agent the check runs on (spec 2026-12-28-01): it decides who may
+	// claim the job, never when it runs.
+	agentChanged := !optStrEqual(existing.AgentUID, check.AgentUID)
+
+	contentChanged := existing.PlanWeight != planWeight || agentChanged ||
 		!configEqual(existing.Config, check.Config) ||
 		!optStrEqual(existing.ConfigPrivate, check.ConfigPrivate) ||
 		!optStrEqual(existing.ConfigPrivateKeys, check.ConfigPrivateKeys) ||
@@ -4106,6 +4180,7 @@ func (s *Service) syncExistingJob(
 		Set("config_private = ?", check.ConfigPrivate).
 		Set("config_private_keys = ?", check.ConfigPrivateKeys).
 		Set("config_sealed = ?", check.ConfigSealed).
+		Set("agent_uid = ?", check.AgentUID).
 		Set("encrypted = ?", check.ConfigPrivate != nil).
 		Set("plan_weight = ?", planWeight).
 		Set("updated_at = ?", time.Now()).
@@ -4114,9 +4189,10 @@ func (s *Service) syncExistingJob(
 	// A crawl run in progress was started against the old config: cancel
 	// it, and the next one starts fresh right away rather than a full period
 	// later (specs 2026-10-03-03, 2026-10-22-03). The cancel's end hook has
-	// already released the job; this update sets it due after that.
+	// already released the job; this update sets it due after that. A run
+	// targets one agent, so it does not survive a change of agent either.
 	rerunNow := checkerdef.CheckType(existing.Type).IsMultiStep() &&
-		(existing.Type != check.Type || !configEqual(existing.Config, check.Config)) &&
+		(existing.Type != check.Type || agentChanged || !configEqual(existing.Config, check.Config)) &&
 		s.cancelRuns(ctx, existing.CheckUID)
 
 	// A type change crossing the multi-step boundary moves the job between
@@ -4144,7 +4220,7 @@ func (s *Service) syncExistingJob(
 		return fmt.Errorf("failed to update check job: %w", err)
 	}
 
-	// A plan-weight drift alone changes nothing a run sees.
+	// A plan-weight drift or another agent alone changes nothing a run sees.
 	if !scheduleChanged && configEqual(existing.Config, check.Config) &&
 		optStrEqual(existing.ConfigPrivate, check.ConfigPrivate) &&
 		optStrEqual(existing.ConfigPrivateKeys, check.ConfigPrivateKeys) &&
@@ -4307,6 +4383,8 @@ func (s *Service) convertCheckToResponse(check *models.Check) CheckResponse {
 	}
 
 	failQuorumResponse(check, &response)
+
+	response.AgentUID = check.AgentUID
 
 	return response
 }
@@ -4586,11 +4664,16 @@ type ExportCheck struct {
 	// FailQuorum is the multi-region quorum (spec 2026-09-25-10); absent is
 	// the default. Like TracerouteOnFailure, absent is imported as an explicit
 	// "default", so a re-import resets a check that was taken off it.
-	FailQuorum               *regionquorum.Value `json:"failQuorum,omitempty"`
-	ReopenCooldownMultiplier *int                `json:"reopenCooldownMultiplier,omitempty"`
-	FlappingWindowSeconds    *int                `json:"flappingWindowSeconds,omitempty"`
-	FlapBackoffFactor        *int                `json:"flapBackoffFactor,omitempty"`
-	MaxRecoveryMultiplier    *int                `json:"maxRecoveryMultiplier,omitempty"`
+	FailQuorum *regionquorum.Value `json:"failQuorum,omitempty"`
+	// AgentUID and AgentName are the one agent the check runs on (spec
+	// 2026-12-28-01); absent is any agent of the location. An import takes the
+	// uid when it is an active agent of the location, else the name.
+	AgentUID                 string `json:"agentUid,omitempty"`
+	AgentName                string `json:"agentName,omitempty"`
+	ReopenCooldownMultiplier *int   `json:"reopenCooldownMultiplier,omitempty"`
+	FlappingWindowSeconds    *int   `json:"flappingWindowSeconds,omitempty"`
+	FlapBackoffFactor        *int   `json:"flapBackoffFactor,omitempty"`
+	MaxRecoveryMultiplier    *int   `json:"maxRecoveryMultiplier,omitempty"`
 	// Degraded detection (spec 2026-09-22-03): the raw per-check columns, NOT
 	// the resolved Effective*() values.
 	//
@@ -4761,6 +4844,7 @@ func (s *Service) ExportChecks(
 	}
 
 	exportChecks := projectChecksToExport(checks, labelsMap, groupMap, depsByChild)
+	s.fillExportAgentNames(ctx, org.UID, exportChecks)
 
 	// Deterministic ordering: group (empty group last), then slug. Keeps
 	// git-committed exports diff-clean and groups related checks together.
@@ -4916,6 +5000,7 @@ func projectChecksToExport(
 		}
 
 		projectPlacementToExport(check, &exported)
+		exported.AgentUID = derefOr(check.AgentUID, "")
 
 		if check.CheckGroupUID != nil {
 			if name, ok := groupMap[*check.CheckGroupUID]; ok {
@@ -5499,6 +5584,10 @@ func (s *Service) importSingleCheck(
 		*item.notes = append(*item.notes, fmt.Sprintf("check %q: %s", exportedCheck.Slug, note))
 	}
 
+	if agentErr := s.resolveImportAgent(ctx, org.UID, item); agentErr != nil {
+		return "", nil, importErrorFor(index, exportedCheck.Slug, agentErr)
+	}
+
 	upsertReq := buildImportUpsertRequest(exportedCheck, checkGroupUID)
 
 	// Computed from the PRE-write snapshot, so a real run reports the same
@@ -5728,6 +5817,8 @@ func buildImportUpsertRequest(exportedCheck *ExportCheck, checkGroupUID *string)
 	// Absent is an explicit inherit, so a re-import resets an override.
 	upsertReq.ReminderIntervalSeconds = optionalIntOf(copyIntPtr(exportedCheck.ReminderIntervalSeconds))
 	upsertReq.FailQuorum = importedFailQuorum(exportedCheck.FailQuorum)
+	// Absent is an explicit "any agent", so a re-import resets the choice.
+	upsertReq.AgentUID = OptionalString{Set: true, Value: chosenAgentUID(&exportedCheck.AgentUID)}
 
 	if exportedCheck.Placement != "" {
 		placement := exportedCheck.Placement
@@ -5925,6 +6016,8 @@ func (s *Service) CloneCheck(
 
 	response := s.convertCheckToResponse(clone)
 
+	s.attachAgents(ctx, org.UID, &response)
+
 	if labels, lerr := s.db.GetLabelsForCheck(ctx, clone.UID); lerr == nil && len(labels) > 0 {
 		response.Labels = make(map[string]string, len(labels))
 		for _, lbl := range labels {
@@ -6036,6 +6129,7 @@ func (s *Service) cloneBuildCheck(
 	clone.Inverted = source.Inverted
 	clone.QuietIncidents = source.QuietIncidents
 	clone.FailQuorum = source.FailQuorum
+	clone.AgentUID = source.AgentUID
 	clone.FlapBackoffFactor = source.FlapBackoffFactor
 	clone.MaxRecoveryMultiplier = source.MaxRecoveryMultiplier
 	clone.EscalationPolicyUID = source.EscalationPolicyUID
@@ -6159,6 +6253,12 @@ func (s *Service) clonePrepare(
 	// A team clones into its own groups only (spec 2026-12-08-03).
 	if !teamaccess.FromContext(ctx).CanEditIn(clone.CheckGroupUID) {
 		return teamaccess.ErrForbidden
+	}
+
+	if clone.AgentUID != nil {
+		if err := s.validateCheckAgent(ctx, orgUID, clone.Type, *clone.AgentUID, clone.Regions); err != nil {
+			return err
+		}
 	}
 
 	return s.cloneValidate(ctx, orgUID, clone)

@@ -6,7 +6,7 @@ describe("agentImage", () => {
     expect(agentImage("1.2.3", "https://ping.acme.com")).toEqual({
       image: "ping.acme.com/solidping:current",
       followsServer: true,
-      pinnedImage: "ghcr.io/fclairamb/solidping:1.2.3",
+      pinnedImage: "ghcr.io/solidping/solidping:1.2.3",
     });
   });
 
@@ -18,16 +18,16 @@ describe("agentImage", () => {
 
   it("pins the exact upstream tag on an http server", () => {
     expect(agentImage("v1.2.3", "http://localhost:4000")).toEqual({
-      image: "ghcr.io/fclairamb/solidping:1.2.3",
+      image: "ghcr.io/solidping/solidping:1.2.3",
       followsServer: false,
-      pinnedImage: "ghcr.io/fclairamb/solidping:1.2.3",
+      pinnedImage: "ghcr.io/solidping/solidping:1.2.3",
     });
   });
 
   it("falls back to :latest on a dev or untagged build", () => {
     for (const version of [undefined, "", "dev", "1.2.3-4-gdeadbee", "1.2.3-4-gdeadbee-dirty"]) {
       expect(agentImage(version, "https://ping.acme.com")).toEqual({
-        image: "ghcr.io/fclairamb/solidping:latest",
+        image: "ghcr.io/solidping/solidping:latest",
         followsServer: false,
         pinnedImage: null,
       });

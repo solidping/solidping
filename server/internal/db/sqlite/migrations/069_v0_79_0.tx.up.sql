@@ -4,6 +4,7 @@
 --
 --   SECTION: agent-start   workers.started_at / start_reason
 --   SECTION: slow-baseline   checks.slow_auto / slow_baseline / slow_baseline_at
+--   SECTION: check-agent   checks.agent_uid / check_jobs.agent_uid
 --   SECTION: quiet-incidents   checks.quiet_incidents / incidents.quiet
 
 -- ==========================================================================
@@ -23,6 +24,22 @@ alter table workers add column start_reason text; -- power-on, restart, update, 
 alter table checks add column slow_auto        boolean not null default false; -- The slow rule compares with the usual response time of the region
 alter table checks add column slow_baseline    text; -- Evaluator state, JSON {region: {usualMs, samples}}. NULL = never computed
 alter table checks add column slow_baseline_at text; -- Evaluator state: when slow_baseline was last computed. NULL = never computed
+
+--bun:split
+
+-- ==========================================================================
+-- SECTION: check-agent
+--
+-- Spec 2026-12-28-01. The one agent of a private location that runs the check.
+-- NULL = any agent of the location, so no existing check changes. Not a
+-- foreign key: the check keeps naming an agent that was revoked or deleted.
+-- ==========================================================================
+alter table checks     add column agent_uid text; -- Agent (agents.uid) that alone runs the check. NULL = any agent of its private location
+alter table check_jobs add column agent_uid text; -- Copy of checks.agent_uid: only this agent may claim the job. NULL = any agent of the region
+
+--bun:split
+
+create index checks_agent_uid_idx on checks (agent_uid) where agent_uid is not null;
 
 --bun:split
 

@@ -1591,7 +1591,7 @@ func (r *EscalationStepJobRun) sendEscalationEmail(
 
 	if !isTemporaryEmailError(err) {
 		log.WarnContext(ctx, "failed to send escalation email",
-			"recipient", address, "error", err)
+			"recipient", email.RedactAddress(address), "error", err)
 		_ = jctx.DBService.MarkIncidentNotificationFailedByUID(ctx, n.UID, time.Now(), err.Error())
 
 		return 0

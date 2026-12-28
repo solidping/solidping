@@ -74,7 +74,10 @@ async function seedPublicPage(
   request: APIRequestContext,
 ): Promise<{ org: string; slug: string; name: string }> {
   const { org, token } = await login(request);
-  const suffix = Date.now().toString().slice(-9);
+  // Parallel workers can seed within the same millisecond: the clock alone
+  // collides on the org's unique slug.
+  const random = Math.random().toString(36).slice(2, 7);
+  const suffix = `${Date.now().toString().slice(-9)}-${random}`;
   const slug = `e2e-widget-${suffix}`;
   const name = `E2E Widget ${suffix}`;
 

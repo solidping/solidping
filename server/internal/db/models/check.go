@@ -140,6 +140,8 @@ func (c *Check) NormalizePassiveRegions() {
 		c.RegionPool = nil
 		// No region, no quorum (spec 2026-09-25-10).
 		c.FailQuorum = nil
+		// No agent either: it runs on the jobs node (spec 2026-12-28-01).
+		c.AgentUID = nil
 	}
 }
 
@@ -268,6 +270,10 @@ type Check struct {
 	// "majority" or a positive integer. Nil is the default (all for 1-2
 	// regions, majority for 3+). See the regionquorum package.
 	FailQuorum *string `bun:"fail_quorum"`
+	// AgentUID is the one agent of the check's private location that runs it
+	// (spec 2026-12-28-01). Nil: any agent of the location. It may name an
+	// agent that was revoked or deleted since: nobody then runs the check.
+	AgentUID *string `bun:"agent_uid"`
 	// Enabled duplicates DisabledAt (enabled = disabled_at IS NULL). It should
 	// be removed and replaced by DisabledAt, keeping `enabled` in the API as a
 	// field derived from it. Until then, write both together (setCheckEnabled
@@ -863,9 +869,13 @@ type CheckUpdate struct {
 	// (the default quorum). Spec 2026-09-25-10.
 	FailQuorum      *string
 	ClearFailQuorum bool
-	Enabled         *bool
-	Internal        *bool
-	Period          *timeutils.Duration
+	// AgentUID sets checks.agent_uid; ClearAgentUID resets it to NULL (any
+	// agent of the location). Spec 2026-12-28-01.
+	AgentUID      *string
+	ClearAgentUID bool
+	Enabled       *bool
+	Internal      *bool
+	Period        *timeutils.Duration
 	// RegionSpread sets the inter-region offset override; ClearRegionSpread
 	// resets it to NULL (revert to the period/region_count default).
 	RegionSpread      *timeutils.Duration
@@ -1010,6 +1020,8 @@ type ListChecksFilter struct {
 	// Template: true = templates only, false = no template. nil leaves
 	// templates out too, unless Internal is "all" (spec 2026-12-17-30).
 	Template *bool
+	// AgentUID keeps the checks that only run on this agent (spec 2026-12-28-01).
+	AgentUID *string
 	// GoneFromSource keeps the checks promoted from a thing that is gone
 	// from the source that listed it (spec 2026-12-19-03).
 	GoneFromSource  bool

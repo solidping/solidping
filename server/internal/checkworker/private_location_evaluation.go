@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/audit"
+	"github.com/fclairamb/solidping/server/internal/checkagent"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	plconfig "github.com/fclairamb/solidping/server/internal/checkers/checkprivatelocation/config"
 	"github.com/fclairamb/solidping/server/internal/checkworker/backend"
@@ -22,6 +24,7 @@ const (
 	outputKeyAgentsTotal          = "agentsTotal"
 	outputKeyAgentsOnline         = "agentsOnline"
 	outputKeyOfflineAgents        = "offlineAgents"
+	outputKeyDependentAgents      = "dependentAgents"
 	outputKeyLastSeenAt           = "lastSeenAt"
 	outputKeyLastDisconnectAt     = "lastDisconnectAt"
 	outputKeyLastDisconnectReason = "lastDisconnectReason"
@@ -29,6 +32,8 @@ const (
 	outputKeyLastDisconnectEvent  = "lastDisconnectEventUid"
 	offlineAgentKeyName           = "name"
 	offlineAgentKeyLastSeenAt     = "lastSeenAt"
+	dependentAgentKeyStatus       = "status"
+	dependentAgentKeyOnlyCheck    = "checks"
 )
 
 // errPrivateLocationNotEvaluable is returned when a private-location job
@@ -59,14 +64,21 @@ func privateLocationVerdict(
 		return 0, nil, false, fmt.Errorf("failed to list the location's agents: %w", err)
 	}
 
+	dependents, err := reader.PrivateLocationDependents(ctx, checkJob.OrganizationUID, region)
+	if err != nil {
+		return 0, nil, false, fmt.Errorf("failed to count the checks of the location's agents: %w", err)
+	}
+
 	everEvaluated := checkJob.Check != nil && checkJob.Check.LastResultAt != nil
 
-	status, output, grace := privateLocationEvaluation(region, agents, everEvaluated, now)
+	status, output, grace := privateLocationEvaluation(region, agents, dependents, everEvaluated, now)
 	if grace {
 		return 0, nil, true, nil
 	}
 
-	if status == checkerdef.StatusDown {
+	// With other agents online the message already names the agents that are
+	// away, and the last disconnect may be another one's.
+	if status == checkerdef.StatusDown && output[outputKeyAgentsOnline] == 0 {
 		// Best effort: the verdict stands without it.
 		if event, evErr := reader.LastAgentDisconnect(ctx, checkJob.OrganizationUID, region); evErr == nil && event != nil {
 			attachLastDisconnect(output, event, now)
@@ -93,6 +105,8 @@ func privateLocationRegion(checkJob *models.CheckJob) string {
 //
 //   - every active agent live            -> Up      "2 agents connected"
 //   - some active agents live, some not  -> Warning "1 of 2 agents offline: office-2 last seen 13:41 UTC"
+//   - an agent offline, revoked or deleted that enabled checks only run on
+//     (spec 2026-12-28-01)             -> Down    "umbrel offline since 13:41 UTC: 10 checks only run on it"
 //   - no active agent live               -> Down    "No agent connected since 13:41 UTC"
 //   - no active agent, never evaluated   -> grace   (created, no incident)
 //
@@ -101,11 +115,12 @@ func privateLocationRegion(checkJob *models.CheckJob) string {
 // an outage of the location, not a fresh location waiting for its first
 // agent.
 func privateLocationEvaluation(
-	region string, agents []*models.Agent, everEvaluated bool, now time.Time,
+	region string, agents []*models.Agent, dependents []checkagent.Dependent, everEvaluated bool, now time.Time,
 ) (checkerdef.Status, map[string]any, bool) {
 	active, offline, lastSeen := tallyLocationAgents(agents, now)
+	away := awayDependents(dependents, now)
 
-	if len(active) == 0 && !everEvaluated {
+	if len(active) == 0 && len(away) == 0 && !everEvaluated {
 		return 0, nil, true
 	}
 
@@ -122,32 +137,51 @@ func privateLocationEvaluation(
 		output[outputKeyLastSeenAt] = lastSeen.UTC().Format(time.RFC3339)
 	}
 
+	if len(away) > 0 {
+		output[outputKeyDependentAgents] = dependentAgentsOutput(away, now)
+	}
+
+	if len(offline) > 0 {
+		output[outputKeyOfflineAgents] = offlineAgentsOutput(offline)
+	}
+
 	switch {
+	case online > 0 && len(away) > 0:
+		output[outputKeyMessage] = awayDependentsPhrase(away, now)
+
+		return checkerdef.StatusDown, output, false
+
 	case len(active) > 0 && online == len(active):
 		output[outputKeyMessage] = agentsConnectedMessage(online)
 
 		return checkerdef.StatusUp, output, false
 
 	case online > 0:
-		output[outputKeyOfflineAgents] = offlineAgentsOutput(offline)
 		output[outputKeyMessage] = fmt.Sprintf("%d of %d agents offline: %s",
 			len(offline), len(active), offlineAgentsPhrase(offline, now))
 
 		return checkerdef.StatusWarning, output, false
 
 	default:
-		if len(offline) > 0 {
-			output[outputKeyOfflineAgents] = offlineAgentsOutput(offline)
-		}
-
-		if lastSeen == nil {
-			output[outputKeyMessage] = "No agent connected"
-		} else {
-			output[outputKeyMessage] = "No agent connected since " + formatSeenAt(*lastSeen, now)
-		}
+		output[outputKeyMessage] = noAgentMessage(lastSeen, away, now)
 
 		return checkerdef.StatusDown, output, false
 	}
+}
+
+// noAgentMessage says since when no agent of the location is connected, and
+// which checks only run on one of them.
+func noAgentMessage(lastSeen *time.Time, away []checkagent.Dependent, now time.Time) string {
+	message := "No agent connected"
+	if lastSeen != nil {
+		message += " since " + formatSeenAt(*lastSeen, now)
+	}
+
+	if len(away) > 0 {
+		message += ": " + onlyRunOnPhrase(away)
+	}
+
+	return message
 }
 
 // tallyLocationAgents splits a location's agents into the active ones and,
@@ -179,6 +213,73 @@ func tallyLocationAgents(
 	}
 
 	return active, offline, lastSeen
+}
+
+// awayDependents keeps the agents that enabled checks only run on and that
+// are not online.
+func awayDependents(dependents []checkagent.Dependent, now time.Time) []checkagent.Dependent {
+	return slices.DeleteFunc(slices.Clone(dependents), func(dependent checkagent.Dependent) bool {
+		return checkagent.Status(dependent.Agent, now) == checkagent.StatusOnline
+	})
+}
+
+// awayDependentsPhrase says which agents are away and how many checks depend
+// on each: "umbrel offline since 13:41 UTC: 10 checks only run on it". It
+// never names the checks.
+func awayDependentsPhrase(away []checkagent.Dependent, now time.Time) string {
+	parts := make([]string, 0, len(away))
+
+	for _, dependent := range away {
+		agent := dependent.Agent
+
+		var state string
+
+		switch status := checkagent.Status(agent, now); {
+		case status != checkagent.StatusOffline:
+			state = "was " + status
+		case agent.LastSeenAt == nil:
+			state = "never connected"
+		default:
+			state = "offline since " + formatSeenAt(*agent.LastSeenAt, now)
+		}
+
+		parts = append(parts, fmt.Sprintf("%s %s: %s it", agent.Name, state, checksOnlyRunOn(dependent.Checks)))
+	}
+
+	return strings.Join(parts, "; ")
+}
+
+// onlyRunOnPhrase is the count half alone, when no agent is left:
+// "10 checks only run on umbrel, 1 check only runs on nas".
+func onlyRunOnPhrase(away []checkagent.Dependent) string {
+	parts := make([]string, 0, len(away))
+	for _, dependent := range away {
+		parts = append(parts, checksOnlyRunOn(dependent.Checks)+" "+dependent.Agent.Name)
+	}
+
+	return strings.Join(parts, ", ")
+}
+
+func checksOnlyRunOn(count int) string {
+	if count == 1 {
+		return "1 check only runs on"
+	}
+
+	return fmt.Sprintf("%d checks only run on", count)
+}
+
+// dependentAgentsOutput is the structured list of awayDependentsPhrase.
+func dependentAgentsOutput(away []checkagent.Dependent, now time.Time) []map[string]any {
+	out := make([]map[string]any, 0, len(away))
+	for _, dependent := range away {
+		out = append(out, map[string]any{
+			offlineAgentKeyName:        dependent.Agent.Name,
+			dependentAgentKeyStatus:    checkagent.Status(dependent.Agent, now),
+			dependentAgentKeyOnlyCheck: dependent.Checks,
+		})
+	}
+
+	return out
 }
 
 // agentsConnectedMessage is the Up message: "1 agent connected" / "2 agents

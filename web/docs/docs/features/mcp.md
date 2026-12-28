@@ -295,7 +295,7 @@ With the published Docker image, override the entrypoint (the image runs `solidp
       "command": "docker",
       "args": ["run", "-i", "--rm", "--no-healthcheck",
                "--entrypoint", "/app/solidping", "-v", "solidping-data:/data",
-               "ghcr.io/fclairamb/solidping", "mcp", "--stdio", "--org", "default"]
+               "ghcr.io/solidping/solidping", "mcp", "--stdio", "--org", "default"]
     }
   }
 }

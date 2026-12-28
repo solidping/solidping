@@ -11,6 +11,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/fclairamb/solidping/server/internal/baselinecapture"
+	"github.com/fclairamb/solidping/server/internal/checkagent"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/checkworker/checkjobsvc"
 	"github.com/fclairamb/solidping/server/internal/config"
@@ -565,6 +566,13 @@ func (b *DirectBackend) PrivateLocationAgents(
 	}
 
 	return out, nil
+}
+
+// PrivateLocationDependents implements PrivateLocationReader.
+func (b *DirectBackend) PrivateLocationDependents(
+	ctx context.Context, orgUID, region string,
+) ([]checkagent.Dependent, error) {
+	return checkagent.Dependents(ctx, b.dbService.DB(), orgUID, region)
 }
 
 // lastDisconnectScan bounds how many of the org's newest disconnect events

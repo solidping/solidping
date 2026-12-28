@@ -40,8 +40,11 @@ type CheckJob struct {
 	// broker check (an `mqtt` check with shareConnection, spec 2026-12-13-07).
 	// While it is set, only that worker may claim the job until scheduled_at
 	// plus the lease margin. NULL for every other job.
-	StickyWorkerUID *string   `bun:"sticky_worker_uid"`
-	UpdatedAt       time.Time `bun:"updated_at,notnull,default:current_timestamp"`
+	StickyWorkerUID *string `bun:"sticky_worker_uid"`
+	// AgentUID copies Check.AgentUID: only this agent may claim the job. Nil:
+	// any agent of the region (spec 2026-12-28-01).
+	AgentUID  *string   `bun:"agent_uid"`
+	UpdatedAt time.Time `bun:"updated_at,notnull,default:current_timestamp"`
 
 	// Cost-aware, plan-weighted scheduling (spec 2026-06-30-09).
 	//

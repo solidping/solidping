@@ -280,7 +280,6 @@
     "flapBackoffFactorHelp": "Jedes Flattern multipliziert die erforderliche Wiederherstellung mit diesem Wert. 1 = aus.",
     "maxRecoveryMultiplier": "Max. Wiederherstellungs-Multiplikator",
     "maxRecoveryMultiplierHelp": "Die erforderliche Wiederherstellung überschreitet niemals dieses Vielfache des Basis-Wiederherstellungszeitraums.",
-    "saveChanges": "Änderungen speichern",
     "creating": "Erstellen...",
     "urlRequired": "URL ist erforderlich",
     "hostRequired": "Host ist erforderlich",
@@ -310,6 +309,7 @@
     "newCheckSubtitle": "Einen neuen Überwachungscheck erstellen",
     "createCheck": "Check erstellen",
     "savingEllipsis": "Wird gespeichert...",
+    "sectionBasics": "Allgemein",
     "identityTitle": "Identität & Ziel",
     "identityDescription": "Was überwacht werden soll und wie man es später wiederfindet",
     "enabled": "Aktiviert",
@@ -2503,6 +2503,73 @@
     },
     "incidentNotes": {
       "title": "Notizen von KI-Agenten während dieses Vorfalls"
+    }
+  },
+  "agentChoice": {
+    "label": "Ausführen auf",
+    "any": "Beliebiger Agent dieses Standorts",
+    "choose": "Agent auswählen",
+    "status": {
+      "online": "online",
+      "offline": "offline",
+      "revoked": "widerrufen",
+      "deleted": "gelöscht"
+    },
+    "help": "Kein anderer Agent übernimmt, wenn er offline ist: Der Check zeigt „Keine Daten“.",
+    "cleared": "Die Auswahl von {{agent}} wurde entfernt: Ein Check, der auf einem einzigen Agenten läuft, hat genau eine Region, den Standort dieses Agenten.",
+    "listingMoved": "Dieser Check listet auf, was auf {{agent}} läuft. Von {{previous}} erstellte Checks laufen weiter auf {{previous}}.",
+    "restoreMonitor": "Monitor wieder einschalten",
+    "warnings": {
+      "suggested": "Dieser Check betrachtet die eigene Maschine des Agenten. Wählen Sie den Agenten, auf dem er läuft.",
+      "cannotRun": "{{agent}} unterstützt diesen Check-Typ nicht: Der Check wird dort nicht ausgeführt.",
+      "noIcmp": "{{agent}} kann keine ICMP-Pings senden: Der Check wird dort nicht ausgeführt.",
+      "secrets": "{{agent}} kann die Geheimnisse dieses Checks noch nicht lesen. Der Check läuft erst, wenn sie mit ihm geteilt oder erneut eingegeben werden.",
+      "notMonitored": "Niemand wird benachrichtigt, wenn {{agent}} offline geht: Der Monitor seines Standorts ist ausgeschaltet."
+    },
+    "errors": {
+      "type": "Dieser Check-Typ läuft nicht auf einem Agenten.",
+      "regions": "Ein Check, der auf einem einzigen Agenten läuft, hat genau eine Region, einen privaten Standort.",
+      "unknown": "Diesen Agenten gibt es nicht mehr. Wählen Sie einen anderen.",
+      "revoked": "Dieser Agent ist widerrufen. Wählen Sie einen anderen.",
+      "region": "Dieser Agent gehört zu einem anderen Standort. Wählen Sie einen anderen."
+    },
+    "runsOn": "Läuft auf {{agent}}",
+    "openAgent": "Agent öffnen",
+    "away": {
+      "offline": "{{agent}} ist offline",
+      "revoked": "{{agent}} wurde widerrufen",
+      "deleted": "{{agent}} wurde gelöscht",
+      "body": "Dieser Check läuft nur auf diesem Agenten. Er hat keine Daten, bis der Agent zurück ist oder der Check auf einem anderen läuft."
+    },
+    "dedicated": {
+      "title": "Checks, die nur auf diesem Agenten laufen",
+      "count_one": "{{count}} Check läuft nur auf diesem Agenten",
+      "count_other": "{{count}} Checks laufen nur auf diesem Agenten",
+      "none": "Kein Check läuft nur auf diesem Agenten.",
+      "revoke_one": "{{count}} Check läuft nur auf {{agent}}. Er zeigt „Keine Daten“, bis er verschoben wird.",
+      "revoke_other": "{{count}} Checks laufen nur auf {{agent}}. Sie zeigen „Keine Daten“, bis sie verschoben werden."
+    },
+    "move": {
+      "label": "Verschieben nach",
+      "button_one": "{{count}} Check verschieben",
+      "button_other": "{{count}} Checks verschieben",
+      "done_one": "{{count}} Check verschoben",
+      "done_other": "{{count}} Checks verschoben",
+      "link": "Verschieben",
+      "unreadable": "Der neue Agent kann die Geheimnisse dieser Checks noch nicht lesen. Sie laufen erst, wenn die Geheimnisse mit ihm geteilt oder erneut eingegeben werden."
+    },
+    "keep": {
+      "title": "Checks von {{location}}, die die eigene Maschine des Agenten betrachten",
+      "beforeSecond": "Mit einem zweiten Agenten könnte jede Ausführung die eine oder die andere Maschine betrachten.",
+      "several": "Jeder Agent dieses Standorts kann sie ausführen, daher kann jede Ausführung eine andere Maschine betrachten.",
+      "button_one": "Diesen Check auf {{agent}} belassen",
+      "button_other": "Diese {{count}} Checks auf {{agent}} belassen",
+      "buttonNoAgent_one": "Diesen Check auf einem Agenten belassen",
+      "buttonNoAgent_other": "Diese {{count}} Checks auf einem Agenten belassen",
+      "done": "Diese Checks laufen jetzt nur noch auf {{agent}}",
+      "skipped_one": "{{count}} Check konnte nicht geändert werden",
+      "skipped_other": "{{count}} Checks konnten nicht geändert werden",
+      "continue": "Weiter zum Token"
     }
   }
 }

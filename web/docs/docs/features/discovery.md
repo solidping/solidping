@@ -173,7 +173,7 @@ the number, `988` here):
 ```yaml
 services:
   solidping:
-    image: ghcr.io/fclairamb/solidping:latest
+    image: ghcr.io/solidping/solidping:latest
     ports:
       - "4000:4000"
     volumes:
@@ -286,6 +286,11 @@ longer changes it. A check promoted by hand is only flagged gone, never paused.
   as this feature. An older one does not list stopped containers: checks are
   created, but never paused, and the source check says that the agent must be
   upgraded.
+- In a private location with several agents, a check on a local socket must
+  [run on one agent](./private-locations.md#run-on-one-agent). Otherwise each
+  listing may see another machine, and the checks of the containers it does not
+  see are paused. Since v0.79, a change of agent starts the count of
+  `goneAfter` again.
 - A container is seen at the next listing, 5 minutes at the soonest, or on
   **Discover now**.
 
@@ -348,7 +353,9 @@ on lists the containers of its Docker host, and each running container becomes
 suggested checks: a `docker` check on the container, on the same host, and one
 check per published TCP port. The listing runs as a worker task of the check, in
 every region the check runs from, so a check pinned to a private location lists
-from that location's agent, with the credentials the check already uses.
+from that location's agent, with the credentials the check already uses. If the
+check [runs on one agent](./private-locations.md#run-on-one-agent), that agent
+lists, and the checks created from the listing run on it too.
 
 Turn it on with the `discovery` key of the check's config (see
 [Discovery settings](#discovery-settings)):

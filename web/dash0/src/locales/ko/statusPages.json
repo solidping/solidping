@@ -71,6 +71,7 @@
     "thresholdDegradedLabel": "저하 기준(%)",
     "thresholdDegradedPlaceholder": "99.0 (기본값)",
     "thresholdHint": "가용성 막대는 정상 기준 이상이면 초록, 두 기준 사이면 주황, 저하 기준 미만이면 빨강으로 표시됩니다. 기본값을 사용하려면 비워 두세요.",
+    "thresholdsInvalid": "저하 기준({{degraded}}%)은 0보다 크고 정상 기준({{up}}%)보다 작아야 하며, 정상 기준은 최대 100%입니다. 빈 필드에는 기본값이 적용됩니다.",
     "excludeMaintenance": "예정된 점검을 가용성에서 제외",
     "excludeMaintenanceHint": "점검 창이 진행 중일 때 실행된 프로브는 막대나 업타임 백분율에 반영되지 않습니다. 점검 중에만 실패한 막대는 점검 색상으로 표시됩니다.",
     "showResponseTimeHint": "체크별 응답 시간 차트를 표시합니다",

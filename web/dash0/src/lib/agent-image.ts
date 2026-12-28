@@ -8,7 +8,7 @@
 // http:// server pins the exact upstream tag instead. A development build has
 // no published image of its own: `:latest`.
 
-export const AGENT_UPSTREAM_IMAGE = "ghcr.io/fclairamb/solidping";
+export const AGENT_UPSTREAM_IMAGE = "ghcr.io/solidping/solidping";
 
 export interface AgentImage {
   /** The image reference the snippets use. */

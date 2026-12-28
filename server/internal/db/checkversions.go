@@ -43,7 +43,8 @@ func placementTouched(update *models.CheckUpdate) bool {
 	return update.Regions != nil || update.Placement != nil ||
 		update.RegionCount != nil || update.ClearRegionCount ||
 		update.RegionPool != nil || update.ClearRegionPool ||
-		update.FailQuorum != nil || update.ClearFailQuorum
+		update.FailQuorum != nil || update.ClearFailQuorum ||
+		update.AgentUID != nil || update.ClearAgentUID
 }
 
 // lockCheckForVersion serializes version numbering per check. PostgreSQL

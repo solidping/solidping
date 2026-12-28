@@ -45,6 +45,8 @@ const PREVIEW_CSS_MESSAGE_TYPE = "sp:preview-css";
 
 /** Same contract for the structured theme: `{theme, mode}`, see preview-css.ts. */
 const PREVIEW_THEME_MESSAGE_TYPE = "sp:preview-theme";
+/** Posted back by the preview page once it listens for the two above. */
+const PREVIEW_READY_MESSAGE_TYPE = "sp:preview-ready";
 
 const MAX_CUSTOM_CSS_BYTES = 64 * 1024;
 
@@ -72,7 +74,20 @@ function StatusPageAppearancePage() {
   const [themeDraft, setThemeDraft] = useState<StatusPageTheme | null>(null);
   const [themeMode, setThemeMode] = useState<ThemeMode>("light");
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [iframeReady, setIframeReady] = useState(false);
+  // 0 until the preview can receive. Bumped on the iframe's `load` and each
+  // time the page inside says it listens (it only does once its data is
+  // fetched), and every bump sends the drafts again.
+  const [previewGeneration, setPreviewGeneration] = useState(0);
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.source !== iframeRef.current?.contentWindow) return;
+      if (event.data?.type !== PREVIEW_READY_MESSAGE_TYPE) return;
+      setPreviewGeneration((generation) => generation + 1);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
 
   const value = css ?? page?.customCss ?? "";
   const debounced = useDebounce(value, 300);
@@ -84,18 +99,18 @@ function StatusPageAppearancePage() {
   // Push the debounced draft into the preview. No server round-trip: the iframe
   // runs the real status0 renderer, so what you see is what visitors get.
   useEffect(() => {
-    if (!iframeReady) return;
+    if (previewGeneration === 0) return;
     iframeRef.current?.contentWindow?.postMessage(
       { type: PREVIEW_CSS_MESSAGE_TYPE, css: debounced },
       window.location.origin,
     );
-  }, [debounced, iframeReady]);
+  }, [debounced, previewGeneration]);
 
   const effectiveTheme = themeDraft ?? page?.settings?.theme ?? null;
   const debouncedTheme = useDebounce(effectiveTheme, 300);
   const debouncedMode = useDebounce(themeMode, 300);
   useEffect(() => {
-    if (!iframeReady) return;
+    if (previewGeneration === 0) return;
     iframeRef.current?.contentWindow?.postMessage(
       {
         type: PREVIEW_THEME_MESSAGE_TYPE,
@@ -104,7 +119,7 @@ function StatusPageAppearancePage() {
       },
       window.location.origin,
     );
-  }, [debouncedTheme, debouncedMode, iframeReady]);
+  }, [debouncedTheme, debouncedMode, previewGeneration]);
 
   const tooLarge = new Blob([value]).size > MAX_CUSTOM_CSS_BYTES;
   const hasImport = customCssHasImport(value);
@@ -300,7 +315,7 @@ function StatusPageAppearancePage() {
                 data-testid="custom-css-preview"
                 title={t("appearance.previewTitle")}
                 src={previewUrl}
-                onLoad={() => setIframeReady(true)}
+                onLoad={() => setPreviewGeneration((generation) => generation + 1)}
                 className="h-[32rem] w-full bg-background lg:h-[46rem]"
               />
             </div>

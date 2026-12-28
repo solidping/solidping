@@ -174,6 +174,19 @@ func analyzeChain(certs []*x509.Certificate) chainExpiry {
 	return result
 }
 
+// expiryError says which certificate of the chain took the check down, and why.
+func expiryError(expiry chainExpiry, criticalDays int) string {
+	name := expiry.soonestCert.Subject.CommonName
+
+	if !time.Now().Before(expiry.soonestCert.NotAfter) {
+		return fmt.Sprintf("certificate %q has expired", name)
+	}
+
+	return fmt.Sprintf(
+		"certificate %q expires in %d days (critical threshold: %d)", name, expiry.minDays, criticalDays,
+	)
+}
+
 type execParams struct {
 	port               int
 	warningDays        int
@@ -333,6 +346,12 @@ func (c *SSLChecker) buildResult(
 
 	if severity == checkerdef.SeverityWarning {
 		output["certExpiryWarning"] = true
+	}
+
+	// The handshake succeeded, so without this the incident and its alerts have
+	// no cause to show beyond "down".
+	if status == checkerdef.StatusDown {
+		output[checkerdef.OutputKeyError] = expiryError(expiry, params.criticalDays)
 	}
 
 	status = applyPostQuantum(&result.state, params, status, output)
