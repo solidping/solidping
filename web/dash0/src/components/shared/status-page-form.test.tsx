@@ -109,6 +109,65 @@ describe("StatusPageForm submit errors", () => {
   });
 });
 
+describe("StatusPageForm availability thresholds", () => {
+  const up = () => screen.getByTestId("status-page-threshold-up-input");
+  const degraded = () => screen.getByTestId("status-page-threshold-degraded-input");
+  const error = () => screen.queryByTestId("status-page-thresholds-error");
+
+  function save(upValue: string, degradedValue: string) {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(
+      <StatusPageForm mode="edit" initialData={page} isPending={false} onSubmit={onSubmit} onCancel={() => {}} />,
+    );
+    fireEvent.change(up(), { target: { value: upValue } });
+    fireEvent.change(degraded(), { target: { value: degradedValue } });
+    expect(error()).toBeNull();
+    fireEvent.submit(up().closest("form")!);
+    return onSubmit;
+  }
+
+  // The message names the values the server would compare: an empty field is
+  // its default (99.9 / 99).
+  it.each([
+    { name: "degraded above up", up: "98", degraded: "99.5", shown: ["(99.5%)", "(98%)"] },
+    { name: "equal", up: "99", degraded: "99", shown: ["(99%)"] },
+    { name: "degraded at 0", up: "99", degraded: "0", shown: ["(0%)", "(99%)"] },
+    { name: "up above 100", up: "101", degraded: "99", shown: ["(99%)", "(101%)"] },
+    { name: "only up, below the default degraded", up: "95", degraded: "", shown: ["(99%)", "(95%)"] },
+    { name: "only degraded, above the default up", up: "", degraded: "99.95", shown: ["(99.95%)", "(99.9%)"] },
+  ])("refuses $name in the form, without sending it", ({ up: u, degraded: d, shown }) => {
+    const onSubmit = save(u, d);
+
+    for (const value of shown) expect(error()?.textContent).toContain(value);
+    expect(up().getAttribute("aria-invalid")).toBe("true");
+    expect(degraded().getAttribute("aria-describedby")).toBe(error()?.id);
+    expect(document.activeElement).toBe(d === "" ? up() : degraded());
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { up: "", degraded: "" },
+    { up: "99.5", degraded: "" },
+    { up: "", degraded: "95" },
+    { up: "100", degraded: "0.1" },
+  ])("sends up=$up degraded=$degraded", async ({ up: u, degraded: d }) => {
+    const onSubmit = save(u, d);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(error()).toBeNull();
+  });
+
+  it("clears the message once the values are valid, and saves", async () => {
+    const onSubmit = save("98", "99");
+    expect(error()).not.toBeNull();
+
+    fireEvent.change(degraded(), { target: { value: "97" } });
+    expect(error()).toBeNull();
+    fireEvent.submit(up().closest("form")!);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+  });
+});
+
 describe("StatusPageForm visibility switches (issue #1593)", () => {
   type Submitted = {
     settings?: {

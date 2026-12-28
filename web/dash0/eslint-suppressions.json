@@ -266,7 +266,7 @@
   },
   "src/components/shared/status-page-form.tsx": {
     "testid-local/require-testid-on-interactive": {
-      "count": 15
+      "count": 11
     }
   },
   "src/components/shared/status-page-subscribers.tsx": {

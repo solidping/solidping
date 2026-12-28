@@ -71,6 +71,7 @@
     "thresholdDegradedLabel": "降级阈值（%）",
     "thresholdDegradedPlaceholder": "99.0（默认）",
     "thresholdHint": "可用率条在达到或高于正常阈值时显示绿色，在两个阈值之间显示琥珀色，低于降级阈值时显示红色。留空字段表示使用平台默认值。",
+    "thresholdsInvalid": "降级阈值（{{degraded}}%）必须大于 0 且小于正常阈值（{{up}}%），正常阈值最高为 100%。留空的字段按默认值计算。",
     "excludeMaintenance": "从可用率中排除计划维护",
     "excludeMaintenanceHint": "在维护窗口生效期间执行的检测不计入可用率条和可用率百分比。仅在维护期间失败的时段以维护颜色显示。",
     "showResponseTimeHint": "为每个监控项显示响应时间图表",

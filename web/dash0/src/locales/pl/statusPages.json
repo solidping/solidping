@@ -71,6 +71,7 @@
     "thresholdDegradedLabel": "Próg ograniczonej wydajności (%)",
     "thresholdDegradedPlaceholder": "99.0 (domyślnie)",
     "thresholdHint": "Słupki dostępności są zielone na poziomie lub powyżej progu dostępności, bursztynowe między oboma progami i czerwone poniżej progu ograniczonej wydajności. Pozostaw pole puste, aby użyć wartości domyślnej platformy.",
+    "thresholdsInvalid": "Próg ograniczonej wydajności ({{degraded}}%) musi być większy od 0 i mniejszy od progu dostępności ({{up}}%), który może wynosić najwyżej 100%. Puste pole oznacza wartość domyślną.",
     "excludeMaintenance": "Wyklucz zaplanowaną konserwację z dostępności",
     "excludeMaintenanceHint": "Sondy uruchamiane w trakcie aktywnego okna serwisowego nie są wliczane do słupków ani procentu dostępności. Słupek, który nie powiódł się wyłącznie podczas konserwacji, ma kolor konserwacji.",
     "showResponseTimeHint": "Wyświetlaj wykres czasu odpowiedzi dla każdej kontroli",
