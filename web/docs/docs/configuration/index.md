@@ -25,7 +25,7 @@ SolidPing is configured primarily through environment variables. All environment
 | `SP_DB_RESET` | `false` | Reset database on startup |
 | `SP_SERVER_LISTEN` | `:4000` | Server address and port |
 | `SP_BASE_URL` | `http://localhost:4000` | Public URL where SolidPing is accessible |
-| `SP_INTERNAL_URL` | `SP_BASE_URL` | Since v0.79. Where the check workers of other machines reach **this** server, to run checks [through the private location agents](../features/tunnels.md#through-a-private-location) connected to it. Set it, to a different address on each server, when several servers answer on `SP_BASE_URL`. Not needed when one process does everything. |
+| `SP_INTERNAL_URL` | the value of `SP_BASE_URL` | Since v0.79. Where the check workers of other machines reach **this** server, to run checks [through the private location agents](../features/tunnels.md#through-a-private-location) connected to it. Set it, to a different address on each server, when several servers answer on `SP_BASE_URL`. Not needed when one process does everything. |
 
 ### URL layout
 

@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"testing"
@@ -219,6 +220,31 @@ func TestFailuresOfTheTargetLookLikeADirectConnection(t *testing.T) {
 	r.ErrorAs(err, &failure)
 	r.Equal(relay.ReasonRefused, failure.Reason)
 	r.True(failure.Reason.AboutTarget())
+}
+
+// A host name the messages cannot carry fails its own check. Sent, it would be a
+// malformed message, which ends the connection of every other check.
+func TestHostThatDoesNotFit(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+
+	client, _ := connect(t, dialDirect, 0)
+
+	for _, host := range []string{"", strings.Repeat("a", 256)} {
+		_, _, err := client.Open(t.Context(), &relay.OpenRequest{
+			Network: relay.NetworkTCP, Host: host, Port: 80, ConnectTimeout: time.Second,
+		})
+
+		var failure *relay.Error
+
+		r.ErrorAs(err, &failure)
+		r.Equal(relay.ReasonNameNotFound, failure.Reason)
+	}
+
+	stream, _, err := open(t, client, serve(t, echo))
+	r.NoError(err, "the connection is still there")
+	r.NoError(stream.Close())
 }
 
 func TestTargetThatBreaksTheConnection(t *testing.T) {

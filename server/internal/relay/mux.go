@@ -109,6 +109,12 @@ func (m *Mux) Close(err error) {
 // Open opens a connection through the relay. A failure the relay reported is an
 // *Error. ctx bounds the opening only.
 func (m *Mux) Open(ctx context.Context, req *OpenRequest) (*Stream, *OpenResult, error) {
+	// The other side takes a malformed message for a broken connection, and
+	// ends the streams of every check with it.
+	if req.Host == "" || len(req.Host) > maxText {
+		return nil, nil, &Error{Reason: ReasonNameNotFound, Text: fmt.Sprintf("a name of %d characters", len(req.Host))}
+	}
+
 	if err := m.takeSlot(ctx); err != nil {
 		return nil, nil, err
 	}

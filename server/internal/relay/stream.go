@@ -226,7 +226,7 @@ func (s *Stream) CloseWrite() error {
 	s.notify()
 	s.mu.Unlock()
 
-	err := s.mux.write(newMessage(MessageEnd, s.id, 0))
+	err := s.mux.write(newMessage(MessageEnd, s.id))
 
 	if finished {
 		s.mux.forget(s)

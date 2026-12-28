@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"time"
 )
 
@@ -52,6 +53,9 @@ const (
 const (
 	// headerSize is type, flags (zero, ignored) and the stream number.
 	headerSize = 4
+	// shortMessage is the room of a message that carries no data: most names and
+	// addresses fit.
+	shortMessage = 64
 	// MaxData is the most bytes one MessageData carries.
 	MaxData = 2048
 	// maxText bounds the texts of a message: a host name, an error detail.
@@ -162,8 +166,9 @@ func parseHeader(msg []byte) (header, []byte, error) {
 	return header{kind: MessageType(msg[0]), stream: binary.BigEndian.Uint16(msg[2:])}, msg[headerSize:], nil
 }
 
-func newMessage(kind MessageType, stream uint16, payload int) []byte {
-	msg := make([]byte, headerSize, headerSize+payload)
+// newMessage starts a message, with room for the short ones.
+func newMessage(kind MessageType, stream uint16) []byte {
+	msg := make([]byte, headerSize, shortMessage)
 	msg[0] = byte(kind)
 	binary.BigEndian.PutUint16(msg[2:], stream)
 
@@ -171,7 +176,7 @@ func newMessage(kind MessageType, stream uint16, payload int) []byte {
 }
 
 func encodeOpen(stream uint16, req *OpenRequest) []byte {
-	msg := newMessage(MessageOpen, stream, openSize+len(req.Host))
+	msg := newMessage(MessageOpen, stream)
 	msg = append(msg, byte(req.Network), 0)
 	msg = binary.BigEndian.AppendUint16(msg, req.Port)
 	msg = binary.BigEndian.AppendUint32(msg, millis(req.ConnectTimeout))
@@ -198,7 +203,7 @@ func decodeOpen(payload []byte) (*OpenRequest, error) {
 
 func encodeOpened(stream uint16, res *OpenResult) []byte {
 	text := clip(res.Text)
-	msg := newMessage(MessageOpened, stream, openedSize+len(text))
+	msg := newMessage(MessageOpened, stream)
 	msg = append(msg, byte(res.Reason), 0, 0, 0)
 	msg = binary.BigEndian.AppendUint16(msg, shortMillis(res.Lookup))
 	msg = binary.BigEndian.AppendUint16(msg, shortMillis(res.Connect))
@@ -222,17 +227,17 @@ func decodeOpened(payload []byte) (*OpenResult, error) {
 }
 
 func encodeData(stream uint16, data []byte) []byte {
-	return append(newMessage(MessageData, stream, len(data)), data...)
+	return slices.Concat(newMessage(MessageData, stream), data)
 }
 
 func encodeWindow(stream uint16, more uint32) []byte {
-	return binary.BigEndian.AppendUint32(newMessage(MessageWindow, stream, windowSize), more)
+	return binary.BigEndian.AppendUint32(newMessage(MessageWindow, stream), more)
 }
 
 func encodeReset(stream uint16, reason Reason, text string) []byte {
 	text = clip(text)
 
-	return append(append(newMessage(MessageReset, stream, resetSize+len(text)), byte(reason)), text...)
+	return append(append(newMessage(MessageReset, stream), byte(reason)), text...)
 }
 
 func clip(text string) string {
