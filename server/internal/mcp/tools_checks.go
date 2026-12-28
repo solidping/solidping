@@ -270,13 +270,23 @@ func createCheckDef() ToolDefinition {
 					"Any failure inside the window resets the recovery clock. " +
 					"0 = resolve immediately. Range 0–2592000 (30 days). Default 120.",
 			),
-			"failQuorum": stringProp(failQuorumDescription +
-				" Omit for the default."),
+			"failQuorum": stringProp(failQuorumDescription + " Omit for the default."),
 			"agentUid": stringProp(agentUIDDescription + " Omit for any agent of the location."),
 		}, []string{schemaKeyConfig}),
 		OutputSchema: checkOutputSchema(),
 		Annotations:  createAnnotations("Create check"),
 	}
+}
+
+// optionalIntArg is the integer argument key, or nil when the call leaves it out.
+func optionalIntArg(args map[string]any, key string) *int {
+	if _, ok := args[key]; !ok {
+		return nil
+	}
+
+	v := getIntArg(args, key, 0)
+
+	return &v
 }
 
 func (h *Handler) toolCreateCheck(ctx context.Context, orgSlug string, args map[string]any) ToolCallResult {
@@ -310,14 +320,8 @@ func (h *Handler) toolCreateCheck(ctx context.Context, orgSlug string, args map[
 	req.RegionPool = getStringSliceArg(args, "regionPool")
 	req.SealedSecrets = sealedSecretsArg(args)
 
-	if _, ok := args["confirmationPeriodSeconds"]; ok {
-		v := getIntArg(args, "confirmationPeriodSeconds", 0)
-		req.ConfirmationPeriodSeconds = &v
-	}
-	if _, ok := args["recoveryPeriodSeconds"]; ok {
-		v := getIntArg(args, "recoveryPeriodSeconds", 0)
-		req.RecoveryPeriodSeconds = &v
-	}
+	req.ConfirmationPeriodSeconds = optionalIntArg(args, "confirmationPeriodSeconds")
+	req.RecoveryPeriodSeconds = optionalIntArg(args, "recoveryPeriodSeconds")
 
 	req.FailQuorum = failQuorumArg(args)
 	req.AgentUID = agentUIDArg(args).Value
@@ -454,14 +458,8 @@ func (h *Handler) toolUpdateCheck(ctx context.Context, orgSlug string, args map[
 		g := getStringArg(args, "checkGroupUid")
 		req.CheckGroupUID = &g
 	}
-	if _, ok := args["confirmationPeriodSeconds"]; ok {
-		v := getIntArg(args, "confirmationPeriodSeconds", 0)
-		req.ConfirmationPeriodSeconds = &v
-	}
-	if _, ok := args["recoveryPeriodSeconds"]; ok {
-		v := getIntArg(args, "recoveryPeriodSeconds", 0)
-		req.RecoveryPeriodSeconds = &v
-	}
+	req.ConfirmationPeriodSeconds = optionalIntArg(args, "confirmationPeriodSeconds")
+	req.RecoveryPeriodSeconds = optionalIntArg(args, "recoveryPeriodSeconds")
 
 	req.FailQuorum = failQuorumArg(args)
 	req.AgentUID = agentUIDArg(args)
