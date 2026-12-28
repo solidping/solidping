@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -208,6 +209,7 @@ export interface PterodactylState {
   url: string;
   apiKey: string;
   server: string;
+  allServers: boolean;
   maxCpuPercent: string;
   maxMemoryPercent: string;
   maxDiskPercent: string;
@@ -221,11 +223,12 @@ const PTERODACTYL_THRESHOLDS = [
 
 export const pterodactylModule: CheckTypeModule<PterodactylState> = {
   types: ["pterodactyl"],
-  ownedKeys: ["url", "apiKey", "server", "maxCpuPercent", "maxMemoryPercent", "maxDiskPercent"],
+  ownedKeys: ["url", "apiKey", "server", "allServers", "maxCpuPercent", "maxMemoryPercent", "maxDiskPercent"],
   fromConfig: (config) => ({
     url: getConfigField(config, "url"),
     apiKey: getConfigField(config, "apiKey"),
     server: getConfigField(config, "server"),
+    allServers: config.allServers === true,
     maxCpuPercent: getConfigField(config, "maxCpuPercent"),
     maxMemoryPercent: getConfigField(config, "maxMemoryPercent"),
     maxDiskPercent: getConfigField(config, "maxDiskPercent"),
@@ -242,7 +245,9 @@ export const pterodactylModule: CheckTypeModule<PterodactylState> = {
         name: "apiKey",
         message: validationMessage("apiKeyRequired"),
       });
+    // The server refuses the two together: a check on one server lists nothing.
     if (state.server.trim()) cfg.server = state.server.trim();
+    else if (state.allServers) cfg.allServers = true;
     for (const { key } of PTERODACTYL_THRESHOLDS) {
       if (state[key]) cfg[key] = parseInt(state[key], 10);
     }
@@ -293,6 +298,23 @@ function PterodactylFields({ state, onChange }: CheckTypeFieldsProps<Pterodactyl
         />
         <p className="text-xs text-muted-foreground">{t("game.serverHelp")}</p>
       </div>
+      {!state.server.trim() && (
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1">
+            <Label htmlFor="allServers">{t("game.allServers")}</Label>
+            <p id="allServers-help" className="text-xs text-muted-foreground">
+              {t("game.allServersHelp")}
+            </p>
+          </div>
+          <Switch
+            id="allServers"
+            aria-describedby="allServers-help"
+            checked={state.allServers}
+            onCheckedChange={(allServers) => onChange({ ...state, allServers })}
+            data-testid="pterodactyl-all-servers"
+          />
+        </div>
+      )}
       {state.server.trim() && (
         <div className="space-y-2">
           <Label>{t("game.usageThresholds")}</Label>

@@ -3,6 +3,8 @@ package discovery
 import (
 	"fmt"
 	"net/netip"
+	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
@@ -57,6 +59,9 @@ func init() {
 // game answers whatever the panel does). The state check takes the panel's
 // API key from the source when it is promoted. Facts are untrusted: the
 // identifier must look like one, the host must be a hostname or an address.
+//
+// The checks of a server the panel reports ready are created at once when the
+// source creates checks: it finished installing, so it is not a one-off thing.
 func SuggestPterodactylFinding(source *models.Check, _ string, finding checkerdef.Finding) []SuggestedCheck {
 	panelURL, _ := source.Config[pteroconfig.KeyURL].(string)
 	identifier := factString(finding.Facts, pteroconfig.FactIdentifier)
@@ -98,12 +103,74 @@ func SuggestPterodactylFinding(source *models.Check, _ string, finding checkerde
 		Relation:   models.DiscoveryRelationDepends,
 	}}
 
+	ready := pterodactylReady(finding.Facts)
+	if ready {
+		suggested[0].AutoCreate = checkerdef.AutoCreateLabeled
+	}
+
 	if game := pterodactylGameCheck(finding, name, egg, seen); game != nil {
 		game.Metadata = meta
+
+		host := pterodactylGameHost(finding.Facts)
+		if ready && expectedToAnswer(host, panelURL) && !refusedByLister(finding.Facts, host) {
+			game.AutoCreate = checkerdef.AutoCreateLabeled
+		}
+
 		suggested = append(suggested, *game)
 	}
 
 	return suggested
+}
+
+// pterodactylReady reports whether the panel says a server can run: a status is
+// only set while it cannot (installing, a failed install, a backup being
+// restored, suspended).
+func pterodactylReady(facts map[string]any) bool {
+	return factString(facts, pteroconfig.FactStatus) == "" && facts[pteroconfig.FactSuspended] != true
+}
+
+// carrierGradeNAT is the shared address space of RFC 6598, private in practice.
+//
+//nolint:gochecknoglobals // a constant prefix
+var carrierGradeNAT = netip.MustParsePrefix("100.64.0.0/10")
+
+// expectedToAnswer reports whether a game address can be expected to answer
+// from where the source runs: a host name, a public IP, or a private IP when the
+// panel itself is reached on one (a home or office network).
+func expectedToAnswer(host, panelURL string) bool {
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return host != ""
+	}
+
+	addr = addr.Unmap()
+
+	return addr.IsGlobalUnicast() && (!privateAddr(addr) || privatePanel(panelURL))
+}
+
+// refusedByLister reports whether the process that listed the server may not
+// reach host: a check on it would be refused at every run (spec 2026-12-27-04).
+func refusedByLister(facts map[string]any, host string) bool {
+	refused, _ := facts[pteroconfig.FactRefusedIPs].([]any)
+
+	return slices.Contains(refused, any(host))
+}
+
+// privateAddr reports whether an address is only reachable inside a network.
+func privateAddr(addr netip.Addr) bool {
+	return addr.IsPrivate() || carrierGradeNAT.Contains(addr)
+}
+
+// privatePanel reports whether the URL of a panel names a private IP.
+func privatePanel(panelURL string) bool {
+	parsed, err := url.Parse(panelURL)
+	if err != nil {
+		return false
+	}
+
+	addr, err := netip.ParseAddr(parsed.Hostname())
+
+	return err == nil && privateAddr(addr.Unmap())
 }
 
 // pterodactylGameCheck is the game protocol check of a server, nil when the

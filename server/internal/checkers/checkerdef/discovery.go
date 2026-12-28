@@ -8,6 +8,7 @@ import (
 	"net"
 	"reflect"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -380,9 +381,42 @@ func ValidateDiscoveryConfig(checkType string, config map[string]any) error {
 		return NewConfigError(DiscoveryConfigKey, "discovery is not available on a check that runs through a tunnel")
 	}
 
-	if (settings.AutoCreate != AutoCreateOff || settings.Address != "") && !meta.SupportsAutoCreate {
+	return validateAutoCreate(meta, &settings, config)
+}
+
+// configKeyServer is the key of a pterodactyl check that watches one server
+// rather than the panel (checkpterodactyl/config, which imports this package).
+const configKeyServer = "server"
+
+// validateAutoCreate enforces what the type accepts of autoCreate and address.
+func validateAutoCreate(meta *CheckTypeMeta, settings *DiscoverySettings, config map[string]any) error {
+	if settings.AutoCreate == AutoCreateOff && settings.Address == "" {
+		return nil
+	}
+
+	if !meta.SupportsAutoCreate {
 		return NewConfigErrorf(DiscoveryConfigKey,
-			"check type %q cannot create checks from its listings: autoCreate and address are not available", checkType)
+			"check type %q cannot create checks from its listings: autoCreate and address are not available", meta.Type)
+	}
+
+	if !meta.AutoCreateFromLabels {
+		if settings.AutoCreate == AutoCreateLabeled {
+			return NewConfigErrorf(DiscoveryConfigKey,
+				"autoCreate must be %q or %q on check type %q: what it lists carries no label",
+				AutoCreateOff, AutoCreateAll, meta.Type)
+		}
+
+		if settings.Address != "" {
+			return NewConfigErrorf(DiscoveryConfigKey,
+				"address is not available on check type %q: its listing gives the addresses", meta.Type)
+		}
+	}
+
+	if server, _ := config[configKeyServer].(string); meta.Type == CheckTypePterodactyl &&
+		strings.TrimSpace(server) != "" {
+		return NewConfigErrorf(DiscoveryConfigKey,
+			"autoCreate must be %q on a check that watches one server: only a check on the panel lists its servers",
+			AutoCreateOff)
 	}
 
 	return nil

@@ -100,6 +100,9 @@
     },
     "labeledNote": "solidping.auto=true 레이블이 있거나 solidping.check.<key> 레이블이 있는 컨테이너마다 체크가 생성됩니다.",
     "allNote": "이 호스트의 각 컨테이너에 체크가 생성됩니다. solidping.enable=false 레이블이 있는 컨테이너는 제외됩니다.",
+    "allServersOption": "모든 서버",
+    "allServersNote": "키로 볼 수 있는 서버마다 체크가 생성됩니다. 서버를 제외하려면 해당 체크를 삭제하세요.",
+    "hintServersAuto": "이 체크는 이 패널의 서버도 나열하고 체크를 만듭니다. 서버가 삭제되면 체크가 일시 중지되고 돌아오면 다시 시작됩니다.",
     "address": "Docker 호스트 주소",
     "addressHint": "컨테이너의 공개 포트가 응답하는 호스트명 또는 IP.",
     "addressMissing": "입력하지 않으면 공개 포트에 대한 체크가 생성되지 않습니다."
@@ -132,7 +135,7 @@
     },
     "warnings": {
       "check_quota_reached": "체크 할당량 도달: 일부 체크가 생성되지 않았습니다",
-      "agent_outdated": "에이전트를 업그레이드하세요: 중지된 컨테이너를 보지 못해 체크가 일시 중지되지 않습니다"
+      "agent_outdated": "에이전트를 업그레이드하세요: 무엇이 제거되었는지 알 수 없어 체크가 일시 중지되지 않습니다"
     }
   },
   "suggestions": {

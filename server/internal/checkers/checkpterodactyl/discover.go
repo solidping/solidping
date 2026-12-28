@@ -2,10 +2,14 @@ package checkpterodactyl
 
 import (
 	"context"
+	"net"
+	"net/netip"
 	"strconv"
+	"strings"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkpterodactyl/config"
+	"github.com/fclairamb/solidping/server/internal/egress"
 )
 
 // Listing constants.
@@ -31,6 +35,7 @@ const (
 	FactGameIP       = checkconfig.FactGameIP
 	FactGameIPAlias  = checkconfig.FactGameIPAlias
 	FactGamePort     = checkconfig.FactGamePort
+	FactRefusedIPs   = checkconfig.FactRefusedIPs
 )
 
 var _ checkerdef.Discoverer = (*PterodactylChecker)(nil)
@@ -60,13 +65,22 @@ func (c *PterodactylChecker) Discover(
 		return nil, err
 	}
 
-	findings := &checkerdef.Findings{Items: make([]checkerdef.Finding, 0, len(list.Data))}
+	findings := &checkerdef.Findings{
+		Items: make([]checkerdef.Finding, 0, len(list.Data)),
+		// The Client API lists a server whatever its state: one that is missing
+		// was deleted.
+		IncludesStopped: true,
+	}
 	seen := make(map[string]bool, len(list.Data))
 
 	for i := range list.Data {
 		finding, ok := serverFinding(&list.Data[i].Attributes)
 		if !ok || seen[finding.Key] {
 			continue
+		}
+
+		if refused := refusedIPs(egress.FromContext(ctx), finding.Facts); len(refused) > 0 {
+			finding.Facts[FactRefusedIPs] = refused
 		}
 
 		seen[finding.Key] = true
@@ -97,13 +111,18 @@ func serverFinding(server *serverAttributes) (checkerdef.Finding, bool) {
 		label = server.Identifier
 	}
 
+	status := server.Status
+	if status == "" && server.IsInstalling {
+		status = statusInstalling
+	}
+
 	facts := map[string]any{
 		FactIdentifier:  truncate(server.Identifier),
 		FactName:        truncate(server.Name),
 		FactNode:        truncate(server.Node),
 		FactEgg:         truncate(server.Relationships.Egg.Attributes.Name),
 		FactDockerImage: truncate(server.DockerImage),
-		FactStatus:      truncate(server.Status),
+		FactStatus:      truncate(status),
 		FactSuspended:   server.IsSuspended,
 		FactSFTPHost:    truncate(server.SFTPDetails.IP),
 	}
@@ -118,6 +137,29 @@ func serverFinding(server *serverAttributes) (checkerdef.Finding, bool) {
 	}
 
 	return checkerdef.Finding{Key: FindingKeyPrefix + identity, Label: label, Facts: facts}, true
+}
+
+// refusedIPs lists the IPs of the address facts that guard refuses. The checks of
+// these servers run here too: an agent may be allowed to reach the panel and not
+// the network of its game servers. Names are not resolved, and nothing is
+// recorded: the listing itself was not refused.
+func refusedIPs(guard *egress.Guard, facts map[string]any) []any {
+	var refused []any
+
+	for _, key := range []string{FactGameIPAlias, FactGameIP, FactSFTPHost} {
+		value, _ := facts[key].(string)
+
+		addr, err := netip.ParseAddr(strings.TrimSpace(value))
+		if err != nil || addr.IsUnspecified() {
+			continue
+		}
+
+		if guard.CheckIP(net.IP(addr.AsSlice())) != nil {
+			refused = append(refused, addr.String())
+		}
+	}
+
+	return refused
 }
 
 // defaultAllocation is the default allocation of a server, or its first one.

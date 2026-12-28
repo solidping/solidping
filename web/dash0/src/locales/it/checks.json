@@ -1232,6 +1232,8 @@
     "apiKeyHelp": "Una chiave API client (ptlc_…), creata nel pannello in Account, poi API Credentials. Le chiavi applicazione (ptla_…) vengono rifiutate. Il controllo legge solo.",
     "serverOptional": "Identificatore del server (facoltativo)",
     "serverHelp": "Lascialo vuoto per osservare il pannello stesso; attiva il discovery qui sotto per elencarne i server. Impostalo (gli 8 caratteri nell'indirizzo del server nel pannello) per osservare stato e uso di quel server.",
+    "allServers": "Tutti i server del pannello",
+    "allServersHelp": "Richiede la chiave API di un amministratore. Senza di essa, vengono elencati solo i server che quell'utente possiede o condivide.",
     "usageThresholds": "Avvisi d'uso (facoltativi)",
     "usageThresholdsHelp": "Avvisa quando il server supera questa quota del proprio limite. Una risorsa senza limite nel pannello non viene mai confrontata.",
     "maxCpuPercent": "CPU massima (%)",

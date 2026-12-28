@@ -39,8 +39,11 @@ type CheckTypeResponse struct {
 	SupportsDiscovery bool `json:"supportsDiscovery"`
 	DefaultGoneAfter  int  `json:"defaultGoneAfter,omitempty"`
 	// SupportsAutoCreate mirrors CheckTypeMeta.SupportsAutoCreate: the type
-	// accepts `discovery.autoCreate` and `discovery.address`.
+	// accepts `discovery.autoCreate`.
 	SupportsAutoCreate bool `json:"supportsAutoCreate"`
+	// AutoCreateFromLabels mirrors CheckTypeMeta.AutoCreateFromLabels: the type
+	// also accepts autoCreate "labeled" and `discovery.address`.
+	AutoCreateFromLabels bool `json:"autoCreateFromLabels"`
 	// SupportsIPVersion mirrors CheckTypeMeta.SupportsIPVersion: the type honors
 	// the shared `ipVersion` config key (auto/ipv4/ipv6). Same reasoning as
 	// SupportsTunnel — the dashboard gates its selector on the flag, not on a
@@ -228,6 +231,7 @@ func toResponse(statuses []checkerdef.CheckTypeStatus) ListCheckTypesResponse {
 			SupportsDiscovery:                statuses[idx].SupportsDiscovery,
 			DefaultGoneAfter:                 statuses[idx].DefaultGoneAfter,
 			SupportsAutoCreate:               statuses[idx].SupportsAutoCreate,
+			AutoCreateFromLabels:             statuses[idx].AutoCreateFromLabels,
 			SupportsIPVersion:                statuses[idx].SupportsIPVersion,
 			SupportsLocalSocket:              statuses[idx].SupportsLocalSocket,
 			LocalSocketOnServer:              statuses[idx].LocalSocketOnServer,

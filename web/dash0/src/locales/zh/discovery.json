@@ -100,6 +100,9 @@
     },
     "labeledNote": "为每个带有标签 solidping.auto=true 或 solidping.check.<key> 的容器创建监控项。",
     "allNote": "为此主机的每个容器创建监控项，带有标签 solidping.enable=false 的除外。",
+    "allServersOption": "为所有服务器创建",
+    "allServersNote": "为密钥可见的每个服务器创建监控项。删除某个监控项即可排除其服务器。",
+    "hintServersAuto": "此监控项还会列出该面板的服务器，并为它们创建监控项。服务器被删除时，其监控项会暂停；服务器恢复时，监控项会继续运行。",
     "address": "Docker 主机地址",
     "addressHint": "容器已发布端口所响应的主机名或 IP。",
     "addressMissing": "如果不填写，则不会为已发布的端口创建监控项。"
@@ -132,7 +135,7 @@
     },
     "warnings": {
       "check_quota_reached": "已达到监控项配额：部分监控项未创建",
-      "agent_outdated": "请升级代理：它看不到已停止的容器，因此不会暂停任何监控项"
+      "agent_outdated": "请升级代理：它无法判断哪些内容已被移除，因此不会暂停任何监控项"
     }
   },
   "suggestions": {
