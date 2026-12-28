@@ -381,6 +381,7 @@ func TestDomainChecker_Execute_GradedExpiryTiers(t *testing.T) {
 		criticalDays int
 		wantStatus   checkerdef.Status
 		wantSeverity string
+		wantError    any
 	}{
 		{
 			name: "beyond both tiers → up, no severity",
@@ -397,6 +398,13 @@ func TestDomainChecker_Execute_GradedExpiryTiers(t *testing.T) {
 			name:    "inside critical → down",
 			daysOut: 5, warningDays: 30, criticalDays: 7,
 			wantStatus: checkerdef.StatusDown, wantSeverity: checkerdef.SeverityCritical,
+			wantError: `domain "example.com" expires in 5 days (critical threshold: 7)`,
+		},
+		{
+			name:    "expired → down, says so",
+			daysOut: -2, warningDays: 30, criticalDays: 7,
+			wantStatus: checkerdef.StatusDown, wantSeverity: checkerdef.SeverityCritical,
+			wantError: `domain "example.com" has expired`,
 		},
 	}
 
@@ -421,7 +429,12 @@ func TestDomainChecker_Execute_GradedExpiryTiers(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, tt.wantStatus, result.Status)
 			require.Equal(t, tt.wantSeverity, result.Output["severity"])
-			require.Equal(t, tt.daysOut, result.Metrics["days_remaining"])
+			require.Equal(t, tt.wantError, result.Output[checkerdef.OutputKeyError])
+
+			// An expired domain truncates toward zero, not down.
+			if tt.daysOut >= 0 {
+				require.Equal(t, tt.daysOut, result.Metrics["days_remaining"])
+			}
 		})
 	}
 }
