@@ -44,17 +44,31 @@ func (w *wireSetup) sendUDP(t *testing.T, payload string) []byte {
 	return w.sendUDPWithin(t, payload, 400*time.Millisecond)
 }
 
-// sendUDPExpectReply is sendUDP for positive controls: it waits long enough
-// for a loaded machine to answer, since a reply is expected, and retransmits
-// when none comes. UDP may drop a datagram even on loopback (seen on macOS with
-// many packages testing in parallel: written by the client, never read by the
-// server). Retransmitting an SP2 beat that was in fact processed stays silent
-// (replay), so this cannot turn a rejection into an "OK".
+// sendUDPExpectReply is sendUDP for positive controls: a reply is expected, so
+// it waits long enough for a loaded machine to answer, and retransmits when a
+// datagram was lost. UDP may drop one even on loopback (seen on macOS with many
+// packages testing in parallel: written by the client, never read by the
+// server).
+//
+// The same socket is kept across attempts, so a late reply to an earlier one is
+// still read. It only retransmits when nothing was recorded: a beat that was
+// processed must not be sent again, as an SP1 one would count twice and an SP2
+// one is now a replay, answered with silence.
 func (w *wireSetup) sendUDPExpectReply(t *testing.T, payload string) []byte {
 	t.Helper()
 
+	conn := w.dialUDP(t)
+	defer func() { _ = conn.Close() }()
+
+	before := w.beatCount(t)
+
 	for range udpAttempts {
-		if reply := w.sendUDPWithin(t, payload, 2*time.Second); reply != nil {
+		if w.beatCount(t) == before {
+			_, err := conn.Write([]byte(payload))
+			require.NoError(t, err)
+		}
+
+		if reply := readReply(t, conn, udpReplyWait); reply != nil {
 			return reply
 		}
 	}
@@ -62,10 +76,26 @@ func (w *wireSetup) sendUDPExpectReply(t *testing.T, payload string) []byte {
 	return nil
 }
 
-// udpAttempts bounds the retransmissions of a datagram that must get through.
-const udpAttempts = 4
+// udpAttempts bounds the retransmissions of a datagram that must get through,
+// and udpReplyWait how long each one is given to be answered.
+const (
+	udpAttempts  = 4
+	udpReplyWait = 10 * time.Second
+)
 
 func (w *wireSetup) sendUDPWithin(t *testing.T, payload string, wait time.Duration) []byte {
+	t.Helper()
+
+	conn := w.dialUDP(t)
+	defer func() { _ = conn.Close() }()
+
+	_, err := conn.Write([]byte(payload))
+	require.NoError(t, err)
+
+	return readReply(t, conn, wait)
+}
+
+func (w *wireSetup) dialUDP(t *testing.T) *net.UDPConn {
 	t.Helper()
 
 	addr, ok := w.server.UDPAddr().(*net.UDPAddr)
@@ -74,10 +104,12 @@ func (w *wireSetup) sendUDPWithin(t *testing.T, payload string, wait time.Durati
 	conn, err := net.DialUDP("udp", nil, addr)
 	require.NoError(t, err)
 
-	defer func() { _ = conn.Close() }()
+	return conn
+}
 
-	_, err = conn.Write([]byte(payload))
-	require.NoError(t, err)
+// readReply returns the next datagram on conn, or nil when none comes in time.
+func readReply(t *testing.T, conn *net.UDPConn, wait time.Duration) []byte {
+	t.Helper()
 
 	require.NoError(t, conn.SetReadDeadline(time.Now().Add(wait)))
 
