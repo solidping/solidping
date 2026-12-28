@@ -40,12 +40,12 @@ The window form starts with sensible defaults instead of blank fields:
 
 ### Open-ended one-time windows
 
-A one-time window no longer requires an end time. Leave **End At** empty (or tick the "Open-ended (no end time)" checkbox) and the window has no end: in the API, `endAt` is nullable — omit it (or pass `null` in a PATCH) to make a window open-ended.
+A one-time window no longer requires an end time. Tick the **"Open-ended (no end time)"** checkbox and the window has no end. In the API, `endAt` is nullable — omit it (or pass `null` in a PATCH) to make a window open-ended.
 
 - An open-ended window is treated as **running** once started: it appears as `active` in the window list and on status pages until you end it.
-- End it with **"End now"** in the window form, or `POST /api/v1/orgs/{org}/maintenance-windows/{uid}/end`, which sets the end to the current instant.
+- End it with **"End now"** on the window's detail page, or `POST /api/v1/orgs/{org}/maintenance-windows/{uid}/end`, which sets the end to the current instant.
 - On status pages an open-ended window shows **"Until further notice"** instead of an end time; before it starts, only the start time is shown.
-- The end time stays editable afterwards: setting an End At on an open-ended window closes it at that instant, and **clearing End At re-opens** the window (again with no end).
+- The end time stays editable afterwards: setting an End At on an open-ended window closes it at that instant, and **making it open-ended again re-opens** the window (again with no end).
 
 Existing windows are unaffected: their stored times and behavior are exactly as before.
 
