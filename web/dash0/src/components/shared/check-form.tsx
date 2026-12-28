@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect, useLayoutEffect, type ReactNode } from "react";
+import { useState, useMemo, useRef, useEffect, useLayoutEffect, useEffectEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { filterCheckTypesForDemo, isDemoReadOnlyError } from "@/lib/demo";
@@ -1685,7 +1685,7 @@ const showSlugFromNameOffer =
   // their DOM markers, rather than threading a prop through every module.
   // handleSubmit drops anything typed while closed all the same.
   const formRootRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
+  const applySecretLock = () => {
     const root = formRootRef.current;
     if (!root) return;
     const inputs = root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement>(
@@ -1702,7 +1702,18 @@ const showSlugFromNameOffer =
         delete input.dataset.secretLocked;
       }
     }
-  });
+  };
+  useLayoutEffect(applySecretLock);
+  // Opening a closed section mounts its inputs without rendering this form:
+  // the effect above does not see them, the observer does (before the paint).
+  const onFormMutated = useEffectEvent(applySecretLock);
+  useLayoutEffect(() => {
+    const root = formRootRef.current;
+    if (!root) return;
+    const observer = new MutationObserver(() => onFormMutated());
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
 
   // After a failed submit, move keyboard/AT focus to the first invalid field
   // (the same one the submit Alert names). The effect only runs on a submit
