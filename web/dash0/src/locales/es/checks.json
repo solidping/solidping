@@ -2541,20 +2541,16 @@
     "dedicated": {
       "title": "Comprobaciones que solo se ejecutan en este agente",
       "count_one": "{{count}} comprobación solo se ejecuta en este agente",
-      "count_many": "{{count}} de comprobaciones solo se ejecutan en este agente",
       "count_other": "{{count}} comprobaciones solo se ejecutan en este agente",
       "none": "Ninguna comprobación se ejecuta solo en este agente.",
       "revoke_one": "{{count}} comprobación solo se ejecuta en {{agent}}. Muestra «Sin datos» hasta que se mueva.",
-      "revoke_many": "{{count}} de comprobaciones solo se ejecutan en {{agent}}. Muestran «Sin datos» hasta que se muevan.",
       "revoke_other": "{{count}} comprobaciones solo se ejecutan en {{agent}}. Muestran «Sin datos» hasta que se muevan."
     },
     "move": {
       "label": "Moverlas a",
       "button_one": "Mover {{count}} comprobación",
-      "button_many": "Mover {{count}} de comprobaciones",
       "button_other": "Mover {{count}} comprobaciones",
       "done_one": "{{count}} comprobación movida",
-      "done_many": "{{count}} de comprobaciones movidas",
       "done_other": "{{count}} comprobaciones movidas",
       "link": "Moverlas",
       "unreadable": "El nuevo agente aún no puede leer los secretos de estas comprobaciones. No se ejecutarán hasta que los secretos se compartan con él o se vuelvan a introducir."
@@ -2564,14 +2560,11 @@
       "beforeSecond": "Con un segundo agente, cada ejecución podría observar una u otra máquina.",
       "several": "Cualquier agente de esta ubicación puede ejecutarlas, así que cada ejecución puede observar otra máquina.",
       "button_one": "Mantener esta comprobación en {{agent}}",
-      "button_many": "Mantener estas {{count}} de comprobaciones en {{agent}}",
       "button_other": "Mantener estas {{count}} comprobaciones en {{agent}}",
       "buttonNoAgent_one": "Mantener esta comprobación en un solo agente",
-      "buttonNoAgent_many": "Mantener estas {{count}} de comprobaciones en un solo agente",
       "buttonNoAgent_other": "Mantener estas {{count}} comprobaciones en un solo agente",
       "done": "Estas comprobaciones ahora solo se ejecutan en {{agent}}",
       "skipped_one": "No se pudo cambiar {{count}} comprobación",
-      "skipped_many": "No se pudieron cambiar {{count}} de comprobaciones",
       "skipped_other": "No se pudieron cambiar {{count}} comprobaciones",
       "continue": "Continuar al token"
     }

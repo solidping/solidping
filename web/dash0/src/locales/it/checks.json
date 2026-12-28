@@ -2541,20 +2541,16 @@
     "dedicated": {
       "title": "Controlli eseguiti solo su questo agente",
       "count_one": "{{count}} controllo viene eseguito solo su questo agente",
-      "count_many": "{{count}} di controlli vengono eseguiti solo su questo agente",
       "count_other": "{{count}} controlli vengono eseguiti solo su questo agente",
       "none": "Nessun controllo viene eseguito solo su questo agente.",
       "revoke_one": "{{count}} controllo viene eseguito solo su {{agent}}. Mostra «Nessun dato» finché non viene spostato.",
-      "revoke_many": "{{count}} di controlli vengono eseguiti solo su {{agent}}. Mostrano «Nessun dato» finché non vengono spostati.",
       "revoke_other": "{{count}} controlli vengono eseguiti solo su {{agent}}. Mostrano «Nessun dato» finché non vengono spostati."
     },
     "move": {
       "label": "Spostali su",
       "button_one": "Sposta {{count}} controllo",
-      "button_many": "Sposta {{count}} di controlli",
       "button_other": "Sposta {{count}} controlli",
       "done_one": "{{count}} controllo spostato",
-      "done_many": "{{count}} di controlli spostati",
       "done_other": "{{count}} controlli spostati",
       "link": "Spostali",
       "unreadable": "Il nuovo agente non può ancora leggere i segreti di questi controlli. Non verranno eseguiti finché i segreti non gli saranno condivisi o inseriti di nuovo."
@@ -2564,14 +2560,11 @@
       "beforeSecond": "Con un secondo agente, ogni esecuzione potrebbe osservare l'una o l'altra macchina.",
       "several": "Qualsiasi agente di questa posizione può eseguirli, quindi ogni esecuzione può osservare un'altra macchina.",
       "button_one": "Mantieni questo controllo su {{agent}}",
-      "button_many": "Mantieni questi {{count}} di controlli su {{agent}}",
       "button_other": "Mantieni questi {{count}} controlli su {{agent}}",
       "buttonNoAgent_one": "Mantieni questo controllo su un solo agente",
-      "buttonNoAgent_many": "Mantieni questi {{count}} di controlli su un solo agente",
       "buttonNoAgent_other": "Mantieni questi {{count}} controlli su un solo agente",
       "done": "Questi controlli ora vengono eseguiti solo su {{agent}}",
       "skipped_one": "Impossibile modificare {{count}} controllo",
-      "skipped_many": "Impossibile modificare {{count}} di controlli",
       "skipped_other": "Impossibile modificare {{count}} controlli",
       "continue": "Continua al token"
     }
