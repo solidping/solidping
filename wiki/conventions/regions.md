@@ -76,7 +76,7 @@ audit of every path that matches a private region, done as part of the change.
 | # | Path | File | Org predicate |
 |---|---|---|---|
 | 1 | Deported-agent job claim | `checkjobsvc.AgentScope.apply` → `ClaimJobsForAgent` | `organization_uid = scope.OrgUID`, and `AgentScope.validate` fails closed on an org-less non-system scope. Within the org and region, a job with `check_jobs.agent_uid` only goes to that agent (`AgentScope.AgentUID`, spec 2026-12-28-01) |
-| 2 | Agent result submission | `agentws.agentOwnsJob` | `job.OrganizationUID == agent.OrgUID()` for org agents, and `job.AgentUID` is unset or this agent |
+| 2 | Agent result submission | `agentws.agentOwnsJob`, then `agentws.agentChosenFor` | `agentOwnsJob`: `job.OrganizationUID == agent.OrgUID()` for org agents. `agentChosenFor`: `job.AgentUID` is unset or this agent |
 | 3 | Agent claim scope construction | `agentws.agentClaimScope` | carries `agent.OrgUID()` |
 | 4 | Reseal after enroll/revoke | `agents.Service.ResealRegion(ctx, orgUID, region)` | lists checks with `ListChecks(ctx, orgUID, …)`; `regionTargeted` only compares strings *within* that org's checks |
 | 5 | Recipient lookup for sealing | `db.ListActiveAgentsByRegion(ctx, orgUID, region)` | `organization_uid = ?` in both dialects |

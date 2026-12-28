@@ -294,9 +294,10 @@ agent of its location; `NULL` is any agent. It is routing, not a secrecy
 boundary: secrets stay sealed to every active agent of the location.
 
 - **Claims.** `AgentScope.AgentUID` adds `agent_uid IS NULL OR agent_uid = ?`
-  to the claim, the next-eligible hint and the due crawl jobs. `agentOwnsJob`
-  applies the same rule to a result. A result that lands after the choice
-  changed is dropped without a security warning.
+  to the claim, the next-eligible hint and the due crawl jobs. `agentChosenFor`
+  applies the same rule to a result, after `agentOwnsJob` checked its org and
+  region. A result that lands after the choice changed is dropped without a
+  security warning.
 - **Tasks.** Listing and crawl tasks of such a check get
   `worker_tasks.target_worker_uid`.
 - **Offline.** No takeover. The check goes `stale`, and the location's liveness
