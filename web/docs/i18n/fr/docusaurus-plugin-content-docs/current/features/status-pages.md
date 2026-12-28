@@ -134,6 +134,7 @@ Le statut du composant est regroupé à partir des contrôles membres
 | Tous up | **Up** |
 | Tous down | **Down** |
 | Certains — mais pas tous — down | **Degraded** |
+| Aucun down, au moins un [en échec depuis 2 minutes](#unconfirmed-failures) | **Degraded** |
 | Aucun down, au moins un warning | **Warning** |
 | Aucun down ni warning, au moins un membre a cessé de rapporter | **No data** |
 | Aucun membre, ou aucun ne rapporte encore | **No data** |
@@ -143,10 +144,21 @@ Un seul contrôle qui a cessé de rapporter (aucun vrai résultat pendant
 « opérationnel ». Une page dont tous les composants affichent no data montre
 **Status unknown**.
 
-Un membre dans l'état transitoire « validating » s'affiche toujours up
-publiquement, exactement comme un contrôle autonome — le composant ne devient
-rouge qu'une fois la défaillance confirmée. Les membres désactivés sont
-entièrement ignorés.
+Les membres désactivés sont entièrement ignorés.
+
+### Défaillances pas encore confirmées {#unconfirmed-failures}
+
+Un contrôle qui commence à échouer n'est pas affiché tout de suite : tant que sa [période de confirmation](./incidents.md#thresholds) n'est pas écoulée, l'échec peut être passager. Une page de statut le traite ainsi, pour un contrôle seul comme pour un membre d'un groupe :
+
+| Le contrôle échoue depuis | Le composant affiche |
+|---|---|
+| Moins de 2 minutes | **Up** |
+| 2 minutes ou plus, pas encore confirmé | **Degraded** |
+| La période de confirmation | **Down** |
+
+Avec la période de confirmation par défaut (2 minutes), une défaillance passe en général directement de **Up** à **Down**. Avec une période plus longue, les visiteurs voient **Degraded** avant que l'incident de panne ne s'ouvre et que ses alertes ne partent. Les 2 minutes se comptent entre les résultats : un résultat en échec isolé ne fait pas passer le composant en **Degraded**.
+
+*Depuis v0.79.* Avant, le composant affichait **Up** jusqu'à la confirmation de la défaillance.
 
 ### Disponibilité {#availability}
 

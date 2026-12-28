@@ -27,6 +27,13 @@ func TestRollupGroupStatus(t *testing.T) {
 			want:   models.CheckStatusCreated,
 		},
 		{
+			name: "public view: a lasting unconfirmed failure outranks a blip and up",
+			counts: map[models.CheckStatus]int{
+				models.CheckStatusUp: 3, models.CheckStatusValidating: 1, models.CheckStatusDegraded: 1,
+			},
+			want: models.CheckStatusDegraded,
+		},
+		{
 			name:   "nil map",
 			counts: nil,
 			want:   models.CheckStatusCreated,
