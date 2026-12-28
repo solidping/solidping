@@ -3103,7 +3103,15 @@ paths:
                           description: >-
                             `unchanged`: the check already has (or already
                             lacks) the integrations of `changes.integrations`,
-                            nothing to write.
+                            or already depends on the parent of
+                            `changes.dependsOn`, nothing to write.
+                        code:
+                          type: string
+                          enum: [DEPENDENCY_SELF, DEPENDENCY_CYCLE]
+                          description: >-
+                            Only on some checks `rejected` by
+                            `changes.dependsOn`: the check is the parent
+                            itself, or the dependency would close a cycle.
                         message: {type: string}
                   warnings:
                     type: array
@@ -3121,7 +3129,10 @@ paths:
             lists empty or absent, an unknown key inside it, the same UID in
             `add` and `remove`, more than 100 UIDs in total, a UID that is not
             a live integration of the organization, an `add` of an integration
-            that cannot notify, or any other change in the same request
+            that cannot notify, or any other change in the same request. With
+            `changes.dependsOn`: `parentCheckUid` missing or not a check of the
+            organization (a template is not one), `kind` missing or invalid, an
+            unknown key inside it, or any other change in the same request
           content:
             application/json:
               schema:
@@ -19248,6 +19259,28 @@ components:
               type: array
               maxItems: 100
               items: {type: string}
+        dependsOn:
+          type: object
+          additionalProperties: false
+          required: [parentCheckUid, kind]
+          description: >-
+            One parent check to add to every listed check. Not a field of the
+            single-check PATCH (one check uses
+            `/checks/{checkUid}/dependencies`). Relative: the other parents of
+            each check are untouched. A check that already depends on this
+            parent is `skipped` as `unchanged`, whatever the kind and the
+            description of that dependency. The parent itself, a check that
+            would close a cycle and a template are `skipped` as `rejected`,
+            the first two with a `code`. It cannot be combined with any other
+            change.
+          properties:
+            parentCheckUid:
+              type: string
+              description: UID or slug of the parent check.
+            kind:
+              type: string
+              enum: [hard, soft]
+            description: {type: string}
     UpdateCheckRequest:
       type: object
       properties:

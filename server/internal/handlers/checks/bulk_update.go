@@ -34,9 +34,10 @@ const (
 	BulkUpdateSkipError    = "error"
 )
 
-// fieldIntegrations is the one bulk field that is not a field of the
-// single-check PATCH: a relative add / remove of notification integrations
-// (spec 2026-12-28-03).
+// The bulk fields that are not fields of the single-check PATCH, each alone in
+// its request: a relative add / remove of notification integrations (spec
+// 2026-12-28-03), and one parent check to add (fieldDependsOn, spec
+// 2026-12-28-04).
 const fieldIntegrations = "integrations"
 
 // MaxBulkIntegrations caps the integrations one bulk update may name, add and
@@ -60,7 +61,7 @@ func bulkUpdatableFields() []string {
 		"enabled", "resolveOpenIncidents", "period", "checkGroupUid",
 		"placement", "regions", "regionCount", "regionPool",
 		"confirmationPeriodSeconds", "recoveryPeriodSeconds", "sample", fieldAgentUID,
-		fieldIntegrations,
+		fieldIntegrations, fieldDependsOn,
 	}
 }
 
@@ -87,6 +88,11 @@ var (
 	errBulkUnknownIntegration = errors.New("changes.integrations: unknown integration")
 	errBulkCannotNotify       = errors.New("changes.integrations: integration cannot send notifications")
 	errBulkIntegrationsAlone  = errors.New("changes.integrations: cannot be combined with other changes")
+
+	errBulkNoParent       = errors.New("changes.dependsOn: parentCheckUid is required")
+	errBulkUnknownParent  = errors.New("changes.dependsOn: unknown parent check")
+	errBulkInvalidKind    = errors.New("changes.dependsOn: kind must be hard or soft")
+	errBulkDependsOnAlone = errors.New("changes.dependsOn: cannot be combined with other changes")
 )
 
 // IsBulkUpdateRequestError reports whether err rejects the bulk request
@@ -97,6 +103,7 @@ func IsBulkUpdateRequestError(err error) bool {
 		errBulkUnsupportedField, errBulkUnknownRegion, errBulkUnknownGroup,
 		errBulkNoIntegrations, errBulkTooManyIntegrations, errBulkIntegrationBoth,
 		errBulkUnknownIntegration, errBulkCannotNotify, errBulkIntegrationsAlone,
+		errBulkNoParent, errBulkUnknownParent, errBulkInvalidKind, errBulkDependsOnAlone,
 		regions.ErrForeignPrivateRegion, regions.ErrInvalidPrivateRegionSlug,
 	}, func(target error) bool { return errors.Is(err, target) })
 }
@@ -122,10 +129,12 @@ type BulkUpdateItem struct {
 
 // BulkUpdateSkip is one requested check left untouched, and why.
 type BulkUpdateSkip struct {
-	UID     string  `json:"uid"`
-	Slug    *string `json:"slug,omitempty"`
-	Reason  string  `json:"reason"`
-	Message string  `json:"message,omitempty"`
+	UID    string  `json:"uid"`
+	Slug   *string `json:"slug,omitempty"`
+	Reason string  `json:"reason"`
+	// Code tells some rejections apart without reading the message.
+	Code    string `json:"code,omitempty"`
+	Message string `json:"message,omitempty"`
 }
 
 // BulkUpdateChecksResponse is the answer of a bulk update.
@@ -225,6 +234,14 @@ func (s *Service) prepareBulkApply(
 	fields, err := parseBulkFields(req.Changes)
 	if err != nil {
 		return nil, err
+	}
+
+	if raw, ok := fields[fieldDependsOn]; ok {
+		if len(fields) > 1 {
+			return nil, errBulkDependsOnAlone
+		}
+
+		return s.prepareBulkDependsOn(ctx, orgUID, raw, req.DryRun)
 	}
 
 	if raw, ok := fields[fieldIntegrations]; ok {

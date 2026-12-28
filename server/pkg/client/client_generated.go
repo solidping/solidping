@@ -498,6 +498,24 @@ func (e AvailabilityBucketStatus) Valid() bool {
 	}
 }
 
+// Defines values for BulkCheckChangesDependsOnKind.
+const (
+	BulkCheckChangesDependsOnKindHard BulkCheckChangesDependsOnKind = "hard"
+	BulkCheckChangesDependsOnKindSoft BulkCheckChangesDependsOnKind = "soft"
+)
+
+// Valid indicates whether the value is a known member of the BulkCheckChangesDependsOnKind enum.
+func (e BulkCheckChangesDependsOnKind) Valid() bool {
+	switch e {
+	case BulkCheckChangesDependsOnKindHard:
+		return true
+	case BulkCheckChangesDependsOnKindSoft:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BulkCheckChangesPlacement.
 const (
 	BulkCheckChangesPlacementAuto   BulkCheckChangesPlacement = "auto"
@@ -5838,6 +5856,24 @@ func (e ListChecksParamsSort) Valid() bool {
 	}
 }
 
+// Defines values for BulkUpdateChecks200JSONResponseBodySkippedCode.
+const (
+	BulkUpdateChecks200JSONResponseBodySkippedCodeDEPENDENCYCYCLE BulkUpdateChecks200JSONResponseBodySkippedCode = "DEPENDENCY_CYCLE"
+	BulkUpdateChecks200JSONResponseBodySkippedCodeDEPENDENCYSELF  BulkUpdateChecks200JSONResponseBodySkippedCode = "DEPENDENCY_SELF"
+)
+
+// Valid indicates whether the value is a known member of the BulkUpdateChecks200JSONResponseBodySkippedCode enum.
+func (e BulkUpdateChecks200JSONResponseBodySkippedCode) Valid() bool {
+	switch e {
+	case BulkUpdateChecks200JSONResponseBodySkippedCodeDEPENDENCYCYCLE:
+		return true
+	case BulkUpdateChecks200JSONResponseBodySkippedCodeDEPENDENCYSELF:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BulkUpdateChecks200JSONResponseBodySkippedReason.
 const (
 	BulkUpdateChecks200JSONResponseBodySkippedReasonError     BulkUpdateChecks200JSONResponseBodySkippedReason = "error"
@@ -7352,7 +7388,16 @@ type BulkCheckChanges struct {
 	// CheckGroupUid UID of a check group of the org; an empty string takes the checks out of their group.
 	CheckGroupUid             *string `json:"checkGroupUid,omitempty"`
 	ConfirmationPeriodSeconds *int    `json:"confirmationPeriodSeconds,omitempty"`
-	Enabled                   *bool   `json:"enabled,omitempty"`
+
+	// DependsOn One parent check to add to every listed check. Not a field of the single-check PATCH (one check uses `/checks/{checkUid}/dependencies`). Relative: the other parents of each check are untouched. A check that already depends on this parent is `skipped` as `unchanged`, whatever the kind and the description of that dependency. The parent itself, a check that would close a cycle and a template are `skipped` as `rejected`, the first two with a `code`. It cannot be combined with any other change.
+	DependsOn *struct {
+		Description *string                       `json:"description,omitempty"`
+		Kind        BulkCheckChangesDependsOnKind `json:"kind"`
+
+		// ParentCheckUid UID or slug of the parent check.
+		ParentCheckUid string `json:"parentCheckUid"`
+	} `json:"dependsOn,omitempty"`
+	Enabled *bool `json:"enabled,omitempty"`
 
 	// Integrations Notification integrations to add to and remove from every listed check. Not a field of the single-check PATCH (one check uses `/checks/{checkUid}/integrations`). Relative: the other integrations of each check, and the per-check settings of one already there, are untouched. A check that needs no change is `skipped` as `unchanged`. At least one UID, at most 100 in total, none in both lists; `add` takes only integrations that can notify (a disabled one is allowed). It cannot be combined with any other change.
 	Integrations *struct {
@@ -7370,6 +7415,9 @@ type BulkCheckChanges struct {
 	// Sample `false` keeps the samples as ordinary checks. `true` is refused.
 	Sample *bool `json:"sample,omitempty"`
 }
+
+// BulkCheckChangesDependsOnKind defines model for BulkCheckChanges.DependsOn.Kind.
+type BulkCheckChangesDependsOnKind string
 
 // BulkCheckChangesPlacement defines model for BulkCheckChanges.Placement.
 type BulkCheckChangesPlacement string
@@ -15266,6 +15314,9 @@ type BulkUpdateChecksJSONBody struct {
 	CheckUids []string         `json:"checkUids"`
 	DryRun    *bool            `json:"dryRun,omitempty"`
 }
+
+// BulkUpdateChecks200JSONResponseBodySkippedCode defines model for BulkUpdateChecks200JSONResponseBody.Skipped.Code.
+type BulkUpdateChecks200JSONResponseBodySkippedCode string
 
 // BulkUpdateChecks200JSONResponseBodySkippedReason defines model for BulkUpdateChecks200JSONResponseBody.Skipped.Reason.
 type BulkUpdateChecks200JSONResponseBodySkippedReason string
@@ -64435,9 +64486,11 @@ type BulkUpdateChecksResult struct {
 		} `json:"data"`
 		DryRun  bool `json:"dryRun"`
 		Skipped []struct {
-			Message *string `json:"message,omitempty"`
+			// Code Only on some checks `rejected` by `changes.dependsOn`: the check is the parent itself, or the dependency would close a cycle.
+			Code    *BulkUpdateChecks200JSONResponseBodySkippedCode `json:"code,omitempty"`
+			Message *string                                         `json:"message,omitempty"`
 
-			// Reason `unchanged`: the check already has (or already lacks) the integrations of `changes.integrations`, nothing to write.
+			// Reason `unchanged`: the check already has (or already lacks) the integrations of `changes.integrations`, or already depends on the parent of `changes.dependsOn`, nothing to write.
 			Reason BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
 			Slug   *string                                          `json:"slug,omitempty"`
 			Uid    string                                           `json:"uid"`
@@ -64462,9 +64515,11 @@ func (r BulkUpdateChecksResult) GetJSON200() *struct {
 	} `json:"data"`
 	DryRun  bool `json:"dryRun"`
 	Skipped []struct {
-		Message *string `json:"message,omitempty"`
+		// Code Only on some checks `rejected` by `changes.dependsOn`: the check is the parent itself, or the dependency would close a cycle.
+		Code    *BulkUpdateChecks200JSONResponseBodySkippedCode `json:"code,omitempty"`
+		Message *string                                         `json:"message,omitempty"`
 
-		// Reason `unchanged`: the check already has (or already lacks) the integrations of `changes.integrations`, nothing to write.
+		// Reason `unchanged`: the check already has (or already lacks) the integrations of `changes.integrations`, or already depends on the parent of `changes.dependsOn`, nothing to write.
 		Reason BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
 		Slug   *string                                          `json:"slug,omitempty"`
 		Uid    string                                           `json:"uid"`
@@ -96522,9 +96577,11 @@ func ParseBulkUpdateChecksResult(rsp *http.Response) (*BulkUpdateChecksResult, e
 			} `json:"data"`
 			DryRun  bool `json:"dryRun"`
 			Skipped []struct {
-				Message *string `json:"message,omitempty"`
+				// Code Only on some checks `rejected` by `changes.dependsOn`: the check is the parent itself, or the dependency would close a cycle.
+				Code    *BulkUpdateChecks200JSONResponseBodySkippedCode `json:"code,omitempty"`
+				Message *string                                         `json:"message,omitempty"`
 
-				// Reason `unchanged`: the check already has (or already lacks) the integrations of `changes.integrations`, nothing to write.
+				// Reason `unchanged`: the check already has (or already lacks) the integrations of `changes.integrations`, or already depends on the parent of `changes.dependsOn`, nothing to write.
 				Reason BulkUpdateChecks200JSONResponseBodySkippedReason `json:"reason"`
 				Slug   *string                                          `json:"slug,omitempty"`
 				Uid    string                                           `json:"uid"`
