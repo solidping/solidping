@@ -85,6 +85,7 @@ func TestBuildResult_ChainExpiryTiers(t *testing.T) {
 		wantMinDays       int
 		wantChainLength   int
 		wantChainVerified bool
+		wantError         string
 	}{
 		{
 			// Leaf far out (200d) but intermediate inside warning window (20d)
@@ -114,6 +115,7 @@ func TestBuildResult_ChainExpiryTiers(t *testing.T) {
 			wantWarningFlag: false,
 			wantMinDays:     5,
 			wantChainLength: 2,
+			wantError:       `certificate "Intermediate CA" expires in 5 days (critical threshold: 7)`,
 		},
 		{
 			name: "min between tiers → warning/warning",
@@ -156,6 +158,19 @@ func TestBuildResult_ChainExpiryTiers(t *testing.T) {
 			wantWarningFlag: false,
 			wantMinDays:     20,
 			wantChainLength: 1,
+			wantError:       `certificate "leaf.example.com" expires in 20 days (critical threshold: 30)`,
+		},
+		{
+			name: "expired → down, says so",
+			chain: []*x509.Certificate{
+				makeCert(t, "leaf.example.com", -1),
+			},
+			params:          twoTier,
+			wantStatus:      checkerdef.StatusDown,
+			wantSeverity:    checkerdef.SeverityCritical,
+			wantMinDays:     0,
+			wantChainLength: 1,
+			wantError:       `certificate "leaf.example.com" has expired`,
 		},
 	}
 
@@ -175,6 +190,12 @@ func TestBuildResult_ChainExpiryTiers(t *testing.T) {
 				r.Equal(true, res.Output["certExpiryWarning"])
 			} else {
 				r.NotContains(res.Output, "certExpiryWarning")
+			}
+
+			if tt.wantError != "" {
+				r.Equal(tt.wantError, res.Output[checkerdef.OutputKeyError])
+			} else {
+				r.NotContains(res.Output, checkerdef.OutputKeyError)
 			}
 
 			chain, ok := res.Output["chain"].([]chainCertReport)
