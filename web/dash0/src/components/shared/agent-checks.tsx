@@ -29,6 +29,9 @@ import {
 
 const ANY_AGENT = "any";
 
+/** The most checks one page of the API returns. */
+const MAX_LISTED_CHECKS = 100;
+
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
@@ -158,8 +161,8 @@ export function MoveAgentChecks({ org, agent }: { org: string; agent: AgentInfo 
 
 /** On an agent's page: the checks that only run on it, and the way to move them. */
 export function AgentChecksCard({ org, agent }: { org: string; agent: AgentInfo }) {
-  const { t } = useTranslation("checks");
-  const { data: checks } = useChecks(org, { agentUid: agent.uid, limit: 100 });
+  const { t } = useTranslation(["checks", "dashboard"]);
+  const { data: checks } = useChecks(org, { agentUid: agent.uid, limit: MAX_LISTED_CHECKS });
   const count = agent.dedicatedChecks ?? 0;
 
   return (
@@ -172,6 +175,11 @@ export function AgentChecksCard({ org, agent }: { org: string; agent: AgentInfo 
           {count > 0 ? t("agentChoice.dedicated.count", { count }) : t("agentChoice.dedicated.none")}
         </p>
         {count > 0 && <CheckLinks org={org} checks={checks ?? []} testId="agent-checks-list" />}
+        {checks?.length === MAX_LISTED_CHECKS && count > checks.length && (
+          <p className="text-xs text-muted-foreground" data-testid="agent-checks-shown">
+            {t("dashboard:recentFailures.shown", { shown: checks.length, total: count })}
+          </p>
+        )}
         <MoveAgentChecks org={org} agent={agent} />
       </CardContent>
     </Card>

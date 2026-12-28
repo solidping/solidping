@@ -203,6 +203,33 @@ for (const viewport of [
       expect((await world.api<{ agentUid?: string }>("GET", `/checks/${web}`)).agentUid).toBeUndefined();
     });
 
+    test("offers to keep the checks on one of the agents of a location", async ({ page }) => {
+      const world = await newWorld(page);
+      const umbrel = await world.enroll("umbrel");
+      const nas = await world.enroll("nas");
+      const checks = [await world.dockerCheck("web"), await world.dockerCheck("cache")];
+      await signIn(page, world.owner, world.slug);
+
+      await page.goto(`orgs/${world.slug}/organization/private-locations`);
+      const offer = page.getByTestId("keep-checks-offer-office");
+      await expect(offer.getByTestId("keep-checks-list")).toContainText("web");
+      await expect(offer.getByTestId("keep-checks-list")).toContainText("cache");
+      await expect(offer.getByTestId("keep-checks-button")).toBeDisabled();
+      await expectNoHorizontalScroll(page);
+
+      await offer.getByTestId("keep-checks-agent").click();
+      await expect(page.getByTestId(`keep-checks-agent-option-${umbrel}`)).toBeVisible();
+      await page.getByTestId(`keep-checks-agent-option-${nas}`).click();
+      await expect(offer.getByTestId("keep-checks-button")).toContainText("Keep these 2 checks on nas");
+      await offer.getByTestId("keep-checks-button").click();
+
+      await expect(offer).toHaveCount(0);
+      await expect(page.getByTestId(`agent-dedicated-checks-${nas}`)).toContainText("2 checks");
+      for (const uid of checks) {
+        expect((await world.api<{ agentUid?: string }>("GET", `/checks/${uid}`)).agentUid).toBe(nas);
+      }
+    });
+
     test("a member who is not an admin chooses the agent of a check", async ({ page }) => {
       const world = await newWorld(page);
       const umbrel = await world.enroll("umbrel");
