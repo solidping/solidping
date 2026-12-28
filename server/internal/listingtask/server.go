@@ -47,7 +47,7 @@ var (
 // LiveAgents tells whether a private region has a live agent reporting every
 // capability given (regions.Service).
 type LiveAgents interface {
-	HasLiveAgentWith(ctx context.Context, orgUID, region string, capabilities ...string) (bool, error)
+	HasLiveAgentWith(ctx context.Context, orgUID, region, agentUID string, capabilities ...string) (bool, error)
 }
 
 // Promoter turns a listed row into a check without a person, on the path of a
@@ -140,8 +140,10 @@ func AfterResult(ctx context.Context, job *models.CheckJob, workerUID string, st
 		return
 	}
 
-	if _, _, err := srv.start(ctx, job.OrganizationUID, job.CheckUID, job.Type, jobRegionOf(job.Region), workerUID,
-		settings.Period, false); err != nil {
+	if _, _, err := srv.start(ctx, &startRequest{
+		orgUID: job.OrganizationUID, checkUID: job.CheckUID, checkType: job.Type,
+		jobRegion: jobRegionOf(job.Region), agentUID: job.AgentUID, workerUID: workerUID, period: settings.Period,
+	}); err != nil {
 		srv.logger.WarnContext(ctx, "Failed to start a listing", "check_uid", job.CheckUID, "error", err)
 	}
 }
@@ -204,8 +206,10 @@ func (s *Server) RunNow(ctx context.Context, check *models.Check, region string)
 	out := make([]RunOutcome, 0, len(regions))
 
 	for _, jobRegion := range regions {
-		started, reason, startErr := s.start(ctx, check.OrganizationUID, check.UID, check.Type, jobRegion, "",
-			settings.Period, true)
+		started, reason, startErr := s.start(ctx, &startRequest{
+			orgUID: check.OrganizationUID, checkUID: check.UID, checkType: check.Type,
+			jobRegion: jobRegion, agentUID: check.AgentUID, period: settings.Period, manual: true,
+		})
 		if startErr != nil {
 			return nil, startErr
 		}
@@ -216,21 +220,31 @@ func (s *Server) RunNow(ctx context.Context, check *models.Check, region string)
 	return out, nil
 }
 
+// startRequest is one listing to start.
+type startRequest struct {
+	orgUID, checkUID, checkType, jobRegion string
+	// agentUID is the one agent the check runs on (spec 2026-12-28-01): only
+	// it may list. Nil: any agent of the region.
+	agentUID *string
+	// workerUID is the worker whose result starts the listing, "" on demand.
+	workerUID string
+	period    time.Duration
+	manual    bool
+}
+
 // start creates the listing task of a check in a region when one is due (or
 // on demand when manual). It reads the state row first: a listing that is not
 // due writes nothing.
-func (s *Server) start(
-	ctx context.Context, orgUID, checkUID, checkType, jobRegion, workerUID string, period time.Duration, manual bool,
-) (bool, string, error) {
+func (s *Server) start(ctx context.Context, req *startRequest) (bool, string, error) {
 	idb := s.deps.DB.DB()
 	now := time.Now().UTC()
-	threshold := now.Add(-period)
+	threshold := now.Add(-req.period)
 
 	state := new(models.CheckDiscoveryState)
 
 	err := idb.NewSelect().Model(state).
-		Where("check_uid = ?", checkUID).
-		Where("region = ?", jobRegion).
+		Where("check_uid = ?", req.checkUID).
+		Where("region = ?", req.jobRegion).
 		Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, ReasonDiscoveryOff, nil
@@ -240,12 +254,13 @@ func (s *Server) start(
 		return false, "", fmt.Errorf("load listing state: %w", err)
 	}
 
-	if !manual && state.LastStartedAt != nil && state.LastStartedAt.After(threshold) {
+	if !req.manual && state.LastStartedAt != nil && state.LastStartedAt.After(threshold) {
 		return false, ReasonNotDue, nil
 	}
 
-	if strings.HasPrefix(jobRegion, "@") && s.deps.Agents != nil {
-		live, liveErr := s.deps.Agents.HasLiveAgentWith(ctx, orgUID, jobRegion, requiredCapabilities(checkType)...)
+	if strings.HasPrefix(req.jobRegion, "@") && s.deps.Agents != nil {
+		live, liveErr := s.deps.Agents.HasLiveAgentWith(ctx, req.orgUID, req.jobRegion, chosenAgent(req.agentUID),
+			requiredCapabilities(req.checkType)...)
 		if liveErr != nil {
 			return false, "", fmt.Errorf("look for a capable agent: %w", liveErr)
 		}
@@ -267,19 +282,28 @@ func (s *Server) start(
 		}
 	}
 
-	taskRegion, err := s.taskRegion(ctx, jobRegion, workerUID)
+	taskRegion, err := s.taskRegion(ctx, req.jobRegion, req.workerUID)
 	if err != nil {
 		return false, "", err
 	}
 
-	return s.createTask(ctx, state, orgUID, checkUID, jobRegion, taskRegion, threshold, now, manual)
+	return s.createTask(ctx, state, req, taskRegion, threshold, now)
+}
+
+// chosenAgent is the agent a check runs on, "" for any agent of the region.
+func chosenAgent(agentUID *string) string {
+	if agentUID == nil {
+		return ""
+	}
+
+	return *agentUID
 }
 
 // createTask stamps the state and creates the task in one transaction: when
 // a listing is still active, nothing is written.
 func (s *Server) createTask(
-	ctx context.Context, state *models.CheckDiscoveryState,
-	orgUID, checkUID, jobRegion, taskRegion string, threshold, now time.Time, manual bool,
+	ctx context.Context, state *models.CheckDiscoveryState, req *startRequest, taskRegion string,
+	threshold, now time.Time,
 ) (bool, string, error) {
 	var (
 		reason string
@@ -294,7 +318,7 @@ func (s *Server) createTask(
 			Set("updated_at = ?", now).
 			Where("uid = ?", state.UID)
 
-		if !manual {
+		if !req.manual {
 			update = update.WhereGroup(" AND ", func(q *bun.UpdateQuery) *bun.UpdateQuery {
 				return q.Where("last_started_at IS NULL").WhereOr("last_started_at <= ?", threshold)
 			})
@@ -311,9 +335,10 @@ func (s *Server) createTask(
 			return nil
 		}
 
-		task = models.NewWorkerTask(orgUID, Kind, taskRegion)
-		task.CheckUID = &checkUID
-		task.Payload = models.JSONMap{payloadJobRegion: jobRegion, payloadManual: manual}
+		task = models.NewWorkerTask(req.orgUID, Kind, taskRegion)
+		task.CheckUID = &req.checkUID
+		task.TargetWorkerUID = req.agentUID
+		task.Payload = models.JSONMap{payloadJobRegion: req.jobRegion, payloadManual: req.manual}
 
 		created, err := s.deps.Tasks.CreateIfNone(ctx, tx, task)
 		if err != nil {

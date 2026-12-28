@@ -1,5 +1,10 @@
 -- v0.79.0 — SQLite rollback (parity only; downs are never run in production).
 
+-- SECTION: check-agent
+drop index if exists checks_agent_uid_idx;
+alter table check_jobs drop column agent_uid;
+alter table checks drop column agent_uid;
+
 -- SECTION: slow-baseline
 alter table checks drop column slow_baseline_at;
 alter table checks drop column slow_baseline;

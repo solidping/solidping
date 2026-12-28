@@ -41,6 +41,7 @@ func runCheckUpdatesAndFilters(t *testing.T, fix *fixture) {
 		ConfigSealed:            ptr("sealed"),
 		Internal:                ptr(true),
 		FailQuorum:              ptr("majority"),
+		AgentUID:                ptr("0b0e7f9e-6f0c-4d6e-9a53-1c1b8f1f8a01"),
 		RegionSpread:            &spread,
 		Period:                  &period,
 		Placement:               ptr("pinned"),
@@ -58,6 +59,7 @@ func runCheckUpdatesAndFilters(t *testing.T, fix *fixture) {
 	must.Equal("described", *got.Description)
 	must.Equal("tcp", got.Type)
 	must.True(got.Internal)
+	must.Equal("0b0e7f9e-6f0c-4d6e-9a53-1c1b8f1f8a01", *got.AgentUID)
 	must.NotNil(got.CheckGroupUID)
 	// inverted (issue #1732): the fail-safe default on a row that predates or
 	// never mentions the column is FALSE.
@@ -69,6 +71,7 @@ func runCheckUpdatesAndFilters(t *testing.T, fix *fixture) {
 		ClearConfigPrivate:       true,
 		ClearConfigSealed:        true,
 		ClearFailQuorum:          true,
+		ClearAgentUID:            true,
 		ClearRegionSpread:        true,
 		ClearRegionCount:         true,
 		ClearRegionPool:          true,
@@ -79,6 +82,7 @@ func runCheckUpdatesAndFilters(t *testing.T, fix *fixture) {
 	must.NoError(err)
 	must.Nil(got.CheckGroupUID)
 	must.Nil(got.RegionCount)
+	must.Nil(got.AgentUID)
 
 	// Re-assign the group, set value forms of the remaining knobs.
 	must.NoError(svc.UpdateCheck(ctx, chk.UID, &models.CheckUpdate{

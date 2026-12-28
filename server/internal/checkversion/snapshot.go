@@ -40,6 +40,7 @@ type Snapshot struct {
 	RegionCount   *int              `json:"regionCount,omitempty"`
 	RegionPool    []string          `json:"regionPool,omitempty"`
 	FailQuorum    string            `json:"failQuorum,omitempty"`
+	AgentUID      string            `json:"agentUid,omitempty"`
 	Enabled       bool              `json:"enabled"`
 	Period        string            `json:"period"`
 	Labels        map[string]string `json:"labels,omitempty"`
@@ -95,6 +96,7 @@ func Build(check *models.Check, labels map[string]string) *Snapshot {
 		Placement:   check.Placement,
 		RegionCount: check.RegionCount,
 		FailQuorum:  deref(check.FailQuorum),
+		AgentUID:    deref(check.AgentUID),
 		Enabled:     check.Enabled,
 		Period:      FormatPeriod(check.Period),
 	}

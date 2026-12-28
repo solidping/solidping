@@ -78,7 +78,7 @@ func (h *Handler) forwardTaskSignals(
 // nothing is claimable.
 func (h *Handler) signalClaimableAfterHello(ctx context.Context, agent *models.Agent, queue *tasks.SignalQueue) {
 	groups, _, err := h.workerTasks.Claimable(ctx, &workertasks.WorkerIdentity{
-		IsAgent: true, OrgUID: agent.OrgUID(), Region: agent.Region,
+		UID: agent.UID, IsAgent: true, OrgUID: agent.OrgUID(), Region: agent.Region,
 	})
 	if err != nil {
 		h.logger.WarnContext(ctx, "Failed to look up the agent's claimable worker tasks",

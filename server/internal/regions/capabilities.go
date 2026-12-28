@@ -436,9 +436,10 @@ func (d RegionDefinition) ICMPCapability() string {
 // non-system agent whose worker reports every capability given (spec
 // 2026-12-19-05: a LAN listing needs one reporting both CapabilityDiscovery
 // and CapabilityCheckDiscovery). It is a hint taken at request time: the
-// agent may still leave afterwards.
+// agent may still leave afterwards. A non-empty agentUID looks at that agent
+// only: the check runs on it alone (spec 2026-12-28-01).
 func (s *Service) HasLiveAgentWith(
-	ctx context.Context, orgUID, region string, capabilities ...string,
+	ctx context.Context, orgUID, region, agentUID string, capabilities ...string,
 ) (bool, error) {
 	orgAgents, err := s.db.ListActiveAgentsByRegion(ctx, orgUID, region)
 	if err != nil {
@@ -462,6 +463,10 @@ func (s *Service) HasLiveAgentWith(
 	now := time.Now()
 
 	for _, agent := range orgAgents {
+		if agentUID != "" && agent.UID != agentUID {
+			continue
+		}
+
 		if agent.IsSystem() || !IsAgentLive(agent.Status, agent.LastSeenAt, agent.MaxIdleSeconds(), now) {
 			continue
 		}
