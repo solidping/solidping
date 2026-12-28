@@ -1,5 +1,13 @@
 {
   "files": [],
+  // Path mapping duplicated from tsconfig.app.json so tools that read only
+  // the root tsconfig (e.g. `bun test` resolving `@/` imports) see the alias.
+  // Harmless for `tsc -b`, which builds via the references below.
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
   "references": [
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.node.json" }

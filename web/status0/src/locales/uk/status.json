@@ -89,6 +89,7 @@
   "maintenanceUpcoming": "Майбутнє обслуговування",
   "maintenancePast": "Минуле обслуговування",
   "maintenanceEndsAt": "Завершиться {{when}}",
+  "maintenanceUntilFurtherNotice": "До подальшого повідомлення",
   "maintenanceInProgress": "Триває",
   "maintenanceStartsInMinutes": "Почнеться за {{count}} хв",
   "maintenanceStartsInHours": "Почнеться за {{count}} год",

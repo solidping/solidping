@@ -65,16 +65,17 @@ func TestInvalidate_OnWritePaths(t *testing.T) {
 	r := require.New(t)
 
 	now := time.Now().UTC()
+	now2 := now.Add(2 * time.Hour)
 
 	// A rejected create validates nothing and writes nothing: no invalidation.
 	_, err := svc.CreateMaintenanceWindow(ctx, orgSlug, &CreateRequest{
-		Title: "backwards", StartAt: now.Add(time.Hour), EndAt: now,
+		Title: "backwards", StartAt: now.Add(time.Hour), EndAt: &now,
 	})
 	r.ErrorIs(err, ErrInvalidTimeRange)
 	r.Equal(0, inv.count(), "a failed create must not invalidate")
 
 	created, err := svc.CreateMaintenanceWindow(ctx, orgSlug, &CreateRequest{
-		Title: "deploy", StartAt: now.Add(time.Hour), EndAt: now.Add(2 * time.Hour),
+		Title: "deploy", StartAt: now.Add(time.Hour), EndAt: &now2,
 	})
 	r.NoError(err)
 	r.Equal(1, inv.count(), "a created window must invalidate")
@@ -109,8 +110,9 @@ func TestInvalidate_SetChecks(t *testing.T) {
 	r := require.New(t)
 
 	now := time.Now().UTC()
+	now2 := now.Add(2 * time.Hour)
 	created, err := svc.CreateMaintenanceWindow(ctx, orgSlug, &CreateRequest{
-		Title: "assoc", StartAt: now.Add(time.Hour), EndAt: now.Add(2 * time.Hour),
+		Title: "assoc", StartAt: now.Add(time.Hour), EndAt: &now2,
 	})
 	r.NoError(err)
 	r.Equal(1, inv.count(), "a created window must invalidate")
@@ -134,8 +136,9 @@ func TestInvalidate_NilInvalidatorIsNoOp(t *testing.T) {
 	r := require.New(t)
 
 	now := time.Now().UTC()
+	now2 := now.Add(2 * time.Hour)
 	created, err := svc.CreateMaintenanceWindow(ctx, orgSlug, &CreateRequest{
-		Title: "no wiring", StartAt: now.Add(time.Hour), EndAt: now.Add(2 * time.Hour),
+		Title: "no wiring", StartAt: now.Add(time.Hour), EndAt: &now2,
 	})
 	r.NoError(err)
 	r.NoError(svc.DeleteMaintenanceWindow(ctx, orgSlug, created.UID))

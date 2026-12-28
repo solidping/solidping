@@ -102,8 +102,18 @@ func validateWindow(win *checks.ExportMaintenanceWindow, seen map[string]bool, r
 		return invalidf("maintenance window %q needs a title", win.Slug)
 	}
 
-	if win.StartAt.IsZero() || !win.EndAt.After(win.StartAt) {
+	// A recurring window must carry an end; a one-time one may omit it
+	// (open-ended).
+	if win.StartAt.IsZero() {
 		return invalidf("maintenance window %q: endAt must be after startAt", win.Slug)
+	}
+
+	if win.EndAt != nil && !win.EndAt.After(win.StartAt) {
+		return invalidf("maintenance window %q: endAt must be after startAt", win.Slug)
+	}
+
+	if win.EndAt == nil && recurrenceOf(win.Recurrence) != models.RecurrenceNone {
+		return invalidf("maintenance window %q: endAt is required for recurring windows", win.Slug)
 	}
 
 	switch win.Recurrence {
@@ -168,7 +178,10 @@ func (s *Service) updateWindow(
 ) func(context.Context) error {
 	req := &maintenancewindows.UpdateRequest{
 		ManagedBy: ptr(manifest), Slug: ptr(win.Slug), Title: ptr(win.Title),
-		StartAt: ptr(win.StartAt), EndAt: ptr(win.EndAt),
+		StartAt: ptr(win.StartAt), EndAt: win.EndAt,
+		// The manifest is authoritative: an absent endAt clears the stored
+		// end (open-ended), so repeated applies converge idempotently.
+		ClearEndAt: win.EndAt == nil,
 		Recurrence: ptr(recurrenceOf(win.Recurrence)), RecurrenceEnd: win.RecurrenceEnd,
 		Description: ptr(win.Description), NotifySubscribers: win.NotifySubscribers,
 	}
@@ -234,7 +247,7 @@ func (s *Service) diffWindow(
 	add("title", existing.Title, win.Title)
 	add("description", deref(existing.Description), win.Description)
 	add("startAt", existing.StartAt.UTC().Format(time.RFC3339), win.StartAt.UTC().Format(time.RFC3339))
-	add("endAt", existing.EndAt.UTC().Format(time.RFC3339), win.EndAt.UTC().Format(time.RFC3339))
+	add("endAt", fmtTime(existing.EndAt), fmtTime(win.EndAt))
 	add("recurrence", existing.Recurrence, recurrenceOf(win.Recurrence))
 	add("recurrenceEnd", fmtTime(existing.RecurrenceEnd), fmtTime(win.RecurrenceEnd))
 

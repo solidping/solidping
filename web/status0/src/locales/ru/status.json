@@ -89,6 +89,7 @@
   "maintenanceUpcoming": "Предстоящее обслуживание",
   "maintenancePast": "Прошедшее обслуживание",
   "maintenanceEndsAt": "Закончится {{when}}",
+  "maintenanceUntilFurtherNotice": "До дальнейшего уведомления",
   "maintenanceInProgress": "Выполняется",
   "maintenanceStartsInMinutes": "Начнётся через {{count}} мин",
   "maintenanceStartsInHours": "Начнётся через {{count}} ч",

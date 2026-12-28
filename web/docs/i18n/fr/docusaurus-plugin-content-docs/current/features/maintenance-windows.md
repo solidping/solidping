@@ -35,6 +35,31 @@ indéfiniment) :
 Les horaires récurrents sont ancrés en UTC (ils se décalent d'une heure en heure
 locale lors des changements d'heure).
 
+## Depuis v0.79 : sélecteur de fuseau horaire, valeurs par défaut et fenêtres sans fin {#since-v079-timezone-picker-smart-defaults-and-open-ended-windows}
+
+### Sélecteur de fuseau horaire pour les fenêtres ponctuelles {#timezone-picker-for-one-time-windows}
+
+Pour les fenêtres ponctuelles (`recurrence: none`), vous pouvez désormais choisir un **fuseau horaire** lors de la saisie de Début et Fin : les heures saisies sont interprétées dans ce fuseau plutôt qu'en UTC, ce qui est idéal pour « vendredi 02h00, heure de Berlin ». La fenêtre reste stockée sous forme d'instant RFC3339 absolu, rien ne change côté serveur. **Les fenêtres récurrentes restent ancrées en UTC pour l'instant** — leurs créneaux daily/weekly/monthly se répètent toujours en UTC.
+
+### Valeurs par défaut intelligentes {#smart-defaults}
+
+Le formulaire démarre avec des valeurs par défaut pertinentes au lieu de champs vides :
+
+- **Début** — maintenant, arrondi aux 5 minutes supérieures.
+- **Fin** — Début plus 30 minutes.
+- Tant que vous n'avez pas modifié la Fin manuellement, celle-ci **suit le Début** (en restant 30 minutes après) quand vous changez le début ; dès que vous touchez la Fin, elle ne bouge plus.
+
+### Fenêtres ponctuelles sans fin {#open-ended-one-time-windows}
+
+Une fenêtre ponctuelle n'exige plus d'heure de fin. Laissez **Fin** vide (ou cochez la case « Sans heure de fin ») et la fenêtre n'a plus de fin : dans l'API, `endAt` est nullable — omettez-le (ou passez `null` dans un PATCH) pour rendre une fenêtre ouverte sans fin.
+
+- Une fenêtre ouverte est considérée comme **en cours** dès son démarrage : elle apparaît comme `active` dans la liste des fenêtres et sur les pages de statut jusqu'à ce que vous la clôturiez.
+- Clôturez-la avec « Terminer maintenant » dans le formulaire, ou `POST /api/v1/orgs/{org}/maintenance-windows/{uid}/end`, qui fixe la fin à l'instant présent.
+- Sur les pages de statut, une fenêtre ouverte affiche « Jusqu'à nouvel ordre » au lieu d'une heure de fin ; avant son démarrage, seule l'heure de début est affichée.
+- L'heure de fin reste modifiable ensuite : définir une Fin sur une fenêtre ouverte la clôt à cet instant, et **effacer la Fin rouvre** la fenêtre (à nouveau sans fin).
+
+Les fenêtres existantes ne sont pas affectées : leurs horaires et leur comportement restent exactement les mêmes.
+
 ### Champs de réponse {#response-fields}
 
 Chaque fenêtre de maintenance renvoyée par l'API comporte aussi deux champs en

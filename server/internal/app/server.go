@@ -2633,6 +2633,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	orgMW.POST("", mwHandler.Create)
 	orgMW.GET("/:uid", mwHandler.Get)
 	orgMW.PATCH("/:uid", mwHandler.Update)
+	orgMW.POST("/:uid/end", mwHandler.End)
 	orgMW.DELETE("/:uid", mwHandler.Delete)
 	orgMW.GET("/:uid/checks", mwHandler.ListChecks)
 	orgMW.PUT("/:uid/checks", mwHandler.SetChecks)

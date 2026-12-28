@@ -89,6 +89,7 @@
   "maintenanceUpcoming": "예정된 유지보수",
   "maintenancePast": "지난 유지보수",
   "maintenanceEndsAt": "종료: {{when}}",
+  "maintenanceUntilFurtherNotice": "추후 공지까지",
   "maintenanceInProgress": "진행 중",
   "maintenanceStartsInMinutes": "{{count}}분 후 시작",
   "maintenanceStartsInHours": "{{count}}시간 후 시작",

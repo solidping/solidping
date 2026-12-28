@@ -58,7 +58,7 @@ func TestMaintenancePublishBackfill_Postgres(t *testing.T) {
 
 	now := time.Now()
 	newWindow := func(title string, start, end time.Time, checkUID string) *models.MaintenanceWindow {
-		window := models.NewMaintenanceWindow(org.UID, title, start, end)
+		window := models.NewMaintenanceWindow(org.UID, title, start, models.TimePtr(end))
 		r.NoError(svc.CreateMaintenanceWindow(ctx, window))
 		r.NoError(svc.SetMaintenanceWindowChecks(ctx, window.UID, []string{checkUID}, nil))
 

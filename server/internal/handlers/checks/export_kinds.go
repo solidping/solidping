@@ -42,11 +42,13 @@ type ExportAuditStream struct {
 // ExportMaintenanceWindow is a maintenance window in a manifest, matched on
 // Slug. Checks lists the slugs of the checks it covers.
 type ExportMaintenanceWindow struct {
-	Slug          string     `json:"slug"`
-	Title         string     `json:"title"`
-	Description   string     `json:"description,omitempty"`
-	StartAt       time.Time  `json:"startAt"`
-	EndAt         time.Time  `json:"endAt"`
+	Slug        string    `json:"slug"`
+	Title       string    `json:"title"`
+	Description string    `json:"description,omitempty"`
+	StartAt     time.Time `json:"startAt"`
+	// EndAt is omitted for an open-ended one-time window (manifest is
+	// authoritative: apply clears the stored end when it is absent).
+	EndAt         *time.Time `json:"endAt,omitempty"`
 	Recurrence    string     `json:"recurrence,omitempty"`
 	RecurrenceEnd *time.Time `json:"recurrenceEnd,omitempty"`
 	Checks        []string   `json:"checks,omitempty"`

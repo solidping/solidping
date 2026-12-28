@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Pencil, Trash2, CircleStop } from "lucide-react";
 import { toast } from "sonner";
 import {
   useMaintenanceWindow,
   useMaintenanceWindowChecks,
   useDeleteMaintenanceWindow,
+  useEndMaintenanceWindow,
   useChecks,
   useCheckGroups,
   useStatusPages,
@@ -51,7 +52,7 @@ export const Route = createFileRoute(
 });
 
 // A concrete instant (one-time start/end): browser local time, zone shown.
-function formatDateTime(iso?: string): string {
+function formatDateTime(iso?: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
@@ -84,6 +85,8 @@ function MaintenanceWindowDetailPage() {
   const { org, maintenanceWindowUid } = Route.useParams();
   const navigate = useNavigate();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // "End now" confirm dialog (open-ended one-time windows only, issue #1877).
+  const [endNowOpen, setEndNowOpen] = useState(false);
 
   const {
     data: window,
@@ -106,6 +109,7 @@ function MaintenanceWindowDetailPage() {
   );
 
   const deleteWindow = useDeleteMaintenanceWindow(org);
+  const endWindow = useEndMaintenanceWindow(org, maintenanceWindowUid);
 
   const checkNameByUid = useMemo(() => {
     const map = new Map<string, string>();
@@ -134,6 +138,21 @@ function MaintenanceWindowDetailPage() {
         err instanceof ApiError
           ? err.message
           : t("maintenanceWindows:toast.deleteFailed"),
+      );
+    }
+  };
+
+  // Server-stamped "End now" (issue #1877). 409 (recurring / not started /
+  // already ended) surfaces as an error toast; the dialog closes either way.
+  const handleEndNow = async () => {
+    try {
+      await endWindow.mutateAsync();
+      toast.success(t("maintenanceWindows:toast.ended"));
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : t("maintenanceWindows:toast.endFailed"),
       );
     }
   };
@@ -168,6 +187,12 @@ function MaintenanceWindowDetailPage() {
   const status = window.status ?? computeMaintenanceStatus(window);
   const occurrences =
     window.nextOccurrences ?? nextOccurrences(window, new Date(), 3);
+
+  // "End now" targets open-ended one-time windows only, and is offered only
+  // while the window is active (now >= Start). Before the start it is hidden —
+  // Edit or Delete cover that state; after "End now" the window has an end.
+  const isOpenEnded = window.recurrence === "none" && window.endAt === null;
+  const canEndNow = isOpenEnded && status === "active";
 
   return (
     <div className="space-y-6">
@@ -234,6 +259,52 @@ function MaintenanceWindowDetailPage() {
               {t("maintenanceWindows:edit")}
             </TooltipContent>
           </Tooltip>
+          {canEndNow && (
+            <AlertDialog open={endNowOpen} onOpenChange={setEndNowOpen}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setEndNowOpen(true)}
+                    aria-label={t("maintenanceWindows:detail.endNow")}
+                    data-testid="mw-detail-end-now-button"
+                    disabled={endWindow.isPending}
+                  >
+                    <CircleStop className="sm:mr-2 h-4 w-4" />
+                    <span className="hidden sm:inline">
+                      {t("maintenanceWindows:detail.endNow")}
+                    </span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="sm:hidden">
+                  {t("maintenanceWindows:detail.endNow")}
+                </TooltipContent>
+              </Tooltip>
+              <AlertDialogContent data-testid="mw-detail-end-now-dialog">
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    {t("maintenanceWindows:detail.endNowConfirmTitle")}
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {t("maintenanceWindows:detail.endNowConfirmBody")}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>
+                    {t("common:cancel")}
+                  </AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={handleEndNow}
+                    data-testid="mw-detail-end-now-confirm"
+                  >
+                    {t("maintenanceWindows:detail.endNowConfirmAction")}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
           <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -299,8 +370,10 @@ function MaintenanceWindowDetailPage() {
               >
                 {occurrences.map((o) => (
                   <li key={o.startAt} className="text-muted-foreground">
-                    {formatOccurrenceDate(o.startAt)} –{" "}
-                    {formatOccurrenceDate(o.endAt)}
+                    {formatOccurrenceDate(o.startAt)} – {""}
+                    {o.endAt
+                      ? formatOccurrenceDate(o.endAt)
+                      : t("maintenanceWindows:detail.noEndTime")}
                   </li>
                 ))}
               </ul>
@@ -323,7 +396,11 @@ function MaintenanceWindowDetailPage() {
               <p className="text-sm text-muted-foreground">
                 {t("maintenanceWindows:detail.end")}
               </p>
-              <p className="font-medium">{formatDateTime(window.endAt)}</p>
+              <p className="font-medium" data-testid="mw-detail-end">
+                {window.endAt === null
+                  ? t("maintenanceWindows:detail.noEndTime")
+                  : formatDateTime(window.endAt)}
+              </p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">

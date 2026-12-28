@@ -61,13 +61,26 @@ func maintenanceWindowUIDArg(cmd *cli.Command) (openapi_types.UUID, error) {
 	return parsed, nil
 }
 
+// endColumn renders the END table cell; an open-ended window has none.
+func endColumn(window *client.MaintenanceWindow) string {
+	if window.EndAt == nil {
+		return "until ended"
+	}
+
+	return window.EndAt.Format(time.RFC3339)
+}
+
 // renderMaintenanceWindow prints a single maintenance window in text mode.
 func renderMaintenanceWindow(window *client.MaintenanceWindow) {
 	output.PrintMessage(os.Stdout, "UID:         "+window.Uid.String())
 	output.PrintMessage(os.Stdout, "Title:       "+window.Title)
 	output.PrintMessage(os.Stdout, "Status:      "+window.Status)
 	output.PrintMessage(os.Stdout, "Start:       "+window.StartAt.Format(time.RFC3339))
-	output.PrintMessage(os.Stdout, "End:         "+window.EndAt.Format(time.RFC3339))
+	if window.EndAt != nil {
+		output.PrintMessage(os.Stdout, "End:         "+window.EndAt.Format(time.RFC3339))
+	} else {
+		output.PrintMessage(os.Stdout, "End:         until ended")
+	}
 	output.PrintMessage(os.Stdout, "Recurrence:  "+window.Recurrence)
 
 	if window.RecurrenceEnd != nil {
@@ -125,7 +138,7 @@ func maintenanceWindowsListAction(ctx context.Context, cmd *cli.Command) error {
 			window.Title,
 			window.Status,
 			window.StartAt.Format(time.RFC3339),
-			window.EndAt.Format(time.RFC3339),
+			endColumn(window),
 			window.Recurrence,
 		})
 	}
@@ -143,8 +156,8 @@ func maintenanceWindowsCreateAction(ctx context.Context, cmd *cli.Command) error
 	}
 
 	title := cmd.String(flagTitle)
-	if title == "" || !cmd.IsSet(flagStart) || !cmd.IsSet(flagEnd) {
-		return cli.Exit("Error: --title, --start and --end are required", 5)
+	if title == "" || !cmd.IsSet(flagStart) {
+		return cli.Exit("Error: --title and --start are required", 5)
 	}
 
 	startAt, err := parseTimeFlag(cmd, flagStart)
@@ -157,6 +170,13 @@ func maintenanceWindowsCreateAction(ctx context.Context, cmd *cli.Command) error
 		return err
 	}
 
+	// An omitted --end means an open-ended one-time window; recurring windows
+	// need an end.
+	recurrence := cmd.String(flagRecurrence)
+	if endAt == nil && recurrence != "" && recurrence != "none" {
+		return cli.Exit("Error: --end is required for recurring (daily/weekly/monthly) windows", 5)
+	}
+
 	recurrenceEnd, err := parseTimeFlag(cmd, flagRecurrenceEnd)
 	if err != nil {
 		return err
@@ -166,7 +186,7 @@ func maintenanceWindowsCreateAction(ctx context.Context, cmd *cli.Command) error
 		Title:         title,
 		Description:   optString(cmd, flagDescription),
 		StartAt:       *startAt,
-		EndAt:         *endAt,
+		EndAt:         endAt,
 		Recurrence:    optString(cmd, flagRecurrence),
 		RecurrenceEnd: recurrenceEnd,
 	}

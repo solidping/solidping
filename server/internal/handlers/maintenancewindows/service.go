@@ -33,6 +33,11 @@ var (
 	ErrInvalidTimeRange = errors.New("end must be after start")
 	// ErrInvalidRecurrence is returned when the recurrence value is not valid.
 	ErrInvalidRecurrence = errors.New("recurrence must be none, daily, weekly, or monthly")
+	// ErrEndAtRequired is returned when a recurring window has no end time.
+	ErrEndAtRequired = errors.New("end time is required for recurring windows")
+	// ErrCannotEnd is returned when a window cannot be ended now: it is
+	// recurring, has not started yet, or already has an end time.
+	ErrCannotEnd = errors.New("maintenance window cannot be ended")
 )
 
 // isValidRecurrence checks if a recurrence value is valid.
@@ -116,12 +121,14 @@ type MaintenanceWindowResponse struct {
 	UID string `json:"uid"`
 	// Slug is the optional per-org-unique manifest key set by `sp apply`;
 	// ManagedBy names the manifest that owns the row.
-	Slug          *string    `json:"slug,omitempty"`
-	ManagedBy     *string    `json:"managedBy,omitempty"`
-	Title         string     `json:"title"`
-	Description   *string    `json:"description,omitempty"`
-	StartAt       time.Time  `json:"startAt"`
-	EndAt         time.Time  `json:"endAt"`
+	Slug        *string   `json:"slug,omitempty"`
+	ManagedBy   *string   `json:"managedBy,omitempty"`
+	Title       string    `json:"title"`
+	Description *string   `json:"description,omitempty"`
+	StartAt     time.Time `json:"startAt"`
+	// EndAt is always serialized: null means open-ended (no end time, one-time
+	// windows only).
+	EndAt         *time.Time `json:"endAt"`
 	Recurrence    string     `json:"recurrence"`
 	RecurrenceEnd *time.Time `json:"recurrenceEnd,omitempty"`
 	CreatedBy     *string    `json:"createdBy,omitempty"`
@@ -149,12 +156,14 @@ const nextOccurrencesCount = 3
 // CreateRequest represents a request to create a new maintenance window.
 type CreateRequest struct {
 	// Slug is optional; ManagedBy is set by `sp apply` only (never decoded).
-	Slug          *string    `json:"slug,omitempty"`
-	ManagedBy     *string    `json:"-"`
-	Title         string     `json:"title"`
-	Description   *string    `json:"description"`
-	StartAt       time.Time  `json:"startAt"`
-	EndAt         time.Time  `json:"endAt"`
+	Slug        *string   `json:"slug,omitempty"`
+	ManagedBy   *string   `json:"-"`
+	Title       string    `json:"title"`
+	Description *string   `json:"description"`
+	StartAt     time.Time `json:"startAt"`
+	// EndAt may be nil for a one-time window (open-ended); a recurring window
+	// requires it.
+	EndAt         *time.Time `json:"endAt"`
 	Recurrence    string     `json:"recurrence"`
 	RecurrenceEnd *time.Time `json:"recurrenceEnd"`
 	// StatusPageUIDs lists the status pages to publish the window on; empty
@@ -178,10 +187,12 @@ type UpdateRequest struct {
 	StatusPageUIDs    []string `json:"statusPageUids,omitempty"`
 	NotifySubscribers *bool    `json:"notifySubscribers,omitempty"`
 
-	// ClearDescription / ClearRecurrenceEnd are set when the JSON body carries
-	// the key with an explicit null (absent key means "unchanged").
+	// ClearDescription / ClearRecurrenceEnd / ClearEndAt are set when the JSON
+	// body carries the key with an explicit null (absent key means
+	// "unchanged"). ClearEndAt wins over EndAt.
 	ClearDescription   bool `json:"-"`
 	ClearRecurrenceEnd bool `json:"-"`
+	ClearEndAt         bool `json:"-"`
 }
 
 // UnmarshalJSON decodes the request and records explicit nulls for the
@@ -202,6 +213,11 @@ func (r *UpdateRequest) UnmarshalJSON(data []byte) error {
 	*r = UpdateRequest(decoded)
 	r.ClearDescription = isJSONNull(raw["description"])
 	r.ClearRecurrenceEnd = isJSONNull(raw["recurrenceEnd"])
+	r.ClearEndAt = isJSONNull(raw["endAt"])
+
+	if r.ClearEndAt {
+		r.EndAt = nil
+	}
 
 	return nil
 }
@@ -303,7 +319,7 @@ func (s *Service) CreateMaintenanceWindow(
 	audit.Record(ctx, s.db, org.UID, models.EventTypeMaintenanceWindowCreated,
 		auditTarget(window), models.JSONMap{
 			"start_at":      window.StartAt.UTC().Format(time.RFC3339),
-			"end_at":        window.EndAt.UTC().Format(time.RFC3339),
+			"end_at":        auditTime(window.EndAt),
 			fieldRecurrence: window.Recurrence,
 		})
 
@@ -331,6 +347,16 @@ func auditTarget(window *models.MaintenanceWindow) audit.Target {
 	return audit.Target{Type: "maintenance_window", UID: window.UID, Name: window.Title}
 }
 
+// auditTime renders an end_at for the audit trail; an open-ended window (nil)
+// renders as the empty string.
+func auditTime(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+
+	return t.UTC().Format(time.RFC3339)
+}
+
 // auditSnapshot is the scalar shape the audit trail diffs an update against.
 func auditSnapshot(window *models.MaintenanceWindow) map[string]any {
 	description := ""
@@ -347,7 +373,7 @@ func auditSnapshot(window *models.MaintenanceWindow) map[string]any {
 		"title":          window.Title,
 		"description":    description,
 		"start_at":       window.StartAt.UTC().Format(time.RFC3339),
-		"end_at":         window.EndAt.UTC().Format(time.RFC3339),
+		"end_at":         auditTime(window.EndAt),
 		fieldRecurrence:  window.Recurrence,
 		"recurrence_end": recurrenceEnd,
 	}
@@ -423,6 +449,7 @@ func (s *Service) UpdateMaintenanceWindow(
 
 		ClearDescription:   req.ClearDescription,
 		ClearRecurrenceEnd: req.ClearRecurrenceEnd,
+		ClearEndAt:         req.ClearEndAt,
 	}
 
 	if errUpdate := s.db.UpdateMaintenanceWindow(ctx, window.UID, update); errUpdate != nil {
@@ -458,6 +485,58 @@ func (s *Service) UpdateMaintenanceWindow(
 	}
 
 	return convertWindowToResponse(updatedWindow, pageUIDs, time.Now().UTC()), nil
+}
+
+// EndMaintenanceWindow stamps the end of an open-ended one-time window at
+// server now (issue #1877). It conflicts when the window is recurring, has not
+// started yet, or already has an end time.
+func (s *Service) EndMaintenanceWindow(
+	ctx context.Context, orgSlug, uid string,
+) (MaintenanceWindowResponse, error) {
+	org, err := s.db.GetOrganizationBySlug(ctx, orgSlug)
+	if err != nil {
+		return MaintenanceWindowResponse{}, ErrOrganizationNotFound
+	}
+
+	window, err := s.db.GetMaintenanceWindow(ctx, org.UID, uid)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return MaintenanceWindowResponse{}, ErrMaintenanceWindowNotFound
+		}
+
+		return MaintenanceWindowResponse{}, err
+	}
+
+	now := time.Now().UTC()
+
+	if window.Recurrence != models.RecurrenceNone || window.EndAt != nil || now.Before(window.StartAt) {
+		return MaintenanceWindowResponse{}, ErrCannotEnd
+	}
+
+	update := &models.MaintenanceWindowUpdate{EndAt: &now}
+	if errUpdate := s.db.UpdateMaintenanceWindow(ctx, window.UID, update); errUpdate != nil {
+		return MaintenanceWindowResponse{}, errUpdate
+	}
+
+	s.invalidatePages(org.UID)
+	s.invalidateMaintenanceCache()
+
+	updatedWindow, errFetch := s.db.GetMaintenanceWindow(ctx, org.UID, window.UID)
+	if errFetch != nil {
+		return MaintenanceWindowResponse{}, errFetch
+	}
+
+	pageUIDs, errList := s.db.ListMaintenanceWindowStatusPageUIDs(ctx, window.UID)
+	if errList != nil {
+		return MaintenanceWindowResponse{}, errList
+	}
+
+	if changed, safe := audit.Changes(auditSnapshot(window), auditSnapshot(updatedWindow)); len(changed) > 0 {
+		audit.Record(ctx, s.db, org.UID, models.EventTypeMaintenanceWindowUpdated,
+			auditTarget(updatedWindow), audit.ChangePayload(changed, safe, nil, nil))
+	}
+
+	return convertWindowToResponse(updatedWindow, pageUIDs, now), nil
 }
 
 // DeleteMaintenanceWindow deletes a maintenance window by UID (soft delete).
@@ -577,8 +656,10 @@ func (s *Service) SetChecks(
 	return nil
 }
 
-// validateUpdateRequest checks the recurrence and that the effective end (the
-// request's, else the stored one) stays after the effective start.
+// validateUpdateRequest checks the recurrence and the effective end (the
+// request's, else the stored one) against the effective start. Clearing the
+// end (explicit null) is only allowed on one-time windows; ClearEndAt wins
+// over EndAt.
 func validateUpdateRequest(window *models.MaintenanceWindow, req *UpdateRequest) error {
 	if req.Recurrence != nil && !isValidRecurrence(*req.Recurrence) {
 		return ErrInvalidRecurrence
@@ -589,9 +670,28 @@ func validateUpdateRequest(window *models.MaintenanceWindow, req *UpdateRequest)
 		effectiveStart = *req.StartAt
 	}
 
+	effectiveRecurrence := window.Recurrence
+	if req.Recurrence != nil {
+		effectiveRecurrence = *req.Recurrence
+	}
+
+	if req.ClearEndAt || req.EndAt == nil && window.EndAt == nil {
+		// The window stays or becomes open-ended: one-time windows only.
+		if effectiveRecurrence != models.RecurrenceNone {
+			return ErrEndAtRequired
+		}
+
+		return nil
+	}
+
 	effectiveEnd := window.EndAt
 	if req.EndAt != nil {
-		effectiveEnd = *req.EndAt
+		effectiveEnd = req.EndAt
+	}
+
+	if effectiveEnd == nil {
+		// Already covered above; guard for the odd nil-with-recurrence case.
+		return ErrEndAtRequired
 	}
 
 	if !effectiveEnd.After(effectiveStart) {
@@ -606,7 +706,18 @@ func validateCreateRequest(req *CreateRequest) error {
 		return ErrTitleRequired
 	}
 
-	if !req.EndAt.After(req.StartAt) {
+	// An absent recurrence decodes to the default "none" (one-time), so an
+	// omitted endAt means open-ended; recurring windows require an end.
+	effectiveRecurrence := req.Recurrence
+	if effectiveRecurrence == "" {
+		effectiveRecurrence = models.RecurrenceNone
+	}
+
+	if req.EndAt == nil {
+		if effectiveRecurrence != models.RecurrenceNone {
+			return ErrEndAtRequired
+		}
+	} else if !req.EndAt.After(req.StartAt) {
 		return ErrInvalidTimeRange
 	}
 
@@ -747,7 +858,11 @@ func maintenanceBody(window *models.MaintenanceWindow) string {
 		body = *window.Description + "\n\n"
 	}
 
-	body += fmt.Sprintf("%s - %s", window.StartAt.UTC().Format(layout), window.EndAt.UTC().Format(layout))
+	if window.EndAt == nil {
+		body += window.StartAt.UTC().Format(layout) + " - no end time"
+	} else {
+		body += fmt.Sprintf("%s - %s", window.StartAt.UTC().Format(layout), window.EndAt.UTC().Format(layout))
+	}
 
 	if window.Recurrence != models.RecurrenceNone {
 		body += " (" + window.Recurrence + ")"
