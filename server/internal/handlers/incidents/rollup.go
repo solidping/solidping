@@ -411,13 +411,7 @@ func (s *Service) hardAncestorGatesConfirmation(
 
 		for _, uid := range hardParents {
 			ancestor, ok := ancestors[uid]
-			if !ok || ancestor == nil {
-				continue
-			}
-
-			// Its incident could not suppress this child's (canRollUpUnder), so
-			// there is nothing to wait for.
-			if ancestor.QuietIncidents && !child.QuietIncidents {
+			if !ok || !couldSuppress(ancestor, child) {
 				continue
 			}
 
@@ -444,6 +438,12 @@ func (s *Service) hardAncestorGatesConfirmation(
 	}
 
 	return false
+}
+
+// couldSuppress reports whether an incident of ancestor could suppress one of
+// child (canRollUpUnder). When it could not, there is nothing to wait for.
+func couldSuppress(ancestor, child *models.Check) bool {
+	return ancestor != nil && (child.QuietIncidents || !ancestor.QuietIncidents)
 }
 
 // ancestorHoldRemaining reports whether one ancestor currently gates a child's

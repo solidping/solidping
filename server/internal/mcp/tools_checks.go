@@ -188,6 +188,13 @@ func invertedProp() map[string]any {
 	)
 }
 
+func quietIncidentsProp() map[string]any {
+	return boolProp(
+		"True: the check alerts its own channels on failure and recovery without creating a listed " +
+			"incident, an escalation or a status page entry. Default false.",
+	)
+}
+
 func createCheckDef() ToolDefinition {
 	return ToolDefinition{
 		Name: toolCreateCheck,
@@ -239,12 +246,9 @@ func createCheckDef() ToolDefinition {
 				"Automatic placement only: the cloud region slugs the scheduler may choose from, e.g. " +
 					"[\"paris\",\"gravelines\"]. Omit for any cloud region. Implies placement auto.",
 			),
-			schemaKeyEnabled:  boolProp("Whether the check should run. Default true."),
-			schemaKeyInverted: invertedProp(),
-			schemaKeyQuietIncidents: boolProp(
-				"True: the check alerts its own channels on failure and recovery without creating a listed " +
-					"incident, an escalation or a status page entry. Default false.",
-			),
+			schemaKeyEnabled:        boolProp("Whether the check should run. Default true."),
+			schemaKeyInverted:       invertedProp(),
+			schemaKeyQuietIncidents: quietIncidentsProp(),
 			schemaKeyPeriod: stringProp(
 				"Check interval as HH:MM:SS, e.g. \"00:00:30\" for 30 seconds, " +
 					"\"00:01:00\" for 1 minute (default).",

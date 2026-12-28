@@ -843,6 +843,19 @@ func applyLinesViewModel(viewModel map[string]any, loc i18n.Locale, payload *Pay
 	}
 }
 
+// applyNumberViewModel gives the incident's number. A quiet incident is not
+// listed: its mail gives no number for it and does not call it an incident.
+func applyNumberViewModel(viewModel map[string]any, incident *models.Incident) {
+	if incident.Quiet {
+		viewModel["ViewKey"] = "Details"
+		viewModel["ClosedSubjectKey"] = "Title"
+
+		return
+	}
+
+	viewModel["IncidentNumber"] = incident.Number
+}
+
 func buildIncidentViewModel(
 	loc i18n.Locale, checkName string, payload *Payload, ackURL, unsubURL string, now time.Time,
 ) map[string]any {
@@ -872,14 +885,7 @@ func buildIncidentViewModel(
 		"ClosedPill":   closedPill(payload.Incident),
 	}
 
-	// A quiet incident is not listed: its mail gives no number for it and does
-	// not call it an incident.
-	if payload.Incident.Quiet {
-		viewModel["ViewKey"] = "Details"
-		viewModel["ClosedSubjectKey"] = "Title"
-	} else {
-		viewModel["IncidentNumber"] = payload.Incident.Number
-	}
+	applyNumberViewModel(viewModel, payload.Incident)
 
 	// The cause and the probed target are what an on-call reader needs to
 	// triage from the lock screen; chat senders already show both.
