@@ -40,6 +40,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/handlers/attachments"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/jmap"
+	"github.com/fclairamb/solidping/server/internal/listingtask"
 	"github.com/fclairamb/solidping/server/internal/notifier"
 	"github.com/fclairamb/solidping/server/internal/regionquorum"
 	"github.com/fclairamb/solidping/server/internal/regions"
@@ -2872,6 +2873,42 @@ func (s *Service) prepareCheckUpdate(
 	}, nil
 }
 
+// followCheckUpdate brings the jobs of an updated check in line with it when its
+// regions, agent, period, spread, enabled flag or config changed (a
+// regionSpread-only edit re-levels the per-region phases).
+func (s *Service) followCheckUpdate(ctx context.Context, plan *checkUpdatePlan, req *UpdateCheckRequest) error {
+	agentChanged := plan.update.AgentUID != nil || plan.update.ClearAgentUID
+
+	if !plan.regionsChanged && !agentChanged && req.Period == nil && req.RegionSpread == nil &&
+		req.Enabled == nil && req.Config == nil {
+		return nil
+	}
+
+	updatedCheck, err := s.db.GetCheck(ctx, plan.check.OrganizationUID, plan.check.UID)
+	if err != nil {
+		return err
+	}
+
+	// A region_spread-only edit changes the phase stagger but nothing on the
+	// job row, so force a re-level in that case (period / region changes are
+	// already detected from the row itself).
+	relevel := req.RegionSpread != nil
+	if err := s.reconcileCheckJobs(ctx, updatedCheck, relevel); err != nil {
+		return fmt.Errorf("failed to reconcile check jobs: %w", err)
+	}
+
+	if !agentChanged {
+		return nil
+	}
+
+	// The listings of the new machine are not compared with those of the old one.
+	if err := listingtask.AgentChanged(ctx, s.db.DB(), s.tasks, updatedCheck.UID); err != nil {
+		return fmt.Errorf("restart the listing of the check: %w", err)
+	}
+
+	return nil
+}
+
 // writeCheckUpdate persists a prepared PATCH and its follow-ups: jobs,
 // incidents, labels, status page sections.
 //
@@ -2880,7 +2917,7 @@ func (s *Service) writeCheckUpdate(
 	ctx context.Context, plan *checkUpdatePlan, req *UpdateCheckRequest,
 ) (CheckResponse, error) {
 	check, update, placement := plan.check, plan.update, plan.placement
-	regionsChanged, configBefore := plan.regionsChanged, plan.configBefore
+	configBefore := plan.configBefore
 
 	// Update check in DB. A rename carries the same optimistic-slug gap as
 	// creation — validateAndCheckSlugConflict above only proves the slug was
@@ -2915,30 +2952,8 @@ func (s *Service) writeCheckUpdate(
 		return CheckResponse{}, resolveErr
 	}
 
-	// Reconcile check jobs if regions, period, spread, enabled, or config
-	// changed (a regionSpread-only edit re-levels the per-region phases).
-	agentChanged := update.AgentUID != nil || update.ClearAgentUID
-
-	if regionsChanged || agentChanged || req.Period != nil || req.RegionSpread != nil ||
-		req.Enabled != nil || req.Config != nil {
-		updatedCheck, fetchErr := s.db.GetCheck(ctx, check.OrganizationUID, check.UID)
-		if fetchErr != nil {
-			return CheckResponse{}, fetchErr
-		}
-
-		// A region_spread-only edit changes the phase stagger but nothing on the
-		// job row, so force a re-level in that case (period / region changes are
-		// already detected from the row itself).
-		relevel := req.RegionSpread != nil
-		if reconcileErr := s.reconcileCheckJobs(ctx, updatedCheck, relevel); reconcileErr != nil {
-			return CheckResponse{}, fmt.Errorf("failed to reconcile check jobs: %w", reconcileErr)
-		}
-	}
-
-	if agentChanged {
-		if agentErr := s.agentChanged(ctx, check.UID); agentErr != nil {
-			return CheckResponse{}, agentErr
-		}
+	if jobsErr := s.followCheckUpdate(ctx, plan, req); jobsErr != nil {
+		return CheckResponse{}, jobsErr
 	}
 
 	// Discovery turned off by this save (spec 2026-12-19-02, section 12).
@@ -6218,7 +6233,7 @@ func (s *Service) clonePrepare(
 	}
 
 	if clone.AgentUID != nil {
-		if _, err := s.validateCheckAgent(ctx, orgUID, clone.Type, *clone.AgentUID, clone.Regions); err != nil {
+		if err := s.validateCheckAgent(ctx, orgUID, clone.Type, *clone.AgentUID, clone.Regions); err != nil {
 			return err
 		}
 	}

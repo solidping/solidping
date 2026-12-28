@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,7 +18,6 @@ import (
 	"github.com/fclairamb/solidping/server/internal/checkworker/checkjobsvc"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
-	"github.com/fclairamb/solidping/server/internal/listingtask"
 	"github.com/fclairamb/solidping/server/internal/regions"
 	"github.com/fclairamb/solidping/server/internal/sealing"
 )
@@ -126,19 +126,21 @@ func singlePrivateRegion(checkRegions []string) string {
 // location. Another organization's agent answers like one that does not exist.
 func (s *Service) validateCheckAgent(
 	ctx context.Context, orgUID, checkType, agentUID string, checkRegions []string,
-) (*models.Agent, error) {
+) error {
 	if checkerdef.CheckType(checkType).IsPassive() {
-		return nil, &AgentChoiceError{Rule: AgentRuleType, Message: "a " + checkType + " check does not run on an agent"}
+		return &AgentChoiceError{Rule: AgentRuleType, Message: "a " + checkType + " check does not run on an agent"}
 	}
 
 	region := singlePrivateRegion(checkRegions)
 	if region == "" {
-		return nil, &AgentChoiceError{
+		return &AgentChoiceError{
 			Rule: AgentRuleRegions, Message: "a check that runs on one agent has exactly one region, a private location",
 		}
 	}
 
-	return s.activeAgentIn(ctx, orgUID, agentUID, region)
+	_, err := s.activeAgentIn(ctx, orgUID, agentUID, region)
+
+	return err
 }
 
 // activeAgentIn returns an active agent of the organization enrolled in a
@@ -182,19 +184,11 @@ func (s *Service) planCreateAgent(
 		return nil, nil //nolint:nilnil // any agent of the location
 	}
 
-	if isTemplateLabels(req.Labels) {
-		return nil, errAgentOnTemplate()
-	}
-
-	if _, err := s.validateCheckAgent(ctx, orgUID, req.Type, *agentUID, checkRegions); err != nil {
+	if err := s.validateCheckAgent(ctx, orgUID, req.Type, *agentUID, checkRegions); err != nil {
 		return nil, err
 	}
 
 	return agentUID, nil
-}
-
-func errAgentOnTemplate() error {
-	return &AgentChoiceError{Rule: AgentRuleType, Message: "a template does not run, so it has no agent"}
 }
 
 // planUpdateAgent resolves the agent of a check after a PATCH. A request that
@@ -214,14 +208,30 @@ func (s *Service) planUpdateAgent(
 	}
 
 	if template {
-		return nil, errAgentOnTemplate()
+		return nil, &AgentChoiceError{Rule: AgentRuleType, Message: "a template does not run, so it has no agent"}
 	}
 
-	if _, err := s.validateCheckAgent(ctx, check.OrganizationUID, check.Type, *target, after); err != nil {
+	if err := s.validateCheckAgent(ctx, check.OrganizationUID, check.Type, *target, after); err != nil {
 		return nil, err
 	}
 
 	return target, nil
+}
+
+// planUpsertAgent is the dry run of applyAgentUpdate, and returns the regions
+// the check would run in. A nil placement leaves them unchanged.
+func (s *Service) planUpsertAgent(
+	ctx context.Context, check *models.Check, requested OptionalString, placement *placementOutcome,
+) ([]string, error) {
+	after, jobRegions := check.Regions, check.JobRegions()
+	if placement != nil {
+		after, jobRegions = placement.regions, placement.regions
+	}
+
+	_, err := s.planUpdateAgent(
+		ctx, check, isTemplateLabelsOf(ctx, s, check.UID), requested, check.Regions, after)
+
+	return jobRegions, err
 }
 
 // applyAgentUpdate resolves the agent of a PATCH onto the update and the check.
@@ -241,16 +251,6 @@ func (s *Service) applyAgentUpdate(
 	update.AgentUID = target
 	update.ClearAgentUID = target == nil
 	check.AgentUID = target
-
-	return nil
-}
-
-// agentChanged follows up on a check that now runs on another agent: the
-// listings of the new machine are not compared with those of the old one.
-func (s *Service) agentChanged(ctx context.Context, checkUID string) error {
-	if err := listingtask.AgentChanged(ctx, s.db.DB(), s.tasks, checkUID); err != nil {
-		return fmt.Errorf("restart the listing of the check: %w", err)
-	}
 
 	return nil
 }
@@ -409,7 +409,7 @@ func (s *Service) validateAgentFindings(
 	kept := stored != nil && optStrEqual(agentUID, stored.AgentUID) && sameRegionSet(stored.Regions, checkRegions)
 
 	if agentUID != nil && !kept {
-		_, err := s.validateCheckAgent(ctx, orgUID, req.Type, *agentUID, checkRegions)
+		err := s.validateCheckAgent(ctx, orgUID, req.Type, *agentUID, checkRegions)
 
 		var choiceErr *AgentChoiceError
 		if errors.As(err, &choiceErr) {
@@ -442,16 +442,11 @@ func (s *Service) resolveImportAgent(ctx context.Context, orgUID string, item *i
 	}
 
 	checkRegions := entry.Regions
-	if len(checkRegions) == 0 {
-		if _, existing := item.snapshot.lookup(entry.Slug); existing != nil {
-			checkRegions = existing.Regions
-		}
+	if _, existing := item.snapshot.lookup(entry.Slug); existing != nil && len(checkRegions) == 0 {
+		checkRegions = existing.Regions
 	}
 
-	label := entry.AgentName
-	if label == "" {
-		label = entry.AgentUID
-	}
+	label := cmp.Or(entry.AgentName, entry.AgentUID)
 
 	resolved, err := s.regions.ResolveRegionsForCheck(ctx, checkRegions, orgUID)
 	if err != nil {
@@ -469,23 +464,16 @@ func (s *Service) resolveImportAgent(ctx context.Context, orgUID string, item *i
 		return fmt.Errorf("list the agents of %s: %w", region, err)
 	}
 
-	var named []string
-
-	for _, agent := range active {
-		if agent.UID == entry.AgentUID {
-			entry.AgentName = agent.Name
-
-			return nil
-		}
-
-		if entry.AgentName != "" && agent.Name == entry.AgentName {
-			named = append(named, agent.UID)
-		}
+	match := func(agent *models.Agent) bool { return agent.UID == entry.AgentUID }
+	if !slices.ContainsFunc(active, match) {
+		match = func(agent *models.Agent) bool { return agent.Name == entry.AgentName }
 	}
+
+	named := slices.DeleteFunc(active, func(agent *models.Agent) bool { return !match(agent) })
 
 	switch len(named) {
 	case 1:
-		entry.AgentUID = named[0]
+		entry.AgentUID, entry.AgentName = named[0].UID, named[0].Name
 
 		return nil
 	case 0:

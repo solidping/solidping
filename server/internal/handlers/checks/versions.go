@@ -472,10 +472,6 @@ func snapshotPatch(current, target *checkversion.Snapshot) *UpdateCheckRequest {
 		req.FailQuorum = &value
 	}
 
-	if current.AgentUID != target.AgentUID {
-		req.AgentUID = OptionalString{Set: true, Value: chosenAgentUID(&target.AgentUID)}
-	}
-
 	applyPlacementPatch(req, current, target)
 
 	if !maps.Equal(current.Labels, target.Labels) {
@@ -491,6 +487,10 @@ func snapshotPatch(current, target *checkversion.Snapshot) *UpdateCheckRequest {
 }
 
 func applyPlacementPatch(req *UpdateCheckRequest, current, target *checkversion.Snapshot) {
+	if current.AgentUID != target.AgentUID {
+		req.AgentUID = OptionalString{Set: true, Value: chosenAgentUID(&target.AgentUID)}
+	}
+
 	samePlacement := current.Placement == target.Placement &&
 		slices.Equal(current.RegionPool, target.RegionPool) &&
 		intPtrEqual(current.RegionCount, target.RegionCount)

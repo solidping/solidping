@@ -2,6 +2,7 @@
 package discovery
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -635,21 +636,17 @@ func (s *Service) promoteOne(
 		CheckGroupUID: how.groupUID,
 	}
 
-	if err := s.inheritSecrets(ctx, row, createReq.Type, config); err != nil {
+	// The one agent the source runs on, too (spec 2026-12-28-01).
+	agentUID, agentErr := s.sourceAgent(ctx, row)
+	createReq.AgentUID = agentUID
+
+	if err := cmp.Or(agentErr, s.inheritSecrets(ctx, row, createReq.Type, config)); err != nil {
 		return checks.CheckResponse{}, nil, err
 	}
 
 	// A check found from a private region always runs from that region.
 	if row.Region != "" {
 		createReq.Regions = []string{row.Region}
-
-		// And on the one agent its source runs on (spec 2026-12-28-01).
-		agentUID, err := s.sourceAgent(ctx, row)
-		if err != nil {
-			return checks.CheckResponse{}, nil, err
-		}
-
-		createReq.AgentUID = agentUID
 	}
 
 	// A listing never decides whether the check it promotes lists: only an
@@ -675,8 +672,8 @@ func (s *Service) promoteOne(
 // sourceAgent is the one agent the source of a row runs on, nil for any agent
 // or when the row has no source left.
 func (s *Service) sourceAgent(ctx context.Context, row *models.DiscoveredCheck) (*string, error) {
-	if row.SourceCheckUID == nil {
-		return nil, nil //nolint:nilnil // no source: any agent
+	if row.SourceCheckUID == nil || row.Region == "" {
+		return nil, nil //nolint:nilnil // no source, or no location: any agent
 	}
 
 	var source []*models.Check

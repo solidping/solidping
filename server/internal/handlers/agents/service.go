@@ -262,7 +262,6 @@ func (s *Service) ListPrivateRegions(ctx context.Context, orgSlug string) (*List
 		return nil, err
 	}
 
-	now := s.now()
 	data := make([]PrivateRegionResponse, 0, len(defs))
 
 	for i := range defs {
@@ -273,7 +272,7 @@ func (s *Service) ListPrivateRegions(ctx context.Context, orgSlug string) (*List
 			return nil, listErr
 		}
 
-		online := onlineAgents(active, now)
+		online := onlineAgents(active, s.now())
 
 		row := PrivateRegionResponse{
 			Slug:               defs[i].Slug,
@@ -846,22 +845,10 @@ func (s *Service) ListAgents(ctx context.Context, orgSlug string) (*ListAgentsRe
 		return nil, err
 	}
 
-	rows, err := s.db.ListAgents(ctx, org.UID)
+	rows, dedicated, err := s.agentsAndChecks(ctx, org.UID)
 	if err != nil {
 		return nil, err
 	}
-
-	dedicated, err := checkagent.Counts(ctx, s.db.DB(), org.UID, false)
-	if err != nil {
-		return nil, err
-	}
-
-	deleted, err := s.deletedAgentsWithChecks(ctx, org.UID, dedicated)
-	if err != nil {
-		return nil, err
-	}
-
-	rows = append(rows, deleted...)
 
 	versions, err := s.agentVersions(ctx, rows)
 	if err != nil {
@@ -904,7 +891,7 @@ func (s *Service) ListAgents(ctx context.Context, orgSlug string) (*ListAgentsRe
 			CanRotateKey:                 slices.Contains(caps[row.UID], agentcrypto.RotateKeyCapability),
 			RegionKeyFingerprints:        sealing.RegionKeyFingerprints(caps[row.UID]),
 			Fingerprint:                  row.Fingerprint,
-			Status:                       row.Status,
+			Status:                       listedStatus(row),
 			LastSeenAt:                   row.LastSeenAt,
 			EnrolledAt:                   row.EnrolledAt,
 			RevokedAt:                    row.RevokedAt,
@@ -928,13 +915,36 @@ func (s *Service) ListAgents(ctx context.Context, orgSlug string) (*ListAgentsRe
 		})
 
 		hybridKeyState(&data[len(data)-1], row, windows)
-
-		if row.DeletedAt != nil {
-			data[len(data)-1].Status = checkagent.StatusDeleted
-		}
 	}
 
 	return &ListAgentsResponse{Data: data}, nil
+}
+
+// listedStatus is the stored status of an agent, or deleted.
+func listedStatus(agent *models.Agent) string {
+	if agent.DeletedAt != nil {
+		return checkagent.StatusDeleted
+	}
+
+	return agent.Status
+}
+
+// agentsAndChecks returns the agents to list and how many checks only run on
+// each: a deleted agent stays listed until its last check is moved.
+func (s *Service) agentsAndChecks(ctx context.Context, orgUID string) ([]*models.Agent, map[string]int, error) {
+	rows, err := s.db.ListAgents(ctx, orgUID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	dedicated, err := checkagent.Counts(ctx, s.db.DB(), orgUID, false)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	deleted, err := s.deletedAgentsWithChecks(ctx, orgUID, dedicated)
+
+	return append(rows, deleted...), dedicated, err
 }
 
 // deletedAgentsWithChecks returns the deleted agents that checks still only

@@ -141,12 +141,12 @@ func privateLocationEvaluation(
 		output[outputKeyDependentAgents] = dependentAgentsOutput(away, now)
 	}
 
+	if len(offline) > 0 {
+		output[outputKeyOfflineAgents] = offlineAgentsOutput(offline)
+	}
+
 	switch {
 	case online > 0 && len(away) > 0:
-		if len(offline) > 0 {
-			output[outputKeyOfflineAgents] = offlineAgentsOutput(offline)
-		}
-
 		output[outputKeyMessage] = awayDependentsPhrase(away, now)
 
 		return checkerdef.StatusDown, output, false
@@ -157,29 +157,31 @@ func privateLocationEvaluation(
 		return checkerdef.StatusUp, output, false
 
 	case online > 0:
-		output[outputKeyOfflineAgents] = offlineAgentsOutput(offline)
 		output[outputKeyMessage] = fmt.Sprintf("%d of %d agents offline: %s",
 			len(offline), len(active), offlineAgentsPhrase(offline, now))
 
 		return checkerdef.StatusWarning, output, false
 
 	default:
-		if len(offline) > 0 {
-			output[outputKeyOfflineAgents] = offlineAgentsOutput(offline)
-		}
-
-		if lastSeen == nil {
-			output[outputKeyMessage] = "No agent connected"
-		} else {
-			output[outputKeyMessage] = "No agent connected since " + formatSeenAt(*lastSeen, now)
-		}
-
-		if len(away) > 0 {
-			output[outputKeyMessage] = fmt.Sprintf("%s: %s", output[outputKeyMessage], onlyRunOnPhrase(away))
-		}
+		output[outputKeyMessage] = noAgentMessage(lastSeen, away, now)
 
 		return checkerdef.StatusDown, output, false
 	}
+}
+
+// noAgentMessage says since when no agent of the location is connected, and
+// which checks only run on one of them.
+func noAgentMessage(lastSeen *time.Time, away []checkagent.Dependent, now time.Time) string {
+	message := "No agent connected"
+	if lastSeen != nil {
+		message += " since " + formatSeenAt(*lastSeen, now)
+	}
+
+	if len(away) > 0 {
+		message += ": " + onlyRunOnPhrase(away)
+	}
+
+	return message
 }
 
 // tallyLocationAgents splits a location's agents into the active ones and,
