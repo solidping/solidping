@@ -491,7 +491,7 @@ func TestStoppedThenRemoved(t *testing.T) {
 	version := new(models.CheckVersion)
 	r.NoError(f.db.DB().NewSelect().Model(version).Where("check_uid = ?", check.UID).
 		Order("version DESC").Limit(1).Scan(ctx))
-	r.Equal("discovery: container removed", *version.Reason)
+	r.Equal("discovery: removed from its source", *version.Reason)
 
 	// Turning autoCreate off keeps following the checks it created.
 	f.setDiscovery(source, map[string]any{"goneAfter": 2})

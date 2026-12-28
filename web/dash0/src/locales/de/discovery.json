@@ -102,6 +102,9 @@
     },
     "labeledNote": "Für jeden Container mit dem Label solidping.auto=true oder mit einem Label solidping.check.<key> wird ein Check angelegt.",
     "allNote": "Für jeden Container dieses Hosts wird ein Check angelegt, außer für die mit dem Label solidping.enable=false.",
+    "allServersOption": "Für alle Server",
+    "allServersNote": "Für jeden Server, den der Schlüssel sieht, wird ein Check angelegt. Löschen Sie einen Check, um seinen Server auszulassen.",
+    "hintServersAuto": "Der Check listet auch die Server dieses Panels auf und legt Checks für sie an. Ein Check wird pausiert, wenn sein Server gelöscht wird, und fortgesetzt, wenn er zurück ist.",
     "address": "Adresse des Docker-Hosts",
     "addressHint": "Hostname oder IP, unter der die veröffentlichten Ports der Container antworten.",
     "addressMissing": "Ohne sie wird für die veröffentlichten Ports kein Check angelegt."
@@ -135,7 +138,7 @@
     },
     "warnings": {
       "check_quota_reached": "Check-Kontingent erreicht: Einige Checks wurden nicht angelegt",
-      "agent_outdated": "Agent aktualisieren: Er sieht gestoppte Container nicht, daher wird kein Check pausiert"
+      "agent_outdated": "Agent aktualisieren: Er erkennt nicht, was entfernt wurde, daher wird kein Check pausiert"
     }
   },
   "suggestions": {

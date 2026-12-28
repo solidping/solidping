@@ -178,8 +178,11 @@ func runAgentGrantJob(
 		fake.handlers.Wait()
 	})
 
+	// A ping gets half the interval to be answered, and this test is not about
+	// liveness: 400 ms left a pong 200 ms, which a loaded machine misses, and
+	// the link was then retired while the result waited for its ack.
 	wsb := backend.NewWSBackend(srv.URL, "spe_token", "agent", &backend.Identity{AgentKeys: *keys}, nil,
-		backend.WithPingInterval(400*time.Millisecond))
+		backend.WithPingInterval(4*time.Second))
 	runner := NewAgentCheckWorker(&config.Config{}, wsb)
 	runner.setWorker(models.NewWorker("agent-w", "Agent"))
 

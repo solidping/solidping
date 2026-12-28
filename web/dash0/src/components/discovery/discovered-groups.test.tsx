@@ -48,7 +48,7 @@ function renderGroup(checks: DiscoveredCheck[], props: Partial<Parameters<typeof
 describe("ListingStateBadge", () => {
   it.each([
     ["check_quota_reached", "Check quota reached: some checks were not created"],
-    ["agent_outdated", "Upgrade the agent: it does not see stopped containers, so no check is paused"],
+    ["agent_outdated", "Upgrade the agent: it cannot tell what was removed, so no check is paused"],
   ])("says %s in words, as a warning", (error, text) => {
     render(<ListingStateBadge region={{ region: "", counts: {}, error, lastSucceededAt: "t" }} />);
     expect(screen.getByTestId("discovery-listing-warning").textContent).toBe(text);

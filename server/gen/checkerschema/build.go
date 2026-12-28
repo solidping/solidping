@@ -137,7 +137,16 @@ func declareDiscovery(schema *jsonschema.Schema, checkType checkerdef.CheckType)
 			"goneAfter are refused. Defaults to periodic.",
 	})
 
-	if meta.SupportsAutoCreate {
+	if meta.SupportsAutoCreate && !meta.AutoCreateFromLabels {
+		props.Set("autoCreate", &jsonschema.Schema{
+			Type: schemaTypeString,
+			Enum: []any{checkerdef.AutoCreateOff, checkerdef.AutoCreateAll},
+			Description: "Create checks from the listings: off only suggests; all creates the checks of everything " +
+				"listed that is ready. Needs one region and the periodic schedule. Defaults to off.",
+		})
+	}
+
+	if meta.AutoCreateFromLabels {
 		props.Set("autoCreate", &jsonschema.Schema{
 			Type: schemaTypeString,
 			Enum: []any{checkerdef.AutoCreateOff, checkerdef.AutoCreateLabeled, checkerdef.AutoCreateAll},

@@ -416,6 +416,7 @@ func TestDiscoverPages(t *testing.T) {
 	r.NoError(err)
 	r.Len(first.Items, 50)
 	r.Equal("2", first.Next)
+	r.True(first.IncludesStopped)
 
 	r.Equal("uuid:uuid-10000000", first.Items[0].Key)
 	r.Equal("play.acme.com", first.Items[0].Facts[FactGameIPAlias])
@@ -431,6 +432,7 @@ func TestDiscoverPages(t *testing.T) {
 	r.NoError(err)
 	r.Len(second.Items, 5)
 	r.Empty(second.Next)
+	r.True(second.IncludesStopped)
 
 	_, err = checker.Discover(t.Context(), &PterodactylConfig{URL: panel.URL, APIKey: "ptlc_wrong"}, "")
 	r.ErrorIs(err, ErrKeyRefused)
@@ -444,6 +446,7 @@ func TestServerFindingWithoutIdentity(t *testing.T) {
 
 	finding, ok := serverFinding(&serverAttributes{Identifier: "1a2b3c4d", UUID: "u"})
 	require.True(t, ok)
+	require.Empty(t, finding.Facts[FactStatus])
 	require.NotContains(t, finding.Facts, FactGamePort)
 }
 

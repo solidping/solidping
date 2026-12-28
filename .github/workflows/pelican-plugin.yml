@@ -1,0 +1,71 @@
+name: Pelican plugin
+
+# The PHP plugin of integrations/pelican/: syntax, Pint and the tests, which run
+# inside a checkout of a pinned Pelican panel (a plugin cannot be tested without
+# it). It is not part of the SolidPing binary nor of its image.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "integrations/pelican/**"
+      - ".github/workflows/pelican-plugin.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "integrations/pelican/**"
+      - ".github/workflows/pelican-plugin.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pelican-plugin-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PELICAN_REF: v1.0.1
+
+jobs:
+  test:
+    name: Lint and test
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: pelican-dev/panel
+          ref: ${{ env.PELICAN_REF }}
+          path: panel
+
+      - uses: shivammathur/setup-php@2.41.0
+        with:
+          php-version: "8.4"
+          extensions: bcmath, intl, mbstring, pdo_sqlite, sqlite3, zip, gd
+          coverage: none
+
+      - name: Install the panel
+        working-directory: panel
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          cp .env.example .env
+          php artisan key:generate --force
+          touch database/testing.sqlite
+          cp -r ../integrations/pelican/solidping plugins/solidping
+
+      - name: PHP syntax
+        working-directory: panel
+        run: find plugins/solidping -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Pint
+        working-directory: panel
+        run: vendor/bin/pint --config=pint.json --test plugins/solidping
+
+      - name: Tests
+        working-directory: panel
+        run: vendor/bin/phpunit --bootstrap plugins/solidping/tests/bootstrap.php plugins/solidping/tests
+
+      - name: Build the zip
+        run: integrations/pelican/build.sh "$RUNNER_TEMP/pelican"

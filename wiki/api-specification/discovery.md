@@ -35,13 +35,16 @@ the check's discovery state: `no_capable_worker`, `quota_exceeded`,
 `discovery_disabled`, `discovery_not_allowed`, `egress_refused`,
 `FREEBOX_NOT_GRANTED`, `inventory_full`, `check_quota_reached` (automatic
 creation stopped at the check quota, the next listing goes on) and
-`agent_outdated` (listed, but the agent does not list stopped containers, so
-nothing is paused).
+`agent_outdated` (listed, but the agent does not tell a stopped thing from a
+removed one, so nothing is paused).
 
-### Automatic creation (`docker`)
+### Automatic creation (`docker`, `pterodactyl`)
 
 Two keys of `config.discovery`, accepted only on the types whose
-`GET /check-types` entry says `supportsAutoCreate`:
+`GET /check-types` entry says `supportsAutoCreate`. `labeled` and `address` also
+need `autoCreateFromLabels` (`docker` only). A `pterodactyl` check takes `off` or
+`all`, without `server`: a server's checks are created at the first listing that
+sees it ready.
 
 - `autoCreate`: `off` (default), `labeled` (containers with
   `solidping.auto=true` or an explicit `solidping.check.<key>` label) or

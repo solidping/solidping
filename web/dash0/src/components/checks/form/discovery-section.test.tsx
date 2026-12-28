@@ -136,7 +136,7 @@ describe("DiscoverySection", () => {
   const on: DiscoveryFormSettings = { enabled: true, schedule: "periodic", period: "15m", goneAfter: 2 };
 
   it("offers the automatic creation only for a type that has it", () => {
-    renderSection(on, { supportsAutoCreate: true });
+    renderSection(on, { supportsAutoCreate: true, autoCreateFromLabels: true });
     expect(screen.getByTestId("check-discovery-auto-create").textContent).toBe("Never, only suggest");
     expect(screen.queryByTestId("check-discovery-address")).toBeNull();
     expect(screen.getByTestId("check-discovery-hint").textContent).toContain("Nothing is created by itself");
@@ -149,7 +149,7 @@ describe("DiscoverySection", () => {
   it("says what the mode for all containers creates, and asks for the address of a socket", () => {
     const onChange = renderSection(
       { ...on, autoCreate: "all" },
-      { supportsAutoCreate: true, host: "unix:///var/run/docker.sock" },
+      { supportsAutoCreate: true, autoCreateFromLabels: true, host: "unix:///var/run/docker.sock" },
     );
     expect(screen.getByTestId("check-discovery-auto-create-note").textContent).toBe(
       "A check is created for each container of this host, except those with the label solidping.enable=false.",
@@ -163,7 +163,7 @@ describe("DiscoverySection", () => {
   });
 
   it("does not ask for an address that a tcp endpoint gives", () => {
-    renderSection({ ...on, autoCreate: "labeled" }, { supportsAutoCreate: true, host: "tcp://10.0.0.5:2375" });
+    renderSection({ ...on, autoCreate: "labeled" }, { supportsAutoCreate: true, autoCreateFromLabels: true, host: "tcp://10.0.0.5:2375" });
     expect(screen.getByTestId("check-discovery-address")).toBeTruthy();
     expect(screen.getByTestId("check-discovery-auto-create-note").textContent).toContain("solidping.auto=true");
     expect(screen.queryByTestId("check-discovery-address-missing")).toBeNull();
@@ -172,15 +172,50 @@ describe("DiscoverySection", () => {
   it("hides the automatic creation when manual, and shows what the server refuses", () => {
     renderSection(
       { ...on, schedule: "manual", autoCreate: "all" },
-      { supportsAutoCreate: true, error: "autoCreate needs one region" },
+      { supportsAutoCreate: true, autoCreateFromLabels: true, error: "autoCreate needs one region" },
     );
     expect(screen.queryByTestId("check-discovery-auto-create")).toBeNull();
     expect(screen.getByTestId("check-discovery-error").textContent).toBe("autoCreate needs one region");
   });
 
   it("does not change the automatic creation below admin", () => {
-    renderSection({ ...on, autoCreate: "all" }, { supportsAutoCreate: true, canEdit: false });
+    renderSection({ ...on, autoCreate: "all" }, { supportsAutoCreate: true, autoCreateFromLabels: true, canEdit: false });
     expect((screen.getByTestId("check-discovery-auto-create") as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId("check-discovery-address") as HTMLInputElement).disabled).toBe(true);
+  });
+
+  // Spec 2026-12-27-01: a panel lists servers, without labels nor ports.
+  const panel = { checkType: "pterodactyl", supportsAutoCreate: true };
+
+  function options() {
+    fireEvent.keyDown(screen.getByTestId("check-discovery-auto-create"), { key: "Enter" });
+    return screen.getAllByRole("option").map((o) => o.textContent);
+  }
+
+  it("offers off and all, about servers, for a type without labels", () => {
+    renderSection(on, panel);
+    expect(screen.getByTestId("check-discovery-hint").textContent).toContain("what its target holds");
+    expect(options()).toEqual(["Never, only suggest", "For all servers"]);
+    cleanup();
+    renderSection(on, { supportsAutoCreate: true, autoCreateFromLabels: true });
+    expect(options()).toEqual(["Never, only suggest", "For labelled containers", "For all containers"]);
+  });
+
+  it("says what is created for the servers of a panel, and asks for no address", () => {
+    renderSection({ ...on, autoCreate: "all" }, panel);
+    expect(screen.getByTestId("check-discovery-auto-create").textContent).toBe("For all servers");
+    expect(screen.getByTestId("check-discovery-auto-create-note").textContent).toBe(
+      "A check is created for each server the key can see. Delete a check to leave its server out.",
+    );
+    expect(screen.getByTestId("check-discovery-hint").textContent).toContain(
+      "A check is paused when its server is deleted",
+    );
+    expect(screen.queryByTestId("check-discovery-address")).toBeNull();
+  });
+
+  it("shows a mode the type refuses as off", () => {
+    renderSection({ ...on, autoCreate: "labeled" }, panel);
+    expect(screen.getByTestId("check-discovery-auto-create").textContent).toBe("Never, only suggest");
+    expect(screen.queryByTestId("check-discovery-auto-create-note")).toBeNull();
   });
 });
