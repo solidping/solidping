@@ -1,5 +1,65 @@
 # Changelog
 
+## [0.79.0](https://github.com/solidping/solidping/compare/v0.78.1...v0.79.0) (2026-12-28)
+
+
+### Features
+
+* **agents:** choose the networks a private agent may reach ([#1884](https://github.com/solidping/solidping/issues/1884)) ([6b5e3f7](https://github.com/solidping/solidping/commit/6b5e3f7c84c63758d74dee5f1b9566865ca51efd))
+* **agents:** run the checks an ESP32 board cannot, through the board ([#1900](https://github.com/solidping/solidping/issues/1900)) ([8bae19e](https://github.com/solidping/solidping/commit/8bae19e98dfeb50fa3a3b69dc326970b6b136a92))
+* **agents:** show how long an agent has been running and why it started ([#1864](https://github.com/solidping/solidping/issues/1864)) ([3fece49](https://github.com/solidping/solidping/commit/3fece495eb6e43ba99624693ae7241f158da2cc8))
+* **checks:** add a site reputation check ([#1863](https://github.com/solidping/solidping/issues/1863)) ([8c2d4b2](https://github.com/solidping/solidping/commit/8c2d4b29d4da3e4872ce0021485f9620648ede39))
+* **checks:** add a website defacement sample to the HTTP check ([#1861](https://github.com/solidping/solidping/issues/1861)) ([4b5a87e](https://github.com/solidping/solidping/commit/4b5a87ee4e36c54604f10634b360b8e5060e5f4b))
+* **checks:** add integrations and a dependency to several checks at once ([#1908](https://github.com/solidping/solidping/issues/1908)) ([c7a723c](https://github.com/solidping/solidping/commit/c7a723c4ddc4bfde3046b8bb64017ef65386bdf1))
+* **checks:** detect a check that answers much slower than usual ([#1862](https://github.com/solidping/solidping/issues/1862)) ([779a50d](https://github.com/solidping/solidping/commit/779a50d67cad4ef6e41eeae9eac14006f39d4561))
+* **checks:** run a check of a private location on one chosen agent ([#1902](https://github.com/solidping/solidping/issues/1902)) ([e52ff5f](https://github.com/solidping/solidping/commit/e52ff5fc96abc504469ad5dfcf38fecf2abc9473))
+* **checks:** run SFTP checks through a tunnel ([#1890](https://github.com/solidping/solidping/issues/1890)) ([c5ec119](https://github.com/solidping/solidping/commit/c5ec119ca89e19eaeec55a539a5dc65df2b78425))
+* **checks:** section bar with Cancel, Save and the unsaved changes in the check form ([#1898](https://github.com/solidping/solidping/issues/1898)) ([f45a589](https://github.com/solidping/solidping/commit/f45a5897248e021ad447cb06e842b513c434148c))
+* **dash0:** offer a Linux install command for private location agents ([#1878](https://github.com/solidping/solidping/issues/1878)) ([17d7c18](https://github.com/solidping/solidping/commit/17d7c18a05764d4dacaf67d5717c3ee21c4af0b0))
+* **discord:** make the MESSAGE_CONTENT intent optional ([#1915](https://github.com/solidping/solidping/issues/1915)) ([6026f4b](https://github.com/solidping/solidping/commit/6026f4b1a4366c20397a451b3556631a0047c1ea))
+* **discovery:** automatic checks for game panels, and a Pelican plugin ([#1869](https://github.com/solidping/solidping/issues/1869)) ([c861536](https://github.com/solidping/solidping/commit/c86153633f1b9d563c93a3bbbf23b3b3b31f62d5))
+* **discovery:** dismiss the selected suggestions at once, with a Select all ([#1894](https://github.com/solidping/solidping/issues/1894)) ([610d8ee](https://github.com/solidping/solidping/commit/610d8ee9edfc409069f21dc9b51dc102ed14346f))
+* **incidents:** let a check alert without creating a visible incident ([#1899](https://github.com/solidping/solidping/issues/1899)) ([4436458](https://github.com/solidping/solidping/commit/4436458a25dac713adb2420db3d01e91a423685c))
+* **maintenance:** timezone picker, defaults and open-ended windows ([#1880](https://github.com/solidping/solidping/issues/1880)) ([05dd30f](https://github.com/solidping/solidping/commit/05dd30f10d33c302017c2b9a305e92b9b0bde773)), refs [#1877](https://github.com/solidping/solidping/issues/1877)
+
+
+### Bug Fixes
+
+* **agents:** use organization parameters in checks on a private location ([#1889](https://github.com/solidping/solidping/issues/1889)) ([92d561d](https://github.com/solidping/solidping/commit/92d561db13e5b8b8045575aff5a0770c256719b8))
+* **checks:** copy the secrets when a check is cloned ([#1855](https://github.com/solidping/solidping/issues/1855)) ([f95855b](https://github.com/solidping/solidping/commit/f95855bf01f11325f196cb3e04cc710d95d9378d))
+* **checks:** let a removed check dependency be added again ([#1907](https://github.com/solidping/solidping/issues/1907)) ([7da0da4](https://github.com/solidping/solidping/commit/7da0da4f637e6c701b1192ab73dddf014cf02a46))
+* **checks:** never show an internal error such as "context deadline exceeded" ([#1895](https://github.com/solidping/solidping/issues/1895)) ([3c19d39](https://github.com/solidping/solidping/commit/3c19d39cc4eaed0bf37e99da020cb1f3295c9820))
+* **checks:** run a check again with the full timeout when the adaptive one cut it ([#1859](https://github.com/solidping/solidping/issues/1859)) ([021055a](https://github.com/solidping/solidping/commit/021055a8462f33e43d4d0591936fcb677d505337))
+* **checks:** say in the alert that a certificate or a domain is about to expire ([#1897](https://github.com/solidping/solidping/issues/1897)) ([12bfb5c](https://github.com/solidping/solidping/commit/12bfb5cf0dc57eab433326c56c6ce42ab58aa17e))
+* **checks:** say that a host check needs a private location ([#1874](https://github.com/solidping/solidping/issues/1874)) ([821b569](https://github.com/solidping/solidping/commit/821b5695ae7410a6e3e21f5ea7d7ae5a3489dcc5))
+* **dash0:** changing a new check's type no longer opens the unsaved changes dialog ([#1882](https://github.com/solidping/solidping/issues/1882)) ([f680a29](https://github.com/solidping/solidping/commit/f680a29a311f432bd94bc6ffd5a2535d580052ba))
+* **dash0:** let the sidebar group of the current page be collapsed ([#1887](https://github.com/solidping/solidping/issues/1887)) ([e807357](https://github.com/solidping/solidping/commit/e8073574c14bfa409948a98d1667bc14dfc32114))
+* **dash0:** say why availability thresholds are refused in the status page form ([#1905](https://github.com/solidping/solidping/issues/1905)) ([c19f740](https://github.com/solidping/solidping/commit/c19f740272348640206f200a22c7be472cfc0ac5))
+* **dash0:** short, natural tagline under the dashboard title ([#1888](https://github.com/solidping/solidping/issues/1888)) ([008acde](https://github.com/solidping/solidping/commit/008acde228a667d59a5dc861f35cf97a3b15a593))
+* **dash0:** stop polling the dashboard checks list in a hidden tab ([#1883](https://github.com/solidping/solidping/issues/1883)) ([c0daeb7](https://github.com/solidping/solidping/commit/c0daeb79c4b4919bfa1e78532d8c7f2883c06893))
+* **deps:** update github.com/dop251/goja digest to 3189570 ([#1879](https://github.com/solidping/solidping/issues/1879)) ([b9ea07c](https://github.com/solidping/solidping/commit/b9ea07c0f11d79447ed34db5043bd71ca8481944))
+* **deps:** update github.com/dop251/goja digest to 5aa2672 ([#1896](https://github.com/solidping/solidping/issues/1896)) ([d3a312f](https://github.com/solidping/solidping/commit/d3a312f3eabd69b644c4f4d3b1a8d16d2209f4e3))
+* **deps:** update go dependencies (non-major) ([#1858](https://github.com/solidping/solidping/issues/1858)) ([addb37f](https://github.com/solidping/solidping/commit/addb37fcd82fa849ef6ceadf0cf44c13b68f1746))
+* **deps:** update module github.com/dlclark/regexp2/v2 to v2.18.0 ([#1870](https://github.com/solidping/solidping/issues/1870)) ([37bf1ba](https://github.com/solidping/solidping/commit/37bf1bae8a7f3485da5a167e639d10e095e7e6e7))
+* **deps:** update module github.com/posthog/posthog-go/v2 to v2.24.2 ([#1911](https://github.com/solidping/solidping/issues/1911)) ([badcce0](https://github.com/solidping/solidping/commit/badcce01992d0e6483a6a5f8ba2d4d2db925ce50))
+* **deps:** update module github.com/urfave/cli/v3 to v3.17.0 ([#1867](https://github.com/solidping/solidping/issues/1867)) ([e8d91a3](https://github.com/solidping/solidping/commit/e8d91a3cd46509a0553594dead19ab4fbaec6040))
+* **deps:** update module github.com/urfave/cli/v3 to v3.17.1 ([#1891](https://github.com/solidping/solidping/issues/1891)) ([9f4c1b3](https://github.com/solidping/solidping/commit/9f4c1b3749e86b026447e93f68f5ca248640dfcb))
+* **incidents:** name the check by its name in incident titles ([#1856](https://github.com/solidping/solidping/issues/1856)) ([c5dd0f4](https://github.com/solidping/solidping/commit/c5dd0f403a76d93e8ec293316a6bb223dae64cf2))
+* **logs:** keep recipient addresses out of the email logs, and worker shutdowns out of the errors ([#1906](https://github.com/solidping/solidping/issues/1906)) ([dec6fc1](https://github.com/solidping/solidping/commit/dec6fc1b338693170ddbc2c0a0a2d8358f19040a))
+* **packaging:** use the ghcr.io/solidping/solidping image everywhere ([#1901](https://github.com/solidping/solidping/issues/1901)) ([c93050c](https://github.com/solidping/solidping/commit/c93050cd6f294c0ad07a940f55f517189a4d8603))
+* record a disconnected client as 499, not as a 504 ([#1875](https://github.com/solidping/solidping/issues/1875)) ([57c8de9](https://github.com/solidping/solidping/commit/57c8de96d99c706b14b366a54791348043140a99))
+* say why a request timed out, and slow down refused agents ([#1893](https://github.com/solidping/solidping/issues/1893)) ([6d8c1f3](https://github.com/solidping/solidping/commit/6d8c1f384c1d995ac31aeb4c5970f0a8312d4abe))
+* **security:** escape the values inserted into Pushover notifications ([#1871](https://github.com/solidping/solidping/issues/1871)) ([a48a3ff](https://github.com/solidping/solidping/commit/a48a3ff4caee5396f5f54d1dc04706ba542c9226))
+* **security:** keep the values of the unsaved changes list out of session replays ([#1903](https://github.com/solidping/solidping/issues/1903)) ([96c4e26](https://github.com/solidping/solidping/commit/96c4e2635d61bab35ab70021e2438c958a348f48))
+* **status-pages:** refuse blank status page names ([#1886](https://github.com/solidping/solidping/issues/1886)) ([6129631](https://github.com/solidping/solidping/commit/61296315083f583289816d50bfb10ab413f17696))
+* **status-pages:** show a lasting failure before its incident opens ([#1868](https://github.com/solidping/solidping/issues/1868)) ([4826623](https://github.com/solidping/solidping/commit/482662386b82a1e75e52fc3f918b1f3434a5d31c))
+
+
+### Performance Improvements
+
+* **aggregation:** find the buckets to roll up without scanning the results ([#1876](https://github.com/solidping/solidping/issues/1876)) ([7b06714](https://github.com/solidping/solidping/commit/7b0671495daf48f97788eec0c606594291f66288))
+* **db:** stop indexing the last result time of checks ([#1853](https://github.com/solidping/solidping/issues/1853)) ([f9e51c2](https://github.com/solidping/solidping/commit/f9e51c27e22fdaccc60d06f40f836f56df6886fe))
+
 ## [0.78.1](https://github.com/solidping/solidping/compare/v0.78.0...v0.78.1) (2026-12-26)
 
 
