@@ -51,12 +51,12 @@ Le formulaire démarre avec des valeurs par défaut pertinentes au lieu de champ
 
 ### Fenêtres ponctuelles sans fin {#open-ended-one-time-windows}
 
-Une fenêtre ponctuelle n'exige plus d'heure de fin. Laissez **Fin** vide (ou cochez la case « Sans heure de fin ») et la fenêtre n'a plus de fin : dans l'API, `endAt` est nullable — omettez-le (ou passez `null` dans un PATCH) pour rendre une fenêtre ouverte sans fin.
+Une fenêtre ponctuelle n'exige plus d'heure de fin. Cochez la case **« Sans heure de fin (ouvert) »** et la fenêtre n'a plus de fin. Dans l'API, `endAt` est nullable — omettez-le (ou passez `null` dans un PATCH) pour rendre une fenêtre ouverte sans fin.
 
 - Une fenêtre ouverte est considérée comme **en cours** dès son démarrage : elle apparaît comme `active` dans la liste des fenêtres et sur les pages de statut jusqu'à ce que vous la clôturiez.
-- Clôturez-la avec « Terminer maintenant » dans le formulaire, ou `POST /api/v1/orgs/{org}/maintenance-windows/{uid}/end`, qui fixe la fin à l'instant présent.
+- Clôturez-la avec « Terminer maintenant » sur la page de détail de la fenêtre, ou `POST /api/v1/orgs/{org}/maintenance-windows/{uid}/end`, qui fixe la fin à l'instant présent.
 - Sur les pages de statut, une fenêtre ouverte affiche « Jusqu'à nouvel ordre » au lieu d'une heure de fin ; avant son démarrage, seule l'heure de début est affichée.
-- L'heure de fin reste modifiable ensuite : définir une Fin sur une fenêtre ouverte la clôt à cet instant, et **effacer la Fin rouvre** la fenêtre (à nouveau sans fin).
+- L'heure de fin reste modifiable ensuite : définir une Fin sur une fenêtre ouverte la clôt à cet instant, et **la remettre sans fin rouvre** la fenêtre (à nouveau sans fin).
 
 Les fenêtres existantes ne sont pas affectées : leurs horaires et leur comportement restent exactement les mêmes.
 
