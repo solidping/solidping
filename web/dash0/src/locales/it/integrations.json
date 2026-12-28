@@ -65,7 +65,7 @@
     "enabled": "Abilitata",
     "enabledHelp": "I canali disabilitati non inviano mai notifiche.",
     "default": "Predefinita per i nuovi controlli",
-    "defaultHelp": "Preselezionata quando crei un nuovo controllo. I controlli esistenti non vengono toccati.",
+    "defaultHelp": "Preselezionata quando crei un nuovo controllo. Per aggiungerla ai controlli esistenti, usa il pulsante nella pagina di questa integrazione.",
     "webhookUrl": "URL del webhook",
     "mattermostBlocks": "Usa Mattermost Blocks",
     "mattermostBlocksHint": "Invia schede ricche e interattive con Preso in carico e un link al cruscotto. Richiede Mattermost v11.10+ con Mattermost Blocks abilitato; i client più vecchi non mostrano la scheda. Preso in carico richiede che Mattermost raggiunga l'URL pubblico di questa istanza SolidPing.",
@@ -628,5 +628,22 @@
     "rateLimited": "Telegram sta limitando questo bot. Attendi un minuto, poi riprova.",
     "unreachable": "SolidPing non è riuscito a raggiungere Telegram. Riprova tra poco.",
     "webhookActive": "Questo bot è usato da un altro servizio, quindi le sue chat non possono essere elencate. Inserisci l'ID a mano."
+  },
+  "existingChecks": {
+    "title": "Controlli esistenti",
+    "lacking_one": "{{count}} controllo su {{total}} non avvisa questa integrazione.",
+    "lacking_other": "{{count}} controlli su {{total}} non avvisano questa integrazione.",
+    "all": "Tutti i controlli avvisano questa integrazione.",
+    "button": "Aggiungi ai controlli esistenti",
+    "dialogTitle": "Aggiungi questa integrazione ai controlli esistenti",
+    "someOnly": "Per aggiungerla solo ad alcuni controlli, selezionali nell'",
+    "checksList": "elenco dei controlli",
+    "confirm_one": "Aggiungi a {{count}} controllo",
+    "confirm_other": "Aggiungi a {{count}} controlli",
+    "added_one": "Aggiunta a {{count}} controllo",
+    "added_other": "Aggiunta a {{count}} controlli",
+    "partial_one": "{{count}} controllo è rimasto invariato",
+    "partial_other": "{{count}} controlli sono rimasti invariati",
+    "failed": "Impossibile aggiungere l'integrazione ai controlli"
   }
 }

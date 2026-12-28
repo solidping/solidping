@@ -2141,7 +2141,30 @@
       "deleted_other": "{{count}} Checks gelöscht",
       "failed": "Die Checks konnten nicht gelöscht werden",
       "partial_one": "{{count}} Check konnte nicht gelöscht werden",
-      "partial_other": "{{count}} Checks konnten nicht gelöscht werden"
+      "partial_other": "{{count}} Checks konnten nicht gelöscht werden",
+      "integrations": "Integrationen"
+    },
+    "integrations": {
+      "title_one": "Integrationen von {{count}} Check",
+      "title_other": "Integrationen von {{count}} Checks",
+      "pick": "Integrationen zu diesen Checks hinzufügen oder entfernen. Ihre anderen Integrationen bleiben unverändert.",
+      "add": "Hinzufügen",
+      "remove": "Entfernen",
+      "createHelp": "um benachrichtigt zu werden, wenn diese Checks fehlschlagen.",
+      "removeWarning": "Ein Check ohne jede Integration benachrichtigt niemanden über seine Integrationen.",
+      "willUpdate_one": "{{count}} Check wird aktualisiert.",
+      "willUpdate_other": "{{count}} Checks werden aktualisiert.",
+      "unchanged_add_one": "{{count}} hat sie bereits.",
+      "unchanged_add_other": "{{count}} haben sie bereits.",
+      "unchanged_remove_one": "{{count}} hat sie nicht.",
+      "unchanged_remove_other": "{{count}} haben sie nicht.",
+      "willSkip_one": "{{count}} Check bleibt unverändert.",
+      "willSkip_other": "{{count}} Checks bleiben unverändert.",
+      "previewFailed": "Die Änderung konnte nicht geprüft werden",
+      "confirm": "Anwenden",
+      "updated_one": "{{count}} Check aktualisiert",
+      "updated_other": "{{count}} Checks aktualisiert",
+      "failed": "Die Integrationen konnten nicht aktualisiert werden"
     }
   },
   "systemd": {

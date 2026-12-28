@@ -2141,7 +2141,30 @@
       "deleted_other": "{{count}} checks eliminados",
       "failed": "No se pudieron eliminar los checks",
       "partial_one": "No se pudo eliminar {{count}} check",
-      "partial_other": "No se pudieron eliminar {{count}} checks"
+      "partial_other": "No se pudieron eliminar {{count}} checks",
+      "integrations": "Integraciones"
+    },
+    "integrations": {
+      "title_one": "Integraciones de {{count}} comprobación",
+      "title_other": "Integraciones de {{count}} comprobaciones",
+      "pick": "Añade integraciones a estas comprobaciones o quítalas. Sus otras integraciones no cambian.",
+      "add": "Añadir",
+      "remove": "Quitar",
+      "createHelp": "para recibir un aviso cuando estas comprobaciones fallen.",
+      "removeWarning": "Una comprobación sin ninguna integración no avisa a nadie a través de sus integraciones.",
+      "willUpdate_one": "Se actualizará {{count}} comprobación.",
+      "willUpdate_other": "Se actualizarán {{count}} comprobaciones.",
+      "unchanged_add_one": "{{count}} ya la tiene.",
+      "unchanged_add_other": "{{count}} ya la tienen.",
+      "unchanged_remove_one": "{{count}} no la tiene.",
+      "unchanged_remove_other": "{{count}} no la tienen.",
+      "willSkip_one": "{{count}} comprobación no se modificará.",
+      "willSkip_other": "{{count}} comprobaciones no se modificarán.",
+      "previewFailed": "No se pudo previsualizar el cambio",
+      "confirm": "Aplicar",
+      "updated_one": "{{count}} comprobación actualizada",
+      "updated_other": "{{count}} comprobaciones actualizadas",
+      "failed": "No se pudieron actualizar las integraciones"
     }
   },
   "systemd": {

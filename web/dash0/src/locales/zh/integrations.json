@@ -65,7 +65,7 @@
     "enabled": "已启用",
     "enabledHelp": "已禁用的渠道永远不会发送通知。",
     "default": "新监控项的默认渠道",
-    "defaultHelp": "创建新监控项时默认勾选。现有监控项不受影响。",
+    "defaultHelp": "创建新监控项时默认勾选。要添加到现有监控项，请使用此集成页面上的按钮。",
     "webhookUrl": "Webhook URL",
     "mattermostBlocks": "使用 Mattermost Blocks",
     "mattermostBlocksHint": "发送可交互的告警卡片，支持确认和仪表盘链接。需要 Mattermost v11.10+ 并启用 Mattermost Blocks；旧客户端不会显示卡片。确认需要 Mattermost 能访问此 SolidPing 实例的公网地址。",
@@ -628,5 +628,18 @@
     "rateLimited": "Telegram 正在限制该机器人。请等一分钟再测试。",
     "unreachable": "SolidPing 无法连接到 Telegram。请稍后再测试。",
     "webhookActive": "该机器人正被其他服务使用，因此无法列出会话。请手动填写会话 ID。"
+  },
+  "existingChecks": {
+    "title": "现有监控项",
+    "lacking_other": "{{total}} 个监控项中有 {{count}} 个不会通知此集成。",
+    "all": "所有监控项都会通知此集成。",
+    "button": "添加到现有监控项",
+    "dialogTitle": "将此集成添加到现有监控项",
+    "someOnly": "如果只想添加到部分监控项，请在此处选择：",
+    "checksList": "监控项列表",
+    "confirm_other": "添加到 {{count}} 个监控项",
+    "added_other": "已添加到 {{count}} 个监控项",
+    "partial_other": "{{count}} 个监控项保持不变",
+    "failed": "无法将集成添加到监控项"
   }
 }

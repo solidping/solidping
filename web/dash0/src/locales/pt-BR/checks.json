@@ -2141,7 +2141,30 @@
       "deleted_other": "{{count}} monitores excluídos",
       "failed": "Não foi possível excluir os monitores",
       "partial_one": "{{count}} monitor não pôde ser excluído",
-      "partial_other": "{{count}} monitores não puderam ser excluídos"
+      "partial_other": "{{count}} monitores não puderam ser excluídos",
+      "integrations": "Integrações"
+    },
+    "integrations": {
+      "title_one": "Integrações de {{count}} monitor",
+      "title_other": "Integrações de {{count}} monitores",
+      "pick": "Adicione integrações a estes monitores ou remova-as. As outras integrações ficam como estão.",
+      "add": "Adicionar",
+      "remove": "Remover",
+      "createHelp": "para ser avisado quando estes monitores falharem.",
+      "removeWarning": "Um monitor sem nenhuma integração não avisa ninguém através das suas integrações.",
+      "willUpdate_one": "{{count}} monitor será atualizado.",
+      "willUpdate_other": "{{count}} monitores serão atualizados.",
+      "unchanged_add_one": "{{count}} já a tem.",
+      "unchanged_add_other": "{{count}} já a têm.",
+      "unchanged_remove_one": "{{count}} não a tem.",
+      "unchanged_remove_other": "{{count}} não a têm.",
+      "willSkip_one": "{{count}} monitor ficará inalterado.",
+      "willSkip_other": "{{count}} monitores ficarão inalterados.",
+      "previewFailed": "Não foi possível pré-visualizar a alteração",
+      "confirm": "Aplicar",
+      "updated_one": "{{count}} monitor atualizado",
+      "updated_other": "{{count}} monitores atualizados",
+      "failed": "Não foi possível atualizar as integrações"
     }
   },
   "systemd": {

@@ -49,6 +49,7 @@ import { AutoPlacementBulkDialog } from "@/components/checks/auto-placement-bulk
 import { SetRegionsBulkDialog } from "@/components/checks/set-regions-bulk";
 import { MoveGroupBulkDialog } from "@/components/checks/move-group-bulk";
 import { SetPeriodBulkDialog } from "@/components/checks/set-period-bulk";
+import { SetIntegrationsBulkDialog } from "@/components/checks/set-integrations-bulk";
 import { DeleteBulkDialog } from "@/components/checks/delete-bulk";
 import { SetEnabledBulkDialog } from "@/components/checks/set-enabled-bulk";
 import {
@@ -1808,6 +1809,7 @@ function ChecksIndexPage() {
   const [setRegionsOpen, setSetRegionsOpen] = useState(false);
   const [moveGroupOpen, setMoveGroupOpen] = useState(false);
   const [setPeriodOpen, setSetPeriodOpen] = useState(false);
+  const [setIntegrationsOpen, setSetIntegrationsOpen] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkDisableOpen, setBulkDisableOpen] = useState(false);
   const [bulkEnableOpen, setBulkEnableOpen] = useState(false);
@@ -2303,6 +2305,13 @@ function ChecksIndexPage() {
         checkUids={selectedList}
         open={moveGroupOpen}
         onOpenChange={setMoveGroupOpen}
+        onApplied={clearSelection}
+      />
+      <SetIntegrationsBulkDialog
+        org={org}
+        checkUids={selectedList}
+        open={setIntegrationsOpen}
+        onOpenChange={setSetIntegrationsOpen}
         onApplied={clearSelection}
       />
       <SetPeriodBulkDialog
@@ -3118,6 +3127,14 @@ function ChecksIndexPage() {
             data-testid="checks-bulk-set-period-button"
           >
             {t("bulkSelection.bulk.setPeriod")}…
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setSetIntegrationsOpen(true)}
+            data-testid="checks-bulk-integrations-button"
+          >
+            {t("bulkSelection.bulk.integrations")}…
           </Button>
           <Button
             variant="outline"

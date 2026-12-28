@@ -65,7 +65,7 @@
     "enabled": "Aktiviert",
     "enabledHelp": "Deaktivierte Kanäle senden keine Benachrichtigungen.",
     "default": "Standard für neue Checks",
-    "defaultHelp": "Vorausgewählt bei neuen Checks. Bestehende Checks bleiben unverändert.",
+    "defaultHelp": "Vorausgewählt bei neuen Checks. Um sie zu bestehenden Checks hinzuzufügen, nutzen Sie die Schaltfläche auf der Seite dieser Integration.",
     "webhookUrl": "Webhook-URL",
     "mattermostBlocks": "Mattermost Blocks verwenden",
     "mattermostBlocksHint": "Reiche, interaktive Karten mit Bestätigen und einem Dashboard-Link senden. Erfordert Mattermost v11.10+ mit aktivierten Mattermost Blocks; ältere Clients zeigen die Karte nicht an. Bestätigen erfordert, dass Mattermost die öffentliche URL dieser SolidPing-Instanz erreichen kann.",
@@ -628,5 +628,22 @@
     "rateLimited": "Telegram begrenzt diesen Bot. Warten Sie eine Minute und testen Sie erneut.",
     "unreachable": "SolidPing konnte Telegram nicht erreichen. Testen Sie es gleich noch einmal.",
     "webhookActive": "Dieser Bot wird von einem anderen Dienst verwendet, seine Chats können daher nicht aufgelistet werden. Geben Sie die Chat-ID von Hand ein."
+  },
+  "existingChecks": {
+    "title": "Bestehende Checks",
+    "lacking_one": "{{count}} von {{total}} Checks benachrichtigt diese Integration nicht.",
+    "lacking_other": "{{count}} von {{total}} Checks benachrichtigen diese Integration nicht.",
+    "all": "Alle Checks benachrichtigen diese Integration.",
+    "button": "Zu bestehenden Checks hinzufügen",
+    "dialogTitle": "Diese Integration zu bestehenden Checks hinzufügen",
+    "someOnly": "Um sie nur zu einigen Checks hinzuzufügen, wählen Sie diese aus in der",
+    "checksList": "Check-Liste",
+    "confirm_one": "Zu {{count}} Check hinzufügen",
+    "confirm_other": "Zu {{count}} Checks hinzufügen",
+    "added_one": "Zu {{count}} Check hinzugefügt",
+    "added_other": "Zu {{count}} Checks hinzugefügt",
+    "partial_one": "{{count}} Check blieb unverändert",
+    "partial_other": "{{count}} Checks blieben unverändert",
+    "failed": "Die Integration konnte nicht zu den Checks hinzugefügt werden"
   }
 }

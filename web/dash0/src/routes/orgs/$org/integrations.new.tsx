@@ -37,6 +37,7 @@ import {
 } from "@/components/integrations/admin-only-note";
 import { useAuth } from "@/contexts/AuthContext";
 import { auditStreamRequest, isAuditDestination } from "@/lib/audit-stream";
+import { useAddToChecksToast } from "@/components/integrations/use-add-to-checks-toast";
 
 interface NewIntegrationSearch {
   type?: ConnectionType;
@@ -89,6 +90,7 @@ function NewIntegrationPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const create = useCreateIntegration(org);
+  const toastWithAddToChecks = useAddToChecksToast(org);
 
   // The URL is the source of truth for the selected type, so reload, shared
   // links and the browser Back button all behave.
@@ -119,7 +121,7 @@ function NewIntegrationPage() {
         settings: form.settings,
         auditStream: auditStreamRequest(form.auditStream, undefined),
       });
-      toast.success(t("created", "Integration created"));
+      toastWithAddToChecks(t("created", "Integration created"), created);
       navigate({
         to: "/orgs/$org/integrations/$integrationUid",
         params: { org, integrationUid: created.uid },

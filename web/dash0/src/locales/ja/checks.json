@@ -2071,7 +2071,24 @@
       "confirm": "削除",
       "deleted_other": "{{count}} 件のチェックを削除しました",
       "failed": "チェックを削除できませんでした",
-      "partial_other": "{{count}} 件のチェックを削除できませんでした"
+      "partial_other": "{{count}} 件のチェックを削除できませんでした",
+      "integrations": "インテグレーション"
+    },
+    "integrations": {
+      "title_other": "{{count}} 件のチェックのインテグレーション",
+      "pick": "これらのチェックにインテグレーションを追加、または削除します。他のインテグレーションは変わりません。",
+      "add": "追加",
+      "remove": "削除",
+      "createHelp": "これらのチェックが失敗したときに通知を受け取れます。",
+      "removeWarning": "インテグレーションがひとつもないチェックは、インテグレーション経由では誰にも通知しません。",
+      "willUpdate_other": "{{count}} 件のチェックが更新されます。",
+      "unchanged_add_other": "{{count}} 件はすでに設定されています。",
+      "unchanged_remove_other": "{{count}} 件には設定されていません。",
+      "willSkip_other": "{{count}} 件のチェックは変更されません。",
+      "previewFailed": "変更をプレビューできませんでした",
+      "confirm": "適用",
+      "updated_other": "{{count}} 件のチェックを更新しました",
+      "failed": "インテグレーションを更新できませんでした"
     }
   },
   "systemd": {

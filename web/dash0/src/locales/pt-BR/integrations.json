@@ -65,7 +65,7 @@
     "enabled": "Ativado",
     "enabledHelp": "Canais desativados nunca enviam notificações.",
     "default": "Padrão para novos monitores",
-    "defaultHelp": "Pré-marcado ao criar um novo monitor. Monitores existentes não são afetados.",
+    "defaultHelp": "Pré-marcado ao criar um novo monitor. Para adicioná-la a monitores existentes, use o botão na página desta integração.",
     "webhookUrl": "URL do webhook",
     "mattermostBlocks": "Usar Mattermost Blocks",
     "mattermostBlocksHint": "Envia cards ricos e interativos com Acknowledge e um link do painel. Requer Mattermost v11.10+ com Mattermost Blocks ativado; clientes mais antigos não renderizam o card. O Acknowledge precisa que o Mattermost alcance a URL pública desta instância do SolidPing.",
@@ -628,5 +628,22 @@
     "rateLimited": "O Telegram está limitando este bot. Espere um minuto e teste novamente.",
     "unreachable": "O SolidPing não conseguiu acessar o Telegram. Teste novamente em instantes.",
     "webhookActive": "Este bot é usado por outro serviço, então os chats não podem ser listados. Informe o ID manualmente."
+  },
+  "existingChecks": {
+    "title": "Monitores existentes",
+    "lacking_one": "{{count}} de {{total}} monitores não avisa esta integração.",
+    "lacking_other": "{{count}} de {{total}} monitores não avisam esta integração.",
+    "all": "Todos os monitores avisam esta integração.",
+    "button": "Adicionar aos monitores existentes",
+    "dialogTitle": "Adicionar esta integração aos monitores existentes",
+    "someOnly": "Para adicioná-la apenas a alguns monitores, selecione-os na",
+    "checksList": "lista de monitores",
+    "confirm_one": "Adicionar a {{count}} monitor",
+    "confirm_other": "Adicionar a {{count}} monitores",
+    "added_one": "Adicionada a {{count}} monitor",
+    "added_other": "Adicionada a {{count}} monitores",
+    "partial_one": "{{count}} monitor ficou inalterado",
+    "partial_other": "{{count}} monitores ficaram inalterados",
+    "failed": "Não foi possível adicionar a integração aos monitores"
   }
 }

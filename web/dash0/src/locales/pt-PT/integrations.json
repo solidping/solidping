@@ -65,7 +65,7 @@
     "enabled": "Ativado",
     "enabledHelp": "Os canais desativados nunca enviam notificações.",
     "default": "Predefinição para novos monitores",
-    "defaultHelp": "Pré-selecionado ao criar um novo monitor. Os monitores existentes não são afetados.",
+    "defaultHelp": "Pré-selecionado ao criar um novo monitor. Para a adicionar aos monitores existentes, use o botão na página desta integração.",
     "webhookUrl": "URL do webhook",
     "mattermostBlocks": "Utilizar Mattermost Blocks",
     "mattermostBlocksHint": "Envia cartões ricos e interativos com Acknowledge e uma ligação do painel. Requer Mattermost v11.10+ com Mattermost Blocks ativado; clientes mais antigos não renderizam o cartão. O Acknowledge precisa de que o Mattermost alcance o URL público desta instância do SolidPing.",
@@ -628,5 +628,22 @@
     "rateLimited": "O Telegram está a limitar este bot. Aguarde um minuto e volte a testar.",
     "unreachable": "O SolidPing não conseguiu contactar o Telegram. Volte a testar dentro de momentos.",
     "webhookActive": "Este bot é usado por outro serviço, pelo que as conversas não podem ser listadas. Introduza o ID manualmente."
+  },
+  "existingChecks": {
+    "title": "Monitores existentes",
+    "lacking_one": "{{count}} de {{total}} monitores não avisa esta integração.",
+    "lacking_other": "{{count}} de {{total}} monitores não avisam esta integração.",
+    "all": "Todos os monitores avisam esta integração.",
+    "button": "Adicionar aos monitores existentes",
+    "dialogTitle": "Adicionar esta integração aos monitores existentes",
+    "someOnly": "Para a adicionar apenas a alguns monitores, selecione-os na",
+    "checksList": "lista de monitores",
+    "confirm_one": "Adicionar a {{count}} monitor",
+    "confirm_other": "Adicionar a {{count}} monitores",
+    "added_one": "Adicionada a {{count}} monitor",
+    "added_other": "Adicionada a {{count}} monitores",
+    "partial_one": "{{count}} monitor ficou inalterado",
+    "partial_other": "{{count}} monitores ficaram inalterados",
+    "failed": "Não foi possível adicionar a integração aos monitores"
   }
 }

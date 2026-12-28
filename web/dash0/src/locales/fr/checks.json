@@ -2141,7 +2141,30 @@
       "deleted_other": "{{count}} checks supprimés",
       "failed": "Impossible de supprimer les checks",
       "partial_one": "{{count}} check n'a pas pu être supprimé",
-      "partial_other": "{{count}} checks n'ont pas pu être supprimés"
+      "partial_other": "{{count}} checks n'ont pas pu être supprimés",
+      "integrations": "Intégrations"
+    },
+    "integrations": {
+      "title_one": "Intégrations de {{count}} contrôle",
+      "title_other": "Intégrations de {{count}} contrôles",
+      "pick": "Ajoutez des intégrations à ces contrôles, ou retirez-en. Leurs autres intégrations ne changent pas.",
+      "add": "Ajouter",
+      "remove": "Retirer",
+      "createHelp": "pour être alerté quand ces contrôles échouent.",
+      "removeWarning": "Un contrôle qui n'a plus aucune intégration n'alerte personne par ses intégrations.",
+      "willUpdate_one": "{{count}} contrôle sera mis à jour.",
+      "willUpdate_other": "{{count}} contrôles seront mis à jour.",
+      "unchanged_add_one": "{{count}} l'a déjà.",
+      "unchanged_add_other": "{{count}} l'ont déjà.",
+      "unchanged_remove_one": "{{count}} ne l'a pas.",
+      "unchanged_remove_other": "{{count}} ne l'ont pas.",
+      "willSkip_one": "{{count}} contrôle restera inchangé.",
+      "willSkip_other": "{{count}} contrôles resteront inchangés.",
+      "previewFailed": "Impossible de prévisualiser le changement",
+      "confirm": "Appliquer",
+      "updated_one": "{{count}} contrôle mis à jour",
+      "updated_other": "{{count}} contrôles mis à jour",
+      "failed": "Impossible de mettre à jour les intégrations"
     }
   },
   "systemd": {

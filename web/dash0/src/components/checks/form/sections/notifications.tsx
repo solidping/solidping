@@ -1,14 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
 import { canNotify } from "@/api/hooks";
 import type { Integration } from "@/api/hooks";
 import {
-  IntegrationIcon,
-  integrationLabel,
-} from "@/components/integrations/integration-icon";
+  IntegrationOption,
+  NoIntegrationYet,
+} from "@/components/integrations/integration-option";
 
 interface NotifyViaSectionProps {
   org: string;
@@ -38,18 +36,7 @@ export function NotifyViaSection({
     return (
       <div className="space-y-2" data-testid="notify-via-section">
         <Label>{t("form.notifyVia")}</Label>
-        <div className="rounded border border-dashed p-3 text-sm text-muted-foreground" data-testid="notify-via-empty">
-          {t("form.noChannelsYet")}{" "}
-          <Link
-            to="/orgs/$org/integrations/new"
-            params={{ org }}
-            data-testid="notify-via-create-link"
-            className="font-medium text-primary underline-offset-4 hover:underline"
-          >
-            {t("form.createOneChannel")}
-          </Link>{" "}
-          {t("form.notifyViaCreateHelp")}
-        </div>
+        <NoIntegrationYet org={org} help={t("form.notifyViaCreateHelp")} />
       </div>
     );
   }
@@ -58,37 +45,15 @@ export function NotifyViaSection({
     <div className="space-y-2" data-testid="notify-via-section">
       <Label>{t("form.notifyVia")}</Label>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {visible.map((c) => {
-          const checked = selected.includes(c.uid);
-          const cbId = `notify-via-${c.uid}`;
-          return (
-            <label
-              key={c.uid}
-              htmlFor={cbId}
-              className="flex items-center gap-2 rounded-md border p-2 cursor-pointer hover:bg-muted/50"
-            >
-              <Checkbox
-                id={cbId}
-                data-testid={cbId}
-                checked={checked}
-                onCheckedChange={() => onToggle(c.uid)}
-              />
-              <IntegrationIcon
-                type={c.type}
-                className="h-4 w-4 text-muted-foreground"
-              />
-              <span className="text-sm flex-1 truncate">{c.name}</span>
-              <span className="text-xs text-muted-foreground">
-                {integrationLabel(c.type)}
-              </span>
-              {!c.enabled && (
-                <Badge variant="outline" className="text-xs">
-                  {t("form.disabledBadge")}
-                </Badge>
-              )}
-            </label>
-          );
-        })}
+        {visible.map((c) => (
+          <IntegrationOption
+            key={c.uid}
+            id={`notify-via-${c.uid}`}
+            integration={c}
+            checked={selected.includes(c.uid)}
+            onToggle={onToggle}
+          />
+        ))}
       </div>
       <p className="text-xs text-muted-foreground">
         {t("form.notifyViaSelectedHelp")}{" "}

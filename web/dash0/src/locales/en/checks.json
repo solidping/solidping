@@ -2141,7 +2141,30 @@
       "deleted_other": "{{count}} checks deleted",
       "failed": "Could not delete the checks",
       "partial_one": "{{count}} check could not be deleted",
-      "partial_other": "{{count}} checks could not be deleted"
+      "partial_other": "{{count}} checks could not be deleted",
+      "integrations": "Integrations"
+    },
+    "integrations": {
+      "title_one": "Integrations of {{count}} check",
+      "title_other": "Integrations of {{count}} checks",
+      "pick": "Add integrations to these checks, or remove them. Their other integrations stay as they are.",
+      "add": "Add",
+      "remove": "Remove",
+      "createHelp": "to be paged when these checks fail.",
+      "removeWarning": "A check left without any integration notifies nobody through its integrations.",
+      "willUpdate_one": "{{count}} check will be updated.",
+      "willUpdate_other": "{{count}} checks will be updated.",
+      "unchanged_add_one": "{{count}} already has it.",
+      "unchanged_add_other": "{{count}} already have it.",
+      "unchanged_remove_one": "{{count}} doesn't have it.",
+      "unchanged_remove_other": "{{count}} don't have it.",
+      "willSkip_one": "{{count}} check will be left untouched.",
+      "willSkip_other": "{{count}} checks will be left untouched.",
+      "previewFailed": "Could not preview the change",
+      "confirm": "Apply",
+      "updated_one": "{{count}} check updated",
+      "updated_other": "{{count}} checks updated",
+      "failed": "Could not update the integrations"
     }
   },
   "systemd": {

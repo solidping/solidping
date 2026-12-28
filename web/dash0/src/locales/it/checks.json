@@ -2141,7 +2141,30 @@
       "deleted_other": "{{count}} controlli eliminati",
       "failed": "Impossibile eliminare i controlli",
       "partial_one": "{{count}} controllo non ha potuto essere eliminato",
-      "partial_other": "{{count}} controlli non hanno potuto essere eliminati"
+      "partial_other": "{{count}} controlli non hanno potuto essere eliminati",
+      "integrations": "Integrazioni"
+    },
+    "integrations": {
+      "title_one": "Integrazioni di {{count}} controllo",
+      "title_other": "Integrazioni di {{count}} controlli",
+      "pick": "Aggiungi integrazioni a questi controlli o rimuovile. Le altre integrazioni restano come sono.",
+      "add": "Aggiungi",
+      "remove": "Rimuovi",
+      "createHelp": "per ricevere un avviso quando questi controlli falliscono.",
+      "removeWarning": "Un controllo senza alcuna integrazione non avvisa nessuno tramite le sue integrazioni.",
+      "willUpdate_one": "{{count}} controllo verrà aggiornato.",
+      "willUpdate_other": "{{count}} controlli verranno aggiornati.",
+      "unchanged_add_one": "{{count}} ce l'ha già.",
+      "unchanged_add_other": "{{count}} ce l'hanno già.",
+      "unchanged_remove_one": "{{count}} non ce l'ha.",
+      "unchanged_remove_other": "{{count}} non ce l'hanno.",
+      "willSkip_one": "{{count}} controllo resterà invariato.",
+      "willSkip_other": "{{count}} controlli resteranno invariati.",
+      "previewFailed": "Impossibile visualizzare l'anteprima della modifica",
+      "confirm": "Applica",
+      "updated_one": "{{count}} controllo aggiornato",
+      "updated_other": "{{count}} controlli aggiornati",
+      "failed": "Impossibile aggiornare le integrazioni"
     }
   },
   "systemd": {
