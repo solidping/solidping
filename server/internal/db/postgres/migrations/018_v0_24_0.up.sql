@@ -9,7 +9,7 @@
 -- ==========================================================================
 -- SECTION: worker-slug-leading-digit
 --
--- `docker run ghcr.io/solidping/solidping` refused to boot roughly three
+-- `docker run ghcr.io/fclairamb/solidping` refused to boot roughly three
 -- times in four. Docker's default hostname is the 12-character hex container
 -- ID, 10 of its 16 possible first characters are digits, and the original
 -- CHECK `^[a-z][a-z0-9-]{2,20}$` — mirrored by config.WorkerSlugPattern,
