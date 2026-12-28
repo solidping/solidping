@@ -5,7 +5,7 @@ import { CopyableCode } from "@/components/shared/copyable-code";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { hasLanMismatch, LAN_SETTING, needsLanSetting } from "@/lib/lan-access";
 
-/** The local networks the checks of an agent may reach, as it reports them. */
+/** The networks the checks of an agent may reach, as it reports them. */
 export function AgentLanAccess({
   agent,
   "data-testid": testId,
@@ -19,12 +19,12 @@ export function AgentLanAccess({
   return (
     <span data-testid={testId} data-mode={access?.mode ?? "not-reported"}>
       {t("privateLocations.lanAccess.label")}:{" "}
-      {access?.mode === "list" ? (
+      {access?.mode === "list" && access.networks.join() === "public" ? (
+        t("privateLocations.lanAccess.publicOnly")
+      ) : access?.mode === "list" ? (
         <code className="break-all rounded bg-muted px-1.5 py-0.5 text-xs">{access.networks.join(", ")}</code>
       ) : access?.mode === "all" ? (
         t("privateLocations.lanAccess.all")
-      ) : access?.mode === "none" ? (
-        t("privateLocations.lanAccess.none")
       ) : access?.mode === "default-all" ? (
         t("privateLocations.lanAccess.defaultAll")
       ) : (
@@ -73,8 +73,8 @@ export function LanAccessWarning({
   );
 }
 
-/** The agents of a location share its checks: a check on a network only some
- * of them reach fails every other time. */
+/** The agents of a location share its checks: a check on a target only
+ * some of them reach fails every other time. */
 export function LanAccessMismatch({ agents }: { agents: AgentInfo[] }) {
   const { t } = useTranslation(["org"]);
   if (!hasLanMismatch(agents)) return null;

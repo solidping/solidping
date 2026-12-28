@@ -284,7 +284,7 @@ type ClientFrame struct {
 	// Runtime. OPTIONAL: an older agent omits it and the server leaves the
 	// stored value as it is; an older server ignores it.
 	System *sysinfo.Info `json:"system,omitempty"`
-	// LANAccess is which local networks the agent's checks may reach (spec
+	// LANAccess is which networks the agent's checks may reach (spec
 	// 2026-12-27-04), sent with Version. OPTIONAL: an older agent omits it.
 	// Read-only: the agent decides its policy, no server frame carries one.
 	LANAccess *LANAccess `json:"lanAccess,omitempty"`
@@ -337,9 +337,10 @@ type ClientFrame struct {
 
 // LANAccess is the network policy of an agent's checks, as it reports it.
 type LANAccess struct {
-	// Mode is all, none, list or default-all (config.LANAccessMode).
+	// Mode is all, list or default-all (config.LANAccessMode).
 	Mode string `json:"mode"`
-	// Networks are the allowed networks in CIDR notation, "list" only.
+	// Networks is the complete list, "list" only: public, private, and
+	// networks in CIDR notation.
 	Networks []string `json:"networks"`
 }
 

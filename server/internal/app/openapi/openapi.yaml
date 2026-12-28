@@ -26128,20 +26128,23 @@ components:
           nullable: true
           readOnly: true
           description: >-
-            Which local networks the checks of this agent may reach. It is set on the agent
+            What the checks of this agent may reach. It is set on the agent
             (`SP_AGENT_ALLOWED_NETWORKS`) and only reported here. Null when the agent did not
             report it (an older agent).
           required: [mode, networks]
           properties:
             mode:
               type: string
-              enum: [all, none, list, default-all]
+              enum: [all, list, default-all]
               description: >-
-                `default-all` reaches every network without the operator having chosen it: an agent
+                `list` reaches what `networks` lists and nothing else. `default-all` reaches
+                every network without the operator having chosen it: an agent
                 enrolled before the setting existed.
             networks:
               type: array
-              description: The allowed networks in CIDR notation, for the `list` mode
+              description: >-
+                For the `list` mode: networks in CIDR notation, `public` (the internet) and
+                `private` (every private network)
               items:
                 type: string
         versionPinned:

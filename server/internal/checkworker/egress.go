@@ -30,7 +30,7 @@ func newEgressGuard(cfg *config.Config, logger *slog.Logger) *egress.Guard {
 	if cfg.IsAgentMode() {
 		access := cfg.AgentLANAccess()
 
-		logPolicy("Local networks the checks of this agent may reach",
+		logPolicy("Networks the checks of this agent may reach",
 			"mode", access.Mode,
 			"networks", access.NetworkStrings(),
 			"host_resources", access.HostResources,
@@ -39,8 +39,21 @@ func newEgressGuard(cfg *config.Config, logger *slog.Logger) *egress.Guard {
 
 		warnIgnoredProxy(allow, egress.EnvAgentAllowedNetworks+"="+string(config.LANAccessAll), logger)
 
-		return egress.New(allow, egress.WithLookup(checkerdef.LookupIPAddr),
-			egress.WithAgentPolicy(access.Networks, access.HostResources))
+		networks := access.Networks
+		if access.Private {
+			networks = append(egress.PrivateNetworks(), networks...)
+		}
+
+		opts := []egress.Option{
+			egress.WithLookup(checkerdef.LookupIPAddr),
+			egress.WithAgentPolicy(networks, access.HostResources),
+		}
+
+		if !allow && !access.Public {
+			opts = append(opts, egress.WithoutPublic())
+		}
+
+		return egress.New(allow, opts...)
 	}
 
 	logPolicy("Egress policy for check targets",

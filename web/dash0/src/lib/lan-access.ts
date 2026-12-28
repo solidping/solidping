@@ -1,7 +1,7 @@
 import type { AgentInfo } from "@/api/hooks";
 import { followsServerVersion } from "@/components/shared/agent-version";
 
-// Which local networks the checks of a private-location agent may reach. It is
+// Which networks the checks of a private-location agent may reach. It is
 // set on the agent (spec 2026-12-27-04): the dashboard shows what the agent
 // reports and gives the line to paste, it never changes it.
 
@@ -19,14 +19,23 @@ export function needsLanSetting(agent: Agent): boolean {
   return !agent.lanAccess || agent.lanAccess.mode === "default-all";
 }
 
+const KEYWORDS = ["public", "private"];
+
+/** The entries of the setting, always in the same order: keywords first. */
+function joinEntries(entries: Iterable<string>): string {
+  const all = [...new Set(entries)];
+  return [
+    ...KEYWORDS.filter((keyword) => all.includes(keyword)),
+    ...all.filter((entry) => !KEYWORDS.includes(entry)).sort(),
+  ].join(",");
+}
+
 /** The value of the setting that gives the access an agent has. An agent too
  * old to report it reaches everything; undefined when nobody knows. */
 export function lanSettingOf(agent: Agent): string | undefined {
   switch (agent.lanAccess?.mode) {
-    case "none":
-      return "none";
     case "list":
-      return [...agent.lanAccess.networks].sort().join(",");
+      return joinEntries(agent.lanAccess.networks);
     case "all":
     case "default-all":
       return "all";
@@ -53,9 +62,7 @@ export function locationLanSetting(agents: AgentInfo[], region: string): string 
     .filter((setting) => setting !== undefined);
 
   if (settings.includes("all")) return "all";
-  const networks = new Set(settings.filter((setting) => setting !== "none").flatMap((s) => s.split(",")));
-  if (networks.size > 0) return [...networks].sort().join(",");
-  return settings.length > 0 ? "none" : "";
+  return joinEntries(settings.flatMap((setting) => setting.split(",")));
 }
 
 function isNetwork(entry: string): boolean {
@@ -78,16 +85,22 @@ function isNetwork(entry: string): boolean {
 }
 
 /**
- * The value to write in the install commands for what the user typed: "none"
+ * The value to write in the install commands for what the user typed: "public"
  * when empty. Null when the agent would refuse it (which also keeps anything
- * but a network out of a shell command).
+ * but a keyword or a network out of a shell command).
  */
 export function normalizeLanSetting(input: string): string | null {
   const entries = input
     .split(",")
     .map((entry) => entry.trim())
+    .map((entry) => (["all", ...KEYWORDS].includes(entry.toLowerCase()) ? entry.toLowerCase() : entry))
     .filter((entry) => entry !== "");
-  if (entries.length === 0) return input.trim() === "" ? "none" : null;
-  if (entries.length === 1 && ["all", "none"].includes(entries[0].toLowerCase())) return entries[0].toLowerCase();
-  return entries.every(isNetwork) ? entries.join(",") : null;
+  if (entries.length === 0) return input.trim() === "" ? "public" : null;
+  if (entries.length === 1 && entries[0] === "all") return "all";
+  return entries.every((entry) => KEYWORDS.includes(entry) || isNetwork(entry)) ? entries.join(",") : null;
+}
+
+/** Whether a value of the setting leaves the internet out. */
+export function refusesPublic(setting: string): boolean {
+  return setting !== "all" && !setting.split(",").includes("public");
 }

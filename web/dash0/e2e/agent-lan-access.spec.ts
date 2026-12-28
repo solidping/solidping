@@ -1,6 +1,6 @@
 import { test, expect, API_BASE, type Page } from "./fixtures";
 
-// Which local networks a private-location agent may reach (spec
+// Which networks a private-location agent may reach (spec
 // 2026-12-27-04). The agents are stubbed on the list endpoint, as in
 // private-locations.spec.ts: a real one needs the WebSocket protocol.
 
@@ -41,7 +41,7 @@ async function stubAgents(page: Page, first: ReturnType<typeof agent>[]) {
   };
 }
 
-test.describe.serial("Local networks of the agents", () => {
+test.describe.serial("Allowed networks of the agents", () => {
   test.beforeEach(async ({ authenticatedPage: page }) => {
     const auth = await headers(page);
     await page.request.delete(`${API_BASE}/api/v1/orgs/test/private-regions/${SLUG}`, { headers: auth });
@@ -97,7 +97,7 @@ test.describe.serial("Local networks of the agents", () => {
   test("a location warns when its agents have different access", async ({ authenticatedPage: page }) => {
     await stubAgents(page, [
       agent("1", { mode: "all", networks: [] }),
-      agent("2", { mode: "none", networks: [] }),
+      agent("2", { mode: "list", networks: ["public"] }),
     ]);
 
     await page.goto(`orgs/test/organization/private-locations/regions/${SLUG}`);
@@ -105,8 +105,8 @@ test.describe.serial("Local networks of the agents", () => {
     await expect(page.getByTestId("lan-access-warning")).toHaveCount(0);
   });
 
-  test("the install commands carry the local networks", async ({ authenticatedPage: page }) => {
-    const setAgents = await stubAgents(page, [agent("1", { mode: "list", networks: ["192.168.1.0/24"] })]);
+  test("the install commands carry the allowed networks", async ({ authenticatedPage: page }) => {
+    const setAgents = await stubAgents(page, [agent("1", { mode: "list", networks: ["public", "192.168.1.0/24"] })]);
     const setting = "SP_AGENT_ALLOWED_NETWORKS";
 
     const runStep = async () => {
@@ -119,9 +119,9 @@ test.describe.serial("Local networks of the agents", () => {
     // An agent added to a location starts with the access of its agents.
     await runStep();
     const field = page.getByTestId("agent-local-networks");
-    await expect(field).toHaveValue("192.168.1.0/24");
+    await expect(field).toHaveValue("public,192.168.1.0/24");
     await expect(page.getByTestId("agent-local-networks-prefilled")).toBeVisible();
-    await expect(page.getByTestId("wizard-snippet-docker-run")).toContainText(`${setting}=192.168.1.0/24`);
+    await expect(page.getByTestId("wizard-snippet-docker-run")).toContainText(`${setting}=public,192.168.1.0/24`);
 
     await field.fill("10.0.0.0/8, fd00:1::/64");
     const value = "10.0.0.0/8,fd00:1::/64";
@@ -133,15 +133,17 @@ test.describe.serial("Local networks of the agents", () => {
     await page.getByTestId("wizard-tab-linux").click();
     await expect(page.getByTestId("wizard-snippet-linux-networks")).toContainText(`${setting}=${value}`);
 
+    await expect(page.getByTestId("agent-local-networks-no-public")).toBeVisible();
+
     await field.fill("192.168.1.5/24");
     await expect(page.getByTestId("agent-local-networks-error")).toBeVisible();
-    await expect(page.getByTestId("wizard-snippet-linux-networks")).toContainText(`${setting}=none`);
+    await expect(page.getByTestId("wizard-snippet-linux-networks")).toContainText(`${setting}=public`);
 
-    // The first agent of a location: nothing until the operator says so.
+    // The first agent of a location: the internet only until the operator says so.
     setAgents([]);
     await runStep();
     await expect(field).toHaveValue("");
-    await expect(page.getByTestId("wizard-snippet-docker-run")).toContainText(`${setting}=none`);
+    await expect(page.getByTestId("wizard-snippet-docker-run")).toContainText(`${setting}=public`);
 
     // One that was never configured reaches everything.
     setAgents([agent("1", { mode: "default-all", networks: [] })]);

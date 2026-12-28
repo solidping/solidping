@@ -38,7 +38,7 @@ l'URL de l'app.
 
 Le service est construit depuis
 [`deploy/digitalocean/Dockerfile`](https://github.com/solidping/solidping/blob/main/deploy/digitalocean/Dockerfile),
-un `FROM ghcr.io/fclairamb/solidping:0.70` d'une ligne : le bouton n'accepte
+un `FROM ghcr.io/solidping/solidping:0.78` d'une ligne : le bouton n'accepte
 qu'une source Git, donc le build tire l'image publiée plutôt que de compiler
 SolidPing.
 
@@ -51,7 +51,7 @@ SolidPing.
 ### Déployer depuis le tableau de bord, sans le bouton {#deploy-from-the-dashboard-without-the-button}
 
 1. **Create App**, puis choisissez **Container image** comme source.
-2. Registre **GitHub Container Registry**, dépôt `solidping/solidping`, tag `0.68`.
+2. Registre **GitHub Container Registry**, dépôt `solidping/solidping`, tag `0.78`.
 3. Définissez le port HTTP sur `4000` et le chemin du health check sur `/api/mgmt/health`.
 4. Ajoutez une **Dev Database** (PostgreSQL), nommée `db`.
 5. Dans les variables d'environnement du service, ajoutez :
@@ -112,8 +112,8 @@ créez un cluster PostgreSQL managé, attachez-le à l'app, et faites pointer
 Avec le bouton, la version est le tag dans `deploy/digitalocean/Dockerfile` de
 la branche depuis laquelle l'app a été créée. Pour épingler votre propre
 version, changez la source du service vers l'image **Container image**
-`ghcr.io/fclairamb/solidping` avec le tag voulu (`0.68` suit les versions
-patch de 0.68) et redéployez. Les migrations de base s'exécutent au démarrage.
+`ghcr.io/solidping/solidping` avec le tag voulu (`0.78` suit les versions
+patch de 0.78) et redéployez. Les migrations de base s'exécutent au démarrage.
 
 ## Droplet avec SQLite {#droplet-with-sqlite}
 

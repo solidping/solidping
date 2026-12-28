@@ -10645,7 +10645,7 @@ export interface AgentInfo {
   /** Local networks its checks may reach (spec 2026-12-27-04): set on the
    * agent, read-only here. `default-all` is every network without its operator
    * having chosen it; null when an older agent does not report it. */
-  lanAccess?: { mode: "all" | "none" | "list" | "default-all"; networks: string[] } | null;
+  lanAccess?: { mode: "all" | "list" | "default-all"; networks: string[] } | null;
   /** When the agent started and why; absent when it did not report it. */
   startedAt?: string;
   startReason?: AgentStartReason;

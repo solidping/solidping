@@ -216,7 +216,7 @@ const DOCKER_RUN = `docker run -d \\
   --name solidping \\
   -p 4000:4000 \\
   -v solidping-data:/data \\
-  ghcr.io/fclairamb/solidping:latest`;
+  ghcr.io/solidping/solidping:latest`;
 
 const check = <polyline points="20 6 9 17 4 12" />;
 

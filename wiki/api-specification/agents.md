@@ -58,9 +58,9 @@ every approved call, with the version, as for a `describe` frame. The device the
 connects to `/agent/ws` with signed headers. `GET /agents` returns it as
 `description`, `null` for an agent that never sent one.
 
-`GET /agents` also returns `lanAccess` (read-only): `{"mode": "all" | "none" | "list" |
-"default-all", "networks": ["192.168.1.0/24"]}`, the local networks the agent says
-its checks may reach, `null` when it never said. `default-all` is an agent enrolled
+`GET /agents` also returns `lanAccess` (read-only): `{"mode": "all" | "list" |
+"default-all", "networks": ["public", "192.168.1.0/24"]}`, what the agent says its checks may
+reach (`public` and `private` are keywords, and a list without `public` has no internet), `null` when it never said. `default-all` is an agent enrolled
 before v0.79 without the setting. No request changes it: the operator sets
 `SP_AGENT_ALLOWED_NETWORKS` on the agent.
 

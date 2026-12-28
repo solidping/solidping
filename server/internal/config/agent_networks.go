@@ -9,8 +9,9 @@ import (
 	"strings"
 )
 
-// EnvAgentAllowedNetworks lists the local networks the checks of a deported
-// agent may reach (spec 2026-12-27-04). Mirrors egress.EnvAgentAllowedNetworks.
+// EnvAgentAllowedNetworks lists everything the checks of a deported agent may
+// reach (spec 2026-12-27-04): "all", or a list of networks and of the keywords
+// "public" and "private". Mirrors egress.EnvAgentAllowedNetworks.
 const EnvAgentAllowedNetworks = "SP_AGENT_ALLOWED_NETWORKS"
 
 // LANAccessGraceEnd is when agents enrolled before the LAN allowlist stop
@@ -21,16 +22,21 @@ const LANAccessGraceEnd = "July 1, 2027"
 // ErrInvalidAllowedNetworks is returned for a bad SP_AGENT_ALLOWED_NETWORKS.
 var ErrInvalidAllowedNetworks = errors.New("invalid " + EnvAgentAllowedNetworks)
 
-// LANAccessMode says which non-public addresses the checks of an agent may
-// reach.
+const (
+	// AllowedPublic is the entry for every public address.
+	AllowedPublic = "public"
+	// AllowedPrivate is the entry for the private networks
+	// (egress.PrivateNetworks). Loopback and link-local are not among them.
+	AllowedPrivate = "private"
+)
+
+// LANAccessMode says which addresses the checks of an agent may reach.
 type LANAccessMode string
 
 const (
 	// LANAccessAll reaches every address.
 	LANAccessAll LANAccessMode = "all"
-	// LANAccessNone reaches no non-public address.
-	LANAccessNone LANAccessMode = "none"
-	// LANAccessList reaches the non-public addresses of the listed networks.
+	// LANAccessList reaches what is listed and nothing else.
 	LANAccessList LANAccessMode = "list"
 	// LANAccessDefaultAll is LANAccessAll that nobody chose: an agent enrolled
 	// before the allowlist existed, until LANAccessGraceEnd.
@@ -41,7 +47,10 @@ const (
 // agent alone: nothing the server sends feeds it.
 type LANAccess struct {
 	Mode LANAccessMode
-	// Networks are the allowed networks, LANAccessList only.
+	// Public and Private are the keywords of the list, Networks its networks.
+	// LANAccessList only.
+	Public   bool
+	Private  bool
 	Networks []netip.Prefix
 	// Source names the rule that decided, for the startup log.
 	Source string
@@ -56,9 +65,19 @@ type LANAccess struct {
 	Contradicted bool
 }
 
-// NetworkStrings returns the allowed networks as text, empty but not nil.
+// NetworkStrings returns the entries of the list as text, keywords first.
+// Empty but not nil.
 func (a *LANAccess) NetworkStrings() []string {
-	out := make([]string, 0, len(a.Networks))
+	out := make([]string, 0, len(a.Networks)+2)
+
+	if a.Public {
+		out = append(out, AllowedPublic)
+	}
+
+	if a.Private {
+		out = append(out, AllowedPrivate)
+	}
+
 	for i := range a.Networks {
 		out = append(out, a.Networks[i].String())
 	}
@@ -71,83 +90,98 @@ func (a *LANAccess) AllowsAll() bool {
 	return a.Mode == LANAccessAll || a.Mode == LANAccessDefaultAll
 }
 
-// AllowedNetworkPrefixes parses SP_AGENT_ALLOWED_NETWORKS. The mode is empty
-// when the setting is not set.
-func (a *AgentConfig) AllowedNetworkPrefixes() (LANAccessMode, []netip.Prefix, error) {
+// publicOnly reports whether the policy is the public addresses and nothing
+// else, which is what SP_EGRESS_ALLOW_PRIVATE=false means.
+func (a *LANAccess) publicOnly() bool {
+	return a.Mode == LANAccessList && a.Public && !a.Private && len(a.Networks) == 0
+}
+
+// ParseAllowedNetworks parses SP_AGENT_ALLOWED_NETWORKS into a mode and what it
+// lists. The mode is empty when the setting is not set.
+func (a *AgentConfig) ParseAllowedNetworks() (LANAccess, error) {
 	if len(a.AllowedNetworks) == 0 {
-		return "", nil, nil
+		return LANAccess{}, nil
 	}
 
-	if len(a.AllowedNetworks) == 1 {
-		switch LANAccessMode(a.AllowedNetworks[0]) { //nolint:exhaustive // the other modes are not values of the setting
-		case LANAccessAll:
-			return LANAccessAll, nil, nil
-		case LANAccessNone:
-			return LANAccessNone, nil, nil
-		}
+	if len(a.AllowedNetworks) == 1 && a.AllowedNetworks[0] == string(LANAccessAll) {
+		return LANAccess{Mode: LANAccessAll}, nil
 	}
 
-	out := make([]netip.Prefix, 0, len(a.AllowedNetworks))
+	access := LANAccess{Mode: LANAccessList}
 
 	for _, entry := range a.AllowedNetworks {
-		if entry == string(LANAccessAll) || entry == string(LANAccessNone) {
-			return "", nil, fmt.Errorf("%w: %q cannot be combined with other entries", ErrInvalidAllowedNetworks, entry)
-		}
+		switch entry {
+		case string(LANAccessAll):
+			return LANAccess{}, fmt.Errorf("%w: %q cannot be combined with other entries", ErrInvalidAllowedNetworks, entry)
+		case AllowedPublic:
+			access.Public = true
+		case AllowedPrivate:
+			access.Private = true
+		default:
+			prefix, err := parseAllowedNetwork(entry)
+			if err != nil {
+				return LANAccess{}, err
+			}
 
-		prefix, err := netip.ParsePrefix(entry)
-		if err != nil {
-			return "", nil, fmt.Errorf("%w: %q is not a network such as 192.168.1.0/24: %w",
-				ErrInvalidAllowedNetworks, entry, err)
+			access.Networks = append(access.Networks, prefix)
 		}
-
-		if prefix.Addr().Is4In6() {
-			return "", nil, fmt.Errorf("%w: %q: write the IPv4 network itself", ErrInvalidAllowedNetworks, entry)
-		}
-
-		if prefix != prefix.Masked() {
-			return "", nil, fmt.Errorf("%w: %q has host bits set (use %s)",
-				ErrInvalidAllowedNetworks, entry, prefix.Masked())
-		}
-
-		out = append(out, prefix)
 	}
 
-	return LANAccessList, out, nil
+	return access, nil
+}
+
+func parseAllowedNetwork(entry string) (netip.Prefix, error) {
+	prefix, err := netip.ParsePrefix(entry)
+	if err != nil {
+		return prefix, fmt.Errorf("%w: %q is not %q, %q, or a network such as 192.168.1.0/24: %w",
+			ErrInvalidAllowedNetworks, entry, AllowedPublic, AllowedPrivate, err)
+	}
+
+	if prefix.Addr().Is4In6() {
+		return prefix, fmt.Errorf("%w: %q: write the IPv4 network itself", ErrInvalidAllowedNetworks, entry)
+	}
+
+	if prefix != prefix.Masked() {
+		return prefix, fmt.Errorf("%w: %q has host bits set (use %s)",
+			ErrInvalidAllowedNetworks, entry, prefix.Masked())
+	}
+
+	return prefix, nil
 }
 
 // AgentLANAccess resolves the network policy of a deported agent, first match
 // wins: SP_AGENT_ALLOWED_NETWORKS, SP_EGRESS_ALLOW_PRIVATE, the marker of the
 // agent's keys, then the unrestricted access of agents enrolled before it. An
-// invalid setting (Validate refuses it at startup) reaches no private address.
+// invalid setting (Validate refuses it at startup) reaches nothing.
 // The agent's own host is a separate question that only SP_EGRESS_ALLOW_PRIVATE
 // answers: choosing networks never reopens what "false" closed.
 func (c *Config) AgentLANAccess() LANAccess {
 	legacy := c.Egress.AllowPrivateTargets
-	hostResources := legacy == nil || *legacy
 
-	mode, networks, err := c.Agent.AllowedNetworkPrefixes()
+	access, err := c.Agent.ParseAllowedNetworks()
 	if err != nil {
-		return LANAccess{Mode: LANAccessNone, Source: err.Error()}
+		return LANAccess{Mode: LANAccessList, Source: err.Error()}
 	}
+
+	access.HostResources = legacy == nil || *legacy
 
 	switch {
-	case mode != "":
-		return LANAccess{
-			Mode: mode, Networks: networks, Source: EnvAgentAllowedNetworks, HostResources: hostResources,
-			Contradicted: legacy != nil && (*legacy && mode != LANAccessAll || !*legacy && mode != LANAccessNone),
-		}
+	case access.Mode != "":
+		access.Source = EnvAgentAllowedNetworks
+		access.Contradicted = legacy != nil &&
+			(*legacy && access.Mode != LANAccessAll || !*legacy && !access.publicOnly())
 	case legacy != nil && *legacy:
-		return LANAccess{Mode: LANAccessAll, Source: EnvEgressAllowPrivate, HostResources: true}
+		access.Mode, access.Source = LANAccessAll, EnvEgressAllowPrivate
 	case legacy != nil:
-		return LANAccess{Mode: LANAccessNone, Source: EnvEgressAllowPrivate}
+		access.Mode, access.Public, access.Source = LANAccessList, true, EnvEgressAllowPrivate
 	case c.Agent.LANRestricted:
-		return LANAccess{Mode: LANAccessNone, Source: "default for a new agent", HostResources: true}
+		access.Mode, access.Public, access.Source = LANAccessList, true, "default for a new agent"
 	default:
-		return LANAccess{
-			Mode: LANAccessDefaultAll, Source: "default for an agent enrolled before " + EnvAgentAllowedNetworks,
-			HostResources: true,
-		}
+		access.Mode = LANAccessDefaultAll
+		access.Source = "default for an agent enrolled before " + EnvAgentAllowedNetworks
 	}
+
+	return access
 }
 
 // applyAgentAllowedNetworksEnv reads SP_AGENT_ALLOWED_NETWORKS. A blank value
@@ -192,7 +226,7 @@ func (a *AgentConfig) validate() error {
 		return err
 	}
 
-	_, _, err := a.AllowedNetworkPrefixes()
+	_, err := a.ParseAllowedNetworks()
 
 	return err
 }

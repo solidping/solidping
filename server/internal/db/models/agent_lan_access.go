@@ -11,14 +11,15 @@ import (
 // than text or JSON into an AgentLANAccess.
 var ErrAgentLANAccessScanType = errors.New("unsupported type for AgentLANAccess")
 
-// AgentLANAccess is which local networks the checks of an agent may reach, as
+// AgentLANAccess is which networks the checks of an agent may reach, as
 // it reported it (spec 2026-12-27-04), stored as one JSON column
 // (workers.agent_lan_access). Informational: nothing sends it back to an agent.
 type AgentLANAccess struct {
-	// Mode is all, none, list or default-all: unrestricted without anybody
+	// Mode is all, list or default-all: unrestricted without anybody
 	// having chosen it.
 	Mode string `json:"mode"`
-	// Networks are the allowed networks in CIDR notation, "list" only.
+	// Networks is the complete list, "list" only: public, private, and
+	// networks in CIDR notation.
 	Networks []string `json:"networks"`
 }
 

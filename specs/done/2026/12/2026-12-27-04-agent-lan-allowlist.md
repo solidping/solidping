@@ -5,6 +5,8 @@ effort: high
 
 # Private agents: the operator chooses which local networks checks may reach
 
+> **Changed on 2026-12-28, before the first release.** The list is now everything the checks may reach, so an operator can also cut the internet. Two keywords join the networks: `public` (every public address) and `private` (RFC 1918, CGNAT and ULA, without loopback nor link-local). `public,192.168.1.0/24` is the internet and one network, `private` the local networks only, `192.168.1.0/24` that network and nothing else. `none` is gone: `public` replaces it wherever this spec says `none`, including the default of a new agent and `SP_EGRESS_ALLOW_PRIVATE=false`. The reported modes are `all`, `list` and `default-all`. A refused check is told the same thing for a public and a private address.
+
 ## Problem
 
 A private-location agent can reach its whole LAN by default (`Config.EgressAllowsPrivateTargets`, `server/internal/config/config.go`, returns true for the agent role). Checks are created in the dashboard, so whoever controls the organization can point the agent at any device its host can reach. The operator of the agent has only one switch, `SP_EGRESS_ALLOW_PRIVATE=false`, which blocks all of the LAN.

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { agentImage } from "@/lib/agent-image";
 import { linuxInstallCommand } from "@/lib/agent-install";
-import { LAN_SETTING, locationLanSetting, normalizeLanSetting } from "@/lib/lan-access";
+import { LAN_SETTING, locationLanSetting, normalizeLanSetting, refusesPublic } from "@/lib/lan-access";
 
 /**
  * Every way to run a private-location agent, with this server's URL and the
@@ -16,7 +16,7 @@ import { LAN_SETTING, locationLanSetting, normalizeLanSetting } from "@/lib/lan-
  * enrollment token dialog of the private locations page.
  *
  * `region` is the location the token enrolls in (`@dc1`): its agents share its
- * checks, so the new one starts with the local networks they reach.
+ * checks, so the new one starts with the networks they reach.
  */
 export function AgentInstallOptions({ org, region, token }: { org: string; region: string; token: string }) {
   const { t } = useTranslation(["org"]);
@@ -31,7 +31,7 @@ export function AgentInstallOptions({ org, region, token }: { org: string; regio
   const [typed, setTyped] = useState<string | null>(null);
   const networks = typed ?? proposed;
   const normalized = normalizeLanSetting(networks);
-  const lan = normalized ?? "none";
+  const lan = normalized ?? "public";
   const linux = linuxInstallCommand(serverUrl, token);
 
   // The agent exits 0 when the server asks it to upgrade: without a restart
@@ -136,7 +136,7 @@ spec:
         <Input
           id="agent-local-networks"
           data-testid="agent-local-networks"
-          placeholder="192.168.1.0/24"
+          placeholder="public,192.168.1.0/24"
           value={networks}
           onChange={(event) => setTyped(event.target.value)}
           aria-invalid={normalized === null}
@@ -146,6 +146,11 @@ spec:
         {normalized === null && (
           <p className="text-xs text-destructive" data-testid="agent-local-networks-error">
             {t("privateLocations.lanAccess.invalid")}
+          </p>
+        )}
+        {normalized !== null && refusesPublic(normalized) && (
+          <p className="text-xs text-status-warning-foreground" data-testid="agent-local-networks-no-public">
+            {t("privateLocations.lanAccess.noPublic")}
           </p>
         )}
         {typed === null && proposed !== "" && (

@@ -652,22 +652,23 @@
       "inProgress": "La rotazione precedente sta ancora risigillando le credenziali"
     },
     "lanAccess": {
-      "label": "Reti locali",
-      "help": "Reti della tua LAN che i check di questo agente possono raggiungere, per esempio 192.168.1.0/24,10.0.5.10/32. \"all\" consente tutte le reti. Vuoto: nessuna. L'impostazione resta sull'agente: SolidPing non può modificarla.",
-      "invalid": "Inserisci reti come 192.168.1.0/24, separate da virgole, oppure \"all\" o \"none\". Fino ad allora i comandi qui sotto usano \"none\".",
+      "label": "Reti consentite",
+      "help": "Tutto ciò che i check di questo agente possono raggiungere: \"public\" per Internet, \"private\" per tutte le reti locali, oppure reti come 192.168.1.0/24, separate da virgole. \"all\" consente tutto. Vuoto: \"public\". L'impostazione resta sull'agente: SolidPing non può modificarla.",
+      "invalid": "Inserisci \"public\", \"private\" o reti come 192.168.1.0/24, separate da virgole, oppure solo \"all\". Fino ad allora i comandi qui sotto usano \"public\".",
+      "noPublic": "Senza \"public\", i check di questo agente non possono raggiungere Internet.",
       "prefilled": "Compilato con l'accesso degli agenti online di questa posizione, perché ne condividono i check.",
       "linuxLine": "L'installer non ha ancora un'opzione per le reti locali: aggiungi questa riga a /var/lib/solidping/config.env, poi riavvia il servizio.",
       "all": "Tutte le reti",
-      "none": "Nessuna rete locale",
+      "publicOnly": "Solo Internet",
       "defaultAll": "Tutte le reti (non ancora scelto)",
       "notReported": "Non comunicato",
       "warningTitle": "Scegli le reti locali di questo agente",
-      "warning": "Dal 1° luglio 2027 dovrai consentire esplicitamente a questo agente di raggiungere la tua rete locale. Imposta SP_AGENT_ALLOWED_NETWORKS sull'agente con le reti che può raggiungere, oppure \"all\" per mantenere il comportamento attuale.",
+      "warning": "Dal 1° luglio 2027 dovrai consentire esplicitamente a questo agente di raggiungere la tua rete locale. Imposta SP_AGENT_ALLOWED_NETWORKS sull'agente con ciò che può raggiungere, per esempio \"public,192.168.1.0/24\", oppure \"all\" per mantenere il comportamento attuale.",
       "bannerTitle": "Agenti senza impostazione delle reti locali",
       "agents": "Agenti: {{names}}",
       "setting": "Impostazione da aggiungere sull'agente per mantenere il comportamento attuale:",
       "mismatchTitle": "Gli agenti di questa posizione hanno accessi diversi",
-      "mismatch": "Condividono i suoi check, quindi un check su una rete locale fallisce ogni volta che viene eseguito da un agente che non può raggiungerla. Dai a tutti lo stesso SP_AGENT_ALLOWED_NETWORKS."
+      "mismatch": "Condividono i suoi check, quindi un check fallisce ogni volta che viene eseguito da un agente che non può raggiungere la sua destinazione. Dai a tutti lo stesso SP_AGENT_ALLOWED_NETWORKS."
     }
   },
   "accessRedirect": {

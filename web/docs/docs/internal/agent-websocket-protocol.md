@@ -324,7 +324,7 @@ changes.
 | `uptimeSeconds` | Since v0.79. How long ago the worker started, a whole number. A duration, so that a wrong clock does not matter. The dashboard counts up from there: do not send it again on the same connection. Omit it when unknown: the server then forgets the previous one. |
 | `startReason` | Since v0.79. Why it started, with `uptimeSeconds`: `power-on`, `restart`, `update`, `crash`, `watchdog` (it had stopped responding), `brownout` (the power supply dipped) or `unknown`. Any other value is ignored. |
 | `autoUpgrade`, `runtime`, `system`, `pool`, `plugins` | Optional, as on `enroll` and `claim`. |
-| `lanAccess` | Optional, since v0.79. Which local networks the worker lets its checks reach, as its operator set them: `mode` (`all`, `none`, `list`, or `default-all` when nobody chose yet) and `networks` (the prefixes of a `list`). Display only: the server never sends one back. A worker that has no such setting leaves it out. |
+| `lanAccess` | Optional, since v0.79. What the worker lets its checks reach, as its operator set them: `mode` (`all`, `list`, or `default-all` when nobody chose yet) and `networks` (the complete `list`: `public`, `private` and prefixes). Display only: the server never sends one back. A worker that has no such setting leaves it out. |
 
 Both lists are closed: a name that is missing is something the worker cannot do.
 The server stores the description, shows it in the dashboard, and uses it until

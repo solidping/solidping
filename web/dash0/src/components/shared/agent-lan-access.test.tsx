@@ -16,13 +16,13 @@ const agent = (name: string, lanAccess: AgentInfo["lanAccess"]): AgentInfo => ({
 describe("AgentLanAccess", () => {
   it.each([
     [{ mode: "all", networks: [] }, "Every network"],
-    [{ mode: "none", networks: [] }, "No local network"],
-    [{ mode: "list", networks: ["10.0.0.0/8", "fd00::/8"] }, "10.0.0.0/8, fd00::/8"],
+    [{ mode: "list", networks: ["public"] }, "Internet only"],
+    [{ mode: "list", networks: ["public", "10.0.0.0/8"] }, "public, 10.0.0.0/8"],
     [{ mode: "default-all", networks: [] }, "Every network (not chosen yet)"],
     [null, "Not reported"],
   ] as [AgentInfo["lanAccess"], string][])("shows %j", (access, text) => {
     render(<AgentLanAccess agent={agent("acme", access)} data-testid="lan" />);
-    expect(screen.getByTestId("lan").textContent).toBe(`Local networks: ${text}`);
+    expect(screen.getByTestId("lan").textContent).toBe(`Allowed networks: ${text}`);
   });
 });
 
@@ -30,7 +30,7 @@ describe("the warnings", () => {
   it("names the agents without a setting, and gives the line to add", () => {
     render(
       <LanAccessWarning
-        agents={[agent("open-one", { mode: "default-all", networks: [] }), agent("set-one", { mode: "none", networks: [] })]}
+        agents={[agent("open-one", { mode: "default-all", networks: [] }), agent("set-one", { mode: "list", networks: ["public"] })]}
         names
         data-testid="warning"
       />,
@@ -43,7 +43,7 @@ describe("the warnings", () => {
   });
 
   it("says nothing once every agent is configured alike", () => {
-    const agents = [agent("a", { mode: "none", networks: [] }), agent("b", { mode: "none", networks: [] })];
+    const agents = [agent("a", { mode: "list", networks: ["public"] }), agent("b", { mode: "list", networks: ["public"] })];
     render(<LanAccessWarning agents={agents} data-testid="warning" />);
     render(<LanAccessMismatch agents={agents} />);
     expect(screen.queryByTestId("warning")).toBeNull();
@@ -51,7 +51,7 @@ describe("the warnings", () => {
   });
 
   it("says when agents differ", () => {
-    render(<LanAccessMismatch agents={[agent("a", { mode: "none", networks: [] }), agent("b", null)]} />);
+    render(<LanAccessMismatch agents={[agent("a", { mode: "list", networks: ["public"] }), agent("b", null)]} />);
     expect(screen.getByTestId("lan-access-mismatch")).toBeTruthy();
   });
 });

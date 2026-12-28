@@ -21,7 +21,7 @@ se connecter à des **adresses non publiques**.
 |---|---|
 | Auto-hébergé (`SP_DEPLOYMENT_MODE=self-hosted`, le défaut) | Autorisées |
 | Workers partagés SaaS (`SP_DEPLOYMENT_MODE=saas`) | **Refusées** |
-| [Agent de localisation privée](/features/private-locations) (`SP_NODE_ROLE=agent`) | Les réseaux que son opérateur liste, aucun par défaut ; toutes les adresses pour un agent enrôlé avant la v0.79 (voir [Agents de localisation privée](#agents)) |
+| [Agent de localisation privée](/features/private-locations) (`SP_NODE_ROLE=agent`) | Ce que son opérateur liste, Internet seulement par défaut ; toutes les adresses pour un agent enrôlé avant la v0.79 (voir [Agents de localisation privée](#agents)) |
 
 La politique est évaluée dans le processus qui établit la connexion, à partir
 de sa propre configuration. Un contrôle placé sur une localisation privée
@@ -43,13 +43,14 @@ d'environnement.
 
 ### Agents de localisation privée {#agents}
 
-*Depuis la v0.79*, l'opérateur d'un agent liste les réseaux locaux que ses
-contrôles peuvent atteindre, sur l'agent lui-même :
-`SP_AGENT_ALLOWED_NETWORKS=192.168.1.0/24,fd00:1::/64`, `all` ou `none`. Pour
-les réseaux, ce réglage l'emporte sur `SP_EGRESS_ALLOW_PRIVATE` ; quand les deux se
+*Depuis la v0.79*, l'opérateur d'un agent liste tout ce que ses contrôles
+peuvent atteindre, sur l'agent lui-même : `public` (Internet), `private` (tous
+les réseaux privés) et des réseaux, comme
+`SP_AGENT_ALLOWED_NETWORKS=public,192.168.1.0/24`, ou `all`. Sans `public`, les
+adresses publiques sont refusées aussi. Pour les réseaux, ce réglage l'emporte sur `SP_EGRESS_ALLOW_PRIVATE` ; quand les deux se
 contredisent, l'agent journalise un avertissement. Le serveur ne peut pas le
 modifier. Voir
-[Choisir les réseaux locaux que l'agent peut atteindre](/features/private-locations#local-networks)
+[Choisir les réseaux que l'agent peut atteindre](/features/private-locations#local-networks)
 pour les défauts et le changement du **1er juillet 2027**.
 
 Il ne choisit que des réseaux. `SP_EGRESS_ALLOW_PRIVATE=false` refuse aussi ce
@@ -57,8 +58,8 @@ qui se trouve sur la machine de l'agent (socket Docker, sockets Unix, systemd,
 contrôle `host`), et le fait toujours quelle que soit la valeur de
 `SP_AGENT_ALLOWED_NETWORKS`, `all` compris.
 
-Un réseau listé vaut pour tout ce qui suit : redirections, noms qui résolvent
-vers une adresse privée, pilotes, scripts et contrôles navigateur. Les formes
+La liste vaut pour tout ce qui suit : redirections, noms qui résolvent vers une
+adresse qui n'y est pas, pilotes, scripts et contrôles navigateur. Les formes
 IPv6 qui portent une adresse IPv4 sont comparées comme cette adresse IPv4.
 
 ## Ce qui est refusé {#what-is-refused}
@@ -110,8 +111,8 @@ an operator can allow private targets on this worker with SP_EGRESS_ALLOW_PRIVAT
 Sur un agent, il nomme le réglage propre à l'agent :
 
 ```
-target resolves to a non-public address, denied by egress policy: internal.acme.com;
-the operator of this agent can allow the network it is on with SP_AGENT_ALLOWED_NETWORKS
+target is not on a network the checks of this agent may reach, denied by egress policy:
+internal.acme.com; its operator can allow it with SP_AGENT_ALLOWED_NETWORKS
 ```
 
 Pour ce qui se trouve sur la machine de l'agent, il nomme le réglage qui le refuse :

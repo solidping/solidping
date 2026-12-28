@@ -182,7 +182,7 @@ func TestRunLANAccess(t *testing.T) {
 	refused := func(cfg *config.Config) {
 		result, access, hit := runOnce(t, cfg)
 		r.False(hit, "the private target is never contacted")
-		r.Equal(&agents.LANAccess{Mode: "none", Networks: []string{}}, access)
+		r.Equal(&agents.LANAccess{Mode: "list", Networks: []string{"public"}}, access)
 		r.Contains(result.Output["error"], config.EnvAgentAllowedNetworks)
 		r.NotContains(logs.String(), "Starting July 1, 2027")
 	}

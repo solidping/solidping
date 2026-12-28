@@ -11,7 +11,7 @@ this page does not duplicate it.
 Prerequisites this listing depends on, both delivered by
 `specs/done/2026/09/2026-09-16-03-casaos-app-store-listing.md`:
 
-- `ghcr.io/fclairamb/solidping` publishes `linux/amd64` **and** `linux/arm64` (the
+- `ghcr.io/solidping/solidping` publishes `linux/amd64` **and** `linux/arm64` (the
   `docker` job in `.github/workflows/ci.yml`).
 - The image has a container `HEALTHCHECK` via the `solidping healthcheck` subcommand
   (`internal/healthcheck`) — the distroless runtime has no shell/curl, so nothing else

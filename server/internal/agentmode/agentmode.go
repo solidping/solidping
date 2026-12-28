@@ -171,8 +171,8 @@ func agentName(cfg *config.Config) string {
 // lanAccessWarning is logged at each start by an agent enrolled before the LAN
 // allowlist whose operator has not chosen yet. dash0 and the docs say the same.
 const lanAccessWarning = "Starting " + config.LANAccessGraceEnd + ", you will need to explicitly allow this agent " +
-	"to reach your local network. Set " + config.EnvAgentAllowedNetworks + " on the agent to the networks it may " +
-	"reach, or to \"all\" to keep the current behavior."
+	"to reach your local network. Set " + config.EnvAgentAllowedNetworks + " on the agent to what its checks may " +
+	"reach, such as \"public,192.168.1.0/24\", or to \"all\" to keep the current behavior."
 
 // logLANAccess warns about a local network policy the operator should look at.
 // The policy itself is logged with the egress guard.
@@ -260,7 +260,7 @@ func backendOptions(
 			System:       &system,
 			StartedAt:    time.Now(),
 		}),
-		// Which local networks its checks may reach, for the dashboard only.
+		// Which networks its checks may reach, for the dashboard only.
 		backend.WithLANAccess(&agents.LANAccess{Mode: string(lanAccess.Mode), Networks: lanAccess.NetworkStrings()}),
 		// A downloaded binary that reached its server is healthy: reset its
 		// crash counter.

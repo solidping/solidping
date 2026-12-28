@@ -20,7 +20,7 @@ to **non-public addresses**.
 |---|---|
 | Self-hosted (`SP_DEPLOYMENT_MODE=self-hosted`, the default) | Allowed |
 | SaaS shared workers (`SP_DEPLOYMENT_MODE=saas`) | **Denied** |
-| [Private-location agent](/features/private-locations) (`SP_NODE_ROLE=agent`) | The networks its operator lists, none by default; every address for an agent enrolled before v0.79 (see [Private-location agents](#agents)) |
+| [Private-location agent](/features/private-locations) (`SP_NODE_ROLE=agent`) | What its operator lists, the internet only by default; every address for an agent enrolled before v0.79 (see [Private-location agents](#agents)) |
 
 The policy is evaluated in the process that dials, from its own configuration.
 A check placed on a private location runs on your agent and may reach the
@@ -39,20 +39,21 @@ and only read the environment variable.
 
 ### Private-location agents {#agents}
 
-*Since v0.79*, the operator of an agent lists the local networks its checks may
-reach, on the agent itself: `SP_AGENT_ALLOWED_NETWORKS=192.168.1.0/24,fd00:1::/64`,
-`all` or `none`. For the networks, it wins over `SP_EGRESS_ALLOW_PRIVATE`; when
+*Since v0.79*, the operator of an agent lists everything its checks may
+reach, on the agent itself: `public` (the internet), `private` (every private
+network) and networks, such as `SP_AGENT_ALLOWED_NETWORKS=public,192.168.1.0/24`,
+or `all`. Without `public`, public addresses are refused too. For the networks, it wins over `SP_EGRESS_ALLOW_PRIVATE`; when
 the two contradict each other, the agent logs a warning. The server cannot
 change it. See
-[Choose the local networks the agent may reach](/features/private-locations#local-networks)
+[Choose the networks the agent may reach](/features/private-locations#local-networks)
 for the defaults and the change of **July 1, 2027**.
 
 It chooses networks only. `SP_EGRESS_ALLOW_PRIVATE=false` also refuses what is on
 the agent's own host (Docker socket, Unix sockets, systemd, `host` check), and
 still does with any value of `SP_AGENT_ALLOWED_NETWORKS`, `all` included.
 
-A listed network applies to everything below: redirects, names that resolve to a
-private address, drivers, scripts and browser checks. IPv6 forms that carry an
+The list applies to everything below: redirects, names that resolve to an address
+outside it, drivers, scripts and browser checks. IPv6 forms that carry an
 IPv4 address are compared as that IPv4 address.
 
 ## What is refused
@@ -103,8 +104,8 @@ an operator can allow private targets on this worker with SP_EGRESS_ALLOW_PRIVAT
 On an agent, it names the agent's own setting instead:
 
 ```
-target resolves to a non-public address, denied by egress policy: internal.acme.com;
-the operator of this agent can allow the network it is on with SP_AGENT_ALLOWED_NETWORKS
+target is not on a network the checks of this agent may reach, denied by egress policy:
+internal.acme.com; its operator can allow it with SP_AGENT_ALLOWED_NETWORKS
 ```
 
 For something on the agent's own host, it names the switch that refuses it:

@@ -42,7 +42,7 @@ One command, one open port, and you are monitoring:
 
 ```bash
 docker run --pull always -p 4000:4000 --name solidping --hostname solidping -v solidping-data:/data \
-  -e SP_ADMIN_PASSWORD='solidpass' ghcr.io/fclairamb/solidping
+  -e SP_ADMIN_PASSWORD='solidpass' ghcr.io/solidping/solidping
 ```
 
 > [!IMPORTANT]

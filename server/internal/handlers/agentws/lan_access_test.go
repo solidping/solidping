@@ -11,7 +11,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
-// What an agent says of the local networks its checks may reach lands on its
+// What an agent says of the networks its checks may reach lands on its
 // workers row, from the description or from the claim of an agent that sends
 // none; a report that makes no sense reads as "not reported" (spec
 // 2026-12-27-04).
@@ -31,7 +31,7 @@ func TestAgentLANAccessIsStored(t *testing.T) {
 	claimJobs(t, conn, agentcrypto.ClientFrame{Version: "0.78.0"})
 	r.Nil(stored(), "an older agent reports nothing")
 
-	list := &models.AgentLANAccess{Mode: "list", Networks: []string{"192.168.1.0/24", "fd00:1::/64"}}
+	list := &models.AgentLANAccess{Mode: "list", Networks: []string{"public", "private", "192.168.1.0/24", "fd00:1::/64"}}
 
 	claim(&agentcrypto.LANAccess{Mode: list.Mode, Networks: list.Networks})
 	r.Equal(list, stored())
@@ -39,13 +39,15 @@ func TestAgentLANAccessIsStored(t *testing.T) {
 	claimJobs(t, conn, agentcrypto.ClientFrame{})
 	r.Equal(list, stored(), "a claim without a report changes nothing")
 
-	for _, mode := range []string{"all", "none", "default-all"} {
+	for _, mode := range []string{"all", "default-all"} {
 		claim(&agentcrypto.LANAccess{Mode: mode, Networks: []string{"ignored"}})
 		r.Equal(&models.AgentLANAccess{Mode: mode, Networks: []string{}}, stored())
 	}
 
 	for _, wrong := range []*agentcrypto.LANAccess{
 		{Mode: "everything"},
+		{Mode: "none"},
+		{Mode: "list", Networks: []string{"all"}},
 		{Mode: "list"},
 		{Mode: "list", Networks: []string{"<b>lan</b>"}},
 		{Mode: "list", Networks: strings.Split(strings.Repeat("10.0.0.0/8,", 300), ",")},
@@ -67,8 +69,8 @@ func TestAgentLANAccessIsStored(t *testing.T) {
 		claimJobs(t, again, agentcrypto.ClientFrame{Version: "0.79.0"})
 	}
 
-	describe(&agentcrypto.LANAccess{Mode: "none"})
-	r.Equal("none", stored().Mode)
+	describe(&agentcrypto.LANAccess{Mode: "list", Networks: []string{"public"}})
+	r.Equal([]string{"public"}, stored().Networks)
 
 	describe(nil)
 	r.Nil(stored(), "back to a version that does not report it")

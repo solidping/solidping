@@ -243,9 +243,9 @@ What differs from the other roles:
 - `SP_NODE_REGION` is not used: the agent serves the location its enrollment
   token was minted for.
 - `SP_NODE_NAME` still pins the worker identity, see above.
-- Checks reach the local networks you list in `SP_AGENT_ALLOWED_NETWORKS`, none
+- Checks reach what you list in `SP_AGENT_ALLOWED_NETWORKS`, the internet only
   by default since v0.79. See
-  [Choose the local networks](/features/private-locations#local-networks).
+  [Choose the networks](/features/private-locations#local-networks).
 
 The full procedure (creating a location, enrolling, Docker and Kubernetes
 examples) and every `SP_AGENT_*` variable are in
@@ -265,7 +265,7 @@ examples) and every `SP_AGENT_*` variable are in
 | `SP_CHECKERS_DOCKER_SOCKET_PATHS` | `/var/run/docker.sock,/run/docker.sock` | Comma-separated Unix sockets a docker check's `unix://` host (and a container discovery endpoint) may name on this process, with the rules of `SP_CHECKERS_UNIX_SOCKET_PATHS` (exact paths, or directory prefixes ending in `/`). Set it empty to refuse every `unix://` docker host. Add `/run/user/<uid>/docker.sock` for rootless Docker, `/run/podman/podman.sock` or `/run/user/<uid>/podman/podman.sock` for Podman. Each private-location agent reads its own. YAML key `checkers.docker_socket_paths`. See [Docker](/features/check-types#docker) |
 | `SP_K8S_ALLOW_IN_CLUSTER` | `false` | Let a Kubernetes cluster connection use in-cluster mode, i.e. authenticate with the service-account token mounted into SolidPing's own pod. Off by default: a member could otherwise point a connection at the server's own cluster. Self-hosted servers only. On a private-location agent, it lets the location's `inCluster` checks use the agent pod's service account. See [From an agent in the cluster](/features/check-types#kubernetes-in-cluster) |
 | `SP_EGRESS_ALLOW_PRIVATE` | derived | Let this process's checks reach non-public addresses (loopback, RFC 1918, link-local, cloud metadata…). Unset: allowed on self-hosted, denied on SaaS shared workers. On an agent, `SP_AGENT_ALLOWED_NETWORKS` wins for the networks, and `false` always refuses the agent's own host (Docker socket, Unix sockets, systemd, `host` check). See [Egress policy](/configuration/egress-policy) |
-| `SP_AGENT_ALLOWED_NETWORKS` | - | Private-location agents only: the local networks checks may reach, as comma-separated IPv4 and IPv6 prefixes, `all` or `none`. Unset: none, or every address for an agent enrolled before v0.79. See [Choose the local networks](/features/private-locations#local-networks) |
+| `SP_AGENT_ALLOWED_NETWORKS` | - | Private-location agents only: everything checks may reach, as a comma-separated list of `public`, `private` and IPv4 or IPv6 prefixes, or `all`. Unset: `public`, or every address for an agent enrolled before v0.79. See [Choose the networks](/features/private-locations#local-networks) |
 | `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` | - | Outbound HTTP proxy for HTTP, WebSocket, JavaScript, RDAP and browser checks, credentials in the URL. Ignored by checks under an enforcing egress policy. See [Outbound HTTP proxy](/configuration/outbound-proxy) |
 | `SP_TOOLS_ENABLED` | `false` | Turn on the anonymous `POST /api/v1/tools/run` endpoint, which runs one `http`, `ssl`, `dns` or `tcp` check once for a visitor (the public tools of www.solidping.io). Also the `tools.enabled` system parameter. It always refuses private targets, whatever `SP_EGRESS_ALLOW_PRIVATE` says. Limits: 10 runs a minute and 100 a day per IP, 16 in flight, results cached 60 s |
 | `SP_PLUGINS_DIR` | - | Directory of check plugins: one folder per plugin, each with a `manifest.json` declaring `x-` check types. Unset turns plugins off. Each private-location agent reads its own. See [Check plugins](/features/plugins) |

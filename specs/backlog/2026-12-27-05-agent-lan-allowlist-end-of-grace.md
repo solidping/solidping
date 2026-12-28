@@ -8,7 +8,7 @@ Agents enrolled before the LAN allowlist keep an unrestricted LAN, with a warnin
 
 ## Proposal
 
-- An agent with neither `SP_AGENT_ALLOWED_NETWORKS` nor `SP_EGRESS_ALLOW_PRIVATE` refuses non-public addresses, whatever its keys file says. The `lanRestricted` marker is no longer read.
+- An agent with neither `SP_AGENT_ALLOWED_NETWORKS` nor `SP_EGRESS_ALLOW_PRIVATE` uses `public`, whatever its keys file says. The `lanRestricted` marker is no longer read.
 - The startup log keeps a `WARN` for an agent that has no setting and no marker: its LAN checks now fail, and it names the setting.
 - The dashboard banner becomes "This agent no longer reaches your local network", for the agents that report no explicit setting and have checks refused.
 - Marked as a breaking change in the changelog, with the line to add. Docs and translations lose the grace period.

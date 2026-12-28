@@ -12,7 +12,7 @@ d'applications en un clic. SolidPing publie des images `linux/amd64`, `linux/arm
 plupart des boîtiers CasaOS/ZimaOS utilisent, ainsi qu'en x86.
 
 Pour les contrôles navigateur, utilisez plutôt l'image
-`ghcr.io/fclairamb/solidping:latest-chrome` (voir [Docker](./docker.md#browser-checks)).
+`ghcr.io/solidping/solidping:latest-chrome` (voir [Docker](./docker.md#browser-checks)).
 
 ## Depuis le magasin {#from-the-store}
 
@@ -31,7 +31,7 @@ et collez ce fichier compose :
 name: solidping
 services:
   solidping:
-    image: ghcr.io/fclairamb/solidping:latest
+    image: ghcr.io/solidping/solidping:latest
     container_name: solidping
     network_mode: bridge
     restart: unless-stopped

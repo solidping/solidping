@@ -21,7 +21,7 @@ Nothing else blocks the listing. The template file, the healthcheck it depends o
 
 ## Prerequisites
 
-- `ghcr.io/fclairamb/solidping` publishes `linux/amd64` **and** `linux/arm64` (the
+- `ghcr.io/solidping/solidping` publishes `linux/amd64` **and** `linux/arm64` (the
   `docker` job in `.github/workflows/ci.yml`).
 - The image has a container `HEALTHCHECK` via the `solidping healthcheck` subcommand —
   the distroless runtime has no shell/curl, so nothing else inside the container could

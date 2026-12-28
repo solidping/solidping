@@ -13,7 +13,7 @@ import (
 // maxReportedNetworks bounds a reported list: the frame is untrusted input.
 const maxReportedNetworks = 256
 
-// lanAccessOf checks an agent's report of the local networks its checks may
+// lanAccessOf checks an agent's report of the networks its checks may
 // reach. Nil when it sent none, or one that makes no sense: "not reported".
 func lanAccessOf(frame *agentcrypto.ClientFrame) *models.AgentLANAccess {
 	report := frame.LANAccess
@@ -24,7 +24,7 @@ func lanAccessOf(frame *agentcrypto.ClientFrame) *models.AgentLANAccess {
 	access := &models.AgentLANAccess{Mode: report.Mode, Networks: []string{}}
 
 	switch config.LANAccessMode(report.Mode) {
-	case config.LANAccessAll, config.LANAccessNone, config.LANAccessDefaultAll:
+	case config.LANAccessAll, config.LANAccessDefaultAll:
 		return access
 	case config.LANAccessList:
 	default:
@@ -36,6 +36,12 @@ func lanAccessOf(frame *agentcrypto.ClientFrame) *models.AgentLANAccess {
 	}
 
 	for _, entry := range report.Networks {
+		if entry == config.AllowedPublic || entry == config.AllowedPrivate {
+			access.Networks = append(access.Networks, entry)
+
+			continue
+		}
+
 		prefix, err := netip.ParsePrefix(entry)
 		if err != nil {
 			return nil

@@ -5,6 +5,6 @@
 # with "socket: operation not permitted". Root inside the single-tenant
 # Firecracker VM has CAP_NET_RAW. See README.md, "ICMP checks".
 ARG SOLIDPING_TAG=latest
-FROM ghcr.io/fclairamb/solidping:${SOLIDPING_TAG}
+FROM ghcr.io/solidping/solidping:${SOLIDPING_TAG}
 
 USER 0:0

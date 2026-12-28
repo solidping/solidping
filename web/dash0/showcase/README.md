@@ -234,7 +234,7 @@ Useful knobs:
 | `SHOWCASE_SLOW_MO` | `0` | Playwright `slowMo`. Escape hatch only — it delays *every* input step, including each step of the eased cursor travel |
 | `SHOWCASE_CLAPPER_MS` | `320` | How long the black sync clapper covers the frame |
 | `SHOWCASE_CUE_OFFSET_MS` | `0` | Nudge the whole zoom timeline earlier/later if a run drifted |
-| `SHOWCASE_DOCKER_PULL` | `1` | `0` films the image already tagged `ghcr.io/fclairamb/solidping` locally instead of pulling — see "The terminal segment" below |
+| `SHOWCASE_DOCKER_PULL` | `1` | `0` films the image already tagged `ghcr.io/solidping/solidping` locally instead of pulling — see "The terminal segment" below |
 | `SHOWCASE_TIMELAPSE_SPEED` | `4` | How fast the dwell on the detail page is played, and what the burned-in tag says |
 | `SHOWCASE_TIMELAPSE_MIN_S` | `9` | Below this, the dwell is published in real time and the tag never appears |
 
@@ -277,8 +277,8 @@ Useful knobs:
    > on an Apple-silicon machine it boots slowly enough to miss the hold and
    > puts an emulation-only "slow SQL query" wall of DDL on camera, so the
    > committed cut was filmed against an image built from the working tree
-   > (`docker build -t ghcr.io/fclairamb/solidping .`) with this variable set.
-   > That overwrites the local tag — `docker pull ghcr.io/fclairamb/solidping`
+   > (`docker build -t ghcr.io/solidping/solidping .`) with this variable set.
+   > That overwrites the local tag — `docker pull ghcr.io/solidping/solidping`
    > puts the published image back.
 
 2. **`specs/setup-to-first-result.showcase.ts` films the dashboard.** It signs

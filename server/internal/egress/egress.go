@@ -40,8 +40,8 @@ const EnvAllowPrivate = "SP_EGRESS_ALLOW_PRIVATE"
 // switch as EnvAllowPrivate.
 const ParamAllowPrivate = "egress.allow_private_targets"
 
-// EnvAgentAllowedNetworks is the setting listing the local networks the checks
-// of a deported agent may reach (spec 2026-12-27-04).
+// EnvAgentAllowedNetworks is the setting listing what the checks of a deported
+// agent may reach (spec 2026-12-27-04).
 const EnvAgentAllowedNetworks = "SP_AGENT_ALLOWED_NETWORKS"
 
 // OutputKeyDenied is the machine-readable marker a check result carries when
@@ -63,12 +63,17 @@ const (
 // ErrDenied is the sentinel every egress refusal matches with errors.Is.
 var ErrDenied = errors.New("target resolves to a non-public address, denied by egress policy")
 
+// agentDeniedMessage is ErrDenied's text on a deported agent, whose operator may
+// refuse public addresses too. It is the same for both, so that it never says
+// which kind of address a name resolved to.
+const agentDeniedMessage = "target is not on a network the checks of this agent may reach, denied by egress policy"
+
 // DeniedError is a refusal naming what was refused and how an operator can
 // allow it. It matches ErrDenied.
 type DeniedError struct {
 	// Host is the name (or literal) the caller asked for.
 	Host string
-	// IP is the non-public address it resolved to.
+	// IP is the refused address it resolved to.
 	IP net.IP
 	// Agent is set when a deported agent refused it: the message then names
 	// the agent's own setting.
@@ -96,8 +101,8 @@ func (e *DeniedError) Error() string {
 
 	if e.Agent {
 		return fmt.Sprintf(
-			"%s: %s; the operator of this agent can allow the network it is on with %s",
-			ErrDenied.Error(), e.Host, EnvAgentAllowedNetworks,
+			"%s: %s; its operator can allow it with %s",
+			agentDeniedMessage, e.Host, EnvAgentAllowedNetworks,
 		)
 	}
 
@@ -137,6 +142,13 @@ var nonPublicPrefixes = mustPrefixes(
 	"fec0::/10", // deprecated site-local
 	"ff00::/8",  // multicast
 )
+
+// PrivateNetworks is what "private" means in SP_AGENT_ALLOWED_NETWORKS: the
+// ranges local networks are numbered from. Neither loopback (the agent's own
+// host) nor link-local (cloud metadata) is in it.
+func PrivateNetworks() []netip.Prefix {
+	return mustPrefixes("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7")
+}
 
 // sixToFourPrefix embeds an IPv4 address in bits 16-47 (RFC 3056).
 //
@@ -275,14 +287,20 @@ func WithPublicOverride(ips ...net.IP) Option {
 }
 
 // WithAgentPolicy makes the guard a deported agent's: it also allows the
-// non-public addresses of networks, and hostResources says whether checks may
-// use the agent's own host (RefuseHostResource).
+// addresses of networks, and hostResources says whether checks may use the
+// agent's own host (RefuseHostResource).
 func WithAgentPolicy(networks []netip.Prefix, hostResources bool) Option {
 	return func(g *Guard) {
 		g.agent = true
 		g.networks = networks
 		g.hostResources = hostResources
 	}
+}
+
+// WithoutPublic makes an enforcing guard refuse public addresses too, except
+// those of the networks of WithAgentPolicy: an agent for local networks only.
+func WithoutPublic() Option {
+	return func(g *Guard) { g.refusePublic = true }
 }
 
 // Guard enforces the egress policy on one process's outbound connections.
@@ -301,6 +319,8 @@ type Guard struct {
 	agent         bool
 	networks      []netip.Prefix
 	hostResources bool
+	// refusePublic refuses public addresses outside networks (WithoutPublic).
+	refusePublic bool
 
 	transportOnce sync.Once
 	transport     *http.Transport
@@ -377,6 +397,10 @@ func (g *Guard) ReachesPrefix(prefix netip.Prefix) bool {
 		}
 	}
 
+	if g.refusePublic {
+		return false
+	}
+
 	for i := range nonPublicPrefixes {
 		if nonPublicPrefixes[i].Bits() <= prefix.Bits() && nonPublicPrefixes[i].Contains(prefix.Addr()) {
 			return false
@@ -386,14 +410,20 @@ func (g *Guard) ReachesPrefix(prefix netip.Prefix) bool {
 	return true
 }
 
-// isNonPublic reports whether the guard refuses ip: a non-public address
-// outside the networks its operator listed.
-func (g *Guard) isNonPublic(ip net.IP) bool {
+// RefusesPublic reports whether the guard refuses public addresses that are not
+// listed: the services a checker itself chose are out of reach too.
+func (g *Guard) RefusesPublic() bool {
+	return g.Enforcing() && g.refusePublic
+}
+
+// refuses reports whether the guard refuses ip: outside the networks its
+// operator listed, a non-public address, and a public one under WithoutPublic.
+func (g *Guard) refuses(ip net.IP) bool {
 	if g == nil || g.classify == nil {
 		return IsNonPublic(ip)
 	}
 
-	return g.classify(ip) && !g.inAllowedNetworks(ip)
+	return (g.refusePublic || g.classify(ip)) && !g.inAllowedNetworks(ip)
 }
 
 func (g *Guard) inAllowedNetworks(ip net.IP) bool {
@@ -402,8 +432,8 @@ func (g *Guard) inAllowedNetworks(ip net.IP) bool {
 	return ok && inPrefixes(g.networks, effectiveAddr(addr))
 }
 
-// CheckIP returns a *DeniedError when the guard is enforcing and ip is
-// non-public, nil otherwise.
+// CheckIP returns a *DeniedError when the guard is enforcing and refuses ip,
+// nil otherwise.
 func (g *Guard) CheckIP(ip net.IP) error {
 	return g.CheckHostIP(ip.String(), ip)
 }
@@ -411,7 +441,7 @@ func (g *Guard) CheckIP(ip net.IP) error {
 // CheckHostIP is CheckIP naming the host the address was resolved from, so
 // the error tells the user which name led to the refusal.
 func (g *Guard) CheckHostIP(host string, ip net.IP) error {
-	if !g.Enforcing() || !g.isNonPublic(ip) {
+	if !g.Enforcing() || !g.refuses(ip) {
 		return nil
 	}
 
@@ -421,7 +451,7 @@ func (g *Guard) CheckHostIP(host string, ip net.IP) error {
 // CheckAddr is CheckHostIP recording the refusal on ctx's Recorder, for
 // callers that validate an address themselves before handing it to a library.
 func (g *Guard) CheckAddr(ctx context.Context, host string, ip net.IP) error {
-	if !g.Enforcing() || !g.isNonPublic(ip) {
+	if !g.Enforcing() || !g.refuses(ip) {
 		return nil
 	}
 
@@ -438,7 +468,7 @@ func (g *Guard) denied(ctx context.Context, host string, ip net.IP) error {
 
 // Resolve resolves host and returns the addresses the guard allows, in
 // resolver order. With a non-enforcing guard every address is returned. When
-// enforcing and nothing public remains, the error is a *DeniedError naming
+// enforcing and nothing allowed remains, the error is a *DeniedError naming
 // the first refused address. An IP literal resolves to itself.
 //
 // Callers must connect to one of the returned IPs, never re-resolve the name:
@@ -447,7 +477,7 @@ func (g *Guard) Resolve(ctx context.Context, host string) ([]net.IP, error) {
 	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
 
 	if ip := net.ParseIP(host); ip != nil {
-		if g.Enforcing() && g.isNonPublic(ip) {
+		if g.Enforcing() && g.refuses(ip) {
 			return nil, g.denied(ctx, host, ip)
 		}
 
@@ -471,7 +501,7 @@ func (g *Guard) Resolve(ctx context.Context, host string) ([]net.IP, error) {
 	for i := range addrs {
 		ip := addrs[i].IP
 
-		if g.Enforcing() && g.isNonPublic(ip) {
+		if g.Enforcing() && g.refuses(ip) {
 			if refused == nil {
 				refused = ip
 			}
@@ -532,7 +562,7 @@ func (g *Guard) CheckHost(ctx context.Context, host string) error {
 	}
 
 	for i := range addrs {
-		if g.isNonPublic(addrs[i].IP) {
+		if g.refuses(addrs[i].IP) {
 			return g.denied(ctx, host, addrs[i].IP)
 		}
 	}
@@ -556,7 +586,7 @@ func (g *Guard) DialContext(ctx context.Context, network, addr string) (net.Conn
 //
 // Non-enforcing: exactly base.DialContext(ctx, network, addr).
 //
-// Enforcing: the host is resolved ONCE, non-public answers are dropped, and
+// Enforcing: the host is resolved ONCE, refused answers are dropped, and
 // the remaining pinned IPs are dialed Happy-Eyeballs style (RFC 8305, like
 // net.Dialer does for a name): the first answer's family in order, the other
 // family raced in after the dialer's FallbackDelay, so a dual-stack target
@@ -602,8 +632,8 @@ func (g *Guard) ControlContext(ctx context.Context) func(string, string, syscall
 	return g.controlFor(recorderFrom(ctx), "", nil)
 }
 
-// Control is a net.Dialer.Control hook refusing a connect(2) towards a
-// non-public address when the guard is enforcing. It sees the literal address
+// Control is a net.Dialer.Control hook refusing a connect(2) towards an
+// address the guard does not allow when it is enforcing. It sees the literal address
 // the kernel is about to connect to, after every resolution — the backstop for
 // any path that resolved on its own.
 func (g *Guard) Control(network, address string, rawConn syscall.RawConn) error {
@@ -622,7 +652,7 @@ func (g *Guard) controlFor(
 			}
 
 			ip := net.ParseIP(ipStr)
-			if g.isNonPublic(ip) {
+			if g.refuses(ip) {
 				name := host
 				if name == "" {
 					name = ipStr

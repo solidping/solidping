@@ -31,7 +31,7 @@ func TestAgentGuardAllowsTheListedNetworks(t *testing.T) {
 		"64:ff9b::c0a8:107":    true, // NAT64 of 192.168.1.7
 		"2002:c0a8:107::1":     true, // 6to4 of 192.168.1.7
 		"fd00:1::5":            true,
-		"93.184.216.34":        true, // the WAN is never filtered
+		"93.184.216.34":        true, // public, not refused without WithoutPublic
 		"2606:4700::1111":      true,
 		"192.168.2.7":          false,
 		"64:ff9b::c0a8:207":    false,
@@ -54,6 +54,57 @@ func TestAgentGuardAllowsTheListedNetworks(t *testing.T) {
 	require.ErrorIs(t, guard.CheckIP(nil), egress.ErrDenied, "an unreadable address stays refused")
 	require.NoError(t, agentGuard([]string{"169.254.169.254/32"}).CheckIP(net.ParseIP("169.254.169.254")),
 		"no special case: a listed address is allowed")
+}
+
+// WithoutPublic: only what is listed, public or not.
+func TestAgentGuardWithoutPublic(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+
+	private := make([]string, 0, 5)
+	for _, prefix := range egress.PrivateNetworks() {
+		private = append(private, prefix.String())
+	}
+
+	guard := agentGuard(append(private, "203.0.113.0/24"), egress.WithoutPublic())
+	r.True(guard.RefusesPublic())
+
+	for ipStr, allowed := range map[string]bool{
+		"10.1.2.3":           true,
+		"172.16.0.1":         true,
+		"192.168.2.7":        true,
+		"100.64.0.1":         true,
+		"fd00:2::5":          true,
+		"203.0.113.9":        true, // a listed public network
+		"64:ff9b::cb00:7109": true, // NAT64 of 203.0.113.9
+		"93.184.216.34":      false,
+		"2606:4700::1111":    false,
+		"64:ff9b::5db8:d822": false, // NAT64 of 93.184.216.34
+		"127.0.0.1":          false,
+		"::1":                false,
+		"169.254.169.254":    false,
+		"fe80::1":            false,
+	} {
+		err := guard.CheckIP(net.ParseIP(ipStr))
+		if allowed {
+			r.NoError(err, ipStr)
+		} else {
+			r.ErrorIs(err, egress.ErrDenied, ipStr)
+			r.ErrorContains(err, egress.EnvAgentAllowedNetworks)
+			r.NotContains(err.Error(), "public address")
+		}
+	}
+
+	r.ErrorIs(guard.CheckIP(nil), egress.ErrDenied)
+	r.ErrorIs(guard.Control("tcp", "93.184.216.34:443", nil), egress.ErrDenied)
+	r.False(guard.ReachesPrefix(netip.MustParsePrefix("93.184.216.0/24")))
+	r.True(guard.ReachesPrefix(netip.MustParsePrefix("203.0.113.128/25")))
+	r.NoError(guard.RefuseHostResource(t.Context(), "unix:/run/a.sock"))
+
+	r.False(agentGuard(nil).RefusesPublic())
+	r.False(egress.New(true, egress.WithoutPublic()).RefusesPublic(), "a permissive guard refuses nothing")
+	r.False((*egress.Guard)(nil).RefusesPublic())
 }
 
 // A refused name is reported with the agent's own setting, and never with the
