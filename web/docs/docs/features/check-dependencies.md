@@ -25,6 +25,14 @@ Use **Edit** on the card to add or remove parents. Dependencies cannot form a
 cycle: a check can never end up depending on itself, directly or through
 other checks.
 
+To give the same parent to several checks (*Since v0.79*), tick them in the
+checks list and choose **Depends on…** in the bar at the bottom. Pick the parent
+and the kind: the dialog says how many checks will depend on it, how many
+already do, and which ones are left out because they would create a loop. The
+other dependencies of these checks stay as they are, and so does a dependency
+on this parent that is already there, whatever its kind. The parent can be one
+of the ticked checks: it is skipped.
+
 The same edges are drawn org-wide, with each check's current status and the
 incident rings that mark the root of a cascade, on the
 [Dependency tree](./dependency-tree.md) page. Use the card to answer "what is
@@ -85,6 +93,9 @@ checks:
 
 The same edges can be managed through the API:
 `GET`, `POST`, `PATCH` and `DELETE` on
-`/api/v1/orgs/{org}/checks/{check}/dependencies`, and the whole org's graph with
+`/api/v1/orgs/{org}/checks/{check}/dependencies`, one parent can be added to up
+to 1000 checks with `dependsOn` in the bulk
+[`PATCH /api/v1/orgs/{org}/checks`](./region-placement.md#switching), and the
+whole org's graph read with
 `GET /api/v1/orgs/{org}/dependencies` (add `?format=mermaid` for a Mermaid
 flowchart, see [Export to Mermaid](./dependency-tree.md#export-to-mermaid)).
