@@ -9,7 +9,7 @@
 # Published as ghcr.io/<repo>/sp on every tag, alongside the four release
 # archives. The offline validator needs no token and no network:
 #
-#   docker run --rm -v "$PWD:/w" -w /w ghcr.io/fclairamb/solidping/sp \
+#   docker run --rm -v "$PWD:/w" -w /w ghcr.io/solidping/solidping/sp \
 #     checks validate config.yaml
 # --platform=$BUILDPLATFORM pins the builder stage to the machine doing the
 # building, NOT to each target. Without it a linux/arm64 target runs this whole

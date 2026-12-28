@@ -299,5 +299,14 @@
     "stateBrowser": "꺼짐: 브라우저가 Do Not Track 또는 Global Privacy Control을 보내고 있습니다.",
     "allow": "분석 허용",
     "withdraw": "분석 끄기"
+  },
+  "formBar": {
+    "sections": "양식 섹션",
+    "noChanges": "변경 사항 없음",
+    "changes_other": "변경 {{count}}건",
+    "toFix_other": "수정 필요 {{count}}개",
+    "hasErrors": "수정이 필요한 필드 있음",
+    "notSet": "설정 안 됨",
+    "edited": "수정됨"
   }
 }

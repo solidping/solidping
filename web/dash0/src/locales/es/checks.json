@@ -277,7 +277,6 @@
     "flapBackoffFactorHelp": "Cada oscilación multiplica la recuperación requerida por este valor. 1 = desactivado.",
     "maxRecoveryMultiplier": "Multiplicador de recuperación máx.",
     "maxRecoveryMultiplierHelp": "La recuperación requerida nunca supera este múltiplo del período de recuperación base.",
-    "saveChanges": "Guardar cambios",
     "creating": "Creando...",
     "urlRequired": "La URL es obligatoria",
     "hostRequired": "El host es obligatorio",
@@ -307,6 +306,7 @@
     "newCheckSubtitle": "Crear un nuevo check de monitoreo",
     "createCheck": "Crear check",
     "savingEllipsis": "Guardando...",
+    "sectionBasics": "General",
     "identityTitle": "Identidad y objetivo",
     "identityDescription": "Qué monitorear y cómo encontrarlo más tarde",
     "enabled": "Habilitado",
@@ -2511,6 +2511,73 @@
     },
     "incidentNotes": {
       "title": "Notas escritas por agentes de IA durante este incidente"
+    }
+  },
+  "agentChoice": {
+    "label": "Ejecutar en",
+    "any": "Cualquier agente de esta ubicación",
+    "choose": "Elegir un agente",
+    "status": {
+      "online": "en línea",
+      "offline": "sin conexión",
+      "revoked": "revocado",
+      "deleted": "eliminado"
+    },
+    "help": "Ningún otro agente lo sustituye cuando está sin conexión: la comprobación muestra «Sin datos».",
+    "cleared": "Se retiró la elección de {{agent}}: una comprobación que se ejecuta en un solo agente tiene exactamente una región, la ubicación de ese agente.",
+    "listingMoved": "Esta comprobación listará lo que se ejecuta en {{agent}}. Las comprobaciones creadas desde {{previous}} siguen ejecutándose en {{previous}}.",
+    "restoreMonitor": "Volver a activar el monitor",
+    "warnings": {
+      "suggested": "Esta comprobación observa la propia máquina del agente. Elija el agente en el que se ejecuta.",
+      "cannotRun": "{{agent}} no admite este tipo de comprobación: no se ejecutará allí.",
+      "noIcmp": "{{agent}} no puede enviar pings ICMP: la comprobación no se ejecutará allí.",
+      "secrets": "{{agent}} aún no puede leer los secretos de esta comprobación. No se ejecutará hasta que se compartan con él o se vuelvan a introducir.",
+      "notMonitored": "Nadie recibe una alerta si {{agent}} se queda sin conexión: el monitor de su ubicación está desactivado."
+    },
+    "errors": {
+      "type": "Este tipo de comprobación no se ejecuta en un agente.",
+      "regions": "Una comprobación que se ejecuta en un solo agente tiene exactamente una región, una ubicación privada.",
+      "unknown": "Este agente ya no existe. Elija otro.",
+      "revoked": "Este agente está revocado. Elija otro.",
+      "region": "Este agente está en otra ubicación. Elija otro."
+    },
+    "runsOn": "Se ejecuta en {{agent}}",
+    "openAgent": "Abrir el agente",
+    "away": {
+      "offline": "{{agent}} está sin conexión",
+      "revoked": "{{agent}} fue revocado",
+      "deleted": "{{agent}} fue eliminado",
+      "body": "Esta comprobación solo se ejecuta en ese agente: no tiene datos hasta que el agente vuelva o la comprobación se ejecute en otro."
+    },
+    "dedicated": {
+      "title": "Comprobaciones que solo se ejecutan en este agente",
+      "count_one": "{{count}} comprobación solo se ejecuta en este agente",
+      "count_other": "{{count}} comprobaciones solo se ejecutan en este agente",
+      "none": "Ninguna comprobación se ejecuta solo en este agente.",
+      "revoke_one": "{{count}} comprobación solo se ejecuta en {{agent}}. Muestra «Sin datos» hasta que se mueva.",
+      "revoke_other": "{{count}} comprobaciones solo se ejecutan en {{agent}}. Muestran «Sin datos» hasta que se muevan."
+    },
+    "move": {
+      "label": "Moverlas a",
+      "button_one": "Mover {{count}} comprobación",
+      "button_other": "Mover {{count}} comprobaciones",
+      "done_one": "{{count}} comprobación movida",
+      "done_other": "{{count}} comprobaciones movidas",
+      "link": "Moverlas",
+      "unreadable": "El nuevo agente aún no puede leer los secretos de estas comprobaciones. No se ejecutarán hasta que los secretos se compartan con él o se vuelvan a introducir."
+    },
+    "keep": {
+      "title": "Comprobaciones de {{location}} que observan la propia máquina del agente",
+      "beforeSecond": "Con un segundo agente, cada ejecución podría observar una u otra máquina.",
+      "several": "Cualquier agente de esta ubicación puede ejecutarlas, así que cada ejecución puede observar otra máquina.",
+      "button_one": "Mantener esta comprobación en {{agent}}",
+      "button_other": "Mantener estas {{count}} comprobaciones en {{agent}}",
+      "buttonNoAgent_one": "Mantener esta comprobación en un solo agente",
+      "buttonNoAgent_other": "Mantener estas {{count}} comprobaciones en un solo agente",
+      "done": "Estas comprobaciones ahora solo se ejecutan en {{agent}}",
+      "skipped_one": "No se pudo cambiar {{count}} comprobación",
+      "skipped_other": "No se pudieron cambiar {{count}} comprobaciones",
+      "continue": "Continuar al token"
     }
   }
 }

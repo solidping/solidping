@@ -86,7 +86,7 @@ Env-only setup, nothing to configure in the dashboard:
 ```yaml
 services:
   solidping:
-    image: ghcr.io/fclairamb/solidping:latest
+    image: ghcr.io/solidping/solidping:latest
     environment:
       SP_BASE_URL: https://solidping.acme.com
       SP_LOCAL_LOGIN_ENABLED: "false"

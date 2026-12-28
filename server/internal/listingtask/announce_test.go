@@ -47,8 +47,9 @@ func TestListingAnnouncedAfterCommit(t *testing.T) {
 	events := &visibilityNotifier{h: h}
 	h.tasks.SetNotifier(events)
 
-	started, _, err := h.srv.start(t.Context(), h.org.UID, check.UID, string(checkerdef.CheckTypeSleep), "", "",
-		time.Hour, false)
+	started, _, err := h.srv.start(t.Context(), &startRequest{
+		orgUID: h.org.UID, checkUID: check.UID, checkType: string(checkerdef.CheckTypeSleep), period: time.Hour,
+	})
 	r.NoError(err)
 	r.True(started)
 	r.NotEmpty(events.visible)

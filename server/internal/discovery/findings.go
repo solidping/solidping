@@ -442,7 +442,8 @@ func upsertListed(ctx context.Context, idb bun.IDB, row *models.DiscoveredCheck,
 
 // CountMisses closes a complete listing that is not manual: every live row of
 // the source and region not seen since the listing started counts one more
-// miss. A promoted row reaching goneAfter is flagged gone, an unpromoted and
+// miss. A row without last_seen_at was listed by another agent (MoveSource)
+// and is not counted. A promoted row reaching goneAfter is flagged gone, an unpromoted and
 // undismissed one is removed, a dismissed one stays so its dismissal is
 // remembered.
 func CountMisses(
@@ -483,6 +484,8 @@ func TouchListed(ctx context.Context, idb bun.IDB, sourceUID, region string) err
 		Where("source_check_uid = ?", sourceUID).
 		Where("region = ?", region).
 		Where("deleted_at IS NULL").
+		// Not the rows another agent listed (MoveSource).
+		Where("last_seen_at IS NOT NULL").
 		Exec(ctx); err != nil {
 		return fmt.Errorf("touch listed checks: %w", err)
 	}
@@ -652,6 +655,27 @@ func ReleaseSource(ctx context.Context, idb bun.IDB, sourceUID string) error {
 		Where("promoted_to_check_uid IS NOT NULL").
 		Exec(ctx); err != nil {
 		return fmt.Errorf("clear the gone flags of a source: %w", err)
+	}
+
+	return nil
+}
+
+// MoveSource is the lifecycle of a source that now lists from another agent of
+// its private location (spec 2026-12-28-01): what the previous agent listed is
+// not missing from the new one. The miss counters restart, and a promoted row
+// loses its last_seen_at, so CountMisses leaves it alone, and its check runs
+// on, until the new agent lists the same thing.
+func MoveSource(ctx context.Context, idb bun.IDB, sourceUID string) error {
+	if _, err := idb.NewUpdate().TableExpr("discovered_checks").
+		Set("missed_listings = 0").
+		Set("missing_since = NULL").
+		Set("gone_at = NULL").
+		Set("last_seen_at = CASE WHEN promoted_to_check_uid IS NULL THEN last_seen_at ELSE NULL END").
+		Set("updated_at = ?", time.Now().UTC()).
+		Where("source_check_uid = ?", sourceUID).
+		Where("deleted_at IS NULL").
+		Exec(ctx); err != nil {
+		return fmt.Errorf("restart the missed listings of a source: %w", err)
 	}
 
 	return nil

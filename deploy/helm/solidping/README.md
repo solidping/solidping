@@ -1,7 +1,7 @@
 # SolidPing Helm chart
 
 ```bash
-helm install solidping oci://ghcr.io/fclairamb/charts/solidping \
+helm install solidping oci://ghcr.io/solidping/charts/solidping \
   --set baseUrl=https://status.example.com \
   --set ingress.enabled=true --set 'ingress.hosts[0].host=status.example.com' \
   --set 'ingress.hosts[0].paths[0].path=/' --set 'ingress.hosts[0].paths[0].pathType=Prefix'

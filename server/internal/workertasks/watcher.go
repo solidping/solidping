@@ -78,7 +78,9 @@ func scopeTasks(query *bun.SelectQuery, identity *WorkerIdentity) *bun.SelectQue
 
 	query = query.Where("wt.region = ?", identity.Region)
 	if identity.IsAgent {
-		query = query.Where("wt.organization_uid = ?", identity.OrgUID)
+		// As the claim: a targeted task is not work for the other agents.
+		query = query.Where("wt.organization_uid = ?", identity.OrgUID).
+			Where("(wt.target_worker_uid IS NULL OR wt.target_worker_uid = ?)", identity.UID)
 	}
 
 	return query

@@ -2,6 +2,7 @@
 package discovery
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -635,7 +636,11 @@ func (s *Service) promoteOne(
 		CheckGroupUID: how.groupUID,
 	}
 
-	if err := s.inheritSecrets(ctx, row, createReq.Type, config); err != nil {
+	// The one agent the source runs on, too (spec 2026-12-28-01).
+	agentUID, agentErr := s.sourceAgent(ctx, row)
+	createReq.AgentUID = agentUID
+
+	if err := cmp.Or(agentErr, s.inheritSecrets(ctx, row, createReq.Type, config)); err != nil {
 		return checks.CheckResponse{}, nil, err
 	}
 
@@ -662,6 +667,31 @@ func (s *Service) promoteOne(
 	}
 
 	return checkResp, appliedValues(row, suggestedName, config), nil
+}
+
+// sourceAgent is the one agent the source of a row runs on, nil for any agent
+// or when the row has no source left.
+func (s *Service) sourceAgent(ctx context.Context, row *models.DiscoveredCheck) (*string, error) {
+	if row.SourceCheckUID == nil || row.Region == "" {
+		return nil, nil //nolint:nilnil // no source, or no location: any agent
+	}
+
+	var source []*models.Check
+
+	if err := s.db.NewSelect().Model(&source).
+		Column("agent_uid").
+		Where("organization_uid = ?", row.OrganizationUID).
+		Where("uid = ?", *row.SourceCheckUID).
+		Where("deleted_at IS NULL").
+		Scan(ctx); err != nil {
+		return nil, fmt.Errorf("load the agent of the source check: %w", err)
+	}
+
+	if len(source) == 0 {
+		return nil, nil //nolint:nilnil // the source is gone: any agent
+	}
+
+	return source[0].AgentUID, nil
 }
 
 // inheritSecrets gives a check that talks to the same target as its source with

@@ -10,7 +10,9 @@ in [jobs.md](jobs.md).
 List all available global regions. Auth: public
 
 ### GET /api/v1/orgs/:org/regions
-List regions relevant to the organization. Auth: required
+List regions relevant to the organization. Auth: required. Each private location
+carries its active `agents` (`uid`, `name`, `online`), for the "Run on" setting
+of a check: editors have no access to the agent routes.
 
 Private regions are created and managed separately — see [agents.md](agents.md).
 

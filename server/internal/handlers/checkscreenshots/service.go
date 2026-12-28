@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/fclairamb/solidping/server/internal/checkagent"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/attachments"
@@ -238,6 +239,11 @@ func (s *Service) CaptureNow(ctx context.Context, orgSlug, identifier string) (*
 	job := checkrunnow.PickJob(jobs, s.clock.Now())
 	if job == nil {
 		return nil, ErrNoScheduledJob
+	}
+
+	// The one agent the check runs on is away: nobody would take the capture.
+	if err := checkagent.AssertOnline(ctx, s.db.DB(), check); err != nil {
+		return nil, err
 	}
 
 	// Microsecond precision, the finest both engines store: the requestedAt

@@ -541,6 +541,10 @@ type AgentScope struct {
 	// Region is matched on exact equality for both kinds — never a prefix,
 	// never a NULL-region fallback.
 	Region string
+	// AgentUID is the claiming agent (agents.uid). A job that names an agent
+	// (check_jobs.agent_uid) is only handed to that one, online or not (spec
+	// 2026-12-28-01). Empty: only the jobs any agent may take.
+	AgentUID string
 	// System marks a platform-operated agent, whose scope is the region alone
 	// (the same scope the in-cluster DirectBackend claims with). Tenant-private
 	// agents leave it false.
@@ -612,7 +616,19 @@ func (s AgentScope) apply(query *bun.SelectQuery) *bun.SelectQuery { //nolint:go
 
 	query = checkTypeScope(excludePassiveTypes(query.Where("region = ?", s.Region)), types)
 
-	return icmpScope(pluginTypeScope(query, s.PluginTypes), s.NoICMP)
+	return icmpScope(pluginTypeScope(AgentScopeWhere(query, "agent_uid", s.AgentUID), s.PluginTypes), s.NoICMP)
+}
+
+// AgentScopeWhere keeps the rows any agent may take, and those that name
+// agentUID: THE rule of a check that runs on one chosen agent (spec
+// 2026-12-28-01), shared by the check claim, its next-eligible hint and the
+// crawl claim. An empty agentUID only gets the rows without an agent.
+func AgentScopeWhere(query *bun.SelectQuery, column, agentUID string) *bun.SelectQuery {
+	if agentUID == "" {
+		return query.Where("? IS NULL", bun.Ident(column))
+	}
+
+	return query.Where("(? IS NULL OR ? = ?)", bun.Ident(column), bun.Ident(column), agentUID)
 }
 
 // sealFingerprintsKey carries the X25519 recipient fingerprints a claiming

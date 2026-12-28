@@ -9,7 +9,7 @@ title: Railway
 volumes and managed Postgres. SolidPing runs there as one service from the published image,
 with SQLite on a volume.
 
-For browser checks, use the `ghcr.io/fclairamb/solidping:latest-chrome` image instead (see [Docker](./docker.md#browser-checks)).
+For browser checks, use the `ghcr.io/solidping/solidping:latest-chrome` image instead (see [Docker](./docker.md#browser-checks)).
 
 ## What you get
 
@@ -20,7 +20,7 @@ to use Railway's managed Postgres instead.
 ## Deploy from the dashboard
 
 1. Create a new project, then **Deploy a Docker Image** with
-   `ghcr.io/fclairamb/solidping:0.78`.
+   `ghcr.io/solidping/solidping:0.78`.
 2. Right-click the service, **Attach volume**, and mount it at `/data`.
 3. In **Variables**, add:
 

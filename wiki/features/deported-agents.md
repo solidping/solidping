@@ -77,7 +77,7 @@ none of the exec-based recipes that look obvious actually work.
 
 - `kubectl exec … base64 …` fails outright: `exec: "base64": executable file
   not found in $PATH`. Verified against the real image — a filesystem export
-  of `ghcr.io/fclairamb/solidping:latest` has no `base64`/`tar`/`sh`/`bash`/
+  of `ghcr.io/solidping/solidping:latest` has no `base64`/`tar`/`sh`/`bash`/
   `busybox` binary anywhere in it, and `docker exec <container> /bin/sh` fails
   with `stat /bin/sh: no such file or directory`.
 - `kubectl cp` fails too, and for a different reason: it doesn't ask the API
@@ -286,6 +286,31 @@ counting, so nothing is reported. `suspended` with `no such host` on a phone
 points at the phone (power saving, Wi-Fi off), not at the server. A dial that
 gets no answer is the same outage as a dropped connection: the check worker logs
 it once, then `Agent connection restored` with the number of failed claims.
+
+#### A check on one agent (spec 2026-12-28-01)
+
+`checks.agent_uid`, copied to `check_jobs.agent_uid`, routes a check to one
+agent of its location; `NULL` is any agent. It is routing, not a secrecy
+boundary: secrets stay sealed to every active agent of the location.
+
+- **Claims.** `AgentScope.AgentUID` adds `agent_uid IS NULL OR agent_uid = ?`
+  to the claim, the next-eligible hint and the due crawl jobs. `agentChosenFor`
+  applies the same rule to a result, after `agentOwnsJob` checked its org and
+  region. A result that lands after the choice changed is dropped without a
+  security warning.
+- **Tasks.** Listing and crawl tasks of such a check get
+  `worker_tasks.target_worker_uid`.
+- **Offline.** No takeover. The check goes `stale`, and the location's liveness
+  monitor goes Down (see *Liveness monitor*). "Run now" and "Capture now" answer
+  `409` with the agent's name.
+- **Rules** (`handlers/checks/agent_choice.go`): exactly one region, private,
+  the agent active in it, a type that runs on an agent. An update that touches
+  neither `agentUid` nor `regions` stays valid once the agent is gone.
+- **Local checks.** `checkerdef.LooksAtItsAgent` decides which checks look at the
+  agent's own machine (local socket, `host`, `systemd`, in-cluster, loopback
+  targets). It only feeds suggestions. `IsHostLocal` stays the SaaS gate.
+- **Replacing an agent.** `POST /agents/:uid/move-checks`
+  (`handlers/checks/agent_move.go`), one transaction, one version per check.
 
 ### 4. Worker tasks (discovery and crawl)
 
@@ -558,7 +583,8 @@ skipped in the rollout, its drift labelled "Pinned".
 - **Admin API** (under `/api/v1/orgs/:org`): `GET|POST /private-regions`,
   `DELETE /private-regions/:slug`, `POST /private-regions/:slug/liveness-monitor`
   (re-enable), `GET|POST /agent-enrollment-tokens`,
-  `DELETE /agent-enrollment-tokens/:uid`, `GET /agents`, `DELETE /agents/:uid`.
+  `DELETE /agent-enrollment-tokens/:uid`, `GET /agents`, `DELETE /agents/:uid`,
+  `POST /agents/:uid/move-checks`.
 - **Dashboard**: `/orgs/$org/organization/private-locations`, with a guided
   `/register` wizard.
 - **CLI**: none yet — the `sp` CLI has no agent or private-location commands.
@@ -581,7 +607,11 @@ party that can restart it:
   region health uses — so the monitor, the region-health report and the page's
   online badges cannot disagree. No agent enrolled and never evaluated: nothing
   is written, the check stays `created`, and `Check.AwaitingFirstAgent` keeps it
-  out of the freshness sweep.
+  out of the freshness sweep. An offline, revoked or deleted agent with enabled
+  checks that only run on it makes it Down rather than Warning (spec
+  2026-12-28-01), so one incident covers them all. Checks made dependent on the
+  monitor by hand then get their incidents filed under it, even when they run on
+  another agent of the location.
 - **Lifecycle** (`handlers/checks/private_location_monitor.go`): created by
   `CreatePrivateRegion` through the normal `CreateCheck` path, removed by
   `DeletePrivateRegion`, backfilled by the startup job, re-ensured after every
@@ -886,6 +916,7 @@ Open bug: [`2026-07-20-02-private-locations-token-dialog-dirty-rendering`](../..
 | Admin API | `server/internal/handlers/agents/` |
 | Agent-side client | `server/internal/checkworker/backend/ws.go` |
 | Claim scope (`AgentScope`) | `server/internal/checkworker/checkjobsvc/service.go` |
+| Checks on one agent | `server/internal/checkagent/`, `server/internal/handlers/checks/agent_choice.go`, `agent_move.go` |
 | Shared submit path / accounting | `server/internal/handlers/workers/service.go` |
 | Relayed connections | `server/internal/relay/` (messages, streams, hub, tickets), `server/internal/integrations/relaytunnel/` (dialer), `server/internal/handlers/agentws/relay.go` |
 | Post-exec math | `server/internal/checkworker/scheduling/scheduling.go` (`PostExec`) |

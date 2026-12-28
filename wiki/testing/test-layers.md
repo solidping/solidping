@@ -132,7 +132,7 @@ deletion, never to make a red job green.
 ## The upgrade layer
 
 `scripts/upgrade-test.sh <sqlite|postgres> <from-tag>` runs one leg: the released
-image `ghcr.io/fclairamb/solidping:<tag>` fills a database in test mode (30 s of
+image `ghcr.io/solidping/solidping:<tag>` fills a database in test mode (30 s of
 checks), HEAD starts on it, and the script asserts:
 
 - health answers `ok` within 60 s, and the log has no "half-migrated" or "migration content changed";

@@ -66,7 +66,9 @@ func (s *Service) ListChecksWithStaleJobRegions(ctx context.Context) ([]*models.
 		Where("c.enabled = ?", true).
 		Where("coalesce(array_length(c.regions, 1), 0) > 0").
 		Where("c.type NOT IN (?)", bun.List(checkerdef.PassiveCheckTypes())).
-		Where("(cj.region IS NULL OR NOT (cj.region = ANY(c.regions)))").
+		Where("(cj.region IS NULL OR NOT (cj.region = ANY(c.regions))"+
+			// Or whose agent is not the check's (spec 2026-12-28-01).
+			" OR cj.agent_uid IS DISTINCT FROM c.agent_uid)").
 		Scan(ctx, &uids); err != nil {
 		return nil, fmt.Errorf("list checks with stale job regions: %w", err)
 	}

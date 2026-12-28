@@ -300,5 +300,16 @@
     "stateBrowser": "Off: your browser sends Do Not Track or Global Privacy Control.",
     "allow": "Allow analytics",
     "withdraw": "Turn off analytics"
+  },
+  "formBar": {
+    "sections": "Form sections",
+    "noChanges": "No changes",
+    "changes_one": "{{count}} change",
+    "changes_other": "{{count}} changes",
+    "toFix_one": "{{count}} to fix",
+    "toFix_other": "{{count}} to fix",
+    "hasErrors": "has fields to fix",
+    "notSet": "not set",
+    "edited": "Edited"
   }
 }

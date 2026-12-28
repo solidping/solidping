@@ -3,6 +3,11 @@
 -- SECTION: agent-relay
 alter table agents drop column server_url;
 
+-- SECTION: check-agent
+drop index if exists checks_agent_uid_idx;
+alter table check_jobs drop column if exists agent_uid;
+alter table checks drop column if exists agent_uid;
+
 -- SECTION: slow-baseline
 alter table checks drop column slow_baseline_at;
 alter table checks drop column slow_baseline;

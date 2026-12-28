@@ -26,7 +26,7 @@ export function isTranslatableDocPath(relPath: string): boolean {
 }
 
 /** The SolidPing image tag, as matched by the custom manager of .github/renovate.json. */
-const SOLIDPING_IMAGE_TAG = /(ghcr\.io\/fclairamb\/solidping:)\d+\.\d+(?:\.\d+)?\b/g;
+const SOLIDPING_IMAGE_TAG = /(ghcr\.io\/solidping\/solidping:)\d+\.\d+(?:\.\d+)?\b/g;
 
 /**
  * Renovate bumps this tag in the English and translated pages at each release

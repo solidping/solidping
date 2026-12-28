@@ -104,7 +104,7 @@ func (s *Server) lanAgent(
 
 	if s.deps.Agents != nil {
 		live, liveErr := s.deps.Agents.HasLiveAgentWith(ctx, task.OrganizationUID, task.Region,
-			requiredCapabilities(string(checkerdef.CheckTypeLANScan))...)
+			chosenAgent(task.TargetWorkerUID), requiredCapabilities(string(checkerdef.CheckTypeLANScan))...)
 		if liveErr != nil {
 			return nil, fmt.Errorf("look for a capable agent: %w", liveErr)
 		}

@@ -98,6 +98,7 @@ func DocumentIssueCodes() []string {
 		CodeRegionFormat,
 		CodeInvalidPlacement,
 		CodeInvalidFailQuorum,
+		CodeInvalidAgent,
 		CodeInvalidDependsOn,
 		CodeDependencyCycle,
 		CodeUnresolvedSecretRef,
@@ -672,6 +673,8 @@ func validateCheckFormats(where string, check *ExportCheck) []DocumentIssue {
 		}
 	}
 
+	issues = append(issues, documentAgentIssues(check, where)...)
+
 	return append(issues, documentPlacementIssues(check, where)...)
 }
 
@@ -851,4 +854,27 @@ func cycleKey(cycle []string) string {
 	sort.Strings(unique)
 
 	return strings.Join(unique, ",")
+}
+
+// documentAgentIssues holds the agent of a document check to the rules that
+// need no organization (spec 2026-12-28-01): the type runs on an agent, and
+// the regions it names are one private location.
+func documentAgentIssues(check *ExportCheck, where string) []DocumentIssue {
+	if check.AgentUID == "" && check.AgentName == "" {
+		return nil
+	}
+
+	issue := DocumentIssue{Where: where, Field: fieldAgentUID, Code: CodeInvalidAgent}
+
+	switch {
+	case checkerdef.CheckType(check.Type).IsPassive():
+		issue.Message = "a " + check.Type + " check does not run on an agent"
+	case len(check.Regions) > 0 && singlePrivateRegion(check.Regions) == "",
+		check.Placement == models.PlacementAuto:
+		issue.Message = "a check that runs on one agent has exactly one region, a private location"
+	default:
+		return nil
+	}
+
+	return []DocumentIssue{issue}
 }

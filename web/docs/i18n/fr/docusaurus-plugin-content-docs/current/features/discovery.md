@@ -183,7 +183,7 @@ donne le numéro, `988` ici) :
 ```yaml
 services:
   solidping:
-    image: ghcr.io/fclairamb/solidping:latest
+    image: ghcr.io/solidping/solidping:latest
     ports:
       - "4000:4000"
     volumes:
@@ -297,6 +297,12 @@ disparu, jamais mis en pause.
   que cette fonction. Un plus ancien ne liste pas les conteneurs arrêtés : les
   contrôles sont créés mais jamais mis en pause, et le contrôle source dit que
   l'agent doit être mis à jour.
+- Dans une localisation privée à plusieurs agents, un contrôle sur un socket
+  local doit [s'exécuter sur un seul
+  agent](./private-locations.md#run-on-one-agent). Sinon, chaque listage peut
+  voir une autre machine, et les contrôles des conteneurs qu'il ne voit pas sont
+  mis en pause. Depuis la v0.79, un changement d'agent remet à zéro le compte de
+  `goneAfter`.
 - Un conteneur est vu au listage suivant, 5 minutes au plus tôt, ou avec
   **Découvrir maintenant**.
 
@@ -364,7 +370,9 @@ chaque conteneur en marche devient des contrôles suggérés : un contrôle
 Le listage s'exécute comme une tâche de worker du contrôle, dans chaque région
 d'où le contrôle s'exécute : un contrôle épinglé sur une localisation privée
 liste depuis l'agent de cette localisation, avec les identifiants que le
-contrôle utilise déjà.
+contrôle utilise déjà. Si le contrôle [s'exécute sur un seul
+agent](./private-locations.md#run-on-one-agent), c'est cet agent qui liste, et
+les contrôles créés à partir du listage s'exécutent aussi sur lui.
 
 Activez-la avec la clé `discovery` de la configuration du contrôle (voir
 [Réglages de la découverte](#discovery-settings)) :

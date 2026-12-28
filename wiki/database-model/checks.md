@@ -72,6 +72,7 @@ Monitoring configurations that define what to monitor.
 | config_private_keys | text | Names of the keys held in `config_private` |
 | config_sealed | text | age-X25519 envelope sealed to a private region's agents. NULL when the check targets no private region |
 | regions | text[] | Regions where check runs |
+| agent_uid | uuid, nullable | The one agent of the private location that runs the check (`agents.uid`). NULL = any agent. No foreign key: the check keeps it when the agent is revoked or deleted (spec 2026-12-28-01) |
 | enabled | boolean | Whether active |
 | internal | boolean | Internal checks are hidden from public status pages |
 | period | interval | Check frequency (default: 1 minute) |
@@ -166,6 +167,7 @@ check per region.
 | organization_uid | uuid | FK to organizations |
 | check_uid | uuid | FK to checks (1:n, one job per region) |
 | region | text | Specific region for execution (NULL = any region) |
+| agent_uid | uuid, nullable | Copy of `checks.agent_uid`: only this agent may claim the job (NULL = any agent of the region) |
 | type | text | Check type (copied for performance) |
 | config | jsonb | Check configuration |
 | config_private | text | AES-256-GCM envelope of the secret config fields |

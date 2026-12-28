@@ -434,6 +434,8 @@ func (s *Service) SaveAsTemplate(
 	template := s.cloneBuildCheck(org.UID, source, cloneReq, finalSlug)
 	template.CreatedBy = createdByForCaller(ctx)
 	template.Enabled = false
+	// A template does not run, so it names no agent (spec 2026-12-28-01).
+	template.AgentUID = nil
 
 	decrypted, err := s.loadDecryptedConfig(ctx, source)
 	if err != nil {

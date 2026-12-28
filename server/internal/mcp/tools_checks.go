@@ -264,6 +264,7 @@ func createCheckDef() ToolDefinition {
 			),
 			"failQuorum": stringProp(failQuorumDescription +
 				" Omit for the default."),
+			"agentUid": stringProp(agentUIDDescription + " Omit for any agent of the location."),
 		}, []string{schemaKeyConfig}),
 		OutputSchema: checkOutputSchema(),
 		Annotations:  createAnnotations("Create check"),
@@ -310,6 +311,7 @@ func (h *Handler) toolCreateCheck(ctx context.Context, orgSlug string, args map[
 	}
 
 	req.FailQuorum = failQuorumArg(args)
+	req.AgentUID = agentUIDArg(args).Value
 
 	// Versions written through MCP say so (spec 2026-10-03-06).
 	result, err := h.checksSvc.CreateCheck(checks.WithChangeOrigin(ctx, models.CheckVersionOriginMCP), orgSlug, req)
@@ -390,6 +392,7 @@ func updateCheckDef() ToolDefinition {
 			),
 			"failQuorum": stringProp(failQuorumDescription +
 				" Pass \"default\" to put the check back on the default."),
+			"agentUid": stringProp(agentUIDDescription + " Pass \"\" to put it back to any agent of the location."),
 		}, []string{propIdentifier}),
 		OutputSchema: checkOutputSchema(),
 		Annotations:  updateAnnotations("Update check"),
@@ -447,6 +450,7 @@ func (h *Handler) toolUpdateCheck(ctx context.Context, orgSlug string, args map[
 	}
 
 	req.FailQuorum = failQuorumArg(args)
+	req.AgentUID = agentUIDArg(args)
 
 	result, err := h.checksSvc.UpdateCheck(
 		checks.WithChangeOrigin(ctx, models.CheckVersionOriginMCP), orgSlug, identifier, &req)
@@ -574,6 +578,23 @@ func failQuorumArg(args map[string]any) *regionquorum.Value {
 	}
 
 	return &value
+}
+
+// agentUIDDescription documents the agentUid argument of create_check /
+// update_check (spec 2026-12-28-01).
+const agentUIDDescription = "Uid of the one agent of the private location the check runs on. The check then " +
+	"has exactly one region, that location. No other agent takes over when it is offline: the check shows no data."
+
+// agentUIDArg reads the agentUid argument: absent leaves the check's agent
+// alone, null or "" is any agent.
+func agentUIDArg(args map[string]any) checks.OptionalString {
+	if _, ok := args["agentUid"]; !ok {
+		return checks.OptionalString{}
+	}
+
+	value := getStringArg(args, "agentUid")
+
+	return checks.OptionalString{Set: true, Value: &value}
 }
 
 // placementArgs reads the placement and regionCount arguments of

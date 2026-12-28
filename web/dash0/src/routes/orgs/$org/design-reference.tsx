@@ -283,6 +283,7 @@ import {
 } from "@/components/notifications/member-coverage";
 import { Switch } from "@/components/ui/switch";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
+import { FormSectionBar } from "@/components/shared/form-section-bar";
 import { SecondaryDisclosureCard } from "@/components/ui/secondary-disclosure-card";
 import {
   Table,
@@ -363,6 +364,7 @@ const SECTIONS: { id: string; label: string }[] = [
   { id: "dns-record-row", label: "DNS record row" },
   { id: "collapsible-code", label: "Collapsible code" },
   { id: "collapsible-section", label: "Collapsible section" },
+  { id: "form-section-bar", label: "Form section bar" },
   { id: "secondary-disclosure-card", label: "Secondary disclosure card" },
   { id: "sandboxed-preview", label: "Sandboxed preview (iframe)" },
   { id: "stepper", label: "Stepper" },
@@ -441,6 +443,7 @@ function DesignReferencePage() {
       <EvidenceImageSection />
       <MutedInlineExternalLinkSection />
       <CollapsibleSectionSection />
+      <FormSectionBarSection />
       <SecondaryDisclosureCardSection />
       <SandboxedPreviewSection />
       <StepperSection />
@@ -4933,6 +4936,57 @@ function CollapsibleSectionSection() {
         </div>
         <CodeSnippet
           code={`import { CollapsibleSection } from "@/components/ui/collapsible-section";\n\n<CollapsibleSection\n  id="flapping"\n  title="Flapping"\n  summary="window 6h, cooldown ×5 (defaults)"\n  customized={isCustomized}\n  defaultOpen={hasNonDefaults}\n  expandSignal={hasError ? submitNonce : 0}\n>\n  {/* fields */}\n</CollapsibleSection>`}
+        />
+      </div>
+    </Section>
+  );
+}
+
+function FormSectionBarSection() {
+  const [problems, setProblems] = useState(0);
+  return (
+    <Section
+      id="form-section-bar"
+      title="Form section bar"
+      description="Sticky bar of a long form: links to its groups of sections, the unsaved changes with their old and new values, Cancel and Save. One row when it fits, else the buttons above the links. A dot marks a customized group, a red mark one with a field to fix. Pass changes={null} on a create form. It must be a direct child of the form, whose scroll targets take scroll-mt-(--form-bar-height). It replaces a sticky footer. The old and new values are typed values printed as text, so the list puts ph-no-capture on them to keep them out of the PostHog session replay; any component that prints typed values as text must do the same. Used by the check form."
+    >
+      <div className="grid gap-3 rounded-md border bg-card p-4">
+        <form className="space-y-4" onSubmit={(e) => e.preventDefault()}>
+          <FormSectionBar
+            sections={[
+              { id: "demo-basics", label: "Basics", error: problems > 0 },
+              { id: "demo-scheduling", label: "Scheduling" },
+              { id: "demo-incidents", label: "Incident tracking", customized: true },
+            ]}
+            changes={[
+              { key: "interval", label: "Check interval", before: "1m", after: "5m" },
+              { key: "password", label: "Password", before: null, after: null },
+            ]}
+            problemCount={problems}
+            onShowProblems={() => setProblems(0)}
+            onCancel={() => setProblems(0)}
+            isPending={false}
+            submitLabel="Save changes"
+            pendingLabel="Saving..."
+            testIdPrefix="demo-form"
+          />
+          {["demo-basics", "demo-scheduling", "demo-incidents"].map((id) => (
+            <div key={id} id={id} className="scroll-mt-(--form-bar-height) rounded-lg border p-4 text-sm text-muted-foreground">
+              {id}
+            </div>
+          ))}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setProblems(1)}
+            data-testid="demo-form-simulate-error"
+          >
+            Simulate a field to fix
+          </Button>
+        </form>
+        <CodeSnippet
+          code={`import { FormSectionBar } from "@/components/shared/form-section-bar";\n\n<form>\n  <FormSectionBar\n    sections={[{ id: "basics", label: "Basics", customized, error }]}\n    changes={isEdit ? changes : null}\n    problemCount={problems.length}\n    onShowProblems={focusFirstProblem}\n    onCancel={onCancel}\n    isPending={isPending}\n    submitLabel="Save changes"\n    pendingLabel="Saving..."\n    testIdPrefix="check"\n  />\n  <div id="basics" className="scroll-mt-(--form-bar-height)">…</div>\n</form>`}
         />
       </div>
     </Section>

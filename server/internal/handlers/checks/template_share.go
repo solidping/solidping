@@ -484,6 +484,8 @@ func sanitizeTemplateEntry(entry *ExportCheck) {
 	entry.Placement = ""
 	entry.RegionCount = nil
 	entry.RegionPool = nil
+	entry.AgentUID = ""
+	entry.AgentName = ""
 	entry.DependsOn = nil
 	entry.SealedSecrets = nil
 	entry.Internal = false

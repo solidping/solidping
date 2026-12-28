@@ -37,6 +37,10 @@ export const PLACEMENT_RULES = new Set<string>([
   "hostPrivateOnly",
 ]);
 
+/** The rules behind an INVALID_AGENT finding: why a check cannot run on the
+ * chosen agent (spec 2026-12-28-01). */
+const AGENT_RULES = new Set<string>(["type", "regions", "unknown", "revoked", "region"]);
+
 /**
  * Shows a server finding in the UI language when its rule is known. The
  * server's message is English ("host: is required"); it stays the fallback
@@ -45,6 +49,9 @@ export const PLACEMENT_RULES = new Set<string>([
 export function localizeFieldError(field: FieldError): FieldError {
   if (field.rule === "required") {
     return { ...field, message: i18n.t("checks:validation.fieldRequired") };
+  }
+  if (field.code === "INVALID_AGENT" && field.rule && AGENT_RULES.has(field.rule)) {
+    return { ...field, message: i18n.t(`checks:agentChoice.errors.${field.rule}`) };
   }
   if (field.rule && PLACEMENT_RULES.has(field.rule)) {
     return {
@@ -117,6 +124,8 @@ export interface CheckValidationInput {
   /** UID of the check being edited: stops its own slug reading as a collision,
    * and makes the rate projection replace its stored row rather than add one. */
   excludeCheckUid?: string;
+  /** The one agent of the private location the check runs on. */
+  agentUid?: string;
 }
 
 /** Full validation result, errors and advisory warnings alike. */
@@ -135,6 +144,7 @@ export function useCheckValidationResult(
     period,
     enabled,
     excludeCheckUid,
+    agentUid,
   } = input;
   const [errors, setErrors] = useState<FieldError[]>([]);
   const [warnings, setWarnings] = useState<FieldError[]>([]);
@@ -179,6 +189,7 @@ export function useCheckValidationResult(
               ...(enabled === undefined ? {} : { enabled }),
               ...(excludeCheckUid ? { excludeCheckUid } : {}),
               ...(slug ? { slug } : {}),
+              ...(agentUid ? { agentUid } : {}),
             }),
           }
         );
@@ -209,6 +220,7 @@ export function useCheckValidationResult(
     enabled,
     excludeCheckUid,
     slug,
+    agentUid,
     debounceMs,
   ]);
 

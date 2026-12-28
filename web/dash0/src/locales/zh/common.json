@@ -299,5 +299,14 @@
     "stateBrowser": "已关闭：您的浏览器发送了 Do Not Track 或 Global Privacy Control。",
     "allow": "允许分析",
     "withdraw": "关闭分析"
+  },
+  "formBar": {
+    "sections": "表单分区",
+    "noChanges": "无更改",
+    "changes_other": "{{count}} 项更改",
+    "toFix_other": "{{count}} 项待修正",
+    "hasErrors": "有待修正的字段",
+    "notSet": "未设置",
+    "edited": "已修改"
   }
 }

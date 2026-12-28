@@ -20,6 +20,28 @@ SolidPing supports **51 check types** across multiple categories for monitoring 
 To hand someone a link that opens the create form with a check already filled in, see
 [Share pre-filled check links](../guides/prefill-check-links.md).
 
+## The check form {#check-form}
+
+*Since v0.79.*
+
+The form that creates and edits a check is one page with a bar that stays at
+the top of the screen:
+
+- **Section links** (Basics, Scheduling, Notifications, Incident tracking,
+  Advanced) scroll to a part of the form. A dot marks a part that differs from
+  the defaults, a red mark one with a field to fix. On a phone, they are
+  a menu named after the part you are reading.
+- **Cancel** and **Save** are always in reach.
+- On an existing check, the number of **unsaved changes** opens the list of
+  the edited fields, with the old and the new value. The value of a secret is
+  never shown.
+- When a field is not valid, **N to fix** takes its place. It opens the section
+  of the first field to fix and puts the cursor in it.
+
+Less common options are in sections that you open. On an existing check they
+start closed, with a summary of their values and a *customized* badge when they
+differ from the defaults.
+
 ## Network Checks
 
 ### HTTP/HTTPS {#httphttps}
@@ -1823,6 +1845,10 @@ services:
 
 With `docker run`, use `--group-add 988`.
 
+In a private location with several agents, choose [the agent the check runs
+on](./private-locations.md#run-on-one-agent): each agent sees the containers of
+its own machine.
+
 ### LAN scan {#lan-scan}
 
 *Since v0.73.* A `lan-scan` check lists the hosts of a network range and the
@@ -1900,6 +1926,9 @@ host, and a shared region never reports on its own host. A systemd check
 cannot run through an SSH tunnel either.
 :::
 
+If the location has several agents, choose [the one the check runs
+on](./private-locations.md#run-on-one-agent).
+
 ### Host resources {#host}
 
 Report the disk, memory and CPU usage of the host SolidPing runs on, natively:
@@ -1940,6 +1969,9 @@ On SolidPing Cloud (SaaS), a host check must run from one of your organization's
 region never reports on its own host. A host check cannot run through an SSH
 tunnel either.
 :::
+
+If the location has several agents, choose [the one the check runs
+on](./private-locations.md#run-on-one-agent).
 
 ### A2S Game Server (Source / Steam) {#a2s-game-server-source--steam}
 
@@ -2468,6 +2500,8 @@ create it yourself.
 |---|---|---|
 | every active agent seen in the last 5 minutes | Up | `2 agents connected` |
 | some agents seen, some not | Warning | `1 of 2 agents offline: office-2 last seen 13:41 UTC` |
+| an agent not seen, and enabled checks [only run on it](./private-locations.md#run-on-one-agent) (since v0.79) | Down | `umbrel offline since 13:41 UTC: 10 checks only run on it` |
+| a revoked or deleted agent still has enabled checks that only run on it (since v0.79) | Down | `umbrel was revoked: 10 checks only run on it` |
 | no agent seen in the last 5 minutes | Down | `No agent connected since 13:41 UTC` |
 | no agent enrolled yet | Pending | nothing is written, no incident |
 
@@ -2574,7 +2608,7 @@ region that runs `js` checks one, or pin browser-using scripts to regions whose
 capability list shows `browser` — a `js` check is scheduled as a `js` check and
 is not routed to a browser-capable region for you.
 
-**3. The `-chrome` image.** `ghcr.io/fclairamb/solidping:latest-chrome` is the
+**3. The `-chrome` image.** `ghcr.io/solidping/solidping:latest-chrome` is the
 release image with a headless Chrome inside and
 `SP_CHECKERS_BROWSER_CHROME_PATH` already set: `docker run` is enough, see
 [Docker installation](../installation/docker.md#browser-checks).

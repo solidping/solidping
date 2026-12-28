@@ -1,4 +1,5 @@
 import { test, expect, API_BASE, type Page } from "./fixtures";
+import { expandSection } from "./section-helpers";
 
 // Spec 2026-10-12-11: the HTTP check form gained a Header assertions section
 // (not_exists / not_contains on a response header). Saves through the real
@@ -60,6 +61,7 @@ test.describe("HTTP check header assertions", () => {
     expect(created.config).not.toHaveProperty("header_assertions");
 
     await page.goto(`orgs/test/checks/${uid}/edit`);
+    await expandSection(page, "section-advanced-trigger");
     await expect(page.getByTestId("header-assertion-editor")).toBeVisible();
     await expect(page.getByTestId("header-assertion-path")).toHaveValue(
       "X-Powered-By",
@@ -110,6 +112,7 @@ test.describe("HTTP check header assertions", () => {
     const { uid } = await createResp.json();
 
     await page.goto(`orgs/test/checks/${uid}/edit`);
+    await expandSection(page, "section-advanced-trigger");
     await expect(page.getByTestId("header-assertion-editor")).toBeVisible();
     await page.getByTestId("header-assertion-remove").click();
     await expect(page.getByTestId("header-assertion-editor")).toHaveCount(0);

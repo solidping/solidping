@@ -23,7 +23,10 @@
  * Replays keep layout, cursor, scroll, clicks and the page's own text, but
  * every value typed into a form field is masked (`maskAllInputs`): a field can
  * hold a colleague's email, a phone number or a monitored URL, and the replay
- * does not need them to show where someone got stuck.
+ * does not need them to show where someone got stuck. The mask stops at the
+ * field: a component that prints typed values as page text (the unsaved changes
+ * of `FormSectionBar`) must block them itself, with `NO_CAPTURE_CLASS`
+ * (`./no-capture`).
  *
  * Credentials are covered separately: session
  * tokens, one-time codes and single-use links in URLs are replaced with

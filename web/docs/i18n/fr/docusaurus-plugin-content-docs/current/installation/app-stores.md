@@ -7,7 +7,7 @@ title: App stores et plateformes en un clic
 
 SolidPing est référencé dans les catalogues d'applications de plusieurs systèmes NAS,
 distributions de serveurs domestiques et panneaux d'auto-hébergement. Chaque référencement exécute
-la même image publiée (`ghcr.io/fclairamb/solidping`, également miroir sous `solidping/solidping`
+la même image publiée (`ghcr.io/solidping/solidping`, également miroir sous `solidping/solidping`
 sur Docker Hub) avec SQLite sur un volume persistant, donc ce que dit le
 [guide Docker](./docker.md) à propos de la configuration, des mises à niveau et des contrôles
 navigateur s'applique à tous.
@@ -29,7 +29,7 @@ suivant ne demande plus que le nouveau mot de passe.
 | Portainer | ajoutez l'URL des [templates Lissy93](https://github.com/Lissy93/portainer-templates) sous **Settings > App Templates**, puis recherchez **SolidPing** |
 | Home Assistant OS / Supervised | **Settings > Add-ons > Add-on Store**, menu **Repositories**, ajoutez `https://github.com/solidping/hassio-addons`, puis installez **SolidPing** ([dépôt](https://github.com/solidping/hassio-addons)) |
 | DietPi | `dietpi-software`, section **System stats**, sélectionnez **SolidPing** |
-| Kubernetes | chart Helm à `oci://ghcr.io/fclairamb/charts/solidping`, voir [Kubernetes](./kubernetes.md) |
+| Kubernetes | chart Helm à `oci://ghcr.io/solidping/charts/solidping`, voir [Kubernetes](./kubernetes.md) |
 
 Les plateformes sans référencement pour le moment ont leur propre guide :
 [Coolify](./coolify.md), [CasaOS / ZimaOS](./casaos.md), [YunoHost](./yunohost.md),

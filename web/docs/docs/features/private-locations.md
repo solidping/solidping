@@ -53,6 +53,9 @@ agents.
 > (for your organization's current or previous slug) and is normalized away;
 > existing installs are rewritten automatically on upgrade.
 
+A plan limits the number of agents of your organization, in all its locations
+together, not the number of locations.
+
 ## 2. Mint an enrollment token
 
 On the location's row, mint an **enrollment token** (`spe_…`). It is shown
@@ -110,7 +113,7 @@ docker run -d --name solidping-agent \
 itself and always resolves to the image of **the server's own version** (see
 [Keeping agents on the server's version](#keeping-agents-on-the-servers-version)).
 If you would rather pin an image, use the tag matching your server, e.g.
-`ghcr.io/fclairamb/solidping:0.54.0` — not `:latest`, which runs agents newer
+`ghcr.io/solidping/solidping:0.78.1` — not `:latest`, which runs agents newer
 than a server you pinned. The dashboard's snippets fill in the right reference
 for you.
 
@@ -180,6 +183,9 @@ docker run -d --name solidping-agent \
 
 In Docker Compose, the same is `group_add: ["<gid>"]`, with the gid from
 `stat -c %g /var/run/docker.sock`.
+
+In a location with several agents, choose [the agent the check runs
+on](#run-on-one-agent): the others have other containers.
 
 ### Getting the `SP_AGENT_KEYS` value
 
@@ -328,7 +334,7 @@ server's own registry is for:
 - **The registry** answers at the root of your server's host:
   `<server-host>/solidping:current`. It needs HTTPS (Docker and containerd
   refuse a plain-HTTP registry) and the host root: a server published under a
-  path prefix cannot serve it, so pin `ghcr.io/fclairamb/solidping:<version>`
+  path prefix cannot serve it, so pin `ghcr.io/solidping/solidping:<version>`
   there instead. From the first pull on, it keeps the image of the server's
   own version in the server's
   [file storage](../configuration/file-storage.md#what-it-holds), so agents
@@ -557,7 +563,8 @@ service account of its own pod and no stored credentials: see
 Enroll several agents into the same location — each with its **own** identity
 (own Secret) and one enrollment token each. They share the work through the same
 lease mechanism cloud workers use — if one agent dies, its leases expire and a
-sibling picks the checks up. Never point two pod replicas at the same keys
+sibling picks the checks up, except those that
+[run on one agent](#run-on-one-agent). Never point two pod replicas at the same keys
 Secret: two agents presenting the same identity are indistinguishable to the
 server, so give every replica its own.
 
@@ -578,7 +585,8 @@ when one stops.
   is written next to the uptime.
 - **A liveness monitor per location.** Creating a location also creates a check,
   `Private location: <name>`, that goes down when none of the location's agents
-  is connected, and warns when some are not. It pages through your escalation
+  is connected, and warns when some are not. Since v0.79, it also goes down
+  when an offline agent has checks that [only run on it](#run-on-one-agent). It pages through your escalation
   policy and integrations like any check, can sit under a maintenance window
   during a planned agent upgrade, and does not count toward your check quota.
   See [Private Location Liveness](./check-types.md#private-location-liveness).
@@ -650,6 +658,70 @@ without a blob its agents can open. Enroll the agent, then save the check.
 (A **mixed** private+cloud check has no such restriction: the cloud side legitimately
 needs the server-side envelope, so it saves normally and is flagged
 *needs re-seal* until an agent exists.)
+:::
+
+### Run a check on one agent {#run-on-one-agent}
+
+*Since v0.79.*
+
+The agents of a location are interchangeable: any of them runs any check of the
+location. That suits a check of `https://intranet.acme.com`. It does not suit a
+check that looks at the agent's own machine: a local Docker socket, a
+[host](./check-types.md#host) or [systemd](./check-types.md#systemd) check, a
+target on `localhost`. With two agents, such a check would look at one machine,
+then at the other.
+
+Under the regions, the check form has a **Run on** setting: **Any agent of this
+location** (the default), or one agent by name. In the API it is the `agentUid`
+of the check, `null` for any agent.
+
+- A check that runs on one agent has exactly one region, the location of that
+  agent. Selecting another region drops the choice, and the form says so.
+- The form suggests to choose an agent when the check looks at the agent's own
+  machine and the location has at least two agents. It never blocks saving.
+- The listings and the crawls of the check run on the same agent, and so do the
+  checks created from its listings.
+- When you add a second agent, the dashboard lists the checks that look at the
+  machine of the first one and offers to keep them there. Nothing changes until
+  you click.
+- An export carries `agentUid` and `agentName`. An import takes the uid when it
+  is an active agent of the location, else the name when only one active agent
+  has it. Otherwise the check is refused.
+
+**When the agent is offline**, no other agent takes over. The check shows **No
+data**, opens no incident of its own, and **Run now** answers that the agent is
+offline. One alert covers all its checks: the
+[liveness monitor](./check-types.md#private-location-liveness) of the location
+goes down, with the number of checks that only run on that agent. If you turned
+that monitor off, nobody is alerted, and the form says so.
+
+:::caution Checks that depend on the liveness monitor
+The monitor is then down while the other agents of the location still work. If
+you made checks [depend on it](./check-dependencies.md) by hand, the incidents
+of those that run on the other agents are filed under it during that time.
+:::
+
+**To replace an agent**, enroll the new one, then move the checks of the old one
+to it. A reinstalled agent is a new agent for SolidPing, unless it kept its
+keys. **Move** is on the page of the agent, on the Private Locations page for an
+agent that is offline, revoked or deleted, and in the dialog that revokes an
+agent. Revoking is never blocked: the checks left on a revoked agent show **No
+data** and the monitor stays down until you move them. In the API:
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"toAgentUid": "<uid of the new agent>"}' \
+  https://solidping.example.com/api/v1/orgs/acme/agents/<uid of the old agent>/move-checks
+```
+
+`"toAgentUid": null` puts the checks back on any agent.
+
+:::note It does not hide the secrets of the check
+The secrets of the check stay encrypted to every active agent of its location,
+which is what makes a move possible. To keep them from the other agents, use a
+separate location. An agent that joined after the secrets were typed may not be
+able to read them yet: SolidPing warns you when you choose it, and the check
+runs there once they are shared with it or typed again.
 :::
 
 ### Checks a small device cannot run {#relay}
@@ -938,8 +1010,8 @@ marketing:
   [discovery from a check](./discovery.md#from-a-check) on lists with the
   agent that claims the listing, which needs the `check-discovery` capability
   (`SP_AGENT_CHECK_DISCOVERY_ENABLED`, on by default). A `docker` check on a
-  local socket, in a location with two agents, lists the two hosts in turn.
-  Give such a check a location with one agent.
+  local socket, in a location with two agents, lists the two hosts in turn:
+  choose [the agent it runs on](#run-on-one-agent).
   The Discovery section of the check form says it too: for a location none
   of whose agents reports the capability, it warns that the check will not
   list there until an agent is upgraded or allowed (*since v0.73*).

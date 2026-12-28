@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/fclairamb/solidping/server/internal/checkagent"
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/handlers/attachments"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
@@ -75,6 +76,8 @@ func (h *Handler) Capture(writer http.ResponseWriter, req *http.Request) error {
 func (h *Handler) writeError(writer http.ResponseWriter, req *http.Request, err error) error {
 	var limited *RateLimitedError
 
+	var away *checkagent.NotOnlineError
+
 	switch {
 	case errors.Is(err, ErrOrganizationNotFound):
 		return h.WriteError(writer, http.StatusNotFound, base.ErrorCodeOrganizationNotFound, "Organization not found")
@@ -86,6 +89,8 @@ func (h *Handler) writeError(writer http.ResponseWriter, req *http.Request, err 
 	case errors.Is(err, ErrNoScheduledJob):
 		return h.WriteErrorErr(writer, req, http.StatusConflict, base.ErrorCodeConflict,
 			"The check has no scheduled run", err)
+	case errors.As(err, &away):
+		return h.WriteErrorErr(writer, req, http.StatusConflict, base.ErrorCodeConflict, away.Error(), err)
 	case errors.As(err, &limited):
 		seconds := int(limited.RetryAfter.Round(time.Second).Seconds())
 		if seconds < 1 {

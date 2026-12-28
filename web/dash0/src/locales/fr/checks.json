@@ -277,7 +277,6 @@
     "flapBackoffFactorHelp": "Chaque oscillation multiplie la récupération requise par cette valeur. 1 = désactivé.",
     "maxRecoveryMultiplier": "Multiplicateur de récupération max.",
     "maxRecoveryMultiplierHelp": "La récupération requise ne dépasse jamais ce multiple de la période de récupération de base.",
-    "saveChanges": "Enregistrer les modifications",
     "creating": "Création...",
     "urlRequired": "L'URL est requise",
     "hostRequired": "L'hôte est requis",
@@ -307,6 +306,7 @@
     "newCheckSubtitle": "Créer un nouveau check de supervision",
     "createCheck": "Créer le check",
     "savingEllipsis": "Enregistrement...",
+    "sectionBasics": "Général",
     "identityTitle": "Identité et cible",
     "identityDescription": "Ce qu'il faut surveiller, et comment le retrouver plus tard",
     "enabled": "Activé",
@@ -2511,6 +2511,73 @@
     },
     "incidentNotes": {
       "title": "Notes écrites par des agents IA pendant cet incident"
+    }
+  },
+  "agentChoice": {
+    "label": "Exécuter sur",
+    "any": "N'importe quel agent de cet emplacement",
+    "choose": "Choisir un agent",
+    "status": {
+      "online": "en ligne",
+      "offline": "hors ligne",
+      "revoked": "révoqué",
+      "deleted": "supprimé"
+    },
+    "help": "Aucun autre agent ne prend le relais quand il est hors ligne : le contrôle affiche « Aucune donnée ».",
+    "cleared": "Le choix de {{agent}} a été retiré : un contrôle qui s'exécute sur un seul agent a exactement une région, l'emplacement de cet agent.",
+    "listingMoved": "Ce contrôle listera ce qui tourne sur {{agent}}. Les contrôles créés depuis {{previous}} continuent de s'exécuter sur {{previous}}.",
+    "restoreMonitor": "Réactiver le moniteur",
+    "warnings": {
+      "suggested": "Ce contrôle observe la machine de l'agent. Choisissez l'agent sur lequel il s'exécute.",
+      "cannotRun": "{{agent}} ne prend pas en charge ce type de contrôle : le contrôle ne s'y exécutera pas.",
+      "noIcmp": "{{agent}} ne peut pas envoyer de pings ICMP : le contrôle ne s'y exécutera pas.",
+      "secrets": "{{agent}} ne peut pas encore lire les secrets de ce contrôle. Le contrôle ne s'exécutera pas tant qu'ils ne lui sont pas partagés ou saisis à nouveau.",
+      "notMonitored": "Personne n'est alerté si {{agent}} passe hors ligne : le moniteur de son emplacement est désactivé."
+    },
+    "errors": {
+      "type": "Ce type de contrôle ne s'exécute pas sur un agent.",
+      "regions": "Un contrôle qui s'exécute sur un seul agent a exactement une région, un emplacement privé.",
+      "unknown": "Cet agent n'existe plus. Choisissez-en un autre.",
+      "revoked": "Cet agent est révoqué. Choisissez-en un autre.",
+      "region": "Cet agent est dans un autre emplacement. Choisissez-en un autre."
+    },
+    "runsOn": "S'exécute sur {{agent}}",
+    "openAgent": "Ouvrir l'agent",
+    "away": {
+      "offline": "{{agent}} est hors ligne",
+      "revoked": "{{agent}} a été révoqué",
+      "deleted": "{{agent}} a été supprimé",
+      "body": "Ce contrôle ne s'exécute que sur cet agent : il n'a pas de données tant que l'agent n'est pas revenu ou que le contrôle ne s'exécute pas sur un autre."
+    },
+    "dedicated": {
+      "title": "Contrôles qui ne s'exécutent que sur cet agent",
+      "count_one": "{{count}} contrôle ne s'exécute que sur cet agent",
+      "count_other": "{{count}} contrôles ne s'exécutent que sur cet agent",
+      "none": "Aucun contrôle ne s'exécute uniquement sur cet agent.",
+      "revoke_one": "{{count}} contrôle ne s'exécute que sur {{agent}}. Il affiche « Aucune donnée » tant qu'il n'est pas déplacé.",
+      "revoke_other": "{{count}} contrôles ne s'exécutent que sur {{agent}}. Ils affichent « Aucune donnée » tant qu'ils ne sont pas déplacés."
+    },
+    "move": {
+      "label": "Les déplacer vers",
+      "button_one": "Déplacer {{count}} contrôle",
+      "button_other": "Déplacer {{count}} contrôles",
+      "done_one": "{{count}} contrôle déplacé",
+      "done_other": "{{count}} contrôles déplacés",
+      "link": "Les déplacer",
+      "unreadable": "Le nouvel agent ne peut pas encore lire les secrets de ces contrôles. Ils ne s'exécuteront pas tant que les secrets ne lui sont pas partagés ou saisis à nouveau."
+    },
+    "keep": {
+      "title": "Contrôles de {{location}} qui observent la machine de l'agent",
+      "beforeSecond": "Avec un deuxième agent, chaque exécution pourrait observer l'une ou l'autre machine.",
+      "several": "N'importe quel agent de cet emplacement peut les exécuter : chaque exécution peut observer une autre machine.",
+      "button_one": "Garder ce contrôle sur {{agent}}",
+      "button_other": "Garder ces {{count}} contrôles sur {{agent}}",
+      "buttonNoAgent_one": "Garder ce contrôle sur un seul agent",
+      "buttonNoAgent_other": "Garder ces {{count}} contrôles sur un seul agent",
+      "done": "Ces contrôles ne s'exécutent plus que sur {{agent}}",
+      "skipped_one": "{{count}} contrôle n'a pas pu être modifié",
+      "skipped_other": "{{count}} contrôles n'ont pas pu être modifiés",
+      "continue": "Continuer vers le jeton"
     }
   }
 }
