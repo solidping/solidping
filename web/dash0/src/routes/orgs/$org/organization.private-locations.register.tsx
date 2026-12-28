@@ -30,6 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { Stepper } from "@/components/ui/stepper";
+import { KeepChecksOffer, offersToKeepChecks } from "@/components/shared/agent-checks";
 import { AgentInstallOptions } from "@/components/shared/agent-install-options";
 import { DocsLink } from "@/components/shared/docs-link";
 import { slugify } from "@/lib/utils";
@@ -193,6 +194,10 @@ function RegisterAgentPage() {
 
           {effectiveStep === 2 && (
             <>
+              {/* Before the token: a second agent may take these checks. */}
+              {!minted && offersToKeepChecks(selectedRegion) && (
+                <KeepChecksOffer org={org} region={selectedRegion} />
+              )}
               {!deviceCode && (
                 <StepMintToken
                   org={org}

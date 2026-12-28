@@ -148,8 +148,10 @@ import {
   DISCOVERY_ON_BY_DEFAULT,
 } from "@/lib/discovery-from-checks";
 import { TUNNEL_CHECK_TYPES } from "@/components/checks/tunnel";
+import { AgentSelect } from "@/components/checks/form/agent-select";
 import { HostPlacementHint } from "@/components/checks/form/host-placement-hint";
 import { pinnedToPrivateOnly } from "@/components/checks/form/local-socket";
+import { agentLocation, agentPayload, isAgentFinding } from "@/lib/check-agent";
 import {
   IPVersionSelect,
   IP_VERSION_AUTO,
@@ -533,6 +535,9 @@ export interface CheckFormData {
   period?: string;
   config?: Record<string, unknown>;
   regions?: string[];
+  /** The one agent of the private location the check runs on, null for any
+   * (spec 2026-12-28-01). Omitted while unchanged. */
+  agentUid?: string | null;
   /** Placement intent (spec 2026-09-25-06): `auto` sends regionCount and no
    * regions; `pinned` sends the explicit regions. */
   placement?: CheckPlacement;
@@ -1034,6 +1039,17 @@ const showSlugFromNameOffer =
       setSelectedRegions(pruned.placement === "pinned" ? pruned.regions : (defaultRegions ?? []));
     }
   }
+  // The one agent the check runs on, "" for any (spec 2026-12-28-01). The
+  // choice belongs to a location: it only holds while that is the only region.
+  const [agentChoice, setAgentChoice] = useState({
+    uid: initialData?.agentUid ?? "",
+    name: initialData?.agent?.name ?? "",
+    location: initialData?.regions?.[0] ?? "",
+  });
+  const runOnLocation = isPassiveCheckType(type) ? null : agentLocation(placement, selectedRegions);
+  const agentHolds = agentChoice.uid !== "" && agentChoice.location === runOnLocation;
+  const agentUid = agentHolds ? agentChoice.uid : "";
+  const runOnAgents = availableRegions?.find((region) => region.slug === runOnLocation)?.agents ?? [];
   // Region Spread: "" = unset (keep automatic default). Seeded from the
   // stored override, if any — absent means the check uses the automatic
   // period/region-count default.
@@ -1143,6 +1159,7 @@ const showSlugFromNameOffer =
       regionCount,
       selected: [...selectedRegions].sort(),
     },
+    agentUid,
     regionSpread: { value: regionSpreadValue, unit: regionSpreadUnit },
     tracerouteOnFailure,
     reminderInterval,
@@ -1512,6 +1529,7 @@ const showSlugFromNameOffer =
       ...(showRegions
         ? { placement, ...(isAutoPlacement ? { regionCount: autoRegionCount } : {}) }
         : {}),
+      agentUid,
       slug,
       // Passive checks have no probe cadence, so their "expected interval" is
       // not a schedule and must not be projected against the rate cap. A
@@ -1540,6 +1558,8 @@ const showSlugFromNameOffer =
         : serverFieldErrors.filter(
             (fe) =>
               isFieldTouched(touchedFields, fe.name) ||
+              // Never a field left empty: a chosen agent the check cannot run on.
+              fe.name === "agentUid" ||
               // A region change can be rejected on the tunnel field (the SSH
               // tunnel must cover every region), so editing a region reveals it.
               (fe.name === "tunnelCheckUid" &&
@@ -1927,6 +1947,9 @@ const showSlugFromNameOffer =
           : mode === "create" && !isPassiveCheckType(type) && isAutoPlacement && availableRegions !== undefined
             ? { placement: "auto" as const, regionCount: maxAutoRegionCount }
             : {}),
+        ...agentPayload(initialData?.agentUid, agentUid),
+        // No picker, so no regions above: a chosen agent needs its location.
+        ...(agentUid && !showRegions ? { placement: "pinned" as const, regions: selectedRegions } : {}),
         // Mirrors the checkGroupUid/escalationPolicyUid PATCH idiom: a
         // duration string sets the override, "" clears it back to automatic
         // on edit, and the key is omitted (untouched) whenever the field
@@ -2254,6 +2277,10 @@ const showSlugFromNameOffer =
           group: (uid) => (uid ? nameOf(availableGroups, uid) : t("form.noGroup")),
           policy: (uid) => nameOf(escalationPolicies, uid),
           region: (regionSlug) => regionDisplayLabel(availableRegions, regionSlug),
+          agent: (uid) =>
+            uid === initialData?.agentUid && initialData.agent?.name
+              ? initialData.agent.name
+              : nameOf(availableRegions?.flatMap((region) => region.agents ?? []), uid),
           connection: (uid) => nameOf(connections, uid),
           check: (uid) => {
             const parent = dependsOnParents?.find((p) => p.uid === uid)?.label;
@@ -3227,6 +3254,28 @@ const showSlugFromNameOffer =
                     )}
                 </div>
               )}
+              {/* Also outside the picker: a single private location shows no
+                  picker, and its agents can still be chosen. */}
+              <AgentSelect
+                org={org}
+                location={runOnLocation}
+                agents={runOnAgents}
+                stored={initialData?.agent}
+                value={agentUid}
+                onChange={(uid) => {
+                  setHasEdits(true);
+                  setAgentChoice({
+                    uid,
+                    name: runOnAgents.find((agent) => agent.uid === uid)?.name ?? initialData?.agent?.name ?? "",
+                    location: runOnLocation ?? "",
+                  });
+                }}
+                cleared={agentChoice.uid !== "" && !agentHolds ? agentChoice.name : undefined}
+                listing={discoverySettings.enabled}
+                warnings={(snapshotDirty ? fieldWarnings : (initialData?.regionWarnings ?? [])).filter(isAgentFinding)}
+                error={getFieldError(fieldErrors, "agentUid")}
+                canManageLocations={Boolean(user?.isAdmin)}
+              />
             </CardContent>
           </Card>
           </FormGroup>
