@@ -99,6 +99,16 @@ func (c *DomainChecker) lookupWHOIS(ctx context.Context, domain string) (*whoisp
 	return &parsed, nil
 }
 
+// expiryError says why the domain's expiry took the check down. days is the
+// value the thresholds graded, so a renewal already paid for counts.
+func expiryError(domain string, expiryDate time.Time, days, criticalDays int) string {
+	if days <= 0 && !time.Now().Before(expiryDate) {
+		return fmt.Sprintf("domain %q has expired", domain)
+	}
+
+	return fmt.Sprintf("domain %q expires in %d days (critical threshold: %d)", domain, days, criticalDays)
+}
+
 // Execute performs the domain expiration check and returns the result.
 func (c *DomainChecker) Execute(ctx context.Context, config checkerdef.Config) (*checkerdef.Result, error) {
 	cfg, err := checkerdef.AssertConfig[*DomainConfig](config)
@@ -153,6 +163,12 @@ func (c *DomainChecker) Execute(ctx context.Context, config checkerdef.Config) (
 	warningDays, criticalDays := cfg.EffectiveThresholds()
 	status, severity := checkerdef.GradedExpiryStatus(gradedDays, warningDays, criticalDays)
 	output["severity"] = severity
+
+	// The lookup succeeded, so without this the incident and its alerts have no
+	// cause to show beyond "down".
+	if status == checkerdef.StatusDown {
+		output[checkerdef.OutputKeyError] = expiryError(cfg.Domain, expiryDate, gradedDays, criticalDays)
+	}
 
 	return &checkerdef.Result{
 		Status:   status,
