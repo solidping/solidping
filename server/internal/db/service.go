@@ -1834,6 +1834,8 @@ type Service interface {
 	ListFilesByGroup(ctx context.Context, group string, before time.Time, limit int) ([]*models.File, error)
 
 	// CheckDependency operations
+	// CreateCheckDependency adds an edge, including one that was removed before.
+	// Returns models.ErrCheckDependencyExists when the pair is already linked.
 	CreateCheckDependency(ctx context.Context, dep *models.CheckDependency) error
 	GetCheckDependency(ctx context.Context, orgUID, depUID string) (*models.CheckDependency, error)
 	ListCheckDependenciesByOrg(ctx context.Context, orgUID string) ([]*models.CheckDependency, error)

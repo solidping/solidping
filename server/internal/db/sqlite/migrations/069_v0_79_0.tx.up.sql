@@ -4,6 +4,7 @@
 --
 --   SECTION: agent-start   workers.started_at / start_reason
 --   SECTION: slow-baseline   checks.slow_auto / slow_baseline / slow_baseline_at
+--   SECTION: agent-lan-access   workers.agent_lan_access
 --   SECTION: check-agent   checks.agent_uid / check_jobs.agent_uid
 --   SECTION: agent-relay   agents.server_url
 
@@ -24,6 +25,15 @@ alter table workers add column start_reason text; -- power-on, restart, update, 
 alter table checks add column slow_auto        boolean not null default false; -- The slow rule compares with the usual response time of the region
 alter table checks add column slow_baseline    text; -- Evaluator state, JSON {region: {usualMs, samples}}. NULL = never computed
 alter table checks add column slow_baseline_at text; -- Evaluator state: when slow_baseline was last computed. NULL = never computed
+
+--bun:split
+
+-- ==========================================================================
+-- SECTION: agent-lan-access
+--
+-- Spec 2026-12-27-04. NULL = not reported (an older agent).
+-- ==========================================================================
+alter table workers add column agent_lan_access text; -- JSON {mode, networks}: the local networks the agent says its checks may reach. NULL = not reported
 
 --bun:split
 

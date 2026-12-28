@@ -105,7 +105,8 @@ func (c *DockerChecker) Execute(
 // type (spec 2026-10-16-09): under an enforcing egress guard a tcp:// host is
 // dialed by the guard, so a private target is refused with an egress denial
 // instead of becoming an internal connect oracle, and a local socket
-// (unix://, npipe://) is refused outright. With no guard or tunnel the client
+// (unix://, npipe://) is refused outright, except on a deported agent, whose
+// host is its operator's to open or close. With no guard or tunnel the client
 // keeps its own transport byte-for-byte, but a unix:// host must be listed in
 // checkers.docker_socket_paths (spec 2026-11-27-03): the client dials it
 // without DialLocalSocket, so checkers.unix_socket_paths does not apply.
@@ -119,6 +120,15 @@ func createClient(ctx context.Context, cfg *DockerConfig) (*client.Client, error
 		return nil, err
 	}
 
+	// Before the dialer: an agent open to every network can still refuse its
+	// own host.
+	localSocket := hostURL.Scheme != "tcp"
+	if localSocket {
+		if err := egress.FromContext(ctx).RefuseHostResource(ctx, host); err != nil {
+			return nil, err
+		}
+	}
+
 	dialer := checkerdef.OutboundDialer(ctx)
 	if dialer == nil {
 		if err := checkDirectHost(ctx, hostURL, host); err != nil {
@@ -128,15 +138,18 @@ func createClient(ctx context.Context, cfg *DockerConfig) (*client.Client, error
 		return client.New(opts...)
 	}
 
-	if hostURL.Scheme != "tcp" {
-		if egress.FromContext(ctx).Enforcing() {
-			denied := &egress.DeniedError{Host: host}
-			egress.RecordDenial(ctx, denied)
-
-			return nil, denied
+	if localSocket {
+		if checkerdef.TunnelDialerFrom(ctx) != nil {
+			return nil, fmt.Errorf("%w: %s", errLocalSocketNotDialable, host)
 		}
 
-		return nil, fmt.Errorf("%w: %s", errLocalSocketNotDialable, host)
+		// An agent that restricts its network still reads its own Docker
+		// socket, under the same allowlist.
+		if err := checkDirectHost(ctx, hostURL, host); err != nil {
+			return nil, err
+		}
+
+		return client.New(opts...)
 	}
 
 	// Pin the dialed address to the configured host rather than trusting

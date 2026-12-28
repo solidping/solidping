@@ -808,6 +808,10 @@ type AgentResponse struct {
 	// System is the host the agent reports it runs on (spec 2026-12-09-01).
 	// Null when it never reported it.
 	System *AgentSystem `json:"system"`
+	// LANAccess is which local networks the agent's checks may reach (spec
+	// 2026-12-27-04). Read-only: it is set on the agent. Null when the agent did
+	// not report it.
+	LANAccess *models.AgentLANAccess `json:"lanAccess"`
 	// StartedAt is when the agent started, and StartReason why (a
 	// models.StartReason* value). Absent when it did not report them.
 	StartedAt   *time.Time `json:"startedAt,omitempty"`
@@ -921,6 +925,7 @@ func (s *Service) ListAgents(ctx context.Context, orgSlug string) (*ListAgentsRe
 			SelfUpdated:                  versions[row.UID].selfUpdated,
 			ImageVersion:                 versions[row.UID].imageVersion,
 			System:                       versions[row.UID].system,
+			LANAccess:                    versions[row.UID].lanAccess,
 			StartedAt:                    versions[row.UID].startedAt,
 			StartReason:                  versions[row.UID].startReason,
 			UpgradeIgnored:               versions[row.UID].upgradeIgnored,
@@ -993,6 +998,7 @@ type agentVersion struct {
 	selfUpdated    bool
 	imageVersion   *string
 	system         *AgentSystem
+	lanAccess      *models.AgentLANAccess
 	startedAt      *time.Time
 	startReason    *string
 	upgradeIgnored bool
@@ -1079,6 +1085,7 @@ func (s *Service) agentVersions(ctx context.Context, rows []*models.Agent) (map[
 				selfUpdated:    worker.SelfUpdated,
 				imageVersion:   worker.ImageVersion,
 				system:         systemOf(worker),
+				lanAccess:      worker.AgentLANAccess,
 				startedAt:      worker.StartedAt,
 				startReason:    worker.StartReason,
 				upgradeIgnored: wasAsked && worker.Version != nil && *worker.Version != target,
@@ -1171,6 +1178,7 @@ func (s *Service) ListAllAgents(ctx context.Context) (*ListAgentsResponse, error
 			SelfUpdated:         versions[row.UID].selfUpdated,
 			ImageVersion:        versions[row.UID].imageVersion,
 			System:              versions[row.UID].system,
+			LANAccess:           versions[row.UID].lanAccess,
 			StartedAt:           versions[row.UID].startedAt,
 			StartReason:         versions[row.UID].startReason,
 			UpgradeIgnored:      versions[row.UID].upgradeIgnored,

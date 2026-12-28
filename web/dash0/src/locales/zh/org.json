@@ -641,6 +641,25 @@
       "offline": "代理已离线：请先启动它，然后重试",
       "cannotRotate": "此代理无法自行轮换密钥（其身份来自 SP_AGENT_KEYS，或版本过旧）：请运行 solidping agent keys rotate",
       "inProgress": "其上一次轮换仍在重新封装凭据"
+    },
+    "lanAccess": {
+      "label": "允许的网络",
+      "help": "此代理的检查可以访问的全部范围：“public”表示互联网，“private”表示所有本地网络，也可以填写 192.168.1.0/24 这样的网络，用逗号分隔。“all”允许全部。留空表示“public”。该设置保存在代理上，SolidPing 无法更改。",
+      "invalid": "请输入“public”、“private”或 192.168.1.0/24 这样的网络（用逗号分隔），或仅输入“all”。在此之前，下面的命令使用“public”。",
+      "noPublic": "没有“public”时，此代理的检查无法访问互联网。",
+      "prefilled": "已按此位置在线代理的访问范围填写，因为它们共用同一组检查。",
+      "linuxLine": "安装程序尚无本地网络选项：请将此行添加到 /var/lib/solidping/config.env，然后重启服务。",
+      "all": "所有网络",
+      "publicOnly": "仅互联网",
+      "defaultAll": "所有网络（尚未选择）",
+      "notReported": "未上报",
+      "warningTitle": "请选择此代理的本地网络",
+      "warning": "从 2027 年 7 月 1 日起，您需要明确允许此代理访问您的本地网络。请在代理上将 SP_AGENT_ALLOWED_NETWORKS 设置为它可以访问的范围，例如“public,192.168.1.0/24”，或设置为“all”以保持当前行为。",
+      "bannerTitle": "未设置本地网络的代理",
+      "agents": "代理：{{names}}",
+      "setting": "为保持当前行为而需在代理上添加的设置：",
+      "mismatchTitle": "此位置的代理访问范围不同",
+      "mismatch": "它们共用同一组检查，因此检查每次在无法访问其目标的代理上运行时都会失败。请为所有代理设置相同的 SP_AGENT_ALLOWED_NETWORKS。"
     }
   },
   "accessRedirect": {

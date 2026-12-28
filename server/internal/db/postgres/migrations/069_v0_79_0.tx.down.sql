@@ -8,6 +8,9 @@ drop index if exists checks_agent_uid_idx;
 alter table check_jobs drop column if exists agent_uid;
 alter table checks drop column if exists agent_uid;
 
+-- SECTION: agent-lan-access
+alter table workers drop column agent_lan_access;
+
 -- SECTION: slow-baseline
 alter table checks drop column slow_baseline_at;
 alter table checks drop column slow_baseline;

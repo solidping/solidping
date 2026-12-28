@@ -97,6 +97,43 @@ func TestLANScan(t *testing.T) {
 	r.Equal(checkerdef.ListingCodeEgressRefused, checkerdef.ListingErrorCode(err))
 	r.Zero(accepted.Load())
 
+	// On an agent, a range outside SP_AGENT_ALLOWED_NETWORKS: down.
+	agent := func(cidrs ...string) *egress.Guard {
+		prefixes := make([]netip.Prefix, 0, len(cidrs))
+		for _, cidr := range cidrs {
+			prefixes = append(prefixes, netip.MustParsePrefix(cidr))
+		}
+
+		return egress.New(false, egress.WithAgentPolicy(prefixes, true))
+	}
+
+	checklanscan.Configure(checklanscan.Settings{
+		Agent: true, Enabled: true, Allowed: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")},
+	})
+
+	outside := egress.WithGuard(t.Context(), agent("192.168.1.0/24"))
+	res, err = checker.Execute(outside, cfg)
+	r.NoError(err)
+	r.Equal(checkerdef.StatusDown, res.Status)
+	r.Contains(res.Output[checkerdef.OutputKeyError], egress.EnvAgentAllowedNetworks)
+
+	_, err = checker.Discover(outside, cfg, "")
+	r.Equal(checkerdef.ListingCodeEgressRefused, checkerdef.ListingErrorCode(err))
+	r.Zero(accepted.Load())
+
+	// Inside it: scanned, except the addresses the guard refuses.
+	inside := egress.WithGuard(t.Context(), agent("127.0.0.1/32"))
+	res, err = checker.Execute(inside, cfg)
+	r.NoError(err)
+	r.Equal(checkerdef.StatusUp, res.Status)
+
+	scanned, err := checker.Discover(inside, &checklanscan.LANScanConfig{
+		CIDRs: []string{"127.0.0.0/30"}, Ports: []int{port},
+	}, "")
+	r.NoError(err)
+	r.Len(scanned.Items, 1)
+	r.Equal("127.0.0.1", scanned.Items[0].Key)
+
 	// Positive control: an allowed range is probed.
 	checklanscan.Configure(checklanscan.Settings{
 		Agent: true, Enabled: true, Allowed: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")},

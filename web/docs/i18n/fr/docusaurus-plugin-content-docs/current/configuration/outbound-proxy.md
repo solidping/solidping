@@ -35,7 +35,8 @@ environnement.
 Les contrôles utilisent le proxy uniquement lorsque la
 [politique d'egress](/configuration/egress-policy) n'est **pas** en mode contraignant, c'est-à-dire
 lorsque le processus autorise les cibles privées (`SP_EGRESS_ALLOW_PRIVATE=true`, le défaut sur
-les instances auto-hébergées et sur les agents). Sous une politique contraignante, le proxy est
+les instances auto-hébergées). Un agent de localisation privée ne l'utilise que si ses contrôles
+peuvent atteindre toutes les adresses (`SP_AGENT_ALLOWED_NETWORKS=all`). Sous une politique contraignante, le proxy est
 ignoré pour les contrôles : la politique doit voir l'adresse à laquelle un contrôle se connecte
 pour pouvoir refuser une adresse non publique, et un proxy la masquerait. SolidPing journalise
 alors un avertissement au démarrage :
@@ -44,7 +45,7 @@ alors un avertissement au démarrage :
 HTTP_PROXY / HTTPS_PROXY are set but checks ignore them: the egress policy is enforcing ...
 ```
 
-Définissez `SP_EGRESS_ALLOW_PRIVATE=true` pour faire passer les contrôles par le proxy.
+Définissez `SP_EGRESS_ALLOW_PRIVATE=true`, ou `SP_AGENT_ALLOWED_NETWORKS=all` sur un agent, pour faire passer les contrôles par le proxy.
 
 ## Quels contrôles passent par le proxy {#which-checks-go-through-it}
 

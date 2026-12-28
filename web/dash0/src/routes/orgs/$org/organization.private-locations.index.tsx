@@ -23,6 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { LanAccessWarning } from "@/components/shared/agent-lan-access";
 import { KeepChecksOffer, MoveAgentChecks, offersToKeepChecks } from "@/components/shared/agent-checks";
 import { AgentRotateKeyAction } from "@/components/shared/agent-rotate-key";
 import { AgentSealingState } from "@/components/shared/agent-sealing-state";
@@ -90,12 +91,21 @@ function PrivateLocationsPage() {
   return (
     <div className="space-y-6">
       <OutdatedAgentsBanner org={org} />
+      <LanAccessBanner org={org} />
       <KeepChecksOffers org={org} />
       <RegionsCard org={org} />
       <AgentsCard org={org} />
       <TokensCard org={org} />
     </div>
   );
+}
+
+// Agents that reach the whole local network without a setting (spec
+// 2026-12-27-04).
+function LanAccessBanner({ org }: { org: string }) {
+  const { data: agents } = useAgents(org);
+
+  return <LanAccessWarning agents={agents ?? []} names data-testid="lan-access-banner" />;
 }
 
 // Out-of-date agents (spec 2026-11-26-03): the same text and fix as the email
@@ -541,7 +551,7 @@ function RegionsCard({ org }: { org: string }) {
         </DialogContent>
       </Dialog>
 
-      <TokenRevealDialog minted={minted} onClose={() => setMinted(null)} />
+      <TokenRevealDialog org={org} minted={minted} onClose={() => setMinted(null)} />
     </Card>
   );
 }
@@ -549,9 +559,11 @@ function RegionsCard({ org }: { org: string }) {
 // TokenRevealDialog shows a freshly minted enrollment token EXACTLY ONCE —
 // the server stores only its hash and can never display it again.
 function TokenRevealDialog({
+  org,
   minted,
   onClose,
 }: {
+  org: string;
   minted: MintedEnrollmentToken | null;
   onClose: () => void;
 }) {
@@ -597,7 +609,7 @@ function TokenRevealDialog({
               </Button>
             </div>
             <p className="text-sm font-medium">{t("privateLocations.token.run", "Run the agent with:")}</p>
-            <AgentInstallOptions token={minted.token} />
+            <AgentInstallOptions org={org} region={minted.region} token={minted.token} />
           </div>
         )}
       </DialogContent>

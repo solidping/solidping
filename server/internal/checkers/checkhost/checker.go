@@ -119,14 +119,7 @@ func refuse(ctx context.Context, path string) error {
 		return ErrTunnelNotSupported
 	}
 
-	if egress.FromContext(ctx).Enforcing() {
-		denied := &egress.DeniedError{Host: "host:" + path}
-		egress.RecordDenial(ctx, denied)
-
-		return denied
-	}
-
-	return nil
+	return egress.FromContext(ctx).RefuseHostResource(ctx, "host:"+path)
 }
 
 // Reading is one sample of the host resources.

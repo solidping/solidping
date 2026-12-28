@@ -60,6 +60,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/secretref/mask"
 	"github.com/fclairamb/solidping/server/internal/stats"
 	"github.com/fclairamb/solidping/server/internal/utils/clock"
+	"github.com/fclairamb/solidping/server/internal/utils/ctxerr"
 	"github.com/fclairamb/solidping/server/internal/version"
 	"github.com/fclairamb/solidping/server/internal/workertasks"
 )
@@ -1171,7 +1172,7 @@ func (r *CheckWorker) fetchAndDistributeJobs(
 		cfg.FetchMaxAhead,
 	)
 	prommetrics.RecordCheckStage("fetch", time.Since(fetchStart).Seconds())
-	recordClaimOutcome(len(jobs), err)
+	recordClaimOutcome(ctx, len(jobs), err)
 
 	if err != nil {
 		r.logClaimError(ctx, logger, err, time.Since(fetchStart))
@@ -1213,11 +1214,19 @@ func (r *CheckWorker) fetchAndDistributeJobs(
 	return pace, nil
 }
 
+// isClaimShutdown reports whether a claim failed only because the worker is
+// stopping. A shutdown in the middle of the claim transaction surfaces as
+// sql.ErrTxDone, which does not wrap context.Canceled; with a live ctx that
+// error stays a fault.
+func isClaimShutdown(ctx context.Context, err error) bool {
+	return errors.Is(err, context.Canceled) || ctxerr.CallerCanceled(ctx, err)
+}
+
 // recordClaimOutcome counts one claim under solidping_claim_jobs_result_total.
 // A shutdown cancellation is not counted.
-func recordClaimOutcome(claimed int, err error) {
+func recordClaimOutcome(ctx context.Context, claimed int, err error) {
 	switch {
-	case err != nil && errors.Is(err, context.Canceled):
+	case err != nil && isClaimShutdown(ctx, err):
 		// no-op: shutdown path
 	case err != nil && isClaimTimeout(err):
 		prommetrics.RecordClaimJobsOutcome("timeout")
@@ -1233,7 +1242,7 @@ func recordClaimOutcome(claimed int, err error) {
 // logClaimError logs a failed claim at the level its cause deserves.
 func (r *CheckWorker) logClaimError(ctx context.Context, logger *slog.Logger, err error, elapsed time.Duration) {
 	switch {
-	case errors.Is(err, context.Canceled):
+	case isClaimShutdown(ctx, err):
 		// shutdown path
 	case isConnLoss(err):
 		r.outage.noteLoss(ctx, logger, "claim", err)

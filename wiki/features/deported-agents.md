@@ -424,6 +424,7 @@ No separate binary. Same container, different role:
 | `SP_AGENT_KEYS_FILE` | `/data/agent-keys.json` (falls back to `./agent-keys.json`) | Identity persistence |
 | `SP_AGENT_KEYS` | — | Base64 identity JSON; wins over the file (Kubernetes secret) |
 | `SP_AGENT_NAME` | hostname | Display name |
+| `SP_AGENT_ALLOWED_NETWORKS` | `public`, `all` for an agent enrolled before v0.79 | Everything checks may reach: list of `public`, `private` and CIDRs, or `all` ([Local networks](#local-networks-spec-2026-12-27-04)) |
 | `SP_AGENT_IGNORE_VERSION_DRIFT` | `false` in the image, `true` without `SP_RUNS_IN_IMAGE` | Pins the agent to its image: announces `autoUpgrade: false`, ignores `upgrade` frames ([agent-auto-upgrade.md](agent-auto-upgrade.md)) |
 | `SP_AGENT_SELF_UPDATE` | `auto` | On an upgrade request, download, verify and exec the server's release binary: `auto` on Docker/Podman, `true` everywhere, `false` never ([agent-auto-upgrade.md](agent-auto-upgrade.md)) |
 | `SP_AGENT_UPDATE_DIR` | `solidping-updates` next to the keys file (`/data/solidping-updates` in the image), else `<user cache dir>/solidping/updates` | Where the self-update keeps its downloaded binaries (two at most). Must be owned by the agent's user and not group- or world-writable (never `/tmp`), or self-update falls back to a restart. Only a binary the agent downloaded itself, with its `.sha256`, is started |
@@ -440,6 +441,57 @@ No separate binary. Same container, different role:
 **`agent-keys.json` holds live private key material.** It is gitignored, but
 treat it as a secret: back it up as one, mount it as one, and rotate by
 re-enrolling if it leaks.
+
+### Local networks (spec 2026-12-27-04)
+
+Checks are created on the server and run on the operator's network, so the
+operator chooses what they may reach, on the agent only. The list is complete:
+`public` is an entry like another, so `private` or `192.168.1.0/24` alone cuts
+the internet. `private` is `egress.PrivateNetworks()` (RFC 1918, CGNAT, ULA),
+without loopback nor link-local. `Config.AgentLANAccess()`
+([`config/agent_networks.go`](../../server/internal/config/agent_networks.go))
+decides, first match wins:
+
+1. `SP_AGENT_ALLOWED_NETWORKS`: `all` or a list. An invalid entry fails the start.
+2. `SP_EGRESS_ALLOW_PRIVATE`: `true` = `all`, `false` = `public`. If both are set
+   and contradict each other, the first wins for the networks, with a warning.
+3. `lanRestricted` in the keys: `public`.
+4. Otherwise `default-all`: every address, with one WARN per start, until the
+   release that ends the grace period (July 1, 2027, `LANAccessGraceEnd`, used in
+   texts only: nothing reads the clock).
+
+**The marker.** `backend.Identity.LANRestricted` is set by `agentmode.Run` only
+where it generates fresh keys. It is stored with them, so it follows
+`SP_AGENT_KEYS`, a re-enrollment with the same keys and a rotation. An older
+binary that rewrites the file drops it, which is why the install commands write
+the setting. The server never knows or sets it.
+
+**The guard.** `egress.WithAgentPolicy(networks, hostResources)` adds the list
+where addresses are judged, so pinned dials, redirects, the socket `Control`
+hook, the browser's proxy and path traces follow it. `egress.WithoutPublic()`
+refuses public addresses outside the list, when it has no `public`; the RDAP
+client of the `domain` check, which dials servers it chose itself, asks
+`Guard.RefusesPublic()`. Two meanings of
+`Enforcing()` are separate on an agent:
+
+- the network: `Guard.CheckIP`, `CheckHost`, `ReachesPrefix`;
+- the agent's own host (Unix and Docker sockets, systemd, the `host` check):
+  `Guard.RefuseHostResource`. Allowed on a restricted agent, refused on a SaaS
+  worker and under `SP_EGRESS_ALLOW_PRIVATE=false`, which refused them before.
+  `SP_AGENT_ALLOWED_NETWORKS` never reopens them, not even with `all`, where the
+  guard does not enforce anything else. The refusal names
+  `SP_EGRESS_ALLOW_PRIVATE=false`, a network refusal `SP_AGENT_ALLOWED_NETWORKS`.
+
+`SP_K8S_ALLOW_IN_CLUSTER=true` allows the address of the pod's own API server.
+Only the first hop of a tunnel is filtered. The agent's connection to its server
+is not a check and is never filtered.
+
+**The report.** `lanAccess {mode, networks}` on `describe`, or on the claim frame
+of a server without it, stored in `workers.agent_lan_access`
+([`agentws/lan_access.go`](../../server/internal/handlers/agentws/lan_access.go)).
+It is informational: no server frame carries it back. `NULL` means "not
+reported". The dashboard warns for `default-all` and for a SolidPing agent that
+does not report it, and when the agents of one location differ.
 
 ### IPv6 egress
 

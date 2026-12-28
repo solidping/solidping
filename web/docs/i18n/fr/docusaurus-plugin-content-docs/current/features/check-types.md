@@ -2178,7 +2178,8 @@ sonde. Voir [Découverte](./discovery.md).
 
 Sur un [agent de localisation privée](./private-locations.md), un listage LAN
 ne s'exécute que si l'agent a été démarré avec `SP_AGENT_DISCOVERY_ENABLED=true`
-et que la plage est incluse dans `SP_AGENT_DISCOVERY_CIDRS`. Un contrôle hors de
+et que la plage est incluse dans `SP_AGENT_DISCOVERY_CIDRS` et dans les
+[réseaux que ses contrôles peuvent atteindre](./private-locations.md#local-networks). Un contrôle hors de
 ces limites est down, avec la raison. Sous une
 [politique de sortie](../configuration/egress-policy.md) qui refuse les cibles
 privées, le contrôle est down aussi : le serveur n'analyse pas les réseaux. Un

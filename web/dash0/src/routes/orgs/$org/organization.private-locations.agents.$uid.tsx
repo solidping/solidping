@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QueryErrorView } from "@/components/shared/error-views";
+import { AgentLanAccess, LanAccessWarning } from "@/components/shared/agent-lan-access";
 import { AgentChecksCard } from "@/components/shared/agent-checks";
 import { AgentRotateKeyAction } from "@/components/shared/agent-rotate-key";
 
@@ -152,6 +153,7 @@ function AgentEditForm({ org, agent }: { org: string; agent: AgentInfo }) {
       data-testid="agent-edit-form"
     >
       <BackButton org={org} />
+      <LanAccessWarning agents={[agent]} data-testid="lan-access-warning" />
       <Card>
         <CardHeader>
           <CardTitle>{t("privateLocations.agentEdit.title")}</CardTitle>
@@ -185,6 +187,9 @@ function AgentEditForm({ org, agent }: { org: string; agent: AgentInfo }) {
               <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
                 {agent.fingerprint}
               </code>
+            </p>
+            <p>
+              <AgentLanAccess agent={agent} data-testid="agent-edit-lan-access" />
             </p>
             {agent.recipientFingerprint && (
               <p data-testid="agent-edit-sealing-key">

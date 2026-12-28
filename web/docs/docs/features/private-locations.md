@@ -106,6 +106,7 @@ docker run -d --name solidping-agent \
   -e SP_NODE_ROLE=agent \
   -e SP_AGENT_SERVER_URL=https://solidping.example.com \
   -e SP_AGENT_ENROLLMENT_TOKEN=spe_… \
+  -e SP_AGENT_ALLOWED_NETWORKS=public,192.168.1.0/24 \
   solidping.example.com/solidping:current
 ```
 
@@ -135,6 +136,76 @@ Every later connection authenticates with an Ed25519 signature over
 replay-protected) — there is no bearer token to steal, and the database only
 ever holds public keys.
 
+### Choose the networks the agent may reach {#local-networks}
+
+*Since v0.79.* Checks are created on the server, but they run on your network.
+`SP_AGENT_ALLOWED_NETWORKS`, set **on the agent**, lists **everything** they may
+reach: `public` for the internet, `private` for every private network, and
+networks such as `192.168.1.0/24`, separated by commas.
+
+| Value | What checks may reach |
+|---|---|
+| `public` | The internet only |
+| `public,192.168.1.0/24,fd00:1::/64` | The internet, and these local networks |
+| `private` | Private networks only, not the internet |
+| `private,203.0.113.0/24` | Private networks, and this public network |
+| `192.168.1.0/24` | This network and nothing else, not even the internet |
+| `all` | Every address. It cannot be combined with other entries |
+
+`private` means `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
+`100.64.0.0/10` and `fc00::/7`. The agent's own machine (`127.0.0.0/8`,
+`::1/128`) and link-local addresses, such as the cloud metadata address
+`169.254.169.254`, are not part of it: list them if a check needs them. An
+invalid entry, such as `192.168.1.5/24` instead of `192.168.1.0/24`, stops the
+agent at startup with a message that names it.
+
+Only the agent decides. The server shows the setting on the **Private
+locations** pages and never sends one. To change it, change the variable and
+restart the agent.
+
+**Without the variable**, the first of these rules that matches applies:
+
+1. `SP_EGRESS_ALLOW_PRIVATE`, if you set it: `true` means `all`, `false` means
+   `public`.
+2. An agent that enrolled with v0.79 or later uses `public`. It knows it from a marker stored with its keys, which follows them into
+   `SP_AGENT_KEYS` and through a key rotation.
+3. An agent that enrolled before v0.79 still reaches every address.
+
+:::warning Agents enrolled before v0.79
+Starting July 1, 2027, you will need to explicitly allow this agent to reach
+your local network. Set `SP_AGENT_ALLOWED_NETWORKS` on the agent to what it
+may reach, such as `public,192.168.1.0/24`, or to `all` to keep the current
+behavior. Until then the agent logs a warning at every start and the dashboard shows one. The default changes
+with a release, so an agent keeps its behavior until you upgrade it.
+:::
+
+Good to know:
+
+- **Agents of one location share its checks.** Give them the same value:
+  otherwise a check fails each time it runs on an agent that may not reach its
+  target. The location page warns when they differ, and the install commands start
+  with what the online agents of the location reach.
+- **A tunnel reaches further.** With an [SSH or SOCKS5 tunnel](./tunnels.md),
+  only the connection to the bastion or proxy is checked. Allowing a bastion
+  allows everything it can reach.
+- **The agent's own host is separate.** The Docker socket, Unix sockets,
+  systemd and the `host` check are not network access: they keep working,
+  within their own allowlists. They stop only with
+  `SP_EGRESS_ALLOW_PRIVATE=false`, whatever `SP_AGENT_ALLOWED_NETWORKS` says,
+  `all` included.
+- **In-cluster Kubernetes** needs `SP_K8S_ALLOW_IN_CLUSTER=true` only, not the
+  address of the API server.
+- **An HTTP proxy is ignored** unless the value is `all`: it would hide the
+  destination. See [Outbound HTTP proxy](/configuration/outbound-proxy).
+- **Network scans have their own list**, `SP_AGENT_DISCOVERY_CIDRS`. A scan
+  reaches the addresses that both lists allow. See
+  [Scan the location's network](#scan-the-locations-network).
+- **The setting filters checks, not the agent.** Its connection to its server and
+  its DNS lookups are never filtered, wherever the server and the DNS resolver
+  are.
+- **Without `public`**, checks that ask a public service fail too: `domain`
+  (RDAP and WHOIS servers) and `reputation`.
+
 ### On a Linux host without Docker {#linux-without-docker}
 
 Since v0.79, the dashboard also gives a one-line install, in the **Linux** tab
@@ -160,6 +231,13 @@ is enrolled. Its identity is in `/var/lib/solidping/agent-keys.json`.
 - The agent runs the latest release and does not follow the server's version:
   upgrade the package with the system (`apt upgrade`, `dnf upgrade`...), then
   restart the service.
+- To choose what checks may reach, add the
+  [setting](#local-networks) to the environment file, then restart the service:
+
+  ```bash
+  echo 'SP_AGENT_ALLOWED_NETWORKS=public,192.168.1.0/24' | sudo tee -a /var/lib/solidping/config.env
+  sudo systemctl restart solidping
+  ```
 - To remove it, revoke the agent in the dashboard, then run the script with
   `--uninstall --purge`.
 
@@ -253,7 +331,8 @@ drain.
 | `SP_AGENT_KEYS` | — | Base64 identity JSON for env-only deployments (wins over the file) |
 | `SP_AGENT_NAME` | hostname | Display name shown in the dashboard, sent at enrollment. Rename the agent later with the pencil icon on the Private locations page |
 | `SP_NODE_NAME` | hostname | Pins the worker identity. Without it the worker slug is derived from the (truncated) hostname, so a pod that gets a new name on every restart lands on a new `workers` row each time |
-| `SP_EGRESS_ALLOW_PRIVATE` | `true` on an agent | Whether checks may reach non-public addresses. An agent exists to reach your private network, so it allows them unless you set `false`. See [Egress policy](/configuration/egress-policy) |
+| `SP_AGENT_ALLOWED_NETWORKS` | `public`, or `all` for an agent enrolled before v0.79 | Everything checks may reach: `public`, `private` and IPv4 or IPv6 prefixes, comma-separated (`public,192.168.1.0/24,fd00:1::/64`), or `all`. It does not change the access to the agent's own host. See [Choose the networks](#local-networks) |
+| `SP_EGRESS_ALLOW_PRIVATE` | unset | For the networks, read when `SP_AGENT_ALLOWED_NETWORKS` is not set: `true` means `all`, `false` means `public`. In every case, `false` also refuses the agent's own host (Docker socket, Unix sockets, systemd, `host` check). See [Egress policy](/configuration/egress-policy) |
 | `SP_AGENT_DISCOVERY_ENABLED` | `false` | Lets this agent run the listings of [`lan-scan` checks](#scan-the-locations-network). Never set it on a system agent |
 | `SP_AGENT_DISCOVERY_CIDRS` | — | Comma-separated IPv4 prefixes a LAN listing may probe, e.g. `10.0.0.0/8,192.168.0.0/16`. Required when discovery is enabled |
 | `SP_AGENT_CHECK_DISCOVERY_ENABLED` | `true` | Lets this agent list what the targets of its checks hold, for the checks with [discovery from a check](./discovery.md#from-a-check) on. Set `false` and the agent stops reporting the `check-discovery` capability: the listings of the location wait for another agent, or show `no_capable_worker` |
@@ -542,6 +621,9 @@ spec:
               value: agent
             - name: SP_AGENT_SERVER_URL
               value: https://solidping.example.com
+            # Everything the checks may reach: "public" is the internet.
+            - name: SP_AGENT_ALLOWED_NETWORKS
+              value: "public,10.0.0.0/8"
             # Pins the worker identity across restarts.
             - name: SP_NODE_NAME
               value: dc1-agent
@@ -808,7 +890,9 @@ off by default: the operator of the agent decides what may be scanned.
 
    The list holds masked IPv4 prefixes. Loopback, `0.0.0.0`, link-local and
    multicast ranges are refused, and an invalid list stops the agent at
-   startup. Restart the agent: the location's row in **Private locations** then
+   startup. The networks must also be in
+   [`SP_AGENT_ALLOWED_NETWORKS`](#local-networks), or their hosts are not
+   probed. Restart the agent: the location's row in **Private locations** then
    shows a **Discovery** badge.
 2. Open **Organization → Discovery → New listing check**, pick **LAN scan**,
    enter the CIDRs (they must sit inside the agent's list), and run the check
@@ -1015,10 +1099,13 @@ marketing:
   The Discovery section of the check form says it too: for a location none
   of whose agents reports the capability, it warns that the check will not
   list there until an agent is upgraded or allowed (*since v0.73*).
-- **The allow-list bounds discovery only.** `SP_AGENT_DISCOVERY_CIDRS` limits
-  what a LAN listing may probe. Checks and trace requests can already reach any host
-  the agent routes to, so network filtering of the agent host is the real
-  boundary.
+- **Two lists, two jobs.** `SP_AGENT_DISCOVERY_CIDRS` limits what a LAN listing
+  may probe. What checks and path traces may reach is limited by
+  [`SP_AGENT_ALLOWED_NETWORKS`](#local-networks), which also applies to listings.
+- **An agent older than v0.79 drops the marker.** If you start an older version
+  with the keys of a newer agent and it rewrites the keys file, the agent
+  reaches every address again. Set `SP_AGENT_ALLOWED_NETWORKS`, as the install
+  commands do, and the marker no longer matters.
 - **Reverse DNS goes to the agent's resolver.** The names of live hosts are
   looked up by the agent, not by the server.
 - **ICMP needs a privilege.** Liveness probes need `NET_RAW` or the

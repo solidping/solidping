@@ -652,6 +652,25 @@
       "offline": "O agente está offline: inicie-o e tente novamente",
       "cannotRotate": "Este agente não pode rodar a chave por si (a identidade dele provém de SP_AGENT_KEYS, ou é demasiado antigo): execute solidping agent keys rotate",
       "inProgress": "A rotação anterior ainda está a re-selar credenciais"
+    },
+    "lanAccess": {
+      "label": "Redes permitidas",
+      "help": "Tudo aquilo a que os checks deste agente podem aceder: \"public\" para a Internet, \"private\" para todas as redes locais, ou redes como 192.168.1.0/24, separadas por vírgulas. \"all\" permite tudo. Vazio: \"public\". A definição fica no agente: o SolidPing não a pode alterar.",
+      "invalid": "Introduza \"public\", \"private\" ou redes como 192.168.1.0/24, separadas por vírgulas, ou apenas \"all\". Até lá, os comandos abaixo usam \"public\".",
+      "noPublic": "Sem \"public\", os checks deste agente não conseguem aceder à Internet.",
+      "prefilled": "Preenchido com o acesso dos agentes online desta localização, porque partilham os checks dela.",
+      "linuxLine": "O instalador ainda não tem uma opção para redes locais: adicione esta linha a /var/lib/solidping/config.env e reinicie o serviço.",
+      "all": "Todas as redes",
+      "publicOnly": "Apenas Internet",
+      "defaultAll": "Todas as redes (ainda não escolhido)",
+      "notReported": "Não comunicado",
+      "warningTitle": "Escolha as redes locais deste agente",
+      "warning": "A partir de 1 de julho de 2027, terá de permitir explicitamente que este agente aceda à sua rede local. Defina SP_AGENT_ALLOWED_NETWORKS no agente com aquilo a que pode aceder, como \"public,192.168.1.0/24\", ou com \"all\" para manter o comportamento atual.",
+      "bannerTitle": "Agentes sem definição de redes locais",
+      "agents": "Agentes: {{names}}",
+      "setting": "Definição a adicionar no agente para manter o comportamento atual:",
+      "mismatchTitle": "Os agentes desta localização têm acessos diferentes",
+      "mismatch": "Partilham os checks dela, pelo que um check falha sempre que é executado num agente que não consegue aceder ao alvo. Dê a todos o mesmo SP_AGENT_ALLOWED_NETWORKS."
     }
   },
   "accessRedirect": {

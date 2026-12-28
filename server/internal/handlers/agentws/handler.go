@@ -869,6 +869,10 @@ type connState struct {
 	// startStored is set once the workers row holds what this connection said
 	// of the agent's start: an agent that restarts opens another connection.
 	startStored bool
+	// lanAccess is the local network report the workers row holds, once
+	// lanStored is set (lan_access.go).
+	lanAccess *models.AgentLANAccess
+	lanStored bool
 	// rotation is the sealing key rotation waiting for its proof (rotate.go).
 	rotation *pendingRotation
 	// rotationRequested is set once a rotate-key-request went down this

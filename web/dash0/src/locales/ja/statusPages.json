@@ -71,6 +71,7 @@
     "thresholdDegradedLabel": "低下しきい値（%）",
     "thresholdDegradedPlaceholder": "99.0（デフォルト）",
     "thresholdHint": "可用性バーは正常しきい値以上で緑、2つのしきい値の間で黄、低下しきい値未満で赤く表示されます。空欄にするとプラットフォームのデフォルト値が使われます。",
+    "thresholdsInvalid": "低下しきい値（{{degraded}}%）は0より大きく、正常しきい値（{{up}}%）より小さくしてください。正常しきい値は最大100%です。空欄はデフォルト値として扱われます。",
     "excludeMaintenance": "計画済みメンテナンスを可用性から除外",
     "excludeMaintenanceHint": "メンテナンスウィンドウ中に実行されたプローブは、バーと稼働率に反映されません。メンテナンス中のみ失敗したバーはメンテナンス色で表示されます。",
     "showResponseTimeHint": "チェックごとのレスポンスタイムのグラフを表示します",

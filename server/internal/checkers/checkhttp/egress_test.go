@@ -1,10 +1,12 @@
 package checkhttp_test
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"sync/atomic"
 	"testing"
 
@@ -218,4 +220,55 @@ func TestExecuteThroughTunnelIsNotSubjectToTheGuard(t *testing.T) {
 	result, err := (&checkhttp.HTTPChecker{}).Execute(ctx, config)
 	r.NoError(err)
 	r.Equal(checkerdef.StatusUp, result.Status, result.Output)
+}
+
+// An agent reaches the networks its operator listed and nothing else on the
+// LAN, through a name and through a redirect too (spec 2026-12-27-04). ::1
+// stands for the listed network, 127.0.0.1 for another one.
+func TestExecuteOnAnAgentFollowsItsAllowedNetworks(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+
+	var hits atomic.Int32
+
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		_, _ = w.Write([]byte(internalSecret))
+	}))
+	t.Cleanup(other.Close)
+
+	_, port, err := net.SplitHostPort(other.Listener.Addr().String())
+	r.NoError(err)
+
+	redirecting := ipv6LoopbackServer(t, http.RedirectHandler(other.URL, http.StatusFound))
+	lookup := egress.WithLookup(func(context.Context, string) ([]net.IPAddr, error) {
+		return []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}, nil
+	})
+
+	run := func(url string, cidrs ...string) *checkerdef.Result {
+		prefixes := make([]netip.Prefix, 0, len(cidrs))
+		for _, cidr := range cidrs {
+			prefixes = append(prefixes, netip.MustParsePrefix(cidr))
+		}
+
+		ctx := egress.WithGuard(t.Context(), egress.New(false, lookup, egress.WithAgentPolicy(prefixes, true)))
+
+		result, execErr := (&checkhttp.HTTPChecker{}).Execute(ctx, egressConfig(t, url))
+		r.NoError(execErr)
+
+		return result
+	}
+
+	for _, url := range []string{other.URL, "http://nas.acme.com:" + port, redirecting.URL} {
+		result := run(url, "::1/128")
+		r.Equal(checkerdef.StatusError, result.Status, url)
+		r.Contains(result.Output[checkerdef.OutputKeyError], egress.EnvAgentAllowedNetworks, url)
+	}
+
+	r.Zero(hits.Load(), "a refused address is never contacted")
+
+	for _, url := range []string{other.URL, "http://nas.acme.com:" + port, redirecting.URL} {
+		r.Equal(checkerdef.StatusUp, run(url, "::1/128", "127.0.0.0/8").Status, url)
+	}
 }

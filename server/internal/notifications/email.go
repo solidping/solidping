@@ -736,7 +736,7 @@ func (s *EmailSender) recordSkippedForSuppression(
 
 	if err := jctx.DBService.CreateIncidentNotification(ctx, row); err != nil {
 		jctx.Logger.WarnContext(ctx, "failed to record skipped-for-suppression audit row",
-			"recipient", address, "incidentUid", payload.Incident.UID, "error", err)
+			"recipient", email.RedactAddress(address), "incidentUid", payload.Incident.UID, "error", err)
 	}
 }
 

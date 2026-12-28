@@ -4,6 +4,7 @@
 --
 --   SECTION: agent-start   workers.started_at / start_reason
 --   SECTION: slow-baseline   checks.slow_auto / slow_baseline / slow_baseline_at
+--   SECTION: agent-lan-access   workers.agent_lan_access
 --   SECTION: check-agent   checks.agent_uid / check_jobs.agent_uid
 --   SECTION: agent-relay   agents.server_url
 
@@ -44,6 +45,19 @@ comment on column checks.slow_baseline is 'Evaluator state: usual response time 
 --bun:split
 
 comment on column checks.slow_baseline_at is 'Evaluator state: when slow_baseline was last computed. NULL: never computed.';
+
+--bun:split
+
+-- ==========================================================================
+-- SECTION: agent-lan-access
+--
+-- Spec 2026-12-27-04. NULL = not reported (an older agent).
+-- ==========================================================================
+alter table workers add column if not exists agent_lan_access jsonb;
+
+--bun:split
+
+comment on column workers.agent_lan_access is 'Which local networks the checks of this agent may reach, as it reported it: {mode, networks}. Informational. NULL: not reported.';
 
 --bun:split
 

@@ -3,6 +3,7 @@ package email
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/fclairamb/solidping/server/internal/i18n"
 )
@@ -72,6 +73,21 @@ type Message struct {
 	// UTC.
 	Locale   string
 	Timezone string
+	// LogAttrs are added to the log lines the sender writes about this message
+	// (the job and template it comes from). Never put an address in them.
+	LogAttrs []slog.Attr
+}
+
+// logAttrs returns the attributes that identify the message in the logs, with
+// its recipients redacted.
+func (m *Message) logAttrs(extra ...slog.Attr) []slog.Attr {
+	attrs := make([]slog.Attr, 0, 2+len(m.LogAttrs)+len(extra))
+	attrs = append(attrs,
+		slog.Any("to", RedactAddresses(m.Recipients.To)),
+		slog.String("subject", m.Subject))
+	attrs = append(attrs, m.LogAttrs...)
+
+	return append(attrs, extra...)
 }
 
 // IncidentThreadID is the Message.ThreadID shared by every mail about one

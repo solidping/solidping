@@ -177,14 +177,7 @@ func refuse(ctx context.Context, unit string) error {
 		return ErrTunnelNotSupported
 	}
 
-	if egress.FromContext(ctx).Enforcing() {
-		denied := &egress.DeniedError{Host: "systemd:" + unit}
-		egress.RecordDenial(ctx, denied)
-
-		return denied
-	}
-
-	return nil
+	return egress.FromContext(ctx).RefuseHostResource(ctx, "systemd:"+unit)
 }
 
 func errorResult(msg string) *checkerdef.Result {

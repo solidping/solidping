@@ -59,6 +59,7 @@ func (h *Handler) recordAgentReport(ctx context.Context, state *connState, frame
 	h.recordAgentEgress(ctx, state, frame)
 	h.recordAgentPlugins(ctx, state, frame)
 	h.recordAgentCapacityAndStart(ctx, state, frame)
+	h.recordLANAccess(ctx, state, frame)
 }
 
 // dropStaleDescription forgets the description of a SolidPing agent that went

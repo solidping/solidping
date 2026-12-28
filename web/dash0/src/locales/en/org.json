@@ -652,6 +652,25 @@
       "offline": "The agent is offline: start it, then retry",
       "cannotRotate": "This agent cannot rotate its key itself (its identity comes from SP_AGENT_KEYS, or it is too old): run solidping agent keys rotate",
       "inProgress": "Its previous rotation is still re-sealing credentials"
+    },
+    "lanAccess": {
+      "label": "Allowed networks",
+      "help": "Everything the checks of this agent may reach: \"public\" for the internet, \"private\" for all local networks, or networks such as 192.168.1.0/24, separated by commas. \"all\" allows everything. Empty: \"public\". The setting stays on the agent: SolidPing cannot change it.",
+      "invalid": "Enter \"public\", \"private\" or networks such as 192.168.1.0/24, separated by commas, or \"all\" alone. The commands below use \"public\" until then.",
+      "noPublic": "Without \"public\", the checks of this agent cannot reach the internet.",
+      "prefilled": "Filled in with the access of the online agents of this location, because they share its checks.",
+      "linuxLine": "The installer has no option for local networks yet: add this line to /var/lib/solidping/config.env, then restart the service.",
+      "all": "Every network",
+      "publicOnly": "Internet only",
+      "defaultAll": "Every network (not chosen yet)",
+      "notReported": "Not reported",
+      "warningTitle": "Choose the local networks of this agent",
+      "warning": "Starting July 1, 2027, you will need to explicitly allow this agent to reach your local network. Set SP_AGENT_ALLOWED_NETWORKS on the agent to what it may reach, such as \"public,192.168.1.0/24\", or to \"all\" to keep the current behavior.",
+      "bannerTitle": "Agents without a local network setting",
+      "agents": "Agents: {{names}}",
+      "setting": "Setting to add on the agent to keep the current behavior:",
+      "mismatchTitle": "The agents of this location have different access",
+      "mismatch": "They share its checks, so a check fails each time it runs on an agent that cannot reach its target. Give them all the same SP_AGENT_ALLOWED_NETWORKS."
     }
   },
   "accessRedirect": {
