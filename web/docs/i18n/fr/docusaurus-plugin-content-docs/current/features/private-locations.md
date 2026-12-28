@@ -598,7 +598,7 @@ spec:
               value: agent
             - name: SP_AGENT_SERVER_URL
               value: https://solidping.example.com
-            # Les réseaux locaux que les contrôles peuvent atteindre, "all" ou "none".
+            # The local networks checks may reach, "all" or "none".
             - name: SP_AGENT_ALLOWED_NETWORKS
               value: "10.0.0.0/8"
             # Pins the worker identity across restarts.
