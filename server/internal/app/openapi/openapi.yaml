@@ -12012,6 +12012,34 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/orgs/{org}/maintenance-windows/{uid}/end:
+    post:
+      tags: [Maintenance Windows]
+      summary: End an open-ended one-time maintenance window now
+      operationId: endMaintenanceWindow
+      description: >-
+        Stamps the end of an open-ended one-time window (null endAt) at the
+        server's current time. Answers 409 CONFLICT when the window is
+        recurring, has not started yet, or already has an end time.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - $ref: "#/components/parameters/MaintenanceWindowUidPath"
+      responses:
+        "200":
+          description: Maintenance window ended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceWindow"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
   /api/v1/orgs/{org}/maintenance-windows/{uid}/checks:
     get:
       tags: [Maintenance Windows]
@@ -25019,6 +25047,8 @@ components:
         endAt:
           type: string
           format: date-time
+          nullable: true
+          description: null for an open-ended occurrence.
 
     ApplyPlanEntry:
       type: object
@@ -25112,6 +25142,10 @@ components:
         endAt:
           type: string
           format: date-time
+          nullable: true
+          description: >-
+            When the window ends. null means open-ended (runs until ended
+            manually; one-time windows only, via the end endpoint).
         recurrence:
           type: string
           description: "One of: none, daily, weekly, monthly"
@@ -25602,7 +25636,7 @@ components:
 
     CreateMaintenanceWindowRequest:
       type: object
-      required: [title, startAt, endAt]
+      required: [title, startAt]
       properties:
         slug:
           type: string
@@ -25617,6 +25651,11 @@ components:
         endAt:
           type: string
           format: date-time
+          nullable: true
+          description: >-
+            When the window ends. Required for recurring windows
+            (daily/weekly/monthly) and must be after startAt; omit for a
+            one-time window to make it open-ended (null endAt).
         recurrence:
           type: string
           description: "One of: none, daily, weekly, monthly"
@@ -25652,6 +25691,12 @@ components:
         endAt:
           type: string
           format: date-time
+          nullable: true
+          # Without it the Go client sends "endAt": null for an unset field.
+          x-omitempty: true
+          description: >-
+            New end. Omit to keep the current one; null clears it (open-ended,
+            one-time windows only); a value must be after startAt.
         recurrence:
           type: string
         recurrenceEnd:
@@ -26360,6 +26405,30 @@ components:
           type: string
           enum: [power-on, restart, update, crash, watchdog, brownout, unknown]
           description: Why the agent started, as it reported it. Absent when it did not
+        lanAccess:
+          type: object
+          nullable: true
+          readOnly: true
+          description: >-
+            What the checks of this agent may reach. It is set on the agent
+            (`SP_AGENT_ALLOWED_NETWORKS`) and only reported here. Null when the agent did not
+            report it (an older agent).
+          required: [mode, networks]
+          properties:
+            mode:
+              type: string
+              enum: [all, list, default-all]
+              description: >-
+                `list` reaches what `networks` lists and nothing else. `default-all` reaches
+                every network without the operator having chosen it: an agent
+                enrolled before the setting existed.
+            networks:
+              type: array
+              description: >-
+                For the `list` mode: networks in CIDR notation, `public` (the internet) and
+                `private` (every private network)
+              items:
+                type: string
         versionPinned:
           type: boolean
         versionSupported:

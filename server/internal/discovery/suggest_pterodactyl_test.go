@@ -215,6 +215,18 @@ func TestSuggestPterodactylAutoCreate(t *testing.T) {
 			name: "loopback IP, panel on a private IP", panelURL: "http://10.0.0.2:8080",
 			facts: map[string]any{"gameIp": "127.0.0.1"}, wantServer: true,
 		},
+		{
+			name: "private IP the agent may not reach", panelURL: "http://10.0.0.2:8080",
+			facts:      map[string]any{"gameIp": "192.168.1.20", "refusedIps": []any{"192.168.1.20"}},
+			wantServer: true,
+		},
+		{
+			name: "only the unused IP is refused",
+			facts: map[string]any{
+				"gameIp": "192.168.1.20", "gameIpAlias": "203.0.113.11", "refusedIps": []any{"192.168.1.20"},
+			},
+			wantServer: true, wantGame: true,
+		},
 		{name: "private alias", facts: map[string]any{"gameIpAlias": "10.0.0.5"}, wantServer: true},
 	}
 

@@ -12,7 +12,7 @@ import (
 func mw(start, end time.Time, recurrence string, recurrenceEnd *time.Time) *MaintenanceWindow {
 	return &MaintenanceWindow{
 		StartAt:       start,
-		EndAt:         end,
+		EndAt:         &end,
 		Recurrence:    recurrence,
 		RecurrenceEnd: recurrenceEnd,
 	}
@@ -279,7 +279,7 @@ func TestNextOccurrences_None(t *testing.T) {
 	occ := NextOccurrences(window, ts(2026, time.June, 15, 0, 0), 3)
 	r.Len(occ, 1)
 	r.Equal(start, occ[0].StartAt)
-	r.Equal(end, occ[0].EndAt)
+	r.Equal(&end, occ[0].EndAt)
 
 	// Active one-off (from inside the window): still returned.
 	occ = NextOccurrences(window, ts(2026, time.June, 20, 12, 30), 3)
@@ -456,9 +456,58 @@ func TestPreviousOccurrence(t *testing.T) {
 
 			require.NotNil(t, got)
 			require.True(t, tt.wantStart.Equal(got.StartAt), "want %s got %s", tt.wantStart, got.StartAt)
-			require.True(t, got.EndAt.Equal(got.StartAt.Add(tt.window.EndAt.Sub(tt.window.StartAt))))
+			duration := tt.window.EndAt.Sub(tt.window.StartAt)
+			require.True(t, got.EndAt.Equal(got.StartAt.Add(duration)))
 		})
 	}
 }
 
 func ptrTime(v time.Time) *time.Time { return &v }
+
+// TestOpenEndedOneTime pins the NULL-end_at semantics of issue #1877: an
+// open-ended one-time window is active from its start forever, upcoming before
+// it, never past, and its single occurrence carries a null end.
+func TestOpenEndedOneTime(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	start := ts(2026, time.June, 20, 12, 0)
+	window := mw(start, time.Time{}, "none", nil)
+	window.EndAt = nil
+
+	// Before the start: upcoming, not active.
+	before := ts(2026, time.June, 15, 0, 0)
+	r.False(IsActiveAt(window, before))
+	r.Equal(MaintenanceStatusUpcoming, Status(window, before))
+
+	// After the start: active forever, never past.
+	longAfter := ts(2027, time.June, 20, 12, 0)
+	r.True(IsActiveAt(window, longAfter))
+	r.Equal(MaintenanceStatusActive, Status(window, longAfter))
+	r.Equal(MaintenanceStatusActive, Status(window, ts(2028, time.June, 20, 12, 0)))
+
+	// NextOccurrences always returns the single open-ended occurrence.
+	occ := NextOccurrences(window, longAfter, 3)
+	r.Len(occ, 1)
+	r.Equal(start, occ[0].StartAt)
+	r.Nil(occ[0].EndAt)
+
+	// PreviousOccurrence: an open-ended window never has a past occurrence.
+	r.Nil(PreviousOccurrence(window, longAfter))
+}
+
+// TestOpenEndedRecurringGuard defensively treats a recurring window with no
+// end as inactive with no occurrences (recurring windows always require an
+// end; the service rejects them).
+func TestOpenEndedRecurringGuard(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	start := ts(2026, time.June, 20, 12, 0)
+	window := mw(start, time.Time{}, "weekly", nil)
+	window.EndAt = nil
+
+	r.False(IsActiveAt(window, ts(2026, time.June, 25, 12, 0)))
+	r.Empty(NextOccurrences(window, ts(2026, time.June, 25, 12, 0), 3))
+	r.Nil(PreviousOccurrence(window, ts(2026, time.July, 25, 12, 0)))
+}

@@ -62,3 +62,32 @@ func TestTunnelIsRefused(t *testing.T) {
 	r.Equal(checksystemd.ErrTunnelNotSupported.Error(), result.Output[checkerdef.OutputKeyError])
 	r.Zero(fake.callCount())
 }
+
+// An agent that blocks its LAN still reads its own host.
+func TestRestrictedAgentStillRuns(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	fake := &fakeRunner{out: showInactive}
+
+	ctx, rec := egress.WithRecorder(egress.WithGuard(t.Context(), egress.New(false, egress.WithAgentPolicy(nil, true))))
+	run(t, ctx, fake.run, map[string]any{"unit": "nginx"})
+	r.Nil(rec.Denied())
+	r.Equal(1, fake.callCount())
+}
+
+// SP_EGRESS_ALLOW_PRIVATE=false closes the agent's host, whatever networks
+// SP_AGENT_ALLOWED_NETWORKS opens.
+func TestAgentThatClosedItsHostRefuses(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	fake := &fakeRunner{out: showInactive}
+
+	ctx, rec := egress.WithRecorder(egress.WithGuard(t.Context(), egress.New(true, egress.WithAgentPolicy(nil, false))))
+	result := run(t, ctx, fake.run, map[string]any{"unit": "nginx"})
+	r.Equal(checkerdef.StatusError, result.Status)
+	r.Contains(result.Output[checkerdef.OutputKeyError], egress.EnvAllowPrivate+"=false")
+	r.NotNil(rec.Denied())
+	r.Zero(fake.callCount())
+}

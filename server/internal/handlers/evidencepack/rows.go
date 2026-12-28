@@ -241,7 +241,7 @@ func (s *Service) changeRows(ctx context.Context, dir *directory, params *Params
 
 	for _, window := range windows {
 		rows = append(rows, ChangeRow{
-			Kind: kindMaintenanceWindow, Time: instant(window.StartAt), End: instantPtr(&window.EndAt),
+			Kind: kindMaintenanceWindow, Time: instant(window.StartAt), End: instantPtr(window.EndAt),
 			Actor: dir.user(ctx, window.CreatedBy), Scope: s.windowScope(ctx, dir, window), Title: window.Title,
 		})
 	}

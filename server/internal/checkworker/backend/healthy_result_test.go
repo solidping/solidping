@@ -146,7 +146,7 @@ func healthyCases() []healthyCase {
 		) {
 			t.Helper()
 
-			window := models.NewMaintenanceWindow(check.OrganizationUID, "upgrade", hourAgo, inOneHour)
+			window := models.NewMaintenanceWindow(check.OrganizationUID, "upgrade", hourAgo, models.TimePtr(inOneHour))
 			require.NoError(t, svc.CreateMaintenanceWindow(ctx, window))
 			require.NoError(t, svc.SetMaintenanceWindowChecks(ctx, window.UID, []string{check.UID}, nil))
 		}},

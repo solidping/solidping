@@ -1,18 +1,24 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useVersion } from "@/api/hooks";
+import { useAgents, useVersion } from "@/api/hooks";
 import { CopyableCode } from "@/components/shared/copyable-code";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { agentImage } from "@/lib/agent-image";
 import { linuxInstallCommand } from "@/lib/agent-install";
+import { LAN_SETTING, locationLanSetting, normalizeLanSetting, refusesPublic } from "@/lib/lan-access";
 
 /**
  * Every way to run a private-location agent, with this server's URL and the
  * freshly minted token filled in. Shown by the register wizard and by the
  * enrollment token dialog of the private locations page.
+ *
+ * `region` is the location the token enrolls in (`@dc1`): its agents share its
+ * checks, so the new one starts with the networks they reach.
  */
-export function AgentInstallOptions({ token }: { token: string }) {
+export function AgentInstallOptions({ org, region, token }: { org: string; region: string; token: string }) {
   const { t } = useTranslation(["org"]);
   const [tab, setTab] = useState("docker-run");
   const serverUrl = window.location.origin;
@@ -20,6 +26,12 @@ export function AgentInstallOptions({ token }: { token: string }) {
   const { image, followsServer, pinnedImage } = agentImage(versionData?.version, serverUrl);
   // kubelet re-pulls `current` on every container restart only with Always.
   const pullPolicy = followsServer ? "\n          imagePullPolicy: Always" : "";
+  const { data: agents } = useAgents(org);
+  const proposed = locationLanSetting(agents ?? [], region);
+  const [typed, setTyped] = useState<string | null>(null);
+  const networks = typed ?? proposed;
+  const normalized = normalizeLanSetting(networks);
+  const lan = normalized ?? "public";
   const linux = linuxInstallCommand(serverUrl, token);
 
   // The agent exits 0 when the server asks it to upgrade: without a restart
@@ -30,6 +42,7 @@ export function AgentInstallOptions({ token }: { token: string }) {
   -e SP_NODE_ROLE=agent \\
   -e SP_AGENT_SERVER_URL=${serverUrl} \\
   -e SP_AGENT_ENROLLMENT_TOKEN=${token} \\
+  -e ${LAN_SETTING}=${lan} \\
   ${image}`;
 
   const dockerCompose = `services:
@@ -42,6 +55,7 @@ export function AgentInstallOptions({ token }: { token: string }) {
       SP_NODE_ROLE: agent
       SP_AGENT_SERVER_URL: ${serverUrl}
       SP_AGENT_ENROLLMENT_TOKEN: ${token}
+      ${LAN_SETTING}: "${lan}"
 
 volumes:
   agent-data:`;
@@ -95,6 +109,8 @@ spec:
               value: ${serverUrl}
             - name: SP_AGENT_ENROLLMENT_TOKEN
               value: ${token}
+            - name: ${LAN_SETTING}
+              value: "${lan}"
           volumeMounts:
             - name: agent-data
               mountPath: /data
@@ -115,6 +131,36 @@ spec:
 
   return (
     <div className="min-w-0 space-y-4">
+      <div className="space-y-1.5">
+        <Label htmlFor="agent-local-networks">{t("privateLocations.lanAccess.label")}</Label>
+        <Input
+          id="agent-local-networks"
+          data-testid="agent-local-networks"
+          placeholder="public,192.168.1.0/24"
+          value={networks}
+          onChange={(event) => setTyped(event.target.value)}
+          aria-invalid={normalized === null}
+          autoComplete="off"
+          spellCheck={false}
+        />
+        {normalized === null && (
+          <p className="text-xs text-destructive" data-testid="agent-local-networks-error">
+            {t("privateLocations.lanAccess.invalid")}
+          </p>
+        )}
+        {normalized !== null && refusesPublic(normalized) && (
+          <p className="text-xs text-status-warning-foreground" data-testid="agent-local-networks-no-public">
+            {t("privateLocations.lanAccess.noPublic")}
+          </p>
+        )}
+        {typed === null && proposed !== "" && (
+          <p className="text-xs text-muted-foreground" data-testid="agent-local-networks-prefilled">
+            {t("privateLocations.lanAccess.prefilled")}
+          </p>
+        )}
+        <p className="text-xs text-muted-foreground">{t("privateLocations.lanAccess.help")}</p>
+      </div>
+
       {tab !== "linux" && (
         <p className="text-xs text-muted-foreground" data-testid="wizard-image-note">
           {followsServer
@@ -189,6 +235,8 @@ spec:
               )}
             </p>
             <CopyableCode secret code={linux} data-testid="wizard-snippet-linux" />
+            <p className="text-xs text-muted-foreground">{t("privateLocations.lanAccess.linuxLine")}</p>
+            <CopyableCode code={`${LAN_SETTING}=${lan}`} data-testid="wizard-snippet-linux-networks" />
             <p className="text-xs text-muted-foreground" data-testid="wizard-linux-upgrade-note">
               {t(
                 "privateLocations.wizard.step3.linuxUpgradeNote",

@@ -89,6 +89,7 @@
   "maintenanceUpcoming": "Nadchodząca konserwacja",
   "maintenancePast": "Miniona konserwacja",
   "maintenanceEndsAt": "Kończy się {{when}}",
+  "maintenanceUntilFurtherNotice": "Do odwołania",
   "maintenanceInProgress": "W toku",
   "maintenanceStartsInMinutes": "Zaczyna się za {{count}} min",
   "maintenanceStartsInHours": "Zaczyna się za {{count}} godz.",

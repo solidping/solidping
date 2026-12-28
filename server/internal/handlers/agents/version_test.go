@@ -323,3 +323,41 @@ func TestListAgentsSurfacesRuntimeAndSelfUpdate(t *testing.T) {
 	r.NoError(err)
 	r.False(list.Data[0].UpgradeIgnored, "now on the target version")
 }
+
+// The local network access an agent reported is on both agent lists, null
+// until it reports it (spec 2026-12-27-04).
+func TestListAgentsSurfacesLANAccess(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	env := newSetup(t)
+	ctx := t.Context()
+
+	agent := models.NewAgent(env.org.UID, "@dc1", "lan-agent", "ed1", "age1x", "fp1")
+	_, err := env.dbSvc.DB().NewInsert().Model(agent).Exec(ctx)
+	r.NoError(err)
+
+	worker, err := env.dbSvc.RegisterOrUpdateWorker(ctx, &models.Worker{
+		UID: agent.UID, Slug: agentcrypto.WorkerSlug(agent.UID), Name: "agent:" + agent.Name,
+	})
+	r.NoError(err)
+
+	check := func(want *models.AgentLANAccess) {
+		list, listErr := env.svc.ListAgents(ctx, env.org.Slug)
+		r.NoError(listErr)
+		r.Equal(want, list.Data[0].LANAccess)
+
+		fleet, fleetErr := env.svc.ListAllAgents(ctx)
+		r.NoError(fleetErr)
+		r.Equal(want, fleet.Data[0].LANAccess)
+	}
+
+	check(nil)
+
+	access := &models.AgentLANAccess{Mode: "list", Networks: []string{"192.168.1.0/24"}}
+	_, err = env.dbSvc.DB().NewUpdate().Model((*models.Worker)(nil)).
+		Set("agent_lan_access = ?", access).Where("uid = ?", worker.UID).Exec(ctx)
+	r.NoError(err)
+
+	check(access)
+}

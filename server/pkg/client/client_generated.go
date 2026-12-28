@@ -8841,8 +8841,10 @@ type CreateJobRequest struct {
 
 // CreateMaintenanceWindowRequest defines model for CreateMaintenanceWindowRequest.
 type CreateMaintenanceWindowRequest struct {
-	Description *string   `json:"description,omitempty"`
-	EndAt       time.Time `json:"endAt"`
+	Description *string `json:"description,omitempty"`
+
+	// EndAt When the window ends. Required for recurring windows (daily/weekly/monthly) and must be after startAt; omit for a one-time window to make it open-ended (null endAt).
+	EndAt *time.Time `json:"endAt"`
 
 	// NotifySubscribers Mail the subscribers of the selected pages once, when the window is published. Pages added later are not notified; editing the dates does not re-notify.
 	NotifySubscribers *bool `json:"notifySubscribers,omitempty"`
@@ -10983,7 +10985,9 @@ type MaintenanceWindow struct {
 	CreatedAt   time.Time `json:"createdAt"`
 	CreatedBy   *string   `json:"createdBy,omitempty"`
 	Description *string   `json:"description,omitempty"`
-	EndAt       time.Time `json:"endAt"`
+
+	// EndAt When the window ends. null means open-ended (runs until ended manually; one-time windows only, via the end endpoint).
+	EndAt *time.Time `json:"endAt"`
 
 	// ManagedBy Name of the `sp apply` manifest that owns this window.
 	ManagedBy       *string                       `json:"managedBy,omitempty"`
@@ -11032,8 +11036,9 @@ type MaintenanceWindowListResponse struct {
 
 // MaintenanceWindowOccurrence defines model for MaintenanceWindowOccurrence.
 type MaintenanceWindowOccurrence struct {
-	EndAt   time.Time `json:"endAt"`
-	StartAt time.Time `json:"startAt"`
+	// EndAt null for an open-ended occurrence.
+	EndAt   *time.Time `json:"endAt"`
+	StartAt time.Time  `json:"startAt"`
 }
 
 // MeResponse defines model for MeResponse.
@@ -14233,7 +14238,9 @@ type UpdateIncidentPublicationRequestState string
 
 // UpdateMaintenanceWindowRequest defines model for UpdateMaintenanceWindowRequest.
 type UpdateMaintenanceWindowRequest struct {
-	Description       *string    `json:"description,omitempty"`
+	Description *string `json:"description,omitempty"`
+
+	// EndAt New end. Omit to keep the current one; null clears it (open-ended, one-time windows only); a value must be after startAt.
 	EndAt             *time.Time `json:"endAt,omitempty"`
 	NotifySubscribers *bool      `json:"notifySubscribers,omitempty"`
 	Recurrence        *string    `json:"recurrence,omitempty"`
@@ -20220,6 +20227,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /api/v1/orgs/{org}/maintenance-windows/{uid}/checks (the `SetMaintenanceWindowChecks` operationId).
 	SetMaintenanceWindowChecks(ctx context.Context, org OrgPath, uid MaintenanceWindowUidPath, body SetMaintenanceWindowChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndMaintenanceWindow End an open-ended one-time maintenance window now
+	//
+	// Stamps the end of an open-ended one-time window (null endAt) at the server's current time. Answers 409 CONFLICT when the window is recurring, has not started yet, or already has an end time.
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/maintenance-windows/{uid}/end (the `EndMaintenanceWindow` operationId).
+	EndMaintenanceWindow(ctx context.Context, org OrgPath, uid MaintenanceWindowUidPath, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMyNotifications List the caller's notification deliveries
 	//
@@ -28154,6 +28168,23 @@ func (c *Client) SetMaintenanceWindowChecksWithBody(ctx context.Context, org Org
 // Corresponds with PUT /api/v1/orgs/{org}/maintenance-windows/{uid}/checks (the `SetMaintenanceWindowChecks` operationId).
 func (c *Client) SetMaintenanceWindowChecks(ctx context.Context, org OrgPath, uid MaintenanceWindowUidPath, body SetMaintenanceWindowChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetMaintenanceWindowChecksRequest(c.Server, org, uid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndMaintenanceWindow End an open-ended one-time maintenance window now
+//
+// Stamps the end of an open-ended one-time window (null endAt) at the server's current time. Answers 409 CONFLICT when the window is recurring, has not started yet, or already has an end time.
+//
+// Corresponds with POST /api/v1/orgs/{org}/maintenance-windows/{uid}/end (the `EndMaintenanceWindow` operationId).
+func (c *Client) EndMaintenanceWindow(ctx context.Context, org OrgPath, uid MaintenanceWindowUidPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndMaintenanceWindowRequest(c.Server, org, uid)
 	if err != nil {
 		return nil, err
 	}
@@ -45041,6 +45072,47 @@ func NewSetMaintenanceWindowChecksRequestWithBody(server string, org OrgPath, ui
 	return req, nil
 }
 
+// NewEndMaintenanceWindowRequest constructs an http.Request for the EndMaintenanceWindow method
+func NewEndMaintenanceWindowRequest(server string, org OrgPath, uid MaintenanceWindowUidPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "uid", uid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/orgs/" + pathParam0 + "/maintenance-windows/" + pathParam1 + "/end"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListMyNotificationsRequest constructs an http.Request for the ListMyNotifications method
 func NewListMyNotificationsRequest(server string, org OrgPath, params *ListMyNotificationsParams) (*http.Request, error) {
 	var err error
@@ -56898,6 +56970,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /api/v1/orgs/{org}/maintenance-windows/{uid}/checks (the `SetMaintenanceWindowChecks` operationId).
 	SetMaintenanceWindowChecksWithResponse(ctx context.Context, org OrgPath, uid MaintenanceWindowUidPath, body SetMaintenanceWindowChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*SetMaintenanceWindowChecksResult, error)
+
+	// EndMaintenanceWindowWithResponse End an open-ended one-time maintenance window now
+	//
+	// Stamps the end of an open-ended one-time window (null endAt) at the server's current time. Answers 409 CONFLICT when the window is recurring, has not started yet, or already has an end time.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/maintenance-windows/{uid}/end (the `EndMaintenanceWindow` operationId).
+	EndMaintenanceWindowWithResponse(ctx context.Context, org OrgPath, uid MaintenanceWindowUidPath, reqEditors ...RequestEditorFn) (*EndMaintenanceWindowResult, error)
 
 	// ListMyNotificationsWithResponse List the caller's notification deliveries
 	//
@@ -73587,6 +73668,68 @@ func (r SetMaintenanceWindowChecksResult) ContentType() string {
 	return ""
 }
 
+type EndMaintenanceWindowResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MaintenanceWindow
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EndMaintenanceWindowResult) GetJSON200() *MaintenanceWindow {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r EndMaintenanceWindowResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r EndMaintenanceWindowResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r EndMaintenanceWindowResult) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r EndMaintenanceWindowResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EndMaintenanceWindowResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EndMaintenanceWindowResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EndMaintenanceWindowResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMyNotificationsResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -89020,6 +89163,21 @@ func (c *ClientWithResponses) SetMaintenanceWindowChecksWithResponse(ctx context
 	return ParseSetMaintenanceWindowChecksResult(rsp)
 }
 
+// EndMaintenanceWindowWithResponse End an open-ended one-time maintenance window now
+//
+// Stamps the end of an open-ended one-time window (null endAt) at the server's current time. Answers 409 CONFLICT when the window is recurring, has not started yet, or already has an end time.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/orgs/{org}/maintenance-windows/{uid}/end (the `EndMaintenanceWindow` operationId).
+func (c *ClientWithResponses) EndMaintenanceWindowWithResponse(ctx context.Context, org OrgPath, uid MaintenanceWindowUidPath, reqEditors ...RequestEditorFn) (*EndMaintenanceWindowResult, error) {
+	rsp, err := c.EndMaintenanceWindow(ctx, org, uid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndMaintenanceWindowResult(rsp)
+}
+
 // ListMyNotificationsWithResponse List the caller's notification deliveries
 //
 // Returns a wrapper object for the known response body format(s).
@@ -103390,6 +103548,53 @@ func ParseSetMaintenanceWindowChecksResult(rsp *http.Response) (*SetMaintenanceW
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEndMaintenanceWindowResult parses an HTTP response from a EndMaintenanceWindowWithResponse call
+func ParseEndMaintenanceWindowResult(rsp *http.Response) (*EndMaintenanceWindowResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EndMaintenanceWindowResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MaintenanceWindow
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

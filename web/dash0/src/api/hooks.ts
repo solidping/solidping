@@ -10411,10 +10411,11 @@ export function useCheckJob(org: string, uid: string, opts?: JobsScope) {
 // /checks association endpoint.
 
 // One concrete activation of a (possibly recurring) maintenance window.
-// Mirrors models.Occurrence on the backend.
+// Mirrors models.Occurrence on the backend. `endAt` is null for an open-ended
+// one-time window (issue #1877).
 export interface MaintenanceOccurrence {
   startAt: string;
-  endAt: string;
+  endAt: string | null;
 }
 
 export interface MaintenanceWindow {
@@ -10422,7 +10423,8 @@ export interface MaintenanceWindow {
   title: string;
   description?: string;
   startAt: string;
-  endAt: string;
+  /** null = open-ended one-time window (no end time yet, issue #1877). */
+  endAt: string | null;
   recurrence: "none" | "daily" | "weekly" | "monthly";
   recurrenceEnd?: string;
   createdBy?: string;
@@ -10451,7 +10453,8 @@ export interface CreateMaintenanceWindowRequest {
   title: string;
   description?: string;
   startAt: string;
-  endAt: string;
+  /** null = open-ended one-time window; must be after startAt otherwise. */
+  endAt?: string | null;
   recurrence: string;
   recurrenceEnd?: string | null;
   statusPageUids?: string[];
@@ -10535,6 +10538,30 @@ export function useUpdateMaintenanceWindow(org: string, uid: string) {
         {
           method: "PATCH",
           body: JSON.stringify(request),
+        },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["maintenanceWindows", org] });
+      queryClient.invalidateQueries({
+        queryKey: ["maintenanceWindow", org, uid],
+      });
+    },
+  });
+}
+
+// "End now" on an open-ended one-time window (issue #1877): the server
+// stamps time.Now().UTC() as endAt. 404 when the window is gone; 409 when the
+// window is recurring, has not started yet, or already has an end.
+export function useEndMaintenanceWindow(org: string, uid: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<MaintenanceWindow>(
+        `/api/v1/orgs/${org}/maintenance-windows/${uid}/end`,
+        {
+          method: "POST",
+          body: JSON.stringify({}),
         },
       ),
     onSuccess: () => {
@@ -10708,6 +10735,10 @@ export interface AgentInfo {
     /** The app that launched the binary (spec 2026-12-09-02); absent for a bare binary. */
     wrapper?: { name: string; version?: string };
   } | null;
+  /** Local networks its checks may reach (spec 2026-12-27-04): set on the
+   * agent, read-only here. `default-all` is every network without its operator
+   * having chosen it; null when an older agent does not report it. */
+  lanAccess?: { mode: "all" | "list" | "default-all"; networks: string[] } | null;
   /** When the agent started and why; absent when it did not report it. */
   startedAt?: string;
   startReason?: AgentStartReason;

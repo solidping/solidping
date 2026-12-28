@@ -172,11 +172,17 @@ func nestedMaintenanceWindows(t *testing.T, fix *fixture, env *nestedGroupsEnv) 
 
 	now := time.Now()
 
-	onChild := models.NewMaintenanceWindow(env.orgUID, titleOnChild, now, now.Add(time.Hour))
+	onChild := func() *models.MaintenanceWindow {
+		end := now.Add(time.Hour)
+		return models.NewMaintenanceWindow(env.orgUID, titleOnChild, now, &end)
+	}()
 	must.NoError(svc.CreateMaintenanceWindow(ctx, onChild))
 	must.NoError(svc.SetMaintenanceWindowChecks(ctx, onChild.UID, nil, []string{env.child.UID}))
 
-	onLeafCheck := models.NewMaintenanceWindow(env.orgUID, titleOnLeafCheck, now, now.Add(time.Hour))
+	onLeafCheck := func() *models.MaintenanceWindow {
+		end := now.Add(time.Hour)
+		return models.NewMaintenanceWindow(env.orgUID, titleOnLeafCheck, now, &end)
+	}()
 	must.NoError(svc.CreateMaintenanceWindow(ctx, onLeafCheck))
 	must.NoError(svc.SetMaintenanceWindowChecks(ctx, onLeafCheck.UID, []string{env.inLeaf.UID}, nil))
 

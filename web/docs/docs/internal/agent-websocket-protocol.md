@@ -324,6 +324,7 @@ changes.
 | `uptimeSeconds` | Since v0.79. How long ago the worker started, a whole number. A duration, so that a wrong clock does not matter. The dashboard counts up from there: do not send it again on the same connection. Omit it when unknown: the server then forgets the previous one. |
 | `startReason` | Since v0.79. Why it started, with `uptimeSeconds`: `power-on`, `restart`, `update`, `crash`, `watchdog` (it had stopped responding), `brownout` (the power supply dipped) or `unknown`. Any other value is ignored. |
 | `autoUpgrade`, `runtime`, `system`, `pool`, `plugins` | Optional, as on `enroll` and `claim`. |
+| `lanAccess` | Optional, since v0.79. What the worker lets its checks reach, as its operator set them: `mode` (`all`, `list`, or `default-all` when nobody chose yet) and `networks` (the complete `list`: `public`, `private` and prefixes). Display only: the server never sends one back. A worker that has no such setting leaves it out. |
 
 Both lists are closed: a name that is missing is something the worker cannot do.
 The server stores the description, shows it in the dashboard, and uses it until
@@ -351,6 +352,7 @@ than v0.78, which reports itself in its claims.
 | `checkUid` | Optional: claim only this check's job (the standard agent uses it for "Run now"). |
 | `capabilities` | Only against a server older than v0.78. See [Before `describe`](#before-describe). |
 | `version`, `autoUpgrade`, `runtime`, `system` | As on `enroll`. |
+| `lanAccess` | As on [`describe`](#describe), for a server older than v0.78. |
 | `plugins` | Manifests of the plugin check types (`x-…`) the worker runs, sent on the first claim of a connection: `type`, `plugin`, `version`, `protocol`, `description`, `labels`, `minPeriod`, `defaultPeriod`, `maxPeriod` and the config JSON `schema`. The server stores them so the dashboard can show and validate the form while the worker is offline. See [plugins](/features/plugins). |
 | `pool` | The worker's runner pool, sent with `version` (first claim of a connection): `size` (`SP_SERVER_CHECK_WORKER_NB`), `fastLaneReserved` and, when the worker has a memory limit, `maxPoolHint`. The server stores it on the worker row; the daily scheduling review sizes the private location from it. Optional: without it the location's sizing verdict is unknown. |
 

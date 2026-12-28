@@ -17,7 +17,10 @@ func runMaintenanceWindows(t *testing.T, fix *fixture) {
 	svc := fix.svc
 
 	now := time.Now()
-	win := models.NewMaintenanceWindow(fix.org.UID, "DB upgrade", now.Add(time.Hour), now.Add(2*time.Hour))
+	win := func() *models.MaintenanceWindow {
+		end := now.Add(2 * time.Hour)
+		return models.NewMaintenanceWindow(fix.org.UID, "DB upgrade", now.Add(time.Hour), &end)
+	}()
 	must.NoError(svc.CreateMaintenanceWindow(ctx, win))
 
 	got, err := svc.GetMaintenanceWindow(ctx, fix.org.UID, win.UID)
@@ -31,6 +34,31 @@ func runMaintenanceWindows(t *testing.T, fix *fixture) {
 	active, err := svc.ListMaintenanceWindows(ctx, fix.org.UID, models.ListMaintenanceWindowsFilter{Status: "active"})
 	must.NoError(err)
 	must.Empty(active, "a window starting in an hour is not active yet")
+
+	runMaintenanceWindowLinks(t, fix, win)
+
+	title := "DB upgrade (extended)"
+	end := now.Add(3 * time.Hour)
+	must.NoError(svc.UpdateMaintenanceWindow(ctx, win.UID, &models.MaintenanceWindowUpdate{Title: &title, EndAt: &end}))
+	got, err = svc.GetMaintenanceWindow(ctx, fix.org.UID, win.UID)
+	must.NoError(err)
+	must.Equal(title, got.Title)
+
+	runMaintenanceWindowClear(t, fix, win.UID)
+	runMaintenanceWindowStatusPages(t, fix, win.UID)
+	runMaintenanceWindowOpenEnded(t, fix)
+
+	must.NoError(svc.DeleteMaintenanceWindow(ctx, fix.org.UID, win.UID))
+	_, err = svc.GetMaintenanceWindow(ctx, fix.org.UID, win.UID)
+	must.Error(err)
+}
+
+func runMaintenanceWindowLinks(t *testing.T, fix *fixture, win *models.MaintenanceWindow) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
 
 	group := models.NewCheckGroup(fix.org.UID, "Maintenance group", "maintenance-group")
 	must.NoError(svc.CreateCheckGroup(ctx, group))
@@ -49,20 +77,6 @@ func runMaintenanceWindows(t *testing.T, fix *fixture) {
 	links, err = svc.ListMaintenanceWindowChecks(ctx, win.UID)
 	must.NoError(err)
 	must.Len(links, 1)
-
-	title := "DB upgrade (extended)"
-	end := now.Add(3 * time.Hour)
-	must.NoError(svc.UpdateMaintenanceWindow(ctx, win.UID, &models.MaintenanceWindowUpdate{Title: &title, EndAt: &end}))
-	got, err = svc.GetMaintenanceWindow(ctx, fix.org.UID, win.UID)
-	must.NoError(err)
-	must.Equal(title, got.Title)
-
-	runMaintenanceWindowClear(t, fix, win.UID)
-	runMaintenanceWindowStatusPages(t, fix, win.UID)
-
-	must.NoError(svc.DeleteMaintenanceWindow(ctx, fix.org.UID, win.UID))
-	_, err = svc.GetMaintenanceWindow(ctx, fix.org.UID, win.UID)
-	must.Error(err)
 }
 
 func runMaintenanceWindowClear(t *testing.T, fix *fixture, uid string) {
@@ -99,6 +113,67 @@ func runMaintenanceWindowClear(t *testing.T, fix *fixture, uid string) {
 	must.NoError(err)
 	must.Nil(got.Description)
 	must.Nil(got.RecurrenceEnd)
+
+	// ClearEndAt sets end_at back to NULL (open-ended, issue #1877).
+	endAt := now.Add(96 * time.Hour)
+	must.NoError(svc.UpdateMaintenanceWindow(ctx, uid, &models.MaintenanceWindowUpdate{EndAt: &endAt}))
+	got, err = svc.GetMaintenanceWindow(ctx, fix.org.UID, uid)
+	must.NoError(err)
+	must.NotNil(got.EndAt)
+
+	must.NoError(svc.UpdateMaintenanceWindow(ctx, uid, &models.MaintenanceWindowUpdate{ClearEndAt: true}))
+	got, err = svc.GetMaintenanceWindow(ctx, fix.org.UID, uid)
+	must.NoError(err)
+	must.Nil(got.EndAt)
+}
+
+// runMaintenanceWindowOpenEnded covers a NULL end_at (open-ended window,
+// issue #1877): it round-trips through the DB, counts as active once started
+// and never as past, and a plain update leaves it open.
+func runMaintenanceWindowOpenEnded(t *testing.T, fix *fixture) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+
+	start := time.Now().Add(-time.Hour)
+	win := models.NewMaintenanceWindow(fix.org.UID, "Open-ended freeze", start, nil)
+	must.NoError(svc.CreateMaintenanceWindow(ctx, win))
+
+	got, err := svc.GetMaintenanceWindow(ctx, fix.org.UID, win.UID)
+	must.NoError(err)
+	must.Nil(got.EndAt, "a window created without an end stays open-ended")
+
+	active, err := svc.ListMaintenanceWindows(ctx, fix.org.UID, models.ListMaintenanceWindowsFilter{Status: "active"})
+	must.NoError(err)
+	uids := make([]string, 0, len(active))
+	for _, w := range active {
+		uids = append(uids, w.UID)
+	}
+	must.Contains(uids, win.UID, "a started open-ended window is active")
+
+	past, err := svc.ListMaintenanceWindows(ctx, fix.org.UID, models.ListMaintenanceWindowsFilter{Status: "past"})
+	must.NoError(err)
+	for _, w := range past {
+		must.NotEqual(win.UID, w.UID, "an open-ended window is never past")
+	}
+
+	// A plain update leaves the open end untouched.
+	title := "Open-ended freeze (renamed)"
+	must.NoError(svc.UpdateMaintenanceWindow(ctx, win.UID, &models.MaintenanceWindowUpdate{Title: &title}))
+	got, err = svc.GetMaintenanceWindow(ctx, fix.org.UID, win.UID)
+	must.NoError(err)
+	must.Nil(got.EndAt)
+
+	// Giving it an end closes it.
+	end := time.Now().Add(time.Hour)
+	must.NoError(svc.UpdateMaintenanceWindow(ctx, win.UID, &models.MaintenanceWindowUpdate{EndAt: &end}))
+	got, err = svc.GetMaintenanceWindow(ctx, fix.org.UID, win.UID)
+	must.NoError(err)
+	must.NotNil(got.EndAt)
+
+	must.NoError(svc.DeleteMaintenanceWindow(ctx, fix.org.UID, win.UID))
 }
 
 // runMaintenanceWindowStatusPages covers the publication link, the notify flag

@@ -56,7 +56,7 @@ func TestResolver_InvalidateAll(t *testing.T) {
 	// answer stays false: this is the ≤CacheTTL staleness the invalidation
 	// closes (issue #1615).
 	lister.set([]*models.MaintenanceWindow{
-		{UID: "w1", StartAt: now, EndAt: now.Add(time.Hour), Recurrence: models.RecurrenceNone},
+		{UID: "w1", StartAt: now, EndAt: models.TimePtr(now.Add(time.Hour)), Recurrence: models.RecurrenceNone},
 	})
 	active, err = resolver.IsActiveAt(ctx, "check-1", in)
 	r.NoError(err)
@@ -86,7 +86,7 @@ func TestResolver_InvalidateAll_ClearsEveryCheck(t *testing.T) {
 	clk := clock.NewFake(now)
 	lister := &fakeLister{
 		windows: []*models.MaintenanceWindow{
-			{UID: "w1", StartAt: now, EndAt: now.Add(time.Hour), Recurrence: models.RecurrenceNone},
+			{UID: "w1", StartAt: now, EndAt: models.TimePtr(now.Add(time.Hour)), Recurrence: models.RecurrenceNone},
 		},
 	}
 	resolver := NewResolver(lister, clk)
@@ -151,7 +151,7 @@ func TestResolver_BroadcastsInvalidationToOtherReplica(t *testing.T) {
 	// Replica A writes a window and invalidates. Replica B never touches the
 	// DB write path itself; only the broadcast can clear its cache.
 	lister.set([]*models.MaintenanceWindow{
-		{UID: "w1", StartAt: now, EndAt: now.Add(time.Hour), Recurrence: models.RecurrenceNone},
+		{UID: "w1", StartAt: now, EndAt: models.TimePtr(now.Add(time.Hour)), Recurrence: models.RecurrenceNone},
 	})
 	replicaA.InvalidateAll()
 
@@ -189,7 +189,7 @@ func TestResolver_ReconnectClearsCache(t *testing.T) {
 
 	// The window is written and the notification is lost (no Notify call).
 	lister.set([]*models.MaintenanceWindow{
-		{UID: "w1", StartAt: now, EndAt: now.Add(time.Hour), Recurrence: models.RecurrenceNone},
+		{UID: "w1", StartAt: now, EndAt: models.TimePtr(now.Add(time.Hour)), Recurrence: models.RecurrenceNone},
 	})
 
 	bus.reconnects <- struct{}{}
@@ -253,7 +253,7 @@ func TestResolver_RefetchesWhenInvalidatedDuringFetch(t *testing.T) {
 	clk := clock.NewFake(now)
 	in := now.Add(time.Minute)
 	window := &models.MaintenanceWindow{
-		UID: "w1", StartAt: now, EndAt: now.Add(time.Hour), Recurrence: models.RecurrenceNone,
+		UID: "w1", StartAt: now, EndAt: models.TimePtr(now.Add(time.Hour)), Recurrence: models.RecurrenceNone,
 	}
 	lister := &sequenceLister{
 		windows: [][]*models.MaintenanceWindow{nil, {window}},
@@ -290,7 +290,7 @@ func TestResolver_ReturnsUncachedWhenInvalidationKeepsRacing(t *testing.T) {
 	clk := clock.NewFake(now)
 	in := now.Add(time.Minute)
 	window := &models.MaintenanceWindow{
-		UID: "w1", StartAt: now, EndAt: now.Add(time.Hour), Recurrence: models.RecurrenceNone,
+		UID: "w1", StartAt: now, EndAt: models.TimePtr(now.Add(time.Hour)), Recurrence: models.RecurrenceNone,
 	}
 	lister := &sequenceLister{
 		windows: [][]*models.MaintenanceWindow{nil, nil, {window}},

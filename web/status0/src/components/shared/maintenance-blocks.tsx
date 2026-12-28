@@ -2,34 +2,8 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import type { PublicMaintenance, PublicMaintenanceBlocks } from "@/api/hooks";
 import { maintenanceHint } from "@/lib/upcoming-maintenance";
+import { formatEnd, formatRange } from "@/lib/maintenance-format";
 import { displayLocale } from "@/lib/display-locale";
-
-// timeZoneName cannot be combined with dateStyle/timeStyle (Intl throws).
-const RANGE_OPTS: Intl.DateTimeFormatOptions = {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZoneName: "short",
-};
-
-function formatRange(startsAt: string, endsAt: string, lang: string): string {
-  const start = new Date(startsAt);
-  const end = new Date(endsAt);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    return `${startsAt} - ${endsAt}`;
-  }
-  // Page language + timezone abbreviation, matching the incident timestamps.
-  return `${start.toLocaleString(lang, RANGE_OPTS)} - ${end.toLocaleString(lang, RANGE_OPTS)}`;
-}
-
-function formatEnd(endsAt: string, lang: string): string {
-  const end = new Date(endsAt);
-  return Number.isNaN(end.getTime())
-    ? endsAt
-    : end.toLocaleString(lang, RANGE_OPTS);
-}
 
 type Kind = "ongoing" | "upcoming" | "past";
 
@@ -88,9 +62,14 @@ function MaintenanceBlock({
               </div>
               <p className="text-sm text-muted-foreground">
                 {kind === "ongoing" ? (
-                  <>
-                    {t("maintenanceEndsAt", { when: formatEnd(item.endsAt, lang) })}
-                  </>
+                  item.endsAt ? (
+                    <>
+                      {t("maintenanceEndsAt", { when: formatEnd(item.endsAt, lang) })}
+                    </>
+                  ) : (
+                    // Open-ended: no end instant to print.
+                    <>{t("maintenanceUntilFurtherNotice")}</>
+                  )
                 ) : (
                   formatRange(item.startsAt, item.endsAt, lang)
                 )}

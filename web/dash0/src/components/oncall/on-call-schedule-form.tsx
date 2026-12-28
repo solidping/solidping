@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Command } from "cmdk";
-import { Check, ChevronsUpDown, Save } from "lucide-react";
+import { Save } from "lucide-react";
 
 import { useMembers, type OnCallRotationType } from "@/api/hooks";
 import {
@@ -12,11 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -24,7 +18,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
+import { TimezoneCombobox } from "@/components/shared/timezone-combobox";
+import { defaultBrowserTimezone } from "@/lib/maintenance-window-timezone";
 
 export interface OnCallScheduleFormValues {
   name: string;
@@ -49,13 +44,8 @@ interface Props {
 
 // Default-from-browser timezone is the v1 simplification — orgs don't carry a
 // timezone yet. Falls back to UTC if Intl is unavailable for any reason.
-function defaultBrowserTimezone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  } catch {
-    return "UTC";
-  }
-}
+// (Implementation lives in lib/maintenance-window-timezone.ts, shared with the
+// one-time maintenance-window form.)
 
 function nextMondayAt9amISO(): string {
   const now = new Date();
@@ -181,6 +171,7 @@ export function OnCallScheduleForm({
           placeholder={t("oncall:form.timezonePlaceholder")}
           searchPlaceholder={t("oncall:form.timezoneSearch")}
           emptyLabel={t("oncall:form.noTimezones")}
+          testId="oncall-timezone-select"
         />
       </div>
 
@@ -313,97 +304,5 @@ export function OnCallScheduleForm({
         </Button>
       </div>
     </form>
-  );
-}
-
-const TIMEZONE_FALLBACK = ["UTC"];
-
-function getTimezones(): string[] {
-  const intl = Intl as typeof Intl & {
-    supportedValuesOf?: (k: string) => string[];
-  };
-  try {
-    const list = intl.supportedValuesOf?.("timeZone");
-    if (list && list.length > 0) return list;
-  } catch {
-    // fall through to fallback
-  }
-  return TIMEZONE_FALLBACK;
-}
-
-interface TimezoneComboboxProps {
-  id?: string;
-  value: string;
-  onChange: (next: string) => void;
-  placeholder: string;
-  searchPlaceholder: string;
-  emptyLabel: string;
-}
-
-function TimezoneCombobox({
-  id,
-  value,
-  onChange,
-  placeholder,
-  searchPlaceholder,
-  emptyLabel,
-}: TimezoneComboboxProps) {
-  const [open, setOpen] = useState(false);
-  const timezones = useMemo(() => getTimezones(), []);
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          id={id}
-          type="button"
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          className="w-full justify-between font-normal"
-          data-testid="oncall-timezone-select"
-        >
-          <span className={cn(!value && "text-muted-foreground")}>
-            {value || placeholder}
-          </span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        className="w-[--radix-popover-trigger-width] p-0"
-        align="start"
-      >
-        <Command>
-          <Command.Input
-            placeholder={searchPlaceholder}
-            className="flex h-9 w-full border-b bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground"
-          />
-          <Command.List className="max-h-64 overflow-y-auto p-1">
-            <Command.Empty className="px-3 py-6 text-center text-sm text-muted-foreground">
-              {emptyLabel}
-            </Command.Empty>
-            {timezones.map((tz) => (
-              <Command.Item
-                key={tz}
-                value={tz}
-                onSelect={() => {
-                  onChange(tz);
-                  setOpen(false);
-                }}
-                className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
-              >
-                <Check
-                  className={cn(
-                    "h-4 w-4 shrink-0",
-                    value === tz ? "opacity-100" : "opacity-0",
-                  )}
-                />
-                <span>{tz}</span>
-              </Command.Item>
-            ))}
-          </Command.List>
-        </Command>
-      </PopoverContent>
-    </Popover>
   );
 }

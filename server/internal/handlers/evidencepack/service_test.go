@@ -204,21 +204,22 @@ func TestInventoryChangesAndWindows(t *testing.T) {
 	require.NoError(t, e.db.SetCheckLabels(ctx, check.UID, []string{label.UID}))
 
 	// A window of the whole org, a recurring window of a group, one long gone.
-	orgWide := models.NewMaintenanceWindow(e.org.UID, "Org-wide freeze", now.Add(-time.Hour), now.Add(time.Hour))
+	orgWide := models.NewMaintenanceWindow(
+		e.org.UID, "Org-wide freeze", now.Add(-time.Hour), models.TimePtr(now.Add(time.Hour)))
 	require.NoError(t, e.db.CreateMaintenanceWindow(ctx, orgWide))
 
-	recurring := models.NewMaintenanceWindow(e.org.UID, "Weekly patching", past, past.Add(time.Hour))
+	recurring := models.NewMaintenanceWindow(e.org.UID, "Weekly patching", past, models.TimePtr(past.Add(time.Hour)))
 	recurring.Recurrence = "weekly"
 	require.NoError(t, e.db.CreateMaintenanceWindow(ctx, recurring))
 	require.NoError(t, e.db.SetMaintenanceWindowChecks(ctx, recurring.UID, nil, []string{group.UID}))
 
-	ended := models.NewMaintenanceWindow(e.org.UID, "Old window", past, past.Add(time.Hour))
+	ended := models.NewMaintenanceWindow(e.org.UID, "Old window", past, models.TimePtr(past.Add(time.Hour)))
 	recurrenceEnd := now.AddDate(0, -2, 0)
 	ended.Recurrence = "weekly"
 	ended.RecurrenceEnd = &recurrenceEnd
 	require.NoError(t, e.db.CreateMaintenanceWindow(ctx, ended))
 
-	bounded := models.NewMaintenanceWindow(e.org.UID, "Bounded", past, past.Add(time.Hour))
+	bounded := models.NewMaintenanceWindow(e.org.UID, "Bounded", past, models.TimePtr(past.Add(time.Hour)))
 	require.NoError(t, e.db.CreateMaintenanceWindow(ctx, bounded))
 
 	// A post-mortem-less active incident, an open one with no title.

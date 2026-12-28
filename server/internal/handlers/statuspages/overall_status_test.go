@@ -47,7 +47,8 @@ func seedResourceWithStatus(
 	r.NoError(err)
 
 	if spec.inMaintenance {
-		win := models.NewMaintenanceWindow(orgUID, "Planned", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+		win := models.NewMaintenanceWindow(
+			orgUID, "Planned", time.Now().Add(-time.Hour), models.TimePtr(time.Now().Add(time.Hour)))
 		r.NoError(svc.db.CreateMaintenanceWindow(ctx, win))
 		r.NoError(svc.db.SetMaintenanceWindowChecks(ctx, win.UID, []string{check.UID}, nil))
 	}

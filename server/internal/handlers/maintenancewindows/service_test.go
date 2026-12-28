@@ -24,7 +24,7 @@ func TestConvertWindowToResponse_NonRecurringUpcoming(t *testing.T) {
 		UID:        "w1",
 		Title:      "deploy",
 		StartAt:    juneTS(20, 12),
-		EndAt:      juneTS(20, 13),
+		EndAt:      models.TimePtr(juneTS(20, 13)),
 		Recurrence: "none",
 	}
 
@@ -45,7 +45,7 @@ func TestConvertWindowToResponse_PastOneOffHasNoOccurrences(t *testing.T) {
 		UID:        "w2",
 		Title:      "old",
 		StartAt:    juneTS(1, 12),
-		EndAt:      juneTS(1, 13),
+		EndAt:      models.TimePtr(juneTS(1, 13)),
 		Recurrence: "none",
 	}
 
@@ -64,7 +64,7 @@ func TestConvertWindowToResponse_RecurringCapsAtThree(t *testing.T) {
 		UID:        "w3",
 		Title:      "nightly",
 		StartAt:    juneTS(1, 22),
-		EndAt:      juneTS(1, 23),
+		EndAt:      models.TimePtr(juneTS(1, 23)),
 		Recurrence: "daily",
 	}
 
@@ -87,7 +87,7 @@ func TestConvertWindowToResponse_RecurringActiveStatus(t *testing.T) {
 		UID:        "w4",
 		Title:      "active-now",
 		StartAt:    juneTS(1, 11),
-		EndAt:      juneTS(1, 13),
+		EndAt:      models.TimePtr(juneTS(1, 13)),
 		Recurrence: "daily",
 	}
 
@@ -110,7 +110,7 @@ func TestValidateCreateRequest_RejectsRRULE(t *testing.T) {
 	req := &CreateRequest{
 		Title:      "x",
 		StartAt:    juneTS(1, 22),
-		EndAt:      juneTS(1, 23),
+		EndAt:      models.TimePtr(juneTS(1, 23)),
 		Recurrence: "FREQ=WEEKLY;BYDAY=MO",
 	}
 	err := validateCreateRequest(req)
@@ -125,7 +125,7 @@ func TestValidateCreateRequest_AcceptsEnumValues(t *testing.T) {
 		req := &CreateRequest{
 			Title:      "x",
 			StartAt:    juneTS(1, 22),
-			EndAt:      juneTS(1, 23),
+			EndAt:      models.TimePtr(juneTS(1, 23)),
 			Recurrence: rec,
 		}
 		r.NoError(validateCreateRequest(req), "recurrence %q should be valid", rec)

@@ -37,7 +37,7 @@ func newUpcomingFixture(t *testing.T) (*upcomingFixture, windowMaker) {
 	r.NoError(err)
 
 	mk := func(start, end time.Time, rec string, checks, groups []string) *models.MaintenanceWindow {
-		win := models.NewMaintenanceWindow(org.UID, "DB upgrade", start, end)
+		win := models.NewMaintenanceWindow(org.UID, "DB upgrade", start, models.TimePtr(end))
 		desc := "Read-only mode"
 		win.Description = &desc
 
@@ -199,7 +199,7 @@ func TestMaintenance_RecurringOneRowPerBlock(t *testing.T) {
 	require.Len(t, m.Upcoming, 1)
 	require.True(t, m.Upcoming[0].StartsAt.After(now))
 	require.Len(t, m.Past, 1)
-	require.True(t, m.Past[0].EndsAt.Before(now) || m.Past[0].EndsAt.Equal(now))
+	require.True(t, m.Past[0].EndsAt != nil && !m.Past[0].EndsAt.After(now))
 	require.LessOrEqual(t, len(m.Ongoing), 1)
 }
 
@@ -302,8 +302,9 @@ func TestMaintenance_WindowWriteInvalidatesMemo(t *testing.T) {
 	mwSvc.SetPageMemoInvalidator(svc)
 
 	now := time.Now()
+	now2 := now.Add(2 * time.Hour)
 	win, err := mwSvc.CreateMaintenanceWindow(ctx, org.Slug, &maintenancewindows.CreateRequest{
-		Title: "Planned", StartAt: now.Add(time.Hour), EndAt: now.Add(2 * time.Hour),
+		Title: "Planned", StartAt: now.Add(time.Hour), EndAt: &now2,
 	})
 	r.NoError(err)
 	r.NoError(mwSvc.SetChecks(ctx, org.Slug, win.UID, maintenancewindows.SetChecksRequest{
@@ -323,4 +324,48 @@ func TestMaintenance_WindowWriteInvalidatesMemo(t *testing.T) {
 	second, err := svc.ViewStatusPage(ctx, org.Slug, page.Slug, AllViewOptions())
 	r.NoError(err)
 	r.Len(second.Maintenance.Upcoming, 1, "the link change must evict the memoized page")
+}
+
+// TestMaintenance_OpenEndedOccurrences pins issue #1877: an open-ended
+// one-time window (NULL end_at) publishes occurrences with a null endsAt —
+// the status page renders those as "until further notice".
+func TestMaintenance_OpenEndedOccurrences(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	now := time.Now()
+
+	f, mk := newUpcomingFixture(t)
+
+	// Control: a closed one-time window carries a non-null endsAt.
+	mk(now.Add(-time.Hour), now.Add(time.Hour), "", []string{f.check.UID}, nil)
+	ongoing := f.maintenance(t).Ongoing
+	r.Len(ongoing, 1)
+	r.NotNil(ongoing[0].EndsAt)
+
+	// An ongoing open-ended one-time window publishes a null endsAt. A fresh
+	// fixture avoids the view/maintenance caches the closed window filled.
+	ongoingOpen, mkOpen := newUpcomingFixture(t)
+	mkOpenOpenEnded(t, ongoingOpen, mkOpen, now.Add(-time.Hour))
+	blocks := ongoingOpen.maintenance(t)
+	r.Len(blocks.Ongoing, 1)
+	r.Nil(blocks.Ongoing[0].EndsAt, "an ongoing open-ended occurrence has no end")
+
+	// An upcoming open-ended window shows its start with no end.
+	upcomingOpen, mkUpcoming := newUpcomingFixture(t)
+	mkOpenOpenEnded(t, upcomingOpen, mkUpcoming, now.Add(time.Hour))
+	blocks = upcomingOpen.maintenance(t)
+	r.Len(blocks.Upcoming, 1)
+	r.Nil(blocks.Upcoming[0].EndsAt, "an upcoming open-ended occurrence has no end")
+}
+
+// mkOpenOpenEnded publishes a one-time window with no end through the fixture's
+// maker (which closes over the page and check wiring).
+func mkOpenOpenEnded(t *testing.T, f *upcomingFixture, mk windowMaker, start time.Time) {
+	t.Helper()
+
+	r := require.New(t)
+
+	win := mk(start, start.Add(time.Hour), "", []string{f.check.UID}, nil)
+	r.NoError(f.svc.db.UpdateMaintenanceWindow(t.Context(), win.UID,
+		&models.MaintenanceWindowUpdate{ClearEndAt: true}))
 }

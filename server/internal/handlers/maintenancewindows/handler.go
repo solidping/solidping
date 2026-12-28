@@ -13,6 +13,7 @@ import (
 
 const (
 	fieldBody      = "body"
+	fieldEndAt     = "endAt"
 	msgInvalidJSON = "Invalid JSON format"
 )
 
@@ -112,6 +113,19 @@ func (h *Handler) Update(writer http.ResponseWriter, req *http.Request) error {
 	return h.WriteJSON(writer, http.StatusOK, window)
 }
 
+// End handles ending an open-ended one-time maintenance window now (server-stamped).
+func (h *Handler) End(writer http.ResponseWriter, req *http.Request) error {
+	orgSlug := httpx.Param(req, "org")
+	uid := httpx.Param(req, "uid")
+
+	window, err := h.svc.EndMaintenanceWindow(req.Context(), orgSlug, uid)
+	if err != nil {
+		return h.handleEndError(writer, req, err)
+	}
+
+	return h.WriteJSON(writer, http.StatusOK, window)
+}
+
 // Delete handles deleting a maintenance window.
 func (h *Handler) Delete(writer http.ResponseWriter, req *http.Request) error {
 	orgSlug := httpx.Param(req, "org")
@@ -192,6 +206,24 @@ func (h *Handler) handleWindowError(writer http.ResponseWriter, request *http.Re
 	}
 }
 
+func (h *Handler) handleEndError(writer http.ResponseWriter, request *http.Request, err error) error {
+	switch {
+	case errors.Is(err, ErrOrganizationNotFound):
+		return h.WriteErrorErr(
+			writer, request, http.StatusNotFound, base.ErrorCodeOrganizationNotFound, "Organization not found", err)
+	case errors.Is(err, ErrMaintenanceWindowNotFound):
+		return h.WriteErrorErr(
+			writer, request, http.StatusNotFound, base.ErrorCodeMaintenanceWindowNotFound,
+			"Maintenance window not found", err)
+	case errors.Is(err, ErrCannotEnd):
+		return h.WriteErrorErr(
+			writer, request, http.StatusConflict, base.ErrorCodeConflict,
+			"Maintenance window cannot be ended", err)
+	default:
+		return h.WriteInternalError(writer, request, err)
+	}
+}
+
 func (h *Handler) handleCreateError(writer http.ResponseWriter, request *http.Request, err error) error {
 	var unknownUID *UnknownUIDError
 
@@ -205,11 +237,15 @@ func (h *Handler) handleCreateError(writer http.ResponseWriter, request *http.Re
 		})
 	case errors.Is(err, ErrInvalidTimeRange):
 		return h.WriteValidationError(writer, "Validation error", []base.ValidationErrorField{
-			{Name: "endAt", Message: "End time must be after start time"},
+			{Name: fieldEndAt, Message: "End time must be after start time"},
 		})
 	case errors.Is(err, ErrInvalidRecurrence):
 		return h.WriteValidationError(writer, "Validation error", []base.ValidationErrorField{
 			{Name: fieldRecurrence, Message: "Recurrence must be none, daily, weekly, or monthly"},
+		})
+	case errors.Is(err, ErrEndAtRequired):
+		return h.WriteValidationError(writer, "Validation error", []base.ValidationErrorField{
+			{Name: fieldEndAt, Message: "End time is required for recurring windows"},
 		})
 	case errors.As(err, &unknownUID):
 		return h.WriteValidationError(writer, "Validation error", []base.ValidationErrorField{
@@ -233,11 +269,15 @@ func (h *Handler) handleUpdateError(writer http.ResponseWriter, request *http.Re
 			"Maintenance window not found", err)
 	case errors.Is(err, ErrInvalidTimeRange):
 		return h.WriteValidationError(writer, "Validation error", []base.ValidationErrorField{
-			{Name: "endAt", Message: "End time must be after start time"},
+			{Name: fieldEndAt, Message: "End time must be after start time"},
 		})
 	case errors.Is(err, ErrInvalidRecurrence):
 		return h.WriteValidationError(writer, "Validation error", []base.ValidationErrorField{
 			{Name: fieldRecurrence, Message: "Recurrence must be none, daily, weekly, or monthly"},
+		})
+	case errors.Is(err, ErrEndAtRequired):
+		return h.WriteValidationError(writer, "Validation error", []base.ValidationErrorField{
+			{Name: fieldEndAt, Message: "End time is required for recurring windows"},
 		})
 	case errors.As(err, &unknownUID):
 		return h.WriteValidationError(writer, "Validation error", []base.ValidationErrorField{

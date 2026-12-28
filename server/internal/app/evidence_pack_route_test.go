@@ -77,7 +77,8 @@ func seedPack(t *testing.T) *packEnv {
 		Postmortem: &postmortem, PostmortemUpdatedAt: &resolved, PostmortemUpdatedBy: &admin.UID,
 	}))
 
-	window := models.NewMaintenanceWindow(env.orgUID, "Pack DB upgrade", now.Add(-2*time.Hour), now.Add(-time.Hour))
+	window := models.NewMaintenanceWindow(
+		env.orgUID, "Pack DB upgrade", now.Add(-2*time.Hour), models.TimePtr(now.Add(-time.Hour)))
 	window.CreatedBy = &admin.UID
 	r.NoError(dbSvc.CreateMaintenanceWindow(ctx, window))
 	r.NoError(dbSvc.SetMaintenanceWindowChecks(ctx, window.UID, []string{check.UID}, nil))

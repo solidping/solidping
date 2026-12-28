@@ -116,6 +116,7 @@ export default tseslint.config(
             "UDP",
             "TCP",
             "TLS",
+            "UTC",
             "OK",
             "ms",
             // Commands the user types or runs verbatim.

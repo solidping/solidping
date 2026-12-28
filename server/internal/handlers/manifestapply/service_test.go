@@ -79,7 +79,7 @@ func windowStart() time.Time { return time.Date(2030, 1, 1, 10, 0, 0, 0, time.UT
 
 func window(slug string, checkSlugs ...string) checks.ExportMaintenanceWindow {
 	return checks.ExportMaintenanceWindow{
-		Slug: slug, Title: "Window " + slug, StartAt: windowStart(), EndAt: windowStart().Add(time.Hour),
+		Slug: slug, Title: "Window " + slug, StartAt: windowStart(), EndAt: models.TimePtr(windowStart().Add(time.Hour)),
 		Checks: checkSlugs,
 	}
 }
@@ -187,7 +187,7 @@ func kindCases() []kindCase {
 				doc.MaintenanceWindows = append(doc.MaintenanceWindows, window(slug))
 			},
 			edit: func(doc *checks.ExportDocument) {
-				doc.MaintenanceWindows[0].EndAt = windowStart().Add(2 * time.Hour)
+				doc.MaintenanceWindows[0].EndAt = models.TimePtr(windowStart().Add(2 * time.Hour))
 			},
 			count: func(t *testing.T, e *env) int {
 				t.Helper()
@@ -370,7 +370,8 @@ func TestApplyAdoptsSlugLessRowByName(t *testing.T) {
 	e := setup(t)
 	ctx := t.Context()
 
-	win := models.NewMaintenanceWindow(e.org.UID, "Window nightly", windowStart(), windowStart().Add(time.Hour))
+	win := models.NewMaintenanceWindow(
+		e.org.UID, "Window nightly", windowStart(), models.TimePtr(windowStart().Add(time.Hour)))
 	r.NoError(e.db.CreateMaintenanceWindow(ctx, win))
 
 	doc := manifest("prod")
@@ -382,7 +383,8 @@ func TestApplyAdoptsSlugLessRowByName(t *testing.T) {
 	r.Equal("nightly", *e.windows(t)[0].Slug)
 
 	// A row with no slug and a name nobody names is never touched, even by prune.
-	other := models.NewMaintenanceWindow(e.org.UID, "Untouched", windowStart(), windowStart().Add(time.Hour))
+	other := models.NewMaintenanceWindow(
+		e.org.UID, "Untouched", windowStart(), models.TimePtr(windowStart().Add(time.Hour)))
 	r.NoError(e.db.CreateMaintenanceWindow(ctx, other))
 	e.mustApply(t, doc, checks.ApplyOptions{Prune: true})
 	r.Len(e.windows(t), 2)
@@ -668,7 +670,8 @@ func TestExportBootstrapRoundTrip(t *testing.T) {
 	conn.Settings = models.JSONMap{"topic": "ops"}
 	r.NoError(e.db.CreateChannel(ctx, conn))
 
-	win := models.NewMaintenanceWindow(e.org.UID, "Nightly Patching", windowStart(), windowStart().Add(time.Hour))
+	win := models.NewMaintenanceWindow(
+		e.org.UID, "Nightly Patching", windowStart(), models.TimePtr(windowStart().Add(time.Hour)))
 	r.NoError(e.db.CreateMaintenanceWindow(ctx, win))
 
 	exported, err := e.svc.Export(ctx, orgSlug)

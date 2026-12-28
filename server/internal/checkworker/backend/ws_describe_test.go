@@ -47,7 +47,8 @@ func TestDescribeIsTheFirstFrame(t *testing.T) {
 		r.NoError(err)
 
 		wsBackend := backend.NewWSBackend(fake.server.URL, "spe_token", "agent", &backend.Identity{AgentKeys: *keys}, nil,
-			backend.WithRuntimeInfo(backend.RuntimeInfo{StartedAt: time.Now().Add(-time.Hour)}))
+			backend.WithRuntimeInfo(backend.RuntimeInfo{StartedAt: time.Now().Add(-time.Hour)}),
+			backend.WithLANAccess(&agents.LANAccess{Mode: "list", Networks: []string{"192.168.1.0/24"}}))
 		ctx := checkjobsvc.WithBuiltinTypes(t.Context(), []string{"http", "freebox_line"})
 
 		worker, err := wsBackend.Register(ctx, &models.Worker{PoolSize: new(25)})
@@ -84,6 +85,9 @@ func TestDescribeIsTheFirstFrame(t *testing.T) {
 	r.Equal(25, first.Pool.Size)
 	r.InDelta(3600, *first.UptimeSeconds, 60)
 
+	lanAccess := &agents.LANAccess{Mode: "list", Networks: []string{"192.168.1.0/24"}}
+	r.Equal(lanAccess, first.LANAccess)
+
 	r.Equal(agents.MsgTypeDescribe, got[2].Type)
 	r.Equal([]string{"http", "freebox_line", "x-acme"}, got[2].CheckTypes)
 	r.NotContains(got[2].Capabilities, "x-acme")
@@ -100,4 +104,5 @@ func TestDescribeIsTheFirstFrame(t *testing.T) {
 	r.Contains(got[0].Capabilities, "check-type-http")
 	r.NotContains(got[0].Capabilities, models.CapabilityStoredCredentials)
 	r.Equal(version.Get().Version, got[0].Version)
+	r.Equal(lanAccess, got[0].LANAccess, "an older server reads it on the claim")
 }

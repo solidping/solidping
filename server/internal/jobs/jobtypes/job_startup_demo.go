@@ -850,8 +850,8 @@ func (r *StartupJobRun) ensureDemoMaintenanceWindow(
 	// Anchored on the next whole hour so the window is always in the future on
 	// a freshly seeded instance, and repeats weekly from there.
 	start := time.Now().Truncate(time.Hour).Add(time.Hour)
-	window := models.NewMaintenanceWindow(
-		org.UID, "Weekly database maintenance", start, start.Add(demoMaintenanceDuration))
+	end := start.Add(demoMaintenanceDuration)
+	window := models.NewMaintenanceWindow(org.UID, "Weekly database maintenance", start, &end)
 	window.Recurrence = models.RecurrenceWeekly
 	description := "A recurring planned window. Alerts are suppressed and these probes " +
 		"are excluded from the SLO denominator while it is open."
