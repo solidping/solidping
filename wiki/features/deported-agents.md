@@ -397,7 +397,7 @@ decides, first match wins:
 
 1. `SP_AGENT_ALLOWED_NETWORKS`: `all`, `none` or a list. An invalid entry fails the start.
 2. `SP_EGRESS_ALLOW_PRIVATE`: `true` = `all`, `false` = `none`. If both are set
-   and contradict each other, the first wins with a warning.
+   and contradict each other, the first wins for the networks, with a warning.
 3. `lanRestricted` in the keys: `none`.
 4. Otherwise `default-all`: every address, with one WARN per start, until the
    release that ends the grace period (July 1, 2027, `LANAccessGraceEnd`, used in
@@ -418,6 +418,9 @@ hook, the browser's proxy and path traces follow it. Two meanings of
 - the agent's own host (Unix and Docker sockets, systemd, the `host` check):
   `Guard.RefuseHostResource`. Allowed on a restricted agent, refused on a SaaS
   worker and under `SP_EGRESS_ALLOW_PRIVATE=false`, which refused them before.
+  `SP_AGENT_ALLOWED_NETWORKS` never reopens them, not even with `all`, where the
+  guard does not enforce anything else. The refusal names
+  `SP_EGRESS_ALLOW_PRIVATE=false`, a network refusal `SP_AGENT_ALLOWED_NETWORKS`.
 
 `SP_K8S_ALLOW_IN_CLUSTER=true` allows the address of the pod's own API server.
 Only the first hop of a tunnel is filtered. The agent's connection to its server

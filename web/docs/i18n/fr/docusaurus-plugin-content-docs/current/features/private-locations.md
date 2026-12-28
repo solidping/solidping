@@ -182,7 +182,8 @@ Bon à savoir :
   bastion ou au proxy est vérifiée. Autoriser un bastion autorise tout ce qu'il peut atteindre.
 - **La machine de l'agent est à part.** Le socket Docker, les sockets Unix, systemd et le contrôle
   `host` ne sont pas des accès réseau : ils continuent de fonctionner, dans les limites de leurs
-  propres listes. Ils ne s'arrêtent qu'avec `SP_EGRESS_ALLOW_PRIVATE=false`.
+  propres listes. Ils ne s'arrêtent qu'avec `SP_EGRESS_ALLOW_PRIVATE=false`, quoi que dise
+  `SP_AGENT_ALLOWED_NETWORKS`, `all` compris.
 - **Kubernetes in-cluster** ne demande que `SP_K8S_ALLOW_IN_CLUSTER=true`, pas l'adresse du serveur
   d'API.
 - **Un proxy HTTP est ignoré** sauf si la valeur est `all` : il masquerait la destination. Voir
@@ -311,8 +312,8 @@ puis désélectionnez la variable et redémarrez — et considérez l'agent comm
 | `SP_AGENT_KEYS` | — | Identité JSON en base64 pour les déploiements uniquement par variables d'environnement (l'emporte sur le fichier) |
 | `SP_AGENT_NAME` | hostname | Nom d'affichage montré dans le tableau de bord, envoyé à l'enrôlement. Renommez l'agent plus tard avec l'icône crayon sur la page Private locations |
 | `SP_NODE_NAME` | hostname | Épingle l'identité du worker. Sans lui, le slug du worker est dérivé du hostname (tronqué), de sorte qu'un pod qui reçoit un nouveau nom à chaque redémarrage atterrit sur une nouvelle ligne `workers` à chaque fois |
-| `SP_AGENT_ALLOWED_NETWORKS` | `none`, ou `all` pour un agent enrôlé avant la v0.79 | Les réseaux locaux que les contrôles peuvent atteindre : préfixes IPv4 et IPv6 séparés par des virgules (`192.168.1.0/24,fd00:1::/64`), `all` ou `none`. Voir [Choisir les réseaux locaux](#local-networks) |
-| `SP_EGRESS_ALLOW_PRIVATE` | non défini | Lu quand `SP_AGENT_ALLOWED_NETWORKS` n'est pas défini : `true` vaut `all`, `false` vaut `none` et refuse aussi la machine de l'agent (socket Docker, sockets Unix, systemd, contrôle `host`). Voir [Politique d'egress](/configuration/egress-policy) |
+| `SP_AGENT_ALLOWED_NETWORKS` | `none`, ou `all` pour un agent enrôlé avant la v0.79 | Les réseaux locaux que les contrôles peuvent atteindre : préfixes IPv4 et IPv6 séparés par des virgules (`192.168.1.0/24,fd00:1::/64`), `all` ou `none`. Ne change pas l'accès à la machine de l'agent. Voir [Choisir les réseaux locaux](#local-networks) |
+| `SP_EGRESS_ALLOW_PRIVATE` | non défini | Pour les réseaux, lu quand `SP_AGENT_ALLOWED_NETWORKS` n'est pas défini : `true` vaut `all`, `false` vaut `none`. Dans tous les cas, `false` refuse aussi la machine de l'agent (socket Docker, sockets Unix, systemd, contrôle `host`). Voir [Politique d'egress](/configuration/egress-policy) |
 | `SP_AGENT_DISCOVERY_ENABLED` | `false` | Permet à cet agent d'exécuter les listages des [contrôles `lan-scan`](#scan-the-locations-network). Ne le définissez jamais sur un agent système |
 | `SP_AGENT_DISCOVERY_CIDRS` | — | Préfixes IPv4 séparés par des virgules qu'un listage LAN peut sonder, p. ex. `10.0.0.0/8,192.168.0.0/16`. Requis lorsque la découverte est activée |
 | `SP_AGENT_CHECK_DISCOVERY_ENABLED` | `true` | Permet à cet agent de lister ce que contiennent les cibles de ses contrôles, pour les contrôles avec la [découverte depuis un contrôle](./discovery.md#from-a-check) activée. Avec `false`, l'agent ne déclare plus la capacité `check-discovery` : les listages de la localisation attendent un autre agent, ou affichent `no_capable_worker` |

@@ -41,10 +41,15 @@ and only read the environment variable.
 
 *Since v0.79*, the operator of an agent lists the local networks its checks may
 reach, on the agent itself: `SP_AGENT_ALLOWED_NETWORKS=192.168.1.0/24,fd00:1::/64`,
-`all` or `none`. It wins over `SP_EGRESS_ALLOW_PRIVATE`; when the two contradict
-each other, the agent logs a warning. The server cannot change it. See
+`all` or `none`. For the networks, it wins over `SP_EGRESS_ALLOW_PRIVATE`; when
+the two contradict each other, the agent logs a warning. The server cannot
+change it. See
 [Choose the local networks the agent may reach](/features/private-locations#local-networks)
 for the defaults and the change of **July 1, 2027**.
+
+It chooses networks only. `SP_EGRESS_ALLOW_PRIVATE=false` also refuses what is on
+the agent's own host (Docker socket, Unix sockets, systemd, `host` check), and
+still does with any value of `SP_AGENT_ALLOWED_NETWORKS`, `all` included.
 
 A listed network applies to everything below: redirects, names that resolve to a
 private address, drivers, scripts and browser checks. IPv6 forms that carry an
@@ -100,6 +105,13 @@ On an agent, it names the agent's own setting instead:
 ```
 target resolves to a non-public address, denied by egress policy: internal.acme.com;
 the operator of this agent can allow the network it is on with SP_AGENT_ALLOWED_NETWORKS
+```
+
+For something on the agent's own host, it names the switch that refuses it:
+
+```
+target is on the agent's own host, denied by egress policy: systemd:nginx.service;
+the operator of this agent refuses it with SP_EGRESS_ALLOW_PRIVATE=false
 ```
 
 The message names the host you configured, never the address it resolved to:

@@ -45,12 +45,17 @@ d'environnement.
 
 *Depuis la v0.79*, l'opérateur d'un agent liste les réseaux locaux que ses
 contrôles peuvent atteindre, sur l'agent lui-même :
-`SP_AGENT_ALLOWED_NETWORKS=192.168.1.0/24,fd00:1::/64`, `all` ou `none`. Ce
-réglage l'emporte sur `SP_EGRESS_ALLOW_PRIVATE` ; quand les deux se
+`SP_AGENT_ALLOWED_NETWORKS=192.168.1.0/24,fd00:1::/64`, `all` ou `none`. Pour
+les réseaux, ce réglage l'emporte sur `SP_EGRESS_ALLOW_PRIVATE` ; quand les deux se
 contredisent, l'agent journalise un avertissement. Le serveur ne peut pas le
 modifier. Voir
 [Choisir les réseaux locaux que l'agent peut atteindre](/features/private-locations#local-networks)
 pour les défauts et le changement du **1er juillet 2027**.
+
+Il ne choisit que des réseaux. `SP_EGRESS_ALLOW_PRIVATE=false` refuse aussi ce
+qui se trouve sur la machine de l'agent (socket Docker, sockets Unix, systemd,
+contrôle `host`), et le fait toujours quelle que soit la valeur de
+`SP_AGENT_ALLOWED_NETWORKS`, `all` compris.
 
 Un réseau listé vaut pour tout ce qui suit : redirections, noms qui résolvent
 vers une adresse privée, pilotes, scripts et contrôles navigateur. Les formes
@@ -107,6 +112,13 @@ Sur un agent, il nomme le réglage propre à l'agent :
 ```
 target resolves to a non-public address, denied by egress policy: internal.acme.com;
 the operator of this agent can allow the network it is on with SP_AGENT_ALLOWED_NETWORKS
+```
+
+Pour ce qui se trouve sur la machine de l'agent, il nomme le réglage qui le refuse :
+
+```
+target is on the agent's own host, denied by egress policy: systemd:nginx.service;
+the operator of this agent refuses it with SP_EGRESS_ALLOW_PRIVATE=false
 ```
 
 Le message nomme l'hôte que vous avez configuré, jamais l'adresse vers

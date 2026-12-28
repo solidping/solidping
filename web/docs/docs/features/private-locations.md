@@ -183,7 +183,8 @@ Good to know:
 - **The agent's own host is separate.** The Docker socket, Unix sockets,
   systemd and the `host` check are not network access: they keep working,
   within their own allowlists. They stop only with
-  `SP_EGRESS_ALLOW_PRIVATE=false`.
+  `SP_EGRESS_ALLOW_PRIVATE=false`, whatever `SP_AGENT_ALLOWED_NETWORKS` says,
+  `all` included.
 - **In-cluster Kubernetes** needs `SP_K8S_ALLOW_IN_CLUSTER=true` only, not the
   address of the API server.
 - **An HTTP proxy is ignored** unless the value is `all`: it would hide the
@@ -316,8 +317,8 @@ drain.
 | `SP_AGENT_KEYS` | — | Base64 identity JSON for env-only deployments (wins over the file) |
 | `SP_AGENT_NAME` | hostname | Display name shown in the dashboard, sent at enrollment. Rename the agent later with the pencil icon on the Private locations page |
 | `SP_NODE_NAME` | hostname | Pins the worker identity. Without it the worker slug is derived from the (truncated) hostname, so a pod that gets a new name on every restart lands on a new `workers` row each time |
-| `SP_AGENT_ALLOWED_NETWORKS` | `none`, or `all` for an agent enrolled before v0.79 | The local networks checks may reach: comma-separated IPv4 and IPv6 prefixes (`192.168.1.0/24,fd00:1::/64`), `all` or `none`. See [Choose the local networks](#local-networks) |
-| `SP_EGRESS_ALLOW_PRIVATE` | unset | Read when `SP_AGENT_ALLOWED_NETWORKS` is not set: `true` means `all`, `false` means `none` and also refuses the agent's own host (Docker socket, Unix sockets, systemd, `host` check). See [Egress policy](/configuration/egress-policy) |
+| `SP_AGENT_ALLOWED_NETWORKS` | `none`, or `all` for an agent enrolled before v0.79 | The local networks checks may reach: comma-separated IPv4 and IPv6 prefixes (`192.168.1.0/24,fd00:1::/64`), `all` or `none`. It does not change the access to the agent's own host. See [Choose the local networks](#local-networks) |
+| `SP_EGRESS_ALLOW_PRIVATE` | unset | For the networks, read when `SP_AGENT_ALLOWED_NETWORKS` is not set: `true` means `all`, `false` means `none`. In every case, `false` also refuses the agent's own host (Docker socket, Unix sockets, systemd, `host` check). See [Egress policy](/configuration/egress-policy) |
 | `SP_AGENT_DISCOVERY_ENABLED` | `false` | Lets this agent run the listings of [`lan-scan` checks](#scan-the-locations-network). Never set it on a system agent |
 | `SP_AGENT_DISCOVERY_CIDRS` | — | Comma-separated IPv4 prefixes a LAN listing may probe, e.g. `10.0.0.0/8,192.168.0.0/16`. Required when discovery is enabled |
 | `SP_AGENT_CHECK_DISCOVERY_ENABLED` | `true` | Lets this agent list what the targets of its checks hold, for the checks with [discovery from a check](./discovery.md#from-a-check) on. Set `false` and the agent stops reporting the `check-discovery` capability: the listings of the location wait for another agent, or show `no_capable_worker` |
