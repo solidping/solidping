@@ -650,6 +650,25 @@
       "offline": "El agente está desconectado: inícielo y vuelva a intentarlo",
       "cannotRotate": "Este agente no puede cambiar su clave por sí mismo (su identidad viene de SP_AGENT_KEYS, o es demasiado antiguo): ejecute solidping agent keys rotate",
       "inProgress": "Su cambio de clave anterior todavía está volviendo a sellar credenciales"
+    },
+    "lanAccess": {
+      "label": "Redes permitidas",
+      "help": "Todo lo que pueden alcanzar los checks de este agente: «public» para Internet, «private» para todas las redes locales, o redes como 192.168.1.0/24, separadas por comas. «all» lo permite todo. Vacío: «public». El ajuste se queda en el agente: SolidPing no puede cambiarlo.",
+      "invalid": "Introduce «public», «private» o redes como 192.168.1.0/24, separadas por comas, o solo «all». Hasta entonces, los comandos de abajo usan «public».",
+      "noPublic": "Sin «public», los checks de este agente no pueden alcanzar Internet.",
+      "prefilled": "Rellenado con el acceso de los agentes en línea de esta ubicación, porque comparten sus checks.",
+      "linuxLine": "El instalador aún no tiene una opción para las redes locales: añade esta línea a /var/lib/solidping/config.env y reinicia el servicio.",
+      "all": "Todas las redes",
+      "publicOnly": "Solo Internet",
+      "defaultAll": "Todas las redes (aún sin elegir)",
+      "notReported": "No comunicado",
+      "warningTitle": "Elige las redes locales de este agente",
+      "warning": "A partir del 1 de julio de 2027 tendrás que permitir explícitamente que este agente alcance tu red local. Define SP_AGENT_ALLOWED_NETWORKS en el agente con lo que puede alcanzar, como «public,192.168.1.0/24», o con «all» para mantener el comportamiento actual.",
+      "bannerTitle": "Agentes sin ajuste de redes locales",
+      "agents": "Agentes: {{names}}",
+      "setting": "Ajuste que añadir en el agente para mantener el comportamiento actual:",
+      "mismatchTitle": "Los agentes de esta ubicación tienen accesos distintos",
+      "mismatch": "Comparten sus checks, así que un check falla cada vez que se ejecuta en un agente que no puede alcanzar su destino. Dales a todos el mismo SP_AGENT_ALLOWED_NETWORKS."
     }
   },
   "accessRedirect": {

@@ -65,7 +65,7 @@ func TestWSBackendReEnrollsAWithdrawnIdentity(t *testing.T) {
 			)
 
 			ws := backend.NewWSBackend(server.URL, tc.token, "agent",
-				&backend.Identity{AgentKeys: *keys, AgentUID: "deleted-agent", Region: "@home"},
+				&backend.Identity{AgentKeys: *keys, AgentUID: "deleted-agent", Region: "@home", LANRestricted: true},
 				func(id *backend.Identity) {
 					mu.Lock()
 					persisted = id
@@ -95,6 +95,7 @@ func TestWSBackendReEnrollsAWithdrawnIdentity(t *testing.T) {
 			r.Equal("agent-1", persisted.AgentUID)
 			r.Equal("agent-1", ws.Identity().AgentUID)
 			r.Equal(keys.Ed25519PublicKey, persisted.Ed25519PublicKey)
+			r.True(persisted.LANRestricted, "the LAN marker stays with the keys")
 		})
 	}
 }

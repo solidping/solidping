@@ -1,6 +1,8 @@
 package kubernetes_test
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +14,7 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/egress"
 	integrationk8s "github.com/fclairamb/solidping/server/internal/integrations/kubernetes"
 )
 
@@ -244,4 +247,50 @@ func TestResolveOnAgent(t *testing.T) {
 
 	_, err = integrationk8s.ResolveOnAgent(t.Context(), "0190c0de-0000-7000-8000-000000000001")
 	r.ErrorIs(err, integrationk8s.ErrConnectionOnAgent)
+}
+
+// On a restricted agent, SP_K8S_ALLOW_IN_CLUSTER is the consent for the API
+// server's own address, and for no other one.
+//
+//nolint:paralleltest // swaps package-level seams; must run serially.
+func TestResolveOnRestrictedAgent(t *testing.T) {
+	r := require.New(t)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"major":"1","minor":"34","gitVersion":"v1.34.0"}`))
+	}))
+	t.Cleanup(server.Close)
+
+	restCfg := &rest.Config{Host: server.URL}
+
+	t.Cleanup(integrationk8s.SetAllowInCluster(true))
+	t.Cleanup(integrationk8s.SetInClusterConfig(func() (*rest.Config, error) { return restCfg, nil }))
+
+	version := func(guard *egress.Guard) error {
+		restCfg = &rest.Config{Host: server.URL}
+
+		clientset, err := integrationk8s.ResolveOnAgent(egress.WithGuard(t.Context(), guard), "")
+		r.NoError(err)
+
+		_, err = clientset.Discovery().ServerVersion()
+
+		return err
+	}
+
+	agentPolicy := egress.WithAgentPolicy(nil, true)
+
+	r.NoError(version(egress.New(true, agentPolicy)))
+	r.Nil(restCfg.Dial, "an open agent keeps the client's own transport")
+
+	r.NoError(version(egress.New(false, agentPolicy)))
+	r.ErrorIs(version(egress.New(false)), egress.ErrDenied, "a shared worker has no such consent")
+
+	r.NoError(version(egress.New(false, agentPolicy)))
+	_, err := restCfg.Dial(t.Context(), "tcp", "127.0.0.1:1")
+	r.ErrorIs(err, egress.ErrDenied, "any other address goes through the guard")
+
+	proxy, err := restCfg.Proxy(nil)
+	r.NoError(err)
+	r.Nil(proxy)
 }

@@ -91,6 +91,9 @@
         "system": {
           "$ref": "#/$defs/Info"
         },
+        "lanAccess": {
+          "$ref": "#/$defs/LANAccess"
+        },
         "plugins": {
           "items": {
             "$ref": "#/$defs/TypeManifest"
@@ -221,6 +224,20 @@
         },
         "wrapper": {
           "$ref": "#/$defs/Wrapper"
+        }
+      },
+      "type": "object"
+    },
+    "LANAccess": {
+      "properties": {
+        "mode": {
+          "type": "string"
+        },
+        "networks": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "type": "object"

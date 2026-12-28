@@ -141,6 +141,21 @@ func TestDialLocalSocket_EgressGuardAndTunnelRefuse(t *testing.T) {
 	conn, err := checkerdef.DialLocalSocket(egress.WithGuard(socketCtx(path), egress.New(true)), path, 0)
 	r.NoError(err)
 	r.NoError(conn.Close())
+
+	// So does an agent that blocks its LAN, still under the socket allowlist.
+	agent := egress.New(false, egress.WithAgentPolicy(nil, true))
+
+	conn, err = checkerdef.DialLocalSocket(egress.WithGuard(socketCtx(path), agent), path, 0)
+	r.NoError(err)
+	r.NoError(conn.Close())
+
+	_, err = checkerdef.DialLocalSocket(egress.WithGuard(t.Context(), agent), path, 0)
+	r.ErrorIs(err, checkerdef.ErrLocalSocketNotAllowed)
+
+	// Not an agent whose operator closed its host, even open to every network.
+	closed := egress.New(true, egress.WithAgentPolicy(nil, false))
+	_, err = checkerdef.DialLocalSocket(egress.WithGuard(socketCtx(path), closed), path, 0)
+	r.ErrorIs(err, egress.ErrDenied)
 }
 
 func TestDialLocalSocket_ErrnoMessages(t *testing.T) {

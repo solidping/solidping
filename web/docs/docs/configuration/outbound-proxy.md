@@ -34,8 +34,9 @@ environment.
 
 Checks use the proxy only when the [egress policy](/configuration/egress-policy)
 is **not** enforcing, i.e. when the process allows private targets
-(`SP_EGRESS_ALLOW_PRIVATE=true`, the default on self-hosted instances and on
-agents). Under an enforcing policy the proxy is ignored for checks: the policy
+(`SP_EGRESS_ALLOW_PRIVATE=true`, the default on self-hosted instances). A
+private-location agent uses it only when its checks may reach every address
+(`SP_AGENT_ALLOWED_NETWORKS=all`). Under an enforcing policy the proxy is ignored for checks: the policy
 must see the address a check connects to in order to refuse a non-public one,
 and a proxy would hide it. SolidPing then logs a warning at startup:
 
@@ -43,7 +44,8 @@ and a proxy would hide it. SolidPing then logs a warning at startup:
 HTTP_PROXY / HTTPS_PROXY are set but checks ignore them: the egress policy is enforcing ...
 ```
 
-Set `SP_EGRESS_ALLOW_PRIVATE=true` to send checks through the proxy.
+Set `SP_EGRESS_ALLOW_PRIVATE=true`, or `SP_AGENT_ALLOWED_NETWORKS=all` on an
+agent, to send checks through the proxy.
 
 ## Which checks go through it
 
