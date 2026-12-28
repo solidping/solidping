@@ -255,13 +255,19 @@ func TestLogLANAccess(t *testing.T) {
 
 	logLANAccess(t.Context(), cfg, bufferLogger(&logs))
 	r.Contains(logs.String(), "level=WARN")
-	r.Contains(logs.String(), "SP_AGENT_ALLOWED_NETWORKS wins")
+	r.Contains(logs.String(), "SP_AGENT_ALLOWED_NETWORKS wins for the networks")
+	r.Contains(logs.String(), "host_resources=true")
 
 	logs.Reset()
 
 	cfg.Agent.AllowedNetworks = []string{"all"}
 	logLANAccess(t.Context(), cfg, bufferLogger(&logs))
 	r.Empty(logs.String())
+
+	cfg.Egress.AllowPrivateTargets = config.BoolPtr(false)
+	logLANAccess(t.Context(), cfg, bufferLogger(&logs))
+	r.Contains(logs.String(), "SP_AGENT_ALLOWED_NETWORKS wins for the networks")
+	r.Contains(logs.String(), "host_resources=false")
 }
 
 // An identity of an older agent has no marker once read.

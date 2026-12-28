@@ -33,6 +33,7 @@ func newEgressGuard(cfg *config.Config, logger *slog.Logger) *egress.Guard {
 		logPolicy("Local networks the checks of this agent may reach",
 			"mode", access.Mode,
 			"networks", access.NetworkStrings(),
+			"host_resources", access.HostResources,
 			"source", access.Source,
 			"env", egress.EnvAgentAllowedNetworks)
 

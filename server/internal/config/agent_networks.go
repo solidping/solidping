@@ -47,11 +47,12 @@ type LANAccess struct {
 	Source string
 	// HostResources is whether checks may use what the agent's own host offers
 	// without the network (Unix sockets, Docker socket, systemd, disk): refused
-	// only under SP_EGRESS_ALLOW_PRIVATE=false, as it always was. A shared
-	// worker running as an agent relies on it.
+	// only under SP_EGRESS_ALLOW_PRIVATE=false, as it always was, whatever
+	// SP_AGENT_ALLOWED_NETWORKS says. A shared worker running as an agent relies
+	// on it.
 	HostResources bool
 	// Contradicted is set when SP_EGRESS_ALLOW_PRIVATE says the opposite of
-	// SP_AGENT_ALLOWED_NETWORKS, which wins.
+	// SP_AGENT_ALLOWED_NETWORKS, which wins for the networks.
 	Contradicted bool
 }
 
@@ -118,8 +119,11 @@ func (a *AgentConfig) AllowedNetworkPrefixes() (LANAccessMode, []netip.Prefix, e
 // wins: SP_AGENT_ALLOWED_NETWORKS, SP_EGRESS_ALLOW_PRIVATE, the marker of the
 // agent's keys, then the unrestricted access of agents enrolled before it. An
 // invalid setting (Validate refuses it at startup) reaches no private address.
+// The agent's own host is a separate question that only SP_EGRESS_ALLOW_PRIVATE
+// answers: choosing networks never reopens what "false" closed.
 func (c *Config) AgentLANAccess() LANAccess {
 	legacy := c.Egress.AllowPrivateTargets
+	hostResources := legacy == nil || *legacy
 
 	mode, networks, err := c.Agent.AllowedNetworkPrefixes()
 	if err != nil {
@@ -129,7 +133,7 @@ func (c *Config) AgentLANAccess() LANAccess {
 	switch {
 	case mode != "":
 		return LANAccess{
-			Mode: mode, Networks: networks, Source: EnvAgentAllowedNetworks, HostResources: true,
+			Mode: mode, Networks: networks, Source: EnvAgentAllowedNetworks, HostResources: hostResources,
 			Contradicted: legacy != nil && (*legacy && mode != LANAccessAll || !*legacy && mode != LANAccessNone),
 		}
 	case legacy != nil && *legacy:

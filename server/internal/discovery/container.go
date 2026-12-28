@@ -96,7 +96,7 @@ func MapContainerSummaries(summaries []container.Summary) []DiscoveredContainer 
 // enforcing egress guard on ctx the client keeps its own transport. Under an
 // enforcing guard a unix:// (or any non-tcp) endpoint is refused, since a local
 // socket is not an IP dial the policy can judge (a deported agent still reads
-// its own listed unix sockets), and a tcp:// endpoint is dialed through the
+// its own listed unix sockets, unless its operator closed its host), and a tcp:// endpoint is dialed through the
 // guard, pinned to the configured host.
 func containerClientOpts(ctx context.Context, endpoint string) ([]client.Opt, error) {
 	opts := make([]client.Opt, 0, 2) // host + the optional guarded dialer
@@ -110,7 +110,7 @@ func containerClientOpts(ctx context.Context, endpoint string) ([]client.Opt, er
 	guard := egress.FromContext(ctx)
 	unixSocket := hostURL.Scheme == "unix"
 
-	if unixSocket {
+	if unixSocket || hostURL.Scheme == "npipe" {
 		if err := guard.RefuseHostResource(ctx, endpoint); err != nil {
 			return nil, err
 		}

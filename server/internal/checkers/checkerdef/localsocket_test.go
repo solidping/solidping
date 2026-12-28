@@ -151,6 +151,11 @@ func TestDialLocalSocket_EgressGuardAndTunnelRefuse(t *testing.T) {
 
 	_, err = checkerdef.DialLocalSocket(egress.WithGuard(t.Context(), agent), path, 0)
 	r.ErrorIs(err, checkerdef.ErrLocalSocketNotAllowed)
+
+	// Not an agent whose operator closed its host, even open to every network.
+	closed := egress.New(true, egress.WithAgentPolicy(nil, false))
+	_, err = checkerdef.DialLocalSocket(egress.WithGuard(socketCtx(path), closed), path, 0)
+	r.ErrorIs(err, egress.ErrDenied)
 }
 
 func TestDialLocalSocket_ErrnoMessages(t *testing.T) {

@@ -75,3 +75,19 @@ func TestRestrictedAgentStillRuns(t *testing.T) {
 	r.Nil(rec.Denied())
 	r.Equal(int32(3), fake.calls.Load())
 }
+
+// SP_EGRESS_ALLOW_PRIVATE=false closes the agent's host, whatever networks
+// SP_AGENT_ALLOWED_NETWORKS opens.
+func TestAgentThatClosedItsHostRefuses(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	fake := &fakeSampler{}
+
+	ctx, rec := egress.WithRecorder(egress.WithGuard(t.Context(), egress.New(true, egress.WithAgentPolicy(nil, false))))
+	result := run(t, ctx, fake, map[string]any{})
+	r.Equal(checkerdef.StatusError, result.Status)
+	r.Contains(result.Output[checkerdef.OutputKeyError], egress.EnvAllowPrivate+"=false")
+	r.NotNil(rec.Denied())
+	r.Zero(fake.calls.Load())
+}

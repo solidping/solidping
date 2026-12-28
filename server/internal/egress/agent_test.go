@@ -103,12 +103,28 @@ func TestRefuseHostResource(t *testing.T) {
 		r.NoError(guard.RefuseHostResource(t.Context(), "unix:/run/a.sock"))
 	}
 
-	for _, guard := range []*egress.Guard{egress.New(false), egress.New(false, egress.WithAgentPolicy(nil, false))} {
+	ctx, rec := egress.WithRecorder(t.Context())
+	err := egress.New(false).RefuseHostResource(ctx, "unix:/run/a.sock")
+	r.ErrorIs(err, egress.ErrDenied)
+	r.ErrorContains(err, "unix:/run/a.sock")
+	r.NotNil(rec.Denied())
+
+	// On an agent the refusal names the switch that closed the host, whatever
+	// networks are open.
+	closed := []*egress.Guard{
+		egress.New(false, egress.WithAgentPolicy(nil, false)),
+		egress.New(false, egress.WithAgentPolicy([]netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}, false)),
+		egress.New(true, egress.WithAgentPolicy(nil, false)),
+	}
+	for _, guard := range closed {
 		ctx, rec := egress.WithRecorder(t.Context())
 		err := guard.RefuseHostResource(ctx, "unix:/run/a.sock")
 		r.ErrorIs(err, egress.ErrDenied)
 		r.ErrorContains(err, "unix:/run/a.sock")
-		r.NotNil(rec.Denied())
+		r.ErrorContains(err, egress.EnvAllowPrivate+"=false")
+		r.NotContains(err.Error(), egress.EnvAgentAllowedNetworks)
+		r.NotContains(err.Error(), "non-public address")
+		r.Equal(err, error(rec.Denied()))
 	}
 
 	r.True(agentGuard(nil).OnAgent())

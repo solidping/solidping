@@ -73,6 +73,9 @@ type DeniedError struct {
 	// Agent is set when a deported agent refused it: the message then names
 	// the agent's own setting.
 	Agent bool
+	// HostResource is set, with Agent, when what was refused is on the agent's
+	// own host (Guard.RefuseHostResource): another setting decides it.
+	HostResource bool
 }
 
 // Error tells the user what happened and exactly which knob an operator can
@@ -83,6 +86,14 @@ type DeniedError struct {
 // echoing it would turn the refusal itself into an internal-DNS oracle. The
 // resolved IP stays available on the IP field for server-side logs.
 func (e *DeniedError) Error() string {
+	if e.Agent && e.HostResource {
+		return fmt.Sprintf(
+			"target is on the agent's own host, denied by egress policy: %s; "+
+				"the operator of this agent refuses it with %s=false",
+			e.Host, EnvAllowPrivate,
+		)
+	}
+
 	if e.Agent {
 		return fmt.Sprintf(
 			"%s: %s; the operator of this agent can allow the network it is on with %s",
@@ -331,14 +342,26 @@ func (g *Guard) OnAgent() bool {
 // RefuseHostResource refuses, on ctx's Recorder too, something of this
 // process's own host that is not a network address (a Unix socket, systemd,
 // the disk), named by what. A shared worker refuses it, since its host belongs
-// to no tenant. A deported agent's host belongs to its operator, so blocking
-// the LAN does not turn it off.
+// to no tenant. A deported agent's host belongs to its operator: only
+// hostResources (WithAgentPolicy) decides, so blocking the LAN does not turn it
+// off and opening the LAN does not turn it on.
 func (g *Guard) RefuseHostResource(ctx context.Context, what string) error {
-	if !g.Enforcing() || g.hostResources {
+	if !g.OnAgent() {
+		if !g.Enforcing() {
+			return nil
+		}
+
+		return g.denied(ctx, what, nil)
+	}
+
+	if g.hostResources {
 		return nil
 	}
 
-	return g.denied(ctx, what, nil)
+	err := &DeniedError{Host: what, Agent: true, HostResource: true}
+	record(ctx, err)
+
+	return err
 }
 
 // ReachesPrefix reports whether the guard allows at least one address of

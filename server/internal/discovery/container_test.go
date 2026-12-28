@@ -199,4 +199,16 @@ func TestListContainersRefusesAnUnlistedSocket(t *testing.T) {
 
 	_, err = containerClientOpts(agent, "npipe:////./pipe/docker_engine")
 	require.ErrorIs(t, err, egress.ErrDenied)
+
+	// An agent whose operator closed its host reads neither, even open to every
+	// network.
+	closed := egress.WithGuard(ctx, egress.New(true, egress.WithAgentPolicy(nil, false)))
+	for _, endpoint := range []string{"unix://" + sock, "npipe:////./pipe/docker_engine"} {
+		_, err = containerClientOpts(closed, endpoint)
+		require.ErrorIs(t, err, egress.ErrDenied)
+		require.ErrorContains(t, err, egress.EnvAllowPrivate+"=false")
+	}
+
+	_, err = containerClientOpts(closed, "tcp://10.0.0.1:2375")
+	require.NoError(t, err, "the network is open")
 }

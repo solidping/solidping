@@ -88,14 +88,20 @@ func TestAgentLANAccessPrecedence(t *testing.T) {
 		{name: "new keys, setting", restricted: true, networks: []string{"all"}, mode: LANAccessAll, host: true},
 		{name: "old keys, setting", networks: []string{"none"}, mode: LANAccessNone, host: true},
 		{name: "agreeing on all", networks: []string{"all"}, legacy: BoolPtr(true), mode: LANAccessAll, host: true},
-		{name: "agreeing on none", networks: []string{"none"}, legacy: BoolPtr(false), mode: LANAccessNone, host: true},
+		// The switch off closes the agent's own host too, and the setting is
+		// about networks only: it never reopens the host.
+		{name: "agreeing on none", networks: []string{"none"}, legacy: BoolPtr(false), mode: LANAccessNone},
 		{
 			name: "setting wins over the switch on", networks: []string{"none"}, legacy: BoolPtr(true),
 			mode: LANAccessNone, host: true, contradicted: true,
 		},
 		{
-			name: "setting wins over the switch off", networks: []string{"10.0.0.0/8"}, legacy: BoolPtr(false),
-			mode: LANAccessList, host: true, contradicted: true,
+			name: "a list wins over the switch off", networks: []string{"10.0.0.0/8"}, legacy: BoolPtr(false),
+			mode: LANAccessList, contradicted: true,
+		},
+		{
+			name: "all wins over the switch off", networks: []string{"all"}, legacy: BoolPtr(false),
+			mode: LANAccessAll, contradicted: true,
 		},
 	}
 

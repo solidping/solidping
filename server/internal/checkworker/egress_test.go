@@ -339,3 +339,40 @@ func TestAgentEgressGuardLogs(t *testing.T) {
 	r.False(newEgressGuard(cfg, logger).Enforcing())
 	r.NotContains(buf.String(), "level=WARN")
 }
+
+// SP_AGENT_ALLOWED_NETWORKS chooses networks only: next to
+// SP_EGRESS_ALLOW_PRIVATE=false it never reopens the agent's own host, and each
+// refusal names the setting behind it.
+func TestAgentSettingNeverReopensTheHost(t *testing.T) {
+	t.Parallel()
+
+	for setting, reachesLAN := range map[string]bool{"": false, "none": false, "192.168.1.0/24": true, "all": true} {
+		t.Run(setting, func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+
+			cfg := &config.Config{}
+			cfg.Node.Role = config.NodeRoleAgent
+			cfg.Egress.AllowPrivateTargets = config.BoolPtr(false)
+
+			if setting != "" {
+				cfg.Agent.AllowedNetworks = []string{setting}
+			}
+
+			guard := newEgressGuard(cfg, slog.New(slog.DiscardHandler))
+
+			err := guard.RefuseHostResource(t.Context(), "systemd:nginx")
+			r.ErrorIs(err, egress.ErrDenied)
+			r.ErrorContains(err, "SP_EGRESS_ALLOW_PRIVATE=false")
+			r.NotContains(err.Error(), "SP_AGENT_ALLOWED_NETWORKS")
+
+			err = guard.CheckIP(net.ParseIP("192.168.1.7"))
+			if reachesLAN {
+				r.NoError(err)
+			} else {
+				r.ErrorContains(err, "SP_AGENT_ALLOWED_NETWORKS")
+			}
+		})
+	}
+}

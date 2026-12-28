@@ -185,8 +185,8 @@ func logLANAccess(ctx context.Context, cfg *config.Config, logger *slog.Logger) 
 
 	if access.Contradicted {
 		logger.WarnContext(ctx, config.EnvAgentAllowedNetworks+" and "+config.EnvEgressAllowPrivate+
-			" contradict each other: "+config.EnvAgentAllowedNetworks+" wins",
-			"mode", access.Mode, "networks", access.NetworkStrings())
+			" contradict each other: "+config.EnvAgentAllowedNetworks+" wins for the networks",
+			"mode", access.Mode, "networks", access.NetworkStrings(), "host_resources", access.HostResources)
 	}
 }
 
