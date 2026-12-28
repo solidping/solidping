@@ -1,4 +1,5 @@
 import { test, expect, API_BASE, type Page } from "./fixtures";
+import { expandSection } from "./section-helpers";
 
 // Coverage for spec 2026-08-08-01: the HTTP check form's Advanced section
 // gained two switches — "Verify TLS certificate" (verifySsl) and "Follow
@@ -97,10 +98,10 @@ test.describe("HTTP check verifySsl / followRedirects", () => {
     expect(created.config.verifySsl).toBe(false);
     expect(created.config).not.toHaveProperty("followRedirects");
 
-    // Reload the edit page — the switch state and warning persist. The
-    // Advanced section auto-opens here (it holds a non-default value), so no
-    // click is needed to reveal it — unlike the fresh "new check" page above.
+    // Reload the edit page — the switch state and warning persist in
+    // the Advanced section.
     await page.goto(`orgs/test/checks/${uid}/edit`);
+    await expandSection(page, "section-advanced-trigger");
     await expect(page.getByTestId("check-verify-ssl-switch")).toHaveAttribute(
       "aria-checked",
       "false",
@@ -178,12 +179,7 @@ test.describe("HTTP check verifySsl / followRedirects", () => {
     // Turning redirects off hides the field and drops the key on save.
     await page.goto(`orgs/test/checks/${uid}/edit`);
     await expect(page.getByTestId("check-name-input")).toBeVisible();
-    // A customized Advanced section may already be open on the edit page.
-    if (
-      !(await page.getByTestId("check-expected-final-url-input").isVisible())
-    ) {
-      await page.getByTestId("section-advanced-trigger").click();
-    }
+    await expandSection(page, "section-advanced-trigger");
     await expect(page.getByTestId("check-expected-final-url-input")).toHaveValue(
       "https://www.example.com/",
     );

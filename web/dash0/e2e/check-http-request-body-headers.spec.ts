@@ -1,4 +1,5 @@
 import { test, expect, API_BASE, type Page } from "./fixtures";
+import { expandSection } from "./section-helpers";
 
 // Coverage for spec 2026-09-11-01: opening an API-created HTTP check in the
 // dashboard and pressing Save without changing anything used to DELETE every
@@ -162,8 +163,7 @@ test.describe("HTTP check request body and headers", () => {
 
     try {
       await page.goto(`orgs/test/checks/${uid}/edit`);
-      // Advanced auto-opens: a body and a header both count as customized
-      // (httpOptionsSummary), so the fields are visible without a click.
+      await expandSection(page, "section-advanced-trigger");
       await expect(page.getByTestId("check-http-body-input")).toHaveValue(
         "{\"query\":\"{ ping }\"}",
       );
@@ -192,6 +192,7 @@ test.describe("HTTP check request body and headers", () => {
 
       // Reload the edit page: both are shown as stored.
       await page.goto(`orgs/test/checks/${uid}/edit`);
+      await expandSection(page, "section-advanced-trigger");
       await expect(page.getByTestId("check-http-body-input")).toHaveValue(
         "{\"query\":\"{ pong }\"}",
       );
@@ -224,6 +225,7 @@ test.describe("HTTP check request body and headers", () => {
 
     try {
       await page.goto(`orgs/test/checks/${uid}/edit`);
+      await expandSection(page, "section-advanced-trigger");
       await expect(page.getByTestId("request-header-key-0")).toHaveValue(
         "x-trace",
       );
@@ -258,6 +260,7 @@ test.describe("HTTP check request body and headers", () => {
 
     try {
       await page.goto(`orgs/test/checks/${uid}/edit`);
+      await expandSection(page, "section-advanced-trigger");
       await expect(page.getByTestId("check-http-body-input")).toHaveValue(
         "keep=me",
       );
@@ -271,6 +274,7 @@ test.describe("HTTP check request body and headers", () => {
       expect((await getCheck(page, token, uid)).config.body).toBe("keep=me");
 
       await page.goto(`orgs/test/checks/${uid}/edit`);
+      await expandSection(page, "section-advanced-trigger");
       await page.getByTestId("check-method-select").click();
       await page.getByRole("option", { name: "POST", exact: true }).click();
       await expect(page.getByTestId("check-http-body-input")).toHaveValue(

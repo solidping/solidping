@@ -302,5 +302,20 @@
     "stateBrowser": "Вимкнено: ваш браузер надсилає Do Not Track або Global Privacy Control.",
     "allow": "Дозволити аналітику",
     "withdraw": "Вимкнути аналітику"
+  },
+  "formBar": {
+    "sections": "Розділи форми",
+    "noChanges": "Немає змін",
+    "changes_one": "{{count}} зміна",
+    "changes_few": "{{count}} зміни",
+    "changes_many": "{{count}} змін",
+    "changes_other": "{{count}} зміни",
+    "toFix_one": "Виправити: {{count}}",
+    "toFix_few": "Виправити: {{count}}",
+    "toFix_many": "Виправити: {{count}}",
+    "toFix_other": "Виправити: {{count}}",
+    "hasErrors": "є поля, які потрібно виправити",
+    "notSet": "не задано",
+    "edited": "Змінено"
   }
 }

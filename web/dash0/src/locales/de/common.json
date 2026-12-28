@@ -300,5 +300,16 @@
     "stateBrowser": "Aus: Ihr Browser sendet Do Not Track oder Global Privacy Control.",
     "allow": "Analyse erlauben",
     "withdraw": "Analyse ausschalten"
+  },
+  "formBar": {
+    "sections": "Formularabschnitte",
+    "noChanges": "Keine Änderungen",
+    "changes_one": "{{count}} Änderung",
+    "changes_other": "{{count}} Änderungen",
+    "toFix_one": "{{count}} zu korrigieren",
+    "toFix_other": "{{count}} zu korrigieren",
+    "hasErrors": "enthält zu korrigierende Felder",
+    "notSet": "nicht gesetzt",
+    "edited": "Bearbeitet"
   }
 }
