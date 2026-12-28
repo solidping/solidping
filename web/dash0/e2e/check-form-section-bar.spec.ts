@@ -163,6 +163,9 @@ test.describe("Check form section bar, content", () => {
     await expect(list.getByTestId("form-change-config.url")).toContainText("https://acme.com/health");
     await expect(list.getByTestId("form-change-config.url")).toContainText("https://acme.com/ready");
     await expect(list.getByTestId("form-change-confirmationPeriod")).toContainText("300 s");
+    // Typed values stay out of the session replay.
+    const blocked = list.getByTestId("form-change-config.url").locator(".ph-no-capture");
+    await expect(blocked).toHaveText(["https://acme.com/health", /https:\/\/acme\.com\/ready/]);
     await expect(list.getByTestId("form-change-config.password")).toBeVisible();
     await expect(list).not.toContainText("not-to-be-shown");
     await page.keyboard.press("Escape");
