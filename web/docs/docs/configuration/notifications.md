@@ -54,7 +54,7 @@ A check notifies only the integrations selected on it. **Default for new
 checks** pre-selects an integration on the checks you create from then on; it
 does not touch the ones you already have.
 
-*Since v0.80.* Two ways add an integration to existing checks without editing
+*Since v0.79.* Two ways add an integration to existing checks without editing
 each of them:
 
 - **From the integration's page.** The **Existing checks** card says how many
