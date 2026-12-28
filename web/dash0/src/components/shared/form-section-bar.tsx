@@ -92,7 +92,21 @@ function useCurrentSection(ids: string[], barRef: React.RefObject<HTMLDivElement
     document.getElementById(id)?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   }, []);
 
-  return { current, pick };
+  /** The page is about to go somewhere else: follow it again. */
+  const release = useCallback(() => {
+    picked.current = null;
+  }, []);
+
+  return { current, pick, release };
+}
+
+function showLink(nav: HTMLElement | null, id: string | undefined) {
+  const link = nav?.querySelector<HTMLElement>(`[data-section="${id}"]`);
+  if (!nav || !link || nav.scrollWidth <= nav.clientWidth) return;
+  nav.scrollTo({
+    left: link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2,
+    behavior: scrollBehavior(),
+  });
 }
 
 /**
@@ -118,7 +132,7 @@ export function FormSectionBar({
   const { t } = useTranslation("common");
   const barRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const { current, pick } = useCurrentSection(sections.map((s) => s.id), barRef);
+  const { current, pick, release } = useCurrentSection(sections.map((s) => s.id), barRef);
 
   useLayoutEffect(() => {
     const bar = barRef.current;
@@ -131,18 +145,11 @@ export function FormSectionBar({
     return () => observer.disconnect();
   }, []);
 
-  // On a narrow screen the links scroll sideways: keep the one that matters in
-  // sight, the first group with an error before the current one.
-  const inSight = sections.find((s) => s.error)?.id ?? current;
-  useEffect(() => {
-    const nav = navRef.current;
-    const link = nav?.querySelector<HTMLElement>(`[data-section="${inSight}"]`);
-    if (!nav || !link || nav.scrollWidth <= nav.clientWidth) return;
-    nav.scrollTo({
-      left: link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2,
-      behavior: scrollBehavior(),
-    });
-  }, [inSight]);
+  // On a narrow screen the links scroll sideways: bring the current group in
+  // sight, and a group that gets an error when it gets it.
+  const firstError = sections.find((s) => s.error)?.id;
+  useEffect(() => showLink(navRef.current, current), [current]);
+  useEffect(() => showLink(navRef.current, firstError), [firstError]);
 
   return (
     <div
@@ -196,7 +203,10 @@ export function FormSectionBar({
               type="button"
               variant="link"
               className="h-9 px-0 text-destructive max-sm:h-11"
-              onClick={onShowProblems}
+              onClick={() => {
+                release();
+                onShowProblems();
+              }}
               data-testid="form-problems-button"
             >
               {t("formBar.toFix", { count: problemCount })}

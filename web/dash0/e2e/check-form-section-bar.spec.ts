@@ -81,6 +81,8 @@ for (const { name, size } of viewports) {
       await page.getByTestId("form-problems-button").click();
       await expect(page.getByTestId("check-slug-input")).toBeFocused();
       await expect(page.getByTestId("check-slug-input")).toBeInViewport();
+      // On a phone the links scroll back to the group of that field.
+      await expect(page.getByTestId("form-section-link-basics")).toBeInViewport({ ratio: 0.9 });
     });
   });
 }
