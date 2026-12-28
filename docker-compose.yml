@@ -29,7 +29,7 @@
 # SolidPing is already pointed at the `browser` service below; it stays idle
 # (and the dashboard warns that the server has no Chrome) until the profile is
 # started, and picks it up within a minute without a restart. Single container
-# alternative: the ghcr.io/fclairamb/solidping:latest-chrome image.
+# alternative: the ghcr.io/solidping/solidping:latest-chrome image.
 #
 # Development (hot reload, source mounted) uses docker-compose.dev.yml instead.
 # The service names differ from it on purpose (`db`, not `postgres`), so running
@@ -52,8 +52,8 @@ services:
       retries: 5
 
   solidping:
-    # Pin a version (ghcr.io/fclairamb/solidping:0.64) to upgrade on your own schedule.
-    image: ghcr.io/fclairamb/solidping:latest
+    # Pin a version (ghcr.io/solidping/solidping:0.78) to upgrade on your own schedule.
+    image: ghcr.io/solidping/solidping:latest
     restart: unless-stopped
     # The worker name comes from the hostname: keep it stable.
     hostname: solidping

@@ -337,7 +337,7 @@ async function main(): Promise<void> {
   // under emulation on an Apple-silicon machine is both slow enough to miss the
   // hold and noisy enough to put an emulation-only "slow SQL query" wall of DDL
   // on camera. Building the image from the working tree
-  // (`docker build -t ghcr.io/fclairamb/solidping .`) and filming that shows
+  // (`docker build -t ghcr.io/solidping/solidping .`) and filming that shows
   // the same code the browser segment is filmed against, natively.
   if (process.env.SHOWCASE_DOCKER_PULL === "0") {
     const id = (

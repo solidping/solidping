@@ -44,10 +44,10 @@ describe("sourceHash", () => {
 
   test("ignores the SolidPing image tag, and only that", () => {
     const page = (image: string) => `Pin \`${image}\` to stay on a version.\n`;
-    const pinned = sourceHash(page("ghcr.io/fclairamb/solidping:0.77"));
-    expect(sourceHash(page("ghcr.io/fclairamb/solidping:0.78"))).toBe(pinned);
-    expect(sourceHash(page("ghcr.io/fclairamb/solidping:0.78.1"))).toBe(pinned);
-    expect(sourceHash(page("ghcr.io/fclairamb/solidping:latest"))).not.toBe(pinned);
+    const pinned = sourceHash(page("ghcr.io/solidping/solidping:0.77"));
+    expect(sourceHash(page("ghcr.io/solidping/solidping:0.78"))).toBe(pinned);
+    expect(sourceHash(page("ghcr.io/solidping/solidping:0.78.1"))).toBe(pinned);
+    expect(sourceHash(page("ghcr.io/solidping/solidping:latest"))).not.toBe(pinned);
     expect(sourceHash(page("ghcr.io/acme/other:0.77"))).not.toBe(pinned);
   });
 });
@@ -308,7 +308,7 @@ describe("compareTranslation", () => {
   });
 
   test("a code fence that only differs by the SolidPing image tag passes", () => {
-    const fence = (tag: string) => `\`\`\`yaml\nimage: ghcr.io/fclairamb/solidping:${tag}\n\`\`\`\n`;
+    const fence = (tag: string) => `\`\`\`yaml\nimage: ghcr.io/solidping/solidping:${tag}\n\`\`\`\n`;
     expect(compareTranslation(fence("0.78"), fence("0.77"), "fr").fenceErrors).toEqual([]);
   });
 

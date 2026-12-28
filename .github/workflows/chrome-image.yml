@@ -1,6 +1,6 @@
 name: Chrome image
 
-# Publishes ghcr.io/fclairamb/solidping:<version>-chrome (and <major>.<minor>-chrome,
+# Publishes ghcr.io/solidping/solidping:<version>-chrome (and <major>.<minor>-chrome,
 # latest-chrome): the release image on a headless-shell base, for browser checks.
 #
 # Deliberately separate from ci.yml and release-please.yml: it has no `needs:`

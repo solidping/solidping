@@ -21,7 +21,7 @@
 // Usage:
 //
 //	membench -mode local -scenarios idle-all-sqlite,checks-500 -label baseline
-//	membench -mode docker -image ghcr.io/fclairamb/solidping:0.22.0 -label v0.22.0
+//	membench -mode docker -image ghcr.io/solidping/solidping:0.78.1 -label v0.78.1
 //	membench -compare bench-results/memory-baseline.json -label candidate
 package main
 
@@ -102,7 +102,7 @@ func parseFlags() options {
 		"local (host binary, NOT authoritative), docker (shipped image, authoritative), "+
 			"or attach (sample a server somebody else is running, at -base-url)")
 	flag.StringVar(&opts.baseURL, "base-url", "", "base URL of an already-running server, for -mode attach")
-	flag.StringVar(&opts.image, "image", "ghcr.io/fclairamb/solidping:latest", "container image for -mode docker")
+	flag.StringVar(&opts.image, "image", "ghcr.io/solidping/solidping:latest", "container image for -mode docker")
 	flag.StringVar(&opts.binary, "binary", "./solidping", "server binary for -mode local")
 	flag.StringVar(&opts.scenarios, "scenarios", "idle-all-sqlite", "comma-separated scenario names, or 'all'")
 	flag.StringVar(&opts.label, "label", "baseline", "label for this run (names the output files)")

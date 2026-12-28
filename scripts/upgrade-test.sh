@@ -24,7 +24,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 SKIP_TAGS_DEFAULT="v0.38.4"
 read -r -a skip_tags <<<"${SKIP_TAGS-$SKIP_TAGS_DEFAULT}"
 
-readonly IMAGE_REPO="ghcr.io/fclairamb/solidping"
+readonly IMAGE_REPO="ghcr.io/solidping/solidping"
 readonly WARMUP_SECONDS=30
 readonly HEALTH_TIMEOUT=60
 # How long HEAD gets to write a new result for the recorded check. The old version

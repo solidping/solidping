@@ -12,7 +12,7 @@ primary_region = "cdg"
   # Fly resolves the tag at deploy time, never on a restart: `fly deploy`
   # upgrades. Pin a version (e.g. 0.70) to choose when minor releases land.
   # ICMP checks need root on Fly: see the guide, "ICMP checks".
-  image = "ghcr.io/fclairamb/solidping:latest"
+  image = "ghcr.io/solidping/solidping:latest"
 
 [env]
   SP_BASE_URL = "https://my-solidping.fly.dev"

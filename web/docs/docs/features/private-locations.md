@@ -110,7 +110,7 @@ docker run -d --name solidping-agent \
 itself and always resolves to the image of **the server's own version** (see
 [Keeping agents on the server's version](#keeping-agents-on-the-servers-version)).
 If you would rather pin an image, use the tag matching your server, e.g.
-`ghcr.io/fclairamb/solidping:0.54.0` — not `:latest`, which runs agents newer
+`ghcr.io/solidping/solidping:0.78.1` — not `:latest`, which runs agents newer
 than a server you pinned. The dashboard's snippets fill in the right reference
 for you.
 
@@ -328,7 +328,7 @@ server's own registry is for:
 - **The registry** answers at the root of your server's host:
   `<server-host>/solidping:current`. It needs HTTPS (Docker and containerd
   refuse a plain-HTTP registry) and the host root: a server published under a
-  path prefix cannot serve it, so pin `ghcr.io/fclairamb/solidping:<version>`
+  path prefix cannot serve it, so pin `ghcr.io/solidping/solidping:<version>`
   there instead. From the first pull on, it keeps the image of the server's
   own version in the server's
   [file storage](../configuration/file-storage.md#what-it-holds), so agents
