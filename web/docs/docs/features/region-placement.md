@@ -87,10 +87,14 @@ inside it.
   `{"enabled": false}` or `{"period": "00:05:00"}`. A bulk update accepts
   `enabled`, `resolveOpenIncidents`, `period`, `checkGroupUid` (a group of the
   org, or `""` to ungroup), `placement`, `regions`,
-  `regionCount`, `regionPool`, `confirmationPeriodSeconds` and
-  `recoveryPeriodSeconds`; any other field is refused. The answer lists the
+  `regionCount`, `regionPool`, `confirmationPeriodSeconds`,
+  `recoveryPeriodSeconds` and, since v0.79, `integrations`
+  (`{"add": [...], "remove": [...]}` integration UIDs, alone in `changes`; see
+  [Add an integration to existing checks](../configuration/notifications.md#add-an-integration-to-existing-checks));
+  any other field is refused. The answer lists the
   updated checks in `data` and the `skipped` ones with their reason
-  (`not_found`, `read_only`, `rejected` with the validation message, `error`),
+  (`not_found`, `read_only`, `rejected` with the validation message, `error`,
+  and `unchanged` for a check that already has the integrations as asked),
   plus the `warnings` a single update would return. `"dryRun": true` runs every
   validation without writing.
 - `POST /api/v1/orgs/{org}/checks/auto-placement` is deprecated and will be
