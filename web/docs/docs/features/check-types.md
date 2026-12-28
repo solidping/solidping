@@ -1845,6 +1845,10 @@ services:
 
 With `docker run`, use `--group-add 988`.
 
+In a private location with several agents, choose [the agent the check runs
+on](./private-locations.md#run-on-one-agent): each agent sees the containers of
+its own machine.
+
 ### LAN scan {#lan-scan}
 
 *Since v0.73.* A `lan-scan` check lists the hosts of a network range and the
@@ -1922,6 +1926,9 @@ host, and a shared region never reports on its own host. A systemd check
 cannot run through an SSH tunnel either.
 :::
 
+If the location has several agents, choose [the one the check runs
+on](./private-locations.md#run-on-one-agent).
+
 ### Host resources {#host}
 
 Report the disk, memory and CPU usage of the host SolidPing runs on, natively:
@@ -1962,6 +1969,9 @@ On SolidPing Cloud (SaaS), a host check must run from one of your organization's
 region never reports on its own host. A host check cannot run through an SSH
 tunnel either.
 :::
+
+If the location has several agents, choose [the one the check runs
+on](./private-locations.md#run-on-one-agent).
 
 ### A2S Game Server (Source / Steam) {#a2s-game-server-source--steam}
 
@@ -2490,6 +2500,8 @@ create it yourself.
 |---|---|---|
 | every active agent seen in the last 5 minutes | Up | `2 agents connected` |
 | some agents seen, some not | Warning | `1 of 2 agents offline: office-2 last seen 13:41 UTC` |
+| an agent not seen, and enabled checks [only run on it](./private-locations.md#run-on-one-agent) (since v0.79) | Down | `umbrel offline since 13:41 UTC: 10 checks only run on it` |
+| a revoked or deleted agent still has enabled checks that only run on it (since v0.79) | Down | `umbrel was revoked: 10 checks only run on it` |
 | no agent seen in the last 5 minutes | Down | `No agent connected since 13:41 UTC` |
 | no agent enrolled yet | Pending | nothing is written, no incident |
 
