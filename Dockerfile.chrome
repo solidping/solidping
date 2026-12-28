@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # SolidPing with headless Chrome: the released image plus chromedp/headless-shell,
 # so browser checks work with a plain `docker run`. It builds nothing: it takes
-# the already published ghcr.io/fclairamb/solidping:<version> binary and puts it
+# the already published ghcr.io/solidping/solidping:<version> binary and puts it
 # on a headless-shell base. Built by .github/workflows/chrome-image.yml and
 # published as <version>-chrome, <major>.<minor>-chrome and latest-chrome.
 #
@@ -17,7 +17,7 @@
 ARG SOLIDPING_VERSION=0.78.1
 # x-release-please-end
 
-FROM ghcr.io/fclairamb/solidping:${SOLIDPING_VERSION} AS app
+FROM ghcr.io/solidping/solidping:${SOLIDPING_VERSION} AS app
 
 # Give the binary its cap_net_raw+p file capability (raw ICMP sockets for the
 # non-root user, see Dockerfile). Applied here rather than trusted from the

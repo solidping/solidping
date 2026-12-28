@@ -294,7 +294,7 @@ Avec l'image Docker publiée, remplacez l'entrypoint (l'image exécute `solidpin
       "command": "docker",
       "args": ["run", "-i", "--rm", "--no-healthcheck",
                "--entrypoint", "/app/solidping", "-v", "solidping-data:/data",
-               "ghcr.io/fclairamb/solidping", "mcp", "--stdio", "--org", "default"]
+               "ghcr.io/solidping/solidping", "mcp", "--stdio", "--org", "default"]
     }
   }
 }

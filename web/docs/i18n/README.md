@@ -106,7 +106,7 @@ The pure logic lives in `src/lib/translations.ts` and is unit-tested by
   compared to its English source, which has moved on; re-translating it brings
   the comparison back.
 - The hashes and the code fence comparison ignore the tag of
-  `ghcr.io/fclairamb/solidping:<version>`: Renovate bumps it at each release,
+  `ghcr.io/solidping/solidping:<version>`: Renovate bumps it at each release,
   without updating the manifest.
 - Adding a locale: add it to `ALLOWED_LOCALES` in `docusaurus.config.ts` (if
   new), run `write-translations --locale <code>`, translate, then add the

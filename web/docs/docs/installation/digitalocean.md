@@ -36,7 +36,7 @@ App Platform has no persistent volume, so SolidPing uses PostgreSQL there instea
 default SQLite file. `SP_BASE_URL` is set to the app's URL for you.
 
 The service is built from [`deploy/digitalocean/Dockerfile`](https://github.com/solidping/solidping/blob/main/deploy/digitalocean/Dockerfile),
-a one-line `FROM ghcr.io/fclairamb/solidping:0.78`: the button only accepts a Git source, so
+a one-line `FROM ghcr.io/solidping/solidping:0.78`: the button only accepts a Git source, so
 the build pulls the released image rather than compiling SolidPing.
 
 ### Deploy with the button
@@ -48,7 +48,7 @@ the build pulls the released image rather than compiling SolidPing.
 ### Deploy from the dashboard, without the button
 
 1. **Create App**, then choose **Container image** as the source.
-2. Registry **GitHub Container Registry**, repository `solidping/solidping`, tag `0.68`.
+2. Registry **GitHub Container Registry**, repository `solidping/solidping`, tag `0.78`.
 3. Set the HTTP port to `4000` and the health check path to `/api/mgmt/health`.
 4. Add a **Dev Database** (PostgreSQL), named `db`.
 5. In the service's environment variables, add:
@@ -103,8 +103,8 @@ more connections, create a managed PostgreSQL cluster, attach it to the app, and
 
 With the button, the version is the tag in `deploy/digitalocean/Dockerfile` of the branch the
 app was created from. To pin your own version, change the source of the service to the
-**Container image** `ghcr.io/fclairamb/solidping` with the tag you want (`0.68` follows patch
-releases of 0.68) and redeploy. Database migrations run on startup.
+**Container image** `ghcr.io/solidping/solidping` with the tag you want (`0.78` follows patch
+releases of 0.78) and redeploy. Database migrations run on startup.
 
 ## Droplet with SQLite
 

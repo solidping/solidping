@@ -114,7 +114,7 @@ docker run -d --name solidping-agent \
 lui-même et se résout toujours vers l'image de **la version du serveur lui-même** (voir
 [Garder les agents sur la version du serveur](#keeping-agents-on-the-servers-version)).
 Si vous préférez épingler une image, utilisez le tag correspondant à votre serveur, p. ex.
-`ghcr.io/fclairamb/solidping:0.54.0` — pas `:latest`, qui fait tourner des agents plus récents
+`ghcr.io/solidping/solidping:0.78.1` — pas `:latest`, qui fait tourner des agents plus récents
 qu'un serveur que vous auriez épinglé. Les snippets du tableau de bord remplissent la bonne
 référence pour vous.
 
@@ -331,7 +331,7 @@ serveur lui-même :
 - **Le registre** répond à la racine de l'hôte de votre serveur :
   `<server-host>/solidping:current`. Il nécessite HTTPS (Docker et containerd
   refusent un registre en HTTP pur) et la racine de l'hôte : un serveur publié sous un préfixe de
-  chemin ne peut pas le servir, épinglez donc `ghcr.io/fclairamb/solidping:<version>` dans ce cas.
+  chemin ne peut pas le servir, épinglez donc `ghcr.io/solidping/solidping:<version>` dans ce cas.
   À partir du premier téléchargement, il conserve l'image de la version du serveur lui-même dans le
   [stockage de fichiers](../configuration/file-storage.md#what-it-holds) du serveur, de sorte que les agents peuvent redémarrer pendant que `ghcr.io` est en panne. Une publication
   épinglée de la même version mineure ou de la précédente est également conservée, après son
