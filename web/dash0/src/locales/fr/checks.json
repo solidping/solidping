@@ -2512,7 +2512,7 @@
       "revoked": "révoqué",
       "deleted": "supprimé"
     },
-    "help": "Aucun autre agent ne prend le relais quand il est hors ligne : le contrôle affiche « Pas de données ».",
+    "help": "Aucun autre agent ne prend le relais quand il est hors ligne : le contrôle affiche « Aucune donnée ».",
     "cleared": "Le choix de {{agent}} a été retiré : un contrôle qui s'exécute sur un seul agent a exactement une région, l'emplacement de cet agent.",
     "listingMoved": "Ce contrôle listera ce qui tourne sur {{agent}}. Les contrôles créés depuis {{previous}} continuent de s'exécuter sur {{previous}}.",
     "restoreMonitor": "Réactiver le moniteur",
@@ -2544,9 +2544,9 @@
       "count_many": "{{count}} de contrôles ne s'exécutent que sur cet agent",
       "count_other": "{{count}} contrôles ne s'exécutent que sur cet agent",
       "none": "Aucun contrôle ne s'exécute uniquement sur cet agent.",
-      "revoke_one": "{{count}} contrôle ne s'exécute que sur {{agent}}. Il affiche « Pas de données » tant qu'il n'est pas déplacé.",
-      "revoke_many": "{{count}} de contrôles ne s'exécutent que sur {{agent}}. Ils affichent « Pas de données » tant qu'ils ne sont pas déplacés.",
-      "revoke_other": "{{count}} contrôles ne s'exécutent que sur {{agent}}. Ils affichent « Pas de données » tant qu'ils ne sont pas déplacés."
+      "revoke_one": "{{count}} contrôle ne s'exécute que sur {{agent}}. Il affiche « Aucune donnée » tant qu'il n'est pas déplacé.",
+      "revoke_many": "{{count}} de contrôles ne s'exécutent que sur {{agent}}. Ils affichent « Aucune donnée » tant qu'ils ne sont pas déplacés.",
+      "revoke_other": "{{count}} contrôles ne s'exécutent que sur {{agent}}. Ils affichent « Aucune donnée » tant qu'ils ne sont pas déplacés."
     },
     "move": {
       "label": "Les déplacer vers",
