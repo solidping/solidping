@@ -57,6 +57,17 @@ type RegionResponse struct {
 	Status string `json:"status,omitempty"`
 	// OfflineSince is the last worker beat of an offline region.
 	OfflineSince *time.Time `json:"offlineSince,omitempty"`
+	// Agents are the active agents of a private location, for the "Run on"
+	// setting of a check (spec 2026-12-28-01). An editor reads them here: the
+	// agent routes are for admins.
+	Agents []RegionAgent `json:"agents,omitempty"`
+}
+
+// RegionAgent is what any member may know of an agent.
+type RegionAgent struct {
+	UID    string `json:"uid"`
+	Name   string `json:"name"`
+	Online bool   `json:"online"`
 }
 
 // ListGlobalRegionsResponse is the response for listing global regions.
@@ -157,8 +168,16 @@ func (s *Service) ListOrgRegions(ctx context.Context, orgSlug string) (*ListOrgR
 	}
 
 	for i := range privateDefs {
+		region := regions.PrivateRegionSlug(privateDefs[i].Slug)
+
+		regionAgents, agentsErr := s.regionAgents(ctx, org.UID, region)
+		if agentsErr != nil {
+			return nil, agentsErr
+		}
+
 		data = append(data, RegionResponse{
-			Slug:         regions.PrivateRegionSlug(privateDefs[i].Slug),
+			Agents:       regionAgents,
+			Slug:         region,
 			Emoji:        privateDefs[i].Emoji,
 			Name:         privateDefs[i].Name,
 			Private:      true,
@@ -176,6 +195,26 @@ func (s *Service) ListOrgRegions(ctx context.Context, orgSlug string) (*ListOrgR
 		Data:           data,
 		DefaultRegions: defaultRegions,
 	}, nil
+}
+
+// regionAgents lists the active agents of a private region, oldest first.
+func (s *Service) regionAgents(ctx context.Context, orgUID, region string) ([]RegionAgent, error) {
+	active, err := s.db.ListActiveAgentsByRegion(ctx, orgUID, region)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list the agents of %q: %w", region, err)
+	}
+
+	now := time.Now()
+	out := make([]RegionAgent, 0, len(active))
+
+	for _, agent := range active {
+		out = append(out, RegionAgent{
+			UID: agent.UID, Name: agent.Name,
+			Online: regions.IsAgentLive(agent.Status, agent.LastSeenAt, agent.MaxIdleSeconds(), now),
+		})
+	}
+
+	return out, nil
 }
 
 // OrgDefaultRegionsResponse is the body of GET/PUT /orgs/:org/regions/defaults

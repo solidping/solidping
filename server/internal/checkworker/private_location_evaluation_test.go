@@ -132,7 +132,7 @@ func TestPrivateLocationEvaluationTable(t *testing.T) {
 			t.Parallel()
 			r := require.New(t)
 
-			status, output, grace := privateLocationEvaluation("@office", tt.agents, tt.everEvaluated, now)
+			status, output, grace := privateLocationEvaluation("@office", tt.agents, tt.dependents, tt.everEvaluated, now)
 			if tt.wantGrace {
 				r.True(grace)
 				r.Nil(output)

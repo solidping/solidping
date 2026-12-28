@@ -804,6 +804,7 @@ func (s *Service) ValidateCheck(
 			s.regionCapabilityWarnings(ctx, orgUID, req.Type, effective, proposedRegions)...,
 		)
 
+		s.validateAgentFindings(ctx, orgUID, req, effective, proposedRegions, findings)
 		s.orgRateWarning(ctx, orgUID, req, period, proposedRegions, findings)
 		s.listenPeriodWarning(ctx, orgUID, req.Type, effective, period, findings)
 	}

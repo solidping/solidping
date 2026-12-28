@@ -2675,6 +2675,73 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
 
+  /api/v1/orgs/{org}/agents/{uid}/move-checks:
+    post:
+      tags: [Private locations]
+      summary: Move the checks that only run on an agent
+      operationId: moveAgentChecks
+      description: >
+        Org admin only. Moves every check that only runs on this agent to
+        another active agent of the same location, or to any agent, in one
+        transaction with a version recorded per check. The source may be
+        offline, revoked or deleted: this is how the checks of a reinstalled
+        agent follow it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: uid
+          in: path
+          required: true
+          description: UID of the agent the checks run on now
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [toAgentUid]
+              properties:
+                toAgentUid:
+                  type: string
+                  nullable: true
+                  description: An active agent of the same location, or `null` for any agent.
+      responses:
+        "200":
+          description: The checks were moved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [count, cannotReadSecrets]
+                properties:
+                  count:
+                    type: integer
+                    description: How many checks were moved.
+                  cannotReadSecrets:
+                    type: array
+                    description: >-
+                      The moved checks whose secrets the target cannot read yet.
+                      They do not run until another agent of the location shared
+                      them, or they are entered again.
+                    items:
+                      $ref: "#/components/schemas/AgentCheckRef"
+        "400":
+          description: No `toAgentUid`, or an agent the checks cannot run on
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/orgs/{org}/private-regions:
     get:
       tags: [Private locations]
@@ -2882,6 +2949,11 @@ paths:
           schema:
             type: string
             enum: ["true", "false"]
+        - name: agentUid
+          in: query
+          description: Keeps the checks that only run on this agent.
+          schema:
+            type: string
         - name: template
           in: query
           description: >-
@@ -4862,8 +4934,9 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: >-
-            The check has no scheduled run (it is disabled), or it is a
-            template (`TEMPLATE_CANNOT_RUN`), which never runs
+            The check has no scheduled run (it is disabled), it is a template
+            (`TEMPLATE_CANNOT_RUN`), which never runs, or the one agent it runs
+            on is not online
           content:
             application/json:
               schema:
@@ -4921,8 +4994,9 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: >-
-            The check has no scheduled run (it is disabled), or it is a
-            template (`TEMPLATE_CANNOT_RUN`), which never runs
+            The check has no scheduled run (it is disabled), it is a template
+            (`TEMPLATE_CANNOT_RUN`), which never runs, or the one agent it runs
+            on is not online
           content:
             application/json:
               schema:
@@ -18233,6 +18307,15 @@ components:
           default: inherit
         failQuorum:
           $ref: "#/components/schemas/FailQuorum"
+        agentUid:
+          type: string
+          nullable: true
+          description: >-
+            The one agent of the private location the check runs on, absent for any
+            agent. No other agent takes over when it is offline: the check then
+            shows no data.
+        agent:
+          $ref: "#/components/schemas/CheckAgent"
         effectiveFailQuorum:
           type: integer
           minimum: 1
@@ -18534,6 +18617,30 @@ components:
           description: >-
             When the region last crossed between failing (down, timeout,
             error) and passing (up, warning).
+
+    CheckAgent:
+      type: object
+      description: The agent a check runs on, read-only.
+      required: [uid, name, status]
+      properties:
+        uid:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum: [online, offline, revoked, deleted]
+
+    AgentCheckRef:
+      type: object
+      required: [uid]
+      properties:
+        uid:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
 
     FailQuorum:
       description: >-
@@ -18872,6 +18979,13 @@ components:
             unchanged.
         failQuorum:
           $ref: "#/components/schemas/FailQuorum"
+        agentUid:
+          type: string
+          nullable: true
+          description: >-
+            The one agent of the private location the check runs on. It must be an
+            active agent of that location, and the check must have exactly one region.
+            `null` or absent is any agent of the location.
         name:
           type: string
           description: Check name (auto-generated from URL if not provided)
@@ -19095,6 +19209,10 @@ components:
           items: {type: string}
         confirmationPeriodSeconds: {type: integer}
         recoveryPeriodSeconds: {type: integer}
+        agentUid:
+          type: string
+          nullable: true
+          description: The one agent the checks run on; `null` is any agent of their location.
         sample:
           type: boolean
           description: "`false` keeps the samples as ordinary checks. `true` is refused."
@@ -19122,6 +19240,15 @@ components:
             unchanged.
         failQuorum:
           $ref: "#/components/schemas/FailQuorum"
+        agentUid:
+          type: string
+          nullable: true
+          description: >-
+            The one agent of the private location the check runs on. It must be an
+            active agent of that location, and the check must have exactly one region.
+            `null` puts the check back to any agent, absent leaves it unchanged. A
+            region change the stored agent does not fit is refused unless the same
+            request changes or clears this field.
         name:
           type: string
         slug:
@@ -19337,6 +19464,13 @@ components:
             a check back off an explicit override rather than leaving it.
         failQuorum:
           $ref: "#/components/schemas/FailQuorum"
+        agentUid:
+          type: string
+          nullable: true
+          description: >-
+            The one agent of the private location the check runs on. It must be an
+            active agent of that location, and the check must have exactly one region.
+            `null` puts the check back to any agent, absent leaves it unchanged.
         name:
           type: string
           description: Check name (auto-generated from URL if not provided)
@@ -19564,6 +19698,8 @@ components:
             type: string
         failQuorum:
           type: string
+        agentUid:
+          type: string
         enabled:
           type: boolean
         period:
@@ -19695,6 +19831,15 @@ components:
             type: string
         failQuorum:
           $ref: "#/components/schemas/FailQuorum"
+        agentUid:
+          type: string
+          nullable: true
+          description: >-
+            The one agent of the private location the check runs on. It must be an
+            active agent of that location, and the check must have exactly one region.
+            `null` or absent is any agent of the location. Warnings on it carry a
+            `code`: `AGENT_CHOICE_SUGGESTED`, `AGENT_CANNOT_RUN_TYPE`,
+            `AGENT_NO_ICMP`, `AGENT_CANNOT_READ_SECRETS`, `AGENT_NOT_MONITORED`.
         period:
           type: string
           description: >
@@ -25825,6 +25970,14 @@ components:
           type: string
           enum: [online, degraded, offline, empty]
           description: online (every active agent online), degraded (some), offline (none) or empty (no active agent).
+        localChecks:
+          type: array
+          description: >-
+            The checks of this region that look at the agent's own machine (a
+            local Docker socket, `localhost`, a `host` or `systemd` check) while
+            any agent may run them.
+          items:
+            $ref: "#/components/schemas/AgentCheckRef"
         livenessMonitor:
           type: object
           description: The check watching this region, when it has one.
@@ -26021,6 +26174,21 @@ components:
           description: >
             Present when `status` is `offline`: the last time a worker of the
             region was seen, which is when it actually stopped.
+        agents:
+          type: array
+          description: >
+            Private locations on `GET /api/v1/orgs/{org}/regions` only: the
+            active agents a check can run on (`agentUid`).
+          items:
+            type: object
+            required: [uid, name, online]
+            properties:
+              uid:
+                type: string
+              name:
+                type: string
+              online:
+                type: boolean
 
     OrgDefaultRegions:
       type: object
@@ -26112,6 +26280,12 @@ components:
           type: string
         status:
           type: string
+          description: >-
+            `active`, `revoked`, or `deleted` for a deleted agent that checks
+            still only run on.
+        dedicatedChecks:
+          type: integer
+          description: How many checks only run on this agent.
         version:
           type: string
           nullable: true

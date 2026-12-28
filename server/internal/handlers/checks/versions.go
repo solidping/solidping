@@ -472,6 +472,10 @@ func snapshotPatch(current, target *checkversion.Snapshot) *UpdateCheckRequest {
 		req.FailQuorum = &value
 	}
 
+	if current.AgentUID != target.AgentUID {
+		req.AgentUID = OptionalString{Set: true, Value: chosenAgentUID(&target.AgentUID)}
+	}
+
 	applyPlacementPatch(req, current, target)
 
 	if !maps.Equal(current.Labels, target.Labels) {
@@ -579,6 +583,7 @@ func diffSnapshots(from, target *checkversion.Snapshot) []CheckFieldChange {
 	add("regionCount", intPtrString(from.RegionCount), intPtrString(target.RegionCount))
 	add("regionPool", strings.Join(from.RegionPool, ","), strings.Join(target.RegionPool, ","))
 	add("failQuorum", from.FailQuorum, target.FailQuorum)
+	add(fieldAgentUID, from.AgentUID, target.AgentUID)
 
 	for _, key := range unionKeys(from.Config, target.Config) {
 		add("config."+key, canonicalConfigValue(from.Config[key]), canonicalConfigValue(target.Config[key]))

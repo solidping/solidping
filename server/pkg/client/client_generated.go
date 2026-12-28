@@ -870,6 +870,30 @@ func (e CheckType) Valid() bool {
 	}
 }
 
+// Defines values for CheckAgentStatus.
+const (
+	CheckAgentStatusDeleted CheckAgentStatus = "deleted"
+	CheckAgentStatusOffline CheckAgentStatus = "offline"
+	CheckAgentStatusOnline  CheckAgentStatus = "online"
+	CheckAgentStatusRevoked CheckAgentStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the CheckAgentStatus enum.
+func (e CheckAgentStatus) Valid() bool {
+	switch e {
+	case CheckAgentStatusDeleted:
+		return true
+	case CheckAgentStatusOffline:
+		return true
+	case CheckAgentStatusOnline:
+		return true
+	case CheckAgentStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CheckDiscoveryRelation.
 const (
 	CheckDiscoveryRelationAutonomous CheckDiscoveryRelation = "autonomous"
@@ -7034,6 +7058,13 @@ type AdminUsersListResponse struct {
 	Total int `json:"total"`
 }
 
+// AgentCheckRef defines model for AgentCheckRef.
+type AgentCheckRef struct {
+	Name *string `json:"name,omitempty"`
+	Slug *string `json:"slug,omitempty"`
+	Uid  string  `json:"uid"`
+}
+
 // AgentToken defines model for AgentToken.
 type AgentToken struct {
 	CreatedAt    time.Time  `json:"createdAt"`
@@ -7312,6 +7343,9 @@ type AvailabilityThresholds struct {
 
 // BulkCheckChanges The fields of a single-check PATCH that a bulk update accepts, with the same meaning (see `UpdateCheckRequest`).
 type BulkCheckChanges struct {
+	// AgentUid The one agent the checks run on; `null` is any agent of their location.
+	AgentUid *string `json:"agentUid"`
+
 	// CheckGroupUid UID of a check group of the org; an empty string takes the checks out of their group.
 	CheckGroupUid             *string                    `json:"checkGroupUid,omitempty"`
 	ConfirmationPeriodSeconds *int                       `json:"confirmationPeriodSeconds,omitempty"`
@@ -7438,6 +7472,12 @@ type ChannelTestResultCode string
 
 // Check defines model for Check.
 type Check struct {
+	// Agent The agent a check runs on, read-only.
+	Agent *CheckAgent `json:"agent,omitempty"`
+
+	// AgentUid The one agent of the private location the check runs on, absent for any agent. No other agent takes over when it is offline: the check then shows no data.
+	AgentUid *string `json:"agentUid"`
+
 	// CanEdit Whether the caller may edit the check: true for the user role and above, and for a viewer whose team has the edit right on the check's group or one of its parents. Absent where the answer does not depend on the caller (bulk and import responses).
 	CanEdit *bool `json:"canEdit,omitempty"`
 
@@ -7632,6 +7672,16 @@ type CheckTracerouteOnFailure string
 
 // CheckType Check type. Built-in check types are enumerated. A deployment may also accept and return plugin check types, always `x-` prefixed (e.g. `x-gopher`, spec 2026-10-17-05): they are not listed because they depend on the server's plugin directory and on the organization's agents, so a client must accept an unlisted `x-` value.
 type CheckType string
+
+// CheckAgent The agent a check runs on, read-only.
+type CheckAgent struct {
+	Name   string           `json:"name"`
+	Status CheckAgentStatus `json:"status"`
+	Uid    string           `json:"uid"`
+}
+
+// CheckAgentStatus defines model for CheckAgent.Status.
+type CheckAgentStatus string
 
 // CheckAvailabilityBucketsResponse defines model for CheckAvailabilityBucketsResponse.
 type CheckAvailabilityBucketsResponse struct {
@@ -7857,6 +7907,12 @@ type CheckJobViewState string
 
 // CheckListItem A check as it appears on the list endpoint (GET /checks) — identical to Check except lastResult is the slim LastResultListItem shape and scheduling is never present (detail-only, see CheckScheduling).
 type CheckListItem struct {
+	// Agent The agent a check runs on, read-only.
+	Agent *CheckAgent `json:"agent,omitempty"`
+
+	// AgentUid The one agent of the private location the check runs on, absent for any agent. No other agent takes over when it is offline: the check then shows no data.
+	AgentUid *string `json:"agentUid"`
+
 	// CanEdit Whether the caller may edit the check: true for the user role and above, and for a viewer whose team has the edit right on the check's group or one of its parents. Absent where the answer does not depend on the caller (bulk and import responses).
 	CanEdit *bool `json:"canEdit,omitempty"`
 
@@ -8317,6 +8373,7 @@ type CheckVersionDiff struct {
 
 // CheckVersionSnapshot The versioned definition of a check. Only returned when reading a single version. Never contains secrets.
 type CheckVersionSnapshot struct {
+	AgentUid      *string            `json:"agentUid,omitempty"`
 	CheckGroupUid *string            `json:"checkGroupUid,omitempty"`
 	Config        *map[string]any    `json:"config,omitempty"`
 	Description   *string            `json:"description,omitempty"`
@@ -8464,6 +8521,9 @@ type CreateChannelRequest struct {
 
 // CreateCheckFromTemplateRequest defines model for CreateCheckFromTemplateRequest.
 type CreateCheckFromTemplateRequest struct {
+	// AgentUid The one agent of the private location the check runs on. It must be an active agent of that location, and the check must have exactly one region. `null` or absent is any agent of the location.
+	AgentUid *string `json:"agentUid"`
+
 	// CheckGroupUid Group to place this check in.
 	CheckGroupUid *openapi_types.UUID `json:"checkGroupUid,omitempty"`
 
@@ -8597,6 +8657,9 @@ type CreateCheckGroupRequest struct {
 
 // CreateCheckRequest defines model for CreateCheckRequest.
 type CreateCheckRequest struct {
+	// AgentUid The one agent of the private location the check runs on. It must be an active agent of that location, and the check must have exactly one region. `null` or absent is any agent of the location.
+	AgentUid *string `json:"agentUid"`
+
 	// CheckGroupUid Group to place this check in.
 	CheckGroupUid *openapi_types.UUID `json:"checkGroupUid,omitempty"`
 
@@ -11605,21 +11668,25 @@ type OncallUserRef struct {
 
 // OrgAgent A deported agent. More fields (sealing, system, runtime) may be present.
 type OrgAgent struct {
-	EnrolledAt  *time.Time `json:"enrolledAt,omitempty"`
-	Fingerprint *string    `json:"fingerprint,omitempty"`
-	LastSeenAt  *time.Time `json:"lastSeenAt,omitempty"`
-	MinVersion  string     `json:"minVersion"`
-	Name        string     `json:"name"`
-	Online      bool       `json:"online"`
-	Outdated    bool       `json:"outdated"`
-	Region      string     `json:"region"`
-	RevokedAt   *time.Time `json:"revokedAt,omitempty"`
+	// DedicatedChecks How many checks only run on this agent.
+	DedicatedChecks *int       `json:"dedicatedChecks,omitempty"`
+	EnrolledAt      *time.Time `json:"enrolledAt,omitempty"`
+	Fingerprint     *string    `json:"fingerprint,omitempty"`
+	LastSeenAt      *time.Time `json:"lastSeenAt,omitempty"`
+	MinVersion      string     `json:"minVersion"`
+	Name            string     `json:"name"`
+	Online          bool       `json:"online"`
+	Outdated        bool       `json:"outdated"`
+	Region          string     `json:"region"`
+	RevokedAt       *time.Time `json:"revokedAt,omitempty"`
 
 	// StartReason Why the agent started, as it reported it. Absent when it did not
 	StartReason *OrgAgentStartReason `json:"startReason,omitempty"`
 
 	// StartedAt When the agent started. Absent when it did not report it
-	StartedAt            *time.Time     `json:"startedAt,omitempty"`
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+
+	// Status `active`, `revoked`, or `deleted` for a deleted agent that checks still only run on.
 	Status               string         `json:"status"`
 	Uid                  string         `json:"uid"`
 	Version              *string        `json:"version"`
@@ -11923,8 +11990,11 @@ type PrivateRegion struct {
 	} `json:"livenessMonitor,omitempty"`
 
 	// LivenessMonitorOff The organization turned the liveness monitor off (deleted or disabled it).
-	LivenessMonitorOff bool   `json:"livenessMonitorOff"`
-	Name               string `json:"name"`
+	LivenessMonitorOff bool `json:"livenessMonitorOff"`
+
+	// LocalChecks The checks of this region that look at the agent's own machine (a local Docker socket, `localhost`, a `host` or `systemd` check) while any agent may run them.
+	LocalChecks *[]AgentCheckRef `json:"localChecks,omitempty"`
+	Name        string           `json:"name"`
 
 	// OnlineAgentCount Active agents seen within the liveness window.
 	OnlineAgentCount int `json:"onlineAgentCount"`
@@ -12315,6 +12385,13 @@ type RefreshResponse struct {
 
 // Region defines model for Region.
 type Region struct {
+	// Agents Private locations on `GET /api/v1/orgs/{org}/regions` only: the active agents a check can run on (`agentUid`).
+	Agents *[]struct {
+		Name   string `json:"name"`
+		Online bool   `json:"online"`
+		Uid    string `json:"uid"`
+	} `json:"agents,omitempty"`
+
 	// Capabilities What a region's LIVE workers report they can do. Derived from worker heartbeats at read time, never configured. Additive: a client that ignores this object behaves exactly as before it existed.
 	Capabilities *RegionCapabilities `json:"capabilities,omitempty"`
 	Emoji        string              `json:"emoji"`
@@ -14023,6 +14100,9 @@ type UpdateCheckGroupRequest struct {
 
 // UpdateCheckRequest defines model for UpdateCheckRequest.
 type UpdateCheckRequest struct {
+	// AgentUid The one agent of the private location the check runs on. It must be an active agent of that location, and the check must have exactly one region. `null` puts the check back to any agent, absent leaves it unchanged. A region change the stored agent does not fit is refused unless the same request changes or clears this field.
+	AgentUid *string `json:"agentUid"`
+
 	// CheckGroupUid Group to move this check to; empty string clears it (no group).
 	CheckGroupUid *string         `json:"checkGroupUid"`
 	Config        *map[string]any `json:"config,omitempty"`
@@ -14451,6 +14531,9 @@ type UpdateTeamRequest struct {
 
 // UpsertCheckRequest defines model for UpsertCheckRequest.
 type UpsertCheckRequest struct {
+	// AgentUid The one agent of the private location the check runs on. It must be an active agent of that location, and the check must have exactly one region. `null` puts the check back to any agent, absent leaves it unchanged.
+	AgentUid *string `json:"agentUid"`
+
 	// Config Check-specific configuration. HTTP checks additionally accept `verifySsl` and `followRedirects` (both booleans, default true), `httpVersion` ("1.1", "2" or "3"), `capture_failure_response` and `reuseConnections` (booleans, default false) — see the Check schema above for details.
 	Config map[string]any `json:"config"`
 
@@ -14601,6 +14684,8 @@ type UserSummaryRole string
 
 // ValidateCheckRequest defines model for ValidateCheckRequest.
 type ValidateCheckRequest struct {
+	// AgentUid The one agent of the private location the check runs on. It must be an active agent of that location, and the check must have exactly one region. `null` or absent is any agent of the location. Warnings on it carry a `code`: `AGENT_CHOICE_SUGGESTED`, `AGENT_CANNOT_RUN_TYPE`, `AGENT_NO_ICMP`, `AGENT_CANNOT_READ_SECRETS`, `AGENT_NOT_MONITORED`.
+	AgentUid  *string               `json:"agentUid"`
 	Config    map[string]any        `json:"config"`
 	DependsOn *[]ExportedDependency `json:"dependsOn,omitempty"`
 
@@ -15037,6 +15122,12 @@ type UpdateAgentJSONBody struct {
 	Name string `json:"name"`
 }
 
+// MoveAgentChecksJSONBody defines body for MoveAgentChecks for application/json ContentType.
+type MoveAgentChecksJSONBody struct {
+	// ToAgentUid An active agent of the same location, or `null` for any agent.
+	ToAgentUid *string `json:"toAgentUid"`
+}
+
 // RotateAgentSealingKey202JSONResponseBodyStatus defines model for RotateAgentSealingKey202JSONResponseBody.Status.
 type RotateAgentSealingKey202JSONResponseBodyStatus string
 
@@ -15133,6 +15224,9 @@ type ListChecksParams struct {
 
 	// GoneFromSource "true" keeps the checks promoted from a thing that is gone from the source check that listed it (it missed `discovery.goneAfter` listings in a row). Such a check keeps running. Absent or "false" does not filter; any other value is a `VALIDATION_ERROR`.
 	GoneFromSource *ListChecksParamsGoneFromSource `form:"goneFromSource,omitempty" json:"goneFromSource,omitempty"`
+
+	// AgentUid Keeps the checks that only run on this agent.
+	AgentUid *string `form:"agentUid,omitempty" json:"agentUid,omitempty"`
 
 	// Template "true" lists the check templates only. Absent or "false" leaves the templates out: a template never runs and is not a monitored check. Any other value is a `VALIDATION_ERROR`.
 	Template *ListChecksParamsTemplate `form:"template,omitempty" json:"template,omitempty"`
@@ -16293,6 +16387,9 @@ type CompleteAccessReviewJSONRequestBody CompleteAccessReviewJSONBody
 // UpdateAgentJSONRequestBody defines body for UpdateAgent for application/json ContentType.
 type UpdateAgentJSONRequestBody UpdateAgentJSONBody
 
+// MoveAgentChecksJSONRequestBody defines body for MoveAgentChecks for application/json ContentType.
+type MoveAgentChecksJSONRequestBody MoveAgentChecksJSONBody
+
 // ApplyManifestJSONRequestBody defines body for ApplyManifest for application/json ContentType.
 type ApplyManifestJSONRequestBody = ApplyManifestJSONBody
 
@@ -16673,6 +16770,14 @@ func (a *OrgAgent) UnmarshalJSON(b []byte) error {
 		return err
 	}
 
+	if raw, found := object["dedicatedChecks"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.DedicatedChecks)
+		if err != nil {
+			return fmt.Errorf("error reading 'dedicatedChecks': %w", err)
+		}
+		delete(object, "dedicatedChecks")
+	}
+
 	if raw, found := object["enrolledAt"]; found {
 		err = runtime.JSONUnmarshal(raw, &a.EnrolledAt)
 		if err != nil {
@@ -16819,6 +16924,13 @@ func (a *OrgAgent) UnmarshalJSON(b []byte) error {
 func (a OrgAgent) MarshalJSON() ([]byte, error) {
 	var err error
 	object := make(map[string]json.RawMessage)
+
+	if a.DedicatedChecks != nil {
+		object["dedicatedChecks"], err = runtime.JSONMarshal(a.DedicatedChecks)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'dedicatedChecks': %w", err)
+		}
+	}
 
 	if a.EnrolledAt != nil {
 		object["enrolledAt"], err = runtime.JSONMarshal(a.EnrolledAt)
@@ -18254,6 +18366,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /api/v1/orgs/{org}/agents/{uid} (the `UpdateAgent` operationId).
 	UpdateAgent(ctx context.Context, org OrgPath, uid openapi_types.UUID, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveAgentChecksWithBody Move the checks that only run on an agent
+	//
+	// Org admin only. Moves every check that only runs on this agent to another active agent of the same location, or to any agent, in one transaction with a version recorded per check. The source may be offline, revoked or deleted: this is how the checks of a reinstalled agent follow it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/agents/{uid}/move-checks (the `MoveAgentChecks` operationId).
+	MoveAgentChecksWithBody(ctx context.Context, org OrgPath, uid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveAgentChecks Move the checks that only run on an agent
+	//
+	// Org admin only. Moves every check that only runs on this agent to another active agent of the same location, or to any agent, in one transaction with a version recorded per check. The source may be offline, revoked or deleted: this is how the checks of a reinstalled agent follow it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/agents/{uid}/move-checks (the `MoveAgentChecks` operationId).
+	MoveAgentChecks(ctx context.Context, org OrgPath, uid openapi_types.UUID, body MoveAgentChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RotateAgentSealingKey Ask an agent to rotate its sealing key
 	//
@@ -23812,6 +23942,44 @@ func (c *Client) UpdateAgentWithBody(ctx context.Context, org OrgPath, uid opena
 // Corresponds with PATCH /api/v1/orgs/{org}/agents/{uid} (the `UpdateAgent` operationId).
 func (c *Client) UpdateAgent(ctx context.Context, org OrgPath, uid openapi_types.UUID, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateAgentRequest(c.Server, org, uid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveAgentChecksWithBody Move the checks that only run on an agent
+//
+// Org admin only. Moves every check that only runs on this agent to another active agent of the same location, or to any agent, in one transaction with a version recorded per check. The source may be offline, revoked or deleted: this is how the checks of a reinstalled agent follow it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/orgs/{org}/agents/{uid}/move-checks (the `MoveAgentChecks` operationId).
+func (c *Client) MoveAgentChecksWithBody(ctx context.Context, org OrgPath, uid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveAgentChecksRequestWithBody(c.Server, org, uid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveAgentChecks Move the checks that only run on an agent
+//
+// Org admin only. Moves every check that only runs on this agent to another active agent of the same location, or to any agent, in one transaction with a version recorded per check. The source may be offline, revoked or deleted: this is how the checks of a reinstalled agent follow it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/orgs/{org}/agents/{uid}/move-checks (the `MoveAgentChecks` operationId).
+func (c *Client) MoveAgentChecks(ctx context.Context, org OrgPath, uid openapi_types.UUID, body MoveAgentChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveAgentChecksRequest(c.Server, org, uid, body)
 	if err != nil {
 		return nil, err
 	}
@@ -34816,6 +34984,60 @@ func NewUpdateAgentRequestWithBody(server string, org OrgPath, uid openapi_types
 	return req, nil
 }
 
+// NewMoveAgentChecksRequest calls the generic MoveAgentChecks builder with application/json body
+func NewMoveAgentChecksRequest(server string, org OrgPath, uid openapi_types.UUID, body MoveAgentChecksJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveAgentChecksRequestWithBody(server, org, uid, "application/json", bodyReader)
+}
+
+// NewMoveAgentChecksRequestWithBody constructs an http.Request for the MoveAgentChecks method, with any body, and a specified content type
+func NewMoveAgentChecksRequestWithBody(server string, org OrgPath, uid openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "uid", uid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/orgs/" + pathParam0 + "/agents/" + pathParam1 + "/move-checks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRotateAgentSealingKeyRequest constructs an http.Request for the RotateAgentSealingKey method
 func NewRotateAgentSealingKeyRequest(server string, org OrgPath, uid openapi_types.UUID) (*http.Request, error) {
 	var err error
@@ -36349,6 +36571,18 @@ func NewListChecksRequest(server string, org OrgPath, params *ListChecksParams) 
 		if params.GoneFromSource != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "goneFromSource", *params.GoneFromSource, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AgentUid != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "agentUid", *params.AgentUid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -54569,6 +54803,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /api/v1/orgs/{org}/agents/{uid} (the `UpdateAgent` operationId).
 	UpdateAgentWithResponse(ctx context.Context, org OrgPath, uid openapi_types.UUID, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentResult, error)
 
+	// MoveAgentChecksWithBodyWithResponse Move the checks that only run on an agent
+	//
+	// Org admin only. Moves every check that only runs on this agent to another active agent of the same location, or to any agent, in one transaction with a version recorded per check. The source may be offline, revoked or deleted: this is how the checks of a reinstalled agent follow it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/agents/{uid}/move-checks (the `MoveAgentChecks` operationId).
+	MoveAgentChecksWithBodyWithResponse(ctx context.Context, org OrgPath, uid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveAgentChecksResult, error)
+
+	// MoveAgentChecksWithResponse Move the checks that only run on an agent
+	//
+	// Org admin only. Moves every check that only runs on this agent to another active agent of the same location, or to any agent, in one transaction with a version recorded per check. The source may be offline, revoked or deleted: this is how the checks of a reinstalled agent follow it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/agents/{uid}/move-checks (the `MoveAgentChecks` operationId).
+	MoveAgentChecksWithResponse(ctx context.Context, org OrgPath, uid openapi_types.UUID, body MoveAgentChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveAgentChecksResult, error)
+
 	// RotateAgentSealingKeyWithResponse Ask an agent to rotate its sealing key
 	//
 	// Org admin only. Sends a rotate-key request to the connected agent: it generates a new sealing key, saves it to its keys file, proves to the server it holds both keys, and the server then re-wraps every sealed secret listing the old key on that agent. The rotation is asynchronous; the agent.sealing_key_rotated event records it. A re-sealed blob does not protect copies of the old blob: after a leak, change the credentials. 409 reasons: AGENT_OFFLINE (the agent is not connected to this server), AGENT_CANNOT_ROTATE (its identity comes from SP_AGENT_KEYS or it is too old: run `solidping agent keys rotate`), ROTATION_IN_PROGRESS (sealed secrets still list its previous key).
@@ -62248,6 +62500,87 @@ func (r UpdateAgentResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateAgentResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveAgentChecksResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		// CannotReadSecrets The moved checks whose secrets the target cannot read yet. They do not run until another agent of the location shared them, or they are entered again.
+		CannotReadSecrets []AgentCheckRef `json:"cannotReadSecrets"`
+
+		// Count How many checks were moved.
+		Count int `json:"count"`
+	}
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MoveAgentChecksResult) GetJSON200() *struct {
+	// CannotReadSecrets The moved checks whose secrets the target cannot read yet. They do not run until another agent of the location shared them, or they are entered again.
+	CannotReadSecrets []AgentCheckRef `json:"cannotReadSecrets"`
+
+	// Count How many checks were moved.
+	Count int `json:"count"`
+} {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r MoveAgentChecksResult) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r MoveAgentChecksResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r MoveAgentChecksResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MoveAgentChecksResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveAgentChecksResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveAgentChecksResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveAgentChecksResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveAgentChecksResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -85176,6 +85509,36 @@ func (c *ClientWithResponses) UpdateAgentWithResponse(ctx context.Context, org O
 	return ParseUpdateAgentResult(rsp)
 }
 
+// MoveAgentChecksWithBodyWithResponse Move the checks that only run on an agent
+//
+// Org admin only. Moves every check that only runs on this agent to another active agent of the same location, or to any agent, in one transaction with a version recorded per check. The source may be offline, revoked or deleted: this is how the checks of a reinstalled agent follow it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/orgs/{org}/agents/{uid}/move-checks (the `MoveAgentChecks` operationId).
+func (c *ClientWithResponses) MoveAgentChecksWithBodyWithResponse(ctx context.Context, org OrgPath, uid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveAgentChecksResult, error) {
+	rsp, err := c.MoveAgentChecksWithBody(ctx, org, uid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveAgentChecksResult(rsp)
+}
+
+// MoveAgentChecksWithResponse Move the checks that only run on an agent
+//
+// Org admin only. Moves every check that only runs on this agent to another active agent of the same location, or to any agent, in one transaction with a version recorded per check. The source may be offline, revoked or deleted: this is how the checks of a reinstalled agent follow it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/orgs/{org}/agents/{uid}/move-checks (the `MoveAgentChecks` operationId).
+func (c *ClientWithResponses) MoveAgentChecksWithResponse(ctx context.Context, org OrgPath, uid openapi_types.UUID, body MoveAgentChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveAgentChecksResult, error) {
+	rsp, err := c.MoveAgentChecks(ctx, org, uid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveAgentChecksResult(rsp)
+}
+
 // RotateAgentSealingKeyWithResponse Ask an agent to rotate its sealing key
 //
 // Org admin only. Sends a rotate-key request to the connected agent: it generates a new sealing key, saves it to its keys file, proves to the server it holds both keys, and the server then re-wraps every sealed secret listing the old key on that agent. The rotation is asynchronous; the agent.sealing_key_rotated event records it. A re-sealed blob does not protect copies of the old blob: after a leak, change the credentials. 409 reasons: AGENT_OFFLINE (the agent is not connected to this server), AGENT_CANNOT_ROTATE (its identity comes from SP_AGENT_KEYS or it is too old: run `solidping agent keys rotate`), ROTATION_IN_PROGRESS (sealed secrets still list its previous key).
@@ -94669,6 +95032,66 @@ func ParseUpdateAgentResult(rsp *http.Response) (*UpdateAgentResult, error) {
 
 	case rsp.StatusCode == 400:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveAgentChecksResult parses an HTTP response from a MoveAgentChecksWithResponse call
+func ParseMoveAgentChecksResult(rsp *http.Response) (*MoveAgentChecksResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveAgentChecksResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			// CannotReadSecrets The moved checks whose secrets the target cannot read yet. They do not run until another agent of the location shared them, or they are entered again.
+			CannotReadSecrets []AgentCheckRef `json:"cannotReadSecrets"`
+
+			// Count How many checks were moved.
+			Count int `json:"count"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized

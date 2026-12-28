@@ -188,6 +188,7 @@ func (s *Service) loadOrgCheckSnapshot(ctx context.Context, orgUID string) (*org
 	}
 
 	projected := projectChecksToExport(rows, labelsMap, groupMap, depsByChild)
+	s.fillExportAgentNames(ctx, orgUID, projected)
 
 	snap := &orgCheckSnapshot{
 		current: make(map[string]*ExportCheck, len(projected)),
@@ -297,6 +298,9 @@ func (s *Service) diffCheck(
 	if !checkerdef.CheckType(desired.Type).IsPassive() {
 		add(fieldFailQuorum, failQuorumOrDefault(current.FailQuorum), failQuorumOrDefault(desired.FailQuorum))
 	}
+
+	// The import resolved the document's agent to a uid; absent is any agent.
+	add(fieldAgentUID, current.AgentUID, desired.AgentUID)
 
 	if desired.Period != "" {
 		currentSecs, _ := periodStringToSeconds(current.Period)

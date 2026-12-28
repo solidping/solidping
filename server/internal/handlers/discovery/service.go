@@ -642,6 +642,14 @@ func (s *Service) promoteOne(
 	// A check found from a private region always runs from that region.
 	if row.Region != "" {
 		createReq.Regions = []string{row.Region}
+
+		// And on the one agent its source runs on (spec 2026-12-28-01).
+		agentUID, err := s.sourceAgent(ctx, row)
+		if err != nil {
+			return checks.CheckResponse{}, nil, err
+		}
+
+		createReq.AgentUID = agentUID
 	}
 
 	// A listing never decides whether the check it promotes lists: only an
@@ -662,6 +670,31 @@ func (s *Service) promoteOne(
 	}
 
 	return checkResp, appliedValues(row, suggestedName, config), nil
+}
+
+// sourceAgent is the one agent the source of a row runs on, nil for any agent
+// or when the row has no source left.
+func (s *Service) sourceAgent(ctx context.Context, row *models.DiscoveredCheck) (*string, error) {
+	if row.SourceCheckUID == nil {
+		return nil, nil //nolint:nilnil // no source: any agent
+	}
+
+	var source []*models.Check
+
+	if err := s.db.NewSelect().Model(&source).
+		Column("agent_uid").
+		Where("organization_uid = ?", row.OrganizationUID).
+		Where("uid = ?", *row.SourceCheckUID).
+		Where("deleted_at IS NULL").
+		Scan(ctx); err != nil {
+		return nil, fmt.Errorf("load the agent of the source check: %w", err)
+	}
+
+	if len(source) == 0 {
+		return nil, nil //nolint:nilnil // the source is gone: any agent
+	}
+
+	return source[0].AgentUID, nil
 }
 
 // inheritSecrets gives a check that talks to the same target as its source with

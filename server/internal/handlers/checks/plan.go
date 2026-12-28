@@ -87,6 +87,8 @@ type createPlan struct {
 	// placement is the resolved placement (spec 2026-09-25-06); regions above
 	// is its region list.
 	placement *placementOutcome
+	// agentUID is the one agent the check runs on; nil is any.
+	agentUID *string
 }
 
 // planCreateCheck runs every request-level rule the create path enforces and
@@ -197,6 +199,11 @@ func (s *Service) planCreateCheck(
 	}
 
 	resolvedRegions := placement.regions
+
+	agentUID, err := s.planCreateAgent(ctx, org.UID, &req, resolvedRegions)
+	if err != nil {
+		return nil, err
+	}
 
 	// Demo-session payload rules (spec 2026-09-06-02). Deliberately AFTER
 	// ResolveRegionsForCheck so the region rule is applied to the resolved,
@@ -315,6 +322,7 @@ func (s *Service) planCreateCheck(
 		effective:        effective,
 		userProvidedSlug: userProvidedSlug,
 		placement:        placement,
+		agentUID:         agentUID,
 	}, nil
 }
 
@@ -466,8 +474,15 @@ func (s *Service) planUpdateCheck(
 		return fmt.Errorf("failed to resolve regions: %w", placementErr)
 	}
 
+	regionsAfter := existing.Regions
 	if placement != nil {
-		regionsForCheck = placement.regions
+		regionsForCheck, regionsAfter = placement.regions, placement.regions
+	}
+
+	if _, agentErr := s.planUpdateAgent(
+		ctx, existing, isTemplateLabelsOf(ctx, s, existing.UID), req.AgentUID, existing.Regions, regionsAfter,
+	); agentErr != nil {
+		return agentErr
 	}
 
 	if req.Config != nil && checkHoldsSecretConfig(existing) {
@@ -649,6 +664,7 @@ func upsertToCreateRequest(slug string, req *UpsertCheckRequest) CreateCheckRequ
 		TracerouteOnFailure:       req.TracerouteOnFailure,
 		ReminderIntervalSeconds:   copyIntPtr(req.ReminderIntervalSeconds.Value),
 		FailQuorum:                req.FailQuorum,
+		AgentUID:                  chosenAgentUID(req.AgentUID.Value),
 		ReopenCooldownMultiplier:  req.ReopenCooldownMultiplier,
 		FlappingWindowSeconds:     req.FlappingWindowSeconds,
 		FlapBackoffFactor:         req.FlapBackoffFactor,

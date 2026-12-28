@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/audit"
+	"github.com/fclairamb/solidping/server/internal/checkagent"
 	"github.com/fclairamb/solidping/server/internal/crypto/credentials"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -153,6 +155,10 @@ type PrivateRegionResponse struct {
 	// latest at SwitchAt, once an agent converted.
 	SwitchWindowStartedAt *time.Time `json:"switchWindowStartedAt,omitempty"`
 	SwitchAt              *time.Time `json:"switchAt,omitempty"`
+	// LocalChecks are the checks of this location that look at the agent's
+	// own machine while any agent may run them: the page offers to keep them
+	// on one agent (spec 2026-12-28-01).
+	LocalChecks []checkagent.LocalCheck `json:"localChecks,omitempty"`
 }
 
 // LivenessMonitorResponse is the part of a location's liveness monitor the
@@ -251,6 +257,11 @@ func (s *Service) ListPrivateRegions(ctx context.Context, orgSlug string) (*List
 		return nil, err
 	}
 
+	localChecks, err := checkagent.LocalChecks(ctx, s.db.DB(), org.UID)
+	if err != nil {
+		return nil, err
+	}
+
 	now := s.now()
 	data := make([]PrivateRegionResponse, 0, len(defs))
 
@@ -274,6 +285,7 @@ func (s *Service) ListPrivateRegions(ctx context.Context, orgSlug string) (*List
 			State:              locationState(len(active), online),
 			Capabilities:       defs[i].Capabilities,
 			LivenessMonitorOff: defs[i].LivenessMonitorOff,
+			LocalChecks:        localChecks[full],
 		}
 
 		if monitor := monitors[defs[i].Slug]; monitor != nil {
@@ -816,6 +828,10 @@ type AgentResponse struct {
 	// OfflineAfterSeconds is how long the agent may stay silent before it
 	// counts as offline: max(5 minutes, 5 × maxIdleSeconds).
 	OfflineAfterSeconds int `json:"offlineAfterSeconds"`
+	// DedicatedChecks is how many checks only run on this agent (spec
+	// 2026-12-28-01). A deleted agent stays listed, with the status
+	// `deleted`, as long as it has some: they can then be moved.
+	DedicatedChecks int `json:"dedicatedChecks"`
 }
 
 // ListAgentsResponse wraps the agent list.
@@ -834,6 +850,18 @@ func (s *Service) ListAgents(ctx context.Context, orgSlug string) (*ListAgentsRe
 	if err != nil {
 		return nil, err
 	}
+
+	dedicated, err := checkagent.Counts(ctx, s.db.DB(), org.UID, false)
+	if err != nil {
+		return nil, err
+	}
+
+	deleted, err := s.deletedAgentsWithChecks(ctx, org.UID, dedicated)
+	if err != nil {
+		return nil, err
+	}
+
+	rows = append(rows, deleted...)
 
 	versions, err := s.agentVersions(ctx, rows)
 	if err != nil {
@@ -896,12 +924,38 @@ func (s *Service) ListAgents(ctx context.Context, orgSlug string) (*ListAgentsRe
 			Online:                       regions.IsAgentLive(row.Status, row.LastSeenAt, row.MaxIdleSeconds(), now),
 			MaxIdleSeconds:               row.MaxIdleSeconds(),
 			OfflineAfterSeconds:          offlineAfterSeconds(row.MaxIdleSeconds()),
+			DedicatedChecks:              dedicated[row.UID],
 		})
 
 		hybridKeyState(&data[len(data)-1], row, windows)
+
+		if row.DeletedAt != nil {
+			data[len(data)-1].Status = checkagent.StatusDeleted
+		}
 	}
 
 	return &ListAgentsResponse{Data: data}, nil
+}
+
+// deletedAgentsWithChecks returns the deleted agents that checks still only
+// run on, given the count per agent.
+func (s *Service) deletedAgentsWithChecks(
+	ctx context.Context, orgUID string, dedicated map[string]int,
+) ([]*models.Agent, error) {
+	found, err := checkagent.Load(ctx, s.db.DB(), orgUID, slices.Collect(maps.Keys(dedicated)))
+	if err != nil {
+		return nil, err
+	}
+
+	deleted := slices.DeleteFunc(slices.Collect(maps.Values(found)), func(agent *models.Agent) bool {
+		return agent.DeletedAt == nil
+	})
+
+	slices.SortFunc(deleted, func(left, right *models.Agent) int {
+		return cmp.Or(cmp.Compare(left.Name, right.Name), cmp.Compare(left.UID, right.UID))
+	})
+
+	return deleted, nil
 }
 
 // agentVersion is an agent's self-reported version and its pin
