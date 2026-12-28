@@ -126,6 +126,59 @@ func TestUpsertCheckDependsOnSync(t *testing.T) {
 	r.Empty(edges)
 }
 
+// TestReAddRemovedDependency pins that a dependency removed earlier can be
+// declared again, through an upsert and through an import.
+func TestReAddRemovedDependency(t *testing.T) {
+	t.Parallel()
+
+	deps := []checks.ExportedDependency{{ParentSlug: "dbs", Kind: "hard"}}
+
+	tests := []struct {
+		name  string
+		readd func(t *testing.T, f *depsFixture)
+	}{
+		{"upsert", func(t *testing.T, f *depsFixture) {
+			t.Helper()
+			require.NoError(t, f.upsert(t, "api", &deps))
+		}},
+		{"import", func(t *testing.T, f *depsFixture) {
+			t.Helper()
+
+			res, err := f.svc.ImportChecks(t.Context(), f.org, &checks.ExportDocument{
+				Version: 1,
+				Checks: []checks.ExportCheck{{
+					Name: "api", Slug: "api", Type: "http", Enabled: true,
+					Config:    map[string]any{"url": "https://api.acme.com"},
+					DependsOn: deps,
+				}},
+			}, false)
+			require.NoError(t, err)
+			require.Empty(t, res.Errors)
+		}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+			f := newDepsFixture(t, "deps-readd-"+tt.name)
+
+			r.NoError(f.upsert(t, "dbs", nil))
+			r.NoError(f.upsert(t, "api", &deps))
+			r.NoError(f.upsert(t, "api", &[]checks.ExportedDependency{}))
+
+			tt.readd(t, f)
+
+			edges, err := f.db.ListCheckDependencyParents(t.Context(), f.uidOf(t, "api"))
+			r.NoError(err)
+			r.Len(edges, 1)
+			r.Equal(f.uidOf(t, "dbs"), edges[0].ParentCheckUID)
+			r.Equal(models.CheckDependencyKindHard, edges[0].Kind)
+		})
+	}
+}
+
 func TestUpsertCheckDependsOnRejections(t *testing.T) {
 	t.Parallel()
 
