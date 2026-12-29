@@ -263,14 +263,9 @@ func (d *rfxProgressiveDecoder) parseRegion(data []byte, surfData []byte, outW, 
 			ch <- tw
 		}
 		close(ch)
-		var wg sync.WaitGroup
+		var wg workGroup
 		for range workers {
 			wg.Go(func() {
-				defer func() {
-					if r := recover(); r != nil {
-						slog.Error("RFX progressive: tile decode panic", "err", r)
-					}
-				}()
 				for tw := range ch {
 					decodeTile(tw, false)
 				}
@@ -452,7 +447,7 @@ func (d *rfxProgressiveDecoder) decodeTileSimple(data []byte, quants []rfxQuant,
 	var newY, newCb, newCr *coeffArr
 	var signY, signCb, signCr *coeffArr
 	if parallelComponents {
-		var wg sync.WaitGroup
+		var wg workGroup
 		wg.Go(func() {
 			yPixels, newY, signY = rfxDecodeComponentProgressive(yData, shiftY, prevY, isDiff, extrapolate)
 		})
@@ -568,7 +563,7 @@ func (d *rfxProgressiveDecoder) decodeTileFirst(data []byte, quants []rfxQuant, 
 	var newY, newCb, newCr *coeffArr
 	var signY, signCb, signCr *coeffArr
 	if parallelComponents {
-		var wg sync.WaitGroup
+		var wg workGroup
 		wg.Go(func() {
 			yPixels, newY, signY = rfxDecodeComponentProgressive(yData, shiftY, prevY, isDiff, extrapolate)
 		})
@@ -693,7 +688,7 @@ func (d *rfxProgressiveDecoder) decodeTileUpgrade(data []byte, quants []rfxQuant
 
 	var yPixels, cbPixels, crPixels []int16
 	if parallelComponents {
-		var wg sync.WaitGroup
+		var wg workGroup
 		wg.Go(func() {
 			yPixels = rfxUpgradeComponentProgressive(ySrlData, yRawData, shiftY, numBitsY, cached.y, cached.signY, extrapolate)
 		})

@@ -555,8 +555,12 @@ test.describe("Getting-started checklist", () => {
     await reopened;
 
     // The minimize toast's action hides both for good.
+    const minimized = uiStateWrite(page, "PUT");
     await page.getByTestId("onboarding-dismiss").click();
     await expect(entry).toBeVisible();
+    // Or `hidden` below could match this write, and the reload would drop the
+    // one queued behind it.
+    await minimized;
     const hidden = uiStateWrite(page, "PUT");
     await page
       .locator("[data-sonner-toaster]")

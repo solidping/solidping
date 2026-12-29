@@ -2,6 +2,7 @@
 package checkftp
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkftp/config"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 // FTPChecker implements the Checker interface for FTP checks.
@@ -30,10 +32,21 @@ func (c *FTPChecker) Validate(spec *checkerdef.CheckSpec) error {
 	return checkconfig.ValidateSpec(spec)
 }
 
-// Execute performs the FTP check.
+// Execute performs the check in a child process (spec 2026-12-29-02): the
+// library keeps everything a server sends in a listing.
+func (c *FTPChecker) Execute(ctx context.Context, config checkerdef.Config) (*checkerdef.Result, error) {
+	cfg, err := checkerdef.AssertConfig[*FTPConfig](config)
+	if err != nil {
+		return nil, err
+	}
+
+	return isolation.Execute(ctx, c.Type(), cfg, cmp.Or(cfg.Timeout, defaultTimeout))
+}
+
+// execute performs the FTP check.
 //
 //nolint:funlen // FTP protocol flow requires comprehensive logic
-func (c *FTPChecker) Execute(ctx context.Context, config checkerdef.Config) (*checkerdef.Result, error) {
+func (c *FTPChecker) execute(ctx context.Context, config checkerdef.Config) (*checkerdef.Result, error) {
 	cfg, err := checkerdef.AssertConfig[*FTPConfig](config)
 	if err != nil {
 		return nil, err
@@ -57,6 +70,10 @@ func (c *FTPChecker) Execute(ctx context.Context, config checkerdef.Config) (*ch
 		username = defaultUsername
 	}
 
+	// The deadline of every read and write, not only of the dials.
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
 	start := time.Now()
 	metrics := map[string]any{}
 	output := map[string]any{
@@ -71,32 +88,16 @@ func (c *FTPChecker) Execute(ctx context.Context, config checkerdef.Config) (*ch
 
 	var conn *ftp.ServerConn
 
-	// The egress guard (spec 2026-09-25-19) rides the library's net.Dialer
-	// as a Control hook, so it covers the control connection AND every
-	// passive-mode data connection (a PASV reply naming a private address is
-	// refused too) without taking the DialFunc route that would bypass
-	// implicit TLS. A plain dialer when the policy is not enforcing.
-	dialOpts := []ftp.DialOption{
-		ftp.DialWithContext(ctx),
-		ftp.DialWithDialer(*checkerdef.GuardedNetDialer(ctx, &net.Dialer{Timeout: timeout})),
+	// One dialer for the control connection AND every passive-mode data
+	// connection, so a PASV reply naming a private address meets the egress
+	// guard (spec 2026-09-25-19) too, and a tunneled transfer goes through the
+	// bastion, which resolves the hostname.
+	ftpConns := &connections{
+		ctx: ctx, dialer: checkerdef.OutboundDialerOr(ctx, &net.Dialer{Timeout: timeout}),
 	}
+	dialOpts := []ftp.DialOption{ftp.DialWithDialFunc(ftpConns.dial)}
 
-	// Tunneled: route the control connection AND passive-mode data connections
-	// through the bastion. jlaffaye/ftp uses this dial func for both (see
-	// openDataConn), so PASV transfers go through the tunnel too — they do not
-	// bypass it. The raw host:port is handed to the dialer, so the bastion
-	// resolves the hostname. Untunneled, this option is absent and the library
-	// dials directly, byte-for-byte as before.
-	//
-	// Caveat: DialWithDialFunc takes precedence over implicit-TLS wrapping in the
-	// library, so a tunneled implicit-FTPS check would connect in plaintext.
-	// Explicit TLS (AUTH TLS) still upgrades over the control connection.
-	if dialer := checkerdef.TunnelDialerFrom(ctx); dialer != nil {
-		dialOpts = append(dialOpts, ftp.DialWithDialFunc(
-			func(network, address string) (net.Conn, error) {
-				return dialer.DialContext(ctx, network, address)
-			},
-		))
+	if checkerdef.Tunneled(ctx) {
 		output["tunneled"] = true
 	}
 
@@ -107,6 +108,7 @@ func (c *FTPChecker) Execute(ctx context.Context, config checkerdef.Config) (*ch
 			InsecureSkipVerify: !cfg.TLSVerify,
 		}
 
+		ftpConns.tlsConfig, ftpConns.implicitTLS = tlsConfig, true
 		dialOpts = append(dialOpts, ftp.DialWithTLS(tlsConfig))
 	case TLSModeExplicit:
 		tlsConfig := &tls.Config{
@@ -114,12 +116,13 @@ func (c *FTPChecker) Execute(ctx context.Context, config checkerdef.Config) (*ch
 			InsecureSkipVerify: !cfg.TLSVerify,
 		}
 
+		ftpConns.tlsConfig = tlsConfig
 		dialOpts = append(dialOpts, ftp.DialWithExplicitTLS(tlsConfig))
 	}
 
 	conn, err = ftp.Dial(target, dialOpts...)
 	if err != nil {
-		if ctx.Err() != nil {
+		if isTimeout(ctx, err) {
 			return &checkerdef.Result{
 				Status:   checkerdef.StatusTimeout,
 				Duration: time.Since(start),
@@ -144,7 +147,7 @@ func (c *FTPChecker) Execute(ctx context.Context, config checkerdef.Config) (*ch
 
 	err = conn.Login(username, cfg.Password)
 	if err != nil {
-		if ctx.Err() != nil {
+		if isTimeout(ctx, err) {
 			return &checkerdef.Result{
 				Status:   checkerdef.StatusTimeout,
 				Duration: time.Since(start),
@@ -166,16 +169,8 @@ func (c *FTPChecker) Execute(ctx context.Context, config checkerdef.Config) (*ch
 
 	// Verify path if specified
 	if cfg.Path != "" {
-		_, err = conn.List(cfg.Path)
-		if err != nil {
-			return &checkerdef.Result{
-				Status:   checkerdef.StatusDown,
-				Duration: time.Since(start),
-				Metrics:  metrics,
-				Output: mergeOutput(output, map[string]any{
-					checkerdef.OutputKeyError: fmt.Sprintf("path verification failed: %v", err),
-				}),
-			}, nil
+		if _, err = conn.List(cfg.Path); err != nil {
+			return listFailure(ctx, ftpConns, err, start, metrics, output), nil
 		}
 	}
 
@@ -187,6 +182,27 @@ func (c *FTPChecker) Execute(ctx context.Context, config checkerdef.Config) (*ch
 		Metrics:  metrics,
 		Output:   output,
 	}, nil
+}
+
+// listFailure is the result of a listing that did not complete.
+func listFailure(
+	ctx context.Context, ftpConns *connections, err error, start time.Time, metrics, output map[string]any,
+) *checkerdef.Result {
+	status, message := checkerdef.StatusDown, fmt.Sprintf("path verification failed: %v", err)
+
+	switch {
+	case ftpConns.overLimit.Load():
+		message = fmt.Sprintf("path verification failed: the listing is over the %d MiB limit", maxListingBytes>>20)
+	case isTimeout(ctx, err):
+		status, message = checkerdef.StatusTimeout, "path verification timeout"
+	}
+
+	return &checkerdef.Result{
+		Status:   status,
+		Duration: time.Since(start),
+		Metrics:  metrics,
+		Output:   mergeOutput(output, map[string]any{checkerdef.OutputKeyError: message}),
+	}
 }
 
 func mergeOutput(base, extra map[string]any) map[string]any {

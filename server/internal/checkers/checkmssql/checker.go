@@ -12,6 +12,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkmssql/config"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 const microsecondsPerMilli = 1000.0
@@ -32,12 +33,12 @@ func (d mssqlTunnelDialer) DialContext(ctx context.Context, network, addr string
 
 func (d mssqlTunnelDialer) HostName() string { return d.host }
 
-// openMSSQL opens the SQL Server handle. Tunneled, it builds a connector wired to
-// dial through the bastion; untunneled, it is the byte-for-byte `sql.Open`.
+// openMSSQL opens the SQL Server handle. The check runs in a child process
+// (spec 2026-12-29-02), where every connection goes through a dialer: the
+// parent's, which applies the tunnel or the egress guard.
 func openMSSQL(ctx context.Context, connURL, host string) (*sql.DB, error) {
-	// The tunnel dialer, or the egress guard under an enforcing policy (spec
-	// 2026-09-25-19); nil keeps the driver's own dial byte-for-byte. The
-	// driver negotiates TLS above this dialer either way.
+	// nil only outside of that child. The driver negotiates TLS above this
+	// dialer either way.
 	dialer := checkerdef.OutboundDialer(ctx)
 	if dialer == nil {
 		return sql.Open("sqlserver", connURL)
@@ -98,8 +99,20 @@ func newExecParams(cfg *MSSQLConfig) execParams {
 	return params
 }
 
-// Execute performs the MSSQL check and returns the result.
-func (c *MSSQLChecker) Execute(
+// Execute performs the check in a child process (spec 2026-12-29-02): the
+// driver allocates sizes the server announces, and an out of memory of the Go
+// runtime ends the process.
+func (c *MSSQLChecker) Execute(ctx context.Context, config checkerdef.Config) (*checkerdef.Result, error) {
+	cfg, err := checkerdef.AssertConfig[*MSSQLConfig](config)
+	if err != nil {
+		return nil, err
+	}
+
+	return isolation.Execute(ctx, c.Type(), cfg, newExecParams(cfg).timeout)
+}
+
+// execute performs the MSSQL check in the child process and returns the result.
+func (c *MSSQLChecker) execute(
 	ctx context.Context,
 	config checkerdef.Config,
 ) (*checkerdef.Result, error) {
@@ -121,7 +134,7 @@ func (c *MSSQLChecker) Execute(
 		"port": params.port,
 	}
 
-	if checkerdef.TunnelDialerFrom(ctx) != nil {
+	if checkerdef.Tunneled(ctx) {
 		output["tunneled"] = true
 	}
 

@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/fclairamb/solidping/server/third_party/grdp/core"
 	"github.com/fclairamb/solidping/server/third_party/grdp/plugin"
 )
 
@@ -385,7 +386,8 @@ type GfxHandler struct {
 	// blitAndEmitAVCRegions to avoid make() on every multi-region frame.
 	// Safe: both functions run on the single decode goroutine and never call
 	// each other.
-	updatesBuf []BitmapUpdate
+	updatesBuf   []BitmapUpdate
+	updatesBytes int
 	// avcStream1 and avcStream2 are pre-allocated AVC stream structs reused by
 	// fillAVC444Stream and the decode methods to avoid a heap allocation for
 	// the stream header (struct + regions slice) on every H.264 frame.
@@ -401,6 +403,8 @@ type GfxHandler struct {
 	// (e.g. WASM builds without CGo).  The caller can forward the data to a
 	// JavaScript WebCodecs VideoDecoder instead.
 	// destX, destY are the top-left canvas coordinates.
+	// onPanic is told of a panic in a goroutine of the handler (SolidPing patch).
+	onPanic   func(error)
 	onH264Raw func(destX, destY, w, h int, isKey bool, data []byte)
 	// onI420 is called after a successful H.264 decode when I420 planar data
 	// is available.  The caller can upload the planes to an SDL2 IYUV texture
@@ -431,8 +435,8 @@ func NewGfxHandler(onBitmap func([]BitmapUpdate)) *GfxHandler {
 		watchdogCh: make(chan struct{}, 4),
 	}
 	g.h264dec = newH264DecoderWithWatchdog(g.watchdogCh)
-	go g.decodeLoop()
-	go g.writeLoop()
+	core.Go("graphics decoder", g.fail, g.decodeLoop)
+	core.Go("graphics writer", g.fail, g.writeLoop)
 	return g
 }
 
@@ -509,7 +513,7 @@ func (g *GfxHandler) NotifyLocalInput() {
 	g.inputWatchdogMu.Lock()
 	g.inputWatchdogNS = inputNS
 	if g.inputWatchdog == nil {
-		g.inputWatchdog = time.AfterFunc(localInputRecoveryGrace, func() {
+		g.inputWatchdog = core.AfterFunc(localInputRecoveryGrace, "graphics input watchdog", g.fail, func() {
 			g.fireInputWatchdog(inputNS)
 		})
 	} else {
@@ -554,7 +558,7 @@ func (g *GfxHandler) startAuxDecoderBrokenTimer() {
 	g.auxDecoderBrokenTimerMu.Lock()
 	defer g.auxDecoderBrokenTimerMu.Unlock()
 	if g.auxDecoderBrokenTimer == nil {
-		g.auxDecoderBrokenTimer = time.AfterFunc(auxDecoderBrokenTimeout, func() {
+		g.auxDecoderBrokenTimer = core.AfterFunc(auxDecoderBrokenTimeout, "graphics decoder watchdog", g.fail, func() {
 			// Clear the pointer so startAuxDecoderBrokenTimer can re-arm
 			// the timer for subsequent retry attempts (e.g. after a
 			// ForceRefresh in case 2 of maybeRenegotiateCapabilities).
@@ -655,7 +659,7 @@ func (g *GfxHandler) maybeRenegotiateCapabilities() {
 	slog.Debug("H.264: aux decoder absent, server sending LC=2 — triggering reconnect")
 	g.decoderBrokenNotified = true
 	if g.onDecoderBroken != nil {
-		go g.onDecoderBroken()
+		g.notify(g.onDecoderBroken)
 	}
 }
 
@@ -909,11 +913,6 @@ const (
 // This keeps the read goroutine free from any socket.Write calls that
 // could cause TCP deadlock when both sides try to write simultaneously.
 func (g *GfxHandler) Process(data []byte) {
-	defer func() {
-		if r := recover(); r != nil {
-			slog.Error("RDPGFX: panic in Process", "err", r)
-		}
-	}()
 	if len(data) < 1 {
 		return
 	}
@@ -1033,7 +1032,9 @@ func (g *GfxHandler) decompressMultipart(data []byte) ([]byte, bool) {
 
 	// Pre-allocate to the advertised uncompressed size to avoid repeated
 	// buffer growths as each segment is appended.
-	buf := acquireBitmapBuf(int(uncompSize))
+	// The size is the server's: believed up to the ratio decompressSegment
+	// expects, then the buffer grows with what is really there.
+	buf := acquireBitmapBuf(min(int(uncompSize), len(data)*3))
 	result := buf[:0]
 	for range segCount {
 		if offset+4 > len(data) {
@@ -1048,6 +1049,11 @@ func (g *GfxHandler) decompressMultipart(data []byte) ([]byte, bool) {
 		offset += segSize
 		raw, rawPooled := g.decompressSegment(segData)
 		if raw != nil {
+			if len(result)+len(raw) > maxPayloadBytes {
+				slog.Warn("RDPGFX: payload too large", "segments", segCount)
+				releaseBitmapBuf(raw)
+				break
+			}
 			result = append(result, raw...)
 			if rawPooled {
 				releaseBitmapBuf(raw)
@@ -1066,7 +1072,7 @@ func (g *GfxHandler) decompressMultipart(data []byte) ([]byte, bool) {
 // from decodeCh and dispatching all processing — including frame ACKs and
 // heavy decode work.  Keeping socket.Write calls off the read goroutine
 // avoids TCP deadlock (where both sides try to write while neither reads).
-// It automatically restarts on panic, unless Close() has been called.
+// A panic ends it, and the session with it (see fail).
 //
 // decodeLoop owns the h264dec lifecycle: it is the sole caller of Decode()
 // and it frees h264dec on final exit (when doneCh is closed) to avoid a
@@ -1074,25 +1080,6 @@ func (g *GfxHandler) decompressMultipart(data []byte) ([]byte, bool) {
 // different goroutine while Decode() holds it.
 func (g *GfxHandler) decodeLoop() {
 	defer func() {
-		if r := recover(); r != nil {
-			slog.Error("RDPGFX: panic in decodeLoop, restarting", "err", r)
-			select {
-			case <-g.doneCh:
-				// Shutting down — free h264dec resources on this final exit.
-				if g.h264dec != nil {
-					g.h264dec.Close()
-					g.h264dec = nil
-				}
-				if g.h264dec2 != nil {
-					g.h264dec2.Close()
-					g.h264dec2 = nil
-				}
-			default:
-				go g.decodeLoop()
-			}
-			return
-		}
-		// Normal exit triggered by doneCh being closed.
 		if g.h264dec != nil {
 			g.h264dec.Close()
 			g.h264dec = nil
@@ -1200,20 +1187,9 @@ func (g *GfxHandler) dispatchDecode(cmdId uint16, data []byte, skipHeavy bool) {
 // writeLoop runs in a dedicated goroutine.  It reads serialized ACK
 // PDUs from ackCh and sends each one via sendFn.  Every ACK must reach
 // the server — the server tracks outstanding frames individually and
-// stops sending if ACKs are missing.  Automatically restarts on panic,
-// unless Close() has been called.
+// stops sending if ACKs are missing.  A panic ends it, and the session with
+// it (see fail).
 func (g *GfxHandler) writeLoop() {
-	defer func() {
-		if r := recover(); r != nil {
-			slog.Error("RDPGFX: panic in writeLoop, restarting", "err", r)
-			select {
-			case <-g.doneCh:
-				// Shut down; do not restart.
-			default:
-				go g.writeLoop()
-			}
-		}
-	}()
 	for {
 		select {
 		case <-g.doneCh:
@@ -1330,6 +1306,10 @@ func (g *GfxHandler) onCreateSurface(data []byte) {
 	h := binary.LittleEndian.Uint16(data[4:])
 	f := data[6]
 	slog.Debug("RDPGFX: CREATE_SURFACE", "id", id, "w", w, "h", h)
+	if tooLarge(int(w), int(h)) {
+		slog.Warn("RDPGFX: surface too large", "w", w, "h", h)
+		return
+	}
 	g.surfaces[id] = &surface{
 		width: w, height: h, format: f,
 		data:        make([]byte, int(w)*int(h)*4),
@@ -1457,7 +1437,7 @@ func (g *GfxHandler) onWireToSurface1Decode(data []byte, skipHeavy bool) {
 
 	w := int(right - left)
 	h := int(bottom - top)
-	if w <= 0 || h <= 0 {
+	if w <= 0 || h <= 0 || tooLarge(w, h) {
 		return
 	}
 
@@ -1843,7 +1823,6 @@ func (g *GfxHandler) onSolidFill(data []byte) {
 	// Pre-compose a single BGRA pixel as a uint32 for one-shot writes.
 	pixelU32 := uint32(cb) | uint32(cg)<<8 | uint32(cr)<<16 | uint32(0xFF)<<24
 
-	g.updatesBuf = g.updatesBuf[:0]
 	offset := 8
 	for range fillCount {
 		if offset+8 > len(data) {
@@ -1856,7 +1835,7 @@ func (g *GfxHandler) onSolidFill(data []byte) {
 		offset += 8
 		w := int(right - left)
 		h := int(bottom - top)
-		if w <= 0 || h <= 0 {
+		if w <= 0 || h <= 0 || tooLarge(w, h) {
 			continue
 		}
 
@@ -1900,16 +1879,14 @@ func (g *GfxHandler) onSolidFill(data []byte) {
 			}
 			destL := int(s.outputX) + int(left)
 			destT := int(s.outputY) + int(top)
-			g.updatesBuf = append(g.updatesBuf, BitmapUpdate{
+			g.queueUpdate(BitmapUpdate{
 				DestLeft: destL, DestTop: destT,
 				DestRight: destL + w - 1, DestBottom: destT + h - 1,
 				Width: w, Height: h, Bpp: 4, Data: fillData,
 			})
 		}
 	}
-	if len(g.updatesBuf) > 0 {
-		g.emitAndReleaseUpdates(g.updatesBuf)
-	}
+	g.flushUpdates()
 }
 
 // onSurfaceToSurface handles RDPGFX_SURFACE_TO_SURFACE_PDU (MS-RDPEGFX 2.2.2.5).
@@ -1935,7 +1912,7 @@ func (g *GfxHandler) onSurfaceToSurface(data []byte) {
 
 	w := right - left
 	h := bottom - top
-	if w <= 0 || h <= 0 {
+	if w <= 0 || h <= 0 || tooLarge(w, h) {
 		return
 	}
 
@@ -1957,7 +1934,6 @@ func (g *GfxHandler) onSurfaceToSurface(data []byte) {
 		}
 	}
 
-	g.updatesBuf = g.updatesBuf[:0]
 	offset := 14
 
 	for i := 0; i < destPtsCount; i++ {
@@ -1987,16 +1963,14 @@ func (g *GfxHandler) onSurfaceToSurface(data []byte) {
 			copy(region, srcBuf)
 			destL := int(dst.outputX) + destX
 			destT := int(dst.outputY) + destY
-			g.updatesBuf = append(g.updatesBuf, BitmapUpdate{
+			g.queueUpdate(BitmapUpdate{
 				DestLeft: destL, DestTop: destT,
 				DestRight: destL + w - 1, DestBottom: destT + h - 1,
 				Width: w, Height: h, Bpp: 4, Data: region,
 			})
 		}
 	}
-	if len(g.updatesBuf) > 0 {
-		g.emitAndReleaseUpdates(g.updatesBuf)
-	}
+	g.flushUpdates()
 }
 
 // onSurfaceToCache handles RDPGFX_SURFACE_TO_CACHE_PDU (MS-RDPEGFX 2.2.2.6).
@@ -2018,7 +1992,7 @@ func (g *GfxHandler) onSurfaceToCache(data []byte) {
 	}
 	w := right - left
 	h := bottom - top
-	if w <= 0 || h <= 0 {
+	if w <= 0 || h <= 0 || tooLarge(w, h) {
 		return
 	}
 
@@ -2057,7 +2031,6 @@ func (g *GfxHandler) onCacheToSurface(data []byte) {
 		return
 	}
 
-	g.updatesBuf = g.updatesBuf[:0]
 	offset := 6
 	for i := 0; i < int(destCount); i++ {
 		if offset+4 > len(data) {
@@ -2075,16 +2048,14 @@ func (g *GfxHandler) onCacheToSurface(data []byte) {
 			copy(region, ce.data)
 			destL := int(s.outputX) + dx
 			destT := int(s.outputY) + dy
-			g.updatesBuf = append(g.updatesBuf, BitmapUpdate{
+			g.queueUpdate(BitmapUpdate{
 				DestLeft: destL, DestTop: destT,
 				DestRight: destL + ce.width - 1, DestBottom: destT + ce.height - 1,
 				Width: ce.width, Height: ce.height, Bpp: 4, Data: region,
 			})
 		}
 	}
-	if len(g.updatesBuf) > 0 {
-		g.emitAndReleaseUpdates(g.updatesBuf)
-	}
+	g.flushUpdates()
 }
 
 func (g *GfxHandler) onEvictCacheEntry(data []byte) {
@@ -2109,9 +2080,11 @@ func (g *GfxHandler) emitCaVideoRects(s *surface, rects []rfxRect) {
 	if !s.mapped || g.onBitmap == nil || len(rects) == 0 {
 		return
 	}
-	g.updatesBuf = g.updatesBuf[:0]
 	stride := int(s.width) * 4
 	for _, rc := range rects {
+		if tooLarge(rc.w, rc.h) {
+			continue
+		}
 		needed := rc.w * rc.h * 4
 		region := acquireBitmapBuf(needed)
 		rowBytes := rc.w * 4
@@ -2124,13 +2097,13 @@ func (g *GfxHandler) emitCaVideoRects(s *surface, rects []rfxRect) {
 		}
 		destL := int(s.outputX) + rc.x
 		destT := int(s.outputY) + rc.y
-		g.updatesBuf = append(g.updatesBuf, BitmapUpdate{
+		g.queueUpdate(BitmapUpdate{
 			DestLeft: destL, DestTop: destT,
 			DestRight: destL + rc.w - 1, DestBottom: destT + rc.h - 1,
 			Width: rc.w, Height: rc.h, Bpp: 4, Data: region,
 		})
 	}
-	g.emitAndReleaseUpdates(g.updatesBuf)
+	g.flushUpdates()
 }
 
 func blitToSurface(s *surface, x, y, w, h int, src []byte) {
@@ -2556,6 +2529,9 @@ func (ctx *clearCodecCtx) decodeBands(data []byte, surfW, surfH int, out []byte)
 			continue
 		}
 		bandHeight := yEnd - yStart + 1
+		if bandHeight > maxBandHeight {
+			return
+		}
 		vBarCount := xEnd - xStart + 1
 		colorBkg := uint32(blueBg) | uint32(greenBg)<<8 | uint32(redBg)<<16 | uint32(0xFF)<<24
 

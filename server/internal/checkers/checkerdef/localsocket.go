@@ -271,6 +271,13 @@ func dialUnix(ctx context.Context, path string, timeout time.Duration) (net.Conn
 // read gateCtx (the execution context, which carries the allowlist, the guard
 // and the tunnel); the dial itself honors the context it is called with.
 func LocalSocketDialer(gateCtx context.Context, path string, timeout time.Duration) ContextDialer {
+	if relayed(gateCtx) {
+		// An isolated child: the parent runs the gates and dials.
+		return DialerFunc(func(dialCtx context.Context, _, _ string) (net.Conn, error) {
+			return TunnelDialerFrom(gateCtx).DialContext(dialCtx, "unix", path)
+		})
+	}
+
 	return DialerFunc(func(dialCtx context.Context, _, _ string) (net.Conn, error) {
 		if err := CheckLocalSocket(gateCtx, path); err != nil {
 			return nil, err

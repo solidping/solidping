@@ -59,13 +59,16 @@ func WriteLength(value int, w io.Writer) {
 func ReadLength(r io.Reader) (uint16, error) {
 	b, err := core.ReadUInt8(r)
 	if err != nil {
-		return 0, nil
+		return 0, err
 	}
 	var size uint16
 	if b&0x80 > 0 {
 		b = b &^ 0x80
 		size = uint16(b) << 8
-		left, _ := core.ReadUInt8(r)
+		left, err := core.ReadUInt8(r)
+		if err != nil {
+			return 0, err
+		}
 		size += uint16(left)
 	} else {
 		size = uint16(b)

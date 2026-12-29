@@ -199,11 +199,6 @@ func (h *Handler) Sender(s core.ChannelSender) {
 
 // Process handles data from the static virtual channel (already reassembled).
 func (h *Handler) Process(s []byte) {
-	defer func() {
-		if r := recover(); r != nil {
-			slog.Error("rdpsnd: panic in Process", "err", r)
-		}
-	}()
 	h.viaDvc = false
 	h.ProcessData(s)
 }

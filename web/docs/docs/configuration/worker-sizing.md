@@ -87,3 +87,29 @@ is read at start, and the number of workers belongs to whatever runs them.
 | `SP_SCHEDULING_REVIEW_APPLY_SPREAD` | `true` | `false` makes the daily review report the moves it would make, without making them |
 | `SP_SCHEDULING_REVIEW_PEAK_RATIO` | `1.5` | A second is crowded above this multiple of the region's average load |
 | `SP_SCHEDULING_REVIEW_MAX_MOVES_PERCENT` | `2` | At most this share of the movable checks moves in one review |
+
+## Check processes
+
+The database checks (ClickHouse, Kafka, MongoDB, MySQL, Oracle, PostgreSQL,
+Redis, SQL Server), the FTP check and the authenticated RDP sessions do not run
+in the worker itself. Each run gets a child process with a memory limit, so a
+target that sends a malformed or oversized reply can only end its own check:
+that check reports `error`, and the others carry on.
+
+In a process list they appear as `solidping-check-<type>` (for example
+`solidping-check-redis`). An idle one is reused by the next checks of its type,
+at most four per type are kept, and one that has nothing to do ends after two
+minutes. A child opens no connection of its own: the worker does it, with the
+[egress rules](/configuration/egress-policy) and the tunnels of the check.
+
+Each process takes a few tens of MiB, shared in part with the worker. Under a
+container memory limit, leave room for as many of them as checks of these types
+run at the same time.
+
+| Variable | Default | Effect |
+|---|---|---|
+| `SP_CHECK_MEMORY_LIMIT_MB` | `128` | Memory limit of a check process, in MiB (minimum 32). An RDP session gets what its desktop needs on top |
+| `SP_JS_CGROUP` | unset | Linux: a delegated cgroup v2 directory, shared with the [script processes](/features/javascript-checks#process-isolation). Each check process gets a sub-cgroup of it with `memory.max` set |
+
+Set them on every worker and private-location agent. The isolation itself
+cannot be turned off.

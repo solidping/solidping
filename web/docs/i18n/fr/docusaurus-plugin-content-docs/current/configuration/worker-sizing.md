@@ -79,3 +79,31 @@ démarrage, et le nombre de workers appartient à ce qui les exécute.
 | `SP_SCHEDULING_REVIEW_APPLY_SPREAD` | `true` | `false` fait que la revue quotidienne rapporte les déplacements qu'elle ferait, sans les faire |
 | `SP_SCHEDULING_REVIEW_PEAK_RATIO` | `1.5` | Une seconde est encombrée au-delà de ce multiple de la charge moyenne de la région |
 | `SP_SCHEDULING_REVIEW_MAX_MOVES_PERCENT` | `2` | Au plus cette part des contrôles déplaçables est déplacée en une revue |
+
+## Processus de contrôle {#check-processes}
+
+Les contrôles de bases de données (ClickHouse, Kafka, MongoDB, MySQL, Oracle,
+PostgreSQL, Redis, SQL Server), le contrôle FTP et les sessions RDP
+authentifiées ne tournent pas dans le worker lui-même. Chaque exécution a un
+processus enfant avec une limite mémoire : une cible qui envoie une réponse
+malformée ou démesurée ne peut mettre fin qu'à son propre contrôle. Celui-ci
+rapporte `error`, et les autres continuent.
+
+Dans une liste de processus ils apparaissent sous le nom
+`solidping-check-<type>` (par exemple `solidping-check-redis`). Un processus
+inactif est réutilisé par les contrôles suivants de son type, quatre au plus
+sont gardés par type, et celui qui n'a rien à faire se termine après deux
+minutes. Un enfant n'ouvre aucune connexion lui-même : le worker le fait, avec
+les [règles d'egress](/configuration/egress-policy) et les tunnels du contrôle.
+
+Chaque processus prend quelques dizaines de Mio, en partie partagés avec le
+worker. Sous une limite mémoire de conteneur, prévoyez la place d'autant de
+processus que de contrôles de ces types qui tournent en même temps.
+
+| Variable | Défaut | Effet |
+|---|---|---|
+| `SP_CHECK_MEMORY_LIMIT_MB` | `128` | Limite mémoire d'un processus de contrôle, en Mio (minimum 32). Une session RDP reçoit en plus ce que son bureau demande |
+| `SP_JS_CGROUP` | unset | Linux : un répertoire cgroup v2 délégué, partagé avec les [processus script](/features/javascript-checks#process-isolation). Chaque processus de contrôle reçoit un sous-cgroup de celui-ci avec `memory.max` défini |
+
+À définir sur chaque worker et chaque agent d'emplacement privé. L'isolation
+elle-même ne peut pas être désactivée.

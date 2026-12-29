@@ -1,24 +1,47 @@
 package core
 
 import (
+	"bytes"
 	"encoding/binary"
+	"errors"
 	"io"
 )
 
 type ReadBytesComplete func(result []byte, err error)
 
 func StartReadBytes(len int, r io.Reader, cb ReadBytesComplete) {
-	b := make([]byte, len)
 	go func() {
-		_, err := io.ReadFull(r, b)
+		defer Recover("read", func(err error) { cb(nil, err) })
+		b, err := ReadBytes(len, r)
 		cb(b, err)
 	}()
 }
 
+// readChunk is what ReadBytes reserves ahead of the data: a longer length is
+// only believed as its bytes arrive.
+const readChunk = 64 * 1024
+
+// ErrInvalidLength is a negative length: one the server sent, less the header
+// it is supposed to count.
+var ErrInvalidLength = errors.New("invalid length")
+
+// ReadBytes reads len bytes. It returns what it read along with the error when
+// there are fewer.
 func ReadBytes(len int, r io.Reader) ([]byte, error) {
-	b := make([]byte, len)
-	length, err := io.ReadFull(r, b)
-	return b[:length], err
+	if len < 0 {
+		return nil, ErrInvalidLength
+	}
+	if len <= readChunk {
+		b := make([]byte, len)
+		length, err := io.ReadFull(r, b)
+		return b[:length], err
+	}
+	buf := &bytes.Buffer{}
+	n, err := io.CopyN(buf, r, int64(len))
+	if err == io.EOF && n > 0 {
+		err = io.ErrUnexpectedEOF
+	}
+	return buf.Bytes(), err
 }
 
 func ReadByte(r io.Reader) (byte, error) {

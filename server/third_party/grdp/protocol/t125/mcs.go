@@ -202,6 +202,9 @@ func ReadConnectResponse(r io.Reader) (*ConnectResponse, error) {
 	}
 
 	c.calledConnectId, err = ber.ReadInteger(r)
+	if err != nil {
+		return nil, err
+	}
 	c.domainParameters, err = ReadDomainParameters(r)
 	if err != nil {
 		return nil, err
@@ -209,7 +212,10 @@ func ReadConnectResponse(r io.Reader) (*ConnectResponse, error) {
 	if !ber.ReadUniversalTag(ber.TAG_OCTET_STRING, false, r) {
 		return nil, errors.New("invalid expected BER tag")
 	}
-	dataLen, _ := ber.ReadLength(r)
+	dataLen, err := ber.ReadLength(r)
+	if err != nil {
+		return nil, err
+	}
 	c.userData, err = core.ReadBytes(dataLen, r)
 	return c, err
 }
@@ -376,6 +382,11 @@ func (c *MCSClient) recvConnectResponse(s []byte) {
 			slog.Warn("recvConnectResponse: unhandled server gcc block", "type", reflect.TypeOf(v))
 		}
 	}
+	// The rest of the sequence reads them all.
+	if c.serverCoreData == nil || c.serverSecurityData == nil || c.serverNetworkData == nil {
+		c.Emit("error", errors.New("mcs: incomplete connect response from the server"))
+		return
+	}
 	c.sendErectDomainRequest()
 	c.sendAttachUserRequest()
 
@@ -421,7 +432,11 @@ func (c *MCSClient) recvAttachUserConfirm(s []byte) {
 		return
 	}
 
-	userId, _ := per.ReadInteger16(r)
+	userId, err := per.ReadInteger16(r)
+	if err != nil {
+		c.Emit("error", err)
+		return
+	}
 	userId += MCS_USERCHANNEL_BASE
 	c.userId = userId
 
@@ -440,7 +455,7 @@ func (c *MCSClient) connectChannels() {
 			return
 		}
 
-		if c.nbChannelRequested < int(c.serverNetworkData.ChannelCount) {
+		if c.nbChannelRequested < len(c.serverNetworkData.ChannelIdArray) {
 			// static virtual channel
 			chanId := c.serverNetworkData.ChannelIdArray[c.nbChannelRequested]
 			c.nbChannelRequested++
@@ -499,7 +514,11 @@ func (c *MCSClient) recvData(s []byte) {
 
 	channelId, _ := per.ReadInteger16(r)
 	per.ReadEnumerates(r)
-	size, _ := per.ReadLength(r)
+	size, err := per.ReadLength(r)
+	if err != nil {
+		c.Emit("error", fmt.Errorf("mcs: truncated data packet of %d bytes: %w", len(s), err))
+		return
+	}
 	// channel ID doesn't match a requested layer
 	found := false
 	channelName := ""
@@ -550,13 +569,19 @@ func (c *MCSClient) recvChannelJoinConfirm(s []byte) {
 		return
 	}
 
-	channelId, _ := per.ReadInteger16(r)
+	channelId, err := per.ReadInteger16(r)
+	if err != nil {
+		c.Emit("error", err)
+		return
+	}
 	if (confirm != 0) && (channelId == uint16(MCS_GLOBAL_CHANNEL_ID) || channelId == c.userId) {
 		c.Emit("error", errors.New("NODE_RDP_PROTOCOL_T125_MCS_SERVER_MUST_CONFIRM_STATIC_CHANNEL"))
 		return
 	}
 	if confirm == 0 {
-		for i := 0; i < int(c.serverNetworkData.ChannelCount); i++ {
+		// The server may list more channels than the client asked for.
+		known := min(len(c.serverNetworkData.ChannelIdArray), len(c.clientNetworkData.ChannelDefArray))
+		for i := 0; i < known; i++ {
 			if channelId == c.serverNetworkData.ChannelIdArray[i] {
 				var t MCSChannelInfo
 				t.ID = channelId

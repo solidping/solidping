@@ -36,7 +36,7 @@
     },
     "configuration/index.md": {
       "sourceHash": "sha256:a98bc78da66a02525baa37dcb25e4033dc092fda0d80c05746782d4adba0176a",
-      "translatedHash": "sha256:4348abd4af4573fc205717d771d9387f9a30b94e6d71e8b052c7d73211a8d246"
+      "translatedHash": "sha256:768fde5eb50e5afd4e42af08f7434827f82fcc94d07ed742c0856f1bc152c884"
     },
     "configuration/notifications.md": {
       "sourceHash": "sha256:17196c7a81c4317275dc49ae3f9a95e0b66313d20bef9becf77d3491a7ff1308",
@@ -80,7 +80,7 @@
     },
     "configuration/worker-sizing.md": {
       "sourceHash": "sha256:b50d9a0a2f2f7988091179a14658993f91454cb0c40857509ef4f0e048354ae4",
-      "translatedHash": "sha256:6312d6450074ebdb8f830ea562965a3fbbc5c02549743f3d1525f37ba328c894"
+      "translatedHash": "sha256:5bb77296d6439a6b688a6986e823ff9f1bb478fb446ab8420f5017b64ce35733"
     },
     "features/access-review.md": {
       "sourceHash": "sha256:d612fc57d6b3294310eb200b603566f102f1df7237c802b81093bcd4f203a35f",

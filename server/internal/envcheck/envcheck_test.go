@@ -217,3 +217,11 @@ func TestCheckEnvironCheckEnvAllowlistRecognized(t *testing.T) {
 	r := require.New(t)
 	r.Empty(checkEnviron([]string{"SP_CHECK_ENV_ALLOWLIST=SP_ACME_TOKEN,SP_ACME_PASSWORD"}))
 }
+
+// TestCheckEnvironCheckProcessRecognized: the settings of the check processes
+// (spec 2026-12-29-02) are read by internal/checkers/isolation.
+func TestCheckEnvironCheckProcessRecognized(t *testing.T) {
+	t.Parallel()
+
+	require.Empty(t, checkEnviron([]string{"SP_CHECK_MEMORY_LIMIT_MB=256", "SP_CHECK_CHILD=redis"}))
+}

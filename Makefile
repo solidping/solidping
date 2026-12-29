@@ -178,6 +178,8 @@ scenario-test: build-scenario ## Run scenario smoke test against a local dev ser
 
 # Bench knobs (override per invocation, e.g. `make bench-checks BENCH_CHECKS=500`).
 BENCH_CHECKS   ?= 200
+# http, or redis: a type that runs in a child process, like every database check.
+BENCH_TYPE     ?= http
 BENCH_DURATION ?= 2m
 BENCH_PERIOD   ?= 10s
 BENCH_PORT     ?= 4001
@@ -209,6 +211,7 @@ bench-checks-sqlite: build build-loadgen ## Run loadgen against a SQLite-backed 
 		-api-url http://127.0.0.1:$(BENCH_PORT) \
 		-backend sqlite \
 		-checks $(BENCH_CHECKS) \
+		-type $(BENCH_TYPE) \
 		-duration $(BENCH_DURATION) \
 		-period $(BENCH_PERIOD) \
 		-scrape-token $(BENCH_METRICS_TOKEN) \
@@ -235,6 +238,7 @@ bench-checks-postgres: build build-loadgen ## Run loadgen against a PostgreSQL-b
 		-api-url http://127.0.0.1:$(BENCH_PORT) \
 		-backend postgres \
 		-checks $(BENCH_CHECKS) \
+		-type $(BENCH_TYPE) \
 		-duration $(BENCH_DURATION) \
 		-period $(BENCH_PERIOD) \
 		-scrape-token $(BENCH_METRICS_TOKEN) \

@@ -434,10 +434,8 @@ function IncidentDetailPage() {
   const unsnoozeIncident = useUnsnoozeIncident(org);
   const resolveIncident = useResolveIncident(org);
   const resolvePublication = useResolveIncidentPublication(org);
-  const { data: publications } = useIncidentPublicationsForIncident(
-    org,
-    incidentUid,
-  );
+  const { data: publications, isLoading: publicationsLoading } =
+    useIncidentPublicationsForIncident(org, incidentUid);
   const { data: allStatusPages } = useStatusPages(org);
   const [resolveOpen, setResolveOpen] = useState(false);
   const openPublications = (publications ?? []).filter(
@@ -777,7 +775,9 @@ function IncidentDetailPage() {
               data-testid="incident-resolve-button"
               aria-label={t("actions.resolve")}
               onClick={handleResolve}
-              disabled={resolveIncident.isPending}
+              // Until the publications are known, a click would resolve
+              // without offering to resolve them too.
+              disabled={resolveIncident.isPending || publicationsLoading}
             >
               {resolveIncident.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin sm:mr-2" />
