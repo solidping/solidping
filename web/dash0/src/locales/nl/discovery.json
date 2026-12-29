@@ -1,0 +1,240 @@
+{
+  "title": "Netwerk ontdekken",
+  "subtitle": "Checks die opsommen wat hun doel bevat, stellen er checks voor voor",
+  "newListingCheck": "Nieuwe check met inventaris",
+  "noChecks": "Nog geen checks ontdekt",
+  "noChecksDescription": "Start een scan om voorgestelde checks te ontdekken, of wacht tot de huidige scan klaar is.",
+  "group": "Groep",
+  "selectAll": "Alles selecteren",
+  "selectAllInGroup": "Alles in de groep selecteren",
+  "promoteSelected": "Selectie overnemen ({{count}})",
+  "dismissSelected": "Selectie negeren ({{count}})",
+  "ip": "IP-adres",
+  "hostname": "Hostnaam",
+  "icmpReachable": "ICMP",
+  "status": "Status",
+  "promoted": "Overgenomen",
+  "pending": "In afwachting",
+  "dismiss": "Negeren",
+  "dismissGroup": "Groep negeren",
+  "dismissed": "Genegeerd",
+  "dismissFailed": "Negeren mislukt",
+  "confirmation": "Ik bevestig dat de genoemde netwerken van mij zijn of dat ik toestemming heb om ze te scannen.",
+  "advanced": "Geavanceerde opties",
+  "replicaCount": "{{ready}}/{{desired}} gereed",
+  "cancel": "Annuleren",
+  "name": "Naam van de check",
+  "slug": "Slug",
+  "period": "Periode van de check",
+  "promoted_success": "Checks aangemaakt",
+  "promoted_failed": "Kan de checks niet overnemen",
+  "back": "Terug",
+  "refresh": "Vernieuwen",
+  "source": "Bron",
+  "sourceLabel": {
+    "lan": "LAN",
+    "freebox": "Freebox",
+    "container": "Container",
+    "kubernetes": "Kubernetes",
+    "pterodactyl": "Pterodactyl"
+  },
+  "method": {
+    "lan": "IP-bereik (LAN)",
+    "freebox": "Freebox",
+    "container": "Containers",
+    "kubernetes": "Kubernetes"
+  },
+  "runsFrom": "Draait vanuit {{region}}",
+  "dismissConfirmTitle": "Deze suggestie negeren?",
+  "dismissGroupConfirmTitle": "De suggesties van deze groep negeren?",
+  "dismissSelectedConfirmTitle": "De geselecteerde suggesties negeren ({{count}})?",
+  "restore": "Terugzetten",
+  "restored": "Suggestie teruggezet",
+  "restoreFailed": "Kan de suggestie niet terugzetten",
+  "state": {
+    "gone": "Verdwenen"
+  },
+  "tabs": {
+    "suggested": "Voorgesteld",
+    "new": "Nieuw",
+    "promoted": "Overgenomen",
+    "gone": "Verdwenen",
+    "dismissed": "Genegeerd"
+  },
+  "relation": {
+    "label": "Verband met de bron",
+    "depends": "Afhankelijk van de bron",
+    "autonomous": "Zelfstandig",
+    "through": "Loopt via de bron"
+  },
+  "form": {
+    "toggle": "Checks voorstellen voor wat deze check vindt",
+    "adminsOnly": "Alleen beheerders",
+    "hintDocker": "De check somt ook de containers van dit Docker-endpoint op en stelt er bij Ontdekken checks voor voor. Er wordt niets vanzelf aangemaakt: een beheerder neemt een suggestie over, en een overgenomen check is afhankelijk van deze check.",
+    "hintGeneric": "De check somt ook op wat zijn doel bevat en stelt er bij Ontdekken checks voor voor. Er wordt niets vanzelf aangemaakt: een beheerder neemt een suggestie over, en een overgenomen check is afhankelijk van deze check.",
+    "readOnly": "Alleen een beheerder kan deze instelling wijzigen. Als je de check opslaat, blijft ze zoals ze is.",
+    "period": "Inventaris elke",
+    "periods": {
+      "5m": "5 minuten",
+      "15m": "15 minuten",
+      "1h": "1 uur",
+      "6h": "6 uur",
+      "24h": "24 uur"
+    },
+    "goneAfter": "Verdwenen na",
+    "goneAfterSuffix_one": "inventaris zonder dit item",
+    "goneAfterSuffix_other": "inventarissen zonder dit item",
+    "goneHint_one": "Iets dat in {{count}} inventaris ontbreekt, hier {{duration}}, wordt als verdwenen gemarkeerd. Verhoog dit voor dingen die komen en gaan.",
+    "goneHint_other": "Iets dat in {{count}} inventarissen achter elkaar ontbreekt, hier {{duration}}, wordt als verdwenen gemarkeerd. Verhoog dit voor dingen die komen en gaan.",
+    "whereServer": "De check maakt de inventaris vanuit de regio’s waarin hij draait.",
+    "whereRegions": "De check maakt de inventaris vanuit {{regions}}, met de agents van die locatie.",
+    "noCapableAgent": "Geen enkele agent van {{regions}} meldt dat hij checks kan ontdekken: de check maakt daar geen inventaris totdat een agent is bijgewerkt of toestemming krijgt (SP_AGENT_CHECK_DISCOVERY_ENABLED).",
+    "when": "Wanneer",
+    "schedulePeriodic": "Volgens een schema",
+    "scheduleManual": "Alleen als ik erom vraag",
+    "manualHint": "De check maakt alleen een inventaris als een beheerder op ‘Nu ontdekken’ klikt. Wat hij vond, wordt nooit als verdwenen gemarkeerd.",
+    "hintDockerAuto": "De check somt ook de containers van dit Docker-endpoint op en maakt er checks voor aan, die afhankelijk zijn van deze check. Een check wordt gepauzeerd als zijn container wordt verwijderd, en hervat als die terug is.",
+    "autoCreate": "Checks automatisch aanmaken",
+    "autoCreateOptions": {
+      "off": "Nooit, alleen voorstellen",
+      "labeled": "Voor containers met een label",
+      "all": "Voor alle containers"
+    },
+    "labeledNote": "Er wordt een check aangemaakt voor elke container met het label solidping.auto=true, of met een label solidping.check.<key>.",
+    "allNote": "Er wordt een check aangemaakt voor elke container van deze host, behalve die met het label solidping.enable=false.",
+    "allServersOption": "Voor alle servers",
+    "allServersNote": "Er wordt een check aangemaakt voor elke server die de sleutel kan zien. Verwijder een check om zijn server over te slaan.",
+    "hintServersAuto": "De check somt ook de servers van dit paneel op en maakt er checks voor aan. Een check wordt gepauzeerd als zijn server wordt verwijderd, en hervat als die terug is.",
+    "address": "Adres van de Docker-host",
+    "addressHint": "Hostnaam of IP-adres waarop de gepubliceerde poorten van de containers antwoorden.",
+    "addressMissing": "Zonder dit adres wordt er voor de gepubliceerde poorten geen check aangemaakt."
+  },
+  "sources": {
+    "title": "Vanuit checks",
+    "empty": "Nog geen enkele check somt op wat zijn doel bevat. Ontdekken zet je aan in het formulier van een check.",
+    "emptyDocs": "Hoe het werkt",
+    "notListing": "Geen inventaris: {{reason}}",
+    "errors": {
+      "no_capable_worker": "geen agent kan een inventaris maken",
+      "list_failed": "de laatste inventaris is mislukt",
+      "payload_rejected": "de agent stuurde een ongeldige inventaris",
+      "inventory_full": "de organisatie heeft te veel suggesties",
+      "not_supported": "dit type kan geen inventaris maken",
+      "quota_exceeded": "het dagelijkse adressentegoed is op",
+      "discovery_disabled": "de agent staat geen LAN-scans toe (SP_AGENT_DISCOVERY_ENABLED)",
+      "discovery_not_allowed": "het bereik valt buiten de toegestane bereiken van de agent (SP_AGENT_DISCOVERY_CIDRS)",
+      "egress_refused": "het egress-beleid weigert het bereik",
+      "FREEBOX_NOT_GRANTED": "er is geen toestemming voor de Freebox-verbinding"
+    },
+    "incomplete": "Onvolledig",
+    "neverListed": "Nog geen inventaris",
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} items",
+    "server": "Server",
+    "columns": {
+      "check": "Check",
+      "runsFrom": "Draait vanuit",
+      "lastListing": "Laatste inventaris"
+    },
+    "warnings": {
+      "check_quota_reached": "Maximaal aantal checks bereikt: sommige checks zijn niet aangemaakt",
+      "agent_outdated": "Werk de agent bij: hij kan niet melden wat er is verwijderd, dus er wordt geen check gepauzeerd"
+    }
+  },
+  "suggestions": {
+    "title": "Suggesties van {{name}}",
+    "off": "Ontdekken staat uit voor deze check. Zet het aan in het formulier van de check.",
+    "openCheck": "Check openen",
+    "empty": {
+      "new": "Geen nieuwe suggesties",
+      "promoted": "Niets overgenomen",
+      "gone": "Niets verdwenen",
+      "dismissed": "Niets genegeerd"
+    },
+    "emptyDescription": "Gebruik Nu ontdekken om opnieuw een inventaris te maken zonder op het schema te wachten.",
+    "goneNote": "Een verdwenen check blijft draaien, behalve een check die door Ontdekken is aangemaakt: die staat op pauze tot het item terug is. De markering verdwijnt als het item weer in de inventaris staat.",
+    "automatic": "Automatisch",
+    "creationError": "Check niet aangemaakt: {{message}}",
+    "labelErrorsTitle": "Genegeerde labels",
+    "labelErrors": {
+      "unknown_label": "onbekend label",
+      "invalid_key": "de naam na solidping.check. is niet geldig",
+      "invalid_url": "geen geldige URL",
+      "unsupported_scheme": "alleen http://, https:// en tcp:// worden ondersteund",
+      "invalid_boolean": "moet true of false zijn",
+      "invalid_name": "geen geldige naam",
+      "invalid_period": "geen geldige periode",
+      "truncated": "te veel of te lange labels, sommige zijn genegeerd"
+    }
+  },
+  "discoverNow": {
+    "button": "Nu ontdekken",
+    "listing": "Inventaris maken…",
+    "started": "Inventaris gestart",
+    "listingActive": "Er loopt al een inventaris",
+    "notStarted": "Geen inventaris gestart: {{reason}}",
+    "reasons": {
+      "no_capable_worker": "geen agent kan een inventaris maken",
+      "not_due": "nog niet aan de beurt",
+      "discovery_off": "ontdekken staat uit voor deze check",
+      "listing_active": "er loopt al een inventaris"
+    },
+    "off": "Ontdekken staat uit voor deze check",
+    "failed": "Kan geen inventaris starten"
+  },
+  "sourceCard": {
+    "title": "Ontdekken",
+    "suggestions": "Suggesties bekijken",
+    "counts": {
+      "listed": "In de inventaris",
+      "new": "Nieuw",
+      "promoted": "Overgenomen",
+      "gone": "Verdwenen"
+    },
+    "lastListing": "Laatste inventaris vanuit {{region}}:",
+    "dependents": "Checks die van deze check afhankelijk zijn",
+    "noDependents": "Nog geen suggestie overgenomen.",
+    "goneSince": "Verdwenen sinds"
+  },
+  "promotedCard": {
+    "title": "Ontdekken",
+    "foundBy": "Gevonden door",
+    "lastSeen": "Laatst gezien",
+    "inStep": "Blijft bijgewerkt",
+    "keptInStep": "Ontdekken werkt deze check bij als de bron verandert",
+    "notUpdated": "Niet bijgewerkt door Ontdekken: {{fields}} met de hand gewijzigd",
+    "fields": {
+      "name": "naam",
+      "config": {
+        "containerName": "containernaam",
+        "port": "poort",
+        "url": "doel-URL",
+        "host": "host"
+      }
+    },
+    "managed": "Niet bijgewerkt door Ontdekken: de check wordt als code beheerd.",
+    "reconcileError": "Ontdekken kon de check niet bijwerken: {{message}}"
+  },
+  "gone": {
+    "title": "Verdwenen uit de bron",
+    "descriptionPrefix": "De bron",
+    "description_one": "ziet dit item niet meer: het ontbrak in {{count}} inventaris",
+    "description_other": "ziet dit item niet meer: het ontbrak in {{count}} inventarissen achter elkaar",
+    "keepsRunning": "De check blijft draaien. Deze melding verdwijnt als het item terugkomt.",
+    "pause": "Pauzeren",
+    "delete": "Check verwijderen",
+    "badge": "Verdwenen uit de bron",
+    "filter": "Verdwenen uit de bron",
+    "listNotice": "Dit zijn de checks die niet meer in hun bron voorkomen.",
+    "showAll": "Alle checks tonen",
+    "paused": "De check staat op pauze. Deze melding verdwijnt als het item terugkomt."
+  },
+  "pastScans": {
+    "title": "Uit eerdere scans",
+    "description": "Gevonden door de scans van eerdere versies. Scans bestaan niet meer: een check met inventaris komt ervoor in de plaats. Je kunt deze suggesties nog overnemen of negeren."
+  },
+  "schedule": {
+    "every": "Inventaris elke {{period}}",
+    "onDemand": "Inventaris op verzoek"
+  }
+}

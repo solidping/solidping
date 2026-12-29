@@ -71,6 +71,7 @@ func TestSubscriberUpdateMailFollowsThePageLanguage(t *testing.T) {
 			i18n.LangKorean:    "새 인시던트",
 			i18n.LangItalian:   "Nuovo incidente",
 			i18n.LangUkrainian: "Новий інцидент",
+			i18n.LangDutch:     "Nieuw incident",
 		},
 		"update": {
 			"en": "Status update", "fr": "Mise à jour", "de": "Status-Update",
@@ -82,6 +83,7 @@ func TestSubscriberUpdateMailFollowsThePageLanguage(t *testing.T) {
 			i18n.LangKorean:    "상태 업데이트",
 			i18n.LangItalian:   "Aggiornamento di stato",
 			i18n.LangUkrainian: "Оновлення статусу",
+			i18n.LangDutch:     "Statusupdate",
 		},
 		"resolved": {
 			"en": "Resolved", "fr": "Résolu", "de": "Behoben",
@@ -93,6 +95,7 @@ func TestSubscriberUpdateMailFollowsThePageLanguage(t *testing.T) {
 			i18n.LangKorean:    "해결됨",
 			i18n.LangItalian:   "Risolto",
 			i18n.LangUkrainian: "Вирішено",
+			i18n.LangDutch:     "Opgelost",
 		},
 	}
 	common := map[string]subscriberCopy{
@@ -175,6 +178,13 @@ func TestSubscriberUpdateMailFollowsThePageLanguage(t *testing.T) {
 			unsubscribeLine: "Відписатися: " +
 				"https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
 			moreInfo: "Докладніше: https://status.example.com/s/acme/acme-status",
+		},
+		i18n.LangDutch: {
+			subject: "Acme Status: API outage",
+			reason:  "Je ontvangt dit omdat je geabonneerd bent op Acme Status.",
+			unsubscribeLine: "Afmelden: " +
+				"https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
+			moreInfo: "Meer informatie: https://status.example.com/s/acme/acme-status",
 		},
 	}
 	incidentUID := "incident-1"
@@ -333,6 +343,11 @@ func TestSubscriberConfirmMailFollowsThePageLanguage(t *testing.T) {
 			"Підтвердьте свою підписку",
 			"Підтвердити підписку",
 		},
+		i18n.LangDutch: {
+			"Bevestig je abonnement op Acme Status",
+			"Bevestig je abonnement",
+			"Abonnement bevestigen",
+		},
 	}
 
 	for _, lang := range i18n.Supported() {
@@ -456,6 +471,13 @@ func TestSubscriberLandingPagesFollowThePageLanguage(t *testing.T) {
 			"<h1 style=\"font-size:22px;color:#1a1a2e;\">Ви відписалися</h1>" +
 				"<p>Ви більше не отримуватимете оновлення сторінки Acme Status.</p>",
 			"Повернутися на сторінку статусу",
+		},
+		i18n.LangDutch: {
+			"<h1 style=\"font-size:22px;color:#1a1a2e;\">Abonnement bevestigd</h1>" +
+				"<p>Je bent nu geabonneerd op updates van Acme Status.</p>",
+			"<h1 style=\"font-size:22px;color:#1a1a2e;\">Afgemeld</h1>" +
+				"<p>Je ontvangt geen updates van Acme Status meer.</p>",
+			"Terug naar de statuspagina",
 		},
 	}
 
@@ -600,6 +622,7 @@ func TestSubscriberLandingPageOfAnUnknownLinkFollowsTheBrowser(t *testing.T) {
 		{"regional", "fr-CH, fr;q=0.9, en;q=0.8", "fr", "Lien expiré"},
 		{"first supported by weight", "it, en;q=0.3, de;q=0.5", "it", "Link scaduto"},
 		{"uk wins by weight", "uk-UA, uk;q=0.9, en;q=0.5", "uk", "Строк дії посилання минув"},
+		{"nl wins by weight", "nl-BE, nl;q=0.9, en;q=0.5", "nl", "Link verlopen"},
 		{"a zero weight is a refusal", "fr;q=0, es;q=0.2", "es", "Enlace caducado"},
 	}
 

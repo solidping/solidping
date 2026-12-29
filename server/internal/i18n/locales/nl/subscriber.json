@@ -1,0 +1,64 @@
+{
+  "confirm": {
+    "subject": "Bevestig je abonnement op {page}",
+    "preheader": "Bevestig je adres om updates van {page} te ontvangen.",
+    "heading": "Bevestig je abonnement",
+    "intro": "Je wilt statusupdates ontvangen voor <strong>{page}</strong>. Bevestig je e-mailadres om de meldingen te ontvangen.",
+    "button": "Abonnement bevestigen",
+    "ignore": "Heb je hier niet om gevraagd? Dan kun je deze e-mail gerust negeren.",
+    "textIntro": "Je wilt statusupdates ontvangen. Bevestig je e-mailadres:"
+  },
+  "update": {
+    "subject": "{page}: {title}",
+    "kind": {
+      "incidentOpened": "Nieuw incident",
+      "update": "Statusupdate",
+      "resolved": "Opgelost",
+      "maintenance": "Gepland onderhoud"
+    },
+    "viewStatusPage": "Statuspagina bekijken",
+    "moreInfo": "Meer informatie",
+    "reason": "Je ontvangt dit omdat je geabonneerd bent op {page}.",
+    "components": "Getroffen onderdelen",
+    "componentChange": "{name}: {from} → {to}",
+    "componentImpact": "{name}: {impact}",
+    "impact": {
+      "operational": "Operationeel",
+      "degraded_performance": "Verminderde prestaties",
+      "partial_outage": "Gedeeltelijke storing",
+      "major_outage": "Grote storing"
+    }
+  },
+  "landing": {
+    "confirmed": {
+      "title": "Abonnement bevestigd",
+      "body": "Je bent nu geabonneerd op updates van {page}."
+    },
+    "unsubscribed": {
+      "title": "Afgemeld",
+      "body": "Je ontvangt geen updates van {page} meer."
+    },
+    "expired": {
+      "title": "Link verlopen",
+      "body": "Deze link is niet meer geldig. Mogelijk is hij al gebruikt."
+    },
+    "failed": {
+      "title": "Er is iets misgegaan",
+      "body": "Probeer het later opnieuw."
+    },
+    "back": "Terug naar de statuspagina",
+    "linkExpired": {
+      "title": "Deze link is verlopen",
+      "body": "Afmeldlinks verlopen na een jaar. We kunnen een nieuwe sturen naar het adres waarmee je je hebt geabonneerd.",
+      "button": "Stuur me een nieuwe link"
+    },
+    "linkSent": {
+      "title": "Kijk in je inbox",
+      "body": "Als dit abonnement nog actief is, is er een nieuwe afmeldlink onderweg naar het bijbehorende adres."
+    }
+  },
+  "freshLink": {
+    "title": "Je nieuwe afmeldlink",
+    "body": "Je hebt om een nieuwe afmeldlink gevraagd. Gebruik de afmeldlink onderaan deze e-mail."
+  }
+}

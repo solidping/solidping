@@ -43,6 +43,10 @@ func TestNormalize(t *testing.T) {
 		"uk-UA":       "uk",
 		"uk_UA":       "uk",
 		"UK":          "uk",
+		"nl":          "nl",
+		"nl-NL":       "nl",
+		"nl_BE":       "nl",
+		"NL":          "nl",
 		"zh-Hans":     "zh",
 		"zh-Hant-TW":  "zh",
 		"zh-CN":       "zh",
@@ -310,6 +314,7 @@ func TestDate(t *testing.T) {
 		{LangKorean, "Europe/Paris", when, "7월 5일 12:00 CEST"},
 		{LangItalian, "Europe/Paris", when, "5 lug, 12:00 CEST"},
 		{LangUkrainian, "Europe/Paris", when, "5 лип, 12:00 CEST"},
+		{LangDutch, "Europe/Amsterdam", when, "5 jul, 12:00 CEST"},
 		{LangEnglish, "Europe/Paris", lastYear, "Jul 5, 2025, 12:00 CEST"},
 		{LangFrench, "Europe/Paris", lastYear, "5 juil. 2025, 12:00 CEST"},
 		{LangGerman, "Europe/Paris", lastYear, "5. Juli 2025, 12:00 CEST"},
@@ -320,6 +325,7 @@ func TestDate(t *testing.T) {
 		{LangKorean, "Europe/Paris", lastYear, "2025년 7월 5일 12:00 CEST"},
 		{LangItalian, "Europe/Paris", lastYear, "5 lug 2025, 12:00 CEST"},
 		{LangUkrainian, "Europe/Paris", lastYear, "5 лип 2025, 12:00 CEST"},
+		{LangDutch, "Europe/Amsterdam", lastYear, "5 jul 2025, 12:00 CEST"},
 		// French writes the first of the month as an ordinal, the others not.
 		{LangFrench, "Europe/Paris", time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC), "1er nov., 10:00 CET"},
 		{LangEnglish, "Europe/Paris", time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC), "Nov 1, 10:00 CET"},
@@ -370,6 +376,7 @@ func TestDay(t *testing.T) {
 		LangKorean:    {"7월 12일", "2027년 7월 12일"},
 		LangItalian:   {"12 lug", "12 lug 2027"},
 		LangUkrainian: {"12 лип", "12 лип 2027"},
+		LangDutch:     {"12 jul", "12 jul 2027"},
 	}
 
 	for lang, want := range cases {
@@ -415,6 +422,7 @@ func TestMonth(t *testing.T) {
 		LangKorean:    "2026년 7월",
 		LangItalian:   "luglio 2026",
 		LangUkrainian: "липень 2026",
+		LangDutch:     "juli 2026",
 	}
 
 	for lang, want := range cases {
@@ -478,6 +486,7 @@ func TestDuration(t *testing.T) {
 		LangKorean:    {"1시간 5분", "1일 2시간"},
 		LangItalian:   {"1 h 5 min", "1 g 2 h"},
 		LangUkrainian: {"1 год 5 хв", "1 д 2 год"},
+		LangDutch:     {"1\u00a0u 5\u00a0min", "1\u00a0d 2\u00a0u"},
 	}
 
 	for lang, want := range localized {
@@ -524,6 +533,7 @@ func TestNumberAndPct(t *testing.T) {
 		LangKorean:    {"1,234.5", "99.95%", "99.950"},
 		LangItalian:   {"1.234,5", "99,95%", "99,950"},
 		LangUkrainian: {"1\u00a0234,5", "99,95%", "99,950"},
+		LangDutch:     {"1.234,5", "99,95%", "99,950"},
 	}
 
 	for lang, want := range cases {

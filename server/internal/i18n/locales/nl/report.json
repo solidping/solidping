@@ -1,0 +1,103 @@
+{
+  "subject": "{org}, {period}: {pct} uptime",
+  "heading": "Uptimerapport van {org}, {period}",
+  "preheader": {
+    "withData": "{pct} beschikbaarheid · {incidents} · {period}.",
+    "noData": "Geen beschikbaarheidsgegevens · {incidents} · {period}."
+  },
+  "incidents_one": "{count} incident",
+  "incidents_other": "{count} incidenten",
+  "title": "Uptimerapport",
+  "noData": "Geen gegevens",
+  "metricLabel": "Beschikbaarheid · {period}",
+  "versus": "t.o.v. {period} ({previous})",
+  "period": {
+    "range": "{start} – {end}",
+    "versusWeek": "{start} – {end}"
+  },
+  "scope": {
+    "all": "Alle checks ({count})",
+    "named_one": "{name} ({count} check)",
+    "named_other": "{name} ({count} checks)"
+  },
+  "downAll": {
+    "check": "{check} was de hele periode down.",
+    "every": "Elke gemonitorde check was de hele periode down."
+  },
+  "labels": {
+    "checksMonitored": "Gemonitorde checks",
+    "incidents": "Incidenten",
+    "totalDowntime": "Totale downtime"
+  },
+  "incidentStats": {
+    "longest": "langste {duration}",
+    "average": "gemiddeld {duration}"
+  },
+  "delta": {
+    "points": "{value} pt",
+    "percent": "{value}%",
+    "noChange": "geen verandering"
+  },
+  "latency": {
+    "title": "Reactietijd",
+    "average": "Gemiddeld",
+    "range": "Snelste / traagste",
+    "slowProbes": "Trage metingen"
+  },
+  "units": {
+    "ms": "{value} ms",
+    "s": "{value} s"
+  },
+  "slow": {
+    "samples_one": "{count} meting",
+    "samples_other": "{count} metingen",
+    "peaks_one": "{count} piek",
+    "peaks_other": "{count} pieken",
+    "both": "{samples} en {peaks} boven {threshold}",
+    "some": "{counted} boven {threshold}",
+    "none": "geen boven {threshold}",
+    "peakNote": "Een piek is een samengevatte periode waarvan de traagste meting boven {threshold} lag; oudere gegevens worden samengevat bewaard, waardoor het exacte aantal metingen niet bekend is.",
+    "includesFailures": "Mislukte metingen tellen mee in de reactietijden."
+  },
+  "checks": {
+    "title": "Per check · slechtste eerst",
+    "truncated": "De {shown} checks met de laagste uptime van {total} worden getoond.",
+    "downAllPeriod": "hele periode down"
+  },
+  "strip": {
+    "label": "Beschikbaarheid per dag, {start} – {end} (UTC)",
+    "legend": "{label}: groen ≥ {good}, geel ≥ {warn}, oranje ≥ {poor}, daaronder rood. Grijs betekent dat er die dag niets is geregistreerd: een check die halverwege de periode is aangemaakt, is dus grijs en niet rood.",
+    "maintenance": "Blauw betekent gepland onderhoud: metingen tijdens een onderhoudsvenster tellen niet mee in de percentages.",
+    "budgetNote_one": "De dagbalken worden alleen getoond voor {count} check, die met de laagste uptime; de rest is weggelaten zodat mailprogramma’s deze e-mail niet afkappen.",
+    "budgetNote_other": "De dagbalken worden getoond voor de {count} checks met de laagste uptime; de rest is weggelaten zodat mailprogramma’s deze e-mail niet afkappen."
+  },
+  "slo": {
+    "title": "Doelstellingen",
+    "vsTarget": "{value} / doel {target}",
+    "budgetRemaining": "Resterend budget: {budget}",
+    "state": {
+      "healthy": "Gezond",
+      "atRisk": "Risico",
+      "breached": "Niet gehaald"
+    }
+  },
+  "cta": "Dashboard openen",
+  "text": {
+    "overall": "Totale beschikbaarheid",
+    "versus": "t.o.v. {period}: {previous}",
+    "latencyHeading": "Reactietijd:",
+    "perCheck": "Per check, slechtste eerst:",
+    "perCheckTruncated": "Per check, slechtste eerst (de {shown} checks met de laagste uptime van {total}):",
+    "objectivesHeading": "Doelstellingen:",
+    "budgetRemaining": "resterend budget {budget}"
+  },
+  "insights": {
+    "title": "Meeste incidenten",
+    "resolve": "Mediane tijd tot oplossing: {duration}",
+    "acknowledge": "Mediane tijd tot bevestiging: {duration}",
+    "acknowledged": "{count} van {total} bevestigd",
+    "rowDetail": "{incidents}, {relapses}",
+    "relapses_one": "{count} terugval",
+    "relapses_other": "{count} keer teruggevallen"
+  }
+}

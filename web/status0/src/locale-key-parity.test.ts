@@ -10,6 +10,7 @@ import jaStatus from "./locales/ja/status.json";
 import koStatus from "./locales/ko/status.json";
 import itStatus from "./locales/it/status.json";
 import ukStatus from "./locales/uk/status.json";
+import nlStatus from "./locales/nl/status.json";
 import ptBRStatus from "./locales/pt-BR/status.json";
 import ptPTStatus from "./locales/pt-PT/status.json";
 
@@ -32,6 +33,7 @@ const CATALOGS: Record<string, object> = {
   ko: koStatus,
   it: itStatus,
   uk: ukStatus,
+  nl: nlStatus,
   "pt-BR": ptBRStatus,
   "pt-PT": ptPTStatus,
 };
@@ -39,8 +41,8 @@ const CATALOGS: Record<string, object> = {
 const enKeys = new Set(Object.keys(enStatus));
 
 describe("status.json locale key parity", () => {
-  it("has 13 catalogs", () => {
-    expect(Object.keys(CATALOGS).length).toBe(13);
+  it("has 14 catalogs", () => {
+    expect(Object.keys(CATALOGS).length).toBe(14);
   });
 
   for (const [locale, catalog] of Object.entries(CATALOGS)) {

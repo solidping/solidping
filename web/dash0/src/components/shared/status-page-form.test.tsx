@@ -281,7 +281,7 @@ describe("StatusPageForm default language (issue #1771)", () => {
     fireEvent.click(await screen.findByRole("option", { name }));
   }
 
-  it("lists From browser, then the 13 languages", async () => {
+  it("lists From browser, then the 14 languages", async () => {
     renderForm("create");
     fireEvent.keyDown(select(), { key: "Enter" });
     const options = await screen.findAllByRole("option");
@@ -289,7 +289,7 @@ describe("StatusPageForm default language (issue #1771)", () => {
       "From browser",
       ...LANGUAGES.map((l) => l.label),
     ]);
-    expect(LANGUAGES).toHaveLength(13);
+    expect(LANGUAGES).toHaveLength(14);
   });
 
   it("saves a new page without a language", async () => {
