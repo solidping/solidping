@@ -77,6 +77,10 @@ const CASE_SENSITIVE_OPERATORS = new Set([
   "regex",
 ]);
 
+// Operators that compare two numbers, and so also take a time-relative value
+// (`$nowMs - 2h`, checkhttp relativetime.go).
+const NUMERIC_OPERATORS = new Set(["gt", "gte", "lt", "lte"]);
+
 interface AssertionEditorProps {
   value: AssertionNode | null;
   onChange: (value: AssertionNode | null) => void;
@@ -310,6 +314,14 @@ function NodeEditor({
         >
           <Trash2 className="h-4 w-4" />
         </Button>
+        {NUMERIC_OPERATORS.has(operator) && (
+          <p
+            className="basis-full text-xs text-muted-foreground"
+            data-testid={`${testIdPrefix}-numeric-hint`}
+          >
+            {t("assertionNumericHint")}
+          </p>
+        )}
       </div>
     );
   }

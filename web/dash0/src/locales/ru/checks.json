@@ -1146,6 +1146,7 @@
   "jsonPath": "JSONPath",
   "operator": "Оператор",
   "expectedValue": "Ожидаемое значение",
+  "assertionNumericHint": "Число или время: $now (секунды Unix) или $nowMs (миллисекунды), при необходимости со смещением. Пример: $nowMs - 2h",
   "actualValue": "Фактическое значение",
   "passed": "Пройдено",
   "failed": "Не пройдено",

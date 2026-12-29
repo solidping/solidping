@@ -1095,6 +1095,7 @@
   "jsonPath": "JSONPath",
   "operator": "演算子",
   "expectedValue": "期待値",
+  "assertionNumericHint": "数値または時刻。$now(Unix 秒)または $nowMs(ミリ秒)に、必要に応じてオフセットを付けます。例: $nowMs - 2h",
   "actualValue": "実際の値",
   "passed": "成功",
   "failed": "失敗",

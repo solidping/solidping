@@ -48,6 +48,16 @@ func TestGatusExportCases(t *testing.T) {
 			warning: `JSONPath assertion on "$.j" ("regex") dropped`,
 		},
 		{
+			name: "time-relative assertion",
+			check: checks.ExportCheck{Type: "http", Config: map[string]any{
+				"url": "https://acme.com", "json_path_assertions": map[string]any{"type": "and", "children": []any{
+					assertion("$.a", "gt", "1"), assertion("$.last_seen", "gte", "$nowMs - 2h"),
+				}},
+			}},
+			conditions: []string{"[STATUS] >= 200", "[STATUS] < 300", "[BODY].a > 1"},
+			warning:    `JSONPath assertion on "$.last_seen" ("gte") dropped`,
+		},
+		{
 			name: "or assertion and bad status",
 			check: checks.ExportCheck{Type: "http", Config: map[string]any{
 				"url": "https://acme.com", "expected_status_codes": []any{"200", "abc"},

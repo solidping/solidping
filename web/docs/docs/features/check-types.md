@@ -304,6 +304,34 @@ json_path_assertions:
 
 A body that is not valid JSON fails the check rather than being skipped.
 
+###### Time-relative values {#time-relative-values}
+
+*Since v0.80.* The numeric operators (`gt`, `gte`, `lt`, `lte`) also take a value
+relative to the time of the check, to fail when a timestamp in the payload is too old:
+
+```yaml
+url: https://api.acme.com/device
+json_path_assertions:
+  type: assertion
+  path: "$.last_seen"
+  operator: gte
+  value: "$nowMs - 2h"
+```
+
+| Value | Compared with |
+|---|---|
+| `$now` | The current Unix time in seconds |
+| `$nowMs` | The current Unix time in milliseconds |
+| `$now - 30m`, `$nowMs + 1h30m` | The same, minus or plus a duration in `h`, `m`, `s` or `ms` (write two days as `48h`) |
+
+- Use the variable whose unit matches the payload.
+- A failed assertion shows the resolved number as the expected value.
+- It works in the JSONPath assertions of the MQTT and MQTT listening checks too.
+- A [private agent](./private-locations.md) older than v0.80 cannot read these values and
+  reports the assertion as failed: update it first.
+- Dates written as text (ISO 8601) are not supported here. A
+  [JavaScript check](./javascript-checks.md#full-examples) can read them.
+
 ##### Header assertions (`headerAssertions`)
 
 The same assertion tree, tested against the response headers. A leaf's `path`
