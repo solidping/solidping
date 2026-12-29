@@ -51,7 +51,7 @@ test.describe("Result script", () => {
       expect((await beat(0)).ok()).toBeTruthy();
 
       await page.goto(`orgs/test/checks/${uid}`);
-      await expect(page.getByText("0 rows").first()).toBeVisible();
+      await expect(page.getByTestId("check-last-result")).toContainText("0 rows");
       await expect(page.getByTestId("check-config-resultScript")).toContainText("value.rows");
 
       // Emptying the editor removes the script.
