@@ -57,6 +57,7 @@ var statusSubscriberUpdateSample = map[string]struct{ title, body string }{
 		"Підвищена частка помилок",
 		"Ми розслідуємо підвищену частку помилок в API.",
 	},
+	i18n.LangDutch: {"Verhoogd aantal fouten", "We onderzoeken een verhoogd aantal fouten in de API."},
 }
 
 // statusSubscriberUpdateFixture covers the incident-opened/update/resolved

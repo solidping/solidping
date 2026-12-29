@@ -16,7 +16,7 @@
  * Pure on purpose, so `locale.test.ts` covers it under `bun run test:unit`.
  */
 
-export const SHOWCASE_LOCALES = ["en", "fr", "de", "es", "zh", "pt-BR"] as const;
+export const SHOWCASE_LOCALES = ["en", "fr", "de", "es", "zh", "pt-BR", "nl"] as const;
 export type ShowcaseLocale = (typeof SHOWCASE_LOCALES)[number];
 
 /** Parses `SHOWCASE_LOCALE`. Unset or empty is English; anything unknown throws. */
@@ -34,7 +34,7 @@ export function parseShowcaseLocale(raw: string | undefined): ShowcaseLocale {
 
 /** The BCP 47 tag the browser context reports (`navigator.language`, `Intl`). */
 export function browserLocaleTag(locale: ShowcaseLocale): string {
-  return { en: "en-US", fr: "fr-FR", de: "de-DE", es: "es-ES", zh: "zh-CN", "pt-BR": "pt-BR" }[locale];
+  return { en: "en-US", fr: "fr-FR", de: "de-DE", es: "es-ES", zh: "zh-CN", "pt-BR": "pt-BR", nl: "nl-NL" }[locale];
 }
 
 /**
@@ -113,6 +113,13 @@ const NAMES: Record<
     featured: "API de produção",
     user: "Mariana Souza",
   },
+  nl: {
+    marketing: "Bedrijfswebsite",
+    docs: "Documentatie",
+    checkout: "Betaal-API",
+    featured: "Productie-API",
+    user: "Sanne de Vries",
+  },
 };
 
 /** The demo content for a locale. */
@@ -185,6 +192,13 @@ const CAPTIONS: Record<ShowcaseLocale, ShowcaseCaptions> = {
     check: "Primeiro monitor",
     results: "Primeiros resultados",
     speed: (n) => `Velocidade ${n}×`,
+  },
+  nl: {
+    run: "Starten",
+    login: "Eerste keer inloggen",
+    check: "Eerste check",
+    results: "Eerste resultaten",
+    speed: (n) => `${n}× sneller`,
   },
 };
 

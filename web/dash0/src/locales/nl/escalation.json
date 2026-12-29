@@ -1,0 +1,75 @@
+{
+  "list": {
+    "title": "Escalatiebeleid",
+    "subtitle": "Herbruikbare reeksen van oproepstappen, met vertragingen, die stoppen bij bevestigen, snoozen of oplossen.",
+    "create": "Nieuw beleid",
+    "empty": "Maak er een aan om bij incidenten mensen op te roepen.",
+    "repeats": "Herhaalt {{count}}× elke {{duration}}",
+    "editToSeeSteps": "Open om de stappen te zien.",
+    "searchPlaceholder": "Zoek op naam…",
+    "noMatches": "Geen beleid gevonden voor je zoekopdracht.",
+    "silentBadge": "0 stappen: stil",
+    "deleteUsage": "Gebruikt door {{checks}} checks en {{groups}} groepen. Die vallen terug op de overgeërfde escalatie.",
+    "col": {
+      "name": "Naam",
+      "description": "Beschrijving",
+      "repeats": "Herhalingen",
+      "steps": "Stappen",
+      "usedBy": "Gebruikt door"
+    },
+    "usedChecks_one": "{{count}} check",
+    "usedChecks_other": "{{count}} checks",
+    "usedGroups_one": "{{count}} groep",
+    "usedGroups_other": "{{count}} groepen",
+    "unused": "Niet gebruikt",
+    "emptyTitle": "Nog geen escalatiebeleid",
+    "stepsLabel_one": "stap",
+    "stepsLabel_other": "stappen",
+    "silentBadgeTooltip": "Beleid zonder stappen: roept niemand op"
+  },
+  "new": {
+    "title": "Nieuw escalatiebeleid"
+  },
+  "editor": {
+    "basics": "Basis",
+    "name": "Naam",
+    "description": "Beschrijving",
+    "steps": "Stappen",
+    "step": "Stap",
+    "delaySeconds": "Vertraging (s)",
+    "addStep": "Stap toevoegen",
+    "repeat": "Herhalen",
+    "repeatMax": "Max. herhalingen (0 = niet herhalen)",
+    "repeatAfterSeconds": "Herhalen na (s)",
+    "create": "Beleid aanmaken",
+    "deleteConfirm": "Dit escalatiebeleid verwijderen? Eerst wordt gecontroleerd of er open incidenten naar verwijzen.",
+    "targetUidPlaceholder": "UID van het doel",
+    "loadingTargets": "Laden…",
+    "pickSchedule": "Kies een rooster",
+    "pickUser": "Kies een gebruiker",
+    "pickConnection": "Kies een kanaal",
+    "noSchedules": "Nog geen oproeproosters:",
+    "noMembers": "Geen leden in deze organisatie.",
+    "noConnections": "Nog geen kanalen:",
+    "createSchedule": "maak er een aan",
+    "createConnection": "maak er een aan",
+    "targetMissing": "{{kind}}: de eerdere keuze bestaat niet meer. Kies iets anders of verwijder dit doel.",
+    "targetMissingShort": "ontbreekt",
+    "namePlaceholder": "Oproepen productie"
+  },
+  "targets": {
+    "user": "Gebruiker",
+    "schedule": "Oproeprooster",
+    "connection": "Meldingsintegratie",
+    "all_admins": "Alle beheerders",
+    "typeLabel": "Soort doel"
+  },
+  "timeline": {
+    "title": "Tijdlijn van de escalatie",
+    "fired": "Verstuurd",
+    "pending": "In de wacht",
+    "failed": "Escalatie mislukt",
+    "stepSuffix": "· stap {{step}}",
+    "cycleSuffix": "· ronde {{cycle}}"
+  }
+}

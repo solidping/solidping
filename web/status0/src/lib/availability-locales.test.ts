@@ -11,6 +11,7 @@ import fr from "../locales/fr/status.json";
 import it from "../locales/it/status.json";
 import ja from "../locales/ja/status.json";
 import ko from "../locales/ko/status.json";
+import nl from "../locales/nl/status.json";
 import pl from "../locales/pl/status.json";
 import ptBr from "../locales/pt-BR/status.json";
 import ptPt from "../locales/pt-PT/status.json";
@@ -26,6 +27,7 @@ const CATALOGS: Record<string, Record<string, unknown>> = {
   it,
   ja,
   ko,
+  nl,
   pl,
   "pt-BR": ptBr,
   "pt-PT": ptPt,

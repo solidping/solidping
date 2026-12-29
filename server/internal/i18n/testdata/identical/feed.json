@@ -1,3 +1,9 @@
 {
-  "feed.incident": {"fr": "same word in French"}
+  "feed.incident": {
+    "fr": "same word in French",
+    "nl": "same word"
+  },
+  "feed.check": {
+    "nl": "check is the Dutch product term too"
+  }
 }

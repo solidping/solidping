@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
 // passkey button (see login-passkey-i18n.spec.ts), a cheap translated string to
 // assert on.
 
-const LOCALE_CHUNK = /\/assets\/(fr|de|es|zh|ru|pl|ja|ko|it|uk)-[\w-]+\.js/;
+const LOCALE_CHUNK = /\/assets\/(fr|de|es|zh|ru|pl|ja|ko|it|uk|nl)-[\w-]+\.js/;
 
 function recordLocaleChunks(page: import("@playwright/test").Page): string[] {
   const chunks: string[] = [];
@@ -47,6 +47,7 @@ test.describe("Lazy locales", () => {
     expect(chunks).not.toContain("ko");
     expect(chunks).not.toContain("it");
     expect(chunks).not.toContain("uk");
+    expect(chunks).not.toContain("nl");
     expect(chunks).not.toContain("pt-BR");
     expect(chunks).not.toContain("pt-PT");
   });
@@ -73,6 +74,7 @@ test.describe("Lazy locales", () => {
     expect(chunks).not.toContain("ko");
     expect(chunks).not.toContain("it");
     expect(chunks).not.toContain("uk");
+    expect(chunks).not.toContain("nl");
     expect(chunks).not.toContain("pt-BR");
     expect(chunks).not.toContain("pt-PT");
   });
@@ -99,6 +101,34 @@ test.describe("Lazy locales", () => {
     expect(chunks).not.toContain("ja");
     expect(chunks).not.toContain("ko");
     expect(chunks).not.toContain("it");
+    expect(chunks).not.toContain("nl");
+    expect(chunks).not.toContain("pt-BR");
+    expect(chunks).not.toContain("pt-PT");
+  });
+
+  test("a Dutch visitor sees Dutch on first paint and loads only the nl chunk", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("solidping_language", "nl"));
+    await enablePasskeys(page);
+    const chunks = recordLocaleChunks(page);
+
+    await page.goto("orgs/test/login");
+
+    const button = page.getByTestId("passkey-login-button");
+    await expect(button).toHaveText("Inloggen met een passkey");
+    await expect(button).not.toHaveText("Sign in with passkey");
+    expect(chunks).toContain("nl");
+    expect(chunks).not.toContain("fr");
+    expect(chunks).not.toContain("de");
+    expect(chunks).not.toContain("es");
+    expect(chunks).not.toContain("zh");
+    expect(chunks).not.toContain("ru");
+    expect(chunks).not.toContain("pl");
+    expect(chunks).not.toContain("ja");
+    expect(chunks).not.toContain("ko");
+    expect(chunks).not.toContain("it");
+    expect(chunks).not.toContain("uk");
     expect(chunks).not.toContain("pt-BR");
     expect(chunks).not.toContain("pt-PT");
   });

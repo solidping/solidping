@@ -1,0 +1,62 @@
+{
+  "title": "Supportinbox",
+  "subtitle": "Berichten van mensen die via de botkanalen binnenkomen. Voor de hele installatie, alleen voor superbeheerders.",
+  "empty": "Nog geen supportberichten.",
+  "emptyFiltered": "Geen gesprekken voor deze filters.",
+  "search": "Zoek op afzender of onderwerp",
+  "allChannels": "Alle kanalen",
+  "allStatuses": "Alle statussen",
+  "backToInbox": "Terug naar de inbox",
+  "sections": {
+    "active": "Actief",
+    "activeHelp": "Open en wachtende gesprekken waarop we nog kunnen antwoorden.",
+    "expired": "Niet te beantwoorden",
+    "expiredHelp": "Nog niet beantwoord, en antwoorden kan niet meer: de termijn voor vrije antwoorden is voorbij, of er is geen weg terug naar de afzender.",
+    "closed": "Gesloten",
+    "closedHelp": "Afgehandeld. Wordt na de bewaartermijn verwijderd."
+  },
+  "status": {
+    "open": "Open",
+    "pending": "Wacht",
+    "closed": "Gesloten",
+    "label": "Status"
+  },
+  "thread": {
+    "unread_one": "{{count}} ongelezen",
+    "unread_other": "{{count}} ongelezen",
+    "lastMessage": "Laatste bericht",
+    "attribution": "Toegeschreven aan",
+    "attributionHelp": "Een aanwijzing over wie er schreef. Die organisatie krijgt hiermee geen toegang tot dit gesprek.",
+    "noAttribution": "Onbekende afzender",
+    "truncated": "Dit bericht is bij het opslaan ingekort.",
+    "inbound": "Zij",
+    "outbound": "Wij",
+    "deliveryFailed": "Bezorging mislukt",
+    "noMessages": "Dit gesprek heeft geen berichten."
+  },
+  "window": {
+    "open": "Antwoordtermijn open",
+    "expired": "Antwoordtermijn voorbij",
+    "expiresAt": "Vrije antwoorden zijn toegestaan tot {{time}}",
+    "costsMoney": "Elk antwoord kost geld",
+    "cannotReply": "Kan niet op dit gesprek antwoorden"
+  },
+  "reply": {
+    "placeholder": "Schrijf een antwoord…",
+    "send": "Antwoord versturen",
+    "sending": "Versturen…",
+    "sent": "Antwoord verstuurd",
+    "failed": "Kan het antwoord niet versturen",
+    "disabledNoRoute": "Op dit gesprek kun je hier niet antwoorden.",
+    "costWarning": "Dit kanaal rekent per berichtdeel. Voor antwoorden gelden dezelfde uitgavenlimieten als voor alerts.",
+    "resend": "Opnieuw versturen",
+    "resending": "Opnieuw versturen…",
+    "resent": "Antwoord opnieuw verstuurd",
+    "resendFailed": "Kan het antwoord niet opnieuw versturen"
+  },
+  "actions": {
+    "markPending": "Op wacht zetten",
+    "reopen": "Heropenen",
+    "close": "Gesprek sluiten"
+  }
+}
