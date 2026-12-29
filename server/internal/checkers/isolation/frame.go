@@ -35,12 +35,12 @@ func WriteFrame(dst io.Writer, msg any) error {
 		return fmt.Errorf("encoding a message: %w", err)
 	}
 
-	if uint64(len(body)) > math.MaxUint32-frameHeaderBytes {
+	if uint64(len(body)) > math.MaxUint32 {
 		return ErrFrameTooLarge
 	}
 
-	frame := make([]byte, 0, frameHeaderBytes+len(body))
-	frame = binary.BigEndian.AppendUint32(frame, uint32(len(body)))
+	// append sizes the frame, so no length computed here can overflow.
+	frame := binary.BigEndian.AppendUint32(nil, uint32(len(body)))
 	frame = append(frame, body...)
 
 	if _, err := dst.Write(frame); err != nil {
