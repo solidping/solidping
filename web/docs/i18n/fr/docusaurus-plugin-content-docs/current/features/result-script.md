@@ -102,6 +102,8 @@ navigateur, ni secret : un script de résultat ne fait que calculer.
 - Le script peut seulement **dégrader** le statut. Il s'exécute sur un résultat disponible
   ou en avertissement, jamais sur une panne. Pour attendre une panne, utilisez le
   [Résultat inversé](./check-types.md#inverted-result), qui s'applique après le script.
+- Un contrôle peut avoir à la fois des assertions JSONPath et un script. Les assertions passent d'abord.
+  Si l'une échoue, le contrôle est indisponible et le script ne s'exécute pas.
 - `output.message` est la raison affichée quand le statut se dégrade.
 - L'exécution est enregistrée dans la sortie du résultat, sous `resultScript`. Les métriques s'ajoutent à
   celles du contrôle, qu'elles ne remplacent jamais.

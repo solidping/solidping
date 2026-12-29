@@ -89,6 +89,47 @@ func TestResultScriptsThroughTheWorker(t *testing.T) {
 	}
 }
 
+// JSON assertions and a result script on the same check: the script judges what
+// passed the assertions, and never sees nor rescues what failed them.
+//
+//nolint:paralleltest // runs a whole worker on one database, step by step
+func TestResultScriptWithJSONAssertions(t *testing.T) {
+	r := require.New(t)
+
+	broker := mqtttest.New()
+	host, port := broker.Start(t, "127.0.0.1:0")
+	e := newListenE2E(t, host, port)
+
+	e.setConfig(e.listen, "jsonPathAssertions", map[string]any{
+		"type": "assertion", "path": "$.state", "operator": "eq", "value": "RUNNING",
+	})
+	e.setConfig(e.listen, checkerdef.ResultScriptConfigKey, `return value.temp < 30;`)
+	e.runBroker()
+
+	for _, step := range []struct {
+		message   string
+		want      checkerdef.Status
+		scriptRan bool
+	}{
+		{message: `{"state": "RUNNING", "temp": 21}`, want: checkerdef.StatusUp, scriptRan: true},
+		{message: `{"state": "RUNNING", "temp": 31}`, want: checkerdef.StatusDown, scriptRan: true},
+		{message: `{"state": "FAILED", "temp": 21}`, want: checkerdef.StatusDown},
+	} {
+		broker.Publish("plant/line1/temp", step.message)
+		e.runBroker()
+
+		signals, err := e.runner.backend.LastSignals(e.env.ctx, e.env.org.UID, []string{e.listen.UID})
+		r.NoError(err)
+
+		signal := signals[e.listen.UID]
+		r.NotNil(signal)
+		r.Equal(step.want, statusOf(t, signal), "%s: %v", step.message, signal.Output)
+
+		_, ran := signal.Output[checkerdef.OutputKeyResultScript]
+		r.Equal(step.scriptRan, ran, step.message)
+	}
+}
+
 // A warning beat counts as received, until the period is over.
 func TestPassiveEvaluatorWarningBeat(t *testing.T) {
 	t.Parallel()

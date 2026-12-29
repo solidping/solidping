@@ -102,6 +102,8 @@ browser and no secret: a result script only computes.
 - The script can only make the status **worse**. It runs on a result that is up
   or in warning, never on a failure. To expect a failure, use
   [Inverted result](./check-types.md#inverted-result), which applies after the script.
+- A check can have both JSONPath assertions and a script. The assertions run first.
+  When one fails, the check is down and the script does not run.
 - `output.message` is the reason shown when the status gets worse.
 - The run is stored in the result's output, under `resultScript`. Metrics join
   the check's own, which they never replace.
