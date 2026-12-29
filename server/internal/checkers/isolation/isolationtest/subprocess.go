@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	envSubprocess     = "SP_TEST_CRASH_CASE"
+	envSubprocess     = "ISOLATIONTEST_CRASH_CASE"
 	subprocessTimeout = 2 * time.Minute
 )
 
