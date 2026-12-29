@@ -2,6 +2,7 @@ package checkbrowser
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -375,4 +376,45 @@ func TestProbeCDP_NeverUsesTheEnvironmentProxy(t *testing.T) {
 	r.Error(err)
 	r.Empty(proxy.Hits())
 	r.Nil(cdpTransport.Proxy)
+}
+
+// Chrome refuses a Host that is neither an IP nor localhost, so a sidecar
+// configured by its service name (ws://browser:9222, as in docker-compose.yml)
+// must be probed with a Host it accepts, at the address the name points to.
+//
+//nolint:paralleltest // swaps the package-wide cdpTransport
+func TestProbeCDP_SidecarConfiguredByServiceName(t *testing.T) {
+	r := require.New(t)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		host := req.Host
+		if name, _, err := net.SplitHostPort(host); err == nil {
+			host = name
+		}
+
+		if host != "localhost" && net.ParseIP(host) == nil {
+			http.Error(w, "Host header is specified and is not an IP address or localhost.",
+				http.StatusInternalServerError)
+
+			return
+		}
+
+		_, _ = w.Write([]byte(`{"Browser":"Chrome"}`))
+	}))
+	t.Cleanup(server.Close)
+
+	var dialed string
+
+	previous := cdpTransport
+	t.Cleanup(func() { cdpTransport = previous })
+
+	cdpTransport = previous.Clone()
+	cdpTransport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		dialed = addr
+
+		return (&net.Dialer{}).DialContext(ctx, network, server.Listener.Addr().String())
+	}
+
+	r.NoError(probeCDP(t.Context(), "ws://browser:9222"))
+	r.Equal("browser:9222", dialed, "only the Host header changes, not the address")
 }
