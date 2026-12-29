@@ -432,8 +432,9 @@ auto-join:
   from the dashboard, and the workspace was not linked to another organization
   yet.
 
-A member with the **user** role can still install the Slack app from the
-dashboard to wire notifications: the workspace is connected and alerts reach
+A member with the **user** role can still install the Slack app in a new
+workspace to wire notifications (only an admin can reinstall it over an existing
+integration): the workspace is connected and alerts reach
 it, but the workspace is **not** linked as the home workspace and nobody can
 auto-join through it. Later sign-ins from that workspace file a membership
 request instead. Recording or moving the link writes an
@@ -785,7 +786,7 @@ everything an admin can, an admin everything a user can, and so on.
 |---|---|
 | `owner` | Everything an admin can, **plus** deleting the organization, renaming it, and granting or revoking ownership |
 | `admin` | Full read/write on the organization's resources, plus member management and integrations (notification channels and data sources) |
-| `user` | Read/write on monitoring resources — checks, incidents, status pages. Reads integrations and sends test notifications, but cannot create, edit, disable or delete one |
+| `user` | Read/write on monitoring resources — checks, incidents, status pages. Reads integrations and sends test notifications, but cannot create, edit, disable, delete or reconnect one. Can still connect a new Slack workspace, Discord server or Microsoft 365 tenant |
 | `viewer` | Read everything, change nothing — except their own notification settings and their own API tokens |
 
 `viewer` is genuinely read-only: every state-changing API call is refused with
@@ -808,6 +809,16 @@ a webhook signing secret and pairing a Freebox answer `403 FORBIDDEN` below
 `admin`, over the REST API and the MCP `create_integration` tool alike. Members
 still see every integration (secret settings masked) and can send a test
 notification.
+
+Reinstalling the Slack app or the Discord bot over an existing integration, and
+asking for a Teams link code for one, also need `admin`: each can move the
+organization's alerts to another workspace. The role is checked when the install
+starts and again when it completes, so an admin demoted in between cannot finish
+it. A `user` who installs in a workspace the organization already has only
+refreshes the Slack bot token: the name, the channel and the other settings stay
+as they are. When a reinstall moves an integration to another workspace, server
+or tenant, the audit log records it as `integration.updated` with the old and the
+new ID.
 
 ### Making an SSO account owner
 

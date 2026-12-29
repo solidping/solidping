@@ -36,7 +36,7 @@ SolidPing supports multiple notification channels to alert you when incidents oc
 | [Telegram](./telegram.md) | Available | [Telegram Bot API](./telegram.md) (instance-level bot, free per message) |
 | [Telegram (your own bot)](#telegram-your-own-bot) | Available | Your own @BotFather bot token + chat id (per organization) |
 
-Only organization admins can add, edit or delete an integration. Every member can
+Only organization admins can add, edit, delete or reconnect an integration. Every member can
 read one, but webhook URLs (Slack, Discord, Google Chat, Mattermost, Teams and
 generic webhooks), webhook header values and signing secrets are credentials:
 they are shown in full to admins only (since the release after v0.70.0), and other members see
@@ -380,7 +380,7 @@ integration. SolidPing surfaces the state in three places so it does not have to
 be discovered from a silence:
 
 - the integration's edit page shows a **"Direct messages are not being
-  captured"** banner with a **Reinstall Slack app** button;
+  captured"** banner with a **Reinstall Slack app** button (admins only);
 - the server logs one warning at boot naming how many workspaces still owe a
   reinstall;
 - the `solidping_support_dm_unavailable{channel="slack"}` gauge reports the same
@@ -515,8 +515,10 @@ it to a signed-in admin of one organization, and it can only be redeemed from
 inside a real, Microsoft-signed message. Quoting the code back is what proves
 both sides are the same actor.
 
-The code is single-use and expires after 30 minutes. A tenant can be linked to
-exactly one SolidPing organization. The command must be run in a team channel,
+The code is single-use and expires after 30 minutes. Creating one for an existing
+integration needs an admin, checked again when the code is used, and a code never
+moves an integration that is still connected to another tenant. A tenant can be linked to exactly
+one SolidPing organization. The command must be run in a team channel,
 not a private chat, so the link is visible to your team.
 :::
 
