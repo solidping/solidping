@@ -57,6 +57,25 @@ le réseau revient.
 Sur le service hébergé, chaque forfait inclut un nombre d'agents d'emplacement privé (un sur
 le forfait gratuit). Un serveur auto-hébergé n'a pas de limite.
 
+## Choisir les réseaux que ses contrôles peuvent atteindre {#allowed-networks}
+
+Un nouvel agent n'atteint qu'Internet. Pour contrôler un appareil du réseau du téléphone, ouvrez
+**⋮ → Settings → Networks the checks may reach** dans l'application :
+
+- **Everything** : toutes les adresses, y compris le téléphone lui-même.
+- **Internet** : toutes les adresses publiques.
+- **All private networks** : tout réseau domestique, d'entreprise ou VPN.
+- **Only some networks or devices** : touchez **Add this Wi-Fi network**, ou saisissez une adresse
+  (`192.168.1.5`) ou un réseau (`192.168.1.0/24`).
+
+Touchez **Save** : un agent en cours d'exécution redémarre avec le nouveau choix. Seul le téléphone
+décide, le serveur ne peut pas le modifier.
+
+C'est le réglage [`SP_AGENT_ALLOWED_NETWORKS`](./private-locations.md#local-networks) de l'agent,
+dont la valeur est affichée en bas de l'écran. Faites le même choix sur tous les agents d'un
+emplacement. Un téléphone enrôlé avant SolidPing v0.79 atteint tout tant que vous n'avez pas choisi,
+et aura besoin d'un choix pour atteindre les réseaux locaux à partir du 1er juillet 2027.
+
 ## Mises à jour {#updates}
 
 L'application embarque une version de SolidPing, et l'auto-mise-à-jour de l'agent est

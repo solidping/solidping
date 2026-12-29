@@ -99,8 +99,8 @@
       "translatedHash": "sha256:882d10b32b68fe4f0057f1bbc5a4379ef5ea5fe329d72f719ea03870fb1587d0"
     },
     "features/android-agent.md": {
-      "sourceHash": "sha256:fb6397637fa154a76144b1336586dbfaf0256824e754984bd065bf06ae259921",
-      "translatedHash": "sha256:a9ce89ff3314973b3d7787f69f3e02a1721b4787de67d9477b6db6e34a5d05af"
+      "sourceHash": "sha256:28b96aeb74bc55f3325b2b83b81b072240cfb9e5197e532f366f0d596d6d8d3a",
+      "translatedHash": "sha256:fb2c57dfbea6384d5900e70fe8668d1a1ac4ac9e8e92cc78ec3b8ae9bd4c8966"
     },
     "features/audit-log.md": {
       "sourceHash": "sha256:b0660521c50be5afeb31677debec70ac92ba77faf817f7f4ea98628416bae34c",
