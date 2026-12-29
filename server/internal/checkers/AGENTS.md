@@ -67,6 +67,26 @@ operator's `plugins.dir`): see `internal/plugins` and `web/docs/docs/features/pl
    (README, `web/docs/docs/**`, `web/docs/docusaurus.config.ts`) to bump.
 8. Run the lint and tests and fix any issues
 
+## Hostile targets
+
+The target of a check may be anyone's server. Never trust a size it announces, and never let a
+library do it in the worker's process: one `make([]byte, n)` or one panic in a library's goroutine
+ends the process, and every check it runs.
+
+- A protocol written here: cap what is read (`checkerdef.LimitConn`, `io.LimitReader`) and compare
+  an announced length with a limit before reserving it. Set a deadline on every connection, the
+  data ones too.
+- A library that reserves what the server announces, or parses in goroutines of its own: run the
+  check in a child process with the `isolation` package. `Execute` only calls `isolation.Execute`;
+  the real work is an `execute` method the child runs, registered from the package's `init` with
+  `isolation.Serve`, last, since it does not return in the child (see `checkredis/isolation.go`).
+  The config crosses as JSON over stdin, so every field the check needs must survive a round trip.
+  The child has no network: dial with `checkerdef.OutboundDialer(ctx)`, and use
+  `checkerdef.Tunneled(ctx)`, not `TunnelDialerFrom(ctx) != nil`, to report a tunnel.
+- Tests: the package's `TestMain` is `isolationtest.Main(m)`, and
+  `isolationtest.InSubprocess(t)` runs a hostile case where a crash cannot take the other tests
+  down. Add the type to `registry/hostile_test.go`.
+
 ## Config JSON Schemas
 
 `schemas/` holds one generated JSON Schema (draft 2020-12) per check type,

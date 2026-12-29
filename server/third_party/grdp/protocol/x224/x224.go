@@ -270,20 +270,28 @@ func (x *X224) Connect() error {
 	message.ProtocolNeg.Result = uint32(x.requestedProtocol)
 
 	slog.Debug("x224 Connect", "message", core.Hex(message.Serialize()))
-	_, err := x.transport.Write(message.Serialize())
 	x.transport.Once("data", x.recvConnectionConfirm)
+	_, err := x.transport.Write(message.Serialize())
 	return err
 }
 
 func (x *X224) recvConnectionConfirm(s []byte) {
 	slog.Debug("x224 recvConnectionConfirm", "s", core.Hex(s))
 	r := bytes.NewReader(s)
-	ln, _ := core.ReadUInt8(r)
+	ln, err := core.ReadUInt8(r)
+	if err != nil {
+		x.Emit("error", fmt.Errorf("x224: empty connection confirm: %w", err))
+		return
+	}
 	if ln > 6 {
 		message := &ServerConnectionConfirm{}
 		if err := struc.Unpack(bytes.NewReader(s), message); err != nil {
 			slog.Error("ReadServerConnectionConfirm", "err", err)
 			x.Emit("error", err)
+			return
+		}
+		if message.ProtocolNeg == nil {
+			x.Emit("error", errors.New("x224: connection confirm without negotiation"))
 			return
 		}
 		slog.Debug("recvConnectionConfirm", "message", *message.ProtocolNeg)
@@ -348,7 +356,15 @@ func (x *X224) recvConnectionConfirm(s []byte) {
 	}
 }
 
+// x224DataHeaderLen is the length of a DataHeader.
+const x224DataHeaderLen = 3
+
 func (x *X224) recvData(s []byte) {
 	// x224 header takes 3 bytes
-	x.Emit("data", s[3:])
+	if len(s) < x224DataHeaderLen {
+		x.Emit("error", fmt.Errorf("x224: truncated data packet of %d bytes", len(s)))
+		x.Close()
+		return
+	}
+	x.Emit("data", s[x224DataHeaderLen:])
 }

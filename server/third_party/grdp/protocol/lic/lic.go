@@ -79,6 +79,52 @@ type LicensePacket struct {
 	LicensingMessage any
 }
 
+// unpack does not go through struc, which reserves the lengths it reads.
+func (p *ProductInformation) unpack(r io.Reader) error {
+	var err error
+	if p.DwVersion, err = core.ReadUInt32LE(r); err != nil {
+		return err
+	}
+	if p.CbCompanyName, err = core.ReadUInt32LE(r); err != nil {
+		return err
+	}
+	if p.PbCompanyName, err = core.ReadBytes(int(p.CbCompanyName), r); err != nil {
+		return err
+	}
+	if p.CbProductId, err = core.ReadUInt32LE(r); err != nil {
+		return err
+	}
+	p.PbProductId, err = core.ReadBytes(int(p.CbProductId), r)
+	return err
+}
+
+func (b *LicenseBinaryBlob) unpack(r io.Reader) error {
+	var err error
+	if b.WBlobType, err = core.ReadUint16LE(r); err != nil {
+		return err
+	}
+	if b.WBlobLen, err = core.ReadUint16LE(r); err != nil {
+		return err
+	}
+	b.BlobData, err = core.ReadBytes(int(b.WBlobLen), r)
+	return err
+}
+
+// Unpack reads the request.
+func (q *ServerLicenseRequest) Unpack(r io.Reader) error {
+	var err error
+	if q.ServerRandom, err = core.ReadBytes(32, r); err != nil {
+		return err
+	}
+	if err = q.ProductInfo.unpack(r); err != nil {
+		return err
+	}
+	if err = q.KeyExchangeList.unpack(r); err != nil {
+		return err
+	}
+	return q.ServerCertificate.unpack(r)
+}
+
 func ReadLicensePacket(r io.Reader) *LicensePacket {
 	l := &LicensePacket{}
 	l.BMsgtype, _ = core.ReadUInt8(r)
@@ -89,7 +135,7 @@ func ReadLicensePacket(r io.Reader) *LicensePacket {
 	case ERROR_ALERT:
 		l.LicensingMessage = readErrorMessage(r)
 	default:
-		l.LicensingMessage, _ = core.ReadBytes(int(l.WMsgSize-4), r)
+		l.LicensingMessage, _ = core.ReadBytes(int(l.WMsgSize)-4, r)
 	}
 
 	return l

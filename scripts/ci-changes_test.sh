@@ -36,7 +36,7 @@ expect "app packaging outside" Dockerfile
 
 # Judged on the name, then on the content (build constraint or system package).
 expect "app platform server web" server/internal/foo/deleted_windows.go
-expect "app platform server web" server/internal/checkers/checkjs/isolation.go
+expect "app platform server web" server/internal/checkers/isolation/limits.go
 
 # The groups add up, and the Go suite replaces the `outside` tests.
 expect "app docs server web" server/internal/handlers/checks/service.go web/docs/docs/intro.md web/dash0/src/main.tsx

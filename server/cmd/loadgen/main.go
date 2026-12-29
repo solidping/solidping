@@ -63,7 +63,8 @@ const (
 func main() {
 	apiURL := flag.String("api-url", defaultAPIURL, "Base URL of the running solidping server (test mode)")
 	backend := flag.String("backend", "unknown", "Backend label used in the report filename (sqlite, postgres, ...)")
-	nChecks := flag.Int("checks", defaultChecks, "Number of HTTP checks to create")
+	nChecks := flag.Int("checks", defaultChecks, "Number of checks to create")
+	checkType := flag.String("type", typeHTTP, "Check type to create: http, or redis (runs in a child process)")
 	dur := flag.Duration("duration", defaultDuration, "How long to run the load")
 	period := flag.String("period", defaultPeriod, "Check period (Go duration string)")
 	targetLatency := flag.Duration(
@@ -86,6 +87,7 @@ func main() {
 	if err := run(runOpts{
 		apiURL:        *apiURL,
 		backend:       *backend,
+		checkType:     *checkType,
 		nChecks:       *nChecks,
 		duration:      *dur,
 		period:        *period,
@@ -101,6 +103,7 @@ func main() {
 type runOpts struct {
 	apiURL        string
 	backend       string
+	checkType     string
 	nChecks       int
 	duration      time.Duration
 	period        string
@@ -123,10 +126,6 @@ func run(opts runOpts) error {
 		return fmt.Errorf("server health check failed: %w", err)
 	}
 
-	target := startTargetServer(opts.targetLatency)
-	defer target.Close()
-	log.Printf("loadgen: target server at %s", target.URL)
-
 	token, err := login(ctx, opts.apiURL)
 	if err != nil {
 		return fmt.Errorf("login: %w", err)
@@ -145,7 +144,10 @@ func run(opts runOpts) error {
 		}()
 	}
 
-	if err := bulkCreateChecks(ctx, opts.apiURL, token, opts.nChecks, opts.period, target.URL); err != nil {
+	stopTarget, err := createLoad(ctx, opts, token)
+	defer stopTarget()
+
+	if err != nil {
 		return fmt.Errorf("bulk create: %w", err)
 	}
 	log.Printf("loadgen: created %d checks", opts.nChecks)
@@ -411,7 +413,7 @@ func buildReport(opts runOpts, elapsed time.Duration, baseline, final *metricsSn
 
 	w("# SolidPing loadgen report\n\n")
 	w("- Backend: `%s`\n", opts.backend)
-	w("- Created checks: %d (period %s)\n", opts.nChecks, opts.period)
+	w("- Created checks: %d %s (period %s)\n", opts.nChecks, opts.checkType, opts.period)
 	w("- Target latency: %s\n", opts.targetLatency)
 	w("- Elapsed: %s\n", elapsed.Truncate(time.Second))
 	w("- Generated: %s\n\n", time.Now().Format(time.RFC3339))

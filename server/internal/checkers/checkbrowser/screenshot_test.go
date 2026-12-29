@@ -216,7 +216,9 @@ func TestScreenshotCaptureSurvivesAnExpiredCheckContext(t *testing.T) {
 		},
 	}
 
-	spec := &BrowserConfig{URL: testPageURL, Timeout: 20 * time.Millisecond, Screenshot: true}
+	// The budget also covers the CDP pre-flight that runs before the session:
+	// short, but enough for that round trip on a loaded machine.
+	spec := &BrowserConfig{URL: testPageURL, Timeout: 500 * time.Millisecond, Screenshot: true}
 
 	result, err := checker.Execute(t.Context(), spec)
 	r.NoError(err)

@@ -29,7 +29,7 @@ func releaseNSCBuf(b []byte) {
 }
 
 func decodeNSCodec(data []byte, width, height int, out []byte, xStart, yStart, surfW, surfH int) bool {
-	if len(data) < 20 || width <= 0 || height <= 0 {
+	if len(data) < 20 || width <= 0 || height <= 0 || tooLarge(width, height) {
 		return false
 	}
 

@@ -3,10 +3,7 @@ package checkminecraft
 
 import (
 	"context"
-	"net"
 	"time"
-
-	"github.com/dreamscached/minequery/v2"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkminecraft/config"
@@ -75,41 +72,6 @@ func (c *MinecraftChecker) Execute(
 	metrics["query_time_ms"] = durationMs(time.Since(start))
 
 	return applyThresholds(cfg, start, metrics, output), nil
-}
-
-func pingJava(ctx context.Context, cfg *MinecraftConfig, metrics, output map[string]any) error {
-	// minequery resolves (and follows SRV records) by itself, so the egress
-	// guard (spec 2026-09-25-19) rides its *net.Dialer as a Control hook that
-	// judges the literal address of the connect.
-	pinger := minequery.NewPinger(minequery.WithDialer(
-		checkerdef.GuardedNetDialer(ctx, &net.Dialer{Timeout: cfg.ResolveTimeout()}),
-	))
-
-	status, err := pinger.Ping17(cfg.Host, cfg.ResolvePort())
-	if err != nil {
-		return err
-	}
-
-	metrics["players"] = status.OnlinePlayers
-	metrics["maxPlayers"] = status.MaxPlayers
-	metrics["protocol"] = status.ProtocolVersion
-
-	output["motd"] = status.Description.String()
-	output["version"] = status.VersionName
-	output["protocol"] = status.ProtocolVersion
-	output["players"] = status.OnlinePlayers
-	output["maxPlayers"] = status.MaxPlayers
-
-	if len(status.SamplePlayers) > 0 {
-		names := make([]string, 0, len(status.SamplePlayers))
-		for i := range status.SamplePlayers {
-			names = append(names, status.SamplePlayers[i].Nickname)
-		}
-
-		output["samplePlayers"] = names
-	}
-
-	return nil
 }
 
 func pingBedrock(ctx context.Context, cfg *MinecraftConfig, metrics, output map[string]any) error {

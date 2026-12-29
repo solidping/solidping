@@ -1,6 +1,6 @@
 //go:build linux
 
-package checkjs
+package isolation
 
 import (
 	"bufio"
@@ -20,11 +20,28 @@ const (
 	// threads need stacks.
 	rlimitSlack = 256 << 20
 	// cgroupSlack is what a child's cgroup allows past its heap limit: the
-	// binary, the runtime and the goja VM itself.
+	// binary, the runtime and what the check or script itself needs.
 	cgroupSlack = 128 << 20
 	// kibibyte converts /proc/self/status sizes.
 	kibibyte = 1024
 )
+
+// selfExe is the running binary, even once an upgrade replaced its file.
+const selfExe = "/proc/self/exe"
+
+// Executable is the path a child is started from: this binary.
+func Executable() (string, error) {
+	if _, err := os.Stat(selfExe); err == nil {
+		return selfExe, nil
+	}
+
+	exe, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("the running binary is unknown: %w", err)
+	}
+
+	return exe, nil
+}
 
 //nolint:gochecknoglobals // Names each child's cgroup.
 var childCgroupSeq atomic.Int64
@@ -89,29 +106,30 @@ func procStatusSizes(names ...string) (map[string]int64, error) {
 	return sizes, nil
 }
 
-// configureChildCmd kills the child with its parent, and puts it in its own
-// cgroup under settings.CgroupDir, memory.max set, when one is configured.
-func configureChildCmd(cmd *exec.Cmd, settings IsolationSettings) (func(), error) {
+// ConfigureCmd kills the child with its parent, and puts it in its own cgroup
+// under cgroupDir, memory.max set from memoryLimit, when one is configured.
+// name labels that cgroup. The returned func releases it.
+func ConfigureCmd(cmd *exec.Cmd, name, cgroupDir string, memoryLimit int64) (func(), error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 
-	if settings.CgroupDir == "" {
+	if cgroupDir == "" {
 		return func() {}, nil
 	}
 
-	dir := filepath.Join(settings.CgroupDir,
-		fmt.Sprintf("sp-js-%d-%d", os.Getpid(), childCgroupSeq.Add(1)))
+	dir := filepath.Join(cgroupDir,
+		fmt.Sprintf("sp-%s-%d-%d", name, os.Getpid(), childCgroupSeq.Add(1)))
 
 	if err := os.Mkdir(dir, 0o755); err != nil {
-		return nil, fmt.Errorf("creating the script cgroup: %w", err)
+		return nil, fmt.Errorf("creating the child cgroup: %w", err)
 	}
 
 	removeDir := func() { _ = os.Remove(dir) }
 
-	maxBytes := strconv.FormatInt(settings.MemoryLimit+cgroupSlack, 10)
+	maxBytes := strconv.FormatInt(memoryLimit+cgroupSlack, 10)
 	if err := os.WriteFile(filepath.Join(dir, "memory.max"), []byte(maxBytes), 0o600); err != nil {
 		removeDir()
 
-		return nil, fmt.Errorf("setting the script cgroup memory.max: %w", err)
+		return nil, fmt.Errorf("setting the child cgroup memory.max: %w", err)
 	}
 
 	_ = os.WriteFile(filepath.Join(dir, "memory.swap.max"), []byte("0"), 0o600)
@@ -120,7 +138,7 @@ func configureChildCmd(cmd *exec.Cmd, settings IsolationSettings) (func(), error
 	if err != nil {
 		removeDir()
 
-		return nil, fmt.Errorf("opening the script cgroup: %w", err)
+		return nil, fmt.Errorf("opening the child cgroup: %w", err)
 	}
 
 	cmd.SysProcAttr.UseCgroupFD = true

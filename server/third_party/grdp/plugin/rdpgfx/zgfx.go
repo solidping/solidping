@@ -378,6 +378,7 @@ func (z *zgfxContext) Decompress(data []byte, buf []byte) []byte {
 		out = make([]byte, 0, estSize)
 	}
 
+decode:
 	for br.hasBitsRemaining() {
 		token, ok := z.decodeToken(br)
 		if !ok {
@@ -403,6 +404,9 @@ func (z *zgfxContext) Decompress(data []byte, buf []byte) []byte {
 			if distance != 0 {
 				// Match: copy from history
 				count := z.decodeMatchCount(br)
+				if count > maxSegmentBytes-len(out) {
+					break decode
+				}
 				z.outputMatch(distance, count, &out)
 			} else {
 				// Unencoded: read raw bytes
