@@ -71,7 +71,8 @@ inside it.
   `"placement": "auto"` (it keeps its current regions and region count) or
   `"placement": "pinned"` (it keeps its current regions), or an explicit
   `regions` list to pin it somewhere else. `"regions": []` puts a check back on
-  the default placement.
+  the default placement. A check on a private location never leaves it by
+  accident: send both `"placement": "auto"` and `"regions": []`.
 - **Every pinned check at once:** **Automatic placement** on the checks list.
   Each check keeps its region count, and its regions while they are healthy, so
   its cost does not change; it gains failover. Checks on a private location

@@ -1983,9 +1983,15 @@ const showSlugFromNameOffer =
         // already does. Editing an already-hidden picker still omits the
         // field: PATCH semantics are "unchanged", same as every other hidden
         // field in this form.
+        // A check leaving a private location says so with an empty list: the
+        // server refuses to drop the location on "auto" alone.
         ...(showRegions
           ? isAutoPlacement
-            ? { placement: "auto" as const, regionCount: autoRegionCount }
+            ? {
+                placement: "auto" as const,
+                regionCount: autoRegionCount,
+                ...(initialData?.regions?.some((slug) => slug.startsWith("@")) ? { regions: [] } : {}),
+              }
             : { placement: "pinned" as const, regions: selectedRegions }
           : mode === "create" && !isPassiveCheckType(type) && isAutoPlacement && availableRegions !== undefined
             ? { placement: "auto" as const, regionCount: maxAutoRegionCount }
@@ -3368,11 +3374,25 @@ const showSlugFromNameOffer =
                     location: runOnLocation ?? "",
                   });
                 }}
-                cleared={agentChoice.uid !== "" && !agentHolds ? agentChoice.name : undefined}
+                cleared={
+                  // Going through its location keeps the location in use: nothing to explain.
+                  agentChoice.uid !== "" && !agentHolds && relayLocation.chosen !== agentChoice.location
+                    ? agentChoice.name
+                    : undefined
+                }
                 listing={discoverySettings.enabled}
                 warnings={(isEdit && !snapshotDirty ? (initialData?.regionWarnings ?? []) : fieldWarnings).filter(isAgentFinding)}
                 error={getFieldError(fieldErrors, "agentUid")}
                 canManageLocations={Boolean(user?.isAdmin)}
+                relay={
+                  runOnLocation && relayLocation.isPossible(availableRegions?.find((region) => region.slug === runOnLocation))
+                    ? {
+                        location: regionDisplayLabel(availableRegions, runOnLocation),
+                        isPending: relayLocation.isPending,
+                        onUse: () => relayLocation.pick(runOnLocation),
+                      }
+                    : undefined
+                }
               />
             </CardContent>
           </Card>

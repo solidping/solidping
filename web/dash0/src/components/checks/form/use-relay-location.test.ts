@@ -101,4 +101,13 @@ describe("useRelayLocation", () => {
     expect(setup({ type: "http" }).relay.isOnlyWay(HOME)).toBe(false);
     expect(setup({ supportsTunnel: false }).relay.isOnlyWay(HOME)).toBe(false);
   });
+
+  it("is possible in a location that relays, even when one of its agents runs the type", () => {
+    const mixed = { ...HOME, capabilities: { relay: "yes", "check-type-postgresql": "yes" } } as RegionDefinition;
+    expect(setup().relay.isOnlyWay(mixed)).toBe(false);
+    expect(setup().relay.isPossible(mixed)).toBe(true);
+    expect(setup({ supportsTunnel: false }).relay.isPossible(mixed)).toBe(false);
+    expect(setup().relay.isPossible(OFFICE)).toBe(false);
+    expect(setup().relay.isPossible(undefined)).toBe(false);
+  });
 });

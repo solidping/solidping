@@ -1,7 +1,7 @@
 import { Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { CheckAgent, RegionAgent } from "@/api/hooks";
-import { AgentWarnings } from "@/components/checks/agent-warnings";
+import { AgentWarnings, type RelayOffer } from "@/components/checks/agent-warnings";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import {
@@ -32,6 +32,7 @@ export function AgentSelect({
   warnings,
   error,
   canManageLocations,
+  relay,
 }: {
   org: string;
   /** The check's only region when it is a private location, else null. */
@@ -50,6 +51,8 @@ export function AgentSelect({
   warnings: readonly AgentFinding[];
   error: string | undefined;
   canManageLocations: boolean;
+  /** Set when the location can relay the check instead of running it. */
+  relay: RelayOffer | undefined;
 }) {
   const { t } = useTranslation("checks");
 
@@ -112,6 +115,7 @@ export function AgentSelect({
         agentName={chosenName}
         warnings={warnings}
         canManageLocations={canManageLocations}
+        relay={relay}
       />
       {moved && (
         <Alert data-testid="check-agent-listing-moved">

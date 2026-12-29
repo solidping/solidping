@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "@/i18n";
 import type { Check, CheckAgent } from "@/api/hooks";
 import { CheckAgentNotice } from "./check-agent-notice";
@@ -39,6 +39,7 @@ function renderSelect(props: Partial<Parameters<typeof AgentSelect>[0]>) {
       warnings={[]}
       error={undefined}
       canManageLocations={false}
+      relay={undefined}
       {...props}
     />,
   );
@@ -90,6 +91,20 @@ describe("AgentSelect", () => {
 
     renderSelect({ value: "u-umbrel", warnings, canManageLocations: true });
     expect(screen.getByTestId("check-agent-restore-monitor-link")).toBeTruthy();
+  });
+
+  it("offers to go through the location when the agent cannot run the type", () => {
+    const warnings = [{ name: "agentUid", code: "AGENT_CANNOT_RUN_TYPE", message: "server text" }];
+    renderSelect({ value: "u-umbrel", warnings });
+    expect(screen.queryByTestId("check-agent-use-relay")).toBeNull();
+    cleanup();
+
+    const onUse = vi.fn();
+    renderSelect({ value: "u-umbrel", warnings, relay: { location: "Office", isPending: false, onUse } });
+    const offer = screen.getByTestId("check-agent-use-relay");
+    expect(offer.textContent).toBe("Run it on SolidPing's servers, through Office");
+    fireEvent.click(offer);
+    expect(onUse).toHaveBeenCalledOnce();
   });
 
   it("shows why the server refuses the agent", () => {

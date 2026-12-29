@@ -268,6 +268,51 @@ for (const viewport of [
         .toBeNull();
     });
 
+    test("a check on an agent that cannot run it is moved to go through its location", async ({ page }) => {
+      const world = await newWorld(page);
+      const board = await world.enroll("board");
+      await world.enroll("nas");
+      const { uid } = await world.api<{ uid: string }>("POST", "/checks", {
+        name: "Bastion",
+        slug: "bastion",
+        type: "ssh",
+        config: { host: "192.168.1.5", port: 22 },
+        regions: ["@office"],
+        agentUid: board,
+      });
+      await signIn(page, world.owner, world.slug);
+      // The board relays, and the other agent runs ssh: the location does both.
+      await page.route("**/api/v1/orgs/*/regions", async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as { data: { slug: string; capabilities?: Record<string, string> }[] };
+        for (const region of body.data) {
+          if (region.slug === "@office") region.capabilities = { relay: "yes", "check-type-ssh": "yes" };
+        }
+        await route.fulfill({ response, json: body });
+      });
+
+      await page.goto(`orgs/${world.slug}/checks/${uid}/edit`);
+      await expect(page.getByTestId("check-agent-warning-cannotRun")).toContainText("board does not support");
+      await expectNoHorizontalScroll(page);
+      await page.getByTestId("check-agent-use-relay").click();
+      await expect(page.getByTestId("check-relay-location-note")).toContainText(/through .*Office/);
+      await expect(page.getByTestId("check-agent-cleared")).toHaveCount(0);
+      await page.getByTestId("check-submit-button").click();
+      await expect(page).toHaveURL(new RegExp(`/checks/${uid}$`));
+
+      const moved = await world.api<{
+        agentUid?: string | null;
+        placement: string;
+        regions: string[];
+        config: { tunnelCheckUid?: string };
+      }>("GET", `/checks/${uid}`);
+      expect(moved.agentUid ?? null).toBeNull();
+      expect(moved.placement).toBe("auto");
+      expect(moved.regions).not.toContain("@office");
+      const { data } = await world.api<{ data: { uid: string }[] }>("GET", "/checks?type=private-location");
+      expect(data.map((check) => check.uid)).toContain(moved.config.tunnelCheckUid);
+    });
+
     test("a new check starts on the chosen agent, dropped with a second region", async ({ page }) => {
       const world = await newWorld(page);
       await world.api("POST", "/private-regions", { slug: "paris", name: "Paris" });
