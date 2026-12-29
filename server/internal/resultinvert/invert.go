@@ -12,6 +12,8 @@
 package resultinvert
 
 import (
+	"maps"
+
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
@@ -130,10 +132,8 @@ func ApplyInverted(check *models.Check, result *models.Result) {
 	// Clone the output map before writing: callers pass a map converted from
 	// their request (models.JSONMap(req.Output)), and the flip must never leak
 	// into a request struct other steps still read.
-	output := make(models.JSONMap, len(result.Output)+2)
-	for key, value := range result.Output {
-		output[key] = value
-	}
+	output := make(models.JSONMap, len(result.Output))
+	maps.Copy(output, result.Output)
 	result.Output = output
 
 	result.Output[OutputKeyInverted] = true

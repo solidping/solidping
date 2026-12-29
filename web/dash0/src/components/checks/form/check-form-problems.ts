@@ -29,6 +29,7 @@ function locate(field: string, hasAuthSection: boolean): Omit<CheckFormProblem, 
   if (field === "slug") return { section: "organization", group: "basics" };
   if (field === "failquorum") return { section: "incident-tracking", group: "incidents" };
   if (SCHEDULING_FIELDS.includes(field)) return { section: null, group: "scheduling" };
+  if (field === "resultscript") return { section: "result-script", group: "advanced-settings" };
   if (ADVANCED_FIELDS.includes(field)) return { section: "advanced", group: "advanced-settings" };
   if (hasAuthSection && AUTH_FIELDS.includes(field)) return { section: "authentication", group: "basics" };
   return { section: null, group: "basics" };

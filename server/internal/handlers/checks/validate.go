@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	checkjsconfig "github.com/fclairamb/solidping/server/internal/checkers/checkjs/config"
 	"github.com/fclairamb/solidping/server/internal/checkers/configregistry"
 	"github.com/fclairamb/solidping/server/internal/config"
 	entcore "github.com/fclairamb/solidping/server/internal/entitlements"
@@ -515,6 +516,11 @@ func (s *Service) orgFreeValidationErrors(checkType string, effective map[string
 
 	// Uniform per-check address-family rule (spec 2026-08-09-02).
 	if err := checkerdef.ValidateIPVersionConfig(checkType, effective); err != nil {
+		errs = append(errs, err)
+	}
+
+	// The generic `resultScript` key (spec 2026-12-29-01).
+	if err := checkjsconfig.ValidateResultScript(checkType, effective); err != nil {
 		errs = append(errs, err)
 	}
 

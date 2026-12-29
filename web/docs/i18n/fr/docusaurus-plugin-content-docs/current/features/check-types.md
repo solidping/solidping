@@ -1935,6 +1935,7 @@ monte un pas à pas, avec une capture d'écran de chaque situation.
 | `waitForPath` | Ignorer les messages qui ne sont pas du JSON ou qui manquent ce JSONPath | `$.temperature` |
 | `jsonPathAssertions` | L'arbre d'assertions du contrôle HTTP, appliqué à chaque message accepté | `$.temperature` lt `90` |
 | `outputPaths` | JSONPaths dont les valeurs sont gardées par chaque résultat, à la place du message entier | `[$.temperature]` |
+| `resultScript` | JavaScript qui juge le dernier message de chaque exécution (depuis v0.81), voir [Script de résultat](./result-script.md) | `return value < 90;` |
 | `countRetained` | Compter un message retained comme un message. Désactivé par défaut : un broker le rejoue à chaque nouvel abonnement, quel que soit son âge | `false` |
 
 Comme un [contrôle heartbeat](#heartbeat), un contrôle écoutant n'a pas de régions et son
@@ -1947,6 +1948,7 @@ est arrivé depuis l'exécution précédente (le dernier message, son heure `rec
 |-----------|--------|---------|
 | Un message est arrivé dans la période | disponible | `Message on time` |
 | Le dernier message a échoué ses assertions | indisponible | `Last message failed its assertions` |
+| Le [script de résultat](./result-script.md) a refusé le dernier message, ou lui a donné un avertissement | indisponible ou avertissement | Le message du script à la fin |
 | Pas encore de message, mais la connexion écoute depuis moins de la période | disponible | `Listening on <topic>` |
 | Silence depuis plus de la période | indisponible | `No message on <topic> for <duration>` |
 | Rien n'écoute | erreur | `Not listening: <reason>` |
@@ -2732,6 +2734,9 @@ l'évaluation confirmant qu'il est arrivé à temps. Que cette ligne n'ait pas d
 d'appelant est attendu, puisque rien n'est entré à ce moment. Dans le tableau de bord, elle
 indique « Evaluated by SolidPing every period ».
 
+Un [script de résultat](./result-script.md) (depuis v0.81) juge un battement d'après les données
+envoyées avec lui.
+
 Messages d'évaluation :
 
 | Situation | Message |
@@ -2740,6 +2745,7 @@ Messages d'évaluation :
 | Le dernier battement était `up` mais est maintenant plus vieux que la période | `Heartbeat overdue` |
 | Le dernier battement rapportait un échec (`?status=down`) | `Last heartbeat reported failure` |
 | Le dernier battement rapportait une erreur (`?status=error`) | `Last heartbeat reported error` |
+| Le [script de résultat](./result-script.md) a refusé le dernier battement, ou lui a donné un avertissement | Le même, ou `Last heartbeat reported a warning`, suivi du message du script |
 | Un battement `running` est encore dans la fenêtre de grâce de 2× la période | `Run in progress` |
 | Un battement `running` a dépassé cette fenêtre | `Run started but never completed` |
 | Aucun battement enregistré du tout | `No heartbeat received` |
@@ -3046,6 +3052,7 @@ Tous les types de contrôles prennent en charge ces options communes :
 | `recoveryPeriodSeconds` | Secondes de résultats réussis avant la résolution de l'incident (`0` = au premier succès) | `120` |
 | `reminderIntervalSeconds` | Re-notifier les canaux toutes ces secondes tant qu'un incident est ouvert et non accusé : `0` désactivé, ou `900` à `86400`. Voir [Rappels](./incidents.md#reminders) | `null` (défaut de l'organisation, lui-même désactivé) |
 | `ipVersion` | Famille d'adresses à sonder (`auto`, `ipv4`, `ipv6`) | `auto` |
+| `resultScript` | JavaScript qui juge le résultat, voir [Script de résultat](./result-script.md) | - |
 | `quietIncidents` | Alerter sans incident dans la liste, voir [Alertes sans incident](./incidents.md#quiet) | `false` |
 | `inverted` | Signaler un contrôle qui réussit comme indisponible et un contrôle qui échoue comme disponible — voir [Résultat inversé](#inverted-result) | `false` |
 
@@ -3200,6 +3207,15 @@ Les types basés sur UDP et ICMP (`icmp`, `udp`, `ntp`, `snmp`, `dns`, `dnsbl`, 
 `a2s`) ne peuvent pas être tunnéliqués — une redirection SSH `direct-tcpip` et un `CONNECT`
 SOCKS5 sont TCP seulement. Le tableau de bord n'affiche l'option que sur les types qui la
 prennent en charge, piloté par `supportsTunnel` sur `/api/v1/orgs/{org}/check-types`.
+
+### Script de résultat {#result-script}
+
+*Depuis v0.81.*
+
+Quelques lignes de JavaScript peuvent juger le résultat d'un contrôle : une valeur envoyée avec un
+battement, un message MQTT, le corps d'une réponse HTTP. Le script renvoie
+`true` ou `false`, ou un statut avec un message et des métriques. Voir
+[Script de résultat](./result-script.md).
 
 ### Résultat inversé {#inverted-result}
 

@@ -124,7 +124,7 @@
     },
     "features/check-types.md": {
       "sourceHash": "sha256:73e7dec4d208b1e185fa1867bb23785dc3ef6a2ef9d7c9ed3b95368b2ad4ccb9",
-      "translatedHash": "sha256:e73baa5243d95fbb5b29bc4792203a71ac504cc190d5d59e61ba33710660e3d6"
+      "translatedHash": "sha256:338f476dcd6f8a1619b31108bd32a200ca1bab307b6969787fd107ab4def7ce0"
     },
     "features/config-as-code.md": {
       "sourceHash": "sha256:028d860bd037570192ed19ddf839852a5b4e118e68b6eac505f776b24cb81cdc",
@@ -176,7 +176,7 @@
     },
     "features/javascript-checks.md": {
       "sourceHash": "sha256:fb34bd5e40fa011f26a610d58aad7de875a54fe3bd15c69b8d8565f6d2a88641",
-      "translatedHash": "sha256:d532be20d8c465a64a8cad1d5313f8ed2017e47836c50e229db91938e5ea109c"
+      "translatedHash": "sha256:4ad2c863c40075f0bb07c247c097f934e2948e24e014b2181a1c15bfd4fe7227"
     },
     "features/knowledge.md": {
       "sourceHash": "sha256:d720a719303ada7837c8b93e7e9e2e034a1c9a35ef4d70d521d5f1c66cfb4e6e",
@@ -261,6 +261,10 @@
     "features/region-placement.md": {
       "sourceHash": "sha256:6fe646ebc3ecf8a5ab917c135eae77aabdce2567db675f151de8d4271961279d",
       "translatedHash": "sha256:39e11f72a9358ab9e2ffe529ce3729d044fe58a1bd8145ae8d4d9bf2fde8c4aa"
+    },
+    "features/result-script.md": {
+      "sourceHash": "sha256:bb2b8fef6fcd2da4616341c03389d35072e7759b6b529814d7a230c40ff70676",
+      "translatedHash": "sha256:1d84db91d464e0c02b4dbff4895412df37657d7241c653db3354307479cb857e"
     },
     "features/run-now.md": {
       "sourceHash": "sha256:38c6ecd2480e9839389a3c3860d070a590297c976a017e0eb8be4907ba0d490f",

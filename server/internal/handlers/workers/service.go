@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,6 +32,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/handlers/incidents"
 	"github.com/fclairamb/solidping/server/internal/listingtask"
 	"github.com/fclairamb/solidping/server/internal/resultinvert"
+	"github.com/fclairamb/solidping/server/internal/resultscript"
 )
 
 // Service errors.
@@ -257,6 +259,7 @@ func (s *Service) RecordResult(ctx context.Context, job *models.CheckJob, req *S
 			check = nil
 		}
 	}
+	requireResultScript(job, req, result)
 	resultinvert.ApplyInverted(check, result)
 
 	// 4. Tag the row as maintenance BEFORE the insert (spec 2026-08-20-01),
@@ -285,6 +288,37 @@ func (s *Service) RecordResult(ctx context.Context, job *models.CheckJob, req *S
 	listingtask.AfterResult(ctx, job, req.WorkerUID, req.Status)
 
 	return nil
+}
+
+// msgAgentWithoutResultScript is the error of a result whose agent did not run
+// the check's result script.
+const msgAgentWithoutResultScript = "The agent of this private location is too old to run the check's " +
+	"result script. Update it to the version of the server."
+
+// requireResultScript turns an up from an agent that does not know result
+// scripts into an error (spec 2026-12-29-01): nothing judged that result, and
+// an unjudged up would hide what the script is there to catch. An agent that
+// ran the script leaves its block in the output.
+//
+// A run started before the check was last edited is let through: the script may
+// not have been there yet.
+func requireResultScript(job *models.CheckJob, req *SubmitResultRequest, result *models.Result) {
+	if !req.FromProbe || !resultscript.Missing(job.Config, checkerdef.Status(req.Status), req.Output) {
+		return
+	}
+
+	if job.Check != nil && req.ExecStart != nil && job.Check.UpdatedAt.After(*req.ExecStart) {
+		return
+	}
+
+	status := int(checkerdef.StatusError)
+	result.Status = &status
+
+	output := make(models.JSONMap, len(req.Output))
+	maps.Copy(output, req.Output)
+
+	output[checkerdef.OutputKeyError] = msgAgentWithoutResultScript
+	result.Output = output
 }
 
 // afterSave runs the best-effort steps that follow a saved result: the dns

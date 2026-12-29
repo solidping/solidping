@@ -555,8 +555,12 @@ func (r *jsRuntime) resultFor(
 		return &checkerdef.Result{
 			Status:   checkerdef.StatusError,
 			Duration: duration,
-			Output:   r.buildOutput("script must return a result object"),
+			Output:   r.buildOutput(r.noResultMessage()),
 		}
+	}
+
+	if r.config.ResultInput != nil {
+		return r.parseResultVerdict(val, duration)
 	}
 
 	return r.parseResult(val, duration)
@@ -702,6 +706,7 @@ func (r *jsRuntime) registerLocalGlobals() {
 	r.registerSecrets()
 	r.registerStep()
 	r.registerPluginConfig()
+	r.registerResultInput()
 	r.registerConsole()
 	r.registerSleep()
 	r.registerBase64()

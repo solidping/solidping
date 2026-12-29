@@ -126,6 +126,13 @@ func TestValidateDocumentGenericRuleViolations(t *testing.T) {
 			expected: "invalid slug format",
 		},
 		{
+			name: "broken result script",
+			mutate: func(doc *ExportDocument) {
+				doc.Checks[0].Config["resultScript"] = "return (;"
+			},
+			expected: "syntax error",
+		},
+		{
 			name: "duplicate slug",
 			mutate: func(doc *ExportDocument) {
 				doc.Checks[1].Slug = doc.Checks[0].Slug

@@ -1,11 +1,13 @@
 package heartbeat
 
 import (
+	"errors"
 	"net/http"
 	"testing"
 
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
+	"github.com/fclairamb/solidping/server/internal/resultscript"
 	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
@@ -22,6 +24,8 @@ func TestErrorMapperCoversEverySentinel(t *testing.T) {
 		testsupport.Case(ErrInvalidToken, 401),
 		testsupport.Case(ErrInvalidStatus, 400),
 		testsupport.Case(ErrBodyTooLarge, 400),
+		testsupport.Case(errors.Join(ErrOverloaded, resultscript.ErrTooManyBeats), 429),
+		testsupport.Case(errors.Join(ErrOverloaded, resultscript.ErrBusy), 503),
 		testsupport.Case(http.ErrAbortHandler, http.StatusInternalServerError),
 	})
 }

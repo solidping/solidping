@@ -49,6 +49,9 @@ type CheckTypeResponse struct {
 	// SupportsTunnel — the dashboard gates its selector on the flag, not on a
 	// hard-coded list.
 	SupportsIPVersion bool `json:"supportsIpVersion"`
+	// SupportsResultScript: checks of the type accept the generic
+	// `resultScript` config key (spec 2026-12-29-01).
+	SupportsResultScript bool `json:"supportsResultScript"`
 	// SupportsLocalSocket mirrors CheckTypeMeta.SupportsLocalSocket: the
 	// type's config accepts a Unix socket target (spec 2026-11-24-01).
 	SupportsLocalSocket bool `json:"supportsLocalSocket"`
@@ -233,6 +236,7 @@ func toResponse(statuses []checkerdef.CheckTypeStatus) ListCheckTypesResponse {
 			SupportsAutoCreate:               statuses[idx].SupportsAutoCreate,
 			AutoCreateFromLabels:             statuses[idx].AutoCreateFromLabels,
 			SupportsIPVersion:                statuses[idx].SupportsIPVersion,
+			SupportsResultScript:             checkerdef.SupportsResultScript(statuses[idx].Type),
 			SupportsLocalSocket:              statuses[idx].SupportsLocalSocket,
 			LocalSocketOnServer:              statuses[idx].LocalSocketOnServer,
 			ExcludedFromTally:                statuses[idx].ExcludedFromTally,
