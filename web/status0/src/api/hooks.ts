@@ -17,6 +17,7 @@ import {
   capToPageInterval,
   pageRefetchInterval,
 } from "../lib/refresh-interval";
+import { pageFreshness } from "../lib/page-freshness";
 import type { LocalizedText, Translations } from "../lib/localized-text";
 
 export interface ResourceCheckInfo {
@@ -771,8 +772,27 @@ export function useStagedPublicStatusPage(
     if (sawWideningFetchRef.current) setWidening(false);
   }, [widening, wideningFetching]);
 
+  // The read that drives what is on screen. While a widened updates window
+  // loads, the full read shows the previous window's data and has no time of its
+  // own yet, so the newest full read of any window is what counts.
+  const current = fullMode ? full : base;
+  const updatedAt = fullMode
+    ? Math.max(
+        ...queryClient
+          .getQueryCache()
+          .findAll({ queryKey: fullKey.slice(0, -1) })
+          .map((query) => query.state.dataUpdatedAt),
+      )
+    : base.dataUpdatedAt;
+
   return {
     page,
+    freshness: pageFreshness({
+      updatedAt,
+      failedAt: current.errorUpdatedAt,
+      paused: current.fetchStatus === "paused",
+      interval: publicRefetchInterval(options, page),
+    }),
     isLoading: fullMode ? full.isLoading : base.isLoading,
     error: fullMode ? full.error : base.error,
     refetch: fullMode ? full.refetch : base.refetch,

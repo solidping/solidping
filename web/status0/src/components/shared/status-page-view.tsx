@@ -58,6 +58,8 @@ import {
 } from "@/lib/preview-css";
 import { themeToCss } from "@/lib/theme-css";
 import { displayLocale } from "@/lib/display-locale";
+import type { PageFreshness } from "@/lib/page-freshness";
+import { PageFreshnessLine } from "./page-freshness-line";
 
 function getStatusLabelKey(status: string) {
   return statusStyle(status).labelKey;
@@ -598,6 +600,8 @@ export interface PageStages {
   olderLoading?: boolean;
   canShowOlder: boolean;
   showOlder: () => void;
+  /** Age of the data on screen, shown under the status banner. */
+  freshness?: PageFreshness;
 }
 
 const DetailsLoadingContext = createContext(false);
@@ -936,6 +940,9 @@ export function StatusPageView({
                 )}
             </div>
           </div>
+          {stages?.freshness && (
+            <PageFreshnessLine freshness={stages.freshness} />
+          )}
         </div>
 
         {/* Live announcer (sr-only): one polite message when the overall
