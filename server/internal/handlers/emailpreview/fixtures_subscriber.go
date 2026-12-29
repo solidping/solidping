@@ -70,7 +70,8 @@ func statusSubscriberUpdateFixture(loc i18n.Locale) map[string]any {
 		"Label":        statussubscribers.MailKindIncidentOpened.LabelIn(loc),
 		"Title":        sample.title,
 		"BodyMarkdown": sample.body,
-		"LinkURL":      "https://solidping.example" + config.StatusBasePath + "/acme/acme-status",
+		"LinkURL":      "https://acme.com/postmortems/42",
+		"PageURL":      "https://solidping.example" + config.StatusBasePath + "/acme/acme-status",
 		"PageName":     fixtureStatusPageName,
 		"SubscriberUnsubscribeURL": "https://solidping.example/api/v1/public/status-subscribers/" +
 			"unsubscribe?token=preview-token",
