@@ -270,8 +270,8 @@ func (x *X224) Connect() error {
 	message.ProtocolNeg.Result = uint32(x.requestedProtocol)
 
 	slog.Debug("x224 Connect", "message", core.Hex(message.Serialize()))
-	_, err := x.transport.Write(message.Serialize())
 	x.transport.Once("data", x.recvConnectionConfirm)
+	_, err := x.transport.Write(message.Serialize())
 	return err
 }
 

@@ -407,6 +407,11 @@ func (g *RdpClient) Login(domain string, user string, password string) error {
 	return g.doLogin(nil)
 }
 
+// Wire RemoteFX surface decoder so the pdu layer can decode codecID=3 in
+// surface bitmap commands without importing rdpgfx. Once, not at each login:
+// two sessions may log on at the same time.
+func init() { pdu.DecodeRemoteFX = rdpgfx.DecodeSurfaceRFX }
+
 // doLogin establishes an RDP connection.
 // When routingToken is non-nil it replaces the username cookie in the
 // x224 Connection Request (required for Server Redirection).
@@ -427,10 +432,6 @@ func (g *RdpClient) doLogin(routingToken []byte) error {
 	// Wire user-registered callbacks now that g.pdu is initialised.
 	// This allows callers to invoke On* methods before Login.
 	g.reregisterCallbacks()
-
-	// Wire RemoteFX surface decoder so the pdu layer can decode
-	// codecID=3 in surface bitmap commands without importing rdpgfx.
-	pdu.DecodeRemoteFX = rdpgfx.DecodeSurfaceRFX
 
 	g.mcs.SetClientDesktop(uint16(g.width), uint16(g.height))
 
@@ -585,11 +586,6 @@ func (g *RdpClient) doLogin(routingToken []byte) error {
 		g.x224.SetUsername(g.user)
 	}
 
-	err = g.x224.Connect()
-	if err != nil {
-		return fmt.Errorf("[x224 connect err] %v", err)
-	}
-
 	// Wait for the RDP handshake to complete or fail.
 	// Events arrive asynchronously from the TPKT read goroutine.
 	type connResult struct {
@@ -649,6 +645,13 @@ func (g *RdpClient) doLogin(routingToken []byte) error {
 	g.pdu.On("deactivateAll", func() {
 		g.eventReady.Store(false)
 	})
+
+	// Every listener is in place: the read loop starts here.
+	err = g.x224.Connect()
+	if err != nil {
+		g.tpkt.Close()
+		return fmt.Errorf("[x224 connect err] %v", err)
+	}
 
 	select {
 	case r := <-ch:

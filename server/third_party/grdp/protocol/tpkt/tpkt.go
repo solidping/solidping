@@ -68,6 +68,7 @@ type TPKT struct {
 	fastPathListener core.FastPathListener
 	ntlmSec          *nla.NTLMv2Security
 	failure          atomic.Pointer[error]
+	reading          sync.Once
 }
 
 func New(s *core.SocketLayer, ntlm *nla.NTLMv2) *TPKT {
@@ -76,7 +77,6 @@ func New(s *core.SocketLayer, ntlm *nla.NTLMv2) *TPKT {
 		Conn:    s,
 		ntlm:    ntlm,
 	}
-	go t.readLoop()
 	return t
 }
 
@@ -287,7 +287,11 @@ func (t *TPKT) Read(b []byte) (n int, err error) {
 	return t.Conn.Read(b)
 }
 
+// Write sends a packet. The first one starts the read loop: until then the
+// layers above register their listeners, which a server that speaks first must
+// not race with (its packet would be lost, and the login wait for its timeout).
 func (t *TPKT) Write(data []byte) (n int, err error) {
+	t.reading.Do(func() { go t.readLoop() })
 	buf := writePool.Get().([]byte)
 	size := uint16(len(data) + 4)
 	buf = append(buf[:0], FASTPATH_ACTION_X224, 0, byte(size>>8), byte(size))

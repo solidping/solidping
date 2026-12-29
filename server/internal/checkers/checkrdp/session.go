@@ -316,6 +316,10 @@ func (s *rdpSession) WaitForStable(ctx context.Context, quiet time.Duration) err
 			s.mu.Unlock()
 
 			if failure != nil {
+				if isInvalidData(failure.Error()) {
+					return invalidData(failure)
+				}
+
 				return authFailuref(AuthServerDropped, failure)
 			}
 
@@ -390,6 +394,20 @@ func (s *rdpSession) close() {
 	}
 }
 
+// isInvalidData tells the errors the RDP library raises on a packet it cannot
+// parse (see "A target that is not trusted" in third_party/grdp's notes).
+func isInvalidData(msg string) bool {
+	return containsAny(msg, "invalid data from the server", "ReadConnectResponse ",
+		"x224: ", "mcs: ", "sec: ", "pdu: ", "TPKT: ", "TPKT FastPath: ")
+}
+
+// invalidData is the session ended by such a packet, which it names.
+func invalidData(err error) error {
+	return &AuthFailureError{
+		Reason: AuthServerDropped, Msg: "the server sent invalid RDP data: " + err.Error(), Cause: err,
+	}
+}
+
 // classifyLoginError maps a grdp login failure onto the distinct
 // authenticated-run failure codes. The transport-level classification lives
 // in error text matching: grdp returns wrapped fmt.Errorf chains whose key
@@ -404,6 +422,8 @@ func classifyLoginError(err error) error {
 	msg := err.Error()
 
 	switch {
+	case isInvalidData(msg):
+		return invalidData(err)
 	case containsAny(msg, "CredSSP", "CREDSSP", "NTLM", "STATUS_LOGON_FAILURE", "logon failed", "authentication"):
 		return authFailuref(AuthRejected, err)
 	case containsAny(msg, "dial err", "connection refused", "no route", "i/o timeout", "connection reset"):

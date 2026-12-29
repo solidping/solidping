@@ -44,6 +44,9 @@ This directory is a vendored fork of `github.com/nakagami/grdp` v0.9.11
      t125,t125/gcc,t125/per,t125/ber,sec,lic,nla,pdu}`.
    - Sizes the server announces are bounded: bitmaps (`pdu.MaxBitmapPixels`),
      RDPGFX surfaces, certificate chains.
+   - The read loop starts with the first packet written, once every listener is
+     registered: a server that answered fast could have its packet dropped, and
+     the login then waited 30 s.
 
    The tests are in `server/internal/checkers/checkrdp/library_test.go`, in the
    main module, so that `make test` runs them.
