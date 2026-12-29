@@ -217,7 +217,8 @@ func New(locale, timezone string) Locale {
 	return out
 }
 
-// Lang is the language code: "en", "fr", "de", "es", "zh", "ru", "pl", "ja", "ko", "it", "uk", "nl", "pt-BR" or "pt-PT".
+// Lang is the language code: "en", "fr", "de", "es", "zh", "ru", "pl", "ja", "ko", "it", "uk",
+// "nl", "pt-BR" or "pt-PT".
 func (l Locale) Lang() string {
 	if l.lang == "" {
 		return LangEnglish

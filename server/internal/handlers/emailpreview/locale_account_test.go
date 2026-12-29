@@ -709,7 +709,8 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 		"contact-verify-code.html": {
 			i18n.LangDutch: {
 				"Je SolidPing-verificatiecode: 482913",
-				"Het SolidPing-account alice@acme.com wil de incidentalerts van Acme Corp op dit adres ontvangen.",
+				"Het SolidPing-account alice@acme.com wil de incidentalerts van Acme Corp " +
+					"op dit adres ontvangen.", //nolint:misspell // Dutch copy
 			},
 			i18n.LangUkrainian: {
 				"Ваш код підтвердження SolidPing: 482913",
@@ -822,7 +823,7 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 		"device-token-created.html": {
 			i18n.LangDutch: {
 				"Er is een apparaat ingelogd op je SolidPing-account",
-				"Het verzoek kwam van IP-adres 203.0.113.7.",
+				"Het verzoek kwam van IP-adres 203.0.113.7.", //nolint:misspell // Dutch copy
 			},
 			i18n.LangUkrainian: {
 				"До вашого акаунту SolidPing увійшли з пристрою",
