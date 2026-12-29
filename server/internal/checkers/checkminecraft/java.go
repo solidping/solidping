@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"strconv"
 	"strings"
@@ -29,8 +30,9 @@ const (
 
 	statusPacketID  = 0
 	nextStateStatus = 1
-	// undefinedProtocol tells the server that the client has no version yet.
-	undefinedProtocol = -1
+	// undefinedProtocol, -1 as 32 bits, tells the server that the client has
+	// no version yet.
+	undefinedProtocol = math.MaxUint32
 )
 
 var (
@@ -85,10 +87,10 @@ func pingJavaServer(ctx context.Context, host string, port int) (*javaStatus, er
 		_ = conn.SetDeadline(deadline)
 	}
 
-	handshake := binary.AppendVarint(nil, undefinedProtocol)
+	handshake := binary.AppendUvarint(nil, undefinedProtocol)
 	handshake = binary.AppendUvarint(handshake, uint64(len(host)))
 	handshake = append(handshake, host...)
-	handshake = binary.BigEndian.AppendUint16(handshake, uint16(port)) //nolint:gosec // Validated port.
+	handshake = binary.BigEndian.AppendUint16(handshake, uint16(port))
 	handshake = binary.AppendUvarint(handshake, nextStateStatus)
 
 	request := append(statusPacket(handshake), statusPacket(nil)...)

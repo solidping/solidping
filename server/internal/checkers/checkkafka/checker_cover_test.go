@@ -110,6 +110,12 @@ func TestExecuteUnreachableBroker(t *testing.T) {
 	require.Contains(t, []checkerdef.Status{checkerdef.StatusDown, checkerdef.StatusTimeout}, res.Status)
 }
 
+// The requests the mock broker declares.
+const (
+	apiKeyProduce  = 0
+	apiKeyMetadata = 3
+)
+
 // newMockBroker returns a mock broker answering metadata for the given topics.
 func newMockBroker(t *testing.T, topics ...string) *sarama.MockBroker {
 	t.Helper()
@@ -126,6 +132,11 @@ func newMockBroker(t *testing.T, topics ...string) *sarama.MockBroker {
 	}
 
 	broker.SetHandlerByMap(map[string]sarama.MockResponse{
+		// Without an answer, the client waits for its read timeout twice.
+		"ApiVersionsRequest": sarama.NewMockApiVersionsResponse(t).SetApiKeys([]sarama.ApiVersionsResponseKey{
+			{ApiKey: apiKeyProduce, MaxVersion: 7},
+			{ApiKey: apiKeyMetadata, MaxVersion: 7},
+		}),
 		"MetadataRequest": meta,
 		"ProduceRequest": sarama.NewMockProduceResponse(t).
 			SetError("events", 0, sarama.ErrNoError),
@@ -158,10 +169,7 @@ func TestExecuteWithMockBroker(t *testing.T) {
 
 			res, err := (&KafkaChecker{}).Execute(context.Background(), &KafkaConfig{
 				Brokers: []string{broker.Addr()}, Topic: tt.topic, ProduceTest: tt.produc,
-				// The mock leaves the client's version requests unanswered: it
-				// waits for its read timeout twice, which must end before the
-				// check process is killed, a second after the check's timeout.
-				Timeout: 400 * time.Millisecond,
+				Timeout: 5 * time.Second,
 			})
 			require.NoError(t, err)
 			require.Equal(t, tt.want, res.Status, "%v", res.Output)
