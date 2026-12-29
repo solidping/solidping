@@ -2,6 +2,7 @@ package checkjs
 
 import (
 	"context"
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 
 	dockerconfig "github.com/fclairamb/solidping/server/internal/checkers/checkdocker/config"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	tcpconfig "github.com/fclairamb/solidping/server/internal/checkers/checktcp/config"
 )
 
 // stubConfig is a no-op checkerdef.Config: the gate tests care about whether
@@ -429,6 +431,57 @@ func TestSubCheckValidatesConfig(t *testing.T) {
 	result = runScript(t, dockerSubCheckScript)
 	r.Equal(checkerdef.StatusUp.String(), subCheckStatus(t, result), "a valid config still runs")
 	r.EqualValues(1, docker.calls.Load())
+}
+
+// TestSubCheckAcceptsWholeNumbers: goja exports a whole number as an int64,
+// which every config that reads JSON numbers used to refuse ("port: must be a
+// number").
+//
+//nolint:paralleltest // mutates the package-level gate/resolver globals
+func TestSubCheckAcceptsWholeNumbers(t *testing.T) {
+	clearGate(t)
+
+	tcp := &stubChecker{checkType: checkerdef.CheckTypeTCP}
+	previous := ResolveChecker
+
+	t.Cleanup(func() { ResolveChecker = previous })
+
+	cfg := &tcpconfig.TCPConfig{}
+	ResolveChecker = func(_ checkerdef.CheckType) (checkerdef.Checker, checkerdef.Config, bool) {
+		return tcp, cfg, true
+	}
+
+	for _, isolated := range []bool{true, false} {
+		t.Run(fmt.Sprintf("isolated=%t", isolated), func(t *testing.T) {
+			r := require.New(t)
+
+			settings := Isolation()
+			settings.Enabled = isolated
+			before := SetIsolation(settings)
+
+			t.Cleanup(func() { SetIsolation(before) })
+
+			*cfg = tcpconfig.TCPConfig{}
+			result := runScript(t, `
+				var res = solidping.tcp({ host: "127.0.0.1", port: 8443 });
+				return { status: "up", output: res };
+			`)
+			r.Equal(checkerdef.StatusUp.String(), subCheckStatus(t, result), "output: %#v", result.Output)
+			r.Equal(8443, cfg.Port)
+		})
+	}
+}
+
+func TestJSONNumbers(t *testing.T) {
+	t.Parallel()
+
+	in := map[string]any{"a": int64(1), "b": []any{int64(2), "x", map[string]any{"c": int64(3)}}, "d": 1.5, "e": true}
+	out := jsonNumbers(in)
+
+	require.Equal(t, map[string]any{
+		"a": 1.0, "b": []any{2.0, "x", map[string]any{"c": 3.0}}, "d": 1.5, "e": true,
+	}, out)
+	require.Equal(t, int64(1), in["a"], "the script's own object is left alone")
 }
 
 // TestSubCheckGateReceivesOrgUID pins the org-aware contract of the
