@@ -149,7 +149,7 @@ import {
   discoverySettingsFrom,
   DISCOVERY_ON_BY_DEFAULT,
 } from "@/lib/discovery-from-checks";
-import { locationOf, TUNNEL_CHECK_TYPES } from "@/components/checks/tunnel";
+import { locationOf, TUNNEL_CHECK_TYPES, withoutLocations } from "@/components/checks/tunnel";
 import { AgentSelect } from "@/components/checks/form/agent-select";
 import { HostPlacementHint } from "@/components/checks/form/host-placement-hint";
 import { pinnedToPrivateOnly } from "@/components/checks/form/local-socket";
@@ -1630,7 +1630,7 @@ const showSlugFromNameOffer =
     onTunnelChange: setTunnelCheckUid,
     onPicked: () => {
       markRegionsEdited();
-      const serverRegions = selectedRegions.filter((slug) => !slug.startsWith("@"));
+      const serverRegions = withoutLocations(selectedRegions);
       setSelectedRegions(serverRegions);
       if (serverRegions.length === 0 && eligibleAutoRegions.length > 0) setPlacement("auto");
     },
@@ -3026,10 +3026,12 @@ const showSlugFromNameOffer =
                         // or the org's defaults (create), unless something is
                         // already picked. The region list can arrive after the
                         // first render, so the initial state may still be empty.
+                        // A location the check goes through is not one of them.
                         if (selectedRegions.length === 0) {
-                          setSelectedRegions(
-                            (initialData?.regions?.length ? initialData.regions : defaultRegions) ?? [],
+                          const seeds = [initialData?.regions ?? [], defaultRegions ?? []].map((regions) =>
+                            relayLocation.chosen ? withoutLocations(regions) : regions,
                           );
+                          setSelectedRegions(seeds.find((regions) => regions.length > 0) ?? []);
                         }
                         setPlacement("pinned");
                       }}

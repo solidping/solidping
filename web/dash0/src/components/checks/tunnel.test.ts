@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTunnelType, locationOf, needsRelay, relaysConnections, TUNNEL_CHECK_TYPES } from "./tunnel";
+import { isTunnelType, locationOf, needsRelay, relaysConnections, TUNNEL_CHECK_TYPES, withoutLocations } from "./tunnel";
 
 const home = (capabilities?: Record<string, string>) => ({ private: true, capabilities });
 
@@ -40,5 +40,12 @@ describe("needsRelay", () => {
     }
     expect(relaysConnections(home())).toBe(false);
     expect(relaysConnections({ private: false, capabilities: { relay: "yes" } })).toBe(false);
+  });
+});
+
+describe("withoutLocations", () => {
+  it("keeps the regions of the servers", () => {
+    expect(withoutLocations(["@home", "paris", "@office"])).toEqual(["paris"]);
+    expect(withoutLocations(["@home"])).toEqual([]);
   });
 });
