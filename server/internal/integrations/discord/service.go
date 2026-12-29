@@ -399,6 +399,10 @@ func (s *Service) HandleOAuthCallback(ctx context.Context, code, state, binding 
 		return nil, err
 	}
 
+	if traceErr := recordInstallTrace(ctx, s.db, org.UID, guild.ID, connUID); traceErr != nil {
+		return nil, traceErr
+	}
+
 	slog.InfoContext(ctx, "Discord bot install completed",
 		"org_uid", org.UID, "org_slug", org.Slug,
 		"guild_id", guild.ID, "guild_name", guild.Name,

@@ -84,6 +84,10 @@ type fakeDiscord struct {
 	dmOpened []string
 	// callbacks records each interaction callback, keyed by the request path.
 	callbacks []postedMessage
+	// lookups counts the GET /channels/{id} calls.
+	lookups int
+	// lookup answers them. Nil answers with a channel of guild.
+	lookup func(w http.ResponseWriter, channelID string)
 }
 
 func newFakeDiscord(t *testing.T) *fakeDiscord {
@@ -128,6 +132,12 @@ func newFakeDiscord(t *testing.T) *fakeDiscord {
 
 		if len(parts) > 1 {
 			channelID = parts[1]
+		}
+
+		if r.Method == http.MethodGet {
+			fake.serveChannel(t, w, channelID)
+
+			return
 		}
 
 		fake.mu.Lock()
@@ -185,6 +195,24 @@ func newFakeDiscord(t *testing.T) *fakeDiscord {
 	t.Cleanup(fake.server.Close)
 
 	return fake
+}
+
+// serveChannel answers GET /channels/{id}.
+func (f *fakeDiscord) serveChannel(t *testing.T, w http.ResponseWriter, channelID string) {
+	t.Helper()
+
+	f.mu.Lock()
+	f.lookups++
+	lookup := f.lookup
+	f.mu.Unlock()
+
+	if lookup != nil {
+		lookup(w, channelID)
+
+		return
+	}
+
+	assert.NoError(t, json.NewEncoder(w).Encode(ChannelInfo{ID: channelID, GuildID: f.guild.ID}))
 }
 
 // dmRecipients returns the recipients a DM channel was opened for.

@@ -152,6 +152,9 @@ type ChannelInfo struct {
 	ParentID string          `json:"parent_id,omitempty"`
 	Position int             `json:"position,omitempty"`
 	Metadata *ThreadMetadata `json:"thread_metadata,omitempty"`
+	// GuildID is empty on a DM channel, which has Recipients instead.
+	GuildID    string `json:"guild_id,omitempty"`
+	Recipients []User `json:"recipients,omitempty"`
 }
 
 // ThreadMetadata carries a thread's archive state.
