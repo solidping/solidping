@@ -52,6 +52,7 @@
       "confirm": "Potwierdź",
       "recoveryTitle": "Kody odzyskiwania",
       "recoverySubtitle": "Zapisz te kody: pozwolą Ci się zalogować, jeśli stracisz urządzenie. Każdy kod działa jednorazowo.",
+      "otherSessionsEnded": "Twoje pozostałe sesje zostały wylogowane. Ta pozostaje aktywna.",
       "copyAll": "Kopiuj wszystkie kody",
       "savedCheck": "Zapisałem te kody w bezpiecznym miejscu.",
       "done": "Gotowe",
@@ -80,7 +81,9 @@
     "stepUp": {
       "message": "{{org}} wymaga uwierzytelniania dwuskładnikowego, a ta sesja została otwarta bez Twojego klucza dostępu. Potwierdź swoim kluczem dostępu, aby dalej z niego korzystać.",
       "confirm": "Potwierdź moim kluczem dostępu",
-      "failed": "Nie udało się zweryfikować klucza dostępu. Spróbuj ponownie."
+      "failed": "Nie udało się zweryfikować klucza dostępu. Spróbuj ponownie.",
+      "messageTotp": "{{org}} wymaga uwierzytelniania dwuskładnikowego, a ta sesja jeszcze go nie potwierdziła. Wpisz kod z aplikacji uwierzytelniającej, aby dalej z niej korzystać.",
+      "codeInvalid": "Ten kod jest nieprawidłowy. Poczekaj na następny i spróbuj ponownie."
     }
   },
   "profile": {

@@ -40,6 +40,9 @@ export function RecoveryCodesDialog({ open, codes, onClose }: RecoveryCodesDialo
             {t("account:security.totp.recoverySubtitle")}
           </DialogDescription>
         </DialogHeader>
+        <p className="text-sm text-muted-foreground" data-testid="2fa-other-sessions-ended">
+          {t("account:security.totp.otherSessionsEnded")}
+        </p>
         <SecretText
           as="div"
           data-testid="2fa-recovery-codes"

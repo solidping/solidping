@@ -52,6 +52,7 @@
       "confirm": "Confirm",
       "recoveryTitle": "Recovery codes",
       "recoverySubtitle": "Save these codes — they let you sign in if you lose your device. Each code works once.",
+      "otherSessionsEnded": "Your other sessions were signed out. This one stays signed in.",
       "copyAll": "Copy all codes",
       "savedCheck": "I have saved these codes in a safe place.",
       "done": "Done",
@@ -80,7 +81,9 @@
     "stepUp": {
       "message": "{{org}} requires two-factor authentication, and this session was opened without your passkey. Confirm with your passkey to keep using it.",
       "confirm": "Confirm with my passkey",
-      "failed": "The passkey could not be verified. Try again."
+      "failed": "The passkey could not be verified. Try again.",
+      "messageTotp": "{{org}} requires two-factor authentication, and this session has not proved it. Enter a code from your authenticator app to keep using it.",
+      "codeInvalid": "This code is not valid. Wait for the next one, then try again."
     }
   },
   "profile": {
