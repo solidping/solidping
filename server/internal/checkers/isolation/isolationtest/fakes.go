@@ -264,8 +264,13 @@ func ClickHouse(reply Reply) func(net.Conn) {
 	}
 }
 
-// FTP is a server whose listing of any path never ends.
-func FTP(conn net.Conn) {
+// FTP takes any account and lists any path. The reply is the listing: one
+// entry, entries without end, or half an entry before the server hangs up.
+func FTP(reply Reply) func(net.Conn) {
+	return func(conn net.Conn) { serveFTP(conn, reply) }
+}
+
+func serveFTP(conn net.Conn, listing Reply) {
 	src := bufio.NewReader(conn)
 	reply := func(line string) { _, _ = io.WriteString(conn, line+"\r\n") }
 
@@ -296,7 +301,12 @@ func FTP(conn net.Conn) {
 			reply("229 Entering Extended Passive Mode (|||" + port + "|)")
 		case "LIST", "MLSD", "NLST":
 			reply("150 here it comes")
-			endlessListing(data)
+			sendListing(data, listing)
+
+			if listing == Truncated {
+				return
+			}
+
 			reply("226 done")
 		default:
 			reply("200 ok")
@@ -304,8 +314,8 @@ func FTP(conn net.Conn) {
 	}
 }
 
-// endlessListing writes entries until the client hangs up.
-func endlessListing(data net.Listener) {
+// sendListing answers on the data connection.
+func sendListing(data net.Listener, listing Reply) {
 	if data == nil {
 		return
 	}
@@ -319,8 +329,18 @@ func endlessListing(data net.Listener) {
 
 	defer func() { _ = conn.Close() }()
 
-	entries := []byte(strings.Repeat("-rw-r--r-- 1 u g 4 Jan 01 00:00 a.txt\r\n", 1000))
-	for err == nil {
-		_, err = conn.Write(entries)
+	const entry = "-rw-r--r-- 1 u g 4 Jan 01 00:00 a.txt\r\n"
+
+	switch listing {
+	case WellFormed:
+		_, _ = io.WriteString(conn, entry)
+	case Truncated:
+		_, _ = io.WriteString(conn, entry[:len(entry)/2])
+	case Oversized:
+		// Until the client hangs up.
+		entries := []byte(strings.Repeat(entry, 1000))
+		for err == nil {
+			_, err = conn.Write(entries)
+		}
 	}
 }

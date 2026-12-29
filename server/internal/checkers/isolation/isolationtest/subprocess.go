@@ -39,8 +39,12 @@ func InSubprocess(t *testing.T) bool {
 		levels[i] = "^" + regexp.QuoteMeta(level) + "$"
 	}
 
-	cmd := exec.CommandContext(ctx, os.Args[0],
-		"-test.run="+strings.Join(levels, "/"), "-test.v", "-test.count=1")
+	args := []string{"-test.run=" + strings.Join(levels, "/"), "-test.v", "-test.count=1"}
+	if dir := os.Getenv("GOCOVERDIR"); dir != "" {
+		args = append(args, "-test.gocoverdir="+dir) // What it covers counts too.
+	}
+
+	cmd := exec.CommandContext(ctx, os.Args[0], args...)
 	cmd.Env = append(os.Environ(), envSubprocess+"="+t.Name())
 
 	out, err := cmd.CombinedOutput()

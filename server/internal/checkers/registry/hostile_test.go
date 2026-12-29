@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"net"
+	"net/netip"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -201,6 +204,47 @@ func TestHostileRDPSessionOfAScript(t *testing.T) {
 			result := runRDPScript(t, server)
 			require.NotEqual(t, checkerdef.StatusUp, result.Status, "%v", result.Output)
 			require.Contains(t, fmt.Sprint(result.Output), "invalid RDP data")
+		})
+	}
+}
+
+// Each type that runs in a child process, against a healthy server under an
+// enforcing guard: refused when nothing allows the address, up when the guard
+// does. Kafka and MongoDB have the same test next to their fake servers.
+func TestIsolatedTypesFollowTheEgressPolicy(t *testing.T) {
+	t.Parallel()
+
+	loopback := []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}
+	allowing := egress.New(false, egress.WithAgentPolicy(loopback, false))
+
+	cases := map[checkerdef.CheckType]struct {
+		serve func(net.Conn)
+		extra map[string]any
+	}{
+		checkerdef.CheckTypeMySQL:      {serve: isolationtest.MySQL(isolationtest.WellFormed)},
+		checkerdef.CheckTypeRedis:      {serve: isolationtest.Redis(isolationtest.WellFormed)},
+		checkerdef.CheckTypeClickHouse: {serve: isolationtest.ClickHouse(isolationtest.WellFormed)},
+		// The data connection goes through the guard too.
+		checkerdef.CheckTypeFTP: {isolationtest.FTP(isolationtest.WellFormed), map[string]any{"path": "/acme"}},
+		checkerdef.CheckTypeRDP: {serve: (&isolationtest.RDP{}).Serve(t)},
+	}
+
+	for checkType, tt := range cases {
+		t.Run(string(checkType), func(t *testing.T) {
+			t.Parallel()
+
+			cfg := map[string]any{
+				"host": "127.0.0.1", "port": isolationtest.Listen(t, tt.serve),
+				"username": "acme", "password": "secret", "timeout": "20s",
+			}
+			maps.Copy(cfg, tt.extra)
+
+			denied, text := runRegistered(t, egress.New(false), checkType, cfg)
+			require.NotNil(t, denied, text)
+
+			denied, text = runRegistered(t, allowing, checkType, cfg)
+			require.Nil(t, denied, text)
+			require.True(t, strings.HasPrefix(text, checkerdef.StatusUp.String()+" "), text)
 		})
 	}
 }

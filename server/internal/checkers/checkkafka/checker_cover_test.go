@@ -2,6 +2,7 @@ package checkkafka
 
 import (
 	"context"
+	"net/netip"
 	"testing"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/egress"
 )
 
 func TestKafkaTypeValidateSamples(t *testing.T) {
@@ -182,5 +184,31 @@ func TestExecuteWithMockBroker(t *testing.T) {
 				require.Contains(t, res.Output, "produceOffset")
 			}
 		})
+	}
+}
+
+// The dials of the check process go through the guard: refused by default, up
+// when the guard allows the address (spec 2026-12-29-02).
+func TestKafkaFollowsTheEgressPolicy(t *testing.T) {
+	t.Parallel()
+
+	checker := &KafkaChecker{}
+	cfg := &KafkaConfig{Brokers: []string{newMockBroker(t).Addr()}, Timeout: 5 * time.Second}
+	loopback := []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}
+
+	for _, allowed := range [][]netip.Prefix{nil, loopback} {
+		guard := egress.New(false, egress.WithAgentPolicy(allowed, false))
+		ctx, recorder := egress.WithRecorder(egress.WithGuard(t.Context(), guard))
+
+		result, err := checker.Execute(ctx, cfg)
+		require.NoError(t, err)
+
+		if allowed == nil {
+			require.NotNil(t, recorder.Denied(), "%v", result.Output)
+			require.NotEqual(t, checkerdef.StatusUp, result.Status)
+		} else {
+			require.Nil(t, recorder.Denied(), "%v", result.Output)
+			require.Equal(t, checkerdef.StatusUp, result.Status, "%v", result.Output)
+		}
 	}
 }

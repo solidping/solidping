@@ -54,7 +54,9 @@ func countingDialer(dialed, open *atomic.Int32, dataPort int) checkerdef.Context
 
 type ftpRun func(context.Context, checkerdef.Config) (*checkerdef.Result, error)
 
-func runListing(t *testing.T, run ftpRun, timeout time.Duration, dataPort int) *checkerdef.Result {
+func runListing(
+	t *testing.T, run ftpRun, listing isolationtest.Reply, timeout time.Duration, dataPort int,
+) *checkerdef.Result {
 	t.Helper()
 
 	var dialed, open atomic.Int32
@@ -63,7 +65,7 @@ func runListing(t *testing.T, run ftpRun, timeout time.Duration, dataPort int) *
 	start := time.Now()
 
 	result, err := run(ctx, &FTPConfig{
-		Host: "127.0.0.1", Port: isolationtest.Listen(t, isolationtest.FTP),
+		Host: "127.0.0.1", Port: isolationtest.Listen(t, isolationtest.FTP(listing)),
 		Username: "acme", Password: "secret", Path: "/", Timeout: timeout,
 	})
 	require.NoError(t, err)
@@ -87,21 +89,36 @@ func silentPort(t *testing.T) int {
 func TestHostileListing(t *testing.T) {
 	t.Parallel()
 
+	if !isolationtest.InSubprocess(t) {
+		return
+	}
+
 	checker := &FTPChecker{}
 
-	result := runListing(t, checker.Execute, 30*time.Second, 0)
+	result := runListing(t, checker.Execute, isolationtest.Oversized, 30*time.Second, 0)
 	require.Equal(t, checkerdef.StatusDown, result.Status, "%v", result.Output)
 	require.Contains(t, result.Output[checkerdef.OutputKeyError], "the listing is over the 8 MiB limit")
 
-	result = runListing(t, checker.Execute, time.Second, silentPort(t))
+	result = runListing(t, checker.Execute, isolationtest.Oversized, time.Second, silentPort(t))
 	require.Equal(t, checkerdef.StatusTimeout, result.Status, "%v", result.Output)
+
+	// Cut in the middle of an entry, and the server is gone.
+	result = runListing(t, checker.Execute, isolationtest.Truncated, 5*time.Second, 0)
+	require.NotEqual(t, checkerdef.StatusUp, result.Status, "%v", result.Output)
+
+	result = runListing(t, checker.Execute, isolationtest.WellFormed, 5*time.Second, 0)
+	require.Equal(t, checkerdef.StatusUp, result.Status, "%v", result.Output)
 }
 
-// The same in this process, where the goroutines can be looked at. Not
-// parallel: another test would have FTP goroutines of its own.
-//
-//nolint:paralleltest // See above.
+// The same without the check process, in one of the test's own where the
+// goroutines can be looked at: no other test has FTP goroutines there.
 func TestHostileListingLeavesNoReader(t *testing.T) {
+	t.Parallel()
+
+	if !isolationtest.InSubprocess(t) {
+		return
+	}
+
 	run := func(ctx context.Context, cfg checkerdef.Config) (*checkerdef.Result, error) {
 		raw, err := json.Marshal(cfg)
 		require.NoError(t, err)
@@ -109,10 +126,10 @@ func TestHostileListingLeavesNoReader(t *testing.T) {
 		return runIsolated(ctx, raw)
 	}
 
-	result := runListing(t, run, 30*time.Second, 0)
+	result := runListing(t, run, isolationtest.Oversized, 30*time.Second, 0)
 	require.Contains(t, result.Output[checkerdef.OutputKeyError], "over the 8 MiB limit")
 
-	result = runListing(t, run, 500*time.Millisecond, silentPort(t))
+	result = runListing(t, run, isolationtest.Oversized, 500*time.Millisecond, silentPort(t))
 	require.Equal(t, checkerdef.StatusTimeout, result.Status, "%v", result.Output)
 
 	require.Eventually(t, func() bool {
