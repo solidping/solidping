@@ -6,8 +6,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/email"
+	"github.com/fclairamb/solidping/server/internal/entitlements"
 	"github.com/fclairamb/solidping/server/internal/handlers/statuspageassets"
 	"github.com/fclairamb/solidping/server/internal/handlers/statussubscribers"
 	"github.com/fclairamb/solidping/server/internal/handlers/statusupdates"
@@ -41,6 +43,23 @@ func setPageBranding(t *testing.T, setup *subSetup, logoFileUID string, hideBran
 		&models.StatusPageUpdate{Settings: &settings}))
 
 	setup.page.Settings = settings
+}
+
+// saasEntitlements is the resolver of a hosted instance. grantWhiteLabel says
+// whether the organization is on a paid plan: the default is Free, without it.
+func saasEntitlements(t *testing.T, setup *subSetup, grantWhiteLabel bool) *entitlements.Service {
+	t.Helper()
+
+	ent := entitlements.NewService(setup.dbSvc, entitlements.DefaultsFor(config.DeploymentModeSaaS), 0)
+
+	if grantWhiteLabel {
+		require.NoError(t, ent.Set(t.Context(), setup.org.UID, entitlements.Entitlements{
+			Limits: entitlements.Limits{WhiteLabel: entitlements.Bool(true)},
+			Source: models.EntitlementSourceBilling,
+		}, "test", "upgrade"))
+	}
+
+	return ent
 }
 
 // brandedEvent builds the fan-out event the way the real producers do —
@@ -78,7 +97,7 @@ func TestSubscriberMailWearsStatusPageBrandingNotTheOrgs(t *testing.T) {
 
 	sender := &fakeSender{}
 	notifier := statussubscribers.NewNotifier(
-		setup.dbSvc, sender, brandingFormatter(t), brandingBaseURL, nil, nil, nil, testTokenSecret)
+		setup.dbSvc, sender, brandingFormatter(t), brandingBaseURL, nil, nil, nil, testTokenSecret, nil)
 
 	notifier.NotifyStatusUpdate(t.Context(), brandedEvent(setup))
 
@@ -96,9 +115,10 @@ func TestSubscriberMailWearsStatusPageBrandingNotTheOrgs(t *testing.T) {
 	r.NotContains(html, "/d/logo.png")
 }
 
-// TestSubscriberMailHonorsHideBranding: with the page's white-label opt-in set,
-// the mail carries no logo and no SolidPing attribution at all. The test above
-// is its positive control — the same path DOES render a logo without the flag.
+// TestSubscriberMailHonorsHideBranding: with the page's white-label opt-in set
+// on a paid plan, the mail carries no logo and no SolidPing attribution at all.
+// The test above is its positive control — the same path DOES render a logo
+// without the flag.
 func TestSubscriberMailHonorsHideBranding(t *testing.T) {
 	t.Parallel()
 
@@ -110,7 +130,8 @@ func TestSubscriberMailHonorsHideBranding(t *testing.T) {
 
 	sender := &fakeSender{}
 	notifier := statussubscribers.NewNotifier(
-		setup.dbSvc, sender, brandingFormatter(t), brandingBaseURL, nil, nil, nil, testTokenSecret)
+		setup.dbSvc, sender, brandingFormatter(t), brandingBaseURL, nil, nil, nil, testTokenSecret,
+		saasEntitlements(t, setup, true))
 
 	notifier.NotifyStatusUpdate(t.Context(), brandedEvent(setup))
 
@@ -126,6 +147,58 @@ func TestSubscriberMailHonorsHideBranding(t *testing.T) {
 	r.Contains(html, "Acme Status")
 }
 
+// TestSubscriberMailKeepsTheBrandingWithoutTheEntitlement: opting in is not
+// enough on a plan without white labeling. The stored opt-in changes nothing in
+// any of the three mails a subscriber gets, exactly like on the page itself.
+func TestSubscriberMailKeepsTheBrandingWithoutTheEntitlement(t *testing.T) {
+	t.Parallel()
+
+	for _, paid := range []bool{true, false} {
+		t.Run(map[bool]string{true: "paid plan", false: "free plan"}[paid], func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+			setup := newSubSetup(t)
+			ent := saasEntitlements(t, setup, paid)
+
+			setPageBranding(t, setup, "page-logo-uid", true)
+			confirmedSubscriber(t, setup, "subscriber@example.com")
+
+			subs, err := setup.dbSvc.ListConfirmedSubscribers(t.Context(), setup.page.UID, nil)
+			r.NoError(err)
+			r.Len(subs, 1)
+
+			sender := &fakeSender{}
+			notifier := statussubscribers.NewNotifier(
+				setup.dbSvc, sender, brandingFormatter(t), brandingBaseURL, nil, nil, nil, testTokenSecret, ent)
+
+			// The update mail and the fresh unsubscribe link.
+			notifier.NotifyStatusUpdate(t.Context(), brandedEvent(setup))
+			r.NoError(notifier.SendFreshLink(t.Context(), subs[0]))
+
+			// The confirmation request is rendered from the subscribe result.
+			svc := statussubscribers.NewService(setup.dbSvc, nil, testTokenSecret, statussubscribers.WithEntitlements(ent))
+			res, err := svc.Subscribe(t.Context(), setup.org.Slug, setup.page.UID, "",
+				&statussubscribers.SubscribeRequest{Email: "other@example.com"})
+			r.NoError(err)
+			r.Equal(paid, res.PageHideBranding)
+
+			msgs := sender.sent()
+			r.Len(msgs, 2)
+
+			for _, msg := range msgs {
+				if paid {
+					r.NotContains(msg.HTML, "sent by SolidPing")
+					r.NotContains(msg.HTML, "page-logo-uid")
+				} else {
+					r.Contains(msg.HTML, "sent by SolidPing")
+					r.Contains(msg.HTML, "page-logo-uid")
+				}
+			}
+		})
+	}
+}
+
 // TestSubscriberMailWithoutALogoNamesThePage — a page with no logo of its own
 // and no white-label opt-in is named as text in the header, with a "sent by
 // SolidPing" attribution: the reader subscribed to the page, not to SolidPing.
@@ -139,7 +212,7 @@ func TestSubscriberMailWithoutALogoNamesThePage(t *testing.T) {
 
 	sender := &fakeSender{}
 	notifier := statussubscribers.NewNotifier(
-		setup.dbSvc, sender, brandingFormatter(t), brandingBaseURL, nil, nil, nil, testTokenSecret)
+		setup.dbSvc, sender, brandingFormatter(t), brandingBaseURL, nil, nil, nil, testTokenSecret, nil)
 
 	notifier.NotifyStatusUpdate(t.Context(), brandedEvent(setup))
 

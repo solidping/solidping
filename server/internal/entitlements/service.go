@@ -203,6 +203,17 @@ func (s *Service) WhiteLabelAllowed(ctx context.Context, orgUID string) bool {
 	return resolved.Limits.WhiteLabel != nil && *resolved.Limits.WhiteLabel
 }
 
+// HidesBranding reports whether a status page goes out without SolidPing's
+// branding: the page opted in AND its organization is entitled.
+//
+// This is the value to use wherever a visitor or a subscriber sees the result.
+// `page.Settings.HideBranding()` alone is only the stored opt-in, which a page
+// can hold on a plan that does not include white labeling. It fails closed like
+// WhiteLabelAllowed, and reads nothing for a page that did not opt in.
+func (s *Service) HidesBranding(ctx context.Context, page *models.StatusPage) bool {
+	return page != nil && page.Settings.HideBranding() && s.WhiteLabelAllowed(ctx, page.OrganizationUID)
+}
+
 // Set replaces the entitlement row and writes an audit entry in the same
 // transaction. Pass empty actor for unattended writes.
 //

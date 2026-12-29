@@ -85,7 +85,8 @@ type SubscriberUpdateEvent struct {
 	// SolidPing one). Subscriber mail is branded by the page, never by the
 	// organization behind it: a subscriber opted into the page.
 	PageLogoURL *string
-	// PageHideBranding is the page's white-label opt-in. True means the
+	// PageHideBranding is the page's white-label opt-in, which the notifier
+	// honors only when the organization's plan includes it. True means the
 	// subscriber mail carries no logo and no SolidPing attribution at all.
 	PageHideBranding bool
 	// ComponentChanges are the component impact changes this update made

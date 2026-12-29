@@ -33,7 +33,7 @@ func newFreshLinkSetup(t *testing.T, withMailer bool, extra ...statussubscribers
 	s := newSubSetup(t)
 	sender := &fakeSender{}
 	notifier := statussubscribers.NewNotifier(
-		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret)
+		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret, nil)
 
 	opts := []statussubscribers.Option{}
 	if withMailer {

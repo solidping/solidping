@@ -11,6 +11,8 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/egress"
 	"github.com/fclairamb/solidping/server/internal/email"
+	"github.com/fclairamb/solidping/server/internal/entitlements"
+	"github.com/fclairamb/solidping/server/internal/handlers/statuspageassets"
 	"github.com/fclairamb/solidping/server/internal/handlers/statusupdates"
 	"github.com/fclairamb/solidping/server/internal/httpclientpool"
 	"github.com/fclairamb/solidping/server/internal/i18n"
@@ -82,6 +84,9 @@ type UpdateEvent struct {
 	// PageLogoURL / PageHideBranding are the status page's own branding. They
 	// are the page's, never the organization's: a subscriber opted into a
 	// status page, so org branding must not leak into their mail.
+	//
+	// PageHideBranding is the page's stored opt-in. notify resolves it against
+	// the organization's `whiteLabel` entitlement before any mail is rendered.
 	PageLogoURL      *string
 	PageHideBranding bool
 	// ComponentChanges are the component impact changes the update made, and
@@ -117,6 +122,9 @@ type Notifier struct {
 	// with. Every mail carries a fresh token, valid for
 	// incidentlinks.StatusSubscriberTokenTTL.
 	keys signingkeys.Source
+	// ent decides whether a page that opted out of SolidPing's branding may
+	// (the `whiteLabel` entitlement). nil keeps the branding.
+	ent *entitlements.Service
 }
 
 // NewNotifier builds a subscriber fan-out notifier.
@@ -125,9 +133,14 @@ type Notifier struct {
 // forget the egress policy: a subscriber endpoint is a customer-supplied URL,
 // and an unguarded client following a redirect into 169.254.169.254 or a 10.x
 // service is a plain SSRF.
+//
+// ent is required for the same reason: a notifier built without it would put
+// SolidPing's branding back in the mails of a paying organization. nil is legal
+// and does exactly that.
 func NewNotifier(
 	dbService db.Service, sender email.Sender, formatter email.Formatter, baseURL string,
 	logger *slog.Logger, creds credentials.Service, guard *egress.Guard, keys signingkeys.Source,
+	ent *entitlements.Service,
 ) *Notifier {
 	if logger == nil {
 		logger = slog.Default()
@@ -135,7 +148,7 @@ func NewNotifier(
 
 	return &Notifier{
 		db: dbService, sender: sender, formatter: formatter, baseURL: baseURL,
-		logger: logger, creds: creds, guard: guard, keys: keys,
+		logger: logger, creds: creds, guard: guard, keys: keys, ent: ent,
 		httpClient: httpclientpool.NewGuardedClient(deliveryTimeout, guard),
 	}
 }
@@ -167,6 +180,11 @@ func (n *Notifier) notify(ctx context.Context, event *UpdateEvent) {
 	if len(subs) == 0 {
 		return
 	}
+
+	// Every subscriber of a wave is on the same page, so in the same
+	// organization. The producers send the raw opt-in; this is the one place
+	// that checks the plan includes it.
+	event.PageHideBranding = event.PageHideBranding && n.ent.WhiteLabelAllowed(ctx, subs[0].OrganizationUID)
 
 	kind := mailKindForUpdate(event)
 	localeOf := subscriberLocales(ctx, n.db)
@@ -393,10 +411,12 @@ func (n *Notifier) SendFreshLink(ctx context.Context, sub *models.StatusPageSubs
 	loc := subscriberLocales(ctx, n.db)(sub)
 
 	n.sendOne(ctx, sub, &UpdateEvent{
-		StatusPageUID: page.UID,
-		PageName:      page.Name,
-		Title:         loc.T("subscriber.freshLink.title"),
-		BodyMarkdown:  loc.T("subscriber.freshLink.body"),
+		StatusPageUID:    page.UID,
+		PageName:         page.Name,
+		Title:            loc.T("subscriber.freshLink.title"),
+		BodyMarkdown:     loc.T("subscriber.freshLink.body"),
+		PageLogoURL:      statuspageassets.PublicURL(page.Settings.LogoFileUID()),
+		PageHideBranding: n.ent.HidesBranding(ctx, page),
 	}, MailKindUpdate, loc)
 
 	return nil

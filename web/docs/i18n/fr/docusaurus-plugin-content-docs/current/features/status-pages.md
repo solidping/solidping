@@ -576,13 +576,26 @@ origine. La marque blanche ne masque ni le nom ni le logo de l'organisation.
 
 ### Marque blanche {#white-label}
 
-Activer **Masquer « Powered by SolidPing »** retire le lien du pied de page de
-la page publique. Il prend effet lorsque votre offre inclut la marque blanche —
-sur une instance auto-hébergée c'est toujours le cas, et sur SolidPing Cloud
-cela vient avec une offre payante. Le réglage est stocké dans les deux cas, si
-bien qu'une mise à niveau l'applique immédiatement, sans rien à recocher. La
-ligne de version reste : c'est une information sur l'instance, pas une
-publicité, et les réponses du support en dépendent.
+Activer **Masquer « Powered by SolidPing »** retire le nom de SolidPing de ce
+que voient vos visiteurs et vos abonnés :
+
+- le lien du pied de page de la page publique,
+- l'aperçu affiché quand le lien de la page est partagé dans une messagerie ou
+  sur un réseau social : il porte le nom de votre organisation, et le logo de la
+  page à la place de la bannière SolidPing (aucune image si la page n'a pas de
+  logo),
+- les e-mails envoyés aux abonnés.
+
+Le réglage prend effet lorsque votre offre inclut la marque blanche. Sur
+SolidPing Cloud, c'est le cas de toutes les offres payantes. Sur une instance
+auto-hébergée, elle est désactivée par défaut, et un super-administrateur
+l'autorise pour une organisation dans **Serveur → Droits**. Le réglage est
+stocké dans tous les cas, si bien qu'une mise à niveau l'applique sans rien à
+recocher.
+
+La ligne de version reste : c'est une information sur l'instance, pas une
+publicité, et les réponses du support en dépendent. Une messagerie peut garder
+un certain temps l'ancien aperçu d'un lien qu'elle a déjà affiché.
 
 ## Pages privées et protégées par mot de passe {#private-and-password-protected-pages}
 

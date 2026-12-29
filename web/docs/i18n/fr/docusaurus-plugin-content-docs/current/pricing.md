@@ -10,7 +10,7 @@ SolidPing est open source sous [AGPL-3.0](https://github.com/solidping/solidping
 
 ## La version courte {#the-short-version}
 
-- **Chaque fonctionnalité est gratuite sur un SolidPing auto-hébergé.** Il n'y a pas d'« édition entreprise » ni de fonctionnalité réservée à un forfait payant : SSO, SAML, LDAP, emplacements privés, pages de statut, astreinte et white-labeling sont tous dans le même binaire.
+- **Chaque fonctionnalité est gratuite sur un SolidPing auto-hébergé.** Il n'y a pas d'« édition entreprise » ni de fonctionnalité réservée à un forfait payant : SSO, SAML, LDAP, emplacements privés, pages de statut et astreinte sont tous dans le même binaire. La seule chose désactivée par défaut est la [marque blanche](./features/status-pages.md#white-label) des pages de statut, qu'un super-administrateur peut activer.
 - **Il n'y a aucune limite sur ce que vous surveillez.** Contrôles, fréquence des contrôles, agents, pages de statut et domaines personnalisés sont illimités.
 - **Une organisation de plus de 30 utilisateurs est invitée à acheter une licence**, à 100 € par mois.
 

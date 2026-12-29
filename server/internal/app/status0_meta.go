@@ -13,7 +13,8 @@ import (
 
 // Open Graph / Twitter Card constants for status0 link previews.
 const (
-	// ogSiteName is the og:site_name value for every status page.
+	// ogSiteName is the og:site_name value of a page that shows SolidPing's
+	// branding. A white-label page carries its own (applyWhiteLabel).
 	ogSiteName = "SolidPing"
 	// ogFallbackDescription is used when a status page has no description set.
 	ogFallbackDescription = "Live status, uptime and incident history."
@@ -24,6 +25,9 @@ const (
 	ogDefaultImagePath = config.StatusBasePath + "/og-default.png"
 	// ogTwitterCard is "summary_large_image" because a 1200×630 image ships.
 	ogTwitterCard = "summary_large_image"
+	// ogTwitterCardSmall is the card of a white-label page: its image is a logo,
+	// or none at all, never a banner.
+	ogTwitterCardSmall = "summary"
 
 	schemeHTTP  = "http"
 	schemeHTTPS = "https"
@@ -54,6 +58,10 @@ type ogMetadata struct {
 	Description string
 	URL         string
 	Image       string
+	// SiteName is the og:site_name value. Empty means SolidPing.
+	SiteName string
+	// TwitterCard is the twitter:card value. Empty means the large image card.
+	TwitterCard string
 	// Page, when set ("{org}/{slug}"), emits an extra <meta name="sp-page">
 	// tag the status0 SPA reads to render a page resolved from the request host
 	// (custom domains) rather than from the URL path. Empty on path-based
@@ -72,6 +80,25 @@ type ogMetadata struct {
 	// initial HTML. The client-side sync in app.tsx stays as the fallback for
 	// in-app switches. Empty leaves the shell's lang untouched.
 	Language string
+}
+
+// applyWhiteLabel takes SolidPing out of the preview of a page whose branding
+// is hidden: the site is named after the organization (the page when the
+// organization has no name), and the SolidPing banner gives way to the page's
+// own logo, or to no image. Call it only with the RESOLVED value, opt-in and
+// entitlement both: a page without the entitlement keeps the banner.
+func (m *ogMetadata) applyWhiteLabel(origin, orgName, pageName string, logoURL *string) {
+	m.SiteName = orgName
+	if strings.TrimSpace(m.SiteName) == "" {
+		m.SiteName = pageName
+	}
+
+	m.TwitterCard = ogTwitterCardSmall
+	m.Image = ""
+
+	if logoURL != nil && *logoURL != "" {
+		m.Image = origin + *logoURL
+	}
 }
 
 // statusPagePathParts extracts (org, slug) from a status0 request path whose
@@ -147,12 +174,22 @@ func buildStatus0MetaTags(meta *ogMetadata) string {
 	title := html.EscapeString(meta.Title)
 	description := html.EscapeString(meta.Description)
 
+	siteName := meta.SiteName
+	if siteName == "" {
+		siteName = ogSiteName
+	}
+
+	twitterCard := meta.TwitterCard
+	if twitterCard == "" {
+		twitterCard = ogTwitterCard
+	}
+
 	writeTag("<title>" + title + "</title>")
 	writeTag(`<meta name="description" content="` + description + `" />`)
 	writeTag(`<meta property="og:title" content="` + title + `" />`)
 	writeTag(`<meta property="og:description" content="` + description + `" />`)
 	writeTag(`<meta property="og:type" content="website" />`)
-	writeTag(`<meta property="og:site_name" content="` + ogSiteName + `" />`)
+	writeTag(`<meta property="og:site_name" content="` + html.EscapeString(siteName) + `" />`)
 
 	if meta.URL != "" {
 		writeTag(`<meta property="og:url" content="` + html.EscapeString(meta.URL) + `" />`)
@@ -162,7 +199,7 @@ func buildStatus0MetaTags(meta *ogMetadata) string {
 		writeTag(`<meta property="og:image" content="` + html.EscapeString(meta.Image) + `" />`)
 	}
 
-	writeTag(`<meta name="twitter:card" content="` + ogTwitterCard + `" />`)
+	writeTag(`<meta name="twitter:card" content="` + twitterCard + `" />`)
 	writeTag(`<meta name="twitter:title" content="` + title + `" />`)
 	writeTag(`<meta name="twitter:description" content="` + description + `" />`)
 
@@ -288,7 +325,7 @@ func status0MetaForPage(req *http.Request, page *statuspages.StatusPageResponse,
 
 	origin := requestOrigin(req)
 
-	return ogMetadata{
+	meta := ogMetadata{
 		Title:       page.Name + ogTitleSuffix,
 		Description: description,
 		URL:         origin + req.URL.Path,
@@ -297,6 +334,13 @@ func status0MetaForPage(req *http.Request, page *statuspages.StatusPageResponse,
 		AppTitle:    page.Name,
 		Language:    lang,
 	}
+
+	// On the public payload HideBranding is already ANDed with the entitlement.
+	if page.HideBranding {
+		meta.applyWhiteLabel(origin, page.OrgName, page.Name, page.LogoURL)
+	}
+
+	return meta
 }
 
 // lookupPublicStatusPage resolves a status page by org (+ optional slug) via the
