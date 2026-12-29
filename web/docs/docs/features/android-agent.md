@@ -52,6 +52,25 @@ reboot if it was running, and reconnects by itself when the network comes back.
 On the hosted service each plan includes a number of private-location agents (one on the free
 plan). A self-hosted server has no limit.
 
+## Choose the networks its checks may reach {#allowed-networks}
+
+A new agent reaches the internet only. To check a device on the phone's own network, open
+**⋮ → Settings → Networks the checks may reach** in the app:
+
+- **Everything**: every address, the phone itself included.
+- **Internet**: every public address.
+- **All private networks**: any home, office or VPN network.
+- **Only some networks or devices**: tap **Add this Wi-Fi network**, or type an address
+  (`192.168.1.5`) or a network (`192.168.1.0/24`).
+
+Tap **Save**: a running agent restarts with the new choice. Only the phone decides, the server
+cannot change it.
+
+This is the [`SP_AGENT_ALLOWED_NETWORKS`](./private-locations.md#local-networks) setting of the
+agent, whose value is shown at the bottom of the screen. Give the same choice to every agent of a
+location. A phone enrolled before SolidPing v0.79 reaches everything until you choose, and will
+need a choice to reach local networks starting July 1, 2027.
+
 ## Updates
 
 The app embeds one SolidPing version, and the agent's self-update is off: a new SolidPing version
