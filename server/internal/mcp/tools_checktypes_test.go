@@ -68,7 +68,7 @@ func TestListCheckTypesOutputSchema_MatchesResponse(t *testing.T) {
 	for _, key := range []string{
 		schemaKeyType, schemaKeyDescription, "labels", schemaKeyEnabled, "disabledReason", "advisory",
 		"minPeriodSeconds", "maxPeriodSeconds", "defaultPeriodSeconds",
-		"supportsTunnel", "supportsIpVersion", "secretFields",
+		"supportsTunnel", "supportsIpVersion", "supportsResultScript", "secretFields",
 	} {
 		r.Contains(itemProps, key)
 	}

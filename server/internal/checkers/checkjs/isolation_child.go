@@ -84,7 +84,15 @@ func runChildProcess(stdin io.Reader, stdout io.Writer) int {
 
 	limitChildMemory(setup.MemoryLimit)
 
-	ctx, cancel := context.WithDeadline(context.Background(), time.Unix(0, setup.DeadlineNs))
+	deadline := time.Unix(0, setup.DeadlineNs)
+
+	// A result script's time counts from here: starting this process is not
+	// on it.
+	if own := time.Now().Add(time.Duration(setup.TimeoutNs)); setup.ResultInput != nil && own.Before(deadline) {
+		deadline = own
+	}
+
+	ctx, cancel := context.WithDeadline(context.Background(), deadline)
 	defer cancel()
 
 	pluginConfig, _ := normalizeNumbers(setup.PluginConfig).(map[string]any)
@@ -97,6 +105,7 @@ func runChildProcess(stdin io.Reader, stdout io.Writer) int {
 		Env:          setup.Env,
 		Secrets:      setup.Secrets,
 		PluginConfig: pluginConfig,
+		ResultInput:  setup.ResultInput,
 		Timeout:      time.Duration(setup.TimeoutNs),
 	}
 

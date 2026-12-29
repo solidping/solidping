@@ -79,6 +79,9 @@ type JSConfig struct {
 	// script as the read-only `config` global. Never read from or written to
 	// a config map: a check config cannot turn a js check into a plugin.
 	PluginConfig map[string]any `json:"-"`
+	// ResultInput is set only for a result script (spec 2026-12-29-01): the
+	// JSON of what it reads. Never read from or written to a config map.
+	ResultInput []byte `json:"-"`
 	// AllowedHosts, when set, holds every run to these hosts (spec
 	// 2026-12-17-33): host names, `*.` wildcards and `env:KEY` entries.
 	// Public config: exported, versioned and part of the template hash.

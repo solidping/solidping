@@ -69,6 +69,7 @@ func buildSchema(checkType checkerdef.CheckType) ([]byte, error) {
 	annotateSecrets(schema, secrets)
 	applyExclusiveGroups(schema, cfg)
 	declareDiscovery(schema, checkType)
+	declareResultScript(schema, checkType)
 
 	notes := reconcileRequired(checkType, cfg, schema)
 
@@ -166,6 +167,24 @@ func declareDiscovery(schema *jsonschema.Schema, checkType checkerdef.CheckType)
 		Description:          "Discovery settings: list what the target holds and suggest checks. Admin only.",
 		Properties:           props,
 		AdditionalProperties: jsonschema.FalseSchema,
+	})
+}
+
+// declareResultScript adds the generic `resultScript` key (spec 2026-12-29-01)
+// to the types that accept it. No config struct models it either.
+func declareResultScript(schema *jsonschema.Schema, checkType checkerdef.CheckType) {
+	if !checkerdef.SupportsResultScript(checkType) || schema.Properties == nil {
+		return
+	}
+
+	maxLength := uint64(checkerdef.MaxResultScriptSize)
+
+	schema.Properties.Set(checkerdef.ResultScriptConfigKey, &jsonschema.Schema{
+		Type:      schemaTypeString,
+		MaxLength: &maxLength,
+		Description: "JavaScript that judges the result of a check that passed. It reads `result`, `value` and `body`, " +
+			"and returns true, false or {status, output, metrics}. It can only make the status worse. " +
+			"Not with JSONPath assertions on the same check.",
 	})
 }
 

@@ -673,7 +673,11 @@ func (c *HTTPChecker) executeRequest(
 	// misconfigured regex is exactly when you want the evidence.
 	var bodyBytes []byte
 
-	if bodyDrivesAssertions || cfg.CaptureFailureResponse || info.captureBody {
+	// The result script (spec 2026-12-29-01) reads the body too. Like the
+	// capture, it is no reason to run an assertion.
+	sink := checkerdef.PayloadSinkFrom(ctx)
+
+	if bodyDrivesAssertions || cfg.CaptureFailureResponse || info.captureBody || sink != nil {
 		// Limit body size to prevent memory issues
 		limitedReader := io.LimitReader(resp.Body, maxBodySize)
 
@@ -697,6 +701,8 @@ func (c *HTTPChecker) executeRequest(
 				Diagnostics: buildFailureCapture(cfg, resp, bodyBytes),
 			}, nil
 		}
+
+		sink.Set(bodyBytes)
 
 		info.downloaded = true
 		info.downloadTime = time.Since(readStart)

@@ -26,6 +26,7 @@ export interface CheckFormSnapshot {
   tunnelCheckUid: string;
   discovery: DiscoveryFormSettings;
   ipVersion: string;
+  resultScript: string;
   regions: { placement: string; regionCount: number | undefined; selected: string[] };
   /** The one agent the check runs on, "" for any (spec 2026-12-28-01). */
   agentUid: string;
@@ -247,6 +248,7 @@ function describe(s: CheckFormSnapshot, names: CheckFormNames, t: TFunction): Fi
     text("timeout", label("form.timeout"), seconds(s.timeoutSeconds)),
     { key: "tunnel", label: label("tunnel.label"), raw: s.tunnelCheckUid, text: s.tunnelCheckUid === "" ? "" : names.check(s.tunnelCheckUid) },
     { key: "ipVersion", label: label("ipVersion.label"), raw: s.ipVersion, text: t(`checks:${ipVersions[s.ipVersion] ?? "ipVersion.auto"}`) },
+    text("resultScript", t("checks:resultScript.title"), s.resultScript),
     {
       key: "traceroute",
       label: t("checks:form.tracerouteOnFailure"),

@@ -163,6 +163,12 @@ func (s *sharedConn) deliver(filter string, msg mqtt.Message) {
 			Status:     verdict.Status,
 			Output:     verdict.Output,
 		}
+
+		// Only the message the run ends up with is judged by the check's
+		// result script, once the run is over (spec 2026-12-29-01).
+		if checkerdef.ResultScriptFromConfig(listener.raw) != "" {
+			listener.last.Payload = payload
+		}
 	}
 }
 
@@ -418,7 +424,7 @@ func (c *MQTTChecker) executeShared(
 
 	problems := conn.syncListeners(share.Listeners, timeout)
 
-	probe := c.probeShared(conn, cfg, timeout)
+	probe := c.probeShared(ctx, conn, cfg, timeout)
 	for k, v := range probe.Metrics {
 		metrics[k] = v
 	}
@@ -527,7 +533,9 @@ func (c *MQTTChecker) connectShared(
 }
 
 // probeShared is the check's own probe, on the kept connection.
-func (c *MQTTChecker) probeShared(conn *sharedConn, cfg *MQTTConfig, timeout time.Duration) checkerdef.Result {
+func (c *MQTTChecker) probeShared(
+	ctx context.Context, conn *sharedConn, cfg *MQTTConfig, timeout time.Duration,
+) checkerdef.Result {
 	// A loss reported while no probe was running is stale by now.
 	select {
 	case stale := <-conn.lost:
@@ -542,7 +550,7 @@ func (c *MQTTChecker) probeShared(conn *sharedConn, cfg *MQTTConfig, timeout tim
 	probeConn := connection{client: conn.client, lost: conn.lost}
 
 	if cfg.IsSubscribe() {
-		result := c.subscribe(probeConn, cfg, timeout)
+		result := c.subscribe(ctx, probeConn, cfg, timeout)
 		conn.restoreFilter(cfg.Topic, timeout)
 
 		return result

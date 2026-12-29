@@ -7495,6 +7495,11 @@ export interface CheckTypeInfo {
    */
   supportsIpVersion?: boolean;
   /**
+   * True when the type accepts the shared `resultScript` config key, a script
+   * judging the check's result (spec 2026-12-29-01).
+   */
+  supportsResultScript?: boolean;
+  /**
    * True when the type's config accepts a local Unix socket target in place of
    * a host and port (spec 2026-11-24-01). Server-declared, like supportsTunnel.
    */

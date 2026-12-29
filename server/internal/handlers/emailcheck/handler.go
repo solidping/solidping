@@ -509,6 +509,8 @@ func (h *Handler) recordResult(
 		CreatedAt:       now,
 	}
 
+	applyResultScript(ctx, check, email, result)
+
 	// Invert the result here, once, before the save (issue #1732).
 	resultinvert.ApplyInverted(check, result)
 

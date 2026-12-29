@@ -46,6 +46,11 @@
     },
     "diskFreeCritical": {
       "type": "string"
+    },
+    "resultScript": {
+      "type": "string",
+      "maxLength": 16384,
+      "description": "JavaScript that judges the result of a check that passed. It reads `result`, `value` and `body`, and returns true, false or {status, output, metrics}. It can only make the status worse. Not with JSONPath assertions on the same check."
     }
   },
   "type": "object",

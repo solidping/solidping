@@ -85,15 +85,19 @@ export function isPluginCheckType(type: string): boolean {
 export type CheckConfig = Record<string, unknown>;
 export type FieldErrors = FieldError[];
 
+/** The script judging the result of a check of any type (spec 2026-12-29-01). */
+export const RESULT_SCRIPT_CONFIG_KEY = "resultScript";
+
 // Config keys the SHARED form owns rather than any type module: they are
 // seeded, edited and serialized by `check-form.tsx` itself (timeout input,
-// tunnel selector, IP-version selector). Like a module's `ownedKeys` they are
+// tunnel selector, IP-version selector, result script). Like a module's `ownedKeys` they are
 // excluded from the unmodeled-key passthrough below — the form models them, so
 // clearing one of those inputs must actually delete the key.
 export const SHARED_FORM_CONFIG_KEYS: readonly string[] = [
   "timeout",
   "tunnelCheckUid",
   "ipVersion",
+  RESULT_SCRIPT_CONFIG_KEY,
   // Discovery from a check (spec 2026-12-19-04): the form's Discovery section.
   "discovery",
 ];

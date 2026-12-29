@@ -1277,6 +1277,12 @@
     "addRequestHeader": "Añadir cabecera",
     "removeRequestHeader": "Eliminar {{header}}"
   },
+  "resultScript": {
+    "title": "Script de resultado",
+    "help": "JavaScript que evalúa cada resultado correcto. Lee `value` (la respuesta, el mensaje o los datos recibidos, interpretados como JSON), `body` (lo mismo como texto) y `result`, y devuelve true, false o { status, output, metrics }. Solo puede empeorar el estado. Usa el script o las aserciones JSON, no ambos.",
+    "on": "Activado",
+    "off": "Desactivado"
+  },
   "ipVersion": {
     "label": "Versión IP (opcional)",
     "auto": "Auto",
@@ -1588,7 +1594,8 @@
       "monitorOn": "La supervisión de {{location}} vuelve a estar activa: avisa cuando la ubicación está desconectada.",
       "monitorFailed": "La supervisión de {{location}} está desactivada y no se pudo activar. Pide a un administrador que la active en las ubicaciones privadas.",
       "typeNotRun": "Sus agentes no pueden ejecutar comprobaciones {{type}}.",
-      "useInstead": "Ejecutarla en los servidores de SolidPing, a través de {{location}}"
+      "useInstead": "Ejecutarla en los servidores de SolidPing, a través de {{location}}",
+      "useAsRelay": "Usar {{location}} como relé"
     }
   },
   "web": {
@@ -2577,6 +2584,7 @@
     "warnings": {
       "suggested": "Esta comprobación observa la propia máquina del agente. Elija el agente en el que se ejecuta.",
       "cannotRun": "{{agent}} no admite este tipo de comprobación: no se ejecutará allí.",
+      "cannotRunRelay": "{{agent}} no puede ejecutar este tipo de comprobación, así que no se ejecuta. {{location}} puede retransmitirla: los servidores de SolidPing ejecutan la comprobación y un agente de {{location}} abre la conexión.",
       "noIcmp": "{{agent}} no puede enviar pings ICMP: la comprobación no se ejecutará allí.",
       "secrets": "{{agent}} aún no puede leer los secretos de esta comprobación. No se ejecutará hasta que se compartan con él o se vuelvan a introducir.",
       "notMonitored": "Nadie recibe una alerta si {{agent}} se queda sin conexión: el monitor de su ubicación está desactivado."

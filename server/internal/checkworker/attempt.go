@@ -46,6 +46,9 @@ type attemptOutcome struct {
 	// connected, or lost its connection during the run: nothing is known about
 	// the target.
 	offline bool
+	// payload is what the checker read from the target, for the check's
+	// result script. Nil without one.
+	payload *checkerdef.PayloadSink
 }
 
 // timedOut reports whether the attempt ran out of time. An abandoned checker
@@ -221,6 +224,14 @@ func (r *CheckWorker) runAttempt(ctx context.Context, logger *slog.Logger, attem
 	// a connection of another organization.
 	execCtx = checkerdef.WithOrganizationUID(execCtx, job.OrganizationUID)
 
+	// The result script (spec 2026-12-29-01) reads what the checker received.
+	var payload *checkerdef.PayloadSink
+
+	if checkerdef.ResultScriptFromConfig(job.Config) != "" {
+		payload = &checkerdef.PayloadSink{}
+		execCtx = checkerdef.WithPayloadSink(execCtx, payload)
+	}
+
 	execStart := time.Now()
 	result, err := r.runCheckerGuarded(
 		execCtx, logger, attempt.checker, attempt.config, job, attempt.hardBudget, attempt.startTime,
@@ -260,5 +271,5 @@ func (r *CheckWorker) runAttempt(ctx context.Context, logger *slog.Logger, attem
 	// A refused destination wins over whatever the checker made of it.
 	r.applyEgressDenial(ctx, job, result, egressDenials)
 
-	return attemptOutcome{result: result, offline: activeTun.offline(result)}
+	return attemptOutcome{result: result, offline: activeTun.offline(result), payload: payload}
 }
