@@ -28,7 +28,9 @@ test.describe("Organization > require two-factor authentication", () => {
     return ((await login.json()) as { accessToken: string }).accessToken;
   }
 
-  async function enrolTotpByApi(page: Page, token: string): Promise<void> {
+  // Returns the access token that replaces `token`: only that one says the
+  // session proved the code (spec 2026-12-29-05).
+  async function enrolTotpByApi(page: Page, token: string): Promise<string> {
     const auth = { Authorization: `Bearer ${token}` };
     const setup = await page.request.post(`${API_BASE}/api/v1/auth/2fa/setup`, {
       headers: auth,
@@ -42,6 +44,8 @@ test.describe("Organization > require two-factor authentication", () => {
       data: { code: generateTotp(secret), setupToken },
     });
     expect(confirm.status()).toBe(200);
+
+    return ((await confirm.json()) as { accessToken: string }).accessToken;
   }
 
   async function seedBrowserSession(
@@ -51,6 +55,8 @@ test.describe("Organization > require two-factor authentication", () => {
   ) {
     await page.addInitScript(
       ({ accessToken, refreshToken, expiresIn, slug }) => {
+        // Runs on every load: the first one seeds, a later token stays.
+        if (localStorage.getItem("solidping_session_token")) return;
         localStorage.setItem("solidping_session_token", accessToken);
         if (refreshToken) localStorage.setItem("solidping_refresh_token", refreshToken);
         if (expiresIn) {
@@ -108,7 +114,11 @@ test.describe("Organization > require two-factor authentication", () => {
     await expect(toggle).not.toBeChecked();
 
     // With TOTP on the owner's account, it goes through.
-    await enrolTotpByApi(page, orgSession.accessToken);
+    const enrolledToken = await enrolTotpByApi(page, orgSession.accessToken);
+    await page.evaluate(
+      (token) => localStorage.setItem("solidping_session_token", token),
+      enrolledToken,
+    );
     await page.reload();
     await expect(page.getByTestId("require-two-factor-members")).toContainText("1");
     await page.getByTestId("require-two-factor-switch").click();

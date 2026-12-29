@@ -17,6 +17,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
 	"github.com/fclairamb/solidping/server/internal/handlers/checks"
+	"github.com/fclairamb/solidping/server/internal/integrations/installauth"
 	"github.com/fclairamb/solidping/server/internal/oauthstate"
 	"github.com/fclairamb/solidping/server/internal/orgslug"
 	"github.com/fclairamb/solidping/server/internal/support"
@@ -27,16 +28,16 @@ import (
 // points one way — handlers/incidents must never import this package.
 type IncidentService interface {
 	// actor.UserUID is the linked SolidPing user the ack is credited to (the
-	// service refuses anyone below `user`). actor.Author.WorkspaceID names the
-	// guild the press happened in, so the ack-notice fan-out can skip the
-	// message that already shows the acknowledgment.
+	// service refuses anyone below `user`). actor.Author names the
+	// integration and the guild the press happened in, so the ack-notice
+	// fan-out can skip the message that already shows the acknowledgment.
 	AcknowledgeIncidentFromDiscord(
 		ctx context.Context, orgUID, incidentUID string, actor models.ChatActor,
 	) (*models.Incident, error)
 	GetIncidentByUID(ctx context.Context, orgUID, incidentUID string) (*models.Incident, error)
 	GetCheckByUID(ctx context.Context, orgUID, checkUID string) (*models.Check, error)
 	AddCommentFromDiscord(
-		ctx context.Context, orgUID, incidentUID, text, discordUserID, discordUserName, guildID, messageID string,
+		ctx context.Context, orgUID, incidentUID, text string, author *models.ChatAuthor, messageID string,
 	) (*models.Event, error)
 	AddCommentFromDiscordCommand(
 		ctx context.Context, orgUID, incidentUID, text, discordUserID, discordUserName, guildID string,
@@ -66,6 +67,9 @@ var (
 	// ErrBotNotConfigured is returned when the instance has no Discord bot
 	// token, so nothing can be installed.
 	ErrBotNotConfigured = errors.New("discord bot is not configured on this instance")
+	// ErrInstallNotAuthorized is returned when the member who started an
+	// org-scoped install may not complete it (left the org, demoted, deleted).
+	ErrInstallNotAuthorized = installauth.ErrNotAuthorized
 )
 
 // Install-state kinds and lifetimes, mirroring the Slack install flow.
@@ -78,6 +82,9 @@ const (
 const (
 	payloadKeyChannelUID = "channelUid"
 	payloadKeyInstallOrg = "installOrg"
+	// payloadKeyInstallUser is the member who started an org-scoped install:
+	// the callback checks their role again.
+	payloadKeyInstallUser = "installUser"
 	// payloadKeyBindingHash carries the SHA-256 of the browser binding set as
 	// a cookie when the org-scoped install URL was minted (security finding
 	// BC5): the install only completes in that browser.
@@ -240,10 +247,14 @@ func (s *Service) GetConnectionByGuildID(ctx context.Context, guildID string) (*
 // URL. channelUID/orgSlug are stashed in the state so the callback can update
 // the specific integration the install was triggered from. When orgSlug is set
 // a browser binding is minted too: its hash goes in the state and its value is
-// returned for the caller to set as the InstallBindingCookie.
+// returned for the caller to set as the InstallBindingCookie. installUserUID is
+// the member starting the install; an org-scoped one is refused at the callback
+// without it.
 //
 // It returns the authorize URL, then the binding ("" when none).
-func (s *Service) BuildInstallURL(ctx context.Context, channelUID, orgSlug string) (string, string, error) {
+func (s *Service) BuildInstallURL(
+	ctx context.Context, channelUID, orgSlug, installUserUID string,
+) (string, string, error) {
 	// The full bot predicate, not just the client id: a URL minted against a
 	// deployment with no bot token or public key sends the user to Discord for
 	// an install that cannot complete. The routes that reach this are not even
@@ -262,6 +273,7 @@ func (s *Service) BuildInstallURL(ctx context.Context, channelUID, orgSlug strin
 
 	if orgSlug != "" {
 		payload[payloadKeyInstallOrg] = orgSlug
+		payload[payloadKeyInstallUser] = installUserUID
 
 		value, bindingHash, err := oauthstate.NewBinding()
 		if err != nil {
@@ -306,30 +318,40 @@ func (s *Service) installRedirectURI() string {
 // BuildOrgInstallURL is the authenticated, org-scoped counterpart to
 // BuildInstallURL: orgUID/orgSlug come from the verified route context, never
 // from client input, so install targeting cannot be forged. When channelUID is
-// set it must exist, be a Discord integration, and belong to orgUID. The
+// set it must exist, be a Discord integration, and belong to orgUID, and
+// installUserUID must be an org admin: installing over an integration can move
+// the org's alerts to another server. The
 // returned binding must be stored in the minting browser as the
 // InstallBindingCookie: the callback refuses the install without it.
 func (s *Service) BuildOrgInstallURL(
-	ctx context.Context, orgUID, orgSlug, channelUID string,
+	ctx context.Context, orgUID, orgSlug, channelUID, installUserUID string,
 ) (string, string, error) {
 	if channelUID != "" {
-		conn, getErr := s.db.GetChannel(ctx, channelUID)
-		if getErr != nil {
-			if errors.Is(getErr, sql.ErrNoRows) {
-				return "", "", ErrConnectionNotFound
-			}
-
-			return "", "", fmt.Errorf("get channel: %w", getErr)
-		}
-
-		if conn.OrganizationUID != orgUID ||
-			conn.Type != models.ConnectionTypeDiscord ||
-			conn.DeletedAt != nil {
-			return "", "", ErrConnectionNotFound
+		if err := s.checkInstallTarget(ctx, orgUID, channelUID, installUserUID); err != nil {
+			return "", "", err
 		}
 	}
 
-	return s.BuildInstallURL(ctx, channelUID, orgSlug)
+	return s.BuildInstallURL(ctx, channelUID, orgSlug, installUserUID)
+}
+
+// checkInstallTarget returns nil when installUserUID may install over the
+// integration channelUID: it must be a Discord one of orgUID, and they an admin.
+func (s *Service) checkInstallTarget(ctx context.Context, orgUID, channelUID, installUserUID string) error {
+	conn, err := s.db.GetChannel(ctx, channelUID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrConnectionNotFound
+		}
+
+		return fmt.Errorf("get channel: %w", err)
+	}
+
+	if conn.OrganizationUID != orgUID || conn.Type != models.ConnectionTypeDiscord || conn.DeletedAt != nil {
+		return ErrConnectionNotFound
+	}
+
+	return installauth.AuthorizeTarget(ctx, s.db, orgUID, installUserUID)
 }
 
 // InstallResult is what a completed bot install produced.
@@ -347,22 +369,29 @@ type InstallResult struct {
 // binding is the InstallBindingCookie the browser presented ("" when none). An
 // org-scoped install is refused with ErrInvalidState unless it matches the hash
 // stored in the state, before the code exchange: the install only completes
-// in the browser that minted the URL.
+// in the browser that minted the URL. The member who started it must still hold
+// the role it takes (ErrInstallNotAuthorized), also before the exchange.
 func (s *Service) HandleOAuthCallback(ctx context.Context, code, state, binding string) (*InstallResult, error) {
 	entry, err := oauthstate.Validate(ctx, s.db, installStateKind, state)
 	if err != nil {
 		return nil, ErrInvalidState
 	}
 
-	var targetChannelUID, targetOrgSlug, bindingHash string
+	var targetChannelUID, targetOrgSlug, installUserUID, bindingHash string
 	if entry.Payload != nil {
 		targetChannelUID, _ = entry.Payload[payloadKeyChannelUID].(string)
 		targetOrgSlug, _ = entry.Payload[payloadKeyInstallOrg].(string)
+		installUserUID, _ = entry.Payload[payloadKeyInstallUser].(string)
 		bindingHash, _ = entry.Payload[payloadKeyBindingHash].(string)
 	}
 
 	if targetOrgSlug != "" && !oauthstate.BindingMatches(bindingHash, binding) {
 		return nil, fmt.Errorf("%w: install opened outside the browser that requested it", ErrInvalidState)
+	}
+
+	installer, err := s.authorizeInstall(ctx, targetOrgSlug, installUserUID, targetChannelUID)
+	if err != nil {
+		return nil, err
 	}
 
 	tokenResp, err := ExchangeCode(
@@ -380,7 +409,16 @@ func (s *Service) HandleOAuthCallback(ctx context.Context, code, state, binding 
 
 	guild := tokenResp.Guild
 
-	org, err := s.resolveOrganization(ctx, targetOrgSlug, guild)
+	org := installer.Org
+	if org == nil {
+		// A direct "Add to Server" install names no org: the guild decides.
+		org, err = s.findOrCreateOrganizationByGuildID(ctx, guild.ID, guild.Name)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	existingConn, err := s.resolveExistingConnection(ctx, org.UID, guild.ID, targetChannelUID)
 	if err != nil {
 		return nil, err
 	}
@@ -394,9 +432,13 @@ func (s *Service) HandleOAuthCallback(ctx context.Context, code, state, binding 
 
 	installedBy := s.fetchInstallerID(ctx, tokenResp.AccessToken)
 
-	connUID, err := s.createOrUpdateConnection(ctx, org.UID, guild, installedBy, targetChannelUID)
+	connUID, err := s.createOrUpdateConnection(ctx, org.UID, guild, installedBy, existingConn, installer)
 	if err != nil {
 		return nil, err
+	}
+
+	if traceErr := recordInstallTrace(ctx, s.db, org.UID, guild.ID, connUID); traceErr != nil {
+		return nil, traceErr
 	}
 
 	slog.InfoContext(ctx, "Discord bot install completed",
@@ -411,6 +453,32 @@ func (s *Service) HandleOAuthCallback(ctx context.Context, code, state, binding 
 		GuildID:       guild.ID,
 		GuildName:     guild.Name,
 	}, nil
+}
+
+// authorizeInstall reads the current rights of the member who started an
+// install, and refuses one over an existing integration below admin. A direct
+// install names no org and no member: it gets no rights on what exists.
+func (s *Service) authorizeInstall(
+	ctx context.Context, orgSlug, userUID, targetChannelUID string,
+) (*installauth.Installer, error) {
+	installer := &installauth.Installer{}
+
+	if orgSlug != "" {
+		var err error
+
+		installer, err = installauth.AuthorizeBySlug(ctx, s.db, orgSlug, userUID)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	if targetChannelUID != "" {
+		if err := installer.CheckTarget(); err != nil {
+			return nil, err
+		}
+	}
+
+	return installer, nil
 }
 
 // fetchInstallerID resolves the Discord user id of whoever completed the
@@ -429,23 +497,6 @@ func (s *Service) fetchInstallerID(ctx context.Context, userAccessToken string) 
 	}
 
 	return user.ID
-}
-
-// resolveOrganization picks the org the install belongs to. An org-scoped
-// (authenticated) install names its org; a direct "Add to Server" install from
-// Discord's app directory has none, and falls back to the guild→org mapping —
-// creating an org from the guild only when no mapping exists yet.
-func (s *Service) resolveOrganization(
-	ctx context.Context, targetOrgSlug string, guild *Guild,
-) (*models.Organization, error) {
-	if targetOrgSlug != "" {
-		org, err := s.db.GetOrganizationBySlug(ctx, targetOrgSlug)
-		if err == nil {
-			return org, nil
-		}
-	}
-
-	return s.findOrCreateOrganizationByGuildID(ctx, guild.ID, guild.Name)
 }
 
 // findOrCreateOrganizationByGuildID resolves a guild to its organization
@@ -582,12 +633,16 @@ func (s *Service) existingOperatorChoices(ctx context.Context, channelUID string
 // createOrUpdateConnection creates or updates the Discord integration for a
 // guild, scoped to orgUID. Like Slack, the existing-connection lookup is
 // org-scoped, so a second org installing the same guild gets its own row.
+//
+// existingConn is the row resolveExistingConnection found. Below admin it is
+// left as it is: it is already connected to this guild, and Discord has no
+// per-install token to refresh.
 func (s *Service) createOrUpdateConnection(
-	ctx context.Context, orgUID string, guild *Guild, installedByUserID, targetChannelUID string,
+	ctx context.Context, orgUID string, guild *Guild, installedByUserID string,
+	existingConn *models.Integration, installer *installauth.Installer,
 ) (string, error) {
-	existingConn, err := s.resolveExistingConnection(ctx, orgUID, guild.ID, targetChannelUID)
-	if err != nil {
-		return "", err
+	if existingConn != nil && !installer.Admin {
+		return existingConn.UID, nil
 	}
 
 	settings := &models.DiscordSettings{
@@ -624,6 +679,9 @@ func (s *Service) createOrUpdateConnection(
 		if err := s.db.UpdateChannel(ctx, existingConn.UID, update); err != nil {
 			return "", fmt.Errorf("failed to update connection: %w", err)
 		}
+
+		previousGuildID, _ := existingConn.Settings["guild_id"].(string)
+		installauth.RecordMove(ctx, s.db, existingConn, installer.User.UID, "guild_id", previousGuildID, guild.ID)
 
 		return existingConn.UID, nil
 	}

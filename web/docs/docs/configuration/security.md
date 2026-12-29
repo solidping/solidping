@@ -259,7 +259,7 @@ To do any of that, sign in to the dashboard, or with `sp auth login`. A token ca
 
 Listing and revoking your sessions and tokens stays in that organization too (since v0.73.0). With a token, `GET /api/v1/auth/tokens` returns only the sessions, tokens and grants of the token's organization, and `DELETE /api/v1/auth/tokens/{uid}` revokes the token itself or another credential of that organization; one of another organization answers `404`, as an unknown token does. Signed in to the dashboard, you still see and revoke them all.
 
-Adding a passkey sends you an email, with a link to your account security page: a passkey signs in to every organization of the account and survives a password reset, so one you did not add must not go unnoticed. Turning on 2FA sends one too.
+Adding a passkey sends you an email, with a link to your account security page: a passkey signs in to every organization of the account and survives a password reset, so one you did not add must not go unnoticed. Turning on 2FA sends one too, and signs out your other sessions (since v0.81).
 
 ## Connecting the Browser Extension
 

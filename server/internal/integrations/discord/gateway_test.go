@@ -292,7 +292,10 @@ func (h *gatewayHarness) trackThread(t *testing.T, threadID string) *models.Inci
 
 	require.NoError(t, h.svc.db.SetStateEntry(h.ctx, nil,
 		ReverseThreadStateKey(h.guild, threadID),
-		&models.JSONMap{ThreadIncidentUIDKey: incident.UID, ThreadOrgUIDKey: h.org.UID}, nil))
+		&models.JSONMap{
+			ThreadIncidentUIDKey: incident.UID, ThreadOrgUIDKey: h.org.UID,
+			ThreadConnectionUIDKey: "conn-" + threadID,
+		}, nil))
 
 	return incident
 }
@@ -342,6 +345,7 @@ func TestGateway_IngestsThreadReplyAsComment(t *testing.T) {
 		2*time.Second, 10*time.Millisecond)
 	r.Equal("restarting the pod", h.inc.CommentText())
 	r.Equal(h.guild, h.inc.CommentGuild())
+	r.Equal("conn-T-1", h.inc.CommentConnection(), "the thread's own integration is the origin")
 }
 
 // TestGateway_ExplicitModeDoesNotIngest is the fail-closed half: triage chatter

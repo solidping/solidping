@@ -367,7 +367,8 @@ func TestConfirm2FARefusesAForgedSetupToken(t *testing.T) {
 	secret := "JBSWY3DPEHPK3PXP"
 	r.NoError(w.dbSvc.UpdateUser(w.ctx, user.UID, &models.UserUpdate{TOTPSecret: &secret}))
 
-	_, err := w.svc.Confirm2FA(w.ctx, user.UID, Confirm2FARequest{Code: "000000", SetupToken: "not-a-token"})
+	_, err := w.svc.Confirm2FA(w.ctx, &Claims{UserUID: user.UID},
+		Confirm2FARequest{Code: "000000", SetupToken: "not-a-token"})
 	r.ErrorIs(err, ErrInvalidSetupToken)
 
 	stored, err := w.dbSvc.GetUser(w.ctx, user.UID)

@@ -51,6 +51,7 @@ var impersonationForbiddenCalls = []struct {
 	{"2FA setup", http.MethodPost, "/api/v1/auth/2fa/setup", "/api/v1/auth/2fa/setup"},
 	{"2FA confirm", http.MethodPost, "/api/v1/auth/2fa/confirm", "/api/v1/auth/2fa/confirm"},
 	{"2FA removal", http.MethodDelete, "/api/v1/auth/2fa", "/api/v1/auth/2fa"},
+	{"2FA step-up", http.MethodPost, "/api/v1/auth/2fa/step-up", "/api/v1/auth/2fa/step-up"},
 	{
 		"passkey add (begin)", http.MethodPost,
 		"/api/v1/auth/passkeys/register/begin", "/api/v1/auth/passkeys/register/begin",

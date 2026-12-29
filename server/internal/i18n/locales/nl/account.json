@@ -100,6 +100,7 @@
     "preheader": "Bij het inloggen wordt nu om een code uit een authenticator-app gevraagd.",
     "title": "Tweestapsverificatie is ingeschakeld",
     "body": "Tweestapsverificatie is op {date} ingeschakeld voor je SolidPing-account. Bij het inloggen wordt nu gevraagd om een code uit de authenticator-app waarmee ze is ingesteld.",
+    "sessions": "Je andere sessies zijn uitgelogd.",
     "revoke": "Heb je dit niet zelf gedaan? Neem dan meteen contact op met je beheerder en wijzig je wachtwoord:",
     "cta": "Mijn accountbeveiliging bekijken"
   },

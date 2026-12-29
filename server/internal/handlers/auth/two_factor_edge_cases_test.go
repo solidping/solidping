@@ -233,7 +233,7 @@ func TestConfirm2FAWhenAlreadyEnabled(t *testing.T) {
 
 	w := newTwoFAWorld(t)
 
-	_, err := w.svc.Confirm2FA(w.ctx, w.user.UID, Confirm2FARequest{Code: w.code(t)})
+	_, err := w.svc.Confirm2FA(w.ctx, &Claims{UserUID: w.user.UID}, Confirm2FARequest{Code: w.code(t)})
 	require.ErrorIs(t, err, ErrTwoFAAlreadyEnabled)
 }
 

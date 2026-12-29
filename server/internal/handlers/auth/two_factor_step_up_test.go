@@ -62,6 +62,7 @@ func newStepUpWorld(t *testing.T) *stepUpWorld {
 	svc := auth.NewService(dbSvc, cfg.Auth, cfg, nil, nil)
 	pk := auth.NewPasskeyService(svc, dbSvc)
 	pkHandler := auth.NewPasskeyHandler(pk, base.NewHandlerBase(cfg))
+	handler := auth.NewHandler(svc, cfg)
 	mw := middleware.NewAuthMiddleware(svc, dbSvc, cfg)
 
 	w := &stepUpWorld{t: t, cfg: cfg, dbSvc: dbSvc, svc: svc, pk: pk}
@@ -84,6 +85,9 @@ func newStepUpWorld(t *testing.T) *stepUpWorld {
 	group.GET("/orgs/:org/checks", ok)
 	group.POST("/auth/passkeys/step-up/begin", pkHandler.StepUpBegin)
 	group.POST("/auth/passkeys/step-up/finish", pkHandler.StepUpFinish)
+	group.POST("/auth/2fa/setup", handler.Setup2FA)
+	group.POST("/auth/2fa/confirm", handler.Confirm2FA)
+	group.POST("/auth/2fa/step-up", handler.StepUp2FA)
 
 	return w
 }

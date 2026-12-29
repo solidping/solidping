@@ -13,6 +13,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/httpx"
+	"github.com/fclairamb/solidping/server/internal/integrations/installauth"
 	mw "github.com/fclairamb/solidping/server/internal/middleware"
 )
 
@@ -119,7 +120,13 @@ func (h *Handler) StartLink(writer http.ResponseWriter, req *http.Request) error
 		})
 	}
 
-	pending, err := h.svc.StartLink(req.Context(), org.UID, body.ConnectionUID)
+	user, ok := mw.GetUserFromContext(req.Context())
+	if !ok || user == nil {
+		return h.WriteError(writer, http.StatusUnauthorized, base.ErrorCodeUnauthorized,
+			"Authentication required")
+	}
+
+	pending, err := h.svc.StartLink(req.Context(), org.UID, body.ConnectionUID, user.UID)
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrConnectionNotFound):
@@ -128,6 +135,9 @@ func (h *Handler) StartLink(writer http.ResponseWriter, req *http.Request) error
 		case errors.Is(err, ErrNotMSTeamsBotChannel):
 			return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError,
 				"Channel is not of type msteams-bot")
+		case errors.Is(err, installauth.ErrNotAuthorized):
+			return h.WriteError(writer, http.StatusForbidden, base.ErrorCodeForbidden,
+				installauth.AdminRequiredMessage)
 		case errors.Is(err, ErrConnectionAlreadyLinked):
 			return h.WriteError(writer, http.StatusConflict, base.ErrorCodeConflict,
 				"This integration is already linked to a Microsoft 365 tenant")

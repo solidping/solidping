@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
 	"github.com/fclairamb/solidping/server/internal/handlers/checks"
+	"github.com/fclairamb/solidping/server/internal/integrations/installauth"
 	"github.com/fclairamb/solidping/server/internal/oauthstate"
 	"github.com/fclairamb/solidping/server/internal/orgslug"
 	"github.com/fclairamb/solidping/server/internal/prommetrics"
@@ -103,9 +105,9 @@ var (
 	// ErrEmailRequired is returned when the user has no email in their Slack profile.
 	ErrEmailRequired = errors.New("email required in Slack profile")
 	// ErrInstallNotAuthorized is returned when an org-scoped install comes back
-	// for a member who can no longer manage the org's integrations (left the
-	// org, demoted to viewer, deleted) or for an org that no longer exists.
-	ErrInstallNotAuthorized = errors.New("install not authorized")
+	// for a member who can no longer complete it (left the org, demoted,
+	// deleted) or for an org that no longer exists.
+	ErrInstallNotAuthorized = installauth.ErrNotAuthorized
 )
 
 // OAuthResult contains the result of a successful OAuth callback.
@@ -485,7 +487,9 @@ func (s *Service) InstallBindingCookiePath() string {
 // the way the legacy `?org=` query param could. When channelUID is set, the
 // channel must exist, be a Slack integration, and belong to orgUID —
 // otherwise ErrConnectionNotFound is returned so the handler can respond
-// 404 instead of letting an install take over a channel in another org.
+// 404 instead of letting an install take over a channel in another org. It also
+// takes an org admin: installing over an integration can move the org's alerts
+// to another workspace.
 //
 // installUserUID is the authenticated member minting the URL. It is carried in
 // the state so the callback completes the install on that member's behalf
@@ -497,21 +501,31 @@ func (s *Service) BuildOrgInstallURL(
 	ctx context.Context, orgUID, orgSlug, channelUID, installUserUID string,
 ) (string, string, error) {
 	if channelUID != "" {
-		conn, getErr := s.db.GetChannel(ctx, channelUID)
-		if getErr != nil {
-			if errors.Is(getErr, sql.ErrNoRows) {
-				return "", "", ErrConnectionNotFound
-			}
-
-			return "", "", fmt.Errorf("get channel: %w", getErr)
-		}
-
-		if conn.OrganizationUID != orgUID || conn.Type != models.ConnectionTypeSlack || conn.DeletedAt != nil {
-			return "", "", ErrConnectionNotFound
+		if err := s.checkInstallTarget(ctx, orgUID, channelUID, installUserUID); err != nil {
+			return "", "", err
 		}
 	}
 
 	return s.buildInstallURL(ctx, "dashboard", channelUID, orgSlug, installUserUID)
+}
+
+// checkInstallTarget returns nil when installUserUID may install over the
+// integration channelUID: it must be a Slack one of orgUID, and they an admin.
+func (s *Service) checkInstallTarget(ctx context.Context, orgUID, channelUID, installUserUID string) error {
+	conn, err := s.db.GetChannel(ctx, channelUID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrConnectionNotFound
+		}
+
+		return fmt.Errorf("get channel: %w", err)
+	}
+
+	if conn.OrganizationUID != orgUID || conn.Type != models.ConnectionTypeSlack || conn.DeletedAt != nil {
+		return ErrConnectionNotFound
+	}
+
+	return installauth.AuthorizeTarget(ctx, s.db, orgUID, installUserUID)
 }
 
 // landingPath is where the dashboard should land once it has redeemed the
@@ -583,6 +597,12 @@ func (s *Service) HandleOAuthCallback(ctx context.Context, code, state, binding 
 		return s.completeMemberInstall(ctx, code, targetOrgSlug, targetChannelUID, installUserUID)
 	}
 
+	// Only a known admin may install over an existing integration, and this
+	// state names nobody.
+	if targetChannelUID != "" {
+		return nil, installauth.ErrAdminRequired
+	}
+
 	oauthResp, userInfo, err := s.exchangeCodeAndFetchUser(ctx, code)
 	if err != nil {
 		return nil, err
@@ -619,16 +639,7 @@ func (s *Service) HandleOAuthCallback(ctx context.Context, code, state, binding 
 	// installer was left pending: the bot credentials belong to the
 	// organization, not to the human who clicked install, and dropping them
 	// would leave the workspace with an app that cannot talk to SolidPing.
-	// When triggered from a channel page, update THAT channel's settings
-	// directly so the existing channel record becomes "connected" (gains a
-	// team_id).
-	var connUID string
-	if targetChannelUID != "" {
-		connUID, err = s.updateExistingChannel(ctx, targetChannelUID, oauthResp)
-	} else {
-		connUID, err = s.createOrUpdateConnection(ctx, org.UID, oauthResp)
-	}
-
+	connUID, err := s.connectForUser(ctx, org.UID, user.UID, oauthResp)
 	if err != nil {
 		return nil, err
 	}
@@ -734,8 +745,19 @@ func (s *Service) resolveOrganizationForOAuth(
 // the channel identified by channelUID. Used when install is triggered from
 // the channel edit page so the existing channel becomes "connected".
 func (s *Service) updateExistingChannel(
-	ctx context.Context, channelUID string, oauthResp *OAuthResponse,
+	ctx context.Context, installer *installauth.Installer, channelUID string, oauthResp *OAuthResponse,
 ) (string, error) {
+	conn, err := s.db.GetChannel(ctx, channelUID)
+	if err != nil {
+		return "", fmt.Errorf("failed to load channel %s: %w", channelUID, err)
+	}
+
+	if conn.OrganizationUID != installer.Org.UID || conn.Type != models.ConnectionTypeSlack {
+		return "", ErrConnectionNotFound
+	}
+
+	previousTeamID, _ := conn.Settings[settingsKeyTeamID].(string)
+
 	// The row already exists, so this is not a "new integration": carry the
 	// operator's current choices over instead of resetting them to defaults.
 	choices := s.existingOperatorChoices(ctx, channelUID)
@@ -751,11 +773,6 @@ func (s *Service) updateExistingChannel(
 		CommentIngestion:  choices.CommentIngestion,
 	}
 
-	conn, err := s.db.GetChannel(ctx, channelUID)
-	if err != nil {
-		return "", fmt.Errorf("failed to load channel %s: %w", channelUID, err)
-	}
-
 	sealed, err := s.sealSettings(ctx, conn.OrganizationUID, settings)
 	if err != nil {
 		return "", err
@@ -764,6 +781,8 @@ func (s *Service) updateExistingChannel(
 	if err := s.db.UpdateChannel(ctx, channelUID, sealedUpdate(sealed)); err != nil {
 		return "", fmt.Errorf("failed to update channel %s: %w", channelUID, err)
 	}
+
+	installauth.RecordMove(ctx, s.db, conn, installer.User.UID, settingsKeyTeamID, previousTeamID, oauthResp.Team.ID)
 
 	return channelUID, nil
 }
@@ -926,9 +945,10 @@ func (s *Service) resolveOrganization(
 // org is untouched — the existing-connection lookup is org-scoped, so a
 // second org installing the same Slack workspace gets its own row instead of
 // silently taking over (or being redirected into) the first org's
-// connection.
+// connection. Unless byAdmin, an existing connection only gets the new bot
+// token.
 func (s *Service) createOrUpdateConnection(
-	ctx context.Context, orgUID string, oauthResp *OAuthResponse,
+	ctx context.Context, orgUID string, oauthResp *OAuthResponse, byAdmin bool,
 ) (string, error) {
 	// Check if a connection already exists for this team IN THIS ORG.
 	existingConn, err := s.db.GetChannelByPropertyForOrg(
@@ -936,6 +956,10 @@ func (s *Service) createOrUpdateConnection(
 	)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", err
+	}
+
+	if existingConn != nil && !byAdmin {
+		return existingConn.UID, s.refreshBotToken(ctx, existingConn, oauthResp)
 	}
 
 	// Create Slack settings.
@@ -991,6 +1015,42 @@ func (s *Service) createOrUpdateConnection(
 	}
 
 	return conn.UID, nil
+}
+
+// connectForUser is createOrUpdateConnection with the rights userUID has in the
+// org now. Someone outside the org has none.
+func (s *Service) connectForUser(
+	ctx context.Context, orgUID, userUID string, oauthResp *OAuthResponse,
+) (string, error) {
+	isAdmin, err := installauth.IsAdmin(ctx, s.db, orgUID, userUID)
+	if err != nil {
+		return "", err
+	}
+
+	return s.createOrUpdateConnection(ctx, orgUID, oauthResp, isAdmin)
+}
+
+// refreshBotToken stores the bot token of oauthResp on conn, with the bot user
+// and the scopes it was granted for, and leaves every other setting alone.
+func (s *Service) refreshBotToken(ctx context.Context, conn *models.Integration, oauthResp *OAuthResponse) error {
+	settings := make(map[string]any, len(conn.Settings))
+	maps.Copy(settings, conn.Settings)
+
+	settings["access_token"] = oauthResp.AccessToken
+	settings["bot_user_id"] = oauthResp.BotUserID
+	settings["scopes"] = strings.Split(oauthResp.Scope, ",")
+
+	sealed, err := credentials.SealConnectionSettings(
+		ctx, s.creds, models.ConnectionTypeSlack, conn.OrganizationUID, settings)
+	if err != nil {
+		return fmt.Errorf("seal slack settings: %w", err)
+	}
+
+	if err := s.db.UpdateChannel(ctx, conn.UID, sealedUpdate(sealed)); err != nil {
+		return fmt.Errorf("failed to refresh the bot token: %w", err)
+	}
+
+	return nil
 }
 
 // findOrCreateOrganizationByTeamID finds an existing organization by Slack Team

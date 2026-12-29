@@ -12,6 +12,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
+	"github.com/fclairamb/solidping/server/internal/integrations/installauth"
 )
 
 // completeMemberInstall finishes an org-scoped install started from the
@@ -28,9 +29,17 @@ func (s *Service) completeMemberInstall(
 	// Re-checked at callback time: the state lives for installStateTTL, and
 	// the member may have left the org or been demoted meanwhile. Checked
 	// before the code exchange, so a rejected install changes nothing.
-	org, user, isAdmin, err := s.authorizeMemberInstall(ctx, targetOrgSlug, installUserUID)
+	installer, err := installauth.AuthorizeBySlug(ctx, s.db, targetOrgSlug, installUserUID)
 	if err != nil {
 		return nil, err
+	}
+
+	org, user := installer.Org, installer.User
+
+	if targetChannelUID != "" {
+		if targetErr := installer.CheckTarget(); targetErr != nil {
+			return nil, targetErr
+		}
 	}
 
 	oauthResp, userInfo, err := s.exchangeCodeAndFetchUser(ctx, code)
@@ -52,9 +61,9 @@ func (s *Service) completeMemberInstall(
 
 	var connUID string
 	if targetChannelUID != "" {
-		connUID, err = s.updateExistingChannel(ctx, targetChannelUID, oauthResp)
+		connUID, err = s.updateExistingChannel(ctx, installer, targetChannelUID, oauthResp)
 	} else {
-		connUID, err = s.createOrUpdateConnection(ctx, org.UID, oauthResp)
+		connUID, err = s.createOrUpdateConnection(ctx, org.UID, oauthResp, installer.Admin)
 	}
 
 	if err != nil {
@@ -68,7 +77,7 @@ func (s *Service) completeMemberInstall(
 	// BC6): a `user`-role install still connects the workspace and keeps its
 	// bot token, but arms nothing. Best-effort: without a home org, routing
 	// falls back to the oldest connection.
-	if isAdmin {
+	if installer.Admin {
 		actorCtx := audit.WithUser(ctx, user.UID, models.ActorTypeUser)
 		if homeErr := s.ensureHomeOrg(actorCtx, org.UID, oauthResp.Team.ID, teamName); homeErr != nil {
 			slog.WarnContext(ctx, "Failed to record the Slack workspace's home organization",
@@ -95,53 +104,6 @@ func (s *Service) completeMemberInstall(
 		UserUID:       user.UID,
 		KeepSession:   true,
 	}, nil
-}
-
-// authorizeMemberInstall resolves the org and the installing member of an
-// org-scoped install and checks the member may still manage the org's
-// integrations: a live user who is a super admin, or a member of the org with
-// at least the `user` role (the role RequireOrgWrite demands to mint the URL).
-// isAdmin reports whether the member may also make the workspace the org's
-// home workspace: a super admin or an org admin (or owner).
-func (s *Service) authorizeMemberInstall(
-	ctx context.Context, orgSlug, userUID string,
-) (*models.Organization, *models.User, bool, error) {
-	org, err := s.db.GetOrganizationBySlug(ctx, orgSlug)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil, false, fmt.Errorf("%w: organization not found", ErrInstallNotAuthorized)
-		}
-
-		return nil, nil, false, fmt.Errorf("get organization: %w", err)
-	}
-
-	user, err := s.db.GetUser(ctx, userUID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil, false, fmt.Errorf("%w: installing user not found", ErrInstallNotAuthorized)
-		}
-
-		return nil, nil, false, fmt.Errorf("get installing user: %w", err)
-	}
-
-	if user.SuperAdmin {
-		return org, user, true, nil
-	}
-
-	member, err := s.db.GetMemberByUserAndOrg(ctx, user.UID, org.UID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil, false, fmt.Errorf("%w: installing user is not a member", ErrInstallNotAuthorized)
-		}
-
-		return nil, nil, false, fmt.Errorf("get membership: %w", err)
-	}
-
-	if !member.Role.AtLeast(models.MemberRoleUser) {
-		return nil, nil, false, fmt.Errorf("%w: role %q cannot manage integrations", ErrInstallNotAuthorized, member.Role)
-	}
-
-	return org, user, member.Role.AtLeast(models.MemberRoleAdmin), nil
 }
 
 // linkInstallerIdentity links the Slack user to the installing member when

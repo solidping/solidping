@@ -16,7 +16,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { setup2FA, confirm2FA } from "@/api/twofa";
-import { ApiError } from "@/api/client";
+import { ApiError, setSession } from "@/api/client";
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog";
 import { ReauthPasswordForm, SignInAgainAlert } from "./reauth";
 import { isReauthRequired } from "./reauth-errors";
@@ -117,6 +117,8 @@ export function TOTPSetupDialog({ open, hasPassword, onClose, onComplete }: TOTP
     setError(null);
     try {
       const resp = await confirm2FA(code, setupToken);
+      // This session just proved the code; the others were signed out.
+      if (resp.accessToken) setSession(resp.accessToken, undefined, resp.expiresIn);
       setRecoveryCodes(resp.recoveryCodes);
       setStep("recovery");
     } catch (err) {

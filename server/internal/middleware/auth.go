@@ -188,8 +188,8 @@ func (m *AuthMiddleware) authenticate(req *http.Request) (*http.Request, *authFa
 	// as the rotation gate, but org-scoped: a member without a second factor
 	// keeps full access to the orgs that do not require one. The org is the
 	// :org path param, else the one the credential is bound to. A session
-	// opened without the member's passkey (their only factor) is asked for it
-	// (spec 2026-12-20-02).
+	// that did not prove the member's second factor is asked for it (specs
+	// 2026-12-20-02 and 2026-12-29-05).
 	ctx := auth.WithTwoFactorMemo(req.Context())
 	if !auth.IsTwoFactorEnrollmentExempt(req.Method, req.URL.Path) {
 		if refusal := m.authService.TwoFactorGateForSlug(ctx, user, claims, requestOrgSlug(req, claims)); refusal != nil {

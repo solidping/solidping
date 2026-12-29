@@ -53,7 +53,21 @@ const (
 const (
 	linkCodeKeyOrgUID  = "organization_uid"
 	linkCodeKeyConnUID = "connection_uid"
+	// linkCodeKeyUserUID is the member who minted the code: their role is
+	// checked again when it is redeemed.
+	linkCodeKeyUserUID = "user_uid"
+	// linkCodeKeyExisting tells that the code was minted for an integration
+	// that already existed, which takes an admin.
+	linkCodeKeyExisting = "existing"
 )
+
+// linkGrant is what a link code authorizes.
+type linkGrant struct {
+	orgUID   string
+	connUID  string
+	userUID  string
+	existing bool
+}
 
 var (
 	// ErrInvalidLinkCode is returned when a code is unknown, expired, or
@@ -98,10 +112,8 @@ func linkCodeStateKey(code string) string {
 }
 
 // generateLinkCode mints a cryptographically random code and persists it
-// against the org + connection it authorizes, with LinkCodeTTL.
-func generateLinkCode(
-	ctx context.Context, dbService db.Service, orgUID, connectionUID string,
-) (string, error) {
+// against what it authorizes, with LinkCodeTTL.
+func generateLinkCode(ctx context.Context, dbService db.Service, grant *linkGrant) (string, error) {
 	raw := make([]byte, 0, linkCodeGroup*linkCodeGroups)
 
 	for range cap(raw) {
@@ -116,8 +128,10 @@ func generateLinkCode(
 	code := string(raw)
 
 	value := &models.JSONMap{
-		linkCodeKeyOrgUID:  orgUID,
-		linkCodeKeyConnUID: connectionUID,
+		linkCodeKeyOrgUID:   grant.orgUID,
+		linkCodeKeyConnUID:  grant.connUID,
+		linkCodeKeyUserUID:  grant.userUID,
+		linkCodeKeyExisting: grant.existing,
 	}
 
 	ttl := LinkCodeTTL
@@ -128,43 +142,46 @@ func generateLinkCode(
 	return formatLinkCode(code), nil
 }
 
-// redeemLinkCode consumes a code and returns the org + connection it
-// authorizes. Redemption is single-use and race-safe: the delete is the
+// redeemLinkCode consumes a code and returns what it authorizes.
+// Redemption is single-use and race-safe: the delete is the
 // arbiter, so two activities quoting the same code can never both succeed.
-func redeemLinkCode(ctx context.Context, dbService db.Service, raw string) (string, string, error) {
+func redeemLinkCode(ctx context.Context, dbService db.Service, raw string) (*linkGrant, error) {
 	code := normalizeLinkCode(raw)
 	if code == "" {
-		return "", "", ErrInvalidLinkCode
+		return nil, ErrInvalidLinkCode
 	}
 
 	key := linkCodeStateKey(code)
 
 	entry, err := dbService.GetStateEntry(ctx, nil, key)
 	if err != nil {
-		return "", "", fmt.Errorf("looking up msteams link code: %w", err)
+		return nil, fmt.Errorf("looking up msteams link code: %w", err)
 	}
 
 	if entry == nil || entry.Value == nil {
-		return "", "", ErrInvalidLinkCode
+		return nil, ErrInvalidLinkCode
 	}
 
 	// Delete first and let the result decide: only the caller that actually
 	// removed the live entry may proceed.
 	deleted, err := dbService.DeleteStateEntry(ctx, nil, key)
 	if err != nil {
-		return "", "", fmt.Errorf("consuming msteams link code: %w", err)
+		return nil, fmt.Errorf("consuming msteams link code: %w", err)
 	}
 
 	if !deleted {
-		return "", "", ErrInvalidLinkCode
+		return nil, ErrInvalidLinkCode
 	}
 
-	orgUID, _ := (*entry.Value)[linkCodeKeyOrgUID].(string)
-	connUID, _ := (*entry.Value)[linkCodeKeyConnUID].(string)
+	grant := &linkGrant{}
+	grant.orgUID, _ = (*entry.Value)[linkCodeKeyOrgUID].(string)
+	grant.connUID, _ = (*entry.Value)[linkCodeKeyConnUID].(string)
+	grant.userUID, _ = (*entry.Value)[linkCodeKeyUserUID].(string)
+	grant.existing, _ = (*entry.Value)[linkCodeKeyExisting].(bool)
 
-	if orgUID == "" || connUID == "" {
-		return "", "", ErrInvalidLinkCode
+	if grant.orgUID == "" || grant.connUID == "" || grant.userUID == "" {
+		return nil, ErrInvalidLinkCode
 	}
 
-	return orgUID, connUID, nil
+	return grant, nil
 }

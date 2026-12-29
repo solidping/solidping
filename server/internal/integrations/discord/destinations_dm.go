@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/identitylink"
 )
@@ -62,9 +63,22 @@ type DiscordDMResponse struct { //nolint:revive // prefix is intentional disambi
 func (s *Service) listDestinationUsers(
 	ctx context.Context, conn *models.Integration,
 ) []DiscordDestinationUser {
-	members, err := s.db.ListMembersByOrg(ctx, conn.OrganizationUID)
+	users, err := resolvedDiscordUsers(ctx, s.db, conn)
 	if err != nil {
 		return nil
+	}
+
+	return users
+}
+
+// resolvedDiscordUsers is listDestinationUsers for callers without a Service,
+// failing when the members cannot be listed.
+func resolvedDiscordUsers(
+	ctx context.Context, dbService db.Service, conn *models.Integration,
+) ([]DiscordDestinationUser, error) {
+	members, err := dbService.ListMembersByOrg(ctx, conn.OrganizationUID)
+	if err != nil {
+		return nil, err
 	}
 
 	users := make([]DiscordDestinationUser, 0, len(members))
@@ -79,13 +93,13 @@ func (s *Service) listDestinationUsers(
 
 		externalID := ""
 
-		identity, idErr := s.db.GetUserIntegrationIdentity(ctx, conn.UID, user.UID)
+		identity, idErr := dbService.GetUserIntegrationIdentity(ctx, conn.UID, user.UID)
 		if idErr == nil && identity != nil && identity.ExternalID != "" {
 			externalID = identity.ExternalID
 		}
 
 		if externalID == "" {
-			if declared := identitylink.DeclaredDiscordIdentity(ctx, s.db, conn, user.UID); declared != nil {
+			if declared := identitylink.DeclaredDiscordIdentity(ctx, dbService, conn, user.UID); declared != nil {
 				externalID = declared.ExternalID
 			}
 		}
@@ -112,7 +126,7 @@ func (s *Service) listDestinationUsers(
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
 
-	return users
+	return users, nil
 }
 
 // OpenDMDestination opens (or reuses) the DM channel for one org member and
@@ -155,6 +169,11 @@ func (s *Service) OpenDMDestination(
 	channel, err := s.newBotClient(s.botToken()).CreateDM(ctx, discordUserID)
 	if err != nil {
 		return nil, fmt.Errorf("opening discord dm: %w", err)
+	}
+
+	// The proof that lets this channel id be stored as a destination.
+	if err := recordOpenedDM(ctx, s.db, conn, channel.ID, picked.ID); err != nil {
+		return nil, err
 	}
 
 	return &DiscordDMResponse{

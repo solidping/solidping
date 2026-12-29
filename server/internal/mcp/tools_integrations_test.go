@@ -108,3 +108,37 @@ func TestNewHandler_ThreadsConfigForTwilioTestModeBypass(t *testing.T) {
 	r.NotNil(resp)
 	r.Equal("twilio", resp.Type)
 }
+
+// TestCreateIntegrationToolRefusesADiscordServer: the MCP tool follows the
+// rules of the API, so it cannot create a Discord integration in a server.
+func TestCreateIntegrationToolRefusesADiscordServer(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	ctx := t.Context()
+
+	dbSvc, err := sqlite.New(ctx, sqlite.Config{InMemory: true})
+	r.NoError(err)
+	r.NoError(dbSvc.Initialize(ctx))
+	t.Cleanup(func() { _ = dbSvc.Close() })
+
+	creds, err := credentials.NewService(nil, nil)
+	r.NoError(err)
+
+	org := models.NewOrganization("acme", "ACME")
+	r.NoError(dbSvc.CreateOrganization(ctx, org))
+
+	handler := NewHandler(dbSvc, nil, nil, nil, creds, nil, nil, &config.Config{})
+
+	for _, key := range []string{"guild_id", "channel_id"} {
+		result := handler.toolCreateIntegration(ctx, org.Slug, map[string]any{
+			"type": "discord", "name": "forged", "settings": map[string]any{key: "123"},
+		})
+		r.True(result.IsError)
+	}
+
+	result := handler.toolCreateIntegration(ctx, org.Slug, map[string]any{
+		"type": "discord", "name": "webhook",
+		"settings": map[string]any{"webhook_url": "https://discord.com/api/webhooks/1/acme"},
+	})
+	r.False(result.IsError)
+}

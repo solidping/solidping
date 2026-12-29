@@ -52,6 +52,7 @@
       "confirm": "Confirmar",
       "recoveryTitle": "Códigos de recuperação",
       "recoverySubtitle": "Salve estes códigos — eles permitem que você entre se perder seu dispositivo. Cada código funciona uma única vez.",
+      "otherSessionsEnded": "Suas outras sessões foram encerradas. Esta continua ativa.",
       "copyAll": "Copiar todos os códigos",
       "savedCheck": "Eu salvei estes códigos em um lugar seguro.",
       "done": "Concluído",
@@ -80,7 +81,9 @@
     "stepUp": {
       "message": "{{org}} exige autenticação de dois fatores, e esta sessão foi aberta sem a sua passkey. Confirme com a sua passkey para continuar usando.",
       "confirm": "Confirmar com minha passkey",
-      "failed": "Não foi possível verificar a passkey. Tente novamente."
+      "failed": "Não foi possível verificar a passkey. Tente novamente.",
+      "messageTotp": "{{org}} exige autenticação de dois fatores, e esta sessão ainda não a comprovou. Digite um código do seu aplicativo autenticador para continuar usando.",
+      "codeInvalid": "Este código não é válido. Aguarde o próximo e tente novamente."
     }
   },
   "profile": {

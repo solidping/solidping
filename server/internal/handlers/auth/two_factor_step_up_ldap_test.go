@@ -70,7 +70,12 @@ func TestTwoFactorGateForSlugEdges(t *testing.T) {
 	r.Nil(w.svc.TwoFactorGateForSlug(w.ctx, nil, session, w.org.Slug))
 	r.Nil(w.svc.TwoFactorGateForSlug(w.ctx, noFactor, session, ""))
 	r.Nil(w.svc.TwoFactorGateForSlug(w.ctx, noFactor, session, "ghost"))
-	r.Nil(w.svc.TwoFactorGateForSlug(w.ctx, withTOTP, session, w.org.Slug), "TOTP users are challenged at sign-in")
+
+	for _, claims := range []*Claims{session, nil} {
+		stepUp := w.svc.TwoFactorGateForSlug(w.ctx, withTOTP, claims, w.org.Slug)
+		r.NotNil(stepUp, "enrolling TOTP does not vouch for a session that never proved it")
+		r.Equal(base.ErrorCodeTwoFactorStepUpRequired, stepUp.Code)
+	}
 
 	refusal := w.svc.TwoFactorGateForSlug(w.ctx, noFactor, &Claims{MFA: true}, w.org.Slug)
 	r.NotNil(refusal)
@@ -80,13 +85,15 @@ func TestTwoFactorGateForSlugEdges(t *testing.T) {
 	r.NotNil(refusal, "missing claims fail closed")
 	r.Equal(base.ErrorCodeTwoFactorStepUpRequired, refusal.Code)
 
-	r.Nil(w.svc.TwoFactorGateForSlug(w.ctx, passkeyOnly, &Claims{MFA: true}, w.org.Slug))
-	r.Nil(w.svc.TwoFactorGateForSlug(w.ctx, passkeyOnly, &Claims{ImpersonatedBy: "admin"}, w.org.Slug),
-		"an impersonation token keeps the previous rule")
-	r.Nil(w.svc.TwoFactorGateForSlug(w.ctx, passkeyOnly, &Claims{pat: true}, w.org.Slug),
-		"a personal access token keeps the previous rule")
-	r.Nil(w.svc.TwoFactorGateForSlug(w.ctx, passkeyOnly, &Claims{Scopes: []string{"mcp"}}, w.org.Slug),
-		"an MCP token keeps the previous rule")
+	for _, user := range []*models.User{passkeyOnly, withTOTP} {
+		r.Nil(w.svc.TwoFactorGateForSlug(w.ctx, user, &Claims{MFA: true}, w.org.Slug), user.Email)
+		r.Nil(w.svc.TwoFactorGateForSlug(w.ctx, user, &Claims{ImpersonatedBy: "admin"}, w.org.Slug),
+			"an impersonation token keeps the previous rule")
+		r.Nil(w.svc.TwoFactorGateForSlug(w.ctx, user, &Claims{pat: true}, w.org.Slug),
+			"a personal access token keeps the previous rule")
+		r.Nil(w.svc.TwoFactorGateForSlug(w.ctx, user, &Claims{Scopes: []string{"mcp"}}, w.org.Slug),
+			"an MCP token keeps the previous rule")
+	}
 }
 
 // TestSessionSignInPlumbing: the refresh row round-trips the sign-in, and the

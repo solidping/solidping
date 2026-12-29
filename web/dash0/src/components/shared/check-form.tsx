@@ -1208,14 +1208,24 @@ const showSlugFromNameOffer =
       .map((p) => ({ uid: p.uid, kind: p.kind, description: p.description }))
       .sort((a, b) => (a.uid < b.uid ? -1 : a.uid > b.uid ? 1 : 0)),
   });
-  // The baseline is the seeded state, computed once both asynchronously seeded
-  // selections (notification channel bindings and staged dependencies) have
-  // landed, so an edit form never starts dirty. The memo re-runs when either
-  // of those flags flips false→true, i.e. exactly once after seeding.
+  // The baseline is the state at mount. Only the two asynchronously seeded
+  // selections (notification channel bindings and staged dependencies) take
+  // their value from the moment they land, so an edit form never starts dirty.
+  // The rest must not be re-read then: what the user typed while the channels
+  // were still loading is an unsaved edit, not part of the seeded state.
+  const [mountSnapshot] = useState(buildFormSnapshot);
   const bindingsLoaded = connectionUids !== null;
   const depsLoaded = dependsOnParents !== null;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately keyed on the seeding flags only; see comment above
-  const baselineSnapshot = useMemo(() => buildFormSnapshot(), [bindingsLoaded, depsLoaded]);
+  const seededSnapshot = useMemo(() => buildFormSnapshot(), [bindingsLoaded, depsLoaded]);
+  const baselineSnapshot = useMemo(
+    () => ({
+      ...mountSnapshot,
+      connections: seededSnapshot.connections,
+      dependencies: seededSnapshot.dependencies,
+    }),
+    [mountSnapshot, seededSnapshot],
+  );
   const currentSnapshot = buildFormSnapshot();
   const snapshotDirty = !snapshotsEqual(currentSnapshot, baselineSnapshot);
   // Flipped around the submit call so the guard stays silent for the

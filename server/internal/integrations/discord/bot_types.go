@@ -152,6 +152,9 @@ type ChannelInfo struct {
 	ParentID string          `json:"parent_id,omitempty"`
 	Position int             `json:"position,omitempty"`
 	Metadata *ThreadMetadata `json:"thread_metadata,omitempty"`
+	// GuildID is empty on a DM channel, which has Recipients instead.
+	GuildID    string `json:"guild_id,omitempty"`
+	Recipients []User `json:"recipients,omitempty"`
 }
 
 // ThreadMetadata carries a thread's archive state.
@@ -260,10 +263,11 @@ const (
 	reverseThreadStatePrefix = "discord/threads/"
 	commentDedupeStatePrefix = "discord/comments/"
 
-	// ThreadIncidentUIDKey / ThreadOrgUIDKey are the value keys of a reverse
-	// thread entry. Exported so the writer and the reader cannot drift.
-	ThreadIncidentUIDKey = "incident_uid"
-	ThreadOrgUIDKey      = "organization_uid"
+	// The value keys of a reverse thread entry. Exported so the writer and the
+	// reader cannot drift.
+	ThreadIncidentUIDKey   = "incident_uid"
+	ThreadOrgUIDKey        = "organization_uid"
+	ThreadConnectionUIDKey = "connection_uid"
 )
 
 // ReverseThreadStateKey maps a Discord thread (guild, thread) back to its

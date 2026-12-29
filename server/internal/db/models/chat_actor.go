@@ -27,6 +27,9 @@ type ChatAuthor struct {
 	UserName string
 	// WorkspaceID is the Discord guild or the Microsoft 365 tenant.
 	WorkspaceID string
+	// ConnectionUID is the integration that posted the Discord message or
+	// thread the author acted on, "" when it is not known.
+	ConnectionUID string
 }
 
 // AuditOrigin is the chat author as the audit payload records it, or nil.

@@ -139,11 +139,12 @@ const (
 	// the client routes the user to the enrolment page, which stays reachable.
 	ErrorCodeTwoFactorRequired ErrorCode = "TWO_FACTOR_REQUIRED"
 	// ErrorCodeTwoFactorStepUpRequired accompanies the 403 a member who has a
-	// passkey but no authenticator app gets on an organization that requires
-	// two-factor authentication, when the session was opened without a second
-	// factor (a password, LDAP or federated sign-in). The client asks for the
-	// passkey (POST /auth/passkeys/step-up/begin and /finish), which mints a
-	// session that proved one (spec 2026-12-20-02).
+	// second factor gets on an organization that requires two-factor
+	// authentication, when the session did not prove one (a password, LDAP or
+	// federated sign-in, or a session opened before the factor was enrolled).
+	// The client asks for the passkey (POST /auth/passkeys/step-up/begin and
+	// /finish) or the authenticator code (POST /auth/2fa/step-up), which mints
+	// a session that proved it (specs 2026-12-20-02 and 2026-12-29-05).
 	ErrorCodeTwoFactorStepUpRequired ErrorCode = "TWO_FACTOR_STEP_UP_REQUIRED"
 	// ErrorCodeTwoFactorRequiredForActor is the 409 an admin gets when turning
 	// on the org's two-factor requirement without a second factor of their own:

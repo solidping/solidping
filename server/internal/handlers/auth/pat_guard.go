@@ -95,9 +95,11 @@ var patForbiddenRoutes = []demoAllowedRoute{
 	{http.MethodPost, ImpersonationPathPasskeyBegin},
 	{http.MethodPost, ImpersonationPathPasskeyFinish},
 	{http.MethodDelete, ImpersonationPatternPasskey},
-	// The passkey step-up mints a session (spec 2026-12-20-02).
+	// The passkey and TOTP step-ups mint a session (specs 2026-12-20-02 and
+	// 2026-12-29-05). The TOTP one spends the login 2FA budget too.
 	{http.MethodPost, ImpersonationPathPasskeyStepUpBegin},
 	{http.MethodPost, ImpersonationPathPasskeyStepUpFinish},
+	{http.MethodPost, ImpersonationPath2FAStepUp},
 	// A super-admin route that changes another user's sign-in email.
 	{http.MethodPatch, ImpersonationPatternSystemUser},
 	// A device grant for any org of the owner.

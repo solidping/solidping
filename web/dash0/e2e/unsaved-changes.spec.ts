@@ -296,6 +296,38 @@ test.describe("Unsaved changes guard", () => {
     await expect(nameInput).toHaveValue("Acme website");
   });
 
+  test("a name typed before the channels have loaded still counts as unsaved", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+    // Hold the integrations list: the form seeds its default channels from it.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/api\/v1\/orgs\/test\/integrations(\?.*)?$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+
+    await page.goto(`${DASH_BASE}/orgs/test/checks/new`);
+    const nameInput = page.getByTestId("check-name-input");
+    await nameInput.fill("Acme website");
+
+    const loaded = page.waitForResponse(/\/api\/v1\/orgs\/test\/integrations(\?.*)?$/);
+    release();
+    await loaded;
+
+    await page
+      .getByTestId("app-sidebar")
+      .getByRole("link", { name: "Checks" })
+      .click();
+    const dialog = page.getByTestId("unsaved-changes-dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByTestId("unsaved-stay").click();
+    await expect(nameInput).toHaveValue("Acme website");
+  });
+
   test("beforeunload is prevented only while the check form is dirty", async ({
     authenticatedPage,
   }) => {

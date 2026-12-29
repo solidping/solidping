@@ -17,11 +17,24 @@ func startLinkFor(ctx context.Context, t *testing.T, svc *Service, slug string) 
 	org := models.NewOrganization(slug, "")
 	require.NoError(t, svc.db.CreateOrganization(ctx, org))
 
-	pending, err := svc.StartLink(ctx, org.UID, "")
+	pending, err := svc.StartLink(ctx, org.UID, "", seedMember(ctx, t, svc, org.UID, models.MemberRoleUser))
 	require.NoError(t, err)
 	require.NotEmpty(t, pending.Code)
 
 	return org.UID, pending.Code
+}
+
+// seedMember adds a new user to the org with the given role and returns their
+// UID.
+func seedMember(ctx context.Context, t *testing.T, svc *Service, orgUID string, role models.MemberRole) string {
+	t.Helper()
+
+	user := models.NewUser("")
+	user.Email = user.UID + "@acme.test"
+	require.NoError(t, svc.db.CreateUser(ctx, user))
+	require.NoError(t, svc.db.CreateOrganizationMember(ctx, models.NewOrganizationMember(orgUID, user.UID, role)))
+
+	return user.UID
 }
 
 // TestLinkTenant_BindsTenantFromVerifiedActivity is the positive control for
@@ -118,7 +131,7 @@ func TestStartLink_DoesNotBindATenant(t *testing.T) {
 	org := models.NewOrganization("teams-link-empty", "")
 	r.NoError(svc.db.CreateOrganization(ctx, org))
 
-	pending, err := svc.StartLink(ctx, org.UID, "")
+	pending, err := svc.StartLink(ctx, org.UID, "", seedMember(ctx, t, svc, org.UID, models.MemberRoleUser))
 	r.NoError(err)
 
 	conn, err := svc.db.GetChannel(ctx, pending.ConnectionUID)
@@ -146,7 +159,7 @@ func TestStartLink_RefusesAlreadyLinkedConnection(t *testing.T) {
 	conn, err := svc.LinkTenant(ctx, code, messageActivity(testTenantID, "19:channel-a", ""))
 	r.NoError(err)
 
-	_, err = svc.StartLink(ctx, orgUID, conn.UID)
+	_, err = svc.StartLink(ctx, orgUID, conn.UID, seedMember(ctx, t, svc, orgUID, models.MemberRoleAdmin))
 	r.ErrorIs(err, ErrConnectionAlreadyLinked)
 }
 
@@ -163,7 +176,8 @@ func TestStartLink_RejectsAnotherOrgsConnection(t *testing.T) {
 	intruder := models.NewOrganization("teams-link-other", "")
 	r.NoError(svc.db.CreateOrganization(ctx, intruder))
 
-	_, err := svc.StartLink(ctx, intruder.UID, conn.UID)
+	_, err := svc.StartLink(
+		ctx, intruder.UID, conn.UID, seedMember(ctx, t, svc, intruder.UID, models.MemberRoleAdmin))
 	r.ErrorIs(err, ErrConnectionNotFound)
 }
 
@@ -295,7 +309,7 @@ func TestLinkTenant_UninstallReleasesTheTenantForRelinking(t *testing.T) {
 	r.NoError(svc.HandleUninstall(ctx, testTenantID))
 
 	// Now a fresh code from the right org succeeds.
-	pending, err := svc.StartLink(ctx, rightOrgUID, "")
+	pending, err := svc.StartLink(ctx, rightOrgUID, "", seedMember(ctx, t, svc, rightOrgUID, models.MemberRoleUser))
 	r.NoError(err)
 
 	conn, err := svc.LinkTenant(ctx, pending.Code, messageActivity(testTenantID, "19:channel-a", ""))

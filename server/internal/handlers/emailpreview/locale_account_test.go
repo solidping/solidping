@@ -1117,6 +1117,24 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 	}
 }
 
+// TestAccountMail_TOTPEnabledSaysTheOtherSessionsEnded: turning TOTP on signs
+// out the user's other sessions, and the notice says so (spec 2026-12-29-05).
+func TestAccountMail_TOTPEnabledSaysTheOtherSessionsEnded(t *testing.T) {
+	t.Parallel()
+
+	const tmpl = "totp-enabled.html"
+
+	for lang, want := range map[string]string{
+		i18n.LangEnglish: "Your other sessions were signed out.",
+		i18n.LangFrench:  "Vos autres sessions ont été déconnectées.",
+	} {
+		loc := i18n.New(lang, "")
+		_, html, text := renderAccount(t, tmpl, loc, accountFixture(t, tmpl, loc))
+		require.Contains(t, html, want)
+		require.Contains(t, text, want)
+	}
+}
+
 // TestAccountMail_DatesInTheReaderZone: the security notices show the change
 // in the reader's timezone, with its abbreviation.
 func TestAccountMail_DatesInTheReaderZone(t *testing.T) {
