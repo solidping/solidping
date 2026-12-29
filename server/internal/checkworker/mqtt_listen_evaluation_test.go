@@ -60,6 +60,14 @@ func signalRow(status checkerdef.Status, age time.Duration) *models.Result {
 	}
 }
 
+// scriptedRow marks a signal as judged by the check's result script.
+func scriptedRow(row *models.Result, reason string) *models.Result {
+	row.Output[checkerdef.OutputKeyResultScript] = map[string]any{"status": "down"}
+	row.Output[checkerdef.OutputKeyError] = reason
+
+	return row
+}
+
 func TestMQTTListenEvaluation(t *testing.T) {
 	t.Parallel()
 
@@ -93,6 +101,20 @@ func TestMQTTListenEvaluation(t *testing.T) {
 			coverage:   listening(brokerRow("eu", checkerdef.StatusUp, 20*time.Second, time.Hour)),
 			wantStatus: checkerdef.StatusDown,
 			wantMsg:    "Last message failed its assertions",
+		},
+		{
+			name:       "the result script gave a warning on the last message",
+			signal:     scriptedRow(signalRow(checkerdef.StatusWarning, 5*time.Minute), "warm"),
+			coverage:   listening(brokerRow("eu", checkerdef.StatusUp, 20*time.Second, time.Hour)),
+			wantStatus: checkerdef.StatusWarning,
+			wantMsg:    "Last message reported a warning: warm",
+		},
+		{
+			name:       "the result script refused the last message",
+			signal:     scriptedRow(signalRow(checkerdef.StatusDown, 5*time.Minute), "hot"),
+			coverage:   listening(brokerRow("eu", checkerdef.StatusUp, 20*time.Second, time.Hour)),
+			wantStatus: checkerdef.StatusDown,
+			wantMsg:    "Last message failed its assertions: hot",
 		},
 		{
 			name:       "silent for longer than the period while somebody listened",

@@ -1880,6 +1880,10 @@ func (r *CheckWorker) executeJob(
 
 	result := outcome.result
 
+	// The check's result script judges the final result, once, and so do the
+	// scripts of the checks listening through this one (spec 2026-12-29-01).
+	applyResultScripts(checkJob, result, outcome.payload, share)
+
 	// 5. Save result
 	// Use a fallback context for cleanup operations if the main context is canceled
 	saveCtx := ctx //nolint:contextcheck // Conditional context assignment is intentional
@@ -2525,6 +2529,20 @@ func passiveEvaluation(
 				outputKeyOverdueBy: (elapsed - period).String(),
 			}
 
+		// Last signal was a WARNING: only a result script gives one (spec
+		// 2026-12-29-01). It counts as received.
+		case rawStatus == checkerdef.StatusWarning && elapsed <= period:
+			status = checkerdef.StatusWarning
+			output = map[string]any{
+				outputKeyMessage: withScriptReason("Last "+strings.ToLower(noun)+" reported a warning", lastSignal),
+			}
+
+		case rawStatus == checkerdef.StatusWarning:
+			output = map[string]any{
+				outputKeyMessage:   noun + " overdue",
+				outputKeyOverdueBy: (elapsed - period).String(),
+			}
+
 		// Last signal was RUNNING and still within grace period (2x period)
 		case rawStatus == checkerdef.StatusRunning && elapsed <= period*2:
 			status = checkerdef.StatusRunning
@@ -2550,7 +2568,7 @@ func passiveEvaluation(
 		// incidents with different fixes.
 		default:
 			output = map[string]any{
-				outputKeyMessage: passiveFailedSignalMessage(noun, int(rawStatus)),
+				outputKeyMessage: withScriptReason(passiveFailedSignalMessage(noun, int(rawStatus)), lastSignal),
 			}
 		}
 

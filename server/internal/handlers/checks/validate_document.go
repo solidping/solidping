@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	checkjsconfig "github.com/fclairamb/solidping/server/internal/checkers/checkjs/config"
 	"github.com/fclairamb/solidping/server/internal/checkers/configregistry"
 	"github.com/fclairamb/solidping/server/internal/crypto/credentials"
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -403,6 +404,10 @@ func validateCheckType(where string, check *ExportCheck, secretsStripped bool, t
 
 	// Shared, type-agnostic config keys the per-type Validate never sees.
 	if err := checkerdef.ValidateIPVersionConfig(check.Type, check.Config); err != nil {
+		issues = append(issues, configIssue(where, err))
+	}
+
+	if err := checkjsconfig.ValidateResultScript(check.Type, check.Config); err != nil {
 		issues = append(issues, configIssue(where, err))
 	}
 

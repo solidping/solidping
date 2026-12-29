@@ -20,6 +20,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/maintenance"
 	"github.com/fclairamb/solidping/server/internal/realtime"
 	"github.com/fclairamb/solidping/server/internal/resultinvert"
+	"github.com/fclairamb/solidping/server/internal/resultscript"
 	"github.com/fclairamb/solidping/server/internal/utils/clock"
 )
 
@@ -82,7 +83,7 @@ func buildHeartbeatOutput(message, userAgent, remoteAddr, httpMethod string, cal
 	}
 
 	if len(callerData) > 0 {
-		output["data"] = models.JSONMap(callerData)
+		output[outputKeyData] = models.JSONMap(callerData)
 	}
 
 	return output
@@ -127,6 +128,8 @@ type Service struct {
 	db          db.Service
 	incidentSvc *incidents.Service
 	rt          *realtime.Publisher
+	// scriptBeats caps the beats a check with a result script accepts.
+	scriptBeats *resultscript.BeatLimiter
 	// pushTimestampWindow bounds how far an SP2 beat's `ts` may sit from
 	// server time. Zero means "use the documented default", so a call site
 	// that forgets SetPushTimestampWindow gets the safe value rather than a
@@ -193,6 +196,7 @@ func NewService(
 		db:          dbService,
 		incidentSvc: incidentSvc,
 		rt:          realtimePublisher,
+		scriptBeats: resultscript.NewBeatLimiter(),
 	}
 }
 
@@ -349,6 +353,10 @@ func (s *Service) recordBeat(
 		Output: buildHeartbeatOutput(
 			outputMessage, req.UserAgent, req.RemoteAddr, req.HTTPMethod, callerData),
 		CreatedAt: time.Now(),
+	}
+
+	if err := s.applyResultScript(ctx, check, result); err != nil {
+		return err
 	}
 
 	// Invert the result here, once, before the save (issue #1732): a beat on

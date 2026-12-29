@@ -1277,6 +1277,12 @@
     "addRequestHeader": "Header hinzufügen",
     "removeRequestHeader": "{{header}} entfernen"
   },
+  "resultScript": {
+    "title": "Ergebnisskript",
+    "help": "JavaScript, das jedes erfolgreiche Ergebnis bewertet. Es liest `value` (die Antwort, die Nachricht oder die empfangenen Daten, als JSON geparst), `body` (dasselbe als Text) und `result` und gibt true, false oder { status, output, metrics } zurück. Es kann den Status nur verschlechtern. Verwenden Sie entweder das Skript oder JSON-Assertions, nicht beides.",
+    "on": "Ein",
+    "off": "Aus"
+  },
   "ipVersion": {
     "label": "IP-Version (optional)",
     "auto": "Auto",

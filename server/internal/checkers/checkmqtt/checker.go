@@ -107,7 +107,7 @@ func (c *MQTTChecker) Execute(
 	// Publish/subscribe roundtrip, or read the device's own messages
 	var rtResult checkerdef.Result
 	if cfg.IsSubscribe() {
-		rtResult = c.subscribe(conn, cfg, timeout)
+		rtResult = c.subscribe(ctx, conn, cfg, timeout)
 	} else {
 		rtResult = c.roundtrip(conn, cfg, timeout)
 	}

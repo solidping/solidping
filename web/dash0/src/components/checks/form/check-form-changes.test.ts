@@ -20,6 +20,7 @@ const snapshot = (patch: Partial<CheckFormSnapshot> = {}): CheckFormSnapshot => 
   tunnelCheckUid: "",
   discovery: discoverySettingsFrom(undefined),
   ipVersion: "auto",
+  resultScript: "",
   regions: { placement: "pinned", regionCount: undefined, selected: ["eu1"] },
   agentUid: "",
   regionSpread: { value: "", unit: "seconds" },

@@ -81,6 +81,7 @@ describe("inline docs links on settings screens (#1519)", () => {
   const cards: [string, string, string][] = [
     ["components/shared/check-form.tsx", "https://docs.solidping.io/features/incidents#thresholds", "incident-tracking-docs-link"],
     ["components/shared/check-form.tsx", "https://docs.solidping.io/features/incidents#degraded", "degraded-docs-link"],
+    ["components/checks/form/result-script-editor.tsx", "https://docs.solidping.io/features/result-script", "result-script-docs-link"],
     ["routes/orgs/$org/organization.settings.tsx", "https://docs.solidping.io/features/traceroute-diagnostics", "org-traceroute-docs-link"],
     ["routes/orgs/$org/organization.settings.tsx", "https://docs.solidping.io/features/maintenance-windows#dashboard-availability", "org-availability-maintenance-docs-link"],
     ["routes/orgs/$org/organization.settings.tsx", "https://docs.solidping.io/features/incidents#reminders", "org-reminders-docs-link"],

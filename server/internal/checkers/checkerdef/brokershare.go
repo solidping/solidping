@@ -74,11 +74,17 @@ type BrokerListener struct {
 type BrokerSignal struct {
 	CheckUID   string    `json:"checkUid"`
 	ReceivedAt time.Time `json:"receivedAt"`
-	// Status is StatusUp, or StatusDown when the message failed its assertions.
+	// Status is StatusUp, or StatusDown when the message failed its
+	// assertions. A result script can make it warning, down or error.
 	Status Status `json:"status"`
 	// Output is the verdict's output: the topic, the message or the values
 	// kept from it, and the failed assertions.
 	Output map[string]any `json:"output,omitempty"`
+	// Metrics are those a result script computed.
+	Metrics map[string]any `json:"metrics,omitempty"`
+	// Payload is the message itself, set only for a check with a result
+	// script, on the worker that received it.
+	Payload []byte `json:"-"`
 	// Messages is how many accepted messages arrived since the previous run.
 	Messages int `json:"messages"`
 }

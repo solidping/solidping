@@ -21,6 +21,7 @@ const (
 	listenConfigKeyTopic     = "topic"
 	listenMessageOnTime      = "Message on time"
 	listenMessageFailed      = "Last message failed its assertions"
+	listenMessageWarning     = "Last message reported a warning"
 	listenNotListeningPrefix = "Not listening: "
 )
 
@@ -125,15 +126,10 @@ func mqttListenEvaluation(input *mqttListenInput) (checkerdef.Status, map[string
 		output[outputKeyLastSignalResultUID] = input.lastSignal.UID
 
 		if input.now.Sub(signalAt) <= input.period {
-			if rawStatus == checkerdef.StatusUp {
-				output[outputKeyMessage] = listenMessageOnTime
+			status, message := recentMessageVerdict(rawStatus, input.lastSignal)
+			output[outputKeyMessage] = message
 
-				return checkerdef.StatusUp, output
-			}
-
-			output[outputKeyMessage] = listenMessageFailed
-
-			return checkerdef.StatusDown, output
+			return status, output
 		}
 	}
 
@@ -163,6 +159,19 @@ func mqttListenEvaluation(input *mqttListenInput) (checkerdef.Status, map[string
 	output[outputKeyMessage] = fmt.Sprintf("No message on %s for %s", input.topic, silence.Round(time.Second))
 
 	return checkerdef.StatusDown, output
+}
+
+// recentMessageVerdict judges a check whose last message is recent enough.
+func recentMessageVerdict(rawStatus checkerdef.Status, signal *models.Result) (checkerdef.Status, string) {
+	switch rawStatus { //nolint:exhaustive // anything else is a failed message
+	case checkerdef.StatusUp:
+		return checkerdef.StatusUp, listenMessageOnTime
+	case checkerdef.StatusWarning:
+		// Only a result script gives a warning (spec 2026-12-29-01).
+		return checkerdef.StatusWarning, withScriptReason(listenMessageWarning, signal)
+	default:
+		return checkerdef.StatusDown, withScriptReason(listenMessageFailed, signal)
+	}
 }
 
 // signalReceivedAt is when the message behind a signal row was received: the

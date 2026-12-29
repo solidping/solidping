@@ -5,6 +5,7 @@ import type { Check } from "@/api/hooks";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { SecretText } from "@/components/ui/secret-text";
+import { RESULT_SCRIPT_CONFIG_KEY } from "@/components/checks/form/types/common";
 import { aiBlockOf } from "./ai-authored-detail";
 
 // Read-only rendering of a check's config, laid out like the edit form: short
@@ -106,6 +107,7 @@ export function CheckConfigView({ check }: { check: Check }) {
   const rows = entries.filter(
     ([key, value]) =>
       key !== "script" &&
+      key !== RESULT_SCRIPT_CONFIG_KEY &&
       (isScalarList(value) ||
         (isScalar(value) && !(typeof value === "string" && value.includes("\n")))),
   );
@@ -151,7 +153,9 @@ export function CheckConfigView({ check }: { check: Check }) {
         .map(([key, value]) => (
           <Block key={key} name={key}>
             <MaybeSecret name={key} secret={secretKeys.has(key)}>
-              {typeof value === "string" ? (
+              {key === RESULT_SCRIPT_CONFIG_KEY ? (
+                <ScriptView value={String(value)} />
+              ) : typeof value === "string" ? (
                 <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md border bg-muted/40 p-3 font-mono text-xs">
                   {value}
                 </pre>

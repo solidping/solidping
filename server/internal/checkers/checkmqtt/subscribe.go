@@ -1,6 +1,7 @@
 package checkmqtt
 
 import (
+	"context"
 	"encoding/json"
 	"time"
 
@@ -45,6 +46,7 @@ type receivedMessage struct {
 // 2026-12-10-01): subscribe, publish the optional request, then judge the first
 // accepted message.
 func (c *MQTTChecker) subscribe(
+	ctx context.Context,
 	conn connection,
 	cfg *MQTTConfig,
 	timeout time.Duration,
@@ -86,6 +88,8 @@ func (c *MQTTChecker) subscribe(
 		select {
 		case msg := <-messages:
 			if res, done := judgeMessage(cfg, waitFor, msg); done {
+				checkerdef.PayloadSinkFrom(ctx).Set(msg.payload)
+
 				if res.Metrics == nil {
 					res.Metrics = map[string]any{}
 				}

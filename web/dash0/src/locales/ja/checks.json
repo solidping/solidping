@@ -1250,6 +1250,12 @@
     "addRequestHeader": "ヘッダーを追加",
     "removeRequestHeader": "{{header}} を削除"
   },
+  "resultScript": {
+    "title": "結果スクリプト",
+    "help": "成功した結果を毎回判定する JavaScript です。`value`（受信した応答、メッセージ、データを JSON として解析したもの）、`body`（同じ内容のテキスト）、`result` を読み取り、true、false、または { status, output, metrics } を返します。ステータスを悪化させることだけができます。JSON アサーションと同時には使えません。",
+    "on": "オン",
+    "off": "オフ"
+  },
   "ipVersion": {
     "label": "IP バージョン（任意）",
     "auto": "自動",

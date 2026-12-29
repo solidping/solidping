@@ -29,6 +29,14 @@ describe("CheckConfigView", () => {
     expect(screen.getByTestId("check-config-view").querySelector("ul")).toBeNull();
   });
 
+  it("shows a result script in the script editor, on one line or more", () => {
+    renderConfig({ url: "https://acme.com", resultScript: "return value.queue < 100;" });
+
+    const block = screen.getByTestId("check-config-resultScript");
+    expect(block.querySelector('[data-testid="check-config-script"]')).not.toBeNull();
+    expect(block.textContent).toContain("value.queue");
+  });
+
   it("keeps maps as key/value rows", () => {
     renderConfig({ env: { REGION: "eu" } });
 
