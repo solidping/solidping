@@ -35,6 +35,7 @@ const (
 	sampleAggregateSlug    = "js-aggregate-subchecks"
 	sampleBrowserLoginSlug = "js-browser-login"
 	sampleTCPRedisPingSlug = "js-tcp-redis-ping"
+	sampleFreshnessSlug    = "js-data-freshness"
 )
 
 // sampleBearerChainScript logs in with a JSON POST, then uses the returned
@@ -132,6 +133,27 @@ return {
 };
 `
 
+// sampleFreshnessScript fails when the data behind an endpoint goes stale,
+// although the endpoint still answers 200 (issue #1914). A numeric JSONPath
+// assertion with `$nowMs - 2h` covers the plain case; the script also records
+// the age as a metric and can read any date format.
+//
+// Character for character the doc page's `data-freshness` fence.
+const sampleFreshnessScript = `var resp = http.get(env.URL);
+if (resp.error || resp.statusCode !== 200) {
+  return { status: "down", output: { error: resp.error || "HTTP " + resp.statusCode } };
+}
+// last_seen in Unix milliseconds. In seconds: * 1000. As an ISO date: Date.parse(...).
+var ageMs = Date.now() - JSON.parse(resp.body).last_seen;
+if (isNaN(ageMs)) {
+  return { status: "down", output: { error: "no last_seen in the response" } };
+}
+return {
+  status: ageMs <= Number(env.MAX_AGE_MINUTES) * 60000 ? "up" : "down",
+  metrics: { ageMinutes: Math.round(ageMs / 60000) },
+};
+`
+
 // GetSampleConfigs returns sample JavaScript check configurations.
 func (c *JSChecker) GetSampleConfigs(_ *checkerdef.ListSampleOptions) []checkerdef.CheckSpec {
 	return []checkerdef.CheckSpec{
@@ -183,6 +205,18 @@ func (c *JSChecker) GetSampleConfigs(_ *checkerdef.ListSampleOptions) []checkerd
 					"REDIS_ADDR": "redis.example.com:6379",
 				},
 				Secrets: map[string]string{"REDIS_PASSWORD": ""},
+			}).GetConfig(),
+		},
+		{
+			Name:   "JS: Data Freshness",
+			Slug:   sampleFreshnessSlug,
+			Period: time.Minute * 5,
+			Config: (&JSConfig{
+				Script: sampleFreshnessScript,
+				Env: map[string]string{
+					"URL":             "https://api.example.com/device",
+					"MAX_AGE_MINUTES": "120",
+				},
 			}).GetConfig(),
 		},
 		{

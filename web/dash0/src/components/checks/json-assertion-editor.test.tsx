@@ -37,6 +37,23 @@ function Harness({
 }
 
 describe("JsonAssertionEditor", () => {
+  it("explains time-relative values for the numeric operators only", () => {
+    const leaf: AssertionNode = {
+      type: "assertion",
+      path: "$.last_seen",
+      operator: "gte",
+      value: "$nowMs - 2h",
+    };
+    const { unmount } = render(<Harness initial={leaf} onValue={() => {}} />);
+    expect(
+      screen.getByTestId("json-assertion-numeric-hint").textContent,
+    ).toContain("$nowMs - 2h");
+    unmount();
+
+    render(<Harness initial={{ ...leaf, operator: "eq" }} onValue={() => {}} />);
+    expect(screen.queryByTestId("json-assertion-numeric-hint")).toBeNull();
+  });
+
   it("adds a second assertion to a lone one by wrapping both in an AND group", () => {
     const leaf: AssertionNode = {
       type: "assertion",

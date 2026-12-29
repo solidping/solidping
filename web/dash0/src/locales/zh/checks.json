@@ -1095,6 +1095,7 @@
   "jsonPath": "JSONPath",
   "operator": "操作符",
   "expectedValue": "预期值",
+  "assertionNumericHint": "数字或时间:$now(Unix 秒)或 $nowMs(毫秒),可加偏移量。示例:$nowMs - 2h",
   "actualValue": "实际值",
   "passed": "通过",
   "failed": "失败",

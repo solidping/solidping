@@ -982,6 +982,33 @@ if (resp.statusCode !== 200 || data.status !== "ok") {
 return { status: "up", metrics: { latencyMs: data.latencyMs } };
 ```
 
+### Data freshness (tested)
+
+Fail when a timestamp in the payload is too old, even though the endpoint still
+answers `200`. For a plain Unix timestamp, a
+[time-relative JSONPath assertion](./check-types.md#time-relative-values) does it
+without a script. The script also records the age as a metric, and can read a date
+in any format.
+
+<!-- test: data-freshness -->
+```js
+var resp = http.get(env.URL);
+if (resp.error || resp.statusCode !== 200) {
+  return { status: "down", output: { error: resp.error || "HTTP " + resp.statusCode } };
+}
+// last_seen in Unix milliseconds. In seconds: * 1000. As an ISO date: Date.parse(...).
+var ageMs = Date.now() - JSON.parse(resp.body).last_seen;
+if (isNaN(ageMs)) {
+  return { status: "down", output: { error: "no last_seen in the response" } };
+}
+return {
+  status: ageMs <= Number(env.MAX_AGE_MINUTES) * 60000 ? "up" : "down",
+  metrics: { ageMinutes: Math.round(ageMs / 60000) },
+};
+```
+
+With `MAX_AGE_MINUTES: "120"` in `env`, the check is down once the data is more than two hours old.
+
 ### Bearer-token login, then an authenticated call (tested)
 
 The chaining example: log in with a JSON `POST`, parse the token out of the
