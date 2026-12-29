@@ -66,7 +66,7 @@ func TestServicesReportAClosedDatabase(t *testing.T) {
 		{"agents", func(d db.Service) any { return agents.NewService(d, newCreds(d), nil) }},
 		{"availability", func(d db.Service) any { return availability.NewService(d, cfg) }},
 		{"badges", func(d db.Service) any { return badges.NewService(d, cfg) }},
-		{"checkchannels", func(d db.Service) any { return checkchannels.NewService(d) }},
+		{"checkchannels", func(d db.Service) any { return checkchannels.NewService(d, cfg) }},
 		{"checkdependencies", func(d db.Service) any { return checkdependencies.NewService(d, 0) }},
 		{"checkgroups", func(d db.Service) any { return checkgroups.NewService(d) }},
 		{"emailsuppressions", func(d db.Service) any { return emailsuppressions.NewService(d) }},

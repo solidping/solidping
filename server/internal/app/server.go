@@ -1617,7 +1617,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	// pattern as the org-level integrations block: `/integrations` is canonical
 	// going forward, `/channels` is the prior name (the notify role). The legacy
 	// `/connections` path was dropped in PR-E.
-	checkChannelsService := checkchannels.NewService(s.dbService)
+	checkChannelsService := checkchannels.NewService(s.dbService, s.config)
 	checkChannelsHandler := checkchannels.NewHandler(checkChannelsService, s.config)
 	for _, suffix := range []string{"/integrations", "/channels"} {
 		orgChecks.GET("/:check"+suffix, checkChannelsHandler.ListChannels)
