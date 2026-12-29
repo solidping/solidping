@@ -488,12 +488,12 @@ func resolveCommentIncident(
 		threadID = cmd.ChannelID
 	}
 
-	incidentUID, entryOrgUID, ok := LookupThreadIncident(ctx, svc.db, cmd.GuildID, threadID)
-	if !ok || entryOrgUID != orgUID {
+	thread, ok := LookupThreadIncident(ctx, svc.db, cmd.GuildID, threadID)
+	if !ok || thread.OrganizationUID != orgUID {
 		return nil, "This is not a SolidPing incident thread — name the incident:\n" + commentUsage
 	}
 
-	incident, err := svc.db.GetIncident(ctx, orgUID, incidentUID)
+	incident, err := svc.db.GetIncident(ctx, orgUID, thread.IncidentUID)
 	if err != nil || incident == nil {
 		return nil, "That incident is no longer available."
 	}

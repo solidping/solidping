@@ -27,16 +27,16 @@ import (
 // points one way — handlers/incidents must never import this package.
 type IncidentService interface {
 	// actor.UserUID is the linked SolidPing user the ack is credited to (the
-	// service refuses anyone below `user`). actor.Author.WorkspaceID names the
-	// guild the press happened in, so the ack-notice fan-out can skip the
-	// message that already shows the acknowledgment.
+	// service refuses anyone below `user`). actor.Author names the
+	// integration and the guild the press happened in, so the ack-notice
+	// fan-out can skip the message that already shows the acknowledgment.
 	AcknowledgeIncidentFromDiscord(
 		ctx context.Context, orgUID, incidentUID string, actor models.ChatActor,
 	) (*models.Incident, error)
 	GetIncidentByUID(ctx context.Context, orgUID, incidentUID string) (*models.Incident, error)
 	GetCheckByUID(ctx context.Context, orgUID, checkUID string) (*models.Check, error)
 	AddCommentFromDiscord(
-		ctx context.Context, orgUID, incidentUID, text, discordUserID, discordUserName, guildID, messageID string,
+		ctx context.Context, orgUID, incidentUID, text string, author *models.ChatAuthor, messageID string,
 	) (*models.Event, error)
 	AddCommentFromDiscordCommand(
 		ctx context.Context, orgUID, incidentUID, text, discordUserID, discordUserName, guildID string,

@@ -263,10 +263,11 @@ const (
 	reverseThreadStatePrefix = "discord/threads/"
 	commentDedupeStatePrefix = "discord/comments/"
 
-	// ThreadIncidentUIDKey / ThreadOrgUIDKey are the value keys of a reverse
-	// thread entry. Exported so the writer and the reader cannot drift.
-	ThreadIncidentUIDKey = "incident_uid"
-	ThreadOrgUIDKey      = "organization_uid"
+	// The value keys of a reverse thread entry. Exported so the writer and the
+	// reader cannot drift.
+	ThreadIncidentUIDKey   = "incident_uid"
+	ThreadOrgUIDKey        = "organization_uid"
+	ThreadConnectionUIDKey = "connection_uid"
 )
 
 // ReverseThreadStateKey maps a Discord thread (guild, thread) back to its

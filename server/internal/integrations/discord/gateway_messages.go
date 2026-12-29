@@ -95,7 +95,7 @@ func (g *GatewaySupervisor) handleMentionCommand(ctx context.Context, msg *Gatew
 
 	// A mention typed inside a tracked incident thread carries that context, so
 	// `@SolidPing comment …` works there without naming the incident.
-	if _, _, ok := LookupThreadIncident(ctx, g.svc.db, msg.GuildID, msg.ChannelID); ok {
+	if _, ok := LookupThreadIncident(ctx, g.svc.db, msg.GuildID, msg.ChannelID); ok {
 		cmd.ThreadID = msg.ChannelID
 	}
 
@@ -132,7 +132,7 @@ func (g *GatewaySupervisor) handleMentionCommand(ctx context.Context, msg *Gatew
 // ingestThreadComment turns a human reply inside a tracked incident thread into
 // an incident comment, when the integration opted into it.
 func (g *GatewaySupervisor) ingestThreadComment(ctx context.Context, msg *GatewayMessage) {
-	incidentUID, orgUID, ok := LookupThreadIncident(ctx, g.svc.db, msg.GuildID, msg.ChannelID)
+	thread, ok := LookupThreadIncident(ctx, g.svc.db, msg.GuildID, msg.ChannelID)
 	if !ok {
 		return // a reply in a thread we don't track
 	}
@@ -154,12 +154,12 @@ func (g *GatewaySupervisor) ingestThreadComment(ctx context.Context, msg *Gatewa
 
 	if !g.ingestsAllThreadReplies(ctx, msg.GuildID) {
 		g.log.DebugContext(ctx, "Skipping Discord thread reply: comment ingestion is explicit",
-			"guild_id", msg.GuildID, "incident_uid", incidentUID)
+			"guild_id", msg.GuildID, "incident_uid", thread.IncidentUID)
 
 		return
 	}
 
-	g.recordComment(ctx, msg, incidentUID, orgUID)
+	g.recordComment(ctx, msg, thread)
 }
 
 // recordComment dedupes on the message id, then appends the comment.
@@ -168,8 +168,9 @@ func (g *GatewaySupervisor) ingestThreadComment(ctx context.Context, msg *Gatewa
 // successful comment, so a failed write leaves no marker and a Gateway
 // redelivery re-attempts rather than being swallowed as a duplicate.
 func (g *GatewaySupervisor) recordComment(
-	ctx context.Context, msg *GatewayMessage, incidentUID, orgUID string,
+	ctx context.Context, msg *GatewayMessage, thread TrackedThread,
 ) {
+	incidentUID, orgUID := thread.IncidentUID, thread.OrganizationUID
 	dedupeKey := CommentDedupeStateKey(msg.GuildID, msg.ChannelID, msg.ID)
 
 	existing, err := g.svc.db.GetStateEntry(ctx, &orgUID, dedupeKey)
@@ -184,8 +185,11 @@ func (g *GatewaySupervisor) recordComment(
 	}
 
 	if _, err := g.svc.incidentsService.AddCommentFromDiscord(
-		ctx, orgUID, incidentUID, msg.Content,
-		msg.Author.ID, msg.Author.DisplayName(), msg.GuildID, msg.ID,
+		ctx, orgUID, incidentUID, msg.Content, &models.ChatAuthor{
+			Platform: string(models.ConnectionTypeDiscord),
+			UserID:   msg.Author.ID, UserName: msg.Author.DisplayName(),
+			WorkspaceID: msg.GuildID, ConnectionUID: thread.ConnectionUID,
+		}, msg.ID,
 	); err != nil {
 		g.log.WarnContext(ctx, "Failed to add Discord thread reply as incident comment",
 			"incident_uid", incidentUID, "error", err)

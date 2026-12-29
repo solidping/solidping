@@ -207,7 +207,9 @@ incident timeline.
 
 Only replies in a **tracked** thread are considered — the reverse mapping
 `discord/threads/<guild>/<thread>` that the sender writes when it opens the
-incident's thread. Bot posts, webhook posts and system notices are ignored, and
+incident's thread. Each integration has its own message and thread for an
+incident, stored under `incidents/<incident>/discord/<integration>/thread`, so
+an incident can be followed in several servers. Bot posts, webhook posts and system notices are ignored, and
 each message id is deduped so a Gateway RESUME replay cannot double-post.
 
 ## 8. Slash command registration

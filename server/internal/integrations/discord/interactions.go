@@ -261,6 +261,20 @@ func dispatchComponent(
 	}
 }
 
+// pressedMessage returns the channel and the id of the message whose button was
+// pressed.
+func (i *Interaction) pressedMessage() (string, string) {
+	if i.Message == nil {
+		return i.ChannelID, ""
+	}
+
+	if i.ChannelID == "" {
+		return i.Message.ChannelID, i.Message.ID
+	}
+
+	return i.ChannelID, i.Message.ID
+}
+
 // acknowledgeFromInteraction acknowledges an incident from the button press,
 // then rewrites the incident message so the channel shows it is handled.
 func acknowledgeFromInteraction(
@@ -287,12 +301,16 @@ func acknowledgeFromInteraction(
 		return ephemeralResponse(refusal), nil
 	}
 
+	channelID, messageID := interaction.pressedMessage()
+	pressed := findPressedMessage(ctx, svc.db, conn.OrganizationUID, incidentUID, channelID, messageID)
+
 	incident, err := svc.incidentsService.AcknowledgeIncidentFromDiscord(
 		ctx, conn.OrganizationUID, incidentUID, models.ChatActor{
 			UserUID: userUID,
 			Author: &models.ChatAuthor{
 				Platform: string(models.ConnectionTypeDiscord),
 				UserID:   userID, UserName: userName, WorkspaceID: interaction.GuildID,
+				ConnectionUID: pressed.ConnectionUID,
 			},
 		},
 	)
@@ -312,7 +330,7 @@ func acknowledgeFromInteraction(
 
 	// Announce it in the incident's thread so the acknowledgment is part of the
 	// conversation rather than a private confirmation only the acker sees.
-	postAcknowledgmentNotice(ctx, svc, interaction, incident, userID)
+	postAcknowledgmentNotice(ctx, svc, interaction, incident, pressed.ThreadID, userID)
 
 	return InteractionResponse{
 		Type: InteractionCallbackUpdateMessage,
@@ -412,18 +430,16 @@ func ackConnection(
 	return nil, false
 }
 
-// postAcknowledgmentNotice posts "<@user> acknowledged the incident" into the
-// incident's thread — the same thread the notification sender opened for the
-// alert, resolved from the forward incident→thread state entry the sender
-// wrote at post time. Resolved and unacknowledged follow-ups land in that
-// thread too, so the acknowledgment belongs there; posting into the channel
-// the button lives in (where the alert card itself is) is only the fallback
-// for an incident with no recorded thread — thread creation denied, or a DM
-// destination, which can never have one.
+// postAcknowledgmentNotice posts "<@user> acknowledged the incident" into
+// threadID, the thread of the alert whose button was pressed. Resolved and
+// unacknowledged follow-ups land in that thread too, so the acknowledgment
+// belongs there. An empty threadID falls back to the channel the button lives
+// in: thread creation was denied, or the alert is a DM, which can never have
+// one.
 //
 // Best-effort: the acknowledgment already succeeded.
 func postAcknowledgmentNotice(
-	ctx context.Context, svc *Service, interaction *Interaction, incident *models.Incident, userID string,
+	ctx context.Context, svc *Service, interaction *Interaction, incident *models.Incident, threadID, userID string,
 ) {
 	if interaction.Message == nil || interaction.Message.ID == "" {
 		return
@@ -434,28 +450,20 @@ func postAcknowledgmentNotice(
 		return
 	}
 
-	target := interaction.ChannelID
-	if target == "" {
-		target = interaction.Message.ChannelID
-	}
-
+	target, _ := interaction.pressedMessage()
 	if target == "" {
 		return
 	}
 
-	if entry, entryErr := svc.db.GetStateEntry(
-		ctx, &incident.OrganizationUID, IncidentThreadStateKey(incident.UID),
-	); entryErr == nil && entry != nil && entry.Value != nil {
-		if threadID, _ := (*entry.Value)[IncidentStateKeyThreadID].(string); threadID != "" {
-			target = threadID
+	if threadID != "" {
+		target = threadID
 
-			// A thread Discord auto-archived (inactivity) rejects new posts:
-			// un-archive first, the same dance the notification sender's
-			// postThreadReply does for every follow-up.
-			if err := client.UnarchiveThread(ctx, target); err != nil {
-				slog.WarnContext(ctx, "Could not un-archive the Discord incident thread for the acknowledgment notice",
-					"incident_uid", incident.UID, "thread_id", target, "error", err)
-			}
+		// A thread Discord auto-archived (inactivity) rejects new posts:
+		// un-archive first, the same dance the notification sender's
+		// postThreadReply does for every follow-up.
+		if err := client.UnarchiveThread(ctx, target); err != nil {
+			slog.WarnContext(ctx, "Could not un-archive the Discord incident thread for the acknowledgment notice",
+				"incident_uid", incident.UID, "thread_id", target, "error", err)
 		}
 	}
 

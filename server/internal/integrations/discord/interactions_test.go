@@ -26,7 +26,9 @@ type fakeIncidents struct {
 	ackUserID   string
 	ackUserName string
 	ackGuildID  string
-	ackErr      error
+	// ackConnection is the integration whose message was pressed.
+	ackConnection string
+	ackErr        error
 	// ackTitle overrides the acknowledged incident's title, so a test can put
 	// operator-controlled text into the reply the ack update renders.
 	ackTitle string
@@ -37,10 +39,11 @@ type fakeIncidents struct {
 	// background goroutine (gateway_test.go) while the test goroutine reads or
 	// resets it — so those three need real synchronization, not just field
 	// access.
-	mu              sync.Mutex
-	commentIncident string
-	commentText     string
-	commentGuild    string
+	mu                sync.Mutex
+	commentIncident   string
+	commentText       string
+	commentGuild      string
+	commentConnection string
 }
 
 func (f *fakeIncidents) AcknowledgeIncidentFromDiscord(
@@ -54,6 +57,7 @@ func (f *fakeIncidents) AcknowledgeIncidentFromDiscord(
 		f.ackUserID = actor.Author.UserID
 		f.ackUserName = actor.Author.UserName
 		f.ackGuildID = actor.Author.WorkspaceID
+		f.ackConnection = actor.Author.ConnectionUID
 	}
 
 	if f.ackErr != nil {
@@ -79,14 +83,15 @@ func (f *fakeIncidents) GetCheckByUID(_ context.Context, _, checkUID string) (*m
 }
 
 func (f *fakeIncidents) AddCommentFromDiscord(
-	_ context.Context, _, incidentUID, text, _, _, guildID, _ string,
+	_ context.Context, _, incidentUID, text string, author *models.ChatAuthor, _ string,
 ) (*models.Event, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	f.commentIncident = incidentUID
 	f.commentText = text
-	f.commentGuild = guildID
+	f.commentGuild = author.WorkspaceID
+	f.commentConnection = author.ConnectionUID
 
 	return &models.Event{}, nil
 }
@@ -112,6 +117,15 @@ func (f *fakeIncidents) CommentIncident() string {
 	defer f.mu.Unlock()
 
 	return f.commentIncident
+}
+
+// CommentConnection returns the integration whose thread the most recent
+// comment was typed in. See CommentIncident for the lock.
+func (f *fakeIncidents) CommentConnection() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.commentConnection
 }
 
 // CommentText returns the most recently recorded comment's text. See
@@ -286,7 +300,7 @@ func TestDispatchInteraction_AcknowledgeNoticePostsInTheThread(t *testing.T) {
 	// alert was posted: alert message in the alerts channel, thread opened off
 	// it and recorded alongside.
 	r.NoError(svc.db.SetStateEntry(ctx, &orgUID,
-		IncidentThreadStateKey("inc-1"),
+		IncidentThreadStateKey("inc-1", "conn-1"),
 		&models.JSONMap{
 			IncidentStateKeyChannelID: "C-ALERTS",
 			IncidentStateKeyMessageID: "M-1",
@@ -313,6 +327,116 @@ func TestDispatchInteraction_AcknowledgeNoticePostsInTheThread(t *testing.T) {
 	r.Len(threadNotices, 1, "the acknowledgment notice must be posted exactly once")
 	r.Equal("T-INC-1", threadNotices[0].ChannelID,
 		"the acknowledgment notice must go into the incident's thread, not the alerts channel")
+}
+
+// TestDispatchInteraction_AcknowledgeNoticeFollowsThePressedMessage: an
+// incident posted by several integrations has a message and a thread for each.
+// The notice goes to the conversation the button was pressed in, and that
+// integration is the origin of the acknowledgment.
+func TestDispatchInteraction_AcknowledgeNoticeFollowsThePressedMessage(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		guild, channel, message string
+		wantTarget, wantOrigin  string
+	}{
+		"first integration's alert":  {"G-ACME", "C-ALERTS", "M-1", "T-1", "conn-1"},
+		"second integration's alert": {"G-ACME", "C-OPS", "M-2", "T-2", "conn-2"},
+		"reminder in a thread":       {"G-ACME", "T-2", "M-REMINDER", "T-2", "conn-2"},
+		"DM":                         {"", "DM-ALICE", "M-3", "DM-ALICE", "conn-3"},
+		"reminder in a DM":           {"", "DM-ALICE", "M-REMINDER", "DM-ALICE", "conn-3"},
+		"alert from before upgrade":  {"G-ACME", "C-OLD", "M-OLD", "T-OLD", ""},
+		"unknown message":            {"G-ACME", "C-OTHER", "M-OTHER", "C-OTHER", ""},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+			ctx, svc, incidents, orgUID, fake := installedServiceWithDiscord(t)
+
+			// A DM press finds its organization through the presser's contact.
+			if tc.guild == "" {
+				seedDiscordContact(ctx, t, svc, orgUID, "alice@acme.com", "U-ALICE", true)
+			} else {
+				linkDiscordMember(t, svc, orgUID, "alice@acme.com", "U-ALICE", models.MemberRoleUser)
+			}
+
+			checkUID := seedCheck(ctx, t, svc, orgUID, "acme-api")
+			incident := models.NewIncident(orgUID, checkUID, time.Now(), "acme api is down")
+			r.NoError(svc.db.CreateIncident(ctx, incident))
+
+			store := func(key, conn, channel, message, thread string) {
+				r.NoError(svc.db.SetStateEntry(ctx, &orgUID, key, &models.JSONMap{
+					IncidentStateKeyConnectionUID: conn,
+					IncidentStateKeyChannelID:     channel,
+					IncidentStateKeyMessageID:     message,
+					IncidentStateKeyThreadID:      thread,
+				}, nil))
+			}
+			store(IncidentThreadStateKey(incident.UID, "conn-0"), "conn-0", "", "", "")
+			store(IncidentThreadStateKey(incident.UID, "conn-1"), "conn-1", "C-ALERTS", "M-1", "T-1")
+			store(IncidentThreadStateKey(incident.UID, "conn-2"), "conn-2", "C-OPS", "M-2", "T-2")
+			store(IncidentThreadStateKey(incident.UID, "conn-3"), "conn-3", "DM-ALICE", "M-3", "")
+			store(LegacyIncidentThreadStateKey(incident.UID), "", "C-OLD", "M-OLD", "T-OLD")
+
+			alice := &User{ID: "U-ALICE", Username: "alice"}
+			press := &Interaction{
+				Type:    InteractionTypeMessageComponent,
+				GuildID: tc.guild,
+				// Only the message names the channel here.
+				Message: &InteractionMessage{ID: tc.message, ChannelID: tc.channel},
+				Data:    &InteractionData{CustomID: BuildCustomID(ActionAcknowledge, incident.UID), ComponentType: 2},
+			}
+
+			if tc.guild == "" {
+				press.User = alice
+			} else {
+				press.Member = &InteractionMember{User: alice}
+			}
+
+			_, err := DispatchInteraction(ctx, svc, press)
+			r.NoError(err)
+			r.Equal(tc.wantOrigin, incidents.ackConnection)
+
+			var targets []string
+
+			for _, msg := range fake.messages() {
+				if content, _ := msg.Body["content"].(string); strings.Contains(content, "acknowledged the incident") {
+					targets = append(targets, msg.ChannelID)
+				}
+			}
+
+			r.Equal([]string{tc.wantTarget}, targets)
+		})
+	}
+}
+
+// TestDispatchInteraction_AcknowledgeWithAnUnreadableStore: not knowing which
+// message was pressed must not cost the acknowledgment. The notice then goes
+// where the button was pressed.
+func TestDispatchInteraction_AcknowledgeWithAnUnreadableStore(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	ctx, svc, incidents, orgUID, fake := installedServiceWithDiscord(t)
+	linkDiscordMember(t, svc, orgUID, "alice@acme.com", "U-ALICE", models.MemberRoleUser)
+	svc.db = &brokenStore{Service: svc.db, failList: true}
+
+	_, err := DispatchInteraction(ctx, svc, &Interaction{
+		Type:      InteractionTypeMessageComponent,
+		GuildID:   "G-ACME",
+		ChannelID: "C-ALERTS",
+		Member:    &InteractionMember{User: &User{ID: "U-ALICE", Username: "alice"}},
+		Message:   &InteractionMessage{ID: "M-1"},
+		Data:      &InteractionData{CustomID: BuildCustomID(ActionAcknowledge, "inc-1"), ComponentType: 2},
+	})
+	r.NoError(err)
+	r.Equal("inc-1", incidents.ackIncident)
+	r.Empty(incidents.ackConnection)
+	r.Len(fake.messages(), 1)
+	r.Equal("C-ALERTS", fake.messages()[0].ChannelID)
 }
 
 // TestDispatchInteraction_AcknowledgeNoticeFallsBackToTheChannel pins the

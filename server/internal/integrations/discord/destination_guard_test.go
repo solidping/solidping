@@ -27,6 +27,8 @@ type brokenStore struct {
 	db.Service
 	failGet, failSet                       string
 	failMembers, failProvider, failListing bool
+	// failList is for the state entries.
+	failList bool
 }
 
 func (b *brokenStore) GetStateEntry(ctx context.Context, org *string, key string) (*models.StateEntry, error) {
@@ -35,6 +37,16 @@ func (b *brokenStore) GetStateEntry(ctx context.Context, org *string, key string
 	}
 
 	return b.Service.GetStateEntry(ctx, org, key)
+}
+
+func (b *brokenStore) ListStateEntries(
+	ctx context.Context, org *string, prefix string,
+) ([]*models.StateEntry, error) {
+	if b.failList {
+		return nil, errStoreDown
+	}
+
+	return b.Service.ListStateEntries(ctx, org, prefix)
 }
 
 func (b *brokenStore) SetStateEntry(

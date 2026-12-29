@@ -128,11 +128,6 @@ func (ds *DiscordSender) botToken(jctx *jobdef.JobContext) string {
 	return jctx.AppConfig.Discord.BotToken
 }
 
-// discordThreadStateKey is the forward incident→message/thread entry key.
-func discordThreadStateKey(incidentUID string) string {
-	return discord.IncidentThreadStateKey(incidentUID)
-}
-
 // sendViaBot is the bot-mode delivery path.
 func (ds *DiscordSender) sendViaBot(
 	ctx context.Context,
@@ -146,39 +141,72 @@ func (ds *DiscordSender) sendViaBot(
 		return ErrDiscordBotNotConfigured
 	}
 
-	stateKey := discordThreadStateKey(payload.Incident.UID)
-
-	entry, err := jctx.DBService.GetStateEntry(ctx, &payload.Incident.OrganizationUID, stateKey)
+	ref, hasThread, err := ds.loadThreadRef(ctx, jctx, payload, channelID)
 	if err != nil {
-		return fmt.Errorf("getting discord thread state entry: %w", err)
+		return err
 	}
 
-	hasThread := entry != nil && entry.Value != nil
+	client := ds.botClient(token)
+
+	if hasThread {
+		err := authorizeDiscordChannel(ctx, jctx, client, payload.Integration, ref.ChannelID)
+		if err == nil {
+			return ds.sendFollowUp(ctx, client, settings, ref, payload)
+		}
+
+		if ref.ChannelID == channelID || !errors.Is(err, ErrDiscordForeignChannel) {
+			return err
+		}
+
+		// The integration was installed in another server since the alert. The
+		// old message is out of reach, but its current channel may not be.
+	}
 
 	// Same orphan guard as Slack: a resolved/reopened/comment event with no
 	// recorded message has nothing to update or thread under, so posting it
 	// top-level would be a context-free message — and, for a comment, would
 	// steal the incident's thread mapping from the alert that follows.
-	if requiresExistingThread(payload.EventType) && !hasThread {
+	if requiresExistingThread(payload.EventType) {
 		return nil
 	}
 
-	client := ds.botClient(token)
-
-	target := channelID
-	if ref := decodeThreadRef(entry); ref.ChannelID != "" {
-		target = ref.ChannelID
-	}
-
-	if err := authorizeDiscordChannel(ctx, jctx, client, payload.Integration, target); err != nil {
+	if err := authorizeDiscordChannel(ctx, jctx, client, payload.Integration, channelID); err != nil {
 		return err
 	}
 
-	if hasThread {
-		return ds.sendFollowUp(ctx, client, settings, entry, payload)
+	return ds.postIncidentMessage(ctx, jctx, client, settings, payload, channelID)
+}
+
+// loadThreadRef returns the message this integration posted for the incident,
+// and whether there is one.
+//
+// An incident opened before messages were stored per integration has a single
+// entry, written by whichever integration posted first. It is this one's when
+// it names the channel this integration posts to.
+func (ds *DiscordSender) loadThreadRef(
+	ctx context.Context, jctx *jobdef.JobContext, payload *Payload, channelID string,
+) (discord.IncidentMessage, bool, error) {
+	incident := payload.Incident
+
+	entry, err := jctx.DBService.GetStateEntry(
+		ctx, &incident.OrganizationUID, discord.IncidentThreadStateKey(incident.UID, payload.Integration.UID))
+	if err != nil {
+		return discord.IncidentMessage{}, false, fmt.Errorf("getting discord thread state entry: %w", err)
 	}
 
-	return ds.postIncidentMessage(ctx, jctx, client, settings, payload, channelID, stateKey)
+	if ref, ok := discord.DecodeIncidentMessage(entry); ok {
+		return ref, true, nil
+	}
+
+	legacy, err := jctx.DBService.GetStateEntry(
+		ctx, &incident.OrganizationUID, discord.LegacyIncidentThreadStateKey(incident.UID))
+	if err != nil {
+		return discord.IncidentMessage{}, false, fmt.Errorf("getting shared discord thread state entry: %w", err)
+	}
+
+	ref, ok := discord.DecodeIncidentMessage(legacy)
+
+	return ref, ok && ref.ChannelID == channelID, nil
 }
 
 // authorizeDiscordChannel refuses a destination outside the integration's
@@ -214,7 +242,7 @@ func (ds *DiscordSender) postIncidentMessage(
 	client *discord.BotClient,
 	settings *models.DiscordSettings,
 	payload *Payload,
-	channelID, stateKey string,
+	channelID string,
 ) error {
 	msg := ds.buildBotMessage(payload, settings)
 
@@ -235,7 +263,7 @@ func (ds *DiscordSender) postIncidentMessage(
 		threadID = ds.openThread(ctx, client, channelID, result.ID, payload)
 	}
 
-	return ds.storeThreadInfo(ctx, jctx, settings, payload, stateKey, channelID, result.ID, threadID)
+	return ds.storeThreadInfo(ctx, jctx, settings, payload, channelID, result.ID, threadID)
 }
 
 // openThread creates the incident's discussion thread.
@@ -276,13 +304,15 @@ func (ds *DiscordSender) storeThreadInfo(
 	jctx *jobdef.JobContext,
 	settings *models.DiscordSettings,
 	payload *Payload,
-	stateKey, channelID, messageID, threadID string,
+	channelID, messageID, threadID string,
 ) error {
 	value := &models.JSONMap{
-		discordKeyChannelID: channelID,
-		discordKeyMessageID: messageID,
-		discordKeyThreadID:  threadID,
+		discord.IncidentStateKeyConnectionUID: payload.Integration.UID,
+		discordKeyChannelID:                   channelID,
+		discordKeyMessageID:                   messageID,
+		discordKeyThreadID:                    threadID,
 	}
+	stateKey := discord.IncidentThreadStateKey(payload.Incident.UID, payload.Integration.UID)
 
 	if err := jctx.DBService.SetStateEntry(ctx, &payload.Incident.OrganizationUID, stateKey, value, nil); err != nil {
 		return fmt.Errorf("storing discord thread state entry: %w", err)
@@ -311,8 +341,9 @@ func (ds *DiscordSender) storeReverseThreadInfo(
 
 	reverseKey := discord.ReverseThreadStateKey(settings.GuildID, threadID)
 	reverseValue := &models.JSONMap{
-		discord.ThreadIncidentUIDKey: payload.Incident.UID,
-		discord.ThreadOrgUIDKey:      payload.Incident.OrganizationUID,
+		discord.ThreadIncidentUIDKey:   payload.Incident.UID,
+		discord.ThreadOrgUIDKey:        payload.Incident.OrganizationUID,
+		discord.ThreadConnectionUIDKey: payload.Integration.UID,
 	}
 
 	if err := jctx.DBService.SetStateEntry(ctx, nil, reverseKey, reverseValue, nil); err != nil {
@@ -321,42 +352,15 @@ func (ds *DiscordSender) storeReverseThreadInfo(
 	}
 }
 
-// threadRef is the decoded forward state entry.
-type threadRef struct {
-	ChannelID string
-	MessageID string
-	ThreadID  string
-}
-
-// decodeThreadRef reads the stored message/thread reference.
-func decodeThreadRef(entry *models.StateEntry) threadRef {
-	var ref threadRef
-
-	if entry == nil || entry.Value == nil {
-		return ref
-	}
-
-	ref.ChannelID, _ = (*entry.Value)[discordKeyChannelID].(string)
-	ref.MessageID, _ = (*entry.Value)[discordKeyMessageID].(string)
-	ref.ThreadID, _ = (*entry.Value)[discordKeyThreadID].(string)
-
-	return ref
-}
-
 // sendFollowUp handles every event that lands under an already-posted incident
 // message: resolve and reopen also rewrite the original embed in place.
 func (ds *DiscordSender) sendFollowUp(
 	ctx context.Context,
 	client *discord.BotClient,
 	settings *models.DiscordSettings,
-	entry *models.StateEntry,
+	ref discord.IncidentMessage,
 	payload *Payload,
 ) error {
-	ref := decodeThreadRef(entry)
-	if ref.ChannelID == "" || ref.MessageID == "" {
-		return nil
-	}
-
 	switch payload.EventType {
 	case eventTypeIncidentResolved:
 		if err := ds.editOriginal(ctx, client, ref, ds.buildResolvedUpdateMessage(payload)); err != nil {
@@ -381,7 +385,7 @@ func (ds *DiscordSender) sendFollowUp(
 
 // editOriginal rewrites the incident's original message.
 func (ds *DiscordSender) editOriginal(
-	ctx context.Context, client *discord.BotClient, ref threadRef, msg *discord.Message,
+	ctx context.Context, client *discord.BotClient, ref discord.IncidentMessage, msg *discord.Message,
 ) error {
 	if err := client.EditMessage(ctx, ref.ChannelID, ref.MessageID, msg); err != nil {
 		return fmt.Errorf("updating discord message: %w", err)
@@ -408,7 +412,7 @@ func (ds *DiscordSender) editOriginal(
 // message instead, which is what a thread would otherwise have provided.
 func (ds *DiscordSender) postThreadReply(
 	ctx context.Context, client *discord.BotClient, settings *models.DiscordSettings,
-	ref threadRef, payload *Payload,
+	ref discord.IncidentMessage, payload *Payload,
 ) error {
 	isDM := settings.IsDM()
 
@@ -488,7 +492,7 @@ func (ds *DiscordSender) buildBotMessage(payload *Payload, settings *models.Disc
 // A Discord message link is guild-scoped (`/channels/<guild>/<channel>/<msg>`)
 // and a DM has no guild, so the `@me` form is used — which is exactly the link
 // a Discord client itself produces for a DM message.
-func dmFollowUpReference(ref threadRef) string {
+func dmFollowUpReference(ref discord.IncidentMessage) string {
 	if ref.ChannelID == "" || ref.MessageID == "" {
 		return "Update on the incident above."
 	}

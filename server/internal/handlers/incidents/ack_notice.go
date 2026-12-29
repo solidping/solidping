@@ -143,11 +143,11 @@ func (s *Service) ackActorName(ctx context.Context, req *AcknowledgeIncidentRequ
 // isAckEchoOrigin reports whether this connection is the one the
 // acknowledgment was performed on.
 //
-// Matched at WORKSPACE level for Slack and GUILD level for Discord, not per
-// connection row — identical reasoning to isCommentEchoOrigin: the incident's
-// thread is stored once per incident, so any connection in that workspace or
-// guild would post into the very thread the acker is looking at, under a
-// message that already says "Acknowledged by @them".
+// Matched at WORKSPACE level for Slack, not per connection row — identical
+// reasoning to isCommentEchoOrigin: the incident's thread is stored once per
+// incident, so any connection in that workspace would post into the very thread
+// the acker is looking at, under a message that already says "Acknowledged by
+// @them". Discord stores it per integration: see isDiscordEchoOrigin.
 func isAckEchoOrigin(conn *models.Integration, req *AcknowledgeIncidentRequest) bool {
 	switch {
 	case req.EchoOriginTeamID != "" && conn.Type == models.ConnectionTypeSlack:
@@ -157,13 +157,8 @@ func isAckEchoOrigin(conn *models.Integration, req *AcknowledgeIncidentRequest) 
 		}
 
 		return settings.TeamID == req.EchoOriginTeamID
-	case req.EchoOriginGuildID != "" && conn.Type == models.ConnectionTypeDiscord:
-		settings, err := models.DiscordSettingsFromJSONMap(conn.Settings)
-		if err != nil || settings == nil {
-			return false
-		}
-
-		return settings.GuildID == req.EchoOriginGuildID
+	case conn.Type == models.ConnectionTypeDiscord:
+		return isDiscordEchoOrigin(conn, req.EchoOriginDiscordUID, req.EchoOriginGuildID)
 	case req.EchoOriginMattermostUID != "" && conn.Type == models.ConnectionTypeMattermost:
 		// Mattermost has no workspace identity stored on the connection and
 		// one webhook maps to one channel, so the connection UID is the exact
