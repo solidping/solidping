@@ -318,6 +318,9 @@ func readDemandActivePDU(r io.Reader) (*DemandActivePDU, error) {
 	d.CapabilitySets = make([]Capability, 0, d.NumberCapabilities)
 	for i := 0; i < int(d.NumberCapabilities); i++ {
 		c, err := readCapability(r)
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			break // The packet holds fewer than it announced.
+		}
 		if err != nil {
 			//return nil, err
 			continue
@@ -1294,11 +1297,15 @@ func decodeSurfaceBitsCmd(r io.Reader) (*BitmapData, error) {
 	}, nil
 }
 
+// MaxBitmapPixels bounds a bitmap the server announces: its largest one would
+// take 16 GB.
+const MaxBitmapPixels = 16 << 20
+
 // decodeNSCodec decodes NSCodec (MS-RDPNSC) encoded bitmap data into BGRA pixels.
 // Implements the decoder exactly as FreeRDP does (libfreerdp/codec/nsc.c).
 func decodeNSCodec(data []byte, width, height int) []byte {
-	if len(data) < 20 {
-		slog.Warn("NSCodec data too short", "len", len(data))
+	if len(data) < 20 || width*height > MaxBitmapPixels {
+		slog.Warn("NSCodec data invalid", "len", len(data), "width", width, "height", height)
 		return nil
 	}
 
@@ -1325,7 +1332,7 @@ func decodeNSCodec(data []byte, width, height int) []byte {
 	remaining := data[20:]
 
 	// Bounds check
-	totalPlaneLen := int(lumaLen + orangeLen + greenLen + alphaLen)
+	totalPlaneLen := int(lumaLen) + int(orangeLen) + int(greenLen) + int(alphaLen)
 	if totalPlaneLen > len(remaining) {
 		slog.Warn("NSCodec plane lengths exceed data",
 			"planeLens", totalPlaneLen, "available", len(remaining))

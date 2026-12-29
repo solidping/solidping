@@ -2,6 +2,7 @@ package pdu
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -191,6 +192,7 @@ func (c *Client) recvDemandActivePDU(s []byte) {
 	pdu, err := readPDU(r, c.mppc)
 	if err != nil {
 		slog.Error("recvDemandActivePDU", "err", err)
+		c.Emit("error", fmt.Errorf("pdu: recvDemandActivePDU: %w", err))
 		return
 	}
 	if pdu.ShareCtrlHeader.PDUType != PDUTYPE_DEMANDACTIVEPDU {
@@ -213,8 +215,13 @@ func (c *Client) recvDemandActivePDU(s []byte) {
 		c.transport.Once("data", c.recvDemandActivePDU)
 		return
 	}
-	c.sharedId = pdu.Message.(*DemandActivePDU).SharedId
-	c.demandActivePDU = pdu.Message.(*DemandActivePDU)
+	demand, ok := pdu.Message.(*DemandActivePDU)
+	if !ok || demand == nil {
+		c.Emit("error", errors.New("pdu: invalid demand active PDU"))
+		return
+	}
+	c.sharedId = demand.SharedId
+	c.demandActivePDU = demand
 	for _, caps := range c.demandActivePDU.CapabilitySets {
 		slog.Debug("serverCaps", "type", caps.Type(), "value", caps)
 		c.serverCapabilities[caps.Type()] = caps
@@ -316,6 +323,7 @@ func (c *Client) recvServerSynchronizePDU(s []byte) {
 	pdu, err := readPDU(r, c.mppc)
 	if err != nil {
 		slog.Error("recvServerSynchronizePDU", "err", err)
+		c.Emit("error", fmt.Errorf("pdu: recvServerSynchronizePDU: %w", err))
 		return
 	}
 	dataPdu, ok := pdu.Message.(*DataPDU)
@@ -339,6 +347,7 @@ func (c *Client) recvServerControlCooperatePDU(s []byte) {
 	pdu, err := readPDU(r, c.mppc)
 	if err != nil {
 		slog.Error("recvServerControlCooperatePDU", "err", err)
+		c.Emit("error", fmt.Errorf("pdu: recvServerControlCooperatePDU: %w", err))
 		return
 	}
 	dataPdu, ok := pdu.Message.(*DataPDU)
@@ -366,6 +375,7 @@ func (c *Client) recvServerControlGrantedPDU(s []byte) {
 	pdu, err := readPDU(r, c.mppc)
 	if err != nil {
 		slog.Error("recvServerControlGrantedPDU", "err", err)
+		c.Emit("error", fmt.Errorf("pdu: recvServerControlGrantedPDU: %w", err))
 		return
 	}
 	dataPdu, ok := pdu.Message.(*DataPDU)
@@ -393,6 +403,7 @@ func (c *Client) recvServerFontMapPDU(s []byte) {
 	pdu, err := readPDU(r, c.mppc)
 	if err != nil {
 		slog.Error("recvServerFontMapPDU", "err", err)
+		c.Emit("error", fmt.Errorf("pdu: recvServerFontMapPDU: %w", err))
 		return
 	}
 	dataPdu, ok := pdu.Message.(*DataPDU)

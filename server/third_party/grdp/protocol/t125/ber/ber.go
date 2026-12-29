@@ -66,7 +66,10 @@ func WriteUniversalTag(tag uint8, pc bool, w io.Writer) {
 
 func ReadLength(r io.Reader) (int, error) {
 	ret := 0
-	size, _ := core.ReadUInt8(r)
+	size, err := core.ReadUInt8(r)
+	if err != nil {
+		return 0, err
+	}
 	if size&0x80 > 0 {
 		size = size &^ 0x80
 		if size == 1 {

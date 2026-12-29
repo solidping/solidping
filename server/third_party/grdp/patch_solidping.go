@@ -1,8 +1,8 @@
 // patch_solidping.go carries the SolidPing patches to this vendored grdp
 // fork, kept in ONE file deliberately: every SolidPing need that upstream
-// grdp does not already expose lives here, and nothing else in the fork is
-// modified beyond the import-path rewrite and the deletion of the cgo-only
-// codec plugins. See README-solidping.md.
+// grdp does not already expose lives here. What else the fork modifies (the
+// import paths, the deletion of the cgo-only codec plugins, the hardening
+// against hostile servers) is listed in README-solidping.md.
 package grdp
 
 import (

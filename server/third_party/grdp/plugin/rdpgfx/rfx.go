@@ -19,7 +19,6 @@ import (
 	"encoding/binary"
 	"log/slog"
 	"runtime"
-	"sync"
 )
 
 const (
@@ -232,7 +231,7 @@ func (d *rfxDecoder) decodeTileset(data []byte, left, top int, surfData []byte, 
 			ch <- t
 		}
 		close(ch)
-		var wg sync.WaitGroup
+		var wg workGroup
 		for range workers {
 			wg.Go(func() {
 				defer func() {
@@ -291,7 +290,7 @@ func (d *rfxDecoder) decodeTile(data []byte, quants []rfxQuant, rlgrMode int, le
 
 	var yPixels, cbPixels, crPixels []int16
 	if parallelComponents {
-		var wg sync.WaitGroup
+		var wg workGroup
 		wg.Go(func() { yPixels = rfxDecodeComponent(yData, qY, rlgrMode) })
 		wg.Go(func() { cbPixels = rfxDecodeComponent(cbData, qCb, rlgrMode) })
 		wg.Go(func() { crPixels = rfxDecodeComponent(crData, qCr, rlgrMode) })

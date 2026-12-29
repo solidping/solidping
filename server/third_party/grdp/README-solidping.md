@@ -29,6 +29,25 @@ This directory is a vendored fork of `github.com/nakagami/grdp` v0.9.11
      "log me off" verb, which is what `end_session: logoff` sends;
    - `eventReady`-gated helpers for the check's stability wait.
 
-Patches are confined to files this fork adds (`patch_solidping.go`) or are
-one-line import-path rewrites. If you upgrade the fork, re-apply the patch
-file on top — it touches no upstream function bodies.
+4. **A target that is not trusted.** The server a check talks to may be
+   hostile, and upstream parses what it sends in its own goroutines: an empty
+   packet was a panic, so the end of the whole process.
+   - `core/guard_solidping.go`: `core.Recover` / `core.Go`. Every goroutine the
+     library starts runs under one of them (`plugin/rdpgfx` has its
+     `workGroup`, which hands a worker's panic to the decode loop, in
+     `guard_solidping.go`). The read loop (`protocol/tpkt`) turns a panic into
+     the `error` event; the other goroutines call `TPKT.Fail`, which closes the
+     connection and makes the read loop emit it.
+   - Length checks, and errors no longer ignored, in the parsers the read loop
+     feeds: `core/io.go` (`ReadBytes` refuses a negative length and never
+     reserves more than what arrives), `core/socket.go`, `protocol/{tpkt,x224,
+     t125,t125/gcc,t125/per,t125/ber,sec,lic,nla,pdu}`.
+   - Sizes the server announces are bounded: bitmaps (`pdu.MaxBitmapPixels`),
+     RDPGFX surfaces, certificate chains.
+
+   The tests are in `server/internal/checkers/checkrdp/library_test.go`, in the
+   main module, so that `make test` runs them.
+
+Patches 1 to 3 are confined to files this fork adds (`patch_solidping.go`) or
+are one-line import-path rewrites. Patch 4 edits upstream functions: if you
+upgrade the fork, re-apply it by hand and run those tests.

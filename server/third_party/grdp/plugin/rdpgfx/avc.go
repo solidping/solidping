@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime"
-	"sync"
 	"time"
 )
 
@@ -861,11 +860,10 @@ func (g *GfxHandler) updateAVC444YCache(i420 *H264FrameI420) {
 	// allocation so there is no aliasing between the goroutines' writes.
 	totalBytes := neededY + neededUV*2
 	if totalBytes >= parallelConvertMinPixels*4 {
-		var wg sync.WaitGroup
-		wg.Add(3)
-		go func() { defer wg.Done(); copy(g.avc444YPlane.data, i420.Y) }()
-		go func() { defer wg.Done(); copy(g.avc444YPlane.u, i420.U) }()
-		go func() { defer wg.Done(); copy(g.avc444YPlane.v, i420.V) }()
+		var wg workGroup
+		wg.Go(func() { copy(g.avc444YPlane.data, i420.Y) })
+		wg.Go(func() { copy(g.avc444YPlane.u, i420.U) })
+		wg.Go(func() { copy(g.avc444YPlane.v, i420.V) })
 		wg.Wait()
 	} else {
 		copy(g.avc444YPlane.data, i420.Y)
@@ -978,11 +976,10 @@ func (g *GfxHandler) copyAVC444YToIDRCache() {
 	// Parallel copy for large frames: each slice is a separate allocation.
 	totalBytes := len(src.data) + len(src.u) + len(src.v)
 	if totalBytes >= parallelConvertMinPixels*4 {
-		var wg sync.WaitGroup
-		wg.Add(3)
-		go func() { defer wg.Done(); copy(dst.data, src.data) }()
-		go func() { defer wg.Done(); copy(dst.u, src.u) }()
-		go func() { defer wg.Done(); copy(dst.v, src.v) }()
+		var wg workGroup
+		wg.Go(func() { copy(dst.data, src.data) })
+		wg.Go(func() { copy(dst.u, src.u) })
+		wg.Go(func() { copy(dst.v, src.v) })
 		wg.Wait()
 	} else {
 		copy(dst.data, src.data)
@@ -1210,17 +1207,13 @@ func parallelRows(w, h int, fn func(y0, y1 int)) {
 		workers = h
 	}
 	chunk := (h + workers - 1) / workers
-	var wg sync.WaitGroup
+	var wg workGroup
 	for y0 := 0; y0 < h; y0 += chunk {
 		y1 := y0 + chunk
 		if y1 > h {
 			y1 = h
 		}
-		wg.Add(1)
-		go func(a, b int) {
-			defer wg.Done()
-			fn(a, b)
-		}(y0, y1)
+		wg.Go(func() { fn(y0, y1) })
 	}
 	wg.Wait()
 }
@@ -1653,7 +1646,7 @@ func (g *GfxHandler) decodeAVC444LC2(stream2 *avc420Stream, destW, destH int) (d
 		const keyframeRequestInterval = 2 * time.Second
 		if g.onKeyframeRequest != nil && time.Since(g.lastKeyframeRequest) >= keyframeRequestInterval {
 			g.lastKeyframeRequest = time.Now()
-			go g.onKeyframeRequest()
+			g.notify(g.onKeyframeRequest)
 		}
 		return
 	}
@@ -1907,7 +1900,7 @@ func (g *GfxHandler) requestKeyframe() {
 		return
 	}
 	g.lastKeyframeRequest = time.Now()
-	go g.onKeyframeRequest()
+	g.notify(g.onKeyframeRequest)
 }
 
 // maybeRequestKeyframe sends a keyframe request to the server when either
@@ -1957,7 +1950,7 @@ func (g *GfxHandler) maybeRequestKeyframe() {
 		return
 	}
 	g.lastKeyframeRequest = time.Now()
-	go g.onKeyframeRequest()
+	g.notify(g.onKeyframeRequest)
 }
 
 // maybeNotifyDecoderBroken is called whenever the H.264 decoder returns a
@@ -2026,7 +2019,7 @@ func (g *GfxHandler) maybeNotifyDecoderBroken() {
 			"reason", reason.String())
 		g.decoderBrokenNotified = true
 		if g.onDecoderBroken != nil {
-			go g.onDecoderBroken()
+			g.notify(g.onDecoderBroken)
 		}
 		return
 	}
@@ -2055,7 +2048,7 @@ func (g *GfxHandler) maybeNotifyDecoderBroken() {
 	// All soft resets exhausted — escalate to full reconnect.
 	g.decoderBrokenNotified = true
 	if g.onDecoderBroken != nil {
-		go g.onDecoderBroken()
+		g.notify(g.onDecoderBroken)
 	}
 }
 
@@ -2100,7 +2093,7 @@ func (g *GfxHandler) trackSWFallbackDroppedFrame() {
 		g.swFallbackFirstDropTime = time.Time{}
 		g.decoderBrokenNotified = true
 		if g.onDecoderBroken != nil {
-			go g.onDecoderBroken()
+			g.notify(g.onDecoderBroken)
 		}
 	}
 }

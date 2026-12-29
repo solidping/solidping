@@ -401,6 +401,8 @@ type GfxHandler struct {
 	// (e.g. WASM builds without CGo).  The caller can forward the data to a
 	// JavaScript WebCodecs VideoDecoder instead.
 	// destX, destY are the top-left canvas coordinates.
+	// onPanic is told of a panic in a callback goroutine (SolidPing patch).
+	onPanic   func(error)
 	onH264Raw func(destX, destY, w, h int, isKey bool, data []byte)
 	// onI420 is called after a successful H.264 decode when I420 planar data
 	// is available.  The caller can upload the planes to an SDL2 IYUV texture
@@ -655,7 +657,7 @@ func (g *GfxHandler) maybeRenegotiateCapabilities() {
 	slog.Debug("H.264: aux decoder absent, server sending LC=2 — triggering reconnect")
 	g.decoderBrokenNotified = true
 	if g.onDecoderBroken != nil {
-		go g.onDecoderBroken()
+		g.notify(g.onDecoderBroken)
 	}
 }
 
@@ -1330,6 +1332,10 @@ func (g *GfxHandler) onCreateSurface(data []byte) {
 	h := binary.LittleEndian.Uint16(data[4:])
 	f := data[6]
 	slog.Debug("RDPGFX: CREATE_SURFACE", "id", id, "w", w, "h", h)
+	if int(w)*int(h) > maxSurfacePixels {
+		slog.Warn("RDPGFX: surface too large", "w", w, "h", h)
+		return
+	}
 	g.surfaces[id] = &surface{
 		width: w, height: h, format: f,
 		data:        make([]byte, int(w)*int(h)*4),

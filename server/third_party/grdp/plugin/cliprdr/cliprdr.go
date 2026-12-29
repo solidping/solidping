@@ -28,7 +28,7 @@ func NewCliprdrClient() *CliprdrClient {
 		reply:       make(chan []byte, 100),
 	}
 
-	go ClipWatcher(c)
+	core.Go("clipboard watcher", nil, func() { ClipWatcher(c) })
 
 	return c
 }

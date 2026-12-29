@@ -2,10 +2,12 @@ package tpkt
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/fclairamb/solidping/server/third_party/grdp/core"
@@ -65,6 +67,7 @@ type TPKT struct {
 	ntlm             *nla.NTLMv2
 	fastPathListener core.FastPathListener
 	ntlmSec          *nla.NTLMv2Security
+	failure          atomic.Pointer[error]
 }
 
 func New(s *core.SocketLayer, ntlm *nla.NTLMv2) *TPKT {
@@ -82,11 +85,20 @@ func New(s *core.SocketLayer, ntlm *nla.NTLMv2) *TPKT {
 // StartReadBytes → recvExtendedHeader → …) which spawned a new goroutine for each
 // individual read.  By using a single blocking loop with io.ReadFull, we eliminate
 // goroutine creation/destruction overhead on the hot receive path.
+//
+// Every parser of the stack runs under it, so it is where a packet one of them
+// chokes on becomes an "error" event.
 func (t *TPKT) readLoop() {
+	defer core.Recover("read loop", func(err error) {
+		// Not in the middle of what panicked: the listeners must not be able
+		// to panic again out of here.
+		defer core.Recover("error listener", nil)
+		t.Emit("error", err)
+	})
 	var hdr [2]byte
 	for {
 		if _, err := io.ReadFull(t.Conn, hdr[:]); err != nil {
-			t.Emit("error", err)
+			t.Emit("error", t.readError(err))
 			return
 		}
 
@@ -95,7 +107,7 @@ func (t *TPKT) readLoop() {
 			// TPKT packet: 4-byte header total (version, reserved, length-hi, length-lo)
 			var extHdr [2]byte
 			if _, err := io.ReadFull(t.Conn, extHdr[:]); err != nil {
-				t.Emit("error", err)
+				t.Emit("error", t.readError(err))
 				return
 			}
 			size := binary.BigEndian.Uint16(extHdr[:])
@@ -105,7 +117,7 @@ func (t *TPKT) readLoop() {
 			}
 			body := acquireReadBuf(int(size) - 4)
 			if _, err := io.ReadFull(t.Conn, body); err != nil {
-				t.Emit("error", err)
+				t.Emit("error", t.readError(err))
 				return
 			}
 			t.Emit("data", body)
@@ -122,6 +134,7 @@ func (t *TPKT) readLoop() {
 				var extByte [1]byte
 				if _, err := io.ReadFull(t.Conn, extByte[:]); err != nil {
 					slog.Error("TPKT recvExtendedFastPathHeader", "err", err)
+					t.Emit("error", t.readError(err))
 					return
 				}
 				leftPart := length & ^0x80
@@ -137,12 +150,33 @@ func (t *TPKT) readLoop() {
 			body := acquireReadBuf(packetSize)
 			if _, err := io.ReadFull(t.Conn, body); err != nil {
 				slog.Debug("TPKT recvFastPath error", "err", err)
+				t.Emit("error", t.readError(err))
+				return
+			}
+			if t.fastPathListener == nil {
+				t.Emit("error", errors.New("TPKT FastPath: no listener"))
 				return
 			}
 			t.fastPathListener.RecvFastPath(secFlag, body)
 			releaseReadBuf(body)
 		}
 	}
+}
+
+// Fail ends the connection because of err, which the read loop then emits as
+// the "error" event. It is for the goroutines that are not the read loop: only
+// that one may emit.
+func (t *TPKT) Fail(err error) {
+	t.failure.CompareAndSwap(nil, &err)
+	t.Close()
+}
+
+// readError is why a read failed: what Fail was given, if that is why.
+func (t *TPKT) readError(err error) error {
+	if failure := t.failure.Load(); failure != nil {
+		return *failure
+	}
+	return err
 }
 
 func (t *TPKT) StartTLS() error {
@@ -191,9 +225,18 @@ func (t *TPKT) recvChallenge(data []byte) error {
 	slog.Debug("recvChallenge", "tsreq", tsreq)
 	// get pubkey
 	pubkey, err := t.Conn.TlsPubKey()
+	if err != nil {
+		return err
+	}
 	slog.Debug("recvChallenge", "pubkey", core.Hex(pubkey))
 
+	if len(tsreq.NegoTokens) == 0 {
+		return errors.New("NLA: the server sent no challenge")
+	}
 	authMsg, ntlmSec := t.ntlm.GetAuthenticateMessage(tsreq.NegoTokens[0].Data)
+	if authMsg == nil || ntlmSec == nil {
+		return errors.New("NLA: invalid challenge from the server")
+	}
 	t.ntlmSec = ntlmSec
 
 	encryptPubkey := ntlmSec.GssEncrypt(pubkey)

@@ -501,6 +501,7 @@ func (g *RdpClient) doLogin(routingToken []byte) error {
 		}
 		g.onBitmapPaintFn(bs)
 	})
+	gfxHandler.SetPanicCallback(g.tpkt.Fail)
 	gfxHandler.SetDecoderBrokenCallback(func() {
 		slog.Debug("H.264 decoder broken")
 		if g.onDecoderBrokenFn != nil {
@@ -632,7 +633,13 @@ func (g *RdpClient) doLogin(routingToken []byte) error {
 		if !readyFired {
 			send(connResult{redirect: redir})
 		} else {
-			go g.handleRedirect(redir)
+			core.Go("redirect", func(err error) {
+				g.reconnecting.Store(false)
+				g.tpkt.Fail(err)
+				if g.onErrorFn != nil {
+					g.onErrorFn(err)
+				}
+			}, func() { g.handleRedirect(redir) })
 		}
 	})
 
@@ -747,6 +754,11 @@ func (g *RdpClient) OnBitmap(paint func([]Bitmap)) *RdpClient {
 		for _, v := range rectangles {
 			data := v.BitmapDataStream
 			Bpp := bpp(v.BitsPerPixel)
+
+			if int(v.Width)*int(v.Height) > pdu.MaxBitmapPixels {
+				slog.Warn("bitmap too large", "width", v.Width, "height", v.Height)
+				continue
+			}
 
 			if v.Flags&pdu.BITMAP_NO_PROCESSING != 0 {
 				// Surface command: data is already decoded top-down BGRA
