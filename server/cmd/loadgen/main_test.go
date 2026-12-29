@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -86,6 +87,10 @@ func (f *fakeServer) handler() http.Handler {
 			return
 		}
 	})
+	mux.HandleFunc("/api/v1/orgs/test/checks", func(w http.ResponseWriter, _ *http.Request) {
+		f.created.Add(1)
+		w.WriteHeader(max(f.bulkCode, http.StatusCreated))
+	})
 	mux.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
 		if f.metrics != 0 {
 			w.WriteHeader(f.metrics)
@@ -149,6 +154,39 @@ func TestRunKeepChecksSkipsPostClean(t *testing.T) {
 		outputDir: t.TempDir(), scrapeToken: "scrape", keep: true,
 	}))
 	assert.Equal(t, int32(1), f.deleted.Load())
+}
+
+func TestRunWithRedisChecks(t *testing.T) {
+	t.Parallel()
+
+	f := &fakeServer{}
+	srv := httptest.NewServer(f.handler())
+	t.Cleanup(srv.Close)
+
+	opts := runOpts{
+		apiURL: srv.URL, checkType: typeRedis, nChecks: 3, duration: time.Millisecond,
+		outputDir: t.TempDir(), scrapeToken: "scrape",
+	}
+	require.NoError(t, run(opts))
+	assert.Equal(t, int32(3), f.created.Load())
+
+	f.bulkCode = http.StatusForbidden
+	require.ErrorContains(t, run(opts), "403")
+}
+
+func TestRedisTarget(t *testing.T) {
+	t.Parallel()
+
+	target, err := startRedisServer(0)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = target.Close() })
+
+	client := redis.NewClient(&redis.Options{Addr: target.Addr().String()})
+	t.Cleanup(func() { _ = client.Close() })
+
+	pong, err := client.Ping(t.Context()).Result()
+	require.NoError(t, err)
+	assert.Equal(t, "PONG", pong)
 }
 
 func TestRunErrors(t *testing.T) {
