@@ -1,0 +1,86 @@
+{
+  "title": "Taken",
+  "subtitle": "Live inzicht in achtergrondtaken en de planning van de checks.",
+  "refresh": "Vernieuwen",
+  "back": "Terug",
+  "scope": {
+    "thisOrg": "Deze organisatie",
+    "allOrgs": "Alle organisaties (systeem)"
+  },
+  "overview": {
+    "title": "Overzicht van de activiteit",
+    "pending": "In de wacht",
+    "running": "Bezig",
+    "failed24h": "Mislukt (24 u)",
+    "scheduled": "Gepland",
+    "dueNow": "Nu aan de beurt",
+    "inFlight": "In uitvoering",
+    "stalled": "Vastgelopen",
+    "crashLooping": "Crasht herhaaldelijk"
+  },
+  "tabs": {
+    "backgroundJobs": "Achtergrondtaken",
+    "checkSchedule": "Planning van de checks"
+  },
+  "filters": {
+    "status": "Status",
+    "type": "Type",
+    "allStatuses": "Alle statussen",
+    "allTypes": "Alle types"
+  },
+  "status": {
+    "pending": "In de wacht",
+    "running": "Bezig",
+    "success": "Geslaagd",
+    "retried": "Opnieuw geprobeerd",
+    "failed": "Mislukt"
+  },
+  "state": {
+    "idle": "Inactief",
+    "inFlight": "In uitvoering",
+    "stalled": "Vastgelopen",
+    "crashLooping": "Crasht herhaaldelijk"
+  },
+  "columns": {
+    "type": "Type",
+    "status": "Status",
+    "org": "Org.",
+    "scheduled": "Gepland",
+    "retries": "Nieuwe pogingen",
+    "updated": "Bijgewerkt",
+    "check": "Check",
+    "region": "Regio",
+    "state": "Toestand",
+    "period": "Periode",
+    "nextRun": "Volgende uitvoering",
+    "leaseWorker": "Uitvoerende worker",
+    "leaseExpiry": "Reservering verloopt",
+    "attempts": "Pogingen",
+    "created": "Aangemaakt"
+  },
+  "detail": {
+    "backgroundJobTitle": "Achtergrondtaak",
+    "checkJobTitle": "Taak uit de planning van de checks",
+    "meta": "Details",
+    "config": "Configuratie",
+    "output": "Uitvoer",
+    "retryChain": "Keten van nieuwe pogingen",
+    "noConfig": "Geen configuratie",
+    "noOutput": "Geen uitvoer",
+    "encryptedKeys": "Versleutelde sleutels",
+    "noEncryptedKeys": "Geen",
+    "secretsHidden": "Geheime waarden worden nooit getoond, alleen de namen van de versleutelde sleutels.",
+    "viewCheck": "Check bekijken",
+    "thisJob": "deze taak"
+  },
+  "labels": {
+    "system": "systeem",
+    "none": "—"
+  },
+  "empty": {
+    "backgroundJobs": "Geen achtergrondtaken gevonden.",
+    "checkSchedule": "Geen geplande checks gevonden."
+  },
+  "notFound": "Taak niet gevonden.",
+  "loadError": "Kan de taken niet laden."
+}

@@ -1,0 +1,234 @@
+{
+  "subtitle": "In één oogopslag",
+  "updatedAgo": "{{time}} geleden bijgewerkt",
+  "justUpdated": "Zojuist bijgewerkt",
+  "refresh": "Vernieuwen",
+  "welcome": {
+    "title": "Welkom bij SolidPing",
+    "subtitle": "Maak je eerste check om te beginnen met monitoren.",
+    "firstCheckSubtitle": "Kies een checktype en vertel ons wat we moeten monitoren.",
+    "cta": "Maak je eerste check",
+    "create": "Check aanmaken",
+    "creating": "Aanmaken...",
+    "advancedHint": "Meer controle nodig?",
+    "advancedLink": "Open de volledige check-editor",
+    "unexpectedError": "Er is een onverwachte fout opgetreden.",
+    "or": "of",
+    "mcp": {
+      "title": "Laat AI alles instellen",
+      "description": "Verbind Claude, Cursor of VS Code met de MCP-server van SolidPing en vraag om al je checks voor je aan te maken en in te stellen.",
+      "cta": "MCP instellen"
+    },
+    "quick": {
+      "http": "HTTP",
+      "icmp": "Ping",
+      "ssl": "SSL"
+    },
+    "quickLabel": {
+      "http": "URL om te monitoren",
+      "icmp": "Host om te pingen",
+      "ssl": "Domein voor de SSL-check"
+    },
+    "validation": {
+      "empty": {
+        "http": "Voer de URL of hostnaam in die je wilt monitoren.",
+        "icmp": "Voer de host in die je wilt pingen.",
+        "ssl": "Voer het domein in waarvan je het SSL-certificaat wilt controleren."
+      },
+      "invalid": {
+        "http": "Dat lijkt geen URL. Probeer example.com of https://example.com.",
+        "icmp": "Voer alleen een hostnaam of IP-adres in: geen http://, geen poort, geen pad.",
+        "ssl": "Voer alleen een domeinnaam in: geen http://, geen poort, geen pad."
+      }
+    }
+  },
+  "onboarding": {
+    "title": "Aan de slag",
+    "progress": "{{done}} van {{total}} klaar",
+    "minimize": "Minimaliseren naar de zijbalk",
+    "doneLabel": "Klaar",
+    "todoLabel": "Nog niet klaar",
+    "nextUp": "Volgende",
+    "hideForever": "Niet meer tonen",
+    "sidebarLabel": "{{title}}: {{progress}}",
+    "minimizedToast": "‘Aan de slag’ staat nu in de zijbalk.",
+    "minimizedToastMenu": "‘Aan de slag’ staat nu in het menu.",
+    "minimizedToastAction": "Niet meer tonen",
+    "hiddenToast": "‘Aan de slag’ is verborgen. Je haalt het terug via Account › Profiel.",
+    "hiddenToastAction": "Mijn profiel openen",
+    "saveFailed": "Kan ‘Aan de slag’ niet opslaan.",
+    "allSet": {
+      "title": "Je bent helemaal klaar",
+      "body": "Alles is ingesteld, dus deze lijst komt niet vanzelf terug."
+    },
+    "steps": {
+      "check": {
+        "title": "Monitor iets van jezelf",
+        "description": "Typ een adres en SolidPing begint het te controleren.",
+        "descriptionSamples_one": "De {{count}} check op deze pagina is een voorbeeld. Typ een adres van jezelf en SolidPing begint het te controleren.",
+        "descriptionSamples_other": "De {{count}} checks op deze pagina zijn voorbeelden. Typ een adres van jezelf en SolidPing begint het te controleren.",
+        "inputLabel": "Adres om te monitoren",
+        "placeholder": "https://example.com",
+        "submit": "Begin met monitoren",
+        "submitting": "Starten…",
+        "otherTypes": "Andere checktypes",
+        "cta": "Checks bekijken"
+      },
+      "alerts": {
+        "title": "Ontvang een alert als er iets stukgaat",
+        "description": "Voeg een meldingskanaal toe, zodat een storing jou bereikt in plaats van te wachten tot iemand het merkt.",
+        "cta": "Alerts instellen"
+      },
+      "report": {
+        "title": "Ontvang een wekelijks uptimerapport",
+        "description": "Een overzicht van je beschikbaarheid, volgens een vast schema per e-mail.",
+        "cta": "Een rapport plannen"
+      },
+      "statusPage": {
+        "title": "Publiceer een statuspagina",
+        "description": "Vertel je gebruikers wat er gebeurt voordat ze erom hoeven te vragen.",
+        "cta": "Een statuspagina maken",
+        "ctaDone": "Statuspagina’s bekijken"
+      },
+      "team": {
+        "title": "Nodig een teamgenoot uit",
+        "description": "Deel de monitoring, en de oproepdienst, met iemand anders.",
+        "cta": "Iemand uitnodigen"
+      }
+    },
+    "testAlert": {
+      "cta": "Stuur me een testalert",
+      "sent": "Testalert verstuurd",
+      "sentDetail": "Hij komt zo meteen in je inbox.",
+      "failed": "Testalert mislukt",
+      "failedFallback": "Kan de alert niet bezorgen. Controleer je e-mailinstellingen."
+    }
+  },
+  "banner": {
+    "allGreen": "Alle systemen operationeel",
+    "allGreenSub_one": "{{count}} check gemonitord, {{availability}}% uptime over 24 uur",
+    "allGreenSub_other": "{{count}} checks gemonitord, {{availability}}% uptime over 24 uur",
+    "allGreenSub_7d_one": "{{count}} check gemonitord, {{availability}}% uptime over 7 dagen",
+    "allGreenSub_7d_other": "{{count}} checks gemonitord, {{availability}}% uptime over 7 dagen",
+    "allGreenSub_30d_one": "{{count}} check gemonitord, {{availability}}% uptime over 30 dagen",
+    "allGreenSub_30d_other": "{{count}} checks gemonitord, {{availability}}% uptime over 30 dagen",
+    "allGreenSubNoData_one": "{{count}} check gemonitord, nog geen uptimegegevens",
+    "allGreenSubNoData_other": "{{count}} checks gemonitord, nog geen uptimegegevens",
+    "issues": "Problemen gedetecteerd",
+    "issuesSubDown_one": "{{count}} check down",
+    "issuesSubDown_other": "{{count}} checks down",
+    "issuesSubIncidents_one": "{{count}} actief incident",
+    "issuesSubIncidents_other": "{{count}} actieve incidenten",
+    "warning": "Sommige checks werken verminderd",
+    "warningSub": "Time-outs gedetecteerd bij {{count}} checks",
+    "slaOperational": "SLA 24 uur operationeel",
+    "slaOperational_7d": "SLA 7 dagen operationeel",
+    "slaOperational_30d": "SLA 30 dagen operationeel",
+    "activeOutage": "Actieve storing",
+    "degradedPerformance": "Verminderde prestaties"
+  },
+  "kpi": {
+    "monitored": "Gemonitorde checks",
+    "monitoredDisabled": "{{count}} uitgeschakeld",
+    "down": "Nu down",
+    "downSubNone": "Alles werkt",
+    "incidents": "Actieve incidenten",
+    "incidentsSubNone": "Geen actieve",
+    "availabilityBadge": {
+      "noData": "Geen data",
+      "operational": "Operationeel",
+      "degraded": "Onder 99,9%",
+      "down": "Onder 99%"
+    },
+    "availabilityNoDataSub": "Nog geen gegevens",
+    "availability": "Beschikbaarheid 24 uur",
+    "availability_7d": "Beschikbaarheid 7 dagen",
+    "availability_30d": "Beschikbaarheid 30 dagen",
+    "availabilitySub": "Laatste 24 uur, alle checks",
+    "availabilitySub_7d": "Laatste 7 dagen, alle checks",
+    "availabilitySub_30d": "Laatste 30 dagen, alle checks",
+    "totalEndpoints": "{{count}} endpoints in totaal",
+    "badgeNeedsAction": "Actie nodig"
+  },
+  "glance": {
+    "title": "Checks",
+    "since": "sinds {{time}}",
+    "description": "Falende checks eerst, daarna de andere op naam",
+    "manage": "Checks beheren",
+    "loadingMore": "Meer checks laden…",
+    "allShown_one": "{{count}} check getoond",
+    "allShown_other": "Alle {{count}} checks getoond"
+  },
+  "activeIncidents": {
+    "title": "Huidige problemen",
+    "footer": "Alle incidenten bekijken →",
+    "empty": "Geen problemen op dit moment",
+    "untitled": "Incident zonder titel",
+    "publicState": "{{page}}: {{state}}",
+    "stillPublic": "Nog open op {{page}}, het incident is opgelost",
+    "publicOnly": "Gemeld op {{page}}, zonder incident"
+  },
+  "errors": {
+    "section": "Laden mislukt.",
+    "retry": "Opnieuw proberen"
+  },
+  "githubStar": {
+    "title": "Bevalt SolidPing?",
+    "body": "Bedankt dat je SolidPing gebruikt. Heb je er iets aan, dan helpt een ster op GitHub anderen om het te vinden.",
+    "star": "Geef een ster op GitHub",
+    "later": "Niet nu",
+    "close": "Sluiten"
+  },
+  "acquisition": {
+    "title": "Hoe heb je SolidPing leren kennen?",
+    "body": "Met één optioneel antwoord weten we waar mensen ons vinden.",
+    "placeholder": "Kies een antwoord",
+    "otherPlaceholder": "Waar? (optioneel)",
+    "detailsPlaceholder": "Wil je ons nog iets vertellen? (optioneel)",
+    "send": "Versturen",
+    "close": "Sluiten",
+    "privacy": "Je antwoord, wat je schrijft en je e-mailadres worden naar het SolidPing-team gestuurd. Het adres van deze installatie niet.",
+    "sources": {
+      "search": "Een zoekmachine",
+      "github": "GitHub",
+      "article": "Een artikel of een video",
+      "listing": "Een overzichtssite of een appstore",
+      "friend": "Een vriend of collega",
+      "ai": "Een AI-assistent",
+      "other": "Anders"
+    }
+  },
+  "window": {
+    "label": "Periode voor de beschikbaarheid",
+    "24h": "24 uur",
+    "7d": "7 dagen",
+    "30d": "30 dagen"
+  },
+  "samples": {
+    "count_one": "{{count}} voorbeeldcheck",
+    "count_other": "{{count}} voorbeeldchecks",
+    "paused_one": "{{count}} kon hier niet draaien",
+    "paused_other": "{{count}} konden hier niet draaien"
+  },
+  "filters": {
+    "badge": "Gefilterd",
+    "noMatchTitle": "Geen check voldoet aan deze filters",
+    "noMatchDescription": "Wis de filters om alle checks van de organisatie te zien.",
+    "allChecks": "alle checks"
+  },
+  "recentFailures": {
+    "title": "Recente fouten",
+    "description_one": "Laatste {{count}} uur, één rij per check",
+    "description_other": "Laatste {{count}} uur, één rij per check",
+    "failedRuns_one": "{{count}} mislukte uitvoering",
+    "failedRuns_other": "{{count}} mislukte uitvoeringen",
+    "shortCount": "{{count}}×",
+    "empty_one": "Geen mislukte uitvoering in het laatste {{count}} uur",
+    "empty_other": "Geen mislukte uitvoering in de laatste {{count}} uur",
+    "shown": "{{shown}} van {{total}} checks getoond",
+    "openCheck": "Check openen",
+    "openCheckAll_one": "Open de check om de {{count}} mislukte uitvoering te zien",
+    "openCheckAll_other": "Open de check om alle {{count}} mislukte uitvoeringen te zien",
+    "disabled": "Uitgeschakeld"
+  }
+}

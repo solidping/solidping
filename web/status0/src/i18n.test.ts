@@ -12,6 +12,7 @@ import jaStatus from "./locales/ja/status.json";
 import koStatus from "./locales/ko/status.json";
 import itStatus from "./locales/it/status.json";
 import ukStatus from "./locales/uk/status.json";
+import nlStatus from "./locales/nl/status.json";
 import ptBRStatus from "./locales/pt-BR/status.json";
 import ptPTStatus from "./locales/pt-PT/status.json";
 
@@ -95,6 +96,10 @@ describe("status0 i18n", () => {
     expect(await translate("uk")).toBe("Працює");
   });
 
+  it("renders Dutch for nl", async () => {
+    expect(await translate("nl")).toBe("Operationeel");
+  });
+
   it("falls back to English for a language it does not ship", async () => {
     expect(await translate("sv-SE")).toBe("Operational");
   });
@@ -132,6 +137,7 @@ const CATALOGS: Record<string, unknown> = {
   ko: koStatus,
   it: itStatus,
   uk: ukStatus,
+  nl: nlStatus,
   "pt-BR": ptBRStatus,
   "pt-PT": ptPTStatus,
 };

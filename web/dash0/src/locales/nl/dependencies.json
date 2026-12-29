@@ -1,0 +1,43 @@
+{
+  "title": "Afhankelijkheden",
+  "dependsOn": "Afhankelijk van",
+  "dependsOnHelp": "Deze check gaat stuk als deze stukgaan",
+  "dependedOnBy": "Nodig voor",
+  "dependedOnByHelp": "Deze gaan stuk als deze check stukgaat",
+  "addDependency": "Afhankelijkheid toevoegen",
+  "saveDependency": "Opslaan",
+  "cancel": "Annuleren",
+  "kind": "Soort",
+  "kindHard": "Hard",
+  "kindSoft": "Zacht",
+  "kindHardTooltip": "Als deze bovenliggende check mislukt, worden er voor deze check geen oproepen verstuurd",
+  "kindSoftTooltip": "Alleen ter informatie: oproepen worden gewoon verstuurd",
+  "description": "Beschrijving",
+  "descriptionPlaceholder": "Optioneel: wat is het verband?",
+  "noDependencies": "Geen afhankelijkheden ingesteld. Kies Bewerken om een bovenliggende check toe te voegen en incidenten in een keten samen te voegen.",
+  "noParents": "Nog geen bovenliggende checks. Kies er hieronder een.",
+  "noDependents": "Er is nog niets afhankelijk van deze check.",
+  "unknownCheck": "Onbekende check",
+  "editDependencies": "Afhankelijkheden bewerken",
+  "viewInTree": "Deze check tonen in de afhankelijkheden",
+  "remove": "Afhankelijkheid verwijderen",
+  "removeConfirmTitle": "Afhankelijkheid van {{parent}} verwijderen?",
+  "removeConfirmBody": "Incidenten worden voor deze verbinding niet meer samengevoegd.",
+  "removeConfirmAction": "Verwijderen",
+  "errors": {
+    "cycle": "Dit zou een kringverwijzing maken: {{path}}",
+    "duplicate": "Is al een bovenliggende check.",
+    "notFound": "Check niet gevonden.",
+    "self": "Een check kan niet van zichzelf afhankelijk zijn.",
+    "generic": "Kan de afhankelijkheid niet toevoegen."
+  },
+  "pickCheck": "Kies een check…",
+  "searchChecks": "Checks zoeken…",
+  "noMatches": "Niets gevonden.",
+  "warnings": {
+    "confirmationMargin": {
+      "title": "Bevestigt sneller dan {{parent}} kan detecteren",
+      "body": "De bevestiging van {{current}}s van deze check is korter dan de {{recommended}}s die de harde bovenliggende check {{parent}} nodig kan hebben om dezelfde storing op te merken. Er is niets stuk: zolang de bovenliggende check nog wordt getest, wordt het incident van deze check tegengehouden zodat er maar één melding uitgaat. Een oproep kan hier dus later komen dan {{current}}s."
+    }
+  }
+}

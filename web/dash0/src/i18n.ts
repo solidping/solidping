@@ -29,7 +29,7 @@ import en_statusUpdates from "./locales/en/statusUpdates.json";
 import en_support from "./locales/en/support.json";
 
 // English is the fallback language and stays in the main chunk. fr, de, es,
-// zh, ru, pl, ja, ko, it, uk, pt-BR and pt-PT each live in one lazily loaded chunk (all namespaces
+// zh, ru, pl, ja, ko, it, uk, nl, pt-BR and pt-PT each live in one lazily loaded chunk (all namespaces
 // together), so a visitor only downloads and parses the language they use.
 type Bundle = Record<string, Record<string, unknown>>;
 
@@ -44,6 +44,7 @@ export const localeLoaders: Record<string, () => Promise<{ default: Bundle }>> =
   ko: () => import("./locales/bundles/ko"),
   it: () => import("./locales/bundles/it"),
   uk: () => import("./locales/bundles/uk"),
+  nl: () => import("./locales/bundles/nl"),
   "pt-BR": () => import("./locales/bundles/pt-BR"),
   "pt-PT": () => import("./locales/bundles/pt-PT"),
 };

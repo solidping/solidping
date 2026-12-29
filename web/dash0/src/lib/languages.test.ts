@@ -33,6 +33,9 @@ describe("supportedLanguage", () => {
     ["uk-UA", "uk"],
     ["uk_UA", "uk"],
     ["UK", "uk"],
+    ["nl", "nl"],
+    ["nl-NL", "nl"],
+    ["nl_BE", "nl"],
     ["ru-BY", "ru"],
     ["RU", "ru"],
     ["fr-FR", "fr"],
@@ -100,6 +103,7 @@ describe("LANGUAGES", () => {
       "ko",
       "it",
       "uk",
+      "nl",
       "pt-BR",
       "pt-PT",
     ]);
@@ -112,6 +116,7 @@ describe("LANGUAGES", () => {
     expect(LANGUAGES.find((l) => l.code === "ko")?.label).toBe("한국어");
     expect(LANGUAGES.find((l) => l.code === "it")?.label).toBe("Italiano");
     expect(LANGUAGES.find((l) => l.code === "uk")?.label).toBe("Українська");
+    expect(LANGUAGES.find((l) => l.code === "nl")?.label).toBe("Nederlands");
     expect(LANGUAGES.find((l) => l.code === "pt-BR")?.label).toBe("Português (Brasil)");
     expect(LANGUAGES.find((l) => l.code === "pt-PT")?.label).toBe("Português (Portugal)");
   });

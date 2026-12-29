@@ -75,6 +75,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 
 	cases := map[string]map[string]want{
 		"registration.html": {
+			i18n.LangDutch: {
+				"Bevestig je SolidPing-account",
+				"Je bent er bijna. Bevestig je SolidPing-account om alles verder in te stellen:",
+			},
 			i18n.LangUkrainian: {
 				"Підтвердіть свій акаунт SolidPing",
 				"Ви майже у цілі. Підтвердіть акаунт SolidPing, щоб завершити налаштування:",
@@ -114,6 +118,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"account-exists.html": {
+			i18n.LangDutch: {
+				"Je hebt al een SolidPing-account",
+				"Was jij dit niet? Dan kun je deze e-mail gerust negeren. Je account en je wachtwoord zijn niet gewijzigd.",
+			},
 			i18n.LangEnglish: {
 				"You already have a SolidPing account",
 				"If this wasn't you, you can safely ignore this email. Your account and your password have not changed.",
@@ -168,6 +176,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"welcome.html": {
+			i18n.LangDutch: {
+				"Welkom bij SolidPing",
+				"Hulp nodig om te beginnen? Antwoord gewoon op deze e-mail.",
+			},
 			i18n.LangUkrainian: {
 				"Вітаємо в SolidPing",
 				"Дякуємо, що приєдналися до SolidPing. Ми допоможемо вам тримати свої сервіси в робочому стані й " +
@@ -208,6 +220,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"password-reset.html": {
+			i18n.LangDutch: {
+				"Stel je SolidPing-wachtwoord opnieuw in",
+				"Deze link verloopt over 1 uur.",
+			},
 			i18n.LangUkrainian: {
 				"Скиньте пароль SolidPing",
 				"Ми отримали запит на скидання пароля SolidPing. Зробіть це тут:",
@@ -247,6 +263,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"password-reset-sso.html": {
+			i18n.LangDutch: {
+				"Stel je SolidPing-wachtwoord opnieuw in",
+				"Meestal log je bij SolidPing in met GitHub of Google.",
+			},
 			i18n.LangUkrainian: {
 				"Скиньте пароль SolidPing",
 				"Зазвичай ви входите в SolidPing через GitHub або Google. Можете продовжити користуватися цим " +
@@ -296,6 +316,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"password-changed.html": {
+			i18n.LangDutch: {
+				"Je SolidPing-wachtwoord is gewijzigd",
+				"dat je SolidPing-wachtwoord is gewijzigd op 5 jul, 10:00 UTC.",
+			},
 			i18n.LangUkrainian: {
 				"Ваш пароль SolidPing змінено",
 				"Це підтвердження того, що ваш пароль SolidPing було змінено 5 лип, 10:00 UTC.",
@@ -338,6 +362,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"totp-disabled.html": {
+			i18n.LangDutch: {
+				"Tweestapsverificatie is uitgeschakeld voor je SolidPing-account",
+				"Tweestapsverificatie is op 5 jul, 10:00 UTC uitgeschakeld voor je SolidPing-account.",
+			},
 			i18n.LangUkrainian: {
 				"У вашому акаунті SolidPing вимкнено двофакторну автентифікацію",
 				"5 лип, 10:00 UTC у вашому акаунті SolidPing вимкнено двофакторну автентифікацію. Під час входу " +
@@ -390,6 +418,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"two-factor-required.html": {
+			i18n.LangDutch: {
+				"Acme vereist nu tweestapsverificatie",
+				"Acme vereist nu tweestapsverificatie voor alle leden.",
+			},
 			i18n.LangUkrainian: {
 				"Acme тепер вимагає двофакторну автентифікацію",
 				"Acme тепер вимагає двофакторну автентифікацію для всіх своїх учасників. Поки ви не налаштуєте " +
@@ -443,6 +475,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"totp-enabled.html": {
+			i18n.LangDutch: {
+				"Tweestapsverificatie is ingeschakeld voor je SolidPing-account",
+				"Tweestapsverificatie is op 5 jul, 10:00 UTC ingeschakeld voor je SolidPing-account.",
+			},
 			i18n.LangUkrainian: {
 				"У вашому акаунті SolidPing увімкнено двофакторну автентифікацію",
 				"5 лип, 10:00 UTC у вашому акаунті SolidPing увімкнено двофакторну автентифікацію. Тепер під час " +
@@ -495,6 +531,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"discord-linked.html": {
+			i18n.LangDutch: {
+				"Er is een Discord-account gekoppeld aan je SolidPing-account",
+				"Er is op 5 jul, 10:00 UTC een Discord-account gekoppeld aan je SolidPing-account.",
+			},
 			i18n.LangUkrainian: {
 				"До вашого акаунту SolidPing приєднано акаунт Discord",
 				"5 лип, 10:00 UTC до вашого акаунту SolidPing приєднано акаунт Discord. Тепер вхід через Discord " +
@@ -550,6 +590,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"telegram-linked.html": {
+			i18n.LangDutch: {
+				"Er is een Telegram-account gekoppeld aan je SolidPing-account",
+				"Er is op 5 jul, 10:00 UTC een Telegram-account gekoppeld aan je SolidPing-account.",
+			},
 			i18n.LangUkrainian: {
 				"До вашого акаунту SolidPing приєднано акаунт Telegram",
 				"5 лип, 10:00 UTC до вашого акаунту SolidPing приєднано акаунт Telegram. Тепер вхід через Telegram " +
@@ -605,6 +649,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"contact-added.html": {
+			i18n.LangDutch: {
+				"Er is een meldingsmethode toegevoegd aan je SolidPing-account",
+				"Op 5 jul, 10:00 UTC is oncall@acme.com toegevoegd aan je meldingsmethoden in Acme Corp.",
+			},
 			i18n.LangUkrainian: {
 				"До вашого акаунту SolidPing додано спосіб сповіщення",
 				"5 лип, 10:00 UTC до ваших способів сповіщення в Acme Corp додано oncall@acme.com.",
@@ -659,6 +707,11 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"contact-verify-code.html": {
+			i18n.LangDutch: {
+				"Je SolidPing-verificatiecode: 482913",
+				"Het SolidPing-account alice@acme.com wil de incidentalerts van Acme Corp " +
+					"op dit adres ontvangen.", //nolint:misspell // Dutch copy
+			},
 			i18n.LangUkrainian: {
 				"Ваш код підтвердження SolidPing: 482913",
 				"Акаунт SolidPing alice@acme.com попросив надсилати сповіщення про інциденти Acme Corp на цю адресу.",
@@ -710,6 +763,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"passkey-added.html": {
+			i18n.LangDutch: {
+				"Er is een passkey toegevoegd aan je SolidPing-account",
+				"een passkey met de naam ‘iCloud Keychain’ toegevoegd aan je SolidPing-account.",
+			},
 			i18n.LangUkrainian: {
 				"До вашого акаунту SolidPing додано ключ доступу (passkey)",
 				"до вашого акаунту SolidPing додано ключ доступу (passkey) з назвою «iCloud Keychain»",
@@ -764,6 +821,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"device-token-created.html": {
+			i18n.LangDutch: {
+				"Er is een apparaat ingelogd op je SolidPing-account",
+				"Het verzoek kwam van IP-adres 203.0.113.7.", //nolint:misspell // Dutch copy
+			},
 			i18n.LangUkrainian: {
 				"До вашого акаунту SolidPing увійшли з пристрою",
 				"Запит було відкрито з IP-адреси 203.0.113.7.",
@@ -815,6 +876,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"email-changed.html": {
+			i18n.LangDutch: {
+				"Het e-mailadres van je SolidPing-account is gewijzigd",
+				"op 5 jul, 10:00 UTC gewijzigd van alice@acme.com in alice@acme.org.",
+			},
 			i18n.LangUkrainian: {
 				"Адресу електронної пошти вашого акаунту SolidPing змінено",
 				"Адресу електронної пошти вашого акаунту SolidPing змінено з alice@acme.com на alice@acme.org 5 лип, " +
@@ -865,6 +930,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"invitation.html": {
+			i18n.LangDutch: {
+				"Je bent uitgenodigd voor Acme Corp op SolidPing",
+				"Alice Admin heeft je uitgenodigd om op SolidPing lid te worden van Acme Corp als beheerder.",
+			},
 			i18n.LangUkrainian: {
 				"Вас запрошено приєднатися до Acme Corp на SolidPing",
 				"Alice Admin запросив вас приєднатися до Acme Corp на SolidPing як адміністратор.",
@@ -916,6 +985,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"membership-request-new.html": {
+			i18n.LangDutch: {
+				"Nieuwe lidmaatschapsaanvraag van Bob Builder voor Acme Corp",
+				"Bob Builder (bob@example.com) wil op SolidPing lid worden van Acme Corp.",
+			},
 			i18n.LangUkrainian: {
 				"Нова заявка на вступ від Bob Builder до Acme Corp",
 				"Bob Builder (bob@example.com) попросив приєднатися до Acme Corp на SolidPing.",
@@ -967,6 +1040,10 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 		},
 		"membership-request-decision.html": {
+			i18n.LangDutch: {
+				"Je aanvraag voor Acme Corp is goedgekeurd",
+				"Je bent nu lid met de rol lezer.",
+			},
 			i18n.LangUkrainian: {
 				"Вашу заявку на вступ до Acme Corp схвалено",
 				"Вашу заявку на вступ до Acme Corp на SolidPing схвалено. Тепер ви учасник із роллю спостерігач.",
@@ -1086,6 +1163,7 @@ func TestAccountMail_EveryRoleAndDecision(t *testing.T) {
 	roles := map[string]map[string]roleWords{
 		"admin": {
 			i18n.LangUkrainian:    {"як адміністратор", "із роллю адміністратор."},
+			i18n.LangDutch:        {"als beheerder", "met de rol beheerder."},
 			i18n.LangEnglish:      {"as admin", "with role admin."},
 			i18n.LangFrench:       {"qu'administrateur", "avec le rôle administrateur."},
 			i18n.LangGerman:       {"als Admin", "mit der Rolle Admin."},
@@ -1101,6 +1179,7 @@ func TestAccountMail_EveryRoleAndDecision(t *testing.T) {
 		},
 		"user": {
 			i18n.LangUkrainian:    {"як користувач", "із роллю користувач."},
+			i18n.LangDutch:        {"als gebruiker", "met de rol gebruiker."},
 			i18n.LangEnglish:      {"as user", "with role user."},
 			i18n.LangFrench:       {"qu'utilisateur", "avec le rôle utilisateur."},
 			i18n.LangGerman:       {"als Benutzer", "mit der Rolle Benutzer."},
@@ -1116,6 +1195,7 @@ func TestAccountMail_EveryRoleAndDecision(t *testing.T) {
 		},
 		"viewer": {
 			i18n.LangUkrainian:    {"як спостерігач", "із роллю спостерігач."},
+			i18n.LangDutch:        {"als lezer", "met de rol lezer."},
 			i18n.LangEnglish:      {"as viewer", "with role viewer."},
 			i18n.LangFrench:       {"que lecteur", "avec le rôle lecteur."},
 			i18n.LangGerman:       {"als Betrachter", "mit der Rolle Betrachter."},
@@ -1145,6 +1225,7 @@ func TestAccountMail_EveryRoleAndDecision(t *testing.T) {
 		i18n.LangPolish:       "Twoja prośba o dołączenie do " + fixtureOrgName + " została odrzucona",
 		i18n.LangJapanese:     fixtureOrgName + " への参加リクエストは拒否されました",
 		i18n.LangUkrainian:    "Вашу заявку на вступ до " + fixtureOrgName + " відхилено",
+		i18n.LangDutch:        "Je aanvraag voor " + fixtureOrgName + " is afgewezen",
 	}
 
 	for role, words := range roles {
