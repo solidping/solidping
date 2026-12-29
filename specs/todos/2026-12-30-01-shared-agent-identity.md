@@ -114,10 +114,10 @@ Dashboard: a Vitest test for the badge and the alert, present and absent. Before
 - Refusing the second connection: during a rolling update it is the good one.
 - `connRegistry` keeps one connection per agent, so with a shared identity a screenshot request can reach the wrong process. The remedy is the same: enroll the second one.
 
-## Open questions
+## Resolved open questions
 
-1. **Should the shared identity also notify someone (event, email)?** Recommended: no, only the dashboard and the log. Once the leases are safe, checks run correctly, so it is a configuration mistake and not an outage. Trade-off: an owner who never opens the page does not learn it.
-2. **Is a 2-minute overlap the right threshold?** Recommended: yes. It covers a rolling update with a slow drain, and a copied volume runs for hours. Trade-off: two processes that overlap for less are never reported, though their leases are protected from the start.
+1. **Notification of a shared identity**: do not send an event or an email. Report it only on the dashboard (and API) and in the server log. (autopilot: recommended answer)
+2. **Overlap threshold**: report a shared identity after 2 minutes of overlap. (autopilot: recommended answer)
 
 ## Closing the issue
 
