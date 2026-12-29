@@ -11,7 +11,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func fakeChrome(t *testing.T, script string) string {
+// fakeChrome returns the command of a fake Chrome that runs script. The shell
+// reads the script instead of the kernel executing it: on Linux, executing a
+// file just written fails with "text file busy" when a parallel test forks
+// while the file is still open for writing.
+func fakeChrome(t *testing.T, script string, args ...string) *exec.Cmd {
 	t.Helper()
 
 	if runtime.GOOS == "windows" {
@@ -19,9 +23,9 @@ func fakeChrome(t *testing.T, script string) string {
 	}
 
 	path := filepath.Join(t.TempDir(), "chrome")
-	require.NoError(t, os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o755))
+	require.NoError(t, os.WriteFile(path, []byte(script), 0o600))
 
-	return path
+	return exec.CommandContext(t.Context(), "/bin/sh", append([]string{path}, args...)...)
 }
 
 func TestLaunchRecorderRecordsCommand(t *testing.T) {
@@ -49,10 +53,10 @@ func TestLaunchRecorderDiagnoseReturnsOutput(t *testing.T) {
 	t.Parallel()
 
 	r := require.New(t)
-	fake := fakeChrome(t, "echo \"out $1\"\necho 'No usable sandbox!' >&2\nexit 1\n")
+	fake := fakeChrome(t, "echo \"out $1\"\necho 'No usable sandbox!' >&2\nexit 1\n", "first")
 	launch := &launchRecorder{}
 
-	launch.record(exec.CommandContext(t.Context(), fake, "first"))
+	launch.record(fake)
 
 	output := launch.diagnose(t.Context())
 	r.Contains(output, "out first")
@@ -64,7 +68,7 @@ func TestRecoverStartOutput(t *testing.T) {
 
 	fake := fakeChrome(t, "echo 'No usable sandbox!' >&2\nexit 1\n")
 	recorded := &launchRecorder{}
-	recorded.record(exec.CommandContext(t.Context(), fake))
+	recorded.record(fake)
 
 	otherErr := errors.New("chrome failed to start: some other crash") //nolint:err113 // test fixture
 	emptyErr := errors.New(emptyStartFailure)                          //nolint:err113 // test fixture

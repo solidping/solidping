@@ -1277,6 +1277,12 @@
     "addRequestHeader": "Aggiungi header",
     "removeRequestHeader": "Rimuovi {{header}}"
   },
+  "resultScript": {
+    "title": "Script del risultato",
+    "help": "JavaScript che valuta ogni risultato riuscito. Legge `value` (la risposta, il messaggio o i dati ricevuti, interpretati come JSON), `body` (lo stesso come testo) e `result`, e restituisce true, false o { status, output, metrics }. Può solo peggiorare lo stato. Usa lo script o le asserzioni JSON, non entrambi.",
+    "on": "Attivo",
+    "off": "Disattivo"
+  },
   "ipVersion": {
     "label": "Versione IP (facoltativa)",
     "auto": "Automatico",
@@ -1588,7 +1594,8 @@
       "monitorOn": "Il monitoraggio di attività di {{location}} è di nuovo attivo: avvisa quando la posizione è offline.",
       "monitorFailed": "Il monitoraggio di attività di {{location}} è disattivato e non è stato possibile attivarlo. Chiedi a un amministratore di attivarlo nelle posizioni private.",
       "typeNotRun": "I suoi agenti non possono eseguire controlli {{type}}.",
-      "useInstead": "Eseguilo sui server di SolidPing, attraverso {{location}}"
+      "useInstead": "Eseguilo sui server di SolidPing, attraverso {{location}}",
+      "useAsRelay": "Usa {{location}} come relay"
     }
   },
   "web": {
@@ -2577,6 +2584,7 @@
     "warnings": {
       "suggested": "Questo controllo osserva la macchina dell'agente. Scegli l'agente su cui viene eseguito.",
       "cannotRun": "{{agent}} non supporta questo tipo di controllo: il controllo non verrà eseguito lì.",
+      "cannotRunRelay": "{{agent}} non può eseguire questo tipo di controllo, che quindi non viene eseguito. {{location}} può inoltrarlo: i server di SolidPing eseguono il controllo e un agente di {{location}} apre la connessione.",
       "noIcmp": "{{agent}} non può inviare ping ICMP: il controllo non verrà eseguito lì.",
       "secrets": "{{agent}} non può ancora leggere i segreti di questo controllo. Il controllo non verrà eseguito finché non gli saranno condivisi o inseriti di nuovo.",
       "notMonitored": "Nessuno viene avvisato se {{agent}} va fuori linea: il monitor della sua posizione è disattivato."

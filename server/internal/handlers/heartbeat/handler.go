@@ -11,6 +11,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/httpx"
+	"github.com/fclairamb/solidping/server/internal/resultscript"
 )
 
 // Handler provides HTTP handlers for heartbeat ingestion endpoints.
@@ -208,6 +209,14 @@ func (h *Handler) handleError(writer http.ResponseWriter, request *http.Request,
 	case errors.Is(err, ErrInvalidStatus):
 		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError,
 			"Invalid status, must be one of: running, up, down, error")
+	case errors.Is(err, resultscript.ErrTooManyBeats):
+		return h.WriteError(writer, http.StatusTooManyRequests, base.ErrorCodeRateLimited,
+			"Too many heartbeats for a check with a result script")
+	case errors.Is(err, ErrOverloaded):
+		writer.Header().Set("Retry-After", "10")
+
+		return h.WriteError(writer, http.StatusServiceUnavailable, base.ErrorCodeRateLimited,
+			"The result script could not run now, send the heartbeat again")
 	case errors.Is(err, ErrBodyTooLarge):
 		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, "Heartbeat body too large")
 	default:

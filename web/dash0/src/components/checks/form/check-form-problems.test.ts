@@ -7,11 +7,12 @@ describe("checkFormProblems", () => {
   });
 
   it("locates each field in its section and group", () => {
-    expect(checkFormProblems(["slug", "failQuorum", "regionSpread", "timeout", "password", "url"], true)).toEqual([
+    expect(checkFormProblems(["slug", "failQuorum", "regionSpread", "timeout", "resultScript", "password", "url"], true)).toEqual([
       { field: "slug", section: "organization", group: "basics" },
       { field: "failquorum", section: "incident-tracking", group: "incidents" },
       { field: "regionspread", section: null, group: "scheduling" },
       { field: "timeout", section: "advanced", group: "advanced-settings" },
+      { field: "resultscript", section: "result-script", group: "advanced-settings" },
       { field: "password", section: "authentication", group: "basics" },
       { field: "url", section: null, group: "basics" },
     ]);

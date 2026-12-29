@@ -73,7 +73,9 @@ type wireInit struct {
 	PluginConfig map[string]any    `json:"pluginConfig,omitempty"`
 	// Plugin is set when PluginConfig is non-nil, empty or not: a JS
 	// plugin's script, which a plain js check is not.
-	Plugin      bool                 `json:"plugin,omitempty"`
+	Plugin bool `json:"plugin,omitempty"`
+	// ResultInput is what a result script reads. Set, the script is one.
+	ResultInput []byte               `json:"resultInput,omitempty"`
 	TimeoutNs   int64                `json:"timeoutNs"`
 	DeadlineNs  int64                `json:"deadlineNs"`
 	MemoryLimit int64                `json:"memoryLimit"`

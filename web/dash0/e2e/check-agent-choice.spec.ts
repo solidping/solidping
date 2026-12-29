@@ -129,18 +129,21 @@ interface RelayedCheck {
   config: { tunnelCheckUid?: string };
 }
 
-/** Opens the form of an ssh check that runs on a board which cannot run it. The
- * board relays, and another agent runs ssh: the location does both. */
-async function openSshCheckOnBoard(page: Page, world: World): Promise<string> {
-  const board = await world.enroll("board");
-  await world.enroll("nas");
+/** Opens the form of an ssh check that runs on the given agent. The board cannot
+ * run it but relays, and the nas runs it: the location does both. */
+async function openSshCheckOn(
+  agent: "board" | "nas",
+  page: Page,
+  world: World,
+): Promise<{ uid: string; board: string }> {
+  const agents = { board: await world.enroll("board"), nas: await world.enroll("nas") };
   const { uid } = await world.api<{ uid: string }>("POST", "/checks", {
     name: "Bastion",
     slug: "bastion",
     type: "ssh",
     config: { host: "192.168.1.5", port: 22 },
     regions: ["@office"],
-    agentUid: board,
+    agentUid: agents[agent],
   });
   await signIn(page, world.owner, world.slug);
   await page.route("**/api/v1/orgs/*/regions", async (route) => {
@@ -153,7 +156,17 @@ async function openSshCheckOnBoard(page: Page, world: World): Promise<string> {
   });
   await page.goto(`orgs/${world.slug}/checks/${uid}/edit`);
 
-  return uid;
+  return { uid, board: agents.board };
+}
+
+/** The saved check runs on SolidPing's servers, through the location. */
+async function expectRelayed(world: World, uid: string): Promise<void> {
+  const moved = await world.api<RelayedCheck>("GET", `/checks/${uid}`);
+  expect(moved.agentUid ?? null).toBeNull();
+  expect(moved.placement).toBe("auto");
+  expect(moved.regions).not.toContain("@office");
+  const { data } = await world.api<{ data: { uid: string }[] }>("GET", "/checks?type=private-location");
+  expect(data.map((check) => check.uid)).toContain(moved.config.tunnelCheckUid);
 }
 
 /** Picks an option of the "Run on" select. */
@@ -304,27 +317,34 @@ for (const viewport of [
 
     test("a check on an agent that cannot run it is moved to go through its location", async ({ page }) => {
       const world = await newWorld(page);
-      const uid = await openSshCheckOnBoard(page, world);
+      const { uid } = await openSshCheckOn("board", page, world);
 
-      await expect(page.getByTestId("check-agent-warning-cannotRun")).toContainText("board does not support");
+      await expect(page.getByTestId("check-agent-warning-cannotRun")).toContainText("board cannot run this type of check itself");
       await expectNoHorizontalScroll(page);
       await page.getByTestId("check-agent-use-relay").click();
       await expect(page.getByTestId("check-relay-location-note")).toContainText(/through .*Office/);
       await expect(page.getByTestId("check-agent-cleared")).toHaveCount(0);
       await page.getByTestId("check-submit-button").click();
       await expect(page).toHaveURL(new RegExp(`/checks/${uid}$`));
+      await expectRelayed(world, uid);
+    });
 
-      const moved = await world.api<RelayedCheck>("GET", `/checks/${uid}`);
-      expect(moved.agentUid ?? null).toBeNull();
-      expect(moved.placement).toBe("auto");
-      expect(moved.regions).not.toContain("@office");
-      const { data } = await world.api<{ data: { uid: string }[] }>("GET", "/checks?type=private-location");
-      expect(data.map((check) => check.uid)).toContain(moved.config.tunnelCheckUid);
+    test("choosing an agent that cannot run the check goes through its location", async ({ page }) => {
+      const world = await newWorld(page);
+      const { uid, board } = await openSshCheckOn("nas", page, world);
+
+      await runOn(page, board);
+      await expect(page.getByTestId("check-relay-location-note")).toContainText(/through .*Office/);
+      await expect(page.getByTestId("check-agent-warning-cannotRun")).toHaveCount(0);
+      await expectNoHorizontalScroll(page);
+      await page.getByTestId("check-submit-button").click();
+      await expect(page).toHaveURL(new RegExp(`/checks/${uid}$`));
+      await expectRelayed(world, uid);
     });
 
     test("choosing the regions of a check that goes through its location leaves the location out", async ({ page }) => {
       const world = await newWorld(page);
-      const uid = await openSshCheckOnBoard(page, world);
+      const { uid } = await openSshCheckOn("board", page, world);
 
       await page.getByTestId("check-agent-use-relay").click();
       await page.getByTestId("check-placement-choose").click();

@@ -93,8 +93,9 @@ flowchart LR
    [what a line may contain](./private-locations.md#relay).
 2. **Pick the location in the check form.** In the region picker, a location that
    cannot run the check type says *Runs on SolidPing's servers, through Home*.
-   Tick it. For a type the board also runs itself (`http`, `tcp`), pick the
-   location in **Advanced → Run through a tunnel** instead.
+   Tick it. When another agent of the location runs the type, choosing the board
+   in **Run on** does the same. For a type the board also runs itself (`http`,
+   `tcp`), pick the location in **Advanced → Run through a tunnel** instead.
 
 What to know:
 

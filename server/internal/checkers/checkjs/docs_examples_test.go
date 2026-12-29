@@ -50,8 +50,14 @@ var testCommentRE = regexp.MustCompile(`^<!--\s*test:\s*([a-z0-9-]+)\s*-->$`)
 func extractJSExamples(t *testing.T) []docExample {
 	t.Helper()
 
-	raw, err := os.ReadFile(docsPagePath)
-	require.NoError(t, err, "read %s", docsPagePath)
+	return extractJSExamplesFrom(t, docsPagePath)
+}
+
+func extractJSExamplesFrom(t *testing.T, path string) []docExample {
+	t.Helper()
+
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err, "read %s", path)
 
 	lines := strings.Split(string(raw), "\n")
 

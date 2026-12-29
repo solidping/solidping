@@ -93,9 +93,10 @@ flowchart LR
    [ce qu'une ligne peut contenir](./private-locations.md#relay).
 2. **Choisissez l'emplacement dans le formulaire du contrôle.** Dans le sélecteur de régions,
    un emplacement qui ne peut pas exécuter le type de contrôle indique *S'exécute sur les
-   serveurs de SolidPing, via Maison*. Cochez-le. Pour un type que la carte exécute aussi
-   elle-même (`http`, `tcp`), choisissez plutôt l'emplacement dans **Advanced → Run through a
-   tunnel**.
+   serveurs de SolidPing, via Maison*. Cochez-le. Quand un autre agent de l'emplacement
+   exécute ce type, choisir la carte dans **Run on** revient au même. Pour un type que la carte
+   exécute aussi elle-même (`http`, `tcp`), choisissez plutôt l'emplacement dans
+   **Advanced → Run through a tunnel**.
 
 À savoir :
 

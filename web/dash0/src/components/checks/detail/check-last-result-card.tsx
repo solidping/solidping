@@ -71,7 +71,7 @@ export function CheckLastResultCard({
       : null;
 
   return (
-    <Card>
+    <Card data-testid="check-last-result">
       <CardHeader>
         <CardTitle>{t("checks:detail.lastResult")}</CardTitle>
         <CardDescription>
