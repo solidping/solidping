@@ -642,6 +642,17 @@ Threads and Manage Threads. Manage Threads is what lets SolidPing re-open a
 thread Discord auto-archived, so a long incident's "resolved" notice still lands
 in the incident's own thread instead of vanishing.
 
+The server of an integration is set by the install only: the API, `sp apply` and
+the MCP tools refuse a `guild_id` or a `channel_id` on a new integration, and
+ignore a changed `guild_id` on an existing one. The channel, on the integration or
+on a single check, must be in that server, or be a direct message opened from the
+picker. SolidPing asks Discord the first time it sees a channel, and refuses the
+channel if Discord does not answer.
+
+At startup, SolidPing logs a warning for each Discord integration whose server has
+no trace of an install. Press **Install Discord bot** on it again, or delete it if
+nobody in your organization recognizes the server.
+
 ### Direct messages to one person
 
 Discord can page an individual, not just a channel. There are two separate

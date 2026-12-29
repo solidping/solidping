@@ -24,6 +24,12 @@ var (
 	ErrDiscordNoDestination = newConfigError(
 		"This Discord integration has no destination. Install the bot or add a webhook URL.",
 		"webhook URL")
+	// ErrDiscordForeignChannel is returned when the destination is not in the
+	// server the integration is installed in: the bot is shared by every
+	// organization, so posting there would reach another one's server.
+	ErrDiscordForeignChannel = newConfigError(
+		"This Discord channel does not belong to the server this integration is installed in. Pick another channel.",
+		"Discord channel")
 )
 
 // State keys for the incident → Discord message/thread mapping: defined by the
@@ -159,11 +165,45 @@ func (ds *DiscordSender) sendViaBot(
 
 	client := ds.botClient(token)
 
+	target := channelID
+	if ref := decodeThreadRef(entry); ref.ChannelID != "" {
+		target = ref.ChannelID
+	}
+
+	if err := authorizeDiscordChannel(ctx, jctx, client, payload.Integration, target); err != nil {
+		return err
+	}
+
 	if hasThread {
 		return ds.sendFollowUp(ctx, client, settings, entry, payload)
 	}
 
 	return ds.postIncidentMessage(ctx, jctx, client, settings, payload, channelID, stateKey)
+}
+
+// authorizeDiscordChannel refuses a destination outside the integration's
+// guild. Settings are checked when they are written, but rows stored before
+// that check still hold whatever was typed in.
+func authorizeDiscordChannel(
+	ctx context.Context, jctx *jobdef.JobContext, client *discord.BotClient,
+	conn *models.Integration, channelID string,
+) error {
+	guard := discord.NewDestinationGuard(jctx.DBService, func() *discord.BotClient { return client })
+
+	err := guard.Authorize(ctx, conn, channelID)
+
+	switch {
+	case errors.Is(err, discord.ErrDestinationNotAllowed):
+		slog.WarnContext(ctx, "Refused a Discord channel outside the integration's server",
+			"connection_uid", conn.UID, "org_uid", conn.OrganizationUID, "channel_id", channelID)
+
+		return ErrDiscordForeignChannel
+	case errors.Is(err, discord.ErrDestinationUnconfirmed):
+		// Nothing was sent, so trying again once Discord answers is safe.
+		return jobdef.NewRetryableError(err)
+	default:
+		return err
+	}
 }
 
 // postIncidentMessage posts the top-level incident message, opens its thread

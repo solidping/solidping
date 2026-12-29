@@ -50,6 +50,8 @@ type discordFake struct {
 	threadArchived bool
 	// threadCreateFails simulates a guild that denies the thread permission.
 	threadCreateFails bool
+	// channelStatus, when set, is what looking a channel up answers instead.
+	channelStatus int
 }
 
 func newDiscordFake(t *testing.T) *discordFake {
@@ -124,9 +126,28 @@ func (f *discordFake) route(w http.ResponseWriter, r *http.Request, body map[str
 		writeFakeJSON(w, discord.MessageResult{ID: discordTestMessage})
 	case r.Method == http.MethodGet && r.URL.Path == "/users/@me":
 		writeFakeJSON(w, discord.User{ID: "U-BOT", Username: "solidping", Bot: true})
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/channels/"):
+		f.channel(w, strings.TrimPrefix(r.URL.Path, "/channels/"))
 	default:
 		writeFakeJSON(w, struct{}{})
 	}
+}
+
+// channel answers a channel lookup: every channel is in the test guild, except
+// the foreign one.
+func (f *discordFake) channel(w http.ResponseWriter, id string) {
+	if f.channelStatus != 0 {
+		w.WriteHeader(f.channelStatus)
+
+		return
+	}
+
+	guildID := discordTestGuild
+	if id == discordForeignChannel {
+		guildID = "G-OTHER"
+	}
+
+	writeFakeJSON(w, discord.ChannelInfo{ID: id, GuildID: guildID})
 }
 
 // writeFakeJSON encodes a fake response, surfacing an encoding failure as a
@@ -303,8 +324,8 @@ func TestDiscordSender_IncidentCreatedPostsEmbedButtonsAndThread(t *testing.T) {
 		return strings.HasSuffix(p, "/messages/"+discordTestMessage+"/threads")
 	}))
 
-	// Forward + reverse mappings both written.
-	r.Len(db.setStateCalls, 2)
+	// What Discord said about the channel, then the forward and reverse mappings.
+	r.Len(db.setStateCalls, 3)
 
 	var forward, reverse *setStateCall
 
@@ -445,9 +466,11 @@ func TestDiscordSender_ThreadCreationFailureStillDelivers(t *testing.T) {
 		return p == "/channels/"+discordTestChannel+"/messages"
 	}))
 
-	// One state write only: with no thread there is no reverse mapping to make.
-	r.Len(db.setStateCalls, 1)
-	r.Empty((*db.setStateCalls[0].value)[discordKeyThreadID])
+	// The channel and the forward mapping: with no thread there is no reverse
+	// mapping to make.
+	r.Len(db.setStateCalls, 2)
+	r.Equal(discordThreadStateKey("inc-discord-1"), db.setStateCalls[1].key)
+	r.Empty((*db.setStateCalls[1].value)[discordKeyThreadID])
 }
 
 // --- orphan guard ----------------------------------------------------------
