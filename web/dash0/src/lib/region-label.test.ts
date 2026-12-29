@@ -58,10 +58,14 @@ describe("regionDisplayLabel", () => {
       await i18n.changeLanguage("uk");
       expect(regionName(SEED)).toBe("За замовчуванням");
       expect(regionDisplayLabel([SEED], "default")).toBe("📍 За замовчуванням");
+      await i18n.changeLanguage("nl");
+      expect(regionName(SEED)).toBe("Standaard");
+      expect(regionDisplayLabel([SEED], "default")).toBe("📍 Standaard");
     } finally {
       await i18n.changeLanguage("en");
     }
-  });
+    // Loads every language bundle, which takes seconds on a busy machine.
+  }, 20_000);
 
   it("keeps an operator's own name for a renamed default region", () => {
     const RENAMED = { slug: "default", emoji: "🇪🇺", name: "EU1 (default)" };

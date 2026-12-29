@@ -1,0 +1,128 @@
+{
+  "supportMessage": {
+    "subjectNewMessage": "Nieuw bericht op {channel} van {from}",
+    "subjectNewThread": "Nieuw supportgesprek op {channel} van {from}",
+    "channel": "Kanaal: {channel}",
+    "from": "Van:    {from}",
+    "folded_one": "…en nog {count} bericht(en) in dit gesprek sinds de laatste melding.",
+    "folded_other": "…en nog {count} bericht(en) in dit gesprek sinds de laatste melding.",
+    "replyWarning": "Een antwoord op deze melding komt NIET bij de afzender aan. Open het gesprek om te antwoorden."
+  },
+  "userRegistered": {
+    "subject": "Nieuwe registratie: {email} ({method})",
+    "intro": "Er heeft zich net een nieuwe gebruiker geregistreerd op deze SolidPing-installatie.",
+    "email": "E-mail:  {email}",
+    "name": "Naam:    {name}",
+    "method": "Methode: {method}",
+    "methods": {
+      "password": "wachtwoord",
+      "invite": "uitnodiging"
+    },
+    "org": "Org.:    {orgs}",
+    "orgs": "Org.:    {orgs}",
+    "noOrg": "Org.:    geen organisatie"
+  },
+  "test": {
+    "subject": "Test van de beheerdersmeldingen",
+    "intro": "Dit is een test van de beheerdersmeldingen op deze SolidPing-installatie.",
+    "works": "Als je dit leest, werkt de route waarlangs het is aangekomen.",
+    "requestedBy": "Aangevraagd door {email}."
+  },
+  "watchdogRegion": {
+    "subjectDark": "Regio {region} ligt eruit",
+    "subjectStalled": "Regio {region} loopt vast",
+    "subjectRecovered": "Regio {region} is hersteld na {duration}",
+    "darkHeadline_one": "regio ‘{region}’ LIGT ERUIT (geen actieve worker) sinds {since}: {count} taak/taken toegewezen, {overdue} te laat",
+    "darkHeadline_other": "regio ‘{region}’ LIGT ERUIT (geen actieve worker) sinds {since}: {count} taak/taken toegewezen, {overdue} te laat",
+    "organizations_one": "{count} organisatie(s)",
+    "organizations_other": "{count} organisatie(s)",
+    "darkChecks_one": "{count} check(s) in {orgs} draaien alleen vanuit deze regio en worden niet uitgevoerd; al deze organisaties zijn per e-mail gewaarschuwd.",
+    "darkChecks_other": "{count} check(s) in {orgs} draaien alleen vanuit deze regio en worden niet uitgevoerd; al deze organisaties zijn per e-mail gewaarschuwd.",
+    "moved_one": "{count} automatisch geplaatste check(s) zijn naar een andere regio verplaatst.",
+    "moved_other": "{count} automatisch geplaatste check(s) zijn naar een andere regio verplaatst.",
+    "darkRemediation": "Oplossing: breng een worker voor ‘{region}’ terug, of {command}.",
+    "liveWorkers_one": "{count} actieve worker(s)",
+    "liveWorkers_other": "{count} actieve worker(s)",
+    "stalledHeadline_one": "regio ‘{region}’ loopt vast: {workers}, maar {count} taak/taken te laat, de oudste sinds {since}",
+    "stalledHeadline_other": "regio ‘{region}’ loopt vast: {workers}, maar {count} taak/taken te laat, de oudste sinds {since}",
+    "stalledCause": "De workers geven een teken van leven, maar pakken geen taken op. Organisaties zijn niet gewaarschuwd.",
+    "stalledInspect": "Onderzoeken: GET /api/v1/system/regions/health, en daarna de logs van de workers.",
+    "recovered_one": "Regio ‘{region}’ is weer gezond na {duration} ({phase} sinds {since}). {count} organisatie(s) zijn ingelicht.",
+    "recovered_other": "Regio ‘{region}’ is weer gezond na {duration} ({phase} sinds {since}). {count} organisatie(s) zijn ingelicht.",
+    "phase": {
+      "dark": "lag eruit",
+      "stalled": "vastgelopen"
+    }
+  },
+  "watchdogDigest": {
+    "allClear_one": "Alles in orde: {count} probleem opgelost",
+    "allClear_other": "Alles in orde: {count} problemen opgelost",
+    "anomalies_one": "{count} probleem",
+    "anomalies_other": "{count} problemen",
+    "subjectTitle": ": {title}",
+    "critical_one": " ({count} kritiek)",
+    "critical_other": " ({count} kritiek)",
+    "recovered_one": " (+{count} opgelost)",
+    "recovered_other": " (+{count} opgelost)",
+    "generatedAt": "Gegenereerd op {date}",
+    "anomaliesTitle": "PROBLEMEN",
+    "severity": {
+      "info": "INFO",
+      "warning": "WAARSCHUWING",
+      "critical": "KRITIEK"
+    },
+    "new": "nieuw",
+    "stillBroken": "duurt nog steeds voort sinds {date}",
+    "fix": "Wat te doen: {remediation}",
+    "id": "id: {fingerprint}",
+    "recoveredTitle": "OPGELOST",
+    "clearAgain": "{title}: weer normaal (voor het eerst gezien op {date}, id: {fingerprint})",
+    "failuresTitle": "NIET GECONTROLEERD (deze detectors zijn deze keer mislukt, hun problemen kunnen gemist zijn)",
+    "title": {
+      "dark-region": "Regio voert haar checks niet uit",
+      "fleet-collapse": "Veel minder checks uitgevoerd dan een dag eerder",
+      "stale-incidents": "Incidenten die open blijven staan",
+      "stale-checks": "Checks die niet meer draaien"
+    }
+  },
+  "aiRepair": {
+    "subject": "Check gerepareerd: {check}",
+    "intro": "SolidPing heeft het script van de check ‘{check}’ gerepareerd (versie {version}).",
+    "reason": {
+      "drifted": "AI-reparatie: het script was verouderd",
+      "error": "AI-reparatie: het script was verouderd: {error}",
+      "step": "AI-reparatie: het script was verouderd bij stap {step}"
+    },
+    "diff": "Diff:",
+    "review": "Bekijk het of maak het ongedaan: {link}"
+  },
+  "smsDestinationProbing": {
+    "subject": "Aftasten van sms-bestemmingen vanuit {org}",
+    "intro_one": "{count} sms-verzending(en) van één organisatie zijn binnen {minutes} minuten geweigerd door de lijst met toegestane landen (SP_SMS_ALLOWED_COUNTRIES): waarschijnlijk een poging tot sms-pumping.",
+    "intro_other": "{count} sms-verzending(en) van één organisatie zijn binnen {minutes} minuten geweigerd door de lijst met toegestane landen (SP_SMS_ALLOWED_COUNTRIES): waarschijnlijk een poging tot sms-pumping.",
+    "org": "Org.:      {org}",
+    "prefixes": "Prefixen:  {prefixes}",
+    "blocked": "De verificatiecodes via telefoon en WhatsApp van deze organisatie worden de komende {minutes} minuten geweigerd."
+  },
+  "auditStream": {
+    "failing": {
+      "subject": "De auditstream {sink} van de hele server werkt niet",
+      "reminderSubject": "Herinnering: de auditstream {sink} van de hele server werkt nog steeds niet",
+      "intro": "De auditstream {sink} van de hele server kan geen auditgebeurtenissen bezorgen bij zijn collector. De bezorging wordt met oplopende tussenpozen opnieuw geprobeerd; er gaat niets verloren zolang de gebeurtenissen worden bewaard.",
+      "since": "Mislukt sinds: {since}",
+      "lastError": "Laatste fout:  {error}",
+      "pending": "In de wacht:   {count} gebeurtenis(sen)",
+      "retention": "Auditgebeurtenissen worden na {days} dagen verwijderd: gebeurtenissen die dan nog niet zijn bezorgd, zijn verloren."
+    },
+    "recovered": {
+      "subject": "De auditstream {sink} van de hele server bezorgt weer",
+      "intro": "De auditstream {sink} van de hele server bezorgt weer auditgebeurtenissen bij zijn collector. De gebeurtenissen die in de wacht stonden, worden op volgorde verstuurd.",
+      "outage": "Mislukt van {since} tot {recoveredAt}."
+    },
+    "retentionGap": {
+      "subject": "Er zijn auditgebeurtenissen verwijderd voordat de auditstream {sink} van de hele server ze kon bezorgen",
+      "intro": "Door de bewaartermijn van het auditlog ({days} dagen) zijn gebeurtenissen verwijderd die de auditstream {sink} van de hele server nog niet had bezorgd. De stream gaat daarna verder.",
+      "range": "Verloren gebeurtenissen aangemaakt tussen {from} en {to}."
+    }
+  }
+}

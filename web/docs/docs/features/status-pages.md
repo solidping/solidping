@@ -806,7 +806,7 @@ in French would get your English.
 
 To fix that, a status update and a publication title take **Other languages**:
 the full title and, for an update, the full markdown body, once per language
-(`en`, `fr`, `de`, `es`, `zh`, `ru`, `pl`, `ja`, `ko`, `it`, `uk`, `pt-BR`, `pt-PT`). In the dashboard, open the update or the publication
+(`en`, `fr`, `de`, `es`, `zh`, `ru`, `pl`, `ja`, `ko`, `it`, `uk`, `nl`, `pt-BR`, `pt-PT`). In the dashboard, open the update or the publication
 and use the **Other languages** block, with one collapsible group per
 language; a group left empty means no translation. There is no group for the
 page's own language: that is the title and body above.
@@ -1216,6 +1216,9 @@ A status page can notify people and systems on three channels: **email**,
 Visitors subscribe themselves from the page:
 
 - **Double opt-in** — a confirmation link is emailed before any updates are sent.
+- Every update links to the status page: to its
+  [custom domain](./custom-domains.md) when it has a verified one. A link
+  you add to an update is shown next to it, as **More information**.
 - Subscribers can unsubscribe at any time via a link in every message.
 - The subscriber list is admin-only; addresses are redacted in API responses.
 
@@ -1273,9 +1276,13 @@ Add one by choosing the channel and pasting the delivery URL:
     "kind": "info",
     "title": "Database degraded",
     "bodyMarkdown": "We are investigating.",
+    "statusPageUrl": "https://status.acme.com/",
     "publishedAt": "2026-08-21T09:00:00Z"
   }
   ```
+
+  `linkUrl` is added when the update carries a link, and `statusPageUrl` is
+  absent when visitors cannot open the page (private or disabled).
 
   The payload carries only what the public page already shows — never probe
   output, check identifiers or internal hostnames.

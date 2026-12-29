@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-
-	"github.com/redis/go-redis/v9"
 )
 
 // redisLogger routes go-redis's own log lines into slog at DEBUG. By default
@@ -21,9 +19,4 @@ func (redisLogger) Printf(ctx context.Context, format string, v ...any) {
 	}
 
 	slog.DebugContext(ctx, fmt.Sprintf(format, v...), "component", "go-redis")
-}
-
-//nolint:gochecknoinits // go-redis's logger is process-global: set it once, before any client exists
-func init() {
-	redis.SetLogger(redisLogger{})
 }

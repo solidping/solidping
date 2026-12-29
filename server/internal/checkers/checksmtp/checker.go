@@ -660,6 +660,8 @@ func (c *SMTPChecker) dial(
 		return nil, time.Since(connectStart), err
 	}
 
+	conn = checkerdef.LimitConn(conn, checkerdef.MaxDialogBytes)
+
 	if dl, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(dl)
 	}

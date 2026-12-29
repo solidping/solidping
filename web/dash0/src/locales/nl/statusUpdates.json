@@ -1,0 +1,90 @@
+{
+  "title": "Updates en berichten",
+  "subtitle": "Geschreven berichten op je statuspagina’s: onderhoudsberichten, algemene aankondigingen en updates onder een gepubliceerd incident.",
+  "newStatusUpdate": "Nieuwe update",
+  "editStatusUpdate": "Update bewerken",
+  "noStatusUpdates": "Nog geen updates",
+  "noStatusUpdatesHint": "Publiceer je eerste update om je gebruikers tijdens incidenten op de hoogte te houden.",
+  "noMatch": "Geen updates voor deze filters",
+  "searchPlaceholder": "Zoek op titel…",
+  "viewPublic": "Openbare update bekijken",
+  "partOfPublication": "Hoort bij een gepubliceerd incident",
+  "table": {
+    "title": "Titel",
+    "kind": "Soort",
+    "date": "Datum"
+  },
+  "filters": {
+    "allPages": "Alle pagina’s",
+    "allSections": "Alle secties",
+    "allChecks": "Alle checks",
+    "allKinds": "Alle soorten",
+    "page": "Statuspagina",
+    "section": "Sectie",
+    "check": "Check",
+    "kind": "Soort update"
+  },
+  "kinds": {
+    "investigating": "In onderzoek",
+    "identified": "Oorzaak gevonden",
+    "monitoring": "Onder observatie",
+    "resolved": "Opgelost",
+    "maintenance": "Onderhoud",
+    "info": "Info"
+  },
+  "deleteDialog": {
+    "title": "Statusupdate verwijderen?",
+    "description": "De update verdwijnt van de statuspagina. Deze actie kan niet ongedaan worden gemaakt."
+  },
+  "toast": {
+    "created": "Statusupdate aangemaakt",
+    "updated": "Statusupdate opgeslagen",
+    "deleted": "Statusupdate verwijderd",
+    "deleteFailed": "Kan de statusupdate niet verwijderen"
+  },
+  "form": {
+    "details": "Details",
+    "createDescription": "Publiceer een nieuwe update op je statuspagina.",
+    "editDescription": "Bewerk deze statusupdate.",
+    "statusPage": "Statuspagina",
+    "selectStatusPage": "Kies een statuspagina",
+    "section": "Sectie (optioneel)",
+    "noSection": "Geen sectie",
+    "check": "Check (optioneel)",
+    "kind": "Soort",
+    "title": "Titel",
+    "noCheck": "Geen check",
+    "titlePlaceholder": "We onderzoeken een verhoogd aantal fouten",
+    "body": "Tekst",
+    "bodyPlaceholder": "We onderzoeken een probleem met...",
+    "linkUrl": "URL van de link (optioneel)",
+    "linkUrlPlaceholder": "https://status.example.com/incident/123",
+    "publishedAt": "Gepubliceerd op",
+    "cancel": "Annuleren",
+    "saving": "Opslaan…",
+    "create": "Aanmaken",
+    "saveChanges": "Wijzigingen opslaan"
+  },
+  "translations": {
+    "heading": "Andere talen",
+    "description": "Schrijf de volledige titel en tekst in een andere taal. Bezoekers die de pagina in die taal lezen, zien deze versie; alle anderen zien de tekst hierboven. Laat een groep leeg voor geen vertaling.",
+    "titleLabel": "Titel",
+    "bodyLabel": "Tekst (Markdown)",
+    "languages": {
+      "en": "Engels",
+      "fr": "Frans",
+      "de": "Duits",
+      "es": "Spaans",
+      "zh": "Chinees (vereenvoudigd)",
+      "ru": "Russisch",
+      "pl": "Pools",
+      "ja": "Japans",
+      "ko": "Koreaans",
+      "it": "Italiaans",
+      "pt-BR": "Portugees (Brazilië)",
+      "uk": "Oekraïens",
+      "nl": "Nederlands",
+      "pt-PT": "Portugees (Portugal)"
+    }
+  }
+}

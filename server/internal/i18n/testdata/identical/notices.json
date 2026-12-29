@@ -7,7 +7,8 @@
     "pl": "id abbreviation is the same",
     "ja": "the id abbreviation, same in every language",
     "ko": "the id abbreviation, same in every language",
-    "it": "the id abbreviation, same in every language"
+    "it": "the id abbreviation, same in every language",
+    "nl": "the id abbreviation, same in every language"
   },
   "notices.watchdogDigest.severity.info": {
     "fr": "the same abbreviation",
@@ -16,13 +17,15 @@
     "pt-BR": "severity label, kept as INFO in both variants",
     "pt-PT": "severity label, kept as INFO in both variants",
     "ko": "severity label, kept as INFO in every language",
-    "it": "the same abbreviation"
+    "it": "the same abbreviation",
+    "nl": "the same abbreviation"
   },
   "notices.aiRepair.diff": {
     "pt-BR": "technical term for a code diff",
     "pt-PT": "technical term for a code diff",
     "ko": "technical term for a code diff",
-    "it": "technical term for a code diff"
+    "it": "technical term for a code diff",
+    "nl": "technical term for a code diff"
   },
   "notices.watchdogDigest.severity.warning": {
     "ko": "severity label, kept as WARNING in every language"
@@ -49,6 +52,7 @@
     "it": "Org abbreviation, same in every language"
   },
   "notices.watchdogDigest.subjectTitle": {
-    "uk": "placeholder only, no words"
+    "uk": "placeholder only, no words",
+    "nl": "placeholder only, no words"
   }
 }

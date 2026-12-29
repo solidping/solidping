@@ -381,6 +381,9 @@ func macData(macSaltKey, data []byte) []byte {
 }
 
 func (s *SEC) readEncryptedPayload(data []byte, checkSum bool) []byte {
+	if len(data) < 8 {
+		panic(fmt.Sprintf("encrypted payload of %d bytes", len(data)))
+	}
 	sign := data[:8]
 	slog.Debug("readEncryptedPayload", "sign", sign)
 	encryptedPayload := data[8:]
@@ -531,7 +534,10 @@ func (c *Client) connect(clientData []any, serverData []any, userId uint16, chan
 	c.enableEncryption = c.ClientCoreData().ServerSelectedProtocol == 0
 
 	if c.enableEncryption {
-		c.sendClientRandom()
+		if err := c.sendClientRandom(); err != nil {
+			c.Emit("error", err)
+			return
+		}
 	}
 
 	c.sendInfoPkt()
@@ -691,7 +697,17 @@ func (e *ClientSecurityExchangePDU) serialize() []byte {
 	return buff.Bytes()
 }
 
-func (c *Client) sendClientRandom() {
+// serverRandomLen is the length of the server random the keys are made from.
+const serverRandomLen = 32
+
+func (c *Client) sendClientRandom() error {
+	if n := len(c.ServerSecurityData().ServerRandom); n != serverRandomLen {
+		return fmt.Errorf("sec: invalid server random of %d bytes", n)
+	}
+	if c.ServerSecurityData().ServerCertificate.CertData == nil {
+		return errors.New("sec: the server sent no certificate")
+	}
+
 	clientRandom := core.Random(32)
 
 	serverRandom := c.ServerSecurityData().ServerRandom
@@ -709,10 +725,13 @@ func (c *Client) sendClientRandom() {
 		slog.Warn("Cannot verify server identity")
 	}
 
-	serverPubKey, _ := c.ServerSecurityData().ServerCertificate.CertData.GetPublicKey()
+	serverPubKey, err := c.ServerSecurityData().ServerCertificate.CertData.GetPublicKey()
+	if err != nil {
+		return fmt.Errorf("sec: server key: %w", err)
+	}
 	ret, err := rsa.EncryptPKCS1v15(rand.Reader, serverPubKey, core.Reverse(clientRandom))
 	if err != nil {
-		slog.Error("sendlientRandom", "err", err)
+		return fmt.Errorf("sec: encrypting the client random: %w", err)
 	}
 	message := ClientSecurityExchangePDU{}
 	message.EncryptedClientRandom = core.Reverse(ret)
@@ -722,6 +741,8 @@ func (c *Client) sendClientRandom() {
 	slog.Debug("sendlientRandom", "message", message)
 
 	c.sendFlagged(EXCHANGE_PKT, message.serialize())
+
+	return nil
 }
 
 func (c *Client) sendInfoPkt() {
@@ -758,11 +779,17 @@ func (c *Client) recvLicenceInfo(channel string, s []byte) {
 		goto retry
 	case lic.LICENSE_REQUEST:
 		slog.Debug("recvLicenceInfo LICENSE_REQUEST")
-		c.sendClientNewLicenseRequest(p.LicensingMessage.([]byte))
+		if err := c.sendClientNewLicenseRequest(p.LicensingMessage.([]byte)); err != nil {
+			c.Emit("error", err)
+			return
+		}
 		goto retry
 	case lic.PLATFORM_CHALLENGE:
 		slog.Debug("recvLicenceInfo PLATFORM_CHALLENGE")
-		c.sendClientChallengeResponse(p.LicensingMessage.([]byte))
+		if err := c.sendClientChallengeResponse(p.LicensingMessage.([]byte)); err != nil {
+			c.Emit("error", err)
+			return
+		}
 		goto retry
 	default:
 		slog.Error("Not a valid license packet")
@@ -780,9 +807,11 @@ retry:
 	return
 }
 
-func (c *Client) sendClientNewLicenseRequest(data []byte) {
+func (c *Client) sendClientNewLicenseRequest(data []byte) error {
 	var req lic.ServerLicenseRequest
-	struc.Unpack(bytes.NewReader(data), &req)
+	if err := req.Unpack(bytes.NewReader(data)); err != nil {
+		return fmt.Errorf("sec: truncated license request: %w", err)
+	}
 
 	var sc gcc.ServerCertificate
 	if c.ServerSecurityData().ServerCertificate.DwVersion != 0 {
@@ -791,8 +820,7 @@ func (c *Client) sendClientNewLicenseRequest(data []byte) {
 		rd := bytes.NewReader(req.ServerCertificate.BlobData)
 		err := sc.Unpack(rd)
 		if err != nil {
-			slog.Error("sendClientNewLicenseRequest", "err", err)
-			return
+			return fmt.Errorf("sec: license certificate: %w", err)
 		}
 	}
 
@@ -812,10 +840,16 @@ func (c *Client) sendClientNewLicenseRequest(data []byte) {
 
 	buff := &bytes.Buffer{}
 
-	serverPubKey, _ := sc.CertData.GetPublicKey()
+	if sc.CertData == nil {
+		return errors.New("sec: the server sent no license certificate")
+	}
+	serverPubKey, err := sc.CertData.GetPublicKey()
+	if err != nil {
+		return fmt.Errorf("sec: license key: %w", err)
+	}
 	ret, err := rsa.EncryptPKCS1v15(rand.Reader, serverPubKey, core.Reverse(preMasterSecret))
 	if err != nil {
-		slog.Error("sendClientNewLicenseRequest", "err", err)
+		return fmt.Errorf("sec: encrypting the license secret: %w", err)
 	}
 
 	buff.Write(core.Reverse(ret))
@@ -845,17 +879,27 @@ func (c *Client) sendClientNewLicenseRequest(data []byte) {
 	}
 
 	c.sendFlagged(LICENSE_PKT, buff.Bytes())
+
+	return nil
 }
 
-func (c *Client) sendClientChallengeResponse(data []byte) {
+func (c *Client) sendClientChallengeResponse(data []byte) error {
 	var pc lic.ServerPlatformChallenge
-	struc.Unpack(bytes.NewReader(data), &pc)
+	if err := struc.Unpack(bytes.NewReader(data), &pc); err != nil {
+		return fmt.Errorf("sec: truncated platform challenge: %w", err)
+	}
 
 	serverEncryptedChallenge := pc.EncryptedPlatformChallenge.BlobData
+	if len(serverEncryptedChallenge) > platformChallengeLen {
+		return fmt.Errorf("sec: platform challenge of %d bytes", len(serverEncryptedChallenge))
+	}
+	if len(c.initialDecrytKey) == 0 {
+		return errors.New("sec: platform challenge before the license request")
+	}
 	// decrypt server challenge
 	// it should be TEST word in unicode format
 	rc, _ := rc4.NewCipher(c.initialDecrytKey)
-	serverChallenge := make([]byte, 20)
+	serverChallenge := make([]byte, platformChallengeLen)
 	rc.XORKeyStream(serverChallenge, serverEncryptedChallenge)
 	// if serverChallenge != "T\x00E\x00S\x00T\x00\x00\x00":
 	// raise InvalidExpectedDataException("bad license server challenge")
@@ -884,7 +928,12 @@ func (c *Client) sendClientChallengeResponse(data []byte) {
 	b.Reset()
 	struc.Pack(b, message)
 	c.sendFlagged(LICENSE_PKT, b.Bytes())
+
+	return nil
 }
+
+// platformChallengeLen is the longest platform challenge it can answer.
+const platformChallengeLen = 20
 
 func (c *Client) recvData(channel string, s []byte) {
 	data := c.decrytData(s)
@@ -903,6 +952,10 @@ func (c *Client) RecvFastPath(secFlag byte, s []byte) {
 	data := s
 	if c.enableEncryption && secFlag&FASTPATH_OUTPUT_ENCRYPTED != 0 {
 		data = c.readEncryptedPayload(s, secFlag&FASTPATH_OUTPUT_SECURE_CHECKSUM != 0)
+	}
+	if c.fastPathListener == nil {
+		c.Emit("error", errors.New("sec: fast-path data before the session"))
+		return
 	}
 	c.fastPathListener.RecvFastPath(secFlag, data)
 }

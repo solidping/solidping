@@ -5,7 +5,7 @@ Read before adding or changing any text an email shows. Spec:
 traps: [email-templates.md](email-templates.md).
 
 Every email is rendered for one reader, in their language (`en`, `fr`, `de`, `es`,
-`zh`, `ru`, `pl`, `ja`, `ko`, `it`, `uk`, `pt-BR`, `pt-PT`) and their timezone. Portuguese ships as two regional
+`zh`, `ru`, `pl`, `ja`, `ko`, `it`, `uk`, `nl`, `pt-BR`, `pt-PT`) and their timezone. Portuguese ships as two regional
 catalogs; a bare `pt` (or `pt-AO`) resolves to `pt-PT`. Phase A built the machinery and localized `base.html` and the
 shared partials. Phase B localizes each template group in parallel; phase C reviews.
 

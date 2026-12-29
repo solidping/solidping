@@ -24,7 +24,7 @@ import {
 // It covers dash0 and status0. status0 has no unit-test runner of its own, so
 // its locale tree is checked from here.
 
-const LANGS: readonly AllowlistLang[] = ["fr", "de", "es", "zh", "ru", "pl", "ja", "ko", "it", "uk", "pt-BR", "pt-PT"];
+const LANGS: readonly AllowlistLang[] = ["fr", "de", "es", "zh", "ru", "pl", "ja", "ko", "it", "uk", "nl", "pt-BR", "pt-PT"];
 
 type Json = { [k: string]: string | Json };
 
@@ -174,6 +174,7 @@ function loadTree(dir: string) {
         ko: readJson(path.join(dir, "ko", file)),
         it: readJson(path.join(dir, "it", file)),
         uk: readJson(path.join(dir, "uk", file)),
+        nl: readJson(path.join(dir, "nl", file)),
         "pt-BR": readJson(path.join(dir, "pt-BR", file)),
         "pt-PT": readJson(path.join(dir, "pt-PT", file)),
       },

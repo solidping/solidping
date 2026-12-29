@@ -1,0 +1,208 @@
+{
+  "emphasis": "<strong>{text}</strong>",
+  "link": "<a href=\"{url}\">{text}</a>",
+  "openChecks": "Je checks openen",
+  "escalation": {
+    "subject": "{check} is nog steeds down, naar jou geëscaleerd",
+    "pill": "Geëscaleerd",
+    "heading": "{check} is nog steeds down",
+    "lead": "Niemand heeft het op tijd bevestigd, dus het is naar jou geëscaleerd.",
+    "failedChecks": "Mislukte checks",
+    "unknownCheck": "Onbekende check"
+  },
+  "pagingNudge": {
+    "subject": "Stel je alertmeldingen in voor {org}",
+    "preheader": "Voeg een contact toe, zodat SolidPing je kan bereiken zodra er iets stukgaat.",
+    "heading": "Kies hoe SolidPing je bereikt",
+    "asked": "Een beheerder van {org} vraagt je om in te stellen hoe SolidPing je moet bereiken als er iets stukgaat.",
+    "cta": "Contact toevoegen en verifiëren",
+    "ctaText": "Voeg hier een telefoonnummer of berichtencontact toe en verifieer het:",
+    "emailOnly": "Zolang je geen contact hebt geverifieerd, kunnen alerts je alleen per e-mail bereiken.",
+    "greeting": "Hallo,"
+  },
+  "testEmail": {
+    "smtp": {
+      "title": "Testmail van SolidPing",
+      "body": "Dit is een testmail van SolidPing. Als je deze hebt ontvangen, werkt je e-mailconfiguratie goed."
+    },
+    "route": {
+      "title": "Testmelding van SolidPing",
+      "body": "Dit is een testmelding van SolidPing. Je e-mailbezorging werkt goed."
+    }
+  },
+  "testSend": {
+    "welcomeSubject": "[SolidPing] Welkom!",
+    "alertSubject": "[SolidPing] Alert: {check}",
+    "alertSubjectNoCheck": "[SolidPing] Alert"
+  },
+  "regionOffline": {
+    "subject_one": "Regio {region} is offline: {count} van je checks wordt niet uitgevoerd",
+    "subject_other": "Regio {region} is offline: {count} van je checks worden niet uitgevoerd",
+    "preheader": "Sinds {since} worden checks die alleen vanuit {region} draaien niet uitgevoerd.",
+    "pill": "Regio offline",
+    "heading": "Regio {region} is offline",
+    "since": "De SolidPing-regio {region} is offline sinds {since}.",
+    "blind_one": "{count} van je checks in {org} draait alleen vanuit deze regio en wordt nu dus niet uitgevoerd:",
+    "blind_other": "{count} van je checks in {org} draaien alleen vanuit deze regio en worden nu dus niet uitgevoerd:",
+    "more_one": "…en nog {count}.",
+    "more_other": "…en nog {count}.",
+    "reduced_one": "{count} andere check blijft draaien vanuit zijn andere regio’s.",
+    "reduced_other": "{count} andere checks blijven draaien vanuit hun andere regio’s.",
+    "nothingToDo": "Je hoeft zelf niets te doen. Het SolidPing-team is gewaarschuwd en je krijgt een tweede e-mail zodra de regio terug is. Tot die tijd tonen deze checks ‘geen data’ in plaats van een status.",
+    "nothingToDoOneCheck": "Je hoeft zelf niets te doen. Het SolidPing-team is gewaarschuwd en je krijgt een tweede e-mail zodra de regio terug is. Tot die tijd toont deze check ‘geen data’ in plaats van een status."
+  },
+  "regionRecovered": {
+    "subject": "Regio {region} is terug, je checks zijn hervat",
+    "preheader": "De regio was {duration} offline. Je checks draaien weer.",
+    "pill": "Regio weer online",
+    "heading": "Regio {region} is terug",
+    "moved": "De checks van {org} die alleen vanuit {region} draaiden, zijn daar niet meer van afhankelijk en worden weer uitgevoerd.",
+    "back": "De SolidPing-regio {region} is weer online en de checks van {org} die alleen daarvandaan draaiden, zijn hervat.",
+    "offline": "Offline",
+    "offlineFor": "Offline gedurende",
+    "offlineSince": "Offline sinds",
+    "backAt": "Terug op"
+  },
+  "usageCap": {
+    "pill": "Maandtegoed opgebruikt",
+    "otherChannels": "Andere kanalen (e-mail, Slack, push...) blijven werken.",
+    "onlyOnce": "Dit is de enige e-mail hierover deze maand.",
+    "seePlans": "Abonnementen bekijken",
+    "openUsage": "Verbruik openen",
+    "usage": "Verbruik",
+    "sms": {
+      "subject": "{org} heeft alle sms-alerts van deze maand gebruikt",
+      "preheader_one": "Sms-alerts staan tot volgende maand op pauze: in het abonnement zit {count} per maand.",
+      "preheader_other": "Sms-alerts staan tot volgende maand op pauze: in het abonnement zitten er {count} per maand.",
+      "heading": "Sms-alerts staan tot volgende maand op pauze",
+      "used_one": "{org} heeft de {count} inbegrepen sms-alert van deze maand gebruikt.",
+      "used_other": "{org} heeft de {count} inbegrepen sms-alerts van deze maand gebruikt.",
+      "dropped": "SolidPing heeft daarom net een sms-alert niet verstuurd en doet dat ook niet met de volgende, tot {date}.",
+      "droppedNextMonth": "SolidPing heeft daarom net een sms-alert niet verstuurd en doet dat ook niet met de volgende, tot de 1e van volgende maand (UTC).",
+      "keep": "Wil je sms-alerts blijven ontvangen? Stap dan over op een abonnement met een hoger tegoed, of koppel je eigen Twilio-account bij de integraties: berichten die daarlangs gaan, worden door Twilio gefactureerd en tellen niet mee voor het abonnement."
+    },
+    "voice": {
+      "subject": "{org} heeft alle telefonische alerts van deze maand gebruikt",
+      "preheader_one": "Telefonische alerts staan tot volgende maand op pauze: in het abonnement zit {count} per maand.",
+      "preheader_other": "Telefonische alerts staan tot volgende maand op pauze: in het abonnement zitten er {count} per maand.",
+      "heading": "Telefonische alerts staan tot volgende maand op pauze",
+      "used_one": "{org} heeft de {count} inbegrepen telefonische alert van deze maand gebruikt.",
+      "used_other": "{org} heeft de {count} inbegrepen telefonische alerts van deze maand gebruikt.",
+      "dropped": "SolidPing heeft daarom net een telefonische alert niet verstuurd en doet dat ook niet met de volgende, tot {date}.",
+      "droppedNextMonth": "SolidPing heeft daarom net een telefonische alert niet verstuurd en doet dat ook niet met de volgende, tot de 1e van volgende maand (UTC).",
+      "keep": "Wil je telefonische alerts blijven ontvangen? Stap dan over op een abonnement met een hoger tegoed, of koppel je eigen Twilio-account bij de integraties: gesprekken die daarlangs gaan, worden door Twilio gefactureerd en tellen niet mee voor het abonnement."
+    },
+    "whatsapp": {
+      "subject": "{org} heeft alle WhatsApp-alerts van deze maand gebruikt",
+      "preheader_one": "WhatsApp-alerts staan tot volgende maand op pauze: in het abonnement zit {count} per maand.",
+      "preheader_other": "WhatsApp-alerts staan tot volgende maand op pauze: in het abonnement zitten er {count} per maand.",
+      "heading": "WhatsApp-alerts staan tot volgende maand op pauze",
+      "used_one": "{org} heeft de {count} inbegrepen WhatsApp-alert van deze maand gebruikt.",
+      "used_other": "{org} heeft de {count} inbegrepen WhatsApp-alerts van deze maand gebruikt.",
+      "dropped": "SolidPing heeft daarom net een WhatsApp-alert niet verstuurd en doet dat ook niet met de volgende, tot {date}.",
+      "droppedNextMonth": "SolidPing heeft daarom net een WhatsApp-alert niet verstuurd en doet dat ook niet met de volgende, tot de 1e van volgende maand (UTC).",
+      "keep": "Wil je WhatsApp-alerts blijven ontvangen? Stap dan over op een abonnement met een hoger tegoed."
+    }
+  },
+  "customDomain": {
+    "subject": "Je statuspagina is niet meer bereikbaar op {domain}",
+    "preheader": "De nieuwe DNS-verificatie bleef mislukken, dus {domain} toont je statuspagina niet meer.",
+    "pill": "Eigen domein uitgeschakeld",
+    "heading": "{domain} toont je statuspagina niet meer",
+    "stopped": "De DNS-verificatie van het eigen domein {domain} van de statuspagina {page} ({org}) is meerdere dagen achter elkaar mislukt. Daarom toont SolidPing de pagina daar niet meer. Bezoekers zien nu een foutpagina in plaats van je statuspagina.",
+    "lastCheck": "De laatste controle meldde:",
+    "fix": "Zo los je het op: controleer of het CNAME-record van het domein nog verwijst naar het doel dat in de instellingen van de statuspagina staat en klik dan op {verify}. Als de DNS vanzelf weer goed werkt, herstelt SolidPing het domein ook zelf na meerdere geslaagde controles op rij.",
+    "verify": "Verifiëren",
+    "openSettings": "Instellingen van de statuspagina openen"
+  },
+  "agentOutdated": {
+    "subject": "Je SolidPing-agent {agent} draait {version}, de server draait {server}",
+    "preheader": "Deze agent van een privélocatie werkt zichzelf niet bij. Dit is de oplossing.",
+    "pill": "Agent verouderd",
+    "heading": "Agent {agent} is verouderd",
+    "body": "De agent {agent} van een privélocatie draait versie {version}, terwijl je SolidPing-server {server} draait.",
+    "pillUnsupported": "Agent verouderd (niet ondersteund)",
+    "headingUnsupported": "Agent {agent} wordt niet meer ondersteund",
+    "unsupported": "Deze agentversie wordt niet meer ondersteund: de server ondersteunt alleen agents vanaf {min}, dus hij kan op elk moment stoppen met werken. Werk hem nu bij.",
+    "legacy": "Deze agent is ouder dan de automatische updates: de server kan hem niet vragen om te herstarten, dus je moet hem met de hand bijwerken.",
+    "stuck": "Deze agent is al meer dan 72 uur verouderd en werkt zichzelf niet bij.",
+    "dockerHeading": "Docker",
+    "dockerBody": "Haal de nieuwe image op en herstart de agent. Zet de image daarna op {image}, zodat hij voortaan de server volgt (met een timer die de image ophaalt, zie de documentatie over privélocaties):",
+    "k8sHeading": "Kubernetes",
+    "k8sBody": "Stel imagePullPolicy: Always in, zet de image op {image} en herstart de pods.",
+    "open": "Privélocaties openen"
+  },
+  "agentsBelowMinimum": {
+    "subject": "{min} is de minimale agentversie: sommige van je SolidPing-agents zitten daaronder",
+    "preheader": "Werk deze agents van privélocaties bij.",
+    "pill": "Agents verouderd",
+    "heading": "Sommige van je agents zitten onder de minimale versie",
+    "body": "Agents van privélocaties die ouder zijn dan {min} kunnen niet meer automatisch worden bijgewerkt. Deze zitten er al meer dan 24 uur onder:",
+    "item": "{agent} ({region}) draait {version}",
+    "upgrade": "Werk ze bij door de nieuwste image op te halen en ze te herstarten, of door de nieuwste binary te installeren.",
+    "open": "Privélocaties openen"
+  },
+  "agentsSealingKeys": {
+    "preheader": "Laat je agents van privélocaties overstappen op post-kwantum-verzegelingssleutels.",
+    "pill": "Verzegelingssleutels",
+    "item": "{agent} ({region})",
+    "regionKeys": "Gedeelde regiosleutels in het oude formaat: {regions}. Vervang ze bij Privélocaties door een hybride sleutel.",
+    "howto": "Een agent vanaf {min} zet zijn sleutel zelf om. Een agent die zijn sleutels uit SP_AGENT_KEYS haalt, heeft `solidping agent keys rotate` nodig, waarna je de nieuwe sleutels uitrolt.",
+    "open": "Privélocaties openen",
+    "window_open": {
+      "subject": "Je SolidPing-agents stappen uiterlijk {date} over op post-kwantum-verzegelingssleutels",
+      "heading": "Sommige agents gebruiken nog een klassieke verzegelingssleutel",
+      "body": "Een privélocatie is begonnen haar verzegelde inloggegevens over te zetten naar post-kwantumsleutels. Deze agents hebben nog geen post-kwantumsleutel; op {date} schakelt de locatie over met de agents die er wel een hebben:"
+    },
+    "window_closing": {
+      "subject": "Nog 7 dagen: SolidPing-agents stappen op {date} over op post-kwantumsleutels",
+      "heading": "De overstap op post-kwantumsleutels is over 7 dagen",
+      "body": "Vanaf {date} verzegelt de privélocatie nieuwe inloggegevens alleen nog met post-kwantumsleutels. Deze agents hebben er nog geen en ontvangen dan geen verzegelde checks meer:"
+    },
+    "out_of_sync": {
+      "subject": "Sommige SolidPing-agents ontvangen geen verzegelde checks meer",
+      "heading": "Sommige agents lopen niet meer synchroon",
+      "body": "De privélocatie is overgestapt op post-kwantum-verzegelingssleutels. Deze agents hadden geen post-kwantumsleutel en ontvangen geen nieuwe verzegelde checks totdat ze er een registreren:"
+    },
+    "classic_notice": {
+      "subject": "Je SolidPing-organisatie gebruikt nog klassieke verzegelingssleutels",
+      "heading": "Je moet iets doen aan klassieke verzegelingssleutels",
+      "body": "Sommige sleutels voor je verzegelde inloggegevens zijn niet post-kwantum en kunnen niet automatisch worden vervangen:"
+    }
+  },
+  "auditStreamFailing": {
+    "subject": "Auditgebeurtenissen komen niet aan bij {name}",
+    "preheader": "Er zijn sinds {since} geen auditgebeurtenissen bezorgd. Er is nog niets verloren.",
+    "pill": "Auditstream mislukt",
+    "heading": "Auditgebeurtenissen komen niet aan bij {name}",
+    "stillFailing": "Mislukt nog steeds na {duration}.",
+    "lead": "SolidPing kan de auditgebeurtenissen van {org} sinds {since} niet bezorgen bij de {type}-integratie {name}.",
+    "receiver": "Ontvanger",
+    "since": "Mislukt sinds",
+    "waiting": "Wachtende gebeurtenissen",
+    "waitingCount_one": "{count} gebeurtenis",
+    "waitingCount_other": "{count} gebeurtenissen",
+    "waitingMore": "meer dan {count} gebeurtenissen",
+    "status": "Laatste antwoord",
+    "lastError": "De laatste poging meldde:",
+    "retention_one": "Er gaat niets verloren zolang de storing korter duurt dan de bewaartermijn van het auditlog ({count} dag): de stream gaat verder waar hij was gestopt.",
+    "retention_other": "Er gaat niets verloren zolang de storing korter duurt dan de bewaartermijn van het auditlog ({count} dagen): de stream gaat verder waar hij was gestopt.",
+    "retentionForever": "Auditgebeurtenissen worden voor altijd bewaard, dus er gaat niets verloren: de stream gaat verder waar hij was gestopt.",
+    "retrying": "SolidPing blijft het proberen en je krijgt nog een e-mail zodra de gebeurtenissen weer aankomen bij de ontvanger.",
+    "open": "De integratie openen"
+  },
+  "auditStreamRecovered": {
+    "subject": "Auditgebeurtenissen komen weer aan bij {name}",
+    "preheader": "De storing duurde {duration}.",
+    "pill": "Auditstream hersteld",
+    "heading": "Auditgebeurtenissen komen weer aan bij {name}",
+    "lead": "SolidPing bezorgt de auditgebeurtenissen van {org} weer bij de {type}-integratie {name}.",
+    "outage": "Storing",
+    "backAt": "Terug op",
+    "late_one": "{count} gebeurtenis die tijdens de storing wachtte, wordt nu alsnog bezorgd.",
+    "late_other": "{count} gebeurtenissen die tijdens de storing wachtten, worden nu alsnog bezorgd.",
+    "lateMore": "Meer dan {count} gebeurtenissen die tijdens de storing wachtten, worden nu alsnog bezorgd.",
+    "lost": "Sommige gebeurtenissen waren ouder dan de bewaartermijn van het auditlog en zijn verwijderd voordat ze konden worden bezorgd. De ontvanger krijgt daarvoor een gebeurtenis integration.audit_stream.skipped.",
+    "notLost": "Er is geen gebeurtenis verloren gegaan."
+  }
+}

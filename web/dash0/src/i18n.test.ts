@@ -55,6 +55,12 @@ describe("lazy locales", () => {
     expect(i18n.getResourceBundle("uk", "common")).toBeDefined();
   });
 
+  it("changeLanguage('nl') loads the Dutch chunk", async () => {
+    await i18n.changeLanguage("nl");
+    expect(i18n.language).toBe("nl");
+    expect(i18n.getResourceBundle("nl", "common")).toBeDefined();
+  });
+
   it("changeLanguage('pt-BR') loads the Brazilian chunk", async () => {
     await i18n.changeLanguage("pt-BR");
     expect(i18n.language).toBe("pt-BR");

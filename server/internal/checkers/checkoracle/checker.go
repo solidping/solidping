@@ -11,18 +11,18 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkoracle/config"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 const microsecondsPerMilli = 1000.0
 
-// openOracle opens the Oracle handle. Tunneled, it builds a go-ora connector
-// wired to dial through the bastion (go-ora hands the raw host:port to the
-// dialer, so the bastion resolves the hostname); untunneled, it is the
-// byte-for-byte `sql.Open`.
+// openOracle opens the Oracle handle. The check runs in a child process
+// (spec 2026-12-29-02), where every connection goes through a dialer: the
+// parent's, which applies the tunnel or the egress guard. go-ora hands it the
+// raw host:port, so a bastion resolves the hostname.
 func openOracle(ctx context.Context, connURL string) (*sql.DB, error) {
-	// The tunnel dialer, or the egress guard under an enforcing policy (spec
-	// 2026-09-25-19); nil keeps the driver's own dial byte-for-byte. The
-	// driver negotiates TLS above this dialer either way.
+	// nil only outside of that child. The driver negotiates TLS above this
+	// dialer either way.
 	dialer := checkerdef.OutboundDialer(ctx)
 	if dialer == nil {
 		return sql.Open("oracle", connURL)
@@ -81,8 +81,20 @@ func newExecParams(cfg *OracleConfig) execParams {
 	return params
 }
 
-// Execute performs the Oracle check and returns the result.
-func (c *OracleChecker) Execute(
+// Execute performs the check in a child process (spec 2026-12-29-02): the
+// driver allocates sizes the server announces, and an out of memory of the Go
+// runtime ends the process.
+func (c *OracleChecker) Execute(ctx context.Context, config checkerdef.Config) (*checkerdef.Result, error) {
+	cfg, err := checkerdef.AssertConfig[*OracleConfig](config)
+	if err != nil {
+		return nil, err
+	}
+
+	return isolation.Execute(ctx, c.Type(), cfg, newExecParams(cfg).timeout)
+}
+
+// execute performs the Oracle check in the child process and returns the result.
+func (c *OracleChecker) execute(
 	ctx context.Context,
 	config checkerdef.Config,
 ) (*checkerdef.Result, error) {
@@ -108,7 +120,7 @@ func (c *OracleChecker) Execute(
 		output["service_name"] = cfg.ServiceName
 	}
 
-	if checkerdef.TunnelDialerFrom(ctx) != nil {
+	if checkerdef.Tunneled(ctx) {
 		output["tunneled"] = true
 	}
 

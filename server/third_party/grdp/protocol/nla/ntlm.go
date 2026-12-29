@@ -160,29 +160,38 @@ func (m *ChallengeMessage) BaseLen() uint32 {
 	return uint32(m.totalLen - len(m.Payload))
 }
 
+// payloadAt is the field of size bytes at offset in the message, empty when the
+// message does not hold it.
+func (m *ChallengeMessage) payloadAt(offset uint32, size uint16) []byte {
+	start := int64(offset) - int64(m.BaseLen())
+	end := start + int64(size)
+	if start < 0 || end > int64(len(m.Payload)) {
+		return []byte{}
+	}
+	return m.Payload[start:end]
+}
+
 func (m *ChallengeMessage) getTargetInfo() []byte {
 	if m.TargetInfoLen == 0 {
 		return make([]byte, 0)
 	}
-	offset := m.BaseLen()
-	start := m.TargetInfoBufferOffset - offset
-	return m.Payload[start : start+uint32(m.TargetInfoLen)]
+	return m.payloadAt(m.TargetInfoBufferOffset, m.TargetInfoLen)
 }
 
 func (m *ChallengeMessage) getTargetName() []byte {
 	if m.TargetNameLen == 0 {
 		return make([]byte, 0)
 	}
-	offset := m.BaseLen()
-	start := m.TargetNameBufferOffset - offset
-	return m.Payload[start : start+uint32(m.TargetNameLen)]
+	return m.payloadAt(m.TargetNameBufferOffset, m.TargetNameLen)
 }
 
 func (m *ChallengeMessage) getTargetInfoTimestamp(data []byte) []byte {
 	r := bytes.NewReader(data)
 	for r.Len() > 0 {
 		avPair := &AVPair{}
-		struc.Unpack(r, avPair)
+		if err := struc.Unpack(r, avPair); err != nil {
+			return nil
+		}
 		if avPair.Id == MsvAvTimestamp {
 			return avPair.Value
 		}

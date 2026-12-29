@@ -2,6 +2,7 @@
 package checkredis
 
 import (
+	"cmp"
 	"context"
 	"net"
 	"time"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkredis/config"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 const microsecondsPerMilli = 1000.0
@@ -29,8 +31,20 @@ func (c *RedisChecker) Validate(spec *checkerdef.CheckSpec) error {
 	return checkconfig.ValidateSpec(spec)
 }
 
-// Execute performs the Redis PING check and returns the result.
-func (c *RedisChecker) Execute(
+// Execute performs the check in a child process (spec 2026-12-29-02): the
+// driver trusts sizes the server announces, and parses its replies in
+// goroutines of its own, which nothing recovers.
+func (c *RedisChecker) Execute(ctx context.Context, config checkerdef.Config) (*checkerdef.Result, error) {
+	cfg, err := checkerdef.AssertConfig[*RedisConfig](config)
+	if err != nil {
+		return nil, err
+	}
+
+	return isolation.Execute(ctx, c.Type(), cfg, cmp.Or(cfg.Timeout, defaultTimeout))
+}
+
+// execute performs the Redis PING check in the child process and returns the result.
+func (c *RedisChecker) execute(
 	ctx context.Context,
 	config checkerdef.Config,
 ) (*checkerdef.Result, error) {
@@ -126,16 +140,17 @@ func setRedisDialer(
 		opts.Network = "unix"
 		opts.Addr = cfg.Socket
 		opts.Dialer = checkerdef.LocalSocketDialer(ctx, cfg.Socket, timeout).DialContext
-	} else if dialer := checkerdef.TunnelDialerFrom(ctx); dialer != nil {
-		opts.Dialer = checkerdef.NoLocalSocketDialer(dialer).DialContext
-		output["tunneled"] = true
 	} else {
-		// Egress guard (spec 2026-09-25-19), a pass-through when not enforcing.
-		// The check sets no TLSConfig, so a (guarded) net.Dialer with go-redis's
-		// DialTimeout is its default dial. go-redis would switch to `unix` for
-		// an address starting with `/`: refused here (spec 2026-11-24-08).
+		// The tunnel, the egress guard (spec 2026-09-25-19) or a plain dialer
+		// with go-redis's DialTimeout; the check sets no TLSConfig. go-redis
+		// would switch to `unix` for an address starting with `/`: refused here
+		// (spec 2026-11-24-08).
 		opts.Dialer = checkerdef.NoLocalSocketDialer(
-			checkerdef.GuardedNetDialer(ctx, &net.Dialer{Timeout: timeout}),
+			checkerdef.OutboundDialerOr(ctx, &net.Dialer{Timeout: timeout}),
 		).DialContext
+
+		if checkerdef.Tunneled(ctx) {
+			output["tunneled"] = true
+		}
 	}
 }

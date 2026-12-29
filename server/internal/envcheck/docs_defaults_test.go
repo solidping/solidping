@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/defaults"
 	"github.com/fclairamb/solidping/server/internal/entitlements"
@@ -91,6 +92,7 @@ func splitRow(line string) []string {
 //
 //nolint:gochecknoglobals // test lookup table
 var docsDefaultAccessors = map[string]func(*config.Config) string{
+	"SP_CHECK_MEMORY_LIMIT_MB":  intOf(func(*config.Config) int { return isolation.DefaultMemoryLimit >> 20 }),
 	"SP_SERVER_CHECK_WORKER_NB": intOf(func(c *config.Config) int { return c.Server.CheckWorker.Nb }),
 	"SP_SERVER_JOB_WORKER_NB":   intOf(func(c *config.Config) int { return c.Server.JobWorker.Nb }),
 	"SP_SCHEDULING_FAST_LANE_RESERVED": intOf(func(c *config.Config) int {

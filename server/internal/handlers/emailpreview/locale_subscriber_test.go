@@ -28,7 +28,7 @@ var subscriberPreviews = map[string]subscriberPreview{
 		confirmText:    "You asked to receive status updates. Confirm your email address:",
 		updateSubject:  "Acme Status: Elevated error rates",
 		updateBody:     "You&#39;re receiving this because you subscribed to Acme Status.",
-		updateText:     "More information: https://solidping.example/s/acme/acme-status",
+		updateText:     "View status page: https://solidping.example/s/acme/acme-status",
 	},
 	"fr": {
 		confirmSubject: "Confirmez votre abonnement à Acme Status",
@@ -37,7 +37,7 @@ var subscriberPreviews = map[string]subscriberPreview{
 		confirmEnglish: "You asked to receive",
 		updateSubject:  "Acme Status : Taux d'erreur élevé",
 		updateBody:     "Vous recevez cet e-mail dans le cadre de votre abonnement à Acme Status.",
-		updateText:     "Plus d'informations : https://solidping.example/s/acme/acme-status",
+		updateText:     "Voir la page de statut : https://solidping.example/s/acme/acme-status",
 		updateEnglish:  "You&#39;re receiving this",
 	},
 	"de": {
@@ -47,7 +47,7 @@ var subscriberPreviews = map[string]subscriberPreview{
 		confirmEnglish: "You asked to receive",
 		updateSubject:  "Acme Status: Erhöhte Fehlerraten",
 		updateBody:     "Sie erhalten diese E-Mail, weil Sie Acme Status abonniert haben.",
-		updateText:     "Weitere Informationen: https://solidping.example/s/acme/acme-status",
+		updateText:     "Statusseite anzeigen: https://solidping.example/s/acme/acme-status",
 		updateEnglish:  "You&#39;re receiving this",
 	},
 	"es": {
@@ -57,7 +57,7 @@ var subscriberPreviews = map[string]subscriberPreview{
 		confirmEnglish: "You asked to receive",
 		updateSubject:  "Acme Status: Tasas de error elevadas",
 		updateBody:     "Recibes este correo porque te suscribiste a Acme Status.",
-		updateText:     "Más información: https://solidping.example/s/acme/acme-status",
+		updateText:     "Ver la página de estado: https://solidping.example/s/acme/acme-status",
 		updateEnglish:  "You&#39;re receiving this",
 	},
 }

@@ -1,0 +1,66 @@
+{
+  "unsubscribe": {
+    "choice": {
+      "title": "Afmelden voor alerts van SolidPing",
+      "intro": "Je meldt <strong>{email}</strong> af voor e-mails met incidentalerts.",
+      "checkOnly": "Alleen afmelden voor {check}",
+      "wholeOrg": "Afmelden voor alle alertmails van deze organisatie",
+      "undoHint": "Je kunt dit op elk moment ongedaan maken via de bevestigingspagina die je na het afmelden ziet, zolang deze link niet is verlopen."
+    },
+    "success": {
+      "title": "Afgemeld",
+      "org": "<strong>{email}</strong> ontvangt geen alertmails meer van deze organisatie.",
+      "check": "<strong>{email}</strong> ontvangt geen alerts meer voor {check}.",
+      "thisCheck": "<strong>{email}</strong> ontvangt geen alerts meer voor deze check.",
+      "othersUnaffected": "Voor andere ontvangers van deze alerts verandert er niets.",
+      "changedMind": "Van gedachten veranderd?",
+      "undo": "Ongedaan maken en weer aanmelden"
+    },
+    "resubscribed": {
+      "title": "Weer aangemeld",
+      "body": "Je ontvangt hiervoor weer alertmails."
+    },
+    "missing": {
+      "title": "Token ontbreekt",
+      "undoTitle": "Parameters ontbreken",
+      "heading": "Er ontbreken parameters in de link",
+      "body": "In deze URL ontbreken verplichte parameters. Gebruik de volledige link uit de oorspronkelijke e-mail."
+    },
+    "invalid": {
+      "title": "Ongeldige of verlopen link",
+      "heading": "Deze link is ongeldig of verlopen",
+      "body": "De afmeldlink kon niet worden gecontroleerd of is verlopen. Heb je een recentere alertmail? Probeer dan de link uit dat bericht."
+    },
+    "orgNotFound": {
+      "title": "Organisatie niet gevonden",
+      "body": "De organisatie waar deze link naar verwijst, bestaat niet meer."
+    }
+  },
+  "ack": {
+    "success": {
+      "title": "Incident bevestigd",
+      "thanks": "Bedankt, het incident is bevestigd.",
+      "redirecting": "Je gaat over {countdown} naar het incident…",
+      "goNow": "Nu naar het incident"
+    },
+    "expired": {
+      "title": "Link verlopen",
+      "heading": "Deze link is verlopen",
+      "body_one": "Links om direct te bevestigen zijn {count} dag geldig. Open het dashboard om dit incident zelf te bevestigen.",
+      "body_other": "Links om direct te bevestigen zijn {count} dagen geldig. Open het dashboard om dit incident zelf te bevestigen."
+    },
+    "invalid": {
+      "title": "Ongeldige link",
+      "heading": "Deze link is ongeldig",
+      "body": "De bevestigingslink kon niet worden gecontroleerd. Heb je een geldige e-mailmelding? Probeer dan de link uit dat bericht, of open het dashboard om zelf te bevestigen."
+    },
+    "missingToken": {
+      "title": "Token ontbreekt",
+      "body": "In deze URL ontbreekt de queryparameter <code>token</code>. Gebruik de volledige link uit de oorspronkelijke e-mail."
+    },
+    "error": {
+      "title": "Er is iets misgegaan",
+      "body": "We konden het incident niet bevestigen. Probeer het opnieuw, of open het dashboard om zelf te bevestigen."
+    }
+  }
+}

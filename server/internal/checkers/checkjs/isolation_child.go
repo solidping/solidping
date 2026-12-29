@@ -7,24 +7,12 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"runtime"
-	"runtime/debug"
-	"runtime/metrics"
 	"strings"
 	"time"
 
 	"github.com/dop251/goja"
-)
 
-const (
-	// childWatchInterval is how often the child's watchdog reads its heap.
-	childWatchInterval = 2 * time.Millisecond
-	// childGCPercent is the share of the limit the Go GC aims under.
-	childGCPercent = 80
-	// childMaxProcs keeps a child to a couple of threads.
-	childMaxProcs = 2
-	// percent converts childGCPercent.
-	percent = 100
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 // childExtraGlobals lets a test binary add globals to its children.
@@ -82,7 +70,8 @@ func runChildProcess(stdin io.Reader, stdout io.Writer) int {
 
 	setup := msg.Init
 
-	limitChildMemory(setup.MemoryLimit)
+	limit := childMemoryLimit(setup)
+	isolation.LimitMemory(limit)
 
 	deadline := time.Unix(0, setup.DeadlineNs)
 
@@ -129,8 +118,8 @@ func runChildProcess(stdin io.Reader, stdout io.Writer) int {
 
 	result := jsr.runScript(start, cfg.Timeout)
 
-	if peakedOverLimit(setup.MemoryLimit) {
-		return childExitMemory
+	if isolation.PeakedOverLimit(limit) {
+		return isolation.ExitMemory
 	}
 
 	done := &wireResult{
@@ -149,80 +138,13 @@ func runChildProcess(stdin io.Reader, stdout io.Writer) int {
 	return 0
 }
 
-// limitChildMemory caps the child: a hard limit where the platform has one
-// (rlimit on Linux), the Go GC aiming under the limit, and a watchdog that
-// exits with childExitMemory once the heap passes it.
-func limitChildMemory(limit int64) {
-	if limit <= 0 {
-		limit = defaultChildMemoryLimit
+// childMemoryLimit is the memory limit init asks for, or the default one.
+func childMemoryLimit(setup *wireInit) int64 {
+	if setup.MemoryLimit > 0 {
+		return setup.MemoryLimit
 	}
 
-	runtime.GOMAXPROCS(childMaxProcs)
-	debug.SetMemoryLimit(limit * childGCPercent / percent)
-
-	if err := setChildRlimit(limit); err != nil {
-		fmt.Fprintln(os.Stderr, "solidping js child: rlimit:", err)
-	}
-
-	go watchChildMemory(limit)
-}
-
-// watchChildMemory exits the process once its heap passes limit. goja cannot
-// interrupt a native call, so this is what stops one that allocates.
-func watchChildMemory(limit int64) {
-	samples := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}}
-
-	for {
-		metrics.Read(samples)
-
-		heap := samples[0].Value
-		if heap.Kind() == metrics.KindUint64 && heap.Uint64() > uint64(limit) && stillOverAfterGC(samples, limit) {
-			fmt.Fprintf(os.Stderr, "solidping js child: out of memory: heap over the %d MiB limit\n", limit/bytesPerMiB)
-			os.Exit(childExitMemory)
-		}
-
-		time.Sleep(childWatchInterval)
-	}
-}
-
-// peakedOverLimit reports, once the script is done, whether it went over the
-// limit in a way the watchdog can miss: a single native call (flattening a
-// 256 MiB rope) allocates past the limit and frees it again within a few
-// milliseconds, so a sample taken every childWatchInterval may never see it.
-// The collector has not run yet, so the heap still shows the peak. The soft
-// limit keeps the heap well under the hard one otherwise, so only an
-// allocation that jumped over it shows here.
-func peakedOverLimit(limit int64) bool {
-	if limit <= 0 {
-		limit = defaultChildMemoryLimit
-	}
-
-	samples := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}}
-	metrics.Read(samples)
-
-	heap := samples[0].Value
-	if heap.Kind() != metrics.KindUint64 || heap.Uint64() <= uint64(limit) {
-		return false
-	}
-
-	fmt.Fprintf(os.Stderr, "solidping js child: out of memory: heap over the %d MiB limit\n", limit/bytesPerMiB)
-
-	return true
-}
-
-// stillOverAfterGC reports whether the heap is over limit once the garbage is
-// collected. The heap-objects metric counts the garbage the GC has not freed
-// yet, which a native call producing many short-lived strings (a replace with a
-// $' template, a few MiB per match) piles up faster than a GC on two threads
-// frees it: killing on that figure refused a script the memory budget was
-// about to refuse itself, with the budget's clear error.
-func stillOverAfterGC(samples []metrics.Sample, limit int64) bool {
-	runtime.GC()
-	metrics.Read(samples)
-
-	heap := samples[0].Value
-
-	return heap.Kind() != metrics.KindUint64 || heap.Uint64() > uint64(limit)
+	return defaultChildMemoryLimit
 }
 
 // roundTrip sends msg and reads the parent's answer.
