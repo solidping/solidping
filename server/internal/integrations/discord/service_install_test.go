@@ -245,11 +245,21 @@ func (f *fakeDiscord) messages() []postedMessage {
 
 // installState mints a valid install state the way BuildInstallURL does, and
 // returns the nonce so a test can drive HandleOAuthCallback end to end.
+// The installer is a new admin of the org, or nobody for a direct install.
 // installState returns the state, then the browser binding.
 func installState(ctx context.Context, t *testing.T, svc *Service, orgSlug string) (string, string) {
 	t.Helper()
 
-	authorizeURL, binding, err := svc.BuildInstallURL(ctx, "", orgSlug)
+	installerUID := ""
+
+	if orgSlug != "" {
+		org, err := svc.db.GetOrganizationBySlug(ctx, orgSlug)
+		require.NoError(t, err)
+
+		installerUID = seedMember(ctx, t, svc, org.UID, models.MemberRoleAdmin).UID
+	}
+
+	authorizeURL, binding, err := svc.BuildInstallURL(ctx, "", orgSlug, installerUID)
 	require.NoError(t, err)
 
 	parsed, err := url.Parse(authorizeURL)
@@ -259,6 +269,20 @@ func installState(ctx context.Context, t *testing.T, svc *Service, orgSlug strin
 	require.NotEmpty(t, state)
 
 	return state, binding
+}
+
+// seedMember adds a new user to the org with the given role.
+func seedMember(
+	ctx context.Context, t *testing.T, svc *Service, orgUID string, role models.MemberRole,
+) *models.User {
+	t.Helper()
+
+	user := models.NewUser("")
+	user.Email = user.UID + "@acme.test"
+	require.NoError(t, svc.db.CreateUser(ctx, user))
+	require.NoError(t, svc.db.CreateOrganizationMember(ctx, models.NewOrganizationMember(orgUID, user.UID, role)))
+
+	return user
 }
 
 // completeInstall mints an install state for orgSlug and completes it from
@@ -277,7 +301,7 @@ func TestBuildInstallURL_RequestsBotScopesAndPermissions(t *testing.T) {
 	r := require.New(t)
 	ctx, svc, _ := setupDiscordService(t)
 
-	authorizeURL, _, err := svc.BuildInstallURL(ctx, "", "acme")
+	authorizeURL, _, err := svc.BuildInstallURL(ctx, "", "acme", "")
 	r.NoError(err)
 	r.True(strings.HasPrefix(authorizeURL, OAuthAuthorizeURL+"?"))
 

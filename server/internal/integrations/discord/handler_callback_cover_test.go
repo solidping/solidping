@@ -62,6 +62,8 @@ func TestInstallErrorReason(t *testing.T) {
 		ErrGuildMissing: "guild_missing",
 		ErrOAuthFailed:  "oauth_failed",
 		errAcmeBroke:    "unknown",
+
+		ErrInstallNotAuthorized: "install_not_authorized",
 	} {
 		require.Equal(t, want, installErrorReason(req, err))
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/checks"
+	"github.com/fclairamb/solidping/server/internal/integrations/installauth"
 )
 
 var (
@@ -310,13 +311,18 @@ type PendingLink struct {
 // when someone inside a Microsoft 365 tenant sends the bot this code — which
 // is the proof that the org asking for the link and the tenant being linked
 // are the same actor.
-func (s *Service) StartLink(ctx context.Context, orgUID, connectionUID string) (*PendingLink, error) {
-	conn, err := s.resolveLinkTarget(ctx, orgUID, connectionUID)
+//
+// userUID is the member asking. Naming an existing integration takes an org
+// admin: the code can point it at another tenant.
+func (s *Service) StartLink(ctx context.Context, orgUID, connectionUID, userUID string) (*PendingLink, error) {
+	conn, err := s.resolveLinkTarget(ctx, orgUID, connectionUID, userUID)
 	if err != nil {
 		return nil, err
 	}
 
-	code, err := generateLinkCode(ctx, s.db, orgUID, conn.UID)
+	code, err := generateLinkCode(ctx, s.db, &linkGrant{
+		orgUID: orgUID, connUID: conn.UID, userUID: userUID, existing: connectionUID != "",
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -336,7 +342,7 @@ func (s *Service) StartLink(ctx context.Context, orgUID, connectionUID string) (
 // the right type, and not already be linked), otherwise a freshly created
 // unlinked connection.
 func (s *Service) resolveLinkTarget(
-	ctx context.Context, orgUID, connectionUID string,
+	ctx context.Context, orgUID, connectionUID, userUID string,
 ) (*models.Integration, error) {
 	if connectionUID == "" {
 		return s.createUnlinkedConnection(ctx, orgUID)
@@ -357,6 +363,15 @@ func (s *Service) resolveLinkTarget(
 
 	if conn.Type != models.ConnectionTypeMSTeamsBot {
 		return nil, ErrNotMSTeamsBotChannel
+	}
+
+	installer, err := installauth.Authorize(ctx, s.db, orgUID, userUID)
+	if err != nil {
+		return nil, err
+	}
+
+	if targetErr := installer.CheckTarget(); targetErr != nil {
+		return nil, targetErr
 	}
 
 	settings, err := settingsOf(conn)
@@ -431,30 +446,70 @@ func (s *Service) LinkTenant(ctx context.Context, code string, activity *Activit
 		return nil, err
 	}
 
-	orgUID, connUID, err := redeemLinkCode(ctx, s.db, code)
+	grant, err := redeemLinkCode(ctx, s.db, code)
 	if err != nil {
 		return nil, err
 	}
 
-	if claimErr := s.clearDisplacedClaim(ctx, existing, connUID); claimErr != nil {
+	conn, err := s.loadLinkTarget(ctx, grant.orgUID, grant.connUID)
+	if err != nil {
+		return nil, err
+	}
+
+	previousTenantID, err := s.authorizeLink(ctx, grant, conn, tenantID)
+	if err != nil {
+		return nil, err
+	}
+
+	if claimErr := s.clearDisplacedClaim(ctx, existing, conn.UID); claimErr != nil {
 		return nil, claimErr
-	}
-
-	conn, err := s.loadLinkTarget(ctx, orgUID, connUID)
-	if err != nil {
-		return nil, err
 	}
 
 	if bindErr := s.bindTenant(ctx, conn, tenantID, activity); bindErr != nil {
 		return nil, bindErr
 	}
 
+	installauth.RecordMove(ctx, s.db, conn, grant.userUID, "tenant_id", previousTenantID, tenantID)
+
 	slog.InfoContext(ctx, "Linked Microsoft Teams tenant to organization",
-		"tenant_id", tenantID, "org_uid", orgUID, "connection_uid", conn.UID)
+		"tenant_id", tenantID, "org_uid", grant.orgUID, "connection_uid", conn.UID)
 
 	// Now that the tenant is bound, register the conversation the code was
 	// sent from and re-enable the row.
 	return s.HandleInstall(ctx, activity)
+}
+
+// authorizeLink checks a redeemed code against the state of its integration
+// now: both the minter's role and the integration may have changed since. It
+// returns the tenant the integration was linked to, "" when none.
+//
+// A live integration never moves to another tenant, like in resolveLinkTarget.
+// One that existed before the code, or was linked meanwhile with another code,
+// takes an admin.
+func (s *Service) authorizeLink(
+	ctx context.Context, grant *linkGrant, conn *models.Integration, tenantID string,
+) (string, error) {
+	settings, err := settingsOf(conn)
+	if err != nil {
+		return "", err
+	}
+
+	if settings.TenantID != "" && settings.TenantID != tenantID && settings.UninstalledAt == "" {
+		return "", ErrConnectionAlreadyLinked
+	}
+
+	installer, err := installauth.Authorize(ctx, s.db, grant.orgUID, grant.userUID)
+	if err != nil {
+		return "", err
+	}
+
+	if grant.existing || settings.TenantID != "" {
+		if targetErr := installer.CheckTarget(); targetErr != nil {
+			return "", targetErr
+		}
+	}
+
+	return settings.TenantID, nil
 }
 
 // clearDisplacedClaim decides what happens when another connection already

@@ -112,11 +112,23 @@ func TestDownloadManifestAndStartLinkCover(t *testing.T) {
 		return rec
 	}
 
-	withOrg := context.WithValue(ctx, base.ContextKeyOrganization, org)
+	withRole := func(role models.MemberRole) context.Context {
+		user, userErr := svc.db.GetUser(ctx, seedMember(ctx, t, svc, org.UID, role))
+		require.NoError(t, userErr)
+
+		return context.WithValue(
+			context.WithValue(ctx, base.ContextKeyOrganization, org), base.ContextKeyUser, user)
+	}
+	withOrg := withRole(models.MemberRoleAdmin)
+	asUser := withRole(models.MemberRoleUser)
 
 	require.Equal(t, http.StatusNotFound, link(ctx, "").Code, "no org in context")
 	require.Equal(t, http.StatusOK, link(withOrg, "").Code, "new unlinked connection")
 	require.Equal(t, http.StatusUnprocessableEntity, link(withOrg, "{nope").Code)
 	require.Equal(t, http.StatusNotFound, link(withOrg, `{"connectionUid":"does-not-exist"}`).Code)
 	require.Equal(t, http.StatusConflict, link(withOrg, `{"connectionUid":"`+conn.UID+`"}`).Code, "already linked")
+	require.Equal(t, http.StatusOK, link(asUser, "").Code, "a user may connect a new tenant")
+	require.Equal(t, http.StatusForbidden, link(asUser, `{"connectionUid":"`+conn.UID+`"}`).Code)
+	require.Equal(t, http.StatusUnauthorized,
+		link(context.WithValue(ctx, base.ContextKeyOrganization, org), "").Code, "no user in context")
 }
