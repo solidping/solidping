@@ -124,7 +124,7 @@
     },
     "features/check-types.md": {
       "sourceHash": "sha256:73e7dec4d208b1e185fa1867bb23785dc3ef6a2ef9d7c9ed3b95368b2ad4ccb9",
-      "translatedHash": "sha256:338f476dcd6f8a1619b31108bd32a200ca1bab307b6969787fd107ab4def7ce0"
+      "translatedHash": "sha256:0809314fe61741ca937e29d7cb16a44a5aeaa0443afa93e4108378199c27d474"
     },
     "features/config-as-code.md": {
       "sourceHash": "sha256:028d860bd037570192ed19ddf839852a5b4e118e68b6eac505f776b24cb81cdc",

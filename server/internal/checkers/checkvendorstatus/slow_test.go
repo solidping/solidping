@@ -50,7 +50,7 @@ func TestGoogleCloudAndAWSDocumentsParse(t *testing.T) {
 	} {
 		result, err := (&VendorStatusChecker{}).Execute(ctx, cfg)
 		require.NoError(t, err)
-		require.NotEqual(t, checkerdef.StatusError, result.Status, cfg.URL)
+		require.NotEqual(t, checkerdef.StatusError, result.Status, "%s: %v", cfg.URL, result.Output["error"])
 		require.NotEmpty(t, result.ConfigPatch["format"], cfg.URL)
 	}
 }
