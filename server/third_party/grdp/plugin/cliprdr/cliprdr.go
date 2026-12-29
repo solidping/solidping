@@ -2,6 +2,7 @@ package cliprdr
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"log/slog"
 	"unicode/utf16"
@@ -23,14 +24,10 @@ type CliprdrClient struct {
 }
 
 func NewCliprdrClient() *CliprdrClient {
-	c := &CliprdrClient{
+	return &CliprdrClient{
 		formatIdMap: make(map[uint32]uint32, 20),
 		reply:       make(chan []byte, 100),
 	}
-
-	go ClipWatcher(c)
-
-	return c
 }
 
 func (c *CliprdrClient) Sender(f core.ChannelSender) {
@@ -98,19 +95,18 @@ func (c *CliprdrClient) Process(s []byte) {
 }
 
 func (c *CliprdrClient) processClipCaps(b []byte) {
-	r := bytes.NewReader(b)
-	var cp CliprdrCapabilitiesPDU
-	err := struc.Unpack(r, &cp)
-	if err != nil {
-		slog.Error("Failed to unpack", "error", err)
+	// count(2) + pad(2), then the first set: type(2) + length(2) + version(4)
+	// + flags(4). Not unpacked by its count, which is the server's: 65,535 sets
+	// take 240 MB, whatever was sent.
+	if len(b) < 16 || binary.LittleEndian.Uint16(b) == 0 {
 		return
 	}
-	slog.Debug(fmt.Sprintf("Capabilities:%+v", cp))
-	c.useLongFormatNames = cp.CapabilitySets[0].GeneralFlags&CB_USE_LONG_FORMAT_NAMES != 0
-	c.streamFileClipEnabled = cp.CapabilitySets[0].GeneralFlags&CB_STREAM_FILECLIP_ENABLED != 0
-	c.fileClipNoFilePaths = cp.CapabilitySets[0].GeneralFlags&CB_FILECLIP_NO_FILE_PATHS != 0
-	c.canLockClipData = cp.CapabilitySets[0].GeneralFlags&CB_CAN_LOCK_CLIPDATA != 0
-	c.hasHugeFileSupport = cp.CapabilitySets[0].GeneralFlags&CB_HUGE_FILE_SUPPORT_ENABLED != 0
+	flags := binary.LittleEndian.Uint32(b[12:])
+	c.useLongFormatNames = flags&CB_USE_LONG_FORMAT_NAMES != 0
+	c.streamFileClipEnabled = flags&CB_STREAM_FILECLIP_ENABLED != 0
+	c.fileClipNoFilePaths = flags&CB_FILECLIP_NO_FILE_PATHS != 0
+	c.canLockClipData = flags&CB_CAN_LOCK_CLIPDATA != 0
+	c.hasHugeFileSupport = flags&CB_HUGE_FILE_SUPPORT_ENABLED != 0
 	slog.Debug("UseLongFormatNames", "value", c.useLongFormatNames)
 	slog.Debug("StreamFileClipEnabled", "value", c.streamFileClipEnabled)
 	slog.Debug("FileClipNoFilePaths", "value", c.fileClipNoFilePaths)

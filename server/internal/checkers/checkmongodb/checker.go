@@ -2,6 +2,7 @@
 package checkmongodb
 
 import (
+	"cmp"
 	"context"
 	"net"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkmongodb/config"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 const microsecondsPerMilli = 1000.0
@@ -32,8 +34,20 @@ func (c *MongoDBChecker) Validate(spec *checkerdef.CheckSpec) error {
 	return checkconfig.ValidateSpec(spec)
 }
 
-// Execute performs the MongoDB ping check and returns the result.
-func (c *MongoDBChecker) Execute(
+// Execute performs the check in a child process (spec 2026-12-29-02): the
+// driver allocates sizes the server announces, and an out of memory of the Go
+// runtime ends the process.
+func (c *MongoDBChecker) Execute(ctx context.Context, config checkerdef.Config) (*checkerdef.Result, error) {
+	cfg, err := checkerdef.AssertConfig[*MongoDBConfig](config)
+	if err != nil {
+		return nil, err
+	}
+
+	return isolation.Execute(ctx, c.Type(), cfg, cmp.Or(cfg.Timeout, defaultTimeout))
+}
+
+// execute performs the MongoDB ping check in the child process and returns the result.
+func (c *MongoDBChecker) execute(
 	ctx context.Context,
 	config checkerdef.Config,
 ) (*checkerdef.Result, error) {
@@ -54,23 +68,17 @@ func (c *MongoDBChecker) Execute(
 
 	clientOpts := clientOptions(cfg, timeout)
 
-	// Tunneled: dial through the bastion. mongo-driver's ContextDialer matches
-	// checkerdef.ContextDialer, and the driver hands it the raw host:port (no
-	// local resolution), so the bastion resolves the hostname. Untunneled, no
-	// dialer is set and the driver uses its default net.Dialer byte-for-byte.
+	// The driver hands the dialer the raw host:port (no local resolution), so
+	// a tunnel's bastion resolves the hostname, and layers TLS above it.
 	tunneled := false
 	if cfg.Socket != "" {
 		// Unix socket (spec 2026-11-24-04): the shared dialer applies every
 		// gate; Direct stops the driver discovering other members by hostname.
 		clientOpts.SetDialer(checkerdef.LocalSocketDialer(ctx, cfg.Socket, timeout)).SetDirect(true)
-	} else if dialer := checkerdef.TunnelDialerFrom(ctx); dialer != nil {
-		clientOpts.SetDialer(dialer)
+	} else {
+		clientOpts.SetDialer(checkerdef.OutboundDialerOr(ctx, &net.Dialer{Timeout: timeout}))
 
-		tunneled = true
-	} else if checkerdef.EgressEnforcing(ctx) {
-		// Egress guard (spec 2026-09-25-19). The driver layers TLS above this
-		// dialer itself, so only the TCP connect changes.
-		clientOpts.SetDialer(checkerdef.GuardedNetDialer(ctx, &net.Dialer{Timeout: timeout}))
+		tunneled = checkerdef.Tunneled(ctx)
 	}
 
 	client, err := mongo.Connect(clientOpts)

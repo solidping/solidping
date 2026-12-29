@@ -1,0 +1,89 @@
+{
+  "title": "Afhankelijkheden",
+  "purpose": "Hoe checks van elkaar afhangen: zie wat werkt en waar een storing begon.",
+  "actions": {
+    "fit": "Passend maken",
+    "copyMermaid": "Kopiëren als Mermaid",
+    "copyMermaidTitle": "Kopieer de afhankelijkheden als Mermaid-stroomschema, om in documentatie te plakken of aan een AI-agent te geven",
+    "copyMermaidDone": "Mermaid-schema gekopieerd",
+    "copyMermaidFailed": "Kan het Mermaid-schema niet kopiëren",
+    "zoomIn": "Inzoomen",
+    "zoomOut": "Uitzoomen",
+    "clearFocus": "Focus opheffen",
+    "expandAll": "Alles uitklappen",
+    "collapse": "Inklappen",
+    "expandConfirmTitle": "{{count}} knooppunten tekenen?",
+    "expandConfirmBody": "Grote schema’s worden traag. Met filters of de focus op één knooppunt maak je het sneller kleiner.",
+    "confirm": "Toch uitklappen",
+    "cancel": "Annuleren",
+    "expandDisabledTitle": "Te veel knooppunten om te tekenen. Gebruik de filters, het zoekveld of de focus.",
+    "nothingHiddenTitle": "Alles wordt al getoond.",
+    "showHidden": "De {{count}} verborgen afhankelijke checks tonen"
+  },
+  "filters": {
+    "search": "Zoeken",
+    "searchPlaceholder": "Zoek op naam of slug…",
+    "status": "Status",
+    "allStatuses": "Alle statussen",
+    "type": "Type",
+    "allTypes": "Alle types",
+    "group": "Groep",
+    "allGroups": "Alle groepen",
+    "kind": "Soort verbinding",
+    "kindAll": "Alle verbindingen",
+    "kindHard": "Hard",
+    "kindSoft": "Zacht",
+    "showDisconnected": "Losse checks tonen",
+    "clear": "Filters wissen",
+    "activeCount": "{{count}} actief"
+  },
+  "hiddenCount": "+{{count}} verborgen",
+  "status": {
+    "up": "OK",
+    "down": "Down",
+    "warning": "Waarschuwing",
+    "degraded": "Verminderd",
+    "stale": "Verouderd",
+    "validating": "Wordt getest",
+    "created": "Aangemaakt",
+    "unknown": "Onbekend"
+  },
+  "incident": {
+    "rootCause": "Open incident: begin van de keten",
+    "rolledUp": "Incident samengevoegd onder een ander knooppunt"
+  },
+  "empty": {
+    "noDependenciesTitle": "Nog geen afhankelijkheden",
+    "noDependenciesBody": "Een afhankelijkheid verbindt een check met een andere: als de bovenliggende check mislukt, worden de oproepen van de onderliggende check daaronder samengevoegd in plaats van apart verstuurd. Open een check, kies Bewerken en voeg bij Afhankelijkheden bovenliggende checks toe om je schema op te bouwen.",
+    "noDependenciesAction": "De lijst met checks openen",
+    "noMatchesTitle": "Niets voldoet aan deze filters",
+    "noMatchesBody": "Verruim de filters voor status, type of zoekopdracht.",
+    "noMatchesAction": "Filters wissen"
+  },
+  "cycle": {
+    "banner": "Er zit een kringverwijzing in de afhankelijkheden, dus er is één verbinding genegeerd om het schema te tekenen. Normaal wordt dit voorkomen: meld dit alsjeblieft."
+  },
+  "focusedOn": "Focus op {{name}}: de naaste afhankelijkheden worden getoond.",
+  "node": {
+    "label": "{{name}}: {{status}}",
+    "groupPrefix": "Groep: {{group}}"
+  },
+  "a11y": {
+    "tableLabel": "Afhankelijkheden als lijst",
+    "statusColumn": "Status",
+    "nameColumn": "Naam",
+    "typeColumn": "Type",
+    "groupColumn": "Groep",
+    "canvasLabel": "Schema van de afhankelijkheden. Gebruik de pijltjestoetsen om tussen knooppunten te bewegen, Enter om te openen, F voor de focus en Escape om die op te heffen."
+  },
+  "panel": {
+    "disabled": "Uitgeschakeld",
+    "checkType": "Checktype",
+    "group": "Checkgroep",
+    "lastStatusChange": "Laatste statuswijziging",
+    "openCheck": "Check openen",
+    "editDependencies": "Afhankelijkheden bewerken",
+    "openIncidents": "Open incidenten",
+    "focus": "Focus op dit knooppunt"
+  }
+}

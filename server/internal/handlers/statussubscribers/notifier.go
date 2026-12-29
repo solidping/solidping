@@ -17,6 +17,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/i18n/recipient"
 	"github.com/fclairamb/solidping/server/internal/incidentlinks"
 	"github.com/fclairamb/solidping/server/internal/signingkeys"
+	"github.com/fclairamb/solidping/server/internal/statuspagelock"
 )
 
 // Compile-time assertion that *Notifier satisfies the statusupdates fan-out hook.
@@ -74,7 +75,11 @@ type UpdateEvent struct {
 	Title         string
 	BodyMarkdown  string
 	LinkURL       *string
-	PageName      string
+	// PageURL is the public address of the status page. The fan-out fills it
+	// (statusPageLink) so no producer can forget it. Empty when the page has no
+	// address a visitor can open.
+	PageURL  string
+	PageName string
 	// IncidentUpdateCount is the number of updates already published for the
 	// incident (excluding this one). Zero means this is the first update for
 	// the incident, which maps to the incident-opened template.
@@ -171,6 +176,9 @@ func (n *Notifier) notify(ctx context.Context, event *UpdateEvent) {
 	kind := mailKindForUpdate(event)
 	localeOf := subscriberLocales(ctx, n.db)
 
+	// One lookup per wave: every subscriber passed is on the same page.
+	event.PageURL = n.statusPageLink(ctx, subs[0].OrganizationUID, event.StatusPageUID)
+
 	for _, sub := range subs {
 		// A subscriber the circuit breaker disabled is skipped but NOT deleted:
 		// the row is the operator's only record that the endpoint broke.
@@ -196,6 +204,40 @@ func (n *Notifier) notify(ctx context.Context, event *UpdateEvent) {
 				"subscriberUid", sub.UID, "channel", string(sub.Channel))
 		}
 	}
+}
+
+// statusPageLink returns the public address of a status page: its own domain
+// once verified, else its /s/{org}/{page} path on this instance.
+//
+// It returns "" for a page visitors cannot open (private or disabled) and when
+// the page cannot be read: the message then goes out without the link, which
+// beats a link that answers 404, and beats no message.
+func (n *Notifier) statusPageLink(ctx context.Context, orgUID, statusPageUID string) string {
+	page, err := n.db.GetStatusPage(ctx, orgUID, statusPageUID)
+	if err != nil {
+		n.logger.WarnContext(ctx, "status subscriber fan-out: page lookup failed, sending without its link",
+			"statusPageUid", statusPageUID, "error", err)
+
+		return ""
+	}
+
+	if !statuspagelock.Visible(page) {
+		return ""
+	}
+
+	if page.CustomDomain != nil && *page.CustomDomain != "" && page.CustomDomainVerifiedAt != nil {
+		return "https://" + *page.CustomDomain + "/"
+	}
+
+	org, err := n.db.GetOrganization(ctx, orgUID)
+	if err != nil {
+		n.logger.WarnContext(ctx, "status subscriber fan-out: organization lookup failed, sending without the page link",
+			"statusPageUid", statusPageUID, "error", err)
+
+		return ""
+	}
+
+	return statusPageURL(n.baseURL, org.Slug, page.Slug)
 }
 
 // subscriberLocales returns the language each subscriber of one status page
@@ -280,6 +322,7 @@ func (n *Notifier) sendOne(
 		Title:          event.Title,
 		BodyMarkdown:   event.BodyMarkdown,
 		UnsubscribeURL: unsubscribeURL(n.baseURL, token),
+		PageURL:        event.PageURL,
 	}
 
 	if event.LinkURL != nil {
@@ -291,6 +334,7 @@ func (n *Notifier) sendOne(
 		"Title":                    data.Title,
 		"BodyMarkdown":             data.BodyMarkdown,
 		"LinkURL":                  data.LinkURL,
+		"PageURL":                  data.PageURL,
 		"PageName":                 data.PageName,
 		"SubscriberUnsubscribeURL": data.UnsubscribeURL,
 		"ComponentLines":           componentLines(loc, event),

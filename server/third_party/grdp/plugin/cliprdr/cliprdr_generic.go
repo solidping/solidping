@@ -34,14 +34,6 @@ func GetFormatList() []CliprdrFormat {
 	return formats
 }
 
-// ClipWatcher is a no-op in generic mode
-func ClipWatcher(c *CliprdrClient) {
-	slog.Debug("Generic clipboard watcher (text-only mode) started")
-	// In generic mode, we don't actively monitor system clipboard
-	// Format list is provided statically
-	select {} // Block indefinitely
-}
-
 // Stub functions for compatibility (no-op in generic mode)
 
 func OpenClipboard(hwnd uintptr) bool {

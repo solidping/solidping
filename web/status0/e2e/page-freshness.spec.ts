@@ -2,8 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { API_BASE as BASE, STATUS_BASE } from "./fixtures";
 
 /**
- * The line under the status banner that says how old the data on screen is, and
- * when the page refreshes next. The API is mocked, so a refresh can be made to
+ * The text to the right of the page title that says how old the data on screen
+ * is, and when the page refreshes next. The API is mocked, so a refresh can be made to
  * fail, and the clock is Playwright's, so nothing waits for a real interval.
  */
 const ORG = "e2e-page-freshness";
@@ -108,6 +108,33 @@ test.describe("Status page freshness", () => {
     );
     await expect(page.getByTestId("page-next-refresh")).toHaveCount(0);
   });
+
+  for (const width of [390, 1280]) {
+    test(`sits beside the title and takes no height at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openPage(page, 60);
+
+      const title = page.locator(".sp-page-title");
+      const line = page.getByTestId("page-freshness");
+      const banner = page.getByTestId("overall-status-banner");
+      await expect(page.getByTestId("page-next-refresh")).toBeVisible();
+      const [t, l, before] = await Promise.all([
+        title.boundingBox(),
+        line.boundingBox(),
+        banner.boundingBox(),
+      ]);
+      expect(l!.x).toBeGreaterThanOrEqual(t!.x + t!.width);
+      expect(l!.y).toBeGreaterThanOrEqual(t!.y);
+
+      await page.addStyleTag({
+        content: ".sp-last-updated { display: none; }",
+      });
+      await expect(line).toBeHidden();
+      expect((await banner.boundingBox())!.y).toBe(before!.y);
+    });
+  }
 
   test("fits a phone screen", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });

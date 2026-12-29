@@ -11,6 +11,7 @@ import jaStatus from "../../locales/ja/status.json";
 import koStatus from "../../locales/ko/status.json";
 import itStatus from "../../locales/it/status.json";
 import ukStatus from "../../locales/uk/status.json";
+import nlStatus from "../../locales/nl/status.json";
 import ptBRStatus from "../../locales/pt-BR/status.json";
 import ptPTStatus from "../../locales/pt-PT/status.json";
 
@@ -80,6 +81,7 @@ describe("maintenanceUntilFurtherNotice locale parity", () => {
     ko: koStatus.maintenanceUntilFurtherNotice,
     it: itStatus.maintenanceUntilFurtherNotice,
     uk: ukStatus.maintenanceUntilFurtherNotice,
+    nl: nlStatus.maintenanceUntilFurtherNotice,
     "pt-BR": ptBRStatus.maintenanceUntilFurtherNotice,
     "pt-PT": ptPTStatus.maintenanceUntilFurtherNotice,
   };
@@ -87,7 +89,7 @@ describe("maintenanceUntilFurtherNotice locale parity", () => {
   const en = enStatus.maintenanceUntilFurtherNotice;
 
   it("exists in every non-English catalog and is not an English copy", () => {
-    expect(Object.keys(CATALOGS).length).toBe(12);
+    expect(Object.keys(CATALOGS).length).toBe(13);
     for (const [locale, value] of Object.entries(CATALOGS)) {
       expect(value, `${locale} must translate the key`).toBeTruthy();
       expect(value, `${locale} must not copy English`).not.toBe(en);

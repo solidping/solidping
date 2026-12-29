@@ -2,7 +2,6 @@ package checkjs
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,14 +11,13 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/dop251/goja"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 // A js script runs in a child process of the same binary (spec 2026-11-02-06):
@@ -38,9 +36,6 @@ const (
 	// subcommand: any binary linking this package becomes a child when it is
 	// set (see the init in isolation_child.go).
 	childEnvVar = "SP_JS_CHILD"
-	// childExitMemory is the child's exit code when its memory watchdog
-	// fired.
-	childExitMemory = 3
 	// defaultChildMemoryLimit is the child's heap limit.
 	defaultChildMemoryLimit = 256 << 20
 	// minChildMemoryLimit is the smallest limit SP_JS_MEMORY_LIMIT_MB may set.
@@ -49,14 +44,12 @@ const (
 	// report before it is killed: the interrupt lands at the next
 	// instruction, so only a stuck native call needs it.
 	childKillGrace = time.Second
-	// childStderrCap bounds what is kept of the child's stderr.
-	childStderrCap = 16 << 10
 	// encodeMaxNodes bounds the nodes a served value is walked into.
 	encodeMaxNodes = 1 << 20
 	// encodeMaxDepth bounds how deep a served value is walked.
 	encodeMaxDepth = 64
 	// bytesPerMiB converts SP_JS_MEMORY_LIMIT_MB.
-	bytesPerMiB = 1 << 20
+	bytesPerMiB = isolation.BytesPerMiB
 )
 
 // goErrorName is the name of the error goja wraps a Go error in.
@@ -67,7 +60,6 @@ var (
 	errChildProtocol = errors.New("unexpected message from the script process")
 	errUnknownHandle = errors.New("unknown binding handle")
 	errValueTooLarge = errors.New("value too large or too deep to cross to the script process")
-	errNoChildBinary = errors.New("the script process binary is unknown")
 )
 
 // IsolationSettings decides how scripts run.
@@ -228,35 +220,6 @@ func (r *jsRuntime) isolationError(start time.Time, msg string) *checkerdef.Resu
 	}
 }
 
-// cappedBuffer keeps the first cap bytes written to it.
-type cappedBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-	cap int
-}
-
-func (b *cappedBuffer) Write(data []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-
-	if room := b.cap - b.buf.Len(); room > 0 {
-		if len(data) > room {
-			b.buf.Write(data[:room])
-		} else {
-			b.buf.Write(data)
-		}
-	}
-
-	return len(data), nil
-}
-
-func (b *cappedBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-
-	return b.buf.String()
-}
-
 // childOutcome is how the child's run ended, as the parent saw it.
 type childOutcome struct {
 	done     *wireResult
@@ -288,8 +251,8 @@ func (c *hostChannel) runChild(
 	if exe == "" {
 		var err error
 
-		if exe, err = os.Executable(); err != nil {
-			return nil, fmt.Errorf("%w: %w", errNoChildBinary, err)
+		if exe, err = isolation.Executable(); err != nil {
+			return nil, err
 		}
 	}
 
@@ -316,7 +279,7 @@ func (c *hostChannel) runChild(
 	cmd.Env = append([]string{childEnvVar + "=1"}, childExtraEnv...)
 	cmd.WaitDelay = childKillGrace
 
-	stderr := &cappedBuffer{cap: childStderrCap}
+	stderr := &isolation.CappedBuffer{Cap: isolation.StderrCap}
 	cmd.Stderr = stderr
 
 	stdin, err := cmd.StdinPipe()
@@ -329,7 +292,7 @@ func (c *hostChannel) runChild(
 		return nil, fmt.Errorf("stdout: %w", err)
 	}
 
-	cleanup, err := configureChildCmd(cmd, settings)
+	cleanup, err := isolation.ConfigureCmd(cmd, "js", settings.CgroupDir, settings.MemoryLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -627,7 +590,7 @@ func (r *jsRuntime) outcomeResult(
 			Output: r.buildOutput("script timed out after " + timeout.String() +
 				": the script process did not return from a native call and was killed"),
 		}
-	case childOutOfMemory(outcome):
+	case isolation.DiedOutOfMemory(outcome.stderr, outcome.waitErr):
 		return &checkerdef.Result{
 			Status:   checkerdef.StatusError,
 			Duration: duration,
@@ -644,29 +607,6 @@ func (r *jsRuntime) outcomeResult(
 	}
 }
 
-// childOutOfMemory reports whether the child died of its memory limit: its
-// watchdog fired, the Go runtime could not map more memory under the
-// rlimit, or the kernel (a cgroup) killed it.
-func childOutOfMemory(outcome *childOutcome) bool {
-	if strings.Contains(outcome.stderr, "out of memory") {
-		return true
-	}
-
-	var exitErr *exec.ExitError
-	if !errors.As(outcome.waitErr, &exitErr) {
-		return false
-	}
-
-	if exitErr.ExitCode() == childExitMemory {
-		return true
-	}
-
-	// SIGKILL the parent did not send: the OOM killer.
-	status, ok := exitErr.Sys().(syscall.WaitStatus)
-
-	return ok && status.Signaled() && status.Signal() == syscall.SIGKILL
-}
-
 // childExitReason describes an unexpected exit.
 func childExitReason(outcome *childOutcome) string {
 	reason := "no result"
@@ -676,24 +616,9 @@ func childExitReason(outcome *childOutcome) string {
 		reason = outcome.protoErr.Error()
 	}
 
-	if line := lastLine(outcome.stderr); line != "" {
+	if line := isolation.DeathLine(outcome.stderr); line != "" {
 		reason += " (" + line + ")"
 	}
 
 	return reason
-}
-
-// lastLine is the line of text saying what happened: a Go panic or fatal
-// error when there is one, the last line otherwise.
-func lastLine(text string) string {
-	for line := range strings.SplitSeq(strings.TrimSpace(text), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "panic:") || strings.HasPrefix(line, "fatal error:") {
-			return line
-		}
-	}
-
-	lines := strings.Split(strings.TrimSpace(text), "\n")
-
-	return strings.TrimSpace(lines[len(lines)-1])
 }

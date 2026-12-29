@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 // The test binary is the script child too (it links this package): children
@@ -284,9 +285,10 @@ func TestLastLine(t *testing.T) {
 	t.Parallel()
 
 	r := require.New(t)
-	r.Equal("fatal error: runtime: out of memory", lastLine("\nfatal error: runtime: out of memory\n\ngoroutine 1\n"))
-	r.Equal("b", lastLine("a\nb\n"))
-	r.Empty(strings.TrimSpace(lastLine("")))
+	r.Equal("fatal error: runtime: out of memory",
+		isolation.DeathLine("\nfatal error: runtime: out of memory\n\ngoroutine 1\n"))
+	r.Equal("b", isolation.DeathLine("a\nb\n"))
+	r.Empty(strings.TrimSpace(isolation.DeathLine("")))
 }
 
 // parentHeapBound is how much the parent's heap may grow while it serves a

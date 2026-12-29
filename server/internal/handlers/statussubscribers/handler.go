@@ -271,11 +271,7 @@ func acceptLanguage(header string) string {
 }
 
 func (h *Handler) statusPageURL(orgSlug, pageSlug string) string {
-	if orgSlug == "" || pageSlug == "" {
-		return ""
-	}
-
-	return fmt.Sprintf("%s%s/%s/%s", h.baseURL(), config.StatusBasePath, orgSlug, pageSlug)
+	return statusPageURL(h.baseURL(), orgSlug, pageSlug)
 }
 
 // CreateEndpointSubscriber handles

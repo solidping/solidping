@@ -1,0 +1,250 @@
+{
+  "unknownCheck": "Onbekende check",
+  "someone": "Iemand",
+  "checkLink": "<a href=\"{url}\">{check}</a>",
+  "channel": {
+    "slack": "Slack",
+    "discord": "Discord",
+    "telegram": "Telegram",
+    "mattermost": "Mattermost",
+    "email": "e-mail",
+    "phone": "telefoon"
+  },
+  "via": {
+    "slack": "via Slack",
+    "discord": "via Discord",
+    "telegram": "via Telegram",
+    "mattermost": "via Mattermost",
+    "email": "via e-mail",
+    "phone": "via telefoon"
+  },
+  "pill": {
+    "down": "Down",
+    "recovered": "Hersteld",
+    "checkDeleted": "Check verwijderd",
+    "checkDisabled": "Check uitgeschakeld",
+    "escalated": "Geëscaleerd",
+    "reopened": "Heropend",
+    "comment": "Opmerking",
+    "acknowledged": "Bevestigd",
+    "unacknowledged": "Bevestiging ingetrokken",
+    "stillDown": "Nog steeds down",
+    "budgetBurning": "Budget raakt op",
+    "burnCleared": "Verbruik weer normaal",
+    "degraded": "Verminderd",
+    "degradedClosed": "Verminderd gesloten",
+    "degradedCleared": "Niet meer verminderd"
+  },
+  "labels": {
+    "type": "Type",
+    "startedAt": "Begonnen op",
+    "resolvedAt": "Opgelost op",
+    "duration": "Duur",
+    "incidentId": "Incident-ID",
+    "failureCount": "Aantal fouten",
+    "relapseCount": "Aantal keer teruggevallen",
+    "failedChecks": "Mislukte checks",
+    "cause": "Oorzaak",
+    "downFrom": "Down vanaf",
+    "backAt": "Hersteld op",
+    "closedAt": "Hersteld op",
+    "via": "Via",
+    "ackAt": "Op",
+    "acknowledgedBy": "Bevestigd door",
+    "acknowledgedAt": "Bevestigd op",
+    "withdrawnBy": "Ingetrokken door",
+    "from": "Van",
+    "until": "Tot",
+    "objective": "Doelstelling",
+    "policy": "Beleid",
+    "lastWindow": "Laatste {window}",
+    "budgetGoneBy": "Budget op rond",
+    "burnRate": "Verbruikssnelheid",
+    "burnRateLast": "Verbruikssnelheid, laatste {window}",
+    "budgetLeft": "Resterend budget",
+    "threshold": "Drempel",
+    "budgetRemaining": "Resterend budget",
+    "projectedExhaustion": "Verwacht op rond",
+    "detectedOn": "Gedetecteerd op",
+    "peakBurnRate": "Hoogste verbruikssnelheid",
+    "burnRateNow": "Verbruikssnelheid nu",
+    "failures": "Fouten",
+    "slowProbes": "Trage metingen",
+    "window": "Venster",
+    "currentStatus": "Huidige status",
+    "monitor": "Check",
+    "chartWindow": "Grafiek over dit venster"
+  },
+  "regions": {
+    "failingFrom": "Mislukt vanuit",
+    "failedFrom": "Mislukt vanuit",
+    "count_one": "({count} van {total} regio’s)",
+    "count_other": "({count} van {total} regio’s)"
+  },
+  "created": {
+    "title": "{check} is down",
+    "titleCause": "{check} is down: {cause}",
+    "preheader": "Down sinds {since}.",
+    "preheaderRegions": "Down sinds {since}, gezien vanuit {regions}."
+  },
+  "resolved": {
+    "title": "{check} werkt weer",
+    "titleAfter": "{check} werkt weer na {duration}",
+    "downFor": "{duration} down geweest.",
+    "passing": "De checks slagen weer. Je hoeft niets meer te doen.",
+    "leadDuration": "De check was <strong>{duration}</strong> down. Je hoeft niets meer te doen.",
+    "deletedSubject": "{check} is verwijderd, incident gesloten",
+    "deletedTitle": "{check} is verwijderd",
+    "deletedPreheader": "{check} is verwijderd, dus het incident is gesloten.",
+    "deletedBody": "De check is verwijderd, dus dit incident is gesloten. Dat betekent niet dat het probleem is opgelost.",
+    "disabledSubject": "{check} is uitgeschakeld, incident gesloten",
+    "disabledTitle": "{check} is uitgeschakeld",
+    "disabledPreheader": "{check} is uitgeschakeld, dus het incident is gesloten.",
+    "disabledBody": "De check is uitgeschakeld, dus dit incident is gesloten. Dat betekent niet dat het probleem is opgelost.",
+    "closedQuietBody": "Dat betekent niet dat het probleem is opgelost.",
+    "textTitle": "{check} is hersteld",
+    "textBody": "Het incident voor {check} is opgelost."
+  },
+  "escalated": {
+    "subject": "{check} is nog steeds down, geëscaleerd",
+    "preheader_one": "Nog steeds down na {count} mislukte check, dus geëscaleerd.",
+    "preheader_other": "Nog steeds down na {count} mislukte checks, dus geëscaleerd.",
+    "title": "{check} is nog steeds down",
+    "lead": "Niemand heeft het op tijd bevestigd, dus het is geëscaleerd.",
+    "textTitle": "Incident voor {check} geëscaleerd",
+    "textBody": "Het incident voor {check} is geëscaleerd."
+  },
+  "reopened": {
+    "title": "{check} is weer down",
+    "preheader": "{check} is opnieuw down na een kort herstel.",
+    "lead": "De check herstelde kort en mislukte daarna weer.",
+    "leadRelapses_one": "De check herstelde kort en mislukte daarna weer (tot nu toe {count} keer teruggevallen).",
+    "leadRelapses_other": "De check herstelde kort en mislukte daarna weer (tot nu toe {count} keer teruggevallen).",
+    "textTitle": "Incident voor {check} heropend (terugval #{relapse})",
+    "textBody": "Het incident voor {check} is heropend na een kort herstel."
+  },
+  "comment": {
+    "subject": "{author} over {check}",
+    "preheader": "{author} heeft een notitie geplaatst bij het incident voor {check}.",
+    "title": "{author} heeft gereageerd op {check}",
+    "posted": "Geplaatst {via}.",
+    "textTitle": "Nieuwe opmerking bij {check}",
+    "textBody": "{author} heeft gereageerd op het incident voor {check}:",
+    "textBodyVia": "{author} heeft {via} gereageerd op het incident voor {check}:"
+  },
+  "acknowledged": {
+    "title": "{actor} is bezig met {check}",
+    "preheader": "{actor} heeft het opgepakt. De escalatie is gestopt, het incident is nog open.",
+    "lead": "De escalatie is gestopt. Het incident blijft open tot de checks weer slagen.",
+    "textTitle": "{check} is bevestigd",
+    "textBody": "{actor} heeft het incident voor {check} bevestigd. De escalatie is gestopt: niemand anders hoeft dit op te pakken.",
+    "textBodyVia": "{actor} heeft het incident voor {check} {via} bevestigd. De escalatie is gestopt: niemand anders hoeft dit op te pakken.",
+    "textStillOpen": "Het incident is nog open: bevestigen betekent dat iemand ermee bezig is, niet dat het is opgelost."
+  },
+  "unacknowledged": {
+    "title": "Niemand is nog bezig met {check}",
+    "preheader": "{actor} heeft de bevestiging ingetrokken. Het incident is weer van niemand en de escalatie gaat verder.",
+    "lead": "<strong>{actor}</strong> heeft de bevestiging ingetrokken. De escalatie gaat verder waar ze was gestopt. Al verstuurde oproepen worden niet herhaald.",
+    "leadVia": "<strong>{actor}</strong> heeft de bevestiging {via} ingetrokken. De escalatie gaat verder waar ze was gestopt. Al verstuurde oproepen worden niet herhaald.",
+    "textTitle": "{check} is weer van niemand",
+    "textBody": "{actor} heeft de bevestiging van het incident voor {check} ingetrokken. Niemand is ermee bezig.",
+    "textBodyVia": "{actor} heeft de bevestiging van het incident voor {check} {via} ingetrokken. Niemand is ermee bezig.",
+    "textResume": "De escalatie gaat verder vanaf de stap die door de bevestiging werd onderbroken, dus al verstuurde oproepen worden niet herhaald."
+  },
+  "reminder": {
+    "subject": "{check} is nog steeds down en niemand is ermee bezig",
+    "title": "{check} is nog steeds down",
+    "lead": "{reminder}. Niemand heeft het nog opgepakt.",
+    "textBody": "{reminder}. Niemand heeft dit incident nog opgepakt.",
+    "ackStopsReminders": "Met ‘Ik pak het op’ stoppen ook deze herinneringen.",
+    "sentence": "Nog steeds down na {duration}, niet bevestigd",
+    "sentenceSeq": "Nog steeds down na {duration}, niet bevestigd (herinnering {seq})",
+    "duration": {
+      "minutes": "{n} min",
+      "hours": "{n} u",
+      "days": "{n} d",
+      "hoursMinutes": "{hours} u {minutes} min",
+      "daysHours": "{days} d {hours} u"
+    }
+  },
+  "burn": {
+    "policy": {
+      "fast": "Snel verbruik",
+      "slow": "Traag verbruik"
+    },
+    "severity": {
+      "critical": "kritiek",
+      "warning": "waarschuwing"
+    },
+    "exhausted": "op",
+    "notWithinWindow": "niet binnen dit venster",
+    "duration": {
+      "minutes": "{n} min",
+      "hours": "{n} u",
+      "days": "{n} d",
+      "hoursMinutes": "{hours} u {minutes} min",
+      "daysHours": "{days} d {hours} u"
+    }
+  },
+  "burnCreated": {
+    "subject": "{policy}: {slo} op {rate}",
+    "preheader": "Beleid {policy} afgegaan bij {rate}. Nog {budget} van het budget over.",
+    "preheaderExhausted": "Beleid {policy} afgegaan bij {rate}. Het foutbudget is op.",
+    "title": "{slo} verbruikt zijn foutbudget te snel",
+    "lead": "Het budget wordt verbruikt met <strong>{rate}</strong> de houdbare snelheid. Niet per se down op dit moment, maar zo kan het niet doorgaan.",
+    "policyValue": "{policy}, {severity}, boven {threshold}",
+    "textTitle": "{slo} verbruikt zijn foutbudget te snel",
+    "textBody": "Het beleid {policy} is afgegaan: de doelstelling verbruikte haar foutbudget met {rate} over de laatste {long}, en doet dat nog steeds over de laatste {short}.",
+    "policyText": "{policy} - {severity}",
+    "burnRateText": "{rate} over {long}, {shortRate} over {short}"
+  },
+  "burnResolved": {
+    "subject": "{slo} zit weer onder {threshold}",
+    "preheader": "Verbruikssnelheid weer onder {threshold}. Nog {budget} van het budget over.",
+    "preheaderExhausted": "Verbruikssnelheid weer onder {threshold}. Het foutbudget is op.",
+    "title": "{slo} verbruikt niet meer te snel",
+    "lead": "De verbruikssnelheid bleef {short} lang onder {threshold}. Het al verbruikte budget komt niet terug.",
+    "rateOver": "{rate} over {long}",
+    "textBody": "Beide vensters van het beleid {policy} zijn {short} lang onder {threshold} gebleven, dus de alert is opgelost.",
+    "notReturned": "Het verbruikte budget komt niet terug: alleen de verbruikssnelheid is weer gedaald."
+  },
+  "degraded": {
+    "failures_one": "{count} fout in de laatste {slots} metingen ({availability}% beschikbaar)",
+    "failures_other": "{count} fouten in de laatste {slots} metingen ({availability}% beschikbaar)",
+    "failuresNoAvailability_one": "{count} fout in de laatste {slots} metingen",
+    "failuresNoAvailability_other": "{count} fouten in de laatste {slots} metingen",
+    "slow_one": "{count} van de laatste {slots} metingen was trager dan {ms} ms",
+    "slow_other": "{count} van de laatste {slots} metingen waren trager dan {ms} ms",
+    "slowAuto_one": "{count} van de laatste {slots} metingen was veel trager dan normaal (normaal {usual})",
+    "slowAuto_other": "{count} van de laatste {slots} metingen waren veel trager dan normaal (normaal {usual})",
+    "both": "{failures}, en {slow}",
+    "pattern": "er is een patroon van wisselende fouten gedetecteerd",
+    "currentlyUp": "Werkt op dit moment.",
+    "currentlyNotUp": "Werkt op dit moment niet.",
+    "recentProbes": "recente metingen",
+    "failureLine": "{reason} (regel: {threshold} van {window} metingen)",
+    "slowLine": "{reason} (regel: {threshold} van {window} metingen boven {ms} ms)"
+  },
+  "degradedCreated": {
+    "subject": "{check} werkt verminderd: {reason}",
+    "title": "{check} werkt verminderd",
+    "lead": "De check mislukt of vertraagt steeds weer, zonder lang genoeg down te blijven om als storing te tellen.",
+    "openChart": "Grafiek openen",
+    "notOutage": "Dit is geen storing: op elke fout volgde een geslaagde meting voordat de bevestigingsperiode voorbij was."
+  },
+  "degradedResolved": {
+    "title": "{check} is weer stabiel",
+    "turnedOffSubject": "{check}: detectie van verminderde werking uitgeschakeld",
+    "turnedOffPreheader": "De detectie van verminderde werking is uitgeschakeld voor {check}, dus de lopende episode is gesloten.",
+    "preheader": "{check} werkt lang genoeg zonder problemen om de episode te sluiten.",
+    "turnedOffTitle": "Detectie van verminderde werking uitgeschakeld voor {check}",
+    "turnedOffLead": "De lopende episode is gesloten. Dat betekent niet dat het probleem is opgelost.",
+    "leadDuration": "De check was <strong>{duration}</strong> instabiel. Je hoeft niets meer te doen.",
+    "lead": "Je hoeft niets meer te doen.",
+    "turnedOffText": "De detectie van verminderde werking is uitgeschakeld voor deze check, dus de lopende episode is gesloten. Dat betekent niet dat het probleem is opgelost.",
+    "textBody": "De check werkt lang genoeg niet meer verminderd om de episode te sluiten.",
+    "newUsualTitle": "{check} heeft een nieuwe normale reactietijd: {now} (was {before})",
+    "newUsualText": "De normale reactietijd is nu {now} (was {before}), dus de episode is gesloten.",
+    "historyKept": "De geregistreerde fouten en trage reacties blijven in de geschiedenis van de check staan. Alleen het patroon is gestopt."
+  }
+}

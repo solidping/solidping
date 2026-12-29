@@ -1,6 +1,7 @@
 {
   "report.incidents_one": {
-    "fr": "same word"
+    "fr": "same word",
+    "nl": "same word"
   },
   "report.incidents_other": {
     "fr": "same word"
@@ -14,7 +15,8 @@
     "pt-PT": "unit symbol, kept as is",
     "pl": "unit symbol, kept as is",
     "ja": "unit symbol, kept as is",
-    "it": "unit symbol, kept as is"
+    "it": "unit symbol, kept as is",
+    "nl": "unit symbol, kept as is"
   },
   "report.units.s": {
     "zh": "unit symbol, kept as is",
@@ -22,22 +24,36 @@
     "pt-PT": "unit symbol, kept as is",
     "pl": "unit symbol, kept as is",
     "ja": "unit symbol, kept as is",
-    "it": "unit symbol, kept as is"
+    "it": "unit symbol, kept as is",
+    "nl": "unit symbol, kept as is"
   },
   "report.delta.points": {
     "pt-BR": "pts is the Portuguese abbreviation for pontos",
     "pt-PT": "pts is the Portuguese abbreviation for pontos"
   },
   "report.period.range": {
-    "uk": "placeholder only, no words"
+    "uk": "placeholder only, no words",
+    "nl": "placeholder only, no words"
   },
   "report.period.versusWeek": {
-    "uk": "placeholder only, no words"
+    "uk": "placeholder only, no words",
+    "nl": "placeholder only, no words"
   },
   "report.delta.percent": {
-    "uk": "placeholder only, no words"
+    "uk": "placeholder only, no words",
+    "nl": "placeholder only, no words"
   },
   "report.insights.rowDetail": {
-    "uk": "placeholder only, no words"
+    "uk": "placeholder only, no words",
+    "nl": "placeholder only, no words"
+  },
+  "report.subject": {
+    "nl": "Dutch uses the English word uptime"
+  },
+  "report.scope.named_one": {
+    "nl": "check is the Dutch product term too"
+  },
+  "report.scope.named_other": {
+    "nl": "checks is the Dutch plural too"
   }
 }

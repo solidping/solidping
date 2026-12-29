@@ -178,6 +178,8 @@ scenario-test: build-scenario ## Run scenario smoke test against a local dev ser
 
 # Bench knobs (override per invocation, e.g. `make bench-checks BENCH_CHECKS=500`).
 BENCH_CHECKS   ?= 200
+# http, or redis: a type that runs in a child process, like every database check.
+BENCH_TYPE     ?= http
 BENCH_DURATION ?= 2m
 BENCH_PERIOD   ?= 10s
 BENCH_PORT     ?= 4001
@@ -209,6 +211,7 @@ bench-checks-sqlite: build build-loadgen ## Run loadgen against a SQLite-backed 
 		-api-url http://127.0.0.1:$(BENCH_PORT) \
 		-backend sqlite \
 		-checks $(BENCH_CHECKS) \
+		-type $(BENCH_TYPE) \
 		-duration $(BENCH_DURATION) \
 		-period $(BENCH_PERIOD) \
 		-scrape-token $(BENCH_METRICS_TOKEN) \
@@ -235,6 +238,7 @@ bench-checks-postgres: build build-loadgen ## Run loadgen against a PostgreSQL-b
 		-api-url http://127.0.0.1:$(BENCH_PORT) \
 		-backend postgres \
 		-checks $(BENCH_CHECKS) \
+		-type $(BENCH_TYPE) \
 		-duration $(BENCH_DURATION) \
 		-period $(BENCH_PERIOD) \
 		-scrape-token $(BENCH_METRICS_TOKEN) \
@@ -495,7 +499,7 @@ showcase-mqtt-listening: ## Record and publish the MQTT listening stills (needs 
 	@cd $(DASH0_DIR) && bunx playwright test --config=showcase/playwright.config.ts mqtt-listening
 	@cd $(DASH0_DIR) && bun run showcase/postprocess.ts --feature-stills mqtt-listening
 
-showcase-stills: ## Record only the three dashboard stills, in SHOWCASE_LOCALE (en, fr, de, es, zh, pt-BR)
+showcase-stills: ## Record only the three dashboard stills, in SHOWCASE_LOCALE (en, fr, de, es, zh, pt-BR, nl)
 	@echo "Recording showcase stills (needs a FRESH SolidPing server)..."
 	@cd $(DASH0_DIR) && bunx playwright test --config=showcase/playwright.config.ts setup-to-first-result
 	@cd $(DASH0_DIR) && bun run showcase/postprocess.ts --stills-only

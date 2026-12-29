@@ -149,11 +149,6 @@ func (c *DvcClient) GetType() (string, uint32) {
 }
 
 func (c *DvcClient) Process(s []byte) {
-	defer func() {
-		if r := recover(); r != nil {
-			slog.Error("dvc: panic in Process", "err", r)
-		}
-	}()
 	r := bytes.NewReader(s)
 	hdr := readHeader(r)
 	b, _ := core.ReadBytes(r.Len(), r)
@@ -266,11 +261,6 @@ func readDvcId(r io.Reader, cbLen uint8) (id uint32) {
 }
 
 func (c *DvcClient) processDataFirst(hdr *DvcHeader, s []byte) {
-	defer func() {
-		if r := recover(); r != nil {
-			slog.Error("dvc: panic in processDataFirst", "err", r)
-		}
-	}()
 	r := bytes.NewReader(s)
 	channelId := readDvcId(r, hdr.cbChId)
 
@@ -303,11 +293,6 @@ func (c *DvcClient) processDataFirst(hdr *DvcHeader, s []byte) {
 }
 
 func (c *DvcClient) processData(hdr *DvcHeader, s []byte) {
-	defer func() {
-		if r := recover(); r != nil {
-			slog.Error("dvc: panic in processData", "err", r)
-		}
-	}()
 	r := bytes.NewReader(s)
 	channelId := readDvcId(r, hdr.cbChId)
 	data, _ := core.ReadBytes(r.Len(), r)

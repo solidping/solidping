@@ -12,6 +12,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkpostgres/config"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 const microsecondsPerMilli = 1000.0
@@ -87,8 +88,20 @@ func newExecParams(cfg *PostgreSQLConfig) execParams {
 	return params
 }
 
-// Execute performs the PostgreSQL check and returns the result.
-func (c *PostgreSQLChecker) Execute(
+// Execute performs the check in a child process (spec 2026-12-29-02): the
+// driver allocates sizes the server announces, and an out of memory of the Go
+// runtime ends the process.
+func (c *PostgreSQLChecker) Execute(ctx context.Context, config checkerdef.Config) (*checkerdef.Result, error) {
+	cfg, err := checkerdef.AssertConfig[*PostgreSQLConfig](config)
+	if err != nil {
+		return nil, err
+	}
+
+	return isolation.Execute(ctx, c.Type(), cfg, newExecParams(cfg).timeout)
+}
+
+// execute performs the PostgreSQL check in the child process and returns the result.
+func (c *PostgreSQLChecker) execute(
 	ctx context.Context,
 	config checkerdef.Config,
 ) (*checkerdef.Result, error) {
@@ -112,7 +125,7 @@ func (c *PostgreSQLChecker) Execute(
 
 	if cfg.Socket != "" {
 		output = map[string]any{"socket": cfg.Socket}
-	} else if checkerdef.TunnelDialerFrom(ctx) != nil {
+	} else if checkerdef.Tunneled(ctx) {
 		output["tunneled"] = true
 	}
 

@@ -407,6 +407,11 @@ func (g *RdpClient) Login(domain string, user string, password string) error {
 	return g.doLogin(nil)
 }
 
+// Wire RemoteFX surface decoder so the pdu layer can decode codecID=3 in
+// surface bitmap commands without importing rdpgfx. Once, not at each login:
+// two sessions may log on at the same time.
+func init() { pdu.DecodeRemoteFX = rdpgfx.DecodeSurfaceRFX }
+
 // doLogin establishes an RDP connection.
 // When routingToken is non-nil it replaces the username cookie in the
 // x224 Connection Request (required for Server Redirection).
@@ -427,10 +432,6 @@ func (g *RdpClient) doLogin(routingToken []byte) error {
 	// Wire user-registered callbacks now that g.pdu is initialised.
 	// This allows callers to invoke On* methods before Login.
 	g.reregisterCallbacks()
-
-	// Wire RemoteFX surface decoder so the pdu layer can decode
-	// codecID=3 in surface bitmap commands without importing rdpgfx.
-	pdu.DecodeRemoteFX = rdpgfx.DecodeSurfaceRFX
 
 	g.mcs.SetClientDesktop(uint16(g.width), uint16(g.height))
 
@@ -501,6 +502,7 @@ func (g *RdpClient) doLogin(routingToken []byte) error {
 		}
 		g.onBitmapPaintFn(bs)
 	})
+	gfxHandler.SetPanicCallback(g.tpkt.Fail)
 	gfxHandler.SetDecoderBrokenCallback(func() {
 		slog.Debug("H.264 decoder broken")
 		if g.onDecoderBrokenFn != nil {
@@ -584,11 +586,6 @@ func (g *RdpClient) doLogin(routingToken []byte) error {
 		g.x224.SetUsername(g.user)
 	}
 
-	err = g.x224.Connect()
-	if err != nil {
-		return fmt.Errorf("[x224 connect err] %v", err)
-	}
-
 	// Wait for the RDP handshake to complete or fail.
 	// Events arrive asynchronously from the TPKT read goroutine.
 	type connResult struct {
@@ -632,7 +629,13 @@ func (g *RdpClient) doLogin(routingToken []byte) error {
 		if !readyFired {
 			send(connResult{redirect: redir})
 		} else {
-			go g.handleRedirect(redir)
+			core.Go("redirect", func(err error) {
+				g.reconnecting.Store(false)
+				g.tpkt.Fail(err)
+				if g.onErrorFn != nil {
+					g.onErrorFn(err)
+				}
+			}, func() { g.handleRedirect(redir) })
 		}
 	})
 
@@ -642,6 +645,13 @@ func (g *RdpClient) doLogin(routingToken []byte) error {
 	g.pdu.On("deactivateAll", func() {
 		g.eventReady.Store(false)
 	})
+
+	// Every listener is in place: the read loop starts here.
+	err = g.x224.Connect()
+	if err != nil {
+		g.tpkt.Close()
+		return fmt.Errorf("[x224 connect err] %v", err)
+	}
 
 	select {
 	case r := <-ch:
@@ -747,6 +757,11 @@ func (g *RdpClient) OnBitmap(paint func([]Bitmap)) *RdpClient {
 		for _, v := range rectangles {
 			data := v.BitmapDataStream
 			Bpp := bpp(v.BitsPerPixel)
+
+			if int(v.Width)*int(v.Height) > pdu.MaxBitmapPixels {
+				slog.Warn("bitmap too large", "width", v.Width, "height", v.Height)
+				continue
+			}
 
 			if v.Flags&pdu.BITMAP_NO_PROCESSING != 0 {
 				// Surface command: data is already decoded top-down BGRA
@@ -1021,7 +1036,7 @@ func (g *RdpClient) MouseMove(x, y int) {
 	// (unless one is already scheduled).
 	if g.mouse.timer == nil {
 		delay := mouseCoalesceInterval - since
-		g.mouse.timer = time.AfterFunc(delay, g.flushMouseMoveTimer)
+		g.mouse.timer = core.AfterFunc(delay, "mouse move", g.fail, g.flushMouseMoveTimer)
 	}
 	g.mouse.mu.Unlock()
 }
@@ -1040,15 +1055,15 @@ func (g *RdpClient) flushMouseMove() {
 	g.mouse.mu.Unlock()
 }
 
-// flushMouseMoveTimer is the time.AfterFunc callback.  Acquires the lock
+// flushMouseMoveTimer is the core.AfterFunc callback.  Acquires the lock
 // itself and sends whatever's pending.
 func (g *RdpClient) flushMouseMoveTimer() {
 	g.mouse.mu.Lock()
+	defer g.mouse.mu.Unlock() // Also when the send panics.
 	g.mouse.timer = nil
 	if g.mouse.pending && g.eventReady.Load() {
 		g.sendMouseMoveLocked(time.Now())
 	}
-	g.mouse.mu.Unlock()
 }
 
 // sendMouseMoveLocked must be called with mouse.mu held.
@@ -1093,7 +1108,7 @@ func (g *RdpClient) MouseWheel(delta float64) {
 
 	if g.wheel.timer == nil {
 		delay := mouseCoalesceInterval - since
-		g.wheel.timer = time.AfterFunc(delay, g.flushWheelTimer)
+		g.wheel.timer = core.AfterFunc(delay, "mouse wheel", g.fail, g.flushWheelTimer)
 	}
 	g.wheel.mu.Unlock()
 }
@@ -1112,14 +1127,14 @@ func (g *RdpClient) flushWheel() {
 	g.wheel.mu.Unlock()
 }
 
-// flushWheelTimer is the time.AfterFunc callback for wheel coalescing.
+// flushWheelTimer is the core.AfterFunc callback for wheel coalescing.
 func (g *RdpClient) flushWheelTimer() {
 	g.wheel.mu.Lock()
+	defer g.wheel.mu.Unlock() // Also when the send panics.
 	g.wheel.timer = nil
 	if g.wheel.accum != 0 && g.eventReady.Load() {
 		g.sendWheelLocked(time.Now())
 	}
-	g.wheel.mu.Unlock()
 }
 
 // sendWheelLocked must be called with wheel.mu held.

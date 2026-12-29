@@ -1,14 +1,17 @@
 package checkdomain
 
 import (
+	"bytes"
 	"context"
 	"net"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation/isolationtest"
 )
 
 // stalledWHOISServer accepts port-43 connections and never answers, the way
@@ -86,4 +89,23 @@ func TestQueryWHOIS_CanceledContext(t *testing.T) {
 
 	r.ErrorIs(err, context.Canceled)
 	r.Less(time.Since(start), 5*time.Second)
+}
+
+// A reply that never ends stops at the limit, long before the timeout.
+func TestQueryWHOISEndlessReply(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	port := isolationtest.Listen(t, func(conn net.Conn) {
+		for err := error(nil); err == nil; {
+			_, err = conn.Write(bytes.Repeat([]byte("a"), 64<<10))
+		}
+	})
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+
+	_, err := queryWHOIS(ctx, "acme.test", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	r.ErrorIs(err, checkerdef.ErrTooMuchData)
+	r.NoError(ctx.Err())
 }

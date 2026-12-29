@@ -1,0 +1,229 @@
+{
+  "duration": {
+    "minutes_one": "{count} minuut",
+    "minutes_other": "{count} minuten",
+    "hours_one": "{count} uur",
+    "hours_other": "{count} uur",
+    "days_one": "{count} dag",
+    "days_other": "{count} dagen"
+  },
+  "registration": {
+    "subject": "Bevestig je SolidPing-account",
+    "preheader": "Eén klik om je adres te bevestigen en SolidPing verder in te stellen.",
+    "title": "Bevestig je account",
+    "intro": "Je bent er bijna. Klik hieronder om je SolidPing-account te bevestigen en alles verder in te stellen.",
+    "introText": "Je bent er bijna. Bevestig je SolidPing-account om alles verder in te stellen:",
+    "cta": "Account bevestigen",
+    "expiry": "Deze bevestigingslink verloopt over {expiresIn}. Heb je je niet geregistreerd bij SolidPing? Dan kun je deze e-mail gerust negeren."
+  },
+  "accountExists": {
+    "subject": "Je hebt al een SolidPing-account",
+    "preheader": "Log in, of stel je wachtwoord opnieuw in als je het vergeten bent.",
+    "title": "Je hebt al een account",
+    "intro": "Iemand, waarschijnlijk jijzelf, probeerde zich met dit e-mailadres te registreren bij SolidPing. Er bestaat al een account voor, dus er is niets aangemaakt. Log in plaats daarvan in.",
+    "introText": "Iemand, waarschijnlijk jijzelf, probeerde zich met dit e-mailadres te registreren bij SolidPing. Er bestaat al een account voor, dus er is niets aangemaakt. Log hier in:",
+    "cta": "Inloggen",
+    "forgot": "Wachtwoord vergeten?",
+    "ignore": "Was jij dit niet? Dan kun je deze e-mail gerust negeren. Je account en je wachtwoord zijn niet gewijzigd."
+  },
+  "welcome": {
+    "title": "Welkom bij SolidPing",
+    "preheader": "Je account is klaar. Voeg in een minuut je eerste check toe.",
+    "lead": "Je account is klaar. Met deze drie dingen, samen vijf minuten werk, heb je er meteen iets aan:",
+    "addCheck": {
+      "label": "1. Voeg een check toe",
+      "detail": "Een website, een API, een DNS-record, een cronjob..."
+    },
+    "getAlerted": {
+      "label": "2. Ontvang alerts",
+      "detail": "E-mail werkt al. Voeg Slack, sms of een telefoontje toe als je gewekt wilt worden."
+    },
+    "shareStatus": {
+      "label": "3. Deel de status",
+      "detail": "Een statuspagina vertelt je gebruikers wat er aan de hand is voordat ze erom vragen."
+    },
+    "cta": "Je dashboard openen",
+    "help": "Vragen? Antwoord op deze e-mail. Een mens leest het.",
+    "introText": "Fijn dat je voor SolidPing kiest. We helpen je om je diensten gezond te houden en laten het je weten zodra er iets misgaat.",
+    "helpText": "Hulp nodig om te beginnen? Antwoord gewoon op deze e-mail."
+  },
+  "passwordReset": {
+    "subject": "Stel je SolidPing-wachtwoord opnieuw in",
+    "preheader": "Stel een nieuw wachtwoord in. De link verloopt over {expiresIn}.",
+    "title": "Stel je wachtwoord opnieuw in",
+    "intro": "We hebben een verzoek ontvangen om je SolidPing-wachtwoord opnieuw in te stellen. Klik hieronder om een nieuw wachtwoord te kiezen.",
+    "introText": "We hebben een verzoek ontvangen om je SolidPing-wachtwoord opnieuw in te stellen. Doe dat hier:",
+    "cta": "Wachtwoord opnieuw instellen",
+    "expiry": "Deze link verloopt over {expiresIn}. Heb je hier niet om gevraagd? Dan kun je deze e-mail gerust negeren. Je wachtwoord verandert niet."
+  },
+  "passwordResetSSO": {
+    "preheader": "Je logt in met {providers}. Stel hieronder een wachtwoord in.",
+    "intro": "We hebben een verzoek ontvangen om je SolidPing-wachtwoord opnieuw in te stellen. Meestal log je bij SolidPing in met <strong>{providers}</strong>. Dat kun je blijven doen, of je stelt via de link hieronder een wachtwoord in.",
+    "introText": "We hebben een verzoek ontvangen om je SolidPing-wachtwoord opnieuw in te stellen. Meestal log je bij SolidPing in met {providers}. Dat kun je blijven doen, of je stelt hier een wachtwoord in:",
+    "cta": "Wachtwoord instellen",
+    "expiry": "Deze link verloopt over {expiresIn}. Heb je hier niet om gevraagd? Dan kun je deze e-mail gerust negeren. Er verandert niets en je kunt blijven inloggen met {providers}."
+  },
+  "securityNotice": {
+    "preheader": "Gewijzigd op {date}. Was jij dit niet? Kom dan nu in actie.",
+    "warning": "Was jij dit niet? Neem dan direct contact op met je beheerder. Je account is mogelijk gehackt."
+  },
+  "passwordChanged": {
+    "subject": "Je SolidPing-wachtwoord is gewijzigd",
+    "title": "Je wachtwoord is gewijzigd",
+    "body": "Hiermee bevestigen we dat je SolidPing-wachtwoord is gewijzigd op {date}."
+  },
+  "emailChanged": {
+    "subject": "Het e-mailadres van je SolidPing-account is gewijzigd",
+    "title": "Je e-mailadres is gewijzigd",
+    "body": "Het e-mailadres van je SolidPing-account is op {date} gewijzigd van {oldEmail} in {newEmail}.",
+    "newAddress": "Je logt nu in met {newEmail}. Dit adres ontvangt geen accountmails meer."
+  },
+  "deviceTokenCreated": {
+    "subject": "Er is een apparaat ingelogd op je SolidPing-account",
+    "preheader": "{client} heeft nu een API-token voor {org}.",
+    "title": "Er is een nieuw apparaattoken aangemaakt",
+    "body": "Je hebt op {date} het inloggen van een apparaat goedgekeurd. De applicatie die zich ‘{client}’ noemt, kreeg een API-token voor de organisatie {org}, dat 90 dagen geldig is.",
+    "requester": "Het verzoek kwam van IP-adres {ip}.",
+    "revoke": "Ben je hier niet zelf mee begonnen? Trek het token dan nu in op de tokenpagina van je account:",
+    "cta": "Mijn tokens bekijken"
+  },
+  "passkeyAdded": {
+    "subject": "Er is een passkey toegevoegd aan je SolidPing-account",
+    "preheader": "Met ‘{name}’ kan nu op je account worden ingelogd.",
+    "title": "Er is een nieuwe passkey toegevoegd",
+    "body": "Er is op {date} een passkey met de naam ‘{name}’ toegevoegd aan je SolidPing-account. Deze geeft toegang tot elke organisatie van het account.",
+    "revoke": "Heb je deze niet zelf toegevoegd? Verwijder hem dan nu op de beveiligingspagina van je account en wijzig je wachtwoord:",
+    "cta": "Mijn passkeys bekijken"
+  },
+  "totpEnabled": {
+    "subject": "Tweestapsverificatie is ingeschakeld voor je SolidPing-account",
+    "preheader": "Bij het inloggen wordt nu om een code uit een authenticator-app gevraagd.",
+    "title": "Tweestapsverificatie is ingeschakeld",
+    "body": "Tweestapsverificatie is op {date} ingeschakeld voor je SolidPing-account. Bij het inloggen wordt nu gevraagd om een code uit de authenticator-app waarmee ze is ingesteld.",
+    "revoke": "Heb je dit niet zelf gedaan? Neem dan meteen contact op met je beheerder en wijzig je wachtwoord:",
+    "cta": "Mijn accountbeveiliging bekijken"
+  },
+  "totpDisabled": {
+    "subject": "Tweestapsverificatie is uitgeschakeld voor je SolidPing-account",
+    "preheader": "Bij het inloggen wordt niet meer om een code uit een authenticator-app gevraagd.",
+    "title": "Tweestapsverificatie is uitgeschakeld",
+    "body": "Tweestapsverificatie is op {date} uitgeschakeld voor je SolidPing-account. Bij het inloggen wordt niet meer om een code uit een authenticator-app gevraagd.",
+    "revoke": "Heb je dit niet zelf gedaan? Neem dan meteen contact op met je beheerder, wijzig je wachtwoord en schakel tweestapsverificatie weer in:",
+    "cta": "Mijn accountbeveiliging bekijken"
+  },
+  "discordLinked": {
+    "subject": "Er is een Discord-account gekoppeld aan je SolidPing-account",
+    "preheader": "Hiermee kan nu op je account worden ingelogd.",
+    "title": "Er is een Discord-account gekoppeld",
+    "body": "Er is op {date} een Discord-account gekoppeld aan je SolidPing-account. Inloggen met Discord opent nu je account.",
+    "revoke": "Heb je dit niet zelf gekoppeld? Neem dan meteen contact op met je beheerder om het te laten verwijderen. Je kunt je wachtwoord wijzigen op de beveiligingspagina:",
+    "cta": "Mijn wachtwoord wijzigen"
+  },
+  "telegramLinked": {
+    "subject": "Er is een Telegram-account gekoppeld aan je SolidPing-account",
+    "preheader": "Hiermee kan nu op je account worden ingelogd.",
+    "title": "Er is een Telegram-account gekoppeld",
+    "body": "Er is op {date} een Telegram-account gekoppeld aan je SolidPing-account. Inloggen met Telegram opent nu je account.",
+    "revoke": "Was jij dit niet? Verwijder het dan in je meldingsinstellingen en wijzig je wachtwoord:",
+    "cta": "Mijn meldingsinstellingen openen"
+  },
+  "contactAdded": {
+    "subject": "Er is een meldingsmethode toegevoegd aan je SolidPing-account",
+    "preheader": "Oproepen bij incidenten voor {org} gaan nu ook daarheen.",
+    "title": "Er is een meldingsmethode toegevoegd",
+    "body": "Op {date} is {value} toegevoegd aan je meldingsmethoden in {org}. Oproepen bij incidenten voor deze organisatie gaan nu ook daarheen.",
+    "revoke": "Was jij dit niet? Verwijder de methode dan in je meldingsinstellingen en wijzig je wachtwoord:",
+    "cta": "Mijn meldingsinstellingen openen"
+  },
+  "contactVerifyCode": {
+    "subject": "Je SolidPing-verificatiecode: {code}",
+    "preheader": "Bevestig dit adres om incidentalerts van {org} te ontvangen.",
+    "title": "Bevestig dit e-mailadres",
+    "body": "Het SolidPing-account {account} wil de incidentalerts van {org} op dit adres ontvangen. Voer deze code in SolidPing in om dat te bevestigen:",
+    "expiry": "De code verloopt over 10 minuten.",
+    "ignore": "Verwachtte je deze e-mail niet? Negeer hem dan: er worden geen alerts naar dit adres gestuurd."
+  },
+  "invitation": {
+    "subject": "Je bent uitgenodigd voor {org} op SolidPing",
+    "preheader": {
+      "admin": "Word lid van {org} als beheerder. De uitnodiging verloopt over {expiresIn}.",
+      "user": "Word lid van {org} als gebruiker. De uitnodiging verloopt over {expiresIn}.",
+      "viewer": "Word lid van {org} als lezer. De uitnodiging verloopt over {expiresIn}."
+    },
+    "title": "Je bent uitgenodigd voor {org}",
+    "body": {
+      "byInviter": {
+        "admin": "{inviter} heeft je uitgenodigd om op SolidPing lid te worden van <strong>{org}</strong> als <strong>beheerder</strong>.",
+        "user": "{inviter} heeft je uitgenodigd om op SolidPing lid te worden van <strong>{org}</strong> als <strong>gebruiker</strong>.",
+        "viewer": "{inviter} heeft je uitgenodigd om op SolidPing lid te worden van <strong>{org}</strong> als <strong>lezer</strong>."
+      },
+      "anonymous": {
+        "admin": "Je bent uitgenodigd om op SolidPing lid te worden van <strong>{org}</strong> als <strong>beheerder</strong>.",
+        "user": "Je bent uitgenodigd om op SolidPing lid te worden van <strong>{org}</strong> als <strong>gebruiker</strong>.",
+        "viewer": "Je bent uitgenodigd om op SolidPing lid te worden van <strong>{org}</strong> als <strong>lezer</strong>."
+      }
+    },
+    "bodyText": {
+      "byInviter": {
+        "admin": "{inviter} heeft je uitgenodigd om op SolidPing lid te worden van {org} als beheerder.",
+        "user": "{inviter} heeft je uitgenodigd om op SolidPing lid te worden van {org} als gebruiker.",
+        "viewer": "{inviter} heeft je uitgenodigd om op SolidPing lid te worden van {org} als lezer."
+      },
+      "anonymous": {
+        "admin": "Je bent uitgenodigd om op SolidPing lid te worden van {org} als beheerder.",
+        "user": "Je bent uitgenodigd om op SolidPing lid te worden van {org} als gebruiker.",
+        "viewer": "Je bent uitgenodigd om op SolidPing lid te worden van {org} als lezer."
+      }
+    },
+    "cta": "Uitnodiging accepteren",
+    "acceptText": "Accepteer je uitnodiging:",
+    "expiry": "Deze uitnodiging verloopt over {expiresIn}. Verwachtte je dit niet? Dan kun je deze e-mail gerust negeren."
+  },
+  "membershipRequest": {
+    "subject": "Nieuwe lidmaatschapsaanvraag van {requester} voor {org}",
+    "preheader": "{requester} wacht tot een beheerder de toegang goedkeurt.",
+    "title": "Nieuwe lidmaatschapsaanvraag",
+    "body": "<strong>{requester}</strong> ({email}) wil op SolidPing lid worden van <strong>{org}</strong>.",
+    "bodyText": "{requester} ({email}) wil op SolidPing lid worden van {org}.",
+    "quotedMessage": "‘{message}’",
+    "cta": "Openstaande aanvragen bekijken",
+    "why": "Je ontvangt dit omdat je beheerder bent van {org}."
+  },
+  "membershipDecision": {
+    "approved": {
+      "subject": "Je aanvraag voor {org} is goedgekeurd",
+      "preheader": "Je aanvraag om lid te worden van {org} is goedgekeurd.",
+      "title": "Lidmaatschapsaanvraag goedgekeurd",
+      "body": {
+        "admin": "Je aanvraag om op SolidPing lid te worden van <strong>{org}</strong> is goedgekeurd. Je bent nu lid met de rol <strong>beheerder</strong>.",
+        "user": "Je aanvraag om op SolidPing lid te worden van <strong>{org}</strong> is goedgekeurd. Je bent nu lid met de rol <strong>gebruiker</strong>.",
+        "viewer": "Je aanvraag om op SolidPing lid te worden van <strong>{org}</strong> is goedgekeurd. Je bent nu lid met de rol <strong>lezer</strong>."
+      },
+      "bodyText": {
+        "admin": "Je aanvraag om op SolidPing lid te worden van {org} is goedgekeurd. Je bent nu lid met de rol beheerder.",
+        "user": "Je aanvraag om op SolidPing lid te worden van {org} is goedgekeurd. Je bent nu lid met de rol gebruiker.",
+        "viewer": "Je aanvraag om op SolidPing lid te worden van {org} is goedgekeurd. Je bent nu lid met de rol lezer."
+      },
+      "cta": "{org} openen"
+    },
+    "rejected": {
+      "subject": "Je aanvraag voor {org} is afgewezen",
+      "preheader": "Je aanvraag om lid te worden van {org} is afgewezen.",
+      "title": "Lidmaatschapsaanvraag afgewezen",
+      "body": "Je aanvraag om op SolidPing lid te worden van <strong>{org}</strong> is afgewezen.",
+      "bodyText": "Je aanvraag om op SolidPing lid te worden van {org} is afgewezen.",
+      "reasonIntro": "Reden van de beheerder:",
+      "retry": "Na de wachttijd kun je een nieuwe aanvraag indienen."
+    }
+  },
+  "personalOrg": {
+    "name": "Organisatie van {firstName}"
+  },
+  "twoFactorRequired": {
+    "subject": "{org} vereist nu tweestapsverificatie",
+    "preheader": "Stel een authenticator-app of een passkey in om de organisatie te blijven gebruiken.",
+    "title": "Tweestapsverificatie is nu verplicht",
+    "body": "{org} vereist nu tweestapsverificatie voor alle leden. Zolang je geen authenticator-app of passkey hebt ingesteld, kun je deze organisatie niet gebruiken op SolidPing.",
+    "cta": "Tweestapsverificatie instellen"
+  }
+}

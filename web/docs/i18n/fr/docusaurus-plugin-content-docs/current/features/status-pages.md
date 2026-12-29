@@ -650,16 +650,16 @@ la bonne règle ici et la mauvaise sur une page publique.
 ## Fraîcheur de la page {#how-fresh-the-page-is}
 
 Une page publique s'actualise toute seule, toutes les 30 secondes sauf si vous
-changez sa fréquence d'actualisation. La ligne sous le bandeau de statut le
-dit : l'heure de la dernière mise à jour, dans le fuseau horaire du visiteur, et
-un compte à rebours jusqu'à la prochaine actualisation. Quand l'actualisation
+changez sa fréquence d'actualisation. Elle l'indique à droite de son titre :
+l'heure de la dernière mise à jour, dans le fuseau horaire du visiteur, et un
+compte à rebours jusqu'à la prochaine actualisation. Quand l'actualisation
 automatique est désactivée, seule l'heure est affichée.
 
-Quand une actualisation reste sans réponse, la ligne devient « Aucune mise à
+Quand une actualisation reste sans réponse, le texte devient « Aucune mise à
 jour reçue depuis 09:41:07 » : le statut affiché est le dernier connu, et la page
 continue d'essayer.
 
-Pour masquer la ligne, utilisez son [crochet CSS](#element-hooks) :
+Pour le masquer, utilisez son [crochet CSS](#element-hooks) :
 `.sp-last-updated { display: none; }`.
 
 ## Sans JavaScript {#without-javascript}
@@ -1238,7 +1238,7 @@ généré, celles-ci ne changeront pas sous vos pieds.
 | `sp-page-title` | Titre de la page (`<h1>`) en haut du corps |
 | `sp-page-description` | Description de la page sous le titre |
 | `sp-status-banner` | Bandeau du statut global sous le titre |
-| `sp-last-updated` | Heure de la dernière mise à jour et compte à rebours, sous le bandeau |
+| `sp-last-updated` | Heure de la dernière mise à jour et compte à rebours, à droite du titre |
 | `sp-footer` | Conteneur du pied de page |
 | `sp-powered-by` | Lien sortant « Powered by SolidPing » |
 | `sp-version` | Ligne de version (`v1.2.3`) |
@@ -1362,6 +1362,10 @@ Les visiteurs s'abonnent eux-mêmes depuis la page :
 
 - **Double inscription** — un lien de confirmation est envoyé par e-mail avant
   l'envoi de toute mise à jour.
+- Chaque mise à jour contient un lien vers la page de statut : vers son
+  [domaine personnalisé](./custom-domains.md) quand elle en a un de vérifié. Un
+  lien que vous ajoutez à une mise à jour est affiché à côté, sous le nom
+  **Plus d'informations**.
 - Les abonnés peuvent se désinscrire à tout moment via un lien dans chaque
   message.
 - La liste des abonnés est réservée aux admins ; les adresses sont rédigées
@@ -1425,9 +1429,14 @@ Ajoutez-en un en choisissant le canal et en collant l'URL de livraison :
     "kind": "info",
     "title": "Database degraded",
     "bodyMarkdown": "We are investigating.",
+    "statusPageUrl": "https://status.acme.com/",
     "publishedAt": "2026-08-21T09:00:00Z"
   }
   ```
+
+  `linkUrl` est ajouté quand la mise à jour porte un lien, et `statusPageUrl`
+  est absent quand les visiteurs ne peuvent pas ouvrir la page (privée ou
+  désactivée).
 
   La charge utile ne porte que ce que la page publique montre déjà — jamais de
   sortie de sondes, d'identifiants de contrôles ni de noms d'hôtes internes.

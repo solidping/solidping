@@ -363,7 +363,15 @@ func TestExecute_TLSHandshakeFails_Down(t *testing.T) {
 		}
 
 		_, _ = conn.Write(ccPacket(negRspPayload(0, ProtocolSSL)))
-		_ = conn.Close() // abort before the TLS handshake
+		// abort before the TLS handshake. Shut the write side down first: the
+		// other tests of this package start check processes, and a fork holds
+		// a copy of every descriptor until its exec completes, so Close alone
+		// sends no FIN for that long (seconds on a loaded machine).
+		if tcpConn, ok := conn.(*net.TCPConn); ok {
+			_ = tcpConn.CloseWrite()
+		}
+
+		_ = conn.Close()
 	}()
 
 	host, portStr, err := net.SplitHostPort(listener.Addr().String())

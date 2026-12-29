@@ -1,0 +1,84 @@
+{
+  "months": {
+    "short": {
+      "jan": "jan",
+      "feb": "feb",
+      "mar": "mrt",
+      "apr": "apr",
+      "may": "mei",
+      "jun": "jun",
+      "jul": "jul",
+      "aug": "aug",
+      "sep": "sep",
+      "oct": "okt",
+      "nov": "nov",
+      "dec": "dec"
+    },
+    "long": {
+      "jan": "januari",
+      "feb": "februari",
+      "mar": "maart",
+      "apr": "april",
+      "may": "mei",
+      "jun": "juni",
+      "jul": "juli",
+      "aug": "augustus",
+      "sep": "september",
+      "oct": "oktober",
+      "nov": "november",
+      "dec": "december"
+    }
+  },
+  "date": {
+    "dateTime": "{day} {month}, {time} {zone}",
+    "dateTimeYear": "{day} {month} {year}, {time} {zone}",
+    "day": "{day} {month}",
+    "dayYear": "{day} {month} {year}",
+    "month": "{month} {year}"
+  },
+  "duration": {
+    "days": "{n} d",
+    "hours": "{n} u",
+    "minutes": "{n} min",
+    "seconds": "{n} s"
+  },
+  "header": {
+    "sentBy": "verstuurd door SolidPing",
+    "logoAlt": "Logo"
+  },
+  "footer": {
+    "orgSentBy": "{org} · verstuurd door",
+    "sentBy": "Verstuurd door",
+    "dashboard": "Dashboard",
+    "stopAlerts": "Geen alerts meer voor {check}",
+    "unsubscribe": "Afmelden",
+    "automated": "Dit is een automatische melding van SolidPing."
+  },
+  "incidentActions": {
+    "ack": "Ik pak het op",
+    "viewIncident": "Incident bekijken",
+    "viewDetails": "Details bekijken",
+    "ackExplain": "Met ‘Ik pak het op’ laat je je team weten dat jij ermee bezig bent en stopt de escalatie.",
+    "ackExpires": "De link werkt tot {date}."
+  },
+  "labels": {
+    "check": "Check",
+    "target": "Doel",
+    "affects": "Betreft",
+    "checkURL": "URL van de check",
+    "since": "Sinds",
+    "incident": "Incident",
+    "docs": "Documentatie"
+  },
+  "textField": "{label}: {value}",
+  "fallbackLink": "Werkt de knop niet? Plak deze link in je browser:",
+  "supportReply": {
+    "notice": "Je kunt direct op deze e-mail antwoorden om een mens te bereiken. We lezen elk antwoord."
+  },
+  "list": {
+    "and": "{head} en {last}",
+    "andBeforeVowel": "{head} en {last}",
+    "or": "{head} of {last}",
+    "orBeforeVowel": "{head} of {last}"
+  }
+}

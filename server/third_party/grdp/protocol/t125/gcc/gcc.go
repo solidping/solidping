@@ -7,6 +7,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/asn1"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"math/big"
@@ -402,7 +403,10 @@ func (p *ProprietaryServerCertificate) Unpack(r io.Reader) error {
 	b.Bitlen, _ = core.ReadUInt32LE(r)
 	b.Datalen, _ = core.ReadUInt32LE(r)
 	b.PubExp, _ = core.ReadUInt32LE(r)
-	b.Modulus, _ = core.ReadBytes(int(b.Keylen)-8, r)
+	var err error
+	if b.Modulus, err = core.ReadBytes(int(b.Keylen)-8, r); err != nil {
+		return fmt.Errorf("reading the server key: %w", err)
+	}
 	b.Padding, _ = core.ReadBytes(8, r)
 	p.PublicKeyBlob = b
 	p.SignatureBlobType, _ = core.ReadUint16LE(r)
@@ -424,6 +428,9 @@ type X509CertificateChain struct {
 }
 
 func (x *X509CertificateChain) GetPublicKey() (*rsa.PublicKey, error) {
+	if len(x.CertBlobArray) == 0 {
+		return nil, errors.New("empty certificate chain")
+	}
 	data := x.CertBlobArray[len(x.CertBlobArray)-1].AbCert
 	cert, err := x509.ParseCertificate(data)
 	if err != nil {
@@ -445,7 +452,10 @@ func (x *X509CertificateChain) GetPublicKey() (*rsa.PublicKey, error) {
 			return nil, err
 		}
 	} else {
-		rsaPublicKey = cert.PublicKey.(*rsa.PublicKey)
+		var ok bool
+		if rsaPublicKey, ok = cert.PublicKey.(*rsa.PublicKey); !ok {
+			return nil, errors.New("the server certificate has no RSA key")
+		}
 	}
 
 	return rsaPublicKey, nil
@@ -460,8 +470,32 @@ func (x *X509CertificateChain) Encrypt() []byte {
 	return nil
 }
 
+// maxCertBlobs is more certificates than a chain has.
+const maxCertBlobs = 64
+
+// Unpack does not go through struc, which reserves the lengths it reads.
 func (x *X509CertificateChain) Unpack(r io.Reader) error {
-	return struc.Unpack(r, x)
+	count, err := core.ReadUInt32LE(r)
+	if err != nil {
+		return err
+	}
+	if count == 0 || count > maxCertBlobs {
+		return fmt.Errorf("invalid certificate chain: %d certificates", count)
+	}
+	x.NumCertBlobs = count
+	x.CertBlobArray = make([]CertBlob, 0, count)
+	for range count {
+		var blob CertBlob
+		if blob.CbCert, err = core.ReadUInt32LE(r); err != nil {
+			return err
+		}
+		if blob.AbCert, err = core.ReadBytes(int(blob.CbCert), r); err != nil {
+			return err
+		}
+		x.CertBlobArray = append(x.CertBlobArray, blob)
+	}
+	x.Padding, _ = core.ReadBytes(12, r)
+	return nil
 }
 
 type ServerCoreData struct {
@@ -573,11 +607,14 @@ func (s *ServerSecurityData) Unpack(r io.Reader) error {
 	if !(s.EncryptionMethod == 0 && s.EncryptionLevel == 0) {
 		s.ServerRandomLen, _ = core.ReadUInt32LE(r)
 		s.ServerCertLen, _ = core.ReadUInt32LE(r)
-		s.ServerRandom, _ = core.ReadBytes(int(s.ServerRandomLen), r)
+		var err error
+		if s.ServerRandom, err = core.ReadBytes(int(s.ServerRandomLen), r); err != nil {
+			return fmt.Errorf("reading the server random: %w", err)
+		}
 		var sc ServerCertificate
 		data, _ := core.ReadBytes(int(s.ServerCertLen), r)
 		rd := bytes.NewReader(data)
-		err := sc.Unpack(rd)
+		err = sc.Unpack(rd)
 		if err != nil {
 			return err
 		}
@@ -661,7 +698,15 @@ func ReadConferenceCreateResponse(data []byte) []any {
 	for ln > 0 {
 		t, _ := core.ReadUint16LE(r)
 		l, _ := core.ReadUint16LE(r)
-		dataBytes, _ := core.ReadBytes(int(l)-4, r)
+		if l < 4 || l > ln {
+			slog.Warn("ReadConferenceCreateResponse: invalid block length", "length", l, "left", ln)
+			return ret
+		}
+		dataBytes, err := core.ReadBytes(int(l)-4, r)
+		if err != nil {
+			slog.Warn("ReadConferenceCreateResponse: truncated block", "err", err)
+			return ret
+		}
 		ln = ln - l
 		var d ScData
 		switch Message(t) {
@@ -682,7 +727,9 @@ func ReadConferenceCreateResponse(data []byte) []any {
 			r := bytes.NewReader(dataBytes)
 			err := d.Unpack(r)
 			if err != nil {
+				// Left out: the caller refuses a response that lacks a block.
 				slog.Warn("ReadConferenceCreateResponse", "err", err)
+				continue
 			}
 			ret = append(ret, d)
 		}

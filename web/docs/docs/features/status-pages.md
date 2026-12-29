@@ -571,15 +571,15 @@ one on a public page.
 ## How fresh the page is
 
 A public page refreshes itself, every 30 seconds unless you change its refresh
-interval. The line under the status banner says so: the time of the last update,
-in the visitor's own time zone, and a countdown to the next refresh. With
-automatic refresh off, only the time is shown.
+interval. To the right of its title it says so: the time of the last update, in
+the visitor's own time zone, and a countdown to the next refresh. With automatic
+refresh off, only the time is shown.
 
-When a refresh gets no answer, the line changes to "No update received since
+When a refresh gets no answer, the text changes to "No update received since
 9:41:07 AM": the status on screen is the last known one, and the page keeps
 trying.
 
-To hide the line, use its [CSS hook](#element-hooks):
+To hide it, use its [CSS hook](#element-hooks):
 `.sp-last-updated { display: none; }`.
 
 ## Without JavaScript
@@ -809,7 +809,7 @@ in French would get your English.
 
 To fix that, a status update and a publication title take **Other languages**:
 the full title and, for an update, the full markdown body, once per language
-(`en`, `fr`, `de`, `es`, `zh`, `ru`, `pl`, `ja`, `ko`, `it`, `uk`, `pt-BR`, `pt-PT`). In the dashboard, open the update or the publication
+(`en`, `fr`, `de`, `es`, `zh`, `ru`, `pl`, `ja`, `ko`, `it`, `uk`, `nl`, `pt-BR`, `pt-PT`). In the dashboard, open the update or the publication
 and use the **Other languages** block, with one collapsible group per
 language; a group left empty means no translation. There is no group for the
 page's own language: that is the title and body above.
@@ -1105,7 +1105,7 @@ generated markup, these will not change under you.
 | `sp-page-title` | Page heading (`<h1>`) at the top of the body |
 | `sp-page-description` | Page description under the heading |
 | `sp-status-banner` | Overall-status banner strip below the heading |
-| `sp-last-updated` | Last update time and countdown under the banner |
+| `sp-last-updated` | Last update time and countdown, to the right of the title |
 | `sp-footer` | Footer container |
 | `sp-powered-by` | "Powered by SolidPing" outbound link |
 | `sp-version` | Version line (`v1.2.3`) |
@@ -1220,6 +1220,9 @@ A status page can notify people and systems on three channels: **email**,
 Visitors subscribe themselves from the page:
 
 - **Double opt-in** — a confirmation link is emailed before any updates are sent.
+- Every update links to the status page: to its
+  [custom domain](./custom-domains.md) when it has a verified one. A link
+  you add to an update is shown next to it, as **More information**.
 - Subscribers can unsubscribe at any time via a link in every message.
 - The subscriber list is admin-only; addresses are redacted in API responses.
 
@@ -1277,9 +1280,13 @@ Add one by choosing the channel and pasting the delivery URL:
     "kind": "info",
     "title": "Database degraded",
     "bodyMarkdown": "We are investigating.",
+    "statusPageUrl": "https://status.acme.com/",
     "publishedAt": "2026-08-21T09:00:00Z"
   }
   ```
+
+  `linkUrl` is added when the update carries a link, and `statusPageUrl` is
+  absent when visitors cannot open the page (private or disabled).
 
   The payload carries only what the public page already shows — never probe
   output, check identifiers or internal hostnames.
