@@ -176,7 +176,8 @@ const (
 )
 
 // twoFactorGate applies the org's two-factor requirement to a session of the
-// user. sessionMFA is whether the session proved a second factor (Claims.MFA), or is a credential the step-up does not apply to (see
+// user. sessionMFA is whether the session proved a second factor (Claims.MFA),
+// or is a credential the step-up does not apply to (see
 // Claims.sessionProvedSecondFactor).
 //
 // Having enrolled a factor is not enough, whichever it is: a session opened

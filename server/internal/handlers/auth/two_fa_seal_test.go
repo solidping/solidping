@@ -121,7 +121,8 @@ func (w *seal2FAWorld) confirm2FA(t *testing.T, setupToken string) *Confirm2FARe
 	code, err := totp.GenerateCode(w.secret, time.Now())
 	require.NoError(t, err)
 
-	resp, err := w.svc.Confirm2FA(w.ctx, &Claims{UserUID: w.user.UID}, Confirm2FARequest{Code: code, SetupToken: setupToken})
+	resp, err := w.svc.Confirm2FA(w.ctx, &Claims{UserUID: w.user.UID},
+		Confirm2FARequest{Code: code, SetupToken: setupToken})
 	require.NoError(t, err)
 
 	return resp

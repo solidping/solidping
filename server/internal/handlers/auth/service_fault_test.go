@@ -264,7 +264,8 @@ func faultScenarios(t *testing.T, w *faultWorld) map[string]func(arm func()) {
 			}
 			code, codeErr := totp.GenerateCode(setup.Secret, time.Now())
 			require.NoError(t, codeErr)
-			confirm, err := w.svc.Confirm2FA(w.ctx, &Claims{UserUID: user.UID}, Confirm2FARequest{Code: code, SetupToken: setup.SetupToken})
+			confirm, err := w.svc.Confirm2FA(w.ctx, &Claims{UserUID: user.UID},
+				Confirm2FARequest{Code: code, SetupToken: setup.SetupToken})
 			if err != nil {
 				return
 			}
