@@ -177,7 +177,7 @@ func TestRunWithRedisChecks(t *testing.T) {
 func TestRedisTarget(t *testing.T) {
 	t.Parallel()
 
-	target, err := startRedisServer(0)
+	target, err := startRedisServer(t.Context(), 0)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = target.Close() })
 

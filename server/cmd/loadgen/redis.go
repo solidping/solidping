@@ -21,8 +21,8 @@ const (
 )
 
 // startRedisServer answers what a Redis check asks, after latency for its PING.
-func startRedisServer(latency time.Duration) (net.Listener, error) {
-	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+func startRedisServer(ctx context.Context, latency time.Duration) (net.Listener, error) {
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +133,7 @@ func createLoad(ctx context.Context, opts runOpts, token string) (func(), error)
 		return target.Close, bulkCreateChecks(ctx, opts.apiURL, token, opts.nChecks, opts.period, target.URL)
 	}
 
-	target, err := startRedisServer(opts.targetLatency)
+	target, err := startRedisServer(ctx, opts.targetLatency)
 	if err != nil {
 		return func() {}, err
 	}
