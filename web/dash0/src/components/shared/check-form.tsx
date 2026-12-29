@@ -153,7 +153,7 @@ import { locationOf, TUNNEL_CHECK_TYPES, withoutLocations } from "@/components/c
 import { AgentSelect } from "@/components/checks/form/agent-select";
 import { HostPlacementHint } from "@/components/checks/form/host-placement-hint";
 import { pinnedToPrivateOnly } from "@/components/checks/form/local-socket";
-import { agentLocation, agentPayload, isAgentFinding } from "@/lib/check-agent";
+import { AGENT_CANNOT_RUN_TYPE, agentLocation, agentPayload, isAgentFinding } from "@/lib/check-agent";
 import {
   IPVersionSelect,
   IP_VERSION_AUTO,
@@ -1541,7 +1541,7 @@ const showSlugFromNameOffer =
     () => withoutSecretKeys(type, currentConfig, activeSecretFields ?? []),
     [type, currentConfig, activeSecretFields],
   );
-  const { errors: serverFieldErrors, warnings: fieldWarnings } = useCheckValidationResult(
+  const { errors: serverFieldErrors, warnings: fieldWarnings, validatedAgentUid } = useCheckValidationResult(
     org,
     {
       type,
@@ -1650,6 +1650,25 @@ const showSlugFromNameOffer =
       if (serverRegions.length === 0 && eligibleAutoRegions.length > 0) setPlacement("auto");
     },
   });
+  const runOnRelay =
+    runOnLocation && relayLocation.isPossible(availableRegions?.find((region) => region.slug === runOnLocation))
+      ? runOnLocation
+      : undefined;
+
+  // Choosing an agent that cannot run the check means going through its
+  // location, when it relays. Only right after the choice: a check saved that
+  // way is shown as it is, with the offer.
+  const justChosenAgent = useRef("");
+  const agentCannotRun =
+    agentUid !== "" &&
+    agentUid === validatedAgentUid &&
+    findFinding(fieldWarnings, AGENT_CANNOT_RUN_TYPE) !== undefined;
+  useEffect(() => {
+    if (!agentCannotRun || !runOnRelay || justChosenAgent.current !== agentUid) return;
+    justChosenAgent.current = "";
+    relayLocation.pick(runOnRelay);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agentCannotRun, agentUid, runOnRelay]);
 
   const toggleRegion = (slug: string) => {
     markRegionsEdited();
@@ -3389,6 +3408,7 @@ const showSlugFromNameOffer =
                 value={agentUid}
                 onChange={(uid) => {
                   setHasEdits(true);
+                  justChosenAgent.current = uid;
                   setAgentChoice({
                     uid,
                     name: runOnAgents.find((agent) => agent.uid === uid)?.name ?? initialData?.agent?.name ?? "",
@@ -3406,11 +3426,11 @@ const showSlugFromNameOffer =
                 error={getFieldError(fieldErrors, "agentUid")}
                 canManageLocations={Boolean(user?.isAdmin)}
                 relay={
-                  runOnLocation && relayLocation.isPossible(availableRegions?.find((region) => region.slug === runOnLocation))
+                  runOnRelay
                     ? {
-                        location: regionDisplayLabel(availableRegions, runOnLocation),
+                        location: regionDisplayLabel(availableRegions, runOnRelay),
                         isPending: relayLocation.isPending,
-                        onUse: () => relayLocation.pick(runOnLocation),
+                        onUse: () => relayLocation.pick(runOnRelay),
                       }
                     : undefined
                 }

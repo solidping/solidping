@@ -1654,7 +1654,8 @@
       "monitorOn": "Monitor aktywności {{location}} jest znów włączony: ostrzega, gdy lokalizacja jest offline.",
       "monitorFailed": "Monitor aktywności {{location}} jest wyłączony i nie udało się go włączyć. Poproś administratora, aby włączył go w lokalizacjach prywatnych.",
       "typeNotRun": "Jej agenci nie mogą uruchamiać kontroli {{type}}.",
-      "useInstead": "Uruchom na serwerach SolidPing, przez {{location}}"
+      "useInstead": "Uruchom na serwerach SolidPing, przez {{location}}",
+      "useAsRelay": "Użyj {{location}} jako przekaźnika"
     }
   },
   "web": {
@@ -2767,6 +2768,7 @@
     "warnings": {
       "suggested": "Ta kontrola sprawdza maszynę samego agenta. Wybierz agenta, na którym ma działać.",
       "cannotRun": "{{agent}} nie obsługuje tego typu kontroli: kontrola nie będzie tam działać.",
+      "cannotRunRelay": "{{agent}} nie może samodzielnie uruchamiać tego typu kontroli, więc kontrola nie działa. {{location}} może ją przekazywać: serwery SolidPing uruchamiają kontrolę, a agent {{location}} otwiera połączenie.",
       "noIcmp": "{{agent}} nie może wysyłać pingów ICMP: kontrola nie będzie tam działać.",
       "secrets": "{{agent}} nie może jeszcze odczytać sekretów tej kontroli. Kontrola nie zadziała, dopóki nie zostaną mu udostępnione lub wpisane ponownie.",
       "notMonitored": "Nikt nie dostanie alertu, gdy {{agent}} przejdzie w tryb offline: monitor jego lokalizacji jest wyłączony."

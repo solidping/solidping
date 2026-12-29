@@ -1594,7 +1594,8 @@
       "monitorOn": "O monitor de atividade de {{location}} está novamente ativo: alerta quando o local fica offline.",
       "monitorFailed": "O monitor de atividade de {{location}} está desativado e não pôde ser ativado. Peça a um administrador que o ative nos locais privados.",
       "typeNotRun": "Os agentes dele não conseguem executar monitores {{type}}.",
-      "useInstead": "Executar nos servidores do SolidPing, através de {{location}}"
+      "useInstead": "Executar nos servidores do SolidPing, através de {{location}}",
+      "useAsRelay": "Usar {{location}} como relay"
     }
   },
   "web": {
@@ -2583,6 +2584,7 @@
     "warnings": {
       "suggested": "Esta verificação observa a própria máquina do agente. Escolha o agente em que é executada.",
       "cannotRun": "{{agent}} não suporta este tipo de verificação: não será executada lá.",
+      "cannotRunRelay": "{{agent}} não consegue executar este tipo de verificação, por isso ela não é executada. {{location}} pode retransmiti-la: os servidores do SolidPing executam a verificação e um agente de {{location}} abre a ligação.",
       "noIcmp": "{{agent}} não consegue enviar pings ICMP: a verificação não será executada lá.",
       "secrets": "{{agent}} ainda não consegue ler os segredos desta verificação. Não será executada até que sejam partilhados com ele ou introduzidos novamente.",
       "notMonitored": "Ninguém é alertado se {{agent}} ficar offline: o monitor da sua localização está desativado."
