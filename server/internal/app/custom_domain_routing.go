@@ -16,6 +16,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/agentregistry"
 	"github.com/fclairamb/solidping/server/internal/config"
+	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/files"
 	"github.com/fclairamb/solidping/server/internal/handlers/statuspageassets"
 	"github.com/fclairamb/solidping/server/internal/handlers/statuspages"
@@ -89,6 +90,15 @@ type resolvedCustomDomain struct {
 	// resolved with the page and cached with it (spec 2026-09-25-28), so the
 	// shell's frame-ancestors costs no extra query per request.
 	EmbedOrigins []string
+	// HideBranding is the page's white-label state, already ANDed with the
+	// organization's entitlement. It lives here and not only on the public
+	// payload because a password page has no public payload before the unlock,
+	// and its shell carries link-preview metadata all the same.
+	HideBranding bool
+	// OrgName and LogoURL name and illustrate the link preview of a white-label
+	// page. LogoURL is the page's own logo, the only one served on this host.
+	OrgName string
+	LogoURL *string
 }
 
 // customDomainResolution is what a host resolves to. The three cases are
@@ -306,7 +316,16 @@ func (s *Server) lookupCustomDomain(ctx context.Context, host string) customDoma
 		Description:  statusPage.Description,
 		Visibility:   statusPage.Visibility,
 		EmbedOrigins: s.orgEmbedOrigins(ctx, org.UID),
+		HideBranding: s.hidesBranding(ctx, statusPage),
+		OrgName:      org.Name,
+		LogoURL:      statuspageassets.PublicURL(statusPage.Settings.LogoFileUID()),
 	}}
+}
+
+// hidesBranding resolves a page's white-label state against its organization's
+// entitlement. Without an entitlements service the branding stays.
+func (s *Server) hidesBranding(ctx context.Context, page *models.StatusPage) bool {
+	return s.services != nil && s.services.Entitlements.HidesBranding(ctx, page)
 }
 
 // customDomainUnavailableRetryAfter is the Retry-After hint on the
@@ -599,7 +618,7 @@ func (s *Server) status0MetaForCustomHost(req *http.Request, page *resolvedCusto
 
 	origin := requestOrigin(req)
 
-	return ogMetadata{
+	meta := ogMetadata{
 		Title:       page.Name + ogTitleSuffix,
 		Description: description,
 		URL:         origin + "/",
@@ -608,4 +627,10 @@ func (s *Server) status0MetaForCustomHost(req *http.Request, page *resolvedCusto
 		Manifest:    statuspages.ManifestPath(page.OrgSlug, page.Slug),
 		AppTitle:    page.Name,
 	}
+
+	if page.HideBranding {
+		meta.applyWhiteLabel(origin, page.OrgName, page.Name, page.LogoURL)
+	}
+
+	return meta
 }

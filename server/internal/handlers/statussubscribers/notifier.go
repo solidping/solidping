@@ -11,12 +11,15 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/egress"
 	"github.com/fclairamb/solidping/server/internal/email"
+	"github.com/fclairamb/solidping/server/internal/entitlements"
+	"github.com/fclairamb/solidping/server/internal/handlers/statuspageassets"
 	"github.com/fclairamb/solidping/server/internal/handlers/statusupdates"
 	"github.com/fclairamb/solidping/server/internal/httpclientpool"
 	"github.com/fclairamb/solidping/server/internal/i18n"
 	"github.com/fclairamb/solidping/server/internal/i18n/recipient"
 	"github.com/fclairamb/solidping/server/internal/incidentlinks"
 	"github.com/fclairamb/solidping/server/internal/signingkeys"
+	"github.com/fclairamb/solidping/server/internal/statuspagelock"
 )
 
 // Compile-time assertion that *Notifier satisfies the statusupdates fan-out hook.
@@ -74,7 +77,11 @@ type UpdateEvent struct {
 	Title         string
 	BodyMarkdown  string
 	LinkURL       *string
-	PageName      string
+	// PageURL is the public address of the status page. The fan-out fills it
+	// (statusPageLink) so no producer can forget it. Empty when the page has no
+	// address a visitor can open.
+	PageURL  string
+	PageName string
 	// IncidentUpdateCount is the number of updates already published for the
 	// incident (excluding this one). Zero means this is the first update for
 	// the incident, which maps to the incident-opened template.
@@ -82,6 +89,9 @@ type UpdateEvent struct {
 	// PageLogoURL / PageHideBranding are the status page's own branding. They
 	// are the page's, never the organization's: a subscriber opted into a
 	// status page, so org branding must not leak into their mail.
+	//
+	// PageHideBranding is the page's stored opt-in. notify resolves it against
+	// the organization's `whiteLabel` entitlement before any mail is rendered.
 	PageLogoURL      *string
 	PageHideBranding bool
 	// ComponentChanges are the component impact changes the update made, and
@@ -117,6 +127,9 @@ type Notifier struct {
 	// with. Every mail carries a fresh token, valid for
 	// incidentlinks.StatusSubscriberTokenTTL.
 	keys signingkeys.Source
+	// ent decides whether a page that opted out of SolidPing's branding may
+	// (the `whiteLabel` entitlement). nil keeps the branding.
+	ent *entitlements.Service
 }
 
 // NewNotifier builds a subscriber fan-out notifier.
@@ -125,9 +138,14 @@ type Notifier struct {
 // forget the egress policy: a subscriber endpoint is a customer-supplied URL,
 // and an unguarded client following a redirect into 169.254.169.254 or a 10.x
 // service is a plain SSRF.
+//
+// ent is required for the same reason: a notifier built without it would put
+// SolidPing's branding back in the mails of a paying organization. nil is legal
+// and does exactly that.
 func NewNotifier(
 	dbService db.Service, sender email.Sender, formatter email.Formatter, baseURL string,
 	logger *slog.Logger, creds credentials.Service, guard *egress.Guard, keys signingkeys.Source,
+	ent *entitlements.Service,
 ) *Notifier {
 	if logger == nil {
 		logger = slog.Default()
@@ -135,7 +153,7 @@ func NewNotifier(
 
 	return &Notifier{
 		db: dbService, sender: sender, formatter: formatter, baseURL: baseURL,
-		logger: logger, creds: creds, guard: guard, keys: keys,
+		logger: logger, creds: creds, guard: guard, keys: keys, ent: ent,
 		httpClient: httpclientpool.NewGuardedClient(deliveryTimeout, guard),
 	}
 }
@@ -168,8 +186,16 @@ func (n *Notifier) notify(ctx context.Context, event *UpdateEvent) {
 		return
 	}
 
+	// Every subscriber of a wave is on the same page, so in the same
+	// organization. The producers send the raw opt-in; this is the one place
+	// that checks the plan includes it.
+	event.PageHideBranding = event.PageHideBranding && n.ent.WhiteLabelAllowed(ctx, subs[0].OrganizationUID)
+
 	kind := mailKindForUpdate(event)
 	localeOf := subscriberLocales(ctx, n.db)
+
+	// One lookup per wave: every subscriber passed is on the same page.
+	event.PageURL = n.statusPageLink(ctx, subs[0].OrganizationUID, event.StatusPageUID)
 
 	for _, sub := range subs {
 		// A subscriber the circuit breaker disabled is skipped but NOT deleted:
@@ -196,6 +222,40 @@ func (n *Notifier) notify(ctx context.Context, event *UpdateEvent) {
 				"subscriberUid", sub.UID, "channel", string(sub.Channel))
 		}
 	}
+}
+
+// statusPageLink returns the public address of a status page: its own domain
+// once verified, else its /s/{org}/{page} path on this instance.
+//
+// It returns "" for a page visitors cannot open (private or disabled) and when
+// the page cannot be read: the message then goes out without the link, which
+// beats a link that answers 404, and beats no message.
+func (n *Notifier) statusPageLink(ctx context.Context, orgUID, statusPageUID string) string {
+	page, err := n.db.GetStatusPage(ctx, orgUID, statusPageUID)
+	if err != nil {
+		n.logger.WarnContext(ctx, "status subscriber fan-out: page lookup failed, sending without its link",
+			"statusPageUid", statusPageUID, "error", err)
+
+		return ""
+	}
+
+	if !statuspagelock.Visible(page) {
+		return ""
+	}
+
+	if page.CustomDomain != nil && *page.CustomDomain != "" && page.CustomDomainVerifiedAt != nil {
+		return "https://" + *page.CustomDomain + "/"
+	}
+
+	org, err := n.db.GetOrganization(ctx, orgUID)
+	if err != nil {
+		n.logger.WarnContext(ctx, "status subscriber fan-out: organization lookup failed, sending without the page link",
+			"statusPageUid", statusPageUID, "error", err)
+
+		return ""
+	}
+
+	return statusPageURL(n.baseURL, org.Slug, page.Slug)
 }
 
 // subscriberLocales returns the language each subscriber of one status page
@@ -280,6 +340,7 @@ func (n *Notifier) sendOne(
 		Title:          event.Title,
 		BodyMarkdown:   event.BodyMarkdown,
 		UnsubscribeURL: unsubscribeURL(n.baseURL, token),
+		PageURL:        event.PageURL,
 	}
 
 	if event.LinkURL != nil {
@@ -291,6 +352,7 @@ func (n *Notifier) sendOne(
 		"Title":                    data.Title,
 		"BodyMarkdown":             data.BodyMarkdown,
 		"LinkURL":                  data.LinkURL,
+		"PageURL":                  data.PageURL,
 		"PageName":                 data.PageName,
 		"SubscriberUnsubscribeURL": data.UnsubscribeURL,
 		"ComponentLines":           componentLines(loc, event),
@@ -393,10 +455,12 @@ func (n *Notifier) SendFreshLink(ctx context.Context, sub *models.StatusPageSubs
 	loc := subscriberLocales(ctx, n.db)(sub)
 
 	n.sendOne(ctx, sub, &UpdateEvent{
-		StatusPageUID: page.UID,
-		PageName:      page.Name,
-		Title:         loc.T("subscriber.freshLink.title"),
-		BodyMarkdown:  loc.T("subscriber.freshLink.body"),
+		StatusPageUID:    page.UID,
+		PageName:         page.Name,
+		Title:            loc.T("subscriber.freshLink.title"),
+		BodyMarkdown:     loc.T("subscriber.freshLink.body"),
+		PageLogoURL:      statuspageassets.PublicURL(page.Settings.LogoFileUID()),
+		PageHideBranding: n.ent.HidesBranding(ctx, page),
 	}, MailKindUpdate, loc)
 
 	return nil

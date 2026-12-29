@@ -1643,7 +1643,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	statusSubscriberNotifier := statussubscribers.NewNotifier(
 		s.dbService, s.services.EmailSender, s.services.EmailFormatter,
 		s.config.Server.BaseURL, slog.Default(), s.services.Credentials, s.services.EgressGuard,
-		s.config.Auth.LinkKeySource())
+		s.config.Auth.LinkKeySource(), s.services.Entitlements)
 
 	incidentPublicationsService := incidentpublications.NewService(
 		s.dbService, s.services.Clock, s.services.Realtime)
@@ -2591,6 +2591,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 		s.config.Auth.LinkKeySource(),
 		statussubscribers.WithEgressGuard(s.services.EgressGuard),
 		statussubscribers.WithLinkMailer(statusSubscriberNotifier),
+		statussubscribers.WithEntitlements(s.services.Entitlements),
 		statussubscribers.WithConfirmBudget(s.config.StatusSubscribers))
 	statusSubscribersHandler := statussubscribers.NewHandler(
 		statusSubscribersService, s.dbService, s.services.EmailSender, s.services.EmailFormatter, s.config)

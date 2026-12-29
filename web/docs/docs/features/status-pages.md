@@ -504,12 +504,23 @@ organization's name or logo.
 
 ### White label
 
-Turning on **Hide "Powered by SolidPing"** removes the footer link from the
-public page. It takes effect when your plan includes white labelling — on a
-self-hosted instance that is always, and on SolidPing Cloud it comes with a paid
-plan. The setting is stored either way, so upgrading applies it immediately with
-nothing to re-tick. The version line stays: it is information about the
-instance, not an advertisement, and support answers depend on it.
+Turning on **Hide "Powered by SolidPing"** removes SolidPing's name from what
+your visitors and subscribers see:
+
+- the footer link of the public page,
+- the preview shown when the page's link is shared in a chat or on a social
+  network: it carries your organization's name, and the page's logo instead of
+  the SolidPing banner (no image when the page has no logo),
+- the emails sent to subscribers.
+
+It takes effect when your plan includes white labelling. On SolidPing Cloud
+that is every paid plan. On a self-hosted instance it is off by default, and a
+super admin allows it for an organization in **Server → Entitlements**. The
+setting is stored either way, so upgrading applies it with nothing to re-tick.
+
+The version line stays: it is information about the instance, not an
+advertisement, and support answers depend on it. A chat application can keep
+the old preview of a link it has already shown for some time.
 
 ## Private and password-protected pages
 
@@ -567,6 +578,20 @@ kiosk token on the television. Every check the team creates is on the screen
 from the moment it exists, and because the page is private there is nothing to
 disclose — which is what makes **All checks** the right rule here and the wrong
 one on a public page.
+
+## How fresh the page is
+
+A public page refreshes itself, every 30 seconds unless you change its refresh
+interval. To the right of its title it says so: the time of the last update, in
+the visitor's own time zone, and a countdown to the next refresh. With automatic
+refresh off, only the time is shown.
+
+When a refresh gets no answer, the text changes to "No update received since
+9:41:07 AM": the status on screen is the last known one, and the page keeps
+trying.
+
+To hide it, use its [CSS hook](#element-hooks):
+`.sp-last-updated { display: none; }`.
 
 ## Without JavaScript
 
@@ -1091,6 +1116,7 @@ generated markup, these will not change under you.
 | `sp-page-title` | Page heading (`<h1>`) at the top of the body |
 | `sp-page-description` | Page description under the heading |
 | `sp-status-banner` | Overall-status banner strip below the heading |
+| `sp-last-updated` | Last update time and countdown, to the right of the title |
 | `sp-footer` | Footer container |
 | `sp-powered-by` | "Powered by SolidPing" outbound link |
 | `sp-version` | Version line (`v1.2.3`) |
@@ -1205,6 +1231,9 @@ A status page can notify people and systems on three channels: **email**,
 Visitors subscribe themselves from the page:
 
 - **Double opt-in** — a confirmation link is emailed before any updates are sent.
+- Every update links to the status page: to its
+  [custom domain](./custom-domains.md) when it has a verified one. A link
+  you add to an update is shown next to it, as **More information**.
 - Subscribers can unsubscribe at any time via a link in every message.
 - The subscriber list is admin-only; addresses are redacted in API responses.
 
@@ -1262,9 +1291,13 @@ Add one by choosing the channel and pasting the delivery URL:
     "kind": "info",
     "title": "Database degraded",
     "bodyMarkdown": "We are investigating.",
+    "statusPageUrl": "https://status.acme.com/",
     "publishedAt": "2026-08-21T09:00:00Z"
   }
   ```
+
+  `linkUrl` is added when the update carries a link, and `statusPageUrl` is
+  absent when visitors cannot open the page (private or disabled).
 
   The payload carries only what the public page already shows — never probe
   output, check identifiers or internal hostnames.

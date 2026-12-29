@@ -2,6 +2,7 @@
 package statussubscribers_test
 
 import (
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -28,15 +29,29 @@ func setPageLanguage(t *testing.T, s *subSetup, lang *string) {
 
 // notifyOne publishes one update of the given shape to a single confirmed
 // subscriber and returns the mail it received.
+//
+// The update carries a link of the operator's, so the mail shows it next to the
+// link to the status page.
 func notifyOne(t *testing.T, s *subSetup, kind string, incidentUID *string, priorUpdates int) *capturedMail {
 	t.Helper()
 
+	link := "https://acme.com/postmortems/42"
+
+	return notifyWithLink(t, s, kind, incidentUID, priorUpdates, &link)
+}
+
+// notifyWithLink is notifyOne with the operator's link, nil for none.
+func notifyWithLink(
+	t *testing.T, s *subSetup, kind string, incidentUID *string, priorUpdates int, link *string,
+) *capturedMail {
+	t.Helper()
+
 	sender := &fakeSender{}
-	link := "https://status.example.com/s/acme/acme-status"
+
 	statussubscribers.NewNotifier(
-		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret,
+		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret, nil,
 	).NotifyStatusUpdate(t.Context(), statussubscribers.UpdateEventFor(
-		s.page.UID, incidentUID, kind, "API outage", "We are on it.", &link, "Acme Status", priorUpdates))
+		s.page.UID, incidentUID, kind, "API outage", "We are on it.", link, "Acme Status", priorUpdates))
 
 	msgs := sender.sent()
 	require.Len(t, msgs, 1)
@@ -102,89 +117,89 @@ func TestSubscriberUpdateMailFollowsThePageLanguage(t *testing.T) {
 		"en": {
 			subject: "Acme Status: API outage", reason: "You're receiving this because you subscribed to Acme Status.",
 			unsubscribeLine: "Unsubscribe: https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo:        "More information: https://status.example.com/s/acme/acme-status",
+			moreInfo:        "More information: https://acme.com/postmortems/42",
 		},
 		"fr": {
 			subject: "Acme Status : API outage",
 			reason:  "Vous recevez cet e-mail dans le cadre de votre abonnement à Acme Status.",
 			unsubscribeLine: "Se désabonner : " +
 				"https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo: "Plus d'informations : https://status.example.com/s/acme/acme-status",
+			moreInfo: "Plus d'informations : https://acme.com/postmortems/42",
 		},
 		"de": {
 			subject: "Acme Status: API outage", reason: "Sie erhalten diese E-Mail, weil Sie Acme Status abonniert haben.",
 			unsubscribeLine: "Abbestellen: https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo:        "Weitere Informationen: https://status.example.com/s/acme/acme-status",
+			moreInfo:        "Weitere Informationen: https://acme.com/postmortems/42",
 		},
 		"es": {
 			subject: "Acme Status: API outage", reason: "Recibes este correo porque te suscribiste a Acme Status.",
 			unsubscribeLine: "Cancelar la suscripción: " +
 				"https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo: "Más información: https://status.example.com/s/acme/acme-status",
+			moreInfo: "Más información: https://acme.com/postmortems/42",
 		},
 		"zh": {
 			subject: "Acme Status：API outage", reason: "你收到这封邮件，是因为你订阅了 Acme Status。",
 			unsubscribeLine: "退订：https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo:        "更多信息：https://status.example.com/s/acme/acme-status",
+			moreInfo:        "更多信息：https://acme.com/postmortems/42",
 		},
 		i18n.LangPortugueseBR: {
 			subject: "Acme Status: API outage",
 			reason:  "Você está recebendo este e-mail porque assinou as atualizações de Acme Status.",
 			unsubscribeLine: "Cancelar a assinatura: " +
 				"https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo: "Mais informações: https://status.example.com/s/acme/acme-status",
+			moreInfo: "Mais informações: https://acme.com/postmortems/42",
 		},
 		i18n.LangPortuguesePT: {
 			subject: "Acme Status: API outage", reason: "Recebe este e-mail porque subscreveu as atualizações de Acme Status.",
 			unsubscribeLine: "Cancelar a subscrição: " +
 				"https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo: "Mais informações: https://status.example.com/s/acme/acme-status",
+			moreInfo: "Mais informações: https://acme.com/postmortems/42",
 		},
 		i18n.LangRussian: {
 			subject: "Acme Status: API outage",
 			reason:  "Вы получаете это письмо, потому что подписались на обновления Acme Status.",
 			unsubscribeLine: "Отказаться от рассылки: " +
 				"https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo: "Подробнее: https://status.example.com/s/acme/acme-status",
+			moreInfo: "Подробнее: https://acme.com/postmortems/42",
 		},
 		i18n.LangPolish: {
 			subject: "Acme Status: API outage",
 			reason:  "Otrzymujesz tę wiadomość, ponieważ subskrybujesz Acme Status.",
 			unsubscribeLine: "Anuluj subskrypcję: " +
 				"https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo: "Więcej informacji: https://status.example.com/s/acme/acme-status",
+			moreInfo: "Więcej informacji: https://acme.com/postmortems/42",
 		},
 		i18n.LangJapanese: {
 			subject: "Acme Status: API outage", reason: "これは、Acme Status を購読しているためです。",
 			unsubscribeLine: "配信停止：https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo:        "詳細情報：https://status.example.com/s/acme/acme-status",
+			moreInfo:        "詳細情報：https://acme.com/postmortems/42",
 		},
 		i18n.LangKorean: {
 			subject: "Acme Status: API outage", reason: "Acme Status을(를) 구독했기 때문에 이 메일을 받았습니다.",
 			unsubscribeLine: "구독 해지: " +
 				"https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo: "자세한 정보: https://status.example.com/s/acme/acme-status",
+			moreInfo: "자세한 정보: https://acme.com/postmortems/42",
 		},
 		i18n.LangItalian: {
 			subject: "Acme Status: API outage",
 			reason:  "Ricevi questa email perché ti sei iscritto a Acme Status.",
 			unsubscribeLine: "Annulla l'iscrizione: " +
 				"https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo: "Maggiori informazioni: https://status.example.com/s/acme/acme-status",
+			moreInfo: "Maggiori informazioni: https://acme.com/postmortems/42",
 		},
 		i18n.LangUkrainian: {
 			subject: "Acme Status: API outage",
 			reason:  "Ви отримуєте це повідомлення, тому що підписалися на Acme Status.",
 			unsubscribeLine: "Відписатися: " +
 				"https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo: "Докладніше: https://status.example.com/s/acme/acme-status",
+			moreInfo: "Докладніше: https://acme.com/postmortems/42",
 		},
 		i18n.LangDutch: {
 			subject: "Acme Status: API outage",
 			reason:  "Je ontvangt dit omdat je geabonneerd bent op Acme Status.",
 			unsubscribeLine: "Afmelden: " +
 				"https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo: "Meer informatie: https://status.example.com/s/acme/acme-status", //nolint:misspell // Dutch copy
+			moreInfo: "Meer informatie: https://acme.com/postmortems/42", //nolint:misspell // Dutch copy
 		},
 	}
 	incidentUID := "incident-1"
@@ -222,6 +237,8 @@ func TestSubscriberUpdateMailFollowsThePageLanguage(t *testing.T) {
 				r.Contains(mail.text, want.reason)
 				r.Contains(mail.text, want.unsubscribeLine)
 				r.Contains(mail.text, want.moreInfo)
+				r.Contains(mail.text, "https://status.example.com/s/acme/acme-status")
+				r.Contains(mail.html, ">"+html.EscapeString(i18n.New(lang, "").T("subscriber.update.viewStatusPage"))+"</a>")
 			})
 		}
 	}
@@ -279,7 +296,7 @@ func TestSubscriberMailPrefersTheReadersAccount(t *testing.T) {
 
 	sender := &fakeSender{}
 	statussubscribers.NewNotifier(
-		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret,
+		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret, nil,
 	).NotifyStatusUpdate(t.Context(), statussubscribers.UpdateEventFor(
 		s.page.UID, nil, string(models.StatusUpdateKindResolved), "All clear", "Done.", nil, "Acme Status", 1))
 

@@ -22,6 +22,8 @@
   "statusChangedTo": "Статус изменён на: {{status}}",
   "incidentCountChanged": "Активные инциденты: {{count}}",
   "allUpdatesShown": "Показаны все обновления",
+  "lastUpdated": "Последнее обновление: {{time}}",
+  "nextRefreshIn": "Следующее обновление через {{time}}",
   "skipToContent": "Перейти к содержимому",
   "noActiveChecks": "Нет активных проверок",
   "noResourcesConfigured": "Ресурсы не настроены",

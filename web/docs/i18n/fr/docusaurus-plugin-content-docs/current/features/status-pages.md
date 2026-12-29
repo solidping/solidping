@@ -576,13 +576,26 @@ origine. La marque blanche ne masque ni le nom ni le logo de l'organisation.
 
 ### Marque blanche {#white-label}
 
-Activer **Masquer « Powered by SolidPing »** retire le lien du pied de page de
-la page publique. Il prend effet lorsque votre offre inclut la marque blanche —
-sur une instance auto-hébergée c'est toujours le cas, et sur SolidPing Cloud
-cela vient avec une offre payante. Le réglage est stocké dans les deux cas, si
-bien qu'une mise à niveau l'applique immédiatement, sans rien à recocher. La
-ligne de version reste : c'est une information sur l'instance, pas une
-publicité, et les réponses du support en dépendent.
+Activer **Masquer « Powered by SolidPing »** retire le nom de SolidPing de ce
+que voient vos visiteurs et vos abonnés :
+
+- le lien du pied de page de la page publique,
+- l'aperçu affiché quand le lien de la page est partagé dans une messagerie ou
+  sur un réseau social : il porte le nom de votre organisation, et le logo de la
+  page à la place de la bannière SolidPing (aucune image si la page n'a pas de
+  logo),
+- les e-mails envoyés aux abonnés.
+
+Le réglage prend effet lorsque votre offre inclut la marque blanche. Sur
+SolidPing Cloud, c'est le cas de toutes les offres payantes. Sur une instance
+auto-hébergée, elle est désactivée par défaut, et un super-administrateur
+l'autorise pour une organisation dans **Serveur → Droits**. Le réglage est
+stocké dans tous les cas, si bien qu'une mise à niveau l'applique sans rien à
+recocher.
+
+La ligne de version reste : c'est une information sur l'instance, pas une
+publicité, et les réponses du support en dépendent. Une messagerie peut garder
+un certain temps l'ancien aperçu d'un lien qu'elle a déjà affiché.
 
 ## Pages privées et protégées par mot de passe {#private-and-password-protected-pages}
 
@@ -646,6 +659,21 @@ sur **Tous les contrôles**, et un token kiosque sur le téléviseur. Chaque
 contrôle que l'équipe crée est sur l'écran dès qu'il existe, et parce que la
 page est privée il n'y a rien à divulguer — ce qui fait de **Tous les contrôles**
 la bonne règle ici et la mauvaise sur une page publique.
+
+## Fraîcheur de la page {#how-fresh-the-page-is}
+
+Une page publique s'actualise toute seule, toutes les 30 secondes sauf si vous
+changez sa fréquence d'actualisation. Elle l'indique à droite de son titre :
+l'heure de la dernière mise à jour, dans le fuseau horaire du visiteur, et un
+compte à rebours jusqu'à la prochaine actualisation. Quand l'actualisation
+automatique est désactivée, seule l'heure est affichée.
+
+Quand une actualisation reste sans réponse, le texte devient « Aucune mise à
+jour reçue depuis 09:41:07 » : le statut affiché est le dernier connu, et la page
+continue d'essayer.
+
+Pour le masquer, utilisez son [crochet CSS](#element-hooks) :
+`.sp-last-updated { display: none; }`.
 
 ## Sans JavaScript {#without-javascript}
 
@@ -1223,6 +1251,7 @@ généré, celles-ci ne changeront pas sous vos pieds.
 | `sp-page-title` | Titre de la page (`<h1>`) en haut du corps |
 | `sp-page-description` | Description de la page sous le titre |
 | `sp-status-banner` | Bandeau du statut global sous le titre |
+| `sp-last-updated` | Heure de la dernière mise à jour et compte à rebours, à droite du titre |
 | `sp-footer` | Conteneur du pied de page |
 | `sp-powered-by` | Lien sortant « Powered by SolidPing » |
 | `sp-version` | Ligne de version (`v1.2.3`) |
@@ -1346,6 +1375,10 @@ Les visiteurs s'abonnent eux-mêmes depuis la page :
 
 - **Double inscription** — un lien de confirmation est envoyé par e-mail avant
   l'envoi de toute mise à jour.
+- Chaque mise à jour contient un lien vers la page de statut : vers son
+  [domaine personnalisé](./custom-domains.md) quand elle en a un de vérifié. Un
+  lien que vous ajoutez à une mise à jour est affiché à côté, sous le nom
+  **Plus d'informations**.
 - Les abonnés peuvent se désinscrire à tout moment via un lien dans chaque
   message.
 - La liste des abonnés est réservée aux admins ; les adresses sont rédigées
@@ -1409,9 +1442,14 @@ Ajoutez-en un en choisissant le canal et en collant l'URL de livraison :
     "kind": "info",
     "title": "Database degraded",
     "bodyMarkdown": "We are investigating.",
+    "statusPageUrl": "https://status.acme.com/",
     "publishedAt": "2026-08-21T09:00:00Z"
   }
   ```
+
+  `linkUrl` est ajouté quand la mise à jour porte un lien, et `statusPageUrl`
+  est absent quand les visiteurs ne peuvent pas ouvrir la page (privée ou
+  désactivée).
 
   La charge utile ne porte que ce que la page publique montre déjà — jamais de
   sortie de sondes, d'identifiants de contrôles ni de noms d'hôtes internes.

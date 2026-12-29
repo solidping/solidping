@@ -292,7 +292,7 @@
     },
     "features/status-pages.md": {
       "sourceHash": "sha256:d82071718e77f94c90adfae27244cf7eaf0bbde0f323bce3fd745f68fbafcc39",
-      "translatedHash": "sha256:0c8eb98c938ba8c8c0177d324f1c298bc562c6abefe415c8b459a211cb32e3e1"
+      "translatedHash": "sha256:eef1274142eab96e49a307d7f38c0c59931249e5507ab108634436f08e95f5eb"
     },
     "features/support-inbox.md": {
       "sourceHash": "sha256:b49e242c9e57647e60aff21e0c1ddbb25289d86fd11d50e3c6315cbc91503a2a",
@@ -391,8 +391,8 @@
       "translatedHash": "sha256:037758e00333d701f494965a10b0323285e9ad7fa2e0051d2c2ef8e54bc11963"
     },
     "pricing.md": {
-      "sourceHash": "sha256:64c18e5362cdc5571e3cde986e250e5f249633be0ce5b43d5a795291dfcaeabb",
-      "translatedHash": "sha256:024e872645098ed70711c19662749912ca0aa6aef30d4a188b44cb320d295dd3"
+      "sourceHash": "sha256:48a47352a75d235f089f0988c91efb85446a15240e1bb77fde0a4ace6a616fae",
+      "translatedHash": "sha256:e1bbf02aa600231963d61854a13411f3063cd42f8389fda7300dd41067a6adb2"
     },
     "sdks/go.md": {
       "sourceHash": "sha256:3e29ac5f0a7296618381f2c1abe05e1edbe699948cc3421ee94eec402666204d",

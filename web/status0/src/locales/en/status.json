@@ -22,6 +22,8 @@
   "statusChangedTo": "Status changed to {{status}}",
   "incidentCountChanged": "Active incidents: {{count}}",
   "allUpdatesShown": "All updates shown",
+  "lastUpdated": "Last updated: {{time}}",
+  "nextRefreshIn": "Next refresh in {{time}}",
   "skipToContent": "Skip to content",
   "noActiveChecks": "No active checks",
   "noResourcesConfigured": "No resources configured",

@@ -88,7 +88,7 @@ func TestNotifierFanOutToConfirmedOnly(t *testing.T) {
 
 	sender := &fakeSender{}
 	notifier := statussubscribers.NewNotifier(
-		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret)
+		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret, nil)
 
 	notifier.NotifyStatusUpdate(ctx, statussubscribers.UpdateEventFor(
 		s.page.UID, nil, string(models.StatusUpdateKindInfo), "Heads up", "Body", nil, "Acme Status", 0))
@@ -111,7 +111,7 @@ func TestNotifierResolvedTemplate(t *testing.T) {
 
 	sender := &fakeSender{}
 	notifier := statussubscribers.NewNotifier(
-		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret)
+		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret, nil)
 
 	notifier.NotifyStatusUpdate(ctx, statussubscribers.UpdateEventFor(
 		s.page.UID, nil, string(models.StatusUpdateKindResolved),
@@ -139,7 +139,7 @@ func TestNotifierIncidentOpenedTemplate(t *testing.T) {
 	incidentUID := "incident-123"
 	sender := &fakeSender{}
 	notifier := statussubscribers.NewNotifier(
-		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret)
+		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret, nil)
 
 	// First update for the incident (count 0) -> incident-opened.
 	notifier.NotifyStatusUpdate(ctx, statussubscribers.UpdateEventFor(
@@ -164,7 +164,7 @@ func TestNotifierMailFailureDoesNotPanic(t *testing.T) {
 
 	sender := &fakeSender{fail: true}
 	notifier := statussubscribers.NewNotifier(
-		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret)
+		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret, nil)
 
 	// Must not panic or block despite the send error.
 	notifier.NotifyStatusUpdate(ctx, statussubscribers.UpdateEventFor(
@@ -186,7 +186,7 @@ func TestNotifierSeedAddressDoesNotStopTheOthers(t *testing.T) {
 
 	sender := &fakeSender{failFor: map[string]error{defaults.Email: email.ErrSeedAddress}}
 	notifier := statussubscribers.NewNotifier(
-		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret)
+		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret, nil)
 
 	notifier.NotifyStatusUpdate(t.Context(), statussubscribers.UpdateEventFor(
 		s.page.UID, nil, string(models.StatusUpdateKindInfo), "x", "y", nil, "Acme Status", 0))
@@ -206,7 +206,7 @@ func TestNotifierNilSenderNoop(t *testing.T) {
 	s := newSubSetup(t)
 
 	notifier := statussubscribers.NewNotifier(
-		s.dbSvc, nil, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret)
+		s.dbSvc, nil, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret, nil)
 	r.NotPanics(func() {
 		notifier.NotifyStatusUpdate(t.Context(), statussubscribers.UpdateEventFor(
 			s.page.UID, nil, "info", "x", "y", nil, "Acme Status", 0))
@@ -236,7 +236,7 @@ func TestPasswordPageStillNotifiesConfirmedSubscribers(t *testing.T) {
 	// failure below cannot be mistaken for the lock doing its job.
 	control := &fakeSender{}
 	statussubscribers.NewNotifier(
-		s.dbSvc, control, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret,
+		s.dbSvc, control, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret, nil,
 	).NotifyStatusUpdate(ctx, statussubscribers.UpdateEventFor(
 		s.page.UID, nil, string(models.StatusUpdateKindInfo), "Before", "Body", nil, "Acme Status", 0))
 	r.Len(control.sent(), 1, "positive control: a public page notifies")
@@ -253,7 +253,7 @@ func TestPasswordPageStillNotifiesConfirmedSubscribers(t *testing.T) {
 
 	sender := &fakeSender{}
 	statussubscribers.NewNotifier(
-		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret,
+		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret, nil,
 	).NotifyStatusUpdate(ctx, statussubscribers.UpdateEventFor(
 		s.page.UID, nil, string(models.StatusUpdateKindInfo), "After", "Body", nil, "Acme Status", 0))
 
@@ -301,7 +301,7 @@ func TestNotifierListsComponentChanges(t *testing.T) {
 
 	sender := &fakeSender{}
 	notifier := statussubscribers.NewNotifier(
-		s.dbSvc, sender, testFormatter(t), "https://status.acme.com", nil, nil, nil, testTokenSecret)
+		s.dbSvc, sender, testFormatter(t), "https://status.acme.com", nil, nil, nil, testTokenSecret, nil)
 
 	event := statussubscribers.UpdateEventFor(
 		s.page.UID, nil, string(models.StatusUpdateKindIdentified), "Outage", "Found it", nil, "Acme Status", 1)

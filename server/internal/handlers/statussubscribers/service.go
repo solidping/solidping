@@ -21,6 +21,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/egress"
+	"github.com/fclairamb/solidping/server/internal/entitlements"
 	"github.com/fclairamb/solidping/server/internal/handlers/statuspageassets"
 	"github.com/fclairamb/solidping/server/internal/incidentlinks"
 	"github.com/fclairamb/solidping/server/internal/signingkeys"
@@ -84,6 +85,9 @@ type Service struct {
 	// linkMailer sends a fresh unsubscribe link to a subscriber whose link
 	// expired. nil disables the "send me a new link" offer.
 	linkMailer LinkMailer
+	// ent decides whether a page that opted out of SolidPing's branding may
+	// (the `whiteLabel` entitlement). nil keeps the branding.
+	ent *entitlements.Service
 }
 
 // LinkMailer mails a subscriber a fresh unsubscribe link (the Notifier).
@@ -106,6 +110,12 @@ type Option func(*Service)
 // targets, including hostnames that resolve to them.
 func WithEgressGuard(guard *egress.Guard) Option {
 	return func(s *Service) { s.guard = guard }
+}
+
+// WithEntitlements installs the entitlements the confirm mail's branding is
+// resolved against. Without it the mail keeps SolidPing's branding.
+func WithEntitlements(ent *entitlements.Service) Option {
+	return func(s *Service) { s.ent = ent }
 }
 
 // WithConfirmBudget sets the per-recipient, per-page and per-IP hourly budgets
@@ -366,7 +376,7 @@ func (s *Service) Subscribe(
 		PageSlug:         page.Slug,
 		OrgSlug:          org.Slug,
 		PageLogoURL:      statuspageassets.PublicURL(page.Settings.LogoFileUID()),
-		PageHideBranding: page.Settings.HideBranding(),
+		PageHideBranding: s.ent.HidesBranding(ctx, page),
 	}
 
 	// Match any prior row for this tuple (including soft-deleted) so a returning
