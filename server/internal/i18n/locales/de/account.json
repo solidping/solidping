@@ -100,6 +100,7 @@
     "preheader": "Die Anmeldung verlangt jetzt einen Code aus einer Authenticator-App.",
     "title": "Die Zwei-Faktor-Authentifizierung wurde aktiviert",
     "body": "Für Ihr SolidPing-Konto wurde am {date} die Zwei-Faktor-Authentifizierung aktiviert. Die Anmeldung verlangt jetzt einen Code aus der Authenticator-App, mit der sie eingerichtet wurde.",
+    "sessions": "Ihre anderen Sitzungen wurden abgemeldet.",
     "revoke": "Wenn Sie sie nicht selbst aktiviert haben, wenden Sie sich sofort an Ihren Administrator und ändern Sie Ihr Passwort:",
     "cta": "Kontosicherheit ansehen"
   },

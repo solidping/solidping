@@ -432,8 +432,9 @@ auto-join:
   from the dashboard, and the workspace was not linked to another organization
   yet.
 
-A member with the **user** role can still install the Slack app from the
-dashboard to wire notifications: the workspace is connected and alerts reach
+A member with the **user** role can still install the Slack app in a new
+workspace to wire notifications (only an admin can reinstall it over an existing
+integration): the workspace is connected and alerts reach
 it, but the workspace is **not** linked as the home workspace and nobody can
 auto-join through it. Later sign-ins from that workspace file a membership
 request instead. Recording or moving the link writes an
@@ -785,7 +786,7 @@ everything an admin can, an admin everything a user can, and so on.
 |---|---|
 | `owner` | Everything an admin can, **plus** deleting the organization, renaming it, and granting or revoking ownership |
 | `admin` | Full read/write on the organization's resources, plus member management and integrations (notification channels and data sources) |
-| `user` | Read/write on monitoring resources — checks, incidents, status pages. Reads integrations and sends test notifications, but cannot create, edit, disable or delete one |
+| `user` | Read/write on monitoring resources — checks, incidents, status pages. Reads integrations and sends test notifications, but cannot create, edit, disable, delete or reconnect one. Can still connect a new Slack workspace, Discord server or Microsoft 365 tenant |
 | `viewer` | Read everything, change nothing — except their own notification settings and their own API tokens |
 
 `viewer` is genuinely read-only: every state-changing API call is refused with
@@ -808,6 +809,16 @@ a webhook signing secret and pairing a Freebox answer `403 FORBIDDEN` below
 `admin`, over the REST API and the MCP `create_integration` tool alike. Members
 still see every integration (secret settings masked) and can send a test
 notification.
+
+Reinstalling the Slack app or the Discord bot over an existing integration, and
+asking for a Teams link code for one, also need `admin`: each can move the
+organization's alerts to another workspace. The role is checked when the install
+starts and again when it completes, so an admin demoted in between cannot finish
+it. A `user` who installs in a workspace the organization already has only
+refreshes the Slack bot token: the name, the channel and the other settings stay
+as they are. When a reinstall moves an integration to another workspace, server
+or tenant, the audit log records it as `integration.updated` with the old and the
+new ID.
 
 ### Making an SSO account owner
 
@@ -846,6 +857,7 @@ Users can secure their accounts with **TOTP** two-factor authentication (compati
 - SolidPing does not rely on the identity provider's own MFA (OIDC `amr`, SAML `AuthnContextClassRef`): a user who enabled 2FA is always asked.
 - Each code works once (RFC 6238 §5.2). After a code is accepted, at sign-in or when turning 2FA on or off, that code and earlier ones are refused like a wrong code, and the refusal counts as a failed attempt. To do a second operation right away, wait for the next code.
 - Turning 2FA on or off sends a notice email to the account's address.
+- Turning 2FA on signs out your other sessions (since v0.81), whether or not an organization requires 2FA: they were opened without the code. The session you turned it on from goes on. Personal access tokens keep working.
 
 ### Requiring two-factor authentication
 
@@ -863,13 +875,15 @@ What a member without a second factor sees:
 - Personal access tokens and OAuth (MCP) tokens of such a member are refused on that organization too. Agent, heartbeat and status-page tokens are not user credentials and keep working.
 - A sign-in through an identity provider (OIDC, SAML, LDAP, OAuth) still needs a SolidPing second factor: the identity provider's own MFA is not trusted for this yet.
 
-What a member whose only second factor is a passkey sees (since v0.73.0):
+What a member who has a second factor, on a session that did not prove it, sees (since v0.73.0 for passkeys, v0.81 for authenticator apps):
 
-- Having a passkey is not enough: the session must prove it. A sign-in with the passkey does. A sign-in with the password, LDAP or an identity provider does not, so the member is asked for the passkey before reaching the organization: the dashboard opens the account security page with a **Confirm with my passkey** button, then goes back to where they were.
-- Until then, the organization's endpoints answer `403` with code `TWO_FACTOR_STEP_UP_REQUIRED`, and `GET /auth/me` carries `twoFactorStepUpRequired: true`. `POST /auth/passkeys/step-up/begin` and `/finish` verify the passkey of the signed-in user and answer a new session that proved it; the previous one is signed out. Each step-up challenge works once.
+- Having a second factor is not enough: the session must prove it.
+- With a passkey: A sign-in with the passkey does. A sign-in with the password, LDAP or an identity provider does not, so the member is asked for the passkey before reaching the organization: the dashboard opens the account security page with a **Confirm with my passkey** button, then goes back to where they were.
+- With an authenticator app: every sign-in asks for the code, so its session proves it, and so does the session that turned 2FA on. Only a session opened before that did not. It was signed out when 2FA was turned on, and what is left of it (its access token, until it expires) is asked for a code on the same page. A session opened before v0.73.0 is asked once too.
+- Until then, the organization's endpoints answer `403` with code `TWO_FACTOR_STEP_UP_REQUIRED`, and `GET /auth/me` carries `twoFactorStepUpRequired: true`. `POST /auth/passkeys/step-up/begin` and `/finish` verify the passkey of the signed-in user, `POST /auth/2fa/step-up` verifies a code of their authenticator app (`{"code": "123456"}`). Both answer a new session that proved it; the previous one is signed out. Each passkey challenge and each code works once, and wrong codes spend the same attempts as the sign-in.
 - Refreshing a session or switching organization keeps what its sign-in proved: it never turns a password session into one that proved a second factor.
-- Members with an authenticator app are asked for its code at every sign-in, so their sessions always prove it.
-- Personal access tokens and OAuth (MCP) tokens are not interactive sign-ins: they keep working for a member who has a passkey, as before.
+- `POST /auth/2fa/confirm` answers an `accessToken` that replaces the caller's: use it from there on, since the previous one does not carry the proof.
+- Personal access tokens and OAuth (MCP) tokens are not interactive sign-ins: they keep working for a member who has a second factor.
 
 Self-hosters can require it in every organization of the instance:
 

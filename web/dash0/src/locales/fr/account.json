@@ -52,6 +52,7 @@
       "confirm": "Confirmer",
       "recoveryTitle": "Codes de récupération",
       "recoverySubtitle": "Conservez ces codes : ils vous permettent de vous connecter si vous perdez votre appareil. Chaque code ne fonctionne qu'une fois.",
+      "otherSessionsEnded": "Vos autres sessions ont été déconnectées. Celle-ci reste ouverte.",
       "copyAll": "Copier tous les codes",
       "savedCheck": "J'ai enregistré ces codes en lieu sûr.",
       "done": "Terminé",
@@ -80,7 +81,9 @@
     "stepUp": {
       "message": "{{org}} exige l'authentification à deux facteurs, et cette session a été ouverte sans votre passkey. Confirmez avec votre passkey pour continuer à l'utiliser.",
       "confirm": "Confirmer avec ma passkey",
-      "failed": "La passkey n'a pas pu être vérifiée. Réessayez."
+      "failed": "La passkey n'a pas pu être vérifiée. Réessayez.",
+      "messageTotp": "{{org}} exige l'authentification à deux facteurs, et cette session ne l'a pas encore prouvée. Saisissez un code de votre application d'authentification pour continuer à l'utiliser.",
+      "codeInvalid": "Ce code n'est pas valide. Attendez le suivant, puis réessayez."
     }
   },
   "profile": {

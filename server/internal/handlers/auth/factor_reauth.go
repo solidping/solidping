@@ -51,9 +51,10 @@ const (
 	// the sign-in, never the time of the refresh.
 	keySignedInAt = "signed_in_at"
 
-	// keySignedInMFA is the refresh-row property recording that the sign-in
-	// which opened the session proved a second factor (a passkey, or a TOTP or
-	// recovery code), spec 2026-12-20-02. Refresh copies it into every access
+	// keySignedInMFA is the refresh-row property recording that the session
+	// proved a second factor: the sign-in that opened it did (a passkey, or a
+	// TOTP or recovery code, spec 2026-12-20-02), or it is the session that
+	// turned TOTP on (spec 2026-12-29-05). Refresh copies it into every access
 	// token it mints (Claims.MFA). Absent means false.
 	keySignedInMFA = "signed_in_mfa"
 

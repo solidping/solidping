@@ -5,11 +5,13 @@ package checkchannels
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/httpx"
+	"github.com/fclairamb/solidping/server/internal/integrations/discord"
 )
 
 // Handler provides HTTP handlers for check-connection management endpoints.
@@ -140,6 +142,14 @@ func (h *Handler) handleError(writer http.ResponseWriter, request *http.Request,
 			writer, http.StatusBadRequest, base.ErrorCodeValidationError,
 			"That Microsoft Teams channel is not one this bot has been added to.",
 		)
+	case errors.Is(err, discord.ErrDestinationNotAllowed):
+		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError,
+			discord.ErrDestinationNotAllowed.Error())
+	case errors.Is(err, discord.ErrDestinationUnconfirmed):
+		slog.WarnContext(request.Context(), "Discord did not confirm a channel", "error", err)
+
+		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError,
+			discord.ErrDestinationUnconfirmed.Error())
 	default:
 		return h.WriteInternalError(writer, request, err)
 	}

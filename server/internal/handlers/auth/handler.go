@@ -1559,10 +1559,51 @@ func (h *Handler) Confirm2FA(writer http.ResponseWriter, req *http.Request) erro
 		})
 	}
 
-	resp, err := h.svc.Confirm2FA(req.Context(), claims.UserUID, confirmReq)
+	resp, err := h.svc.Confirm2FA(req.Context(), claims, confirmReq)
 	if err != nil {
 		return h.handle2FAError(writer, req, err)
 	}
+
+	if resp.AccessToken != "" {
+		setAccessTokenCookie(writer, req, resp.AccessToken, resp.ExpiresIn)
+	}
+
+	return h.WriteJSON(writer, http.StatusOK, resp)
+}
+
+// StepUp2FA handles POST /api/v1/auth/2fa/step-up: it verifies a TOTP code of
+// the signed-in user and answers a login response whose session proved it
+// (spec 2026-12-29-05).
+func (h *Handler) StepUp2FA(writer http.ResponseWriter, req *http.Request) error {
+	claims, ok := getClaimsFromContext(req)
+	if !ok {
+		return h.WriteError(writer, http.StatusUnauthorized, base.ErrorCodeUnauthorized, "Authentication required")
+	}
+
+	var stepUpReq Verify2FARequest
+	if err := json.NewDecoder(req.Body).Decode(&stepUpReq); err != nil {
+		return h.WriteValidationError(writer, "Invalid JSON", []base.ValidationErrorField{
+			{Name: fieldBody, Message: msgInvalidJSON},
+		})
+	}
+
+	if stepUpReq.Code == "" {
+		return h.WriteValidationError(writer, "Validation error", []base.ValidationErrorField{
+			{Name: fieldCode, Message: msgCodeRequired},
+		})
+	}
+
+	authContext := Context{
+		UserAgent:  req.Header.Get("User-Agent"),
+		RemoteAddr: base.ExtractRemoteAddr(req),
+	}
+
+	resp, err := h.svc.StepUp2FA(req.Context(), claims, stepUpReq.Code, authContext)
+	if err != nil {
+		return h.handle2FAError(writer, req, err)
+	}
+
+	setAccessTokenCookie(writer, req, resp.AccessToken, resp.ExpiresIn)
 
 	return h.WriteJSON(writer, http.StatusOK, resp)
 }

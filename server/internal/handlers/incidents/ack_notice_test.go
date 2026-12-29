@@ -23,6 +23,29 @@ func pendingAckNoticeJobs(
 ) []jobtypes.NotificationJobConfig {
 	t.Helper()
 
+	return pendingJobsForEvent(t, s, orgUID, models.EventTypeIncidentAcknowledged)
+}
+
+// pendingConnections names the connections queued to hear about an event.
+func pendingConnections(t *testing.T, s *resolveSetup, eventType models.EventType) []string {
+	t.Helper()
+
+	jobs := pendingJobsForEvent(t, s, s.org.UID, eventType)
+	uids := make([]string, 0, len(jobs))
+
+	for i := range jobs {
+		uids = append(uids, jobs[i].ConnectionUID)
+	}
+
+	return uids
+}
+
+// pendingJobsForEvent returns the queued notification jobs of one event type.
+func pendingJobsForEvent(
+	t *testing.T, s *resolveSetup, orgUID string, eventType models.EventType,
+) []jobtypes.NotificationJobConfig {
+	t.Helper()
+
 	var jobs []*models.Job
 
 	err := s.dbSvc.DB().NewSelect().
@@ -44,7 +67,7 @@ func pendingAckNoticeJobs(
 
 		require.NoError(t, json.Unmarshal(raw, &cfg))
 
-		if cfg.EventType == string(models.EventTypeIncidentAcknowledged) {
+		if cfg.EventType == string(eventType) {
 			out = append(out, cfg)
 		}
 	}
@@ -285,6 +308,47 @@ func TestAckSkipsTheOriginatingDiscordGuild(t *testing.T) {
 	r.False(got[origin.UID])
 	r.True(got[other.UID])
 	r.True(got[s.connUID])
+}
+
+// A DM and a channel of one guild have a message each, so only the integration
+// whose message was pressed is skipped. The other one still shows the incident
+// as unowned, and must be told. Same rule for a comment typed in a thread.
+func TestDiscordOriginIsTheIntegrationNotTheGuild(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	ctx := context.Background()
+	s := newResolveSetup(t)
+
+	origin := attachChannel(t, s, models.ConnectionTypeDiscord, "discord-channel", models.JSONMap{
+		"guild_id": "G0ACME", "channel_id": "C1",
+	})
+	direct := attachChannel(t, s, models.ConnectionTypeDiscord, "discord-dm", models.JSONMap{
+		"guild_id": "G0ACME", "channel_id": "DM1", "dm_user_id": "D0BOB",
+	})
+
+	author := &models.ChatAuthor{
+		Platform: "discord", UserID: "D0BOB", UserName: "bob", WorkspaceID: "G0ACME", ConnectionUID: origin.UID,
+	}
+
+	_, err := s.svc.AddCommentFromDiscord(ctx, s.org.UID, s.incident.UID, "on it", author, "M-1")
+	r.NoError(err)
+	r.ElementsMatch([]string{direct.UID, s.connUID}, pendingConnections(t, s, models.EventTypeIncidentComment))
+
+	// A thread from before the upgrade does not name its integration: it was
+	// shared by the whole guild.
+	author.ConnectionUID = ""
+	_, err = s.svc.AddCommentFromDiscord(ctx, s.org.UID, s.incident.UID, "still on it", author, "M-2")
+	r.NoError(err)
+	r.ElementsMatch([]string{direct.UID, s.connUID, s.connUID},
+		pendingConnections(t, s, models.EventTypeIncidentComment))
+
+	author.ConnectionUID = origin.UID
+	_, err = s.svc.AcknowledgeIncidentFromDiscord(ctx, s.org.UID, s.incident.UID, models.ChatActor{
+		UserUID: newAckTestUser(t, s).UID, Author: author,
+	})
+	r.NoError(err)
+	r.ElementsMatch([]string{direct.UID, s.connUID}, pendingConnections(t, s, models.EventTypeIncidentAcknowledged))
 }
 
 // A dashboard ack carries no echo origin, so even a Slack workspace that

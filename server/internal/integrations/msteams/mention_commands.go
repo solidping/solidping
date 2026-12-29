@@ -11,6 +11,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/checkers/checkhttp"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/checks"
+	"github.com/fclairamb/solidping/server/internal/integrations/installauth"
 	"github.com/fclairamb/solidping/server/internal/utils/timeutils"
 )
 
@@ -487,6 +488,15 @@ func (h *Handler) handleLinkCommand(ctx context.Context, activity *Activity, cmd
 		case errors.Is(err, ErrInvalidLinkCode), errors.Is(err, ErrConnectionNotFound):
 			return h.replyError(ctx, activity,
 				"That link code is invalid or has expired. Generate a fresh one in your SolidPing dashboard.")
+		case errors.Is(err, installauth.ErrNotAuthorized):
+			slog.WarnContext(ctx, "Microsoft Teams link code no longer authorized", "error", err)
+
+			return h.replyError(ctx, activity,
+				"The person who created this link code may not connect this integration. "+
+					"Ask an admin of your SolidPing organization for a new code.")
+		case errors.Is(err, ErrConnectionAlreadyLinked):
+			return h.replyError(ctx, activity,
+				"This SolidPing integration is already connected to another Microsoft 365 tenant.")
 		case errors.Is(err, ErrTenantAlreadyLinked):
 			return h.replyError(ctx, activity,
 				"This Microsoft 365 tenant is already linked to a SolidPing organization. "+

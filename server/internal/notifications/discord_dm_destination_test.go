@@ -36,6 +36,27 @@ func discordDMPayload(t *testing.T, eventType string) *Payload {
 	return payload
 }
 
+// discordDMDB is a store where the test DM was opened for the integration, and
+// where the incident was already posted into it when messageID is set.
+func discordDMDB(messageID string) *mockDBService {
+	return &mockDBService{
+		getStateEntryFunc: func(_ context.Context, _ *string, key string) (*models.StateEntry, error) {
+			switch {
+			case key == "discord/dm/conn-1/"+discordTestDMChannel:
+				return &models.StateEntry{}, nil
+			case messageID != "" && strings.HasPrefix(key, "incidents/"):
+				return &models.StateEntry{Value: &models.JSONMap{
+					discordKeyChannelID: discordTestDMChannel,
+					discordKeyMessageID: messageID,
+					discordKeyThreadID:  "",
+				}}, nil
+			default:
+				return nil, nil
+			}
+		},
+	}
+}
+
 // TestDiscordSender_DMDestinationOpensNoThread is the explicit no-thread contract.
 //
 // A Discord DM channel is type 1 and cannot host a thread: Discord rejects
@@ -48,7 +69,7 @@ func TestDiscordSender_DMDestinationOpensNoThread(t *testing.T) {
 
 	r := require.New(t)
 	fake := newDiscordFake(t)
-	db := &mockDBService{}
+	db := discordDMDB("")
 
 	r.NoError(fake.sender().Send(
 		t.Context(), discordJCtx(db, discordTestBotToken), discordDMPayload(t, eventTypeIncidentCreated)))
@@ -82,7 +103,7 @@ func TestDiscordSender_DMDestinationSkipsMentionOnCall(t *testing.T) {
 
 	r := require.New(t)
 	fake := newDiscordFake(t)
-	db := &mockDBService{}
+	db := discordDMDB("")
 
 	payload := discordDMPayload(t, eventTypeIncidentCreated)
 	payload.OnCallMentions = []MentionTarget{
@@ -129,19 +150,7 @@ func TestDiscordSender_DMFollowUpIsAPlainMessageReferencingTheOriginal(t *testin
 
 	// The stored forward entry for a DM has an EMPTY thread id, which is exactly
 	// what postIncidentMessage wrote for it.
-	db := &mockDBService{
-		getStateEntryFunc: func(_ context.Context, _ *string, key string) (*models.StateEntry, error) {
-			if !strings.HasPrefix(key, "incidents/") {
-				return nil, nil //nolint:nilnil // "no entry" is the mock's normal answer
-			}
-
-			return &models.StateEntry{Value: &models.JSONMap{
-				discordKeyChannelID: discordTestDMChannel,
-				discordKeyMessageID: discordTestMessage,
-				discordKeyThreadID:  "",
-			}}, nil
-		},
-	}
+	db := discordDMDB(discordTestMessage)
 
 	r.NoError(fake.sender().Send(
 		t.Context(), discordJCtx(db, discordTestBotToken), discordDMPayload(t, eventTypeIncidentResolved)))

@@ -52,6 +52,7 @@
       "confirm": "Conferma",
       "recoveryTitle": "Codici di ripristino",
       "recoverySubtitle": "Salva questi codici: ti permettono di accedere se perdi il dispositivo. Ogni codice funziona una sola volta.",
+      "otherSessionsEnded": "Le tue altre sessioni sono state disconnesse. Questa resta attiva.",
       "copyAll": "Copia tutti i codici",
       "savedCheck": "Ho salvato questi codici in un posto sicuro.",
       "done": "Fatto",
@@ -80,7 +81,9 @@
     "stepUp": {
       "message": "{{org}} richiede l'autenticazione a due fattori, e questa sessione è stata aperta senza la tua chiave d'accesso. Conferma con la tua chiave d'accesso per continuare a usarlo.",
       "confirm": "Conferma con la mia chiave d'accesso",
-      "failed": "Impossibile verificare la chiave d'accesso. Riprova."
+      "failed": "Impossibile verificare la chiave d'accesso. Riprova.",
+      "messageTotp": "{{org}} richiede l'autenticazione a due fattori, e questa sessione non l'ha ancora dimostrata. Inserisci un codice della tua app di autenticazione per continuare a usarla.",
+      "codeInvalid": "Questo codice non è valido. Attendi il successivo e riprova."
     }
   },
   "profile": {

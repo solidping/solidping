@@ -166,6 +166,7 @@ func TestIsTwoFactorEnrollmentExempt(t *testing.T) {
 		{http.MethodDelete, "/api/v1/auth/tokens/current"},
 		{http.MethodPost, "/api/v1/auth/2fa/setup"},
 		{http.MethodPost, "/api/v1/auth/2fa/confirm"},
+		{http.MethodPost, "/api/v1/auth/2fa/step-up"},
 		{http.MethodPost, "/api/v1/auth/passkeys/register/begin"},
 		{http.MethodPost, "/api/v1/auth/passkeys/register/finish"},
 		{http.MethodGet, "/api/v1/auth/passkeys"},

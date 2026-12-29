@@ -264,10 +264,10 @@ func TestLinkTenant_MapsUniqueViolationToAlreadyLinked(t *testing.T) {
 	// through the low-level path the race would take.
 	orgUID, code := startLinkFor(ctx, t, svc, "teams-race-b")
 
-	_, connUID, err := redeemLinkCode(ctx, svc.db, code)
+	grant, err := redeemLinkCode(ctx, svc.db, code)
 	r.NoError(err)
 
-	conn, err := svc.db.GetChannel(ctx, connUID)
+	conn, err := svc.db.GetChannel(ctx, grant.connUID)
 	r.NoError(err)
 	r.Equal(orgUID, conn.OrganizationUID)
 

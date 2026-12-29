@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { AgentTokensSection } from "@/components/integrations/a2a-agent-tokens";
 import {
   Check,
@@ -30,7 +31,7 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { integrationErrorMessage } from "@/lib/integration-test-message";
-import { IntegrationMaskedNote } from "@/components/integrations/admin-only-note";
+import { IntegrationMaskedNote, isPermissionDenied } from "@/components/integrations/admin-only-note";
 import {
   Select,
   SelectContent,
@@ -269,6 +270,7 @@ export function IntegrationForm({ type, initial, initialName, initialSettings, o
           channelUid={channelUid}
           privateKeys={initial?.settingsPrivateKeys}
           canTest={canTest}
+          canManage={canManage}
           savedSettings={initial?.settings}
           secretHeaderNames={initial?.secretHeaderNames}
           onHeadersValidChange={setHeadersValid}
@@ -455,6 +457,12 @@ function TestNotificationSection({ org, channelUid, canTest = true }: TestNotifi
   );
 }
 
+/** What a refused install or link code tells the member: the admin rule on a
+ *  403 (a role can change while the page is open), `fallback` otherwise. */
+function installErrorMessage(err: unknown, t: TFunction, fallback: string): string {
+  return isPermissionDenied(err) ? t("adminOnlyNote", { ns: "integrations" }) : fallback;
+}
+
 interface PerTypePanelProps {
   type: ConnectionType;
   settings: Record<string, unknown>;
@@ -472,9 +480,11 @@ interface PerTypePanelProps {
   secretHeaderNames?: string[];
   /** The webhook header editor reports whether its rows can be saved. */
   onHeadersValidChange?: (valid: boolean) => void;
+  /** Org admin or owner: the only ones who may install over an integration. */
+  canManage?: boolean;
 }
 
-function PerTypePanel({ type, settings, onChange, org, channelUid, privateKeys, canTest, savedSettings, secretHeaderNames, onHeadersValidChange }: PerTypePanelProps) {
+function PerTypePanel({ type, settings, onChange, org, channelUid, privateKeys, canTest, canManage, savedSettings, secretHeaderNames, onHeadersValidChange }: PerTypePanelProps) {
   const { t } = useTranslation("integrations");
 
   const update = (key: string, value: unknown) =>
@@ -525,6 +535,7 @@ function PerTypePanel({ type, settings, onChange, org, channelUid, privateKeys, 
           onChange={onChange}
           org={org}
           channelUid={channelUid}
+          canManage={canManage}
           savedSettings={savedSettings}
         />
       );
@@ -1175,6 +1186,7 @@ function PerTypePanel({ type, settings, onChange, org, channelUid, privateKeys, 
           onChange={onChange}
           org={org}
           channelUid={channelUid}
+          canManage={canManage}
         />
       );
     case "slack":
@@ -1184,6 +1196,7 @@ function PerTypePanel({ type, settings, onChange, org, channelUid, privateKeys, 
           onChange={onChange}
           org={org}
           channelUid={channelUid}
+          canManage={canManage}
         />
       );
     case "freebox":
@@ -2156,6 +2169,7 @@ interface DiscordDestinationPanelProps {
   onChange: (next: Record<string, unknown>) => void;
   org?: string;
   channelUid?: string;
+  canManage?: boolean;
   /** Settings as stored on the server, to tell an unsaved destination apart. */
   savedSettings?: Record<string, unknown>;
 }
@@ -2179,6 +2193,7 @@ function DiscordDestinationPanel({
   onChange,
   org,
   channelUid,
+  canManage,
   savedSettings,
 }: DiscordDestinationPanelProps) {
   const { t } = useTranslation("integrations");
@@ -2272,14 +2287,18 @@ function DiscordDestinationPanel({
                   )}
             </p>
           </div>
-          {isEditMode && botAvailable && (
+          {isEditMode && botAvailable && canManage && (
             <Button
               type="button"
               onClick={() => {
                 if (!org) return;
-                void startDiscordInstall(org, channelUid).catch(() => {
+                void startDiscordInstall(org, channelUid).catch((err: unknown) => {
                   toast.error(
-                    t("form.discordInstallFailed", "Failed to start Discord install"),
+                    installErrorMessage(
+                      err,
+                      t,
+                      t("form.discordInstallFailed", "Failed to start Discord install"),
+                    ),
                   );
                 });
               }}
@@ -2745,9 +2764,10 @@ interface SlackDestinationPanelProps {
   onChange: (next: Record<string, unknown>) => void;
   org?: string;
   channelUid?: string;
+  canManage?: boolean;
 }
 
-function SlackDestinationPanel({ settings, onChange, org, channelUid }: SlackDestinationPanelProps) {
+function SlackDestinationPanel({ settings, onChange, org, channelUid, canManage }: SlackDestinationPanelProps) {
   const { t } = useTranslation("integrations");
 
   // If no org/channelUid, we're on the new-channel page (Slack OAuth not yet complete).
@@ -2835,20 +2855,26 @@ function SlackDestinationPanel({ settings, onChange, org, channelUid }: SlackDes
             )}
           </p>
         </div>
-        <Button
-          type="button"
-          onClick={() => {
-            if (!org) return;
-            void startSlackInstall(org, channelUid).catch(() => {
-              toast.error(
-                t("form.slackInstallFailed", "Failed to start Slack install"),
-              );
-            });
-          }}
-          data-testid="slack-install"
-        >
-          {t("form.slackConnectButton", "Install Slack app")}
-        </Button>
+        {canManage && (
+          <Button
+            type="button"
+            onClick={() => {
+              if (!org) return;
+              void startSlackInstall(org, channelUid).catch((err: unknown) => {
+                toast.error(
+                  installErrorMessage(
+                    err,
+                    t,
+                    t("form.slackInstallFailed", "Failed to start Slack install"),
+                  ),
+                );
+              });
+            }}
+            data-testid="slack-install"
+          >
+            {t("form.slackConnectButton", "Install Slack app")}
+          </Button>
+        )}
       </div>
     );
   }
@@ -2865,6 +2891,7 @@ function SlackDestinationPanel({ settings, onChange, org, channelUid }: SlackDes
         settings={settings}
         org={org}
         channelUid={channelUid}
+        canManage={canManage}
       />
 
       {/* Tab strip */}
@@ -4244,6 +4271,7 @@ interface MSTeamsBotPanelProps {
   onChange: (next: Record<string, unknown>) => void;
   org?: string;
   channelUid?: string;
+  canManage?: boolean;
 }
 
 /**
@@ -4262,7 +4290,7 @@ interface MSTeamsBotPanelProps {
  * only, from a signature-verified Bot Framework activity that quotes this
  * code back.
  */
-function MSTeamsBotPanel({ settings, onChange, org, channelUid }: MSTeamsBotPanelProps) {
+function MSTeamsBotPanel({ settings, onChange, org, channelUid, canManage }: MSTeamsBotPanelProps) {
   const { t } = useTranslation("integrations");
 
   const isEditMode = Boolean(org && channelUid);
@@ -4300,9 +4328,13 @@ function MSTeamsBotPanel({ settings, onChange, org, channelUid }: MSTeamsBotPane
     try {
       const pending = await startLink.mutateAsync(channelUid);
       setLinkCode(pending.code);
-    } catch {
+    } catch (err) {
       toast.error(
-        t("form.msteamsBotLinkFailed", "Could not create a link code"),
+        installErrorMessage(
+          err,
+          t,
+          t("form.msteamsBotLinkFailed", "Could not create a link code"),
+        ),
       );
     }
   }
@@ -4425,7 +4457,7 @@ function MSTeamsBotPanel({ settings, onChange, org, channelUid }: MSTeamsBotPane
       </div>
 
       {/* Step 2 — link code */}
-      {!isLinked && (
+      {!isLinked && canManage && (
         <div className="space-y-2">
           <Button
             type="button"
@@ -4538,10 +4570,12 @@ function SlackDmCaptureNotice({
   settings,
   org,
   channelUid,
+  canManage,
 }: {
   settings: Record<string, unknown>;
   org?: string;
   channelUid?: string;
+  canManage?: boolean;
 }) {
   const { t } = useTranslation("integrations");
 
@@ -4566,15 +4600,19 @@ function SlackDmCaptureNotice({
               "nothing else about this integration changes.",
           )}
         </p>
-        {org ? (
+        {org && canManage ? (
           <Button
             type="button"
             size="sm"
             variant="outline"
             onClick={() => {
-              void startSlackInstall(org, channelUid).catch(() =>
+              void startSlackInstall(org, channelUid).catch((err: unknown) =>
                 toast.error(
-                  t("form.slackInstallFailed", "Failed to start Slack install"),
+                  installErrorMessage(
+                    err,
+                    t,
+                    t("form.slackInstallFailed", "Failed to start Slack install"),
+                  ),
                 ),
               );
             }}

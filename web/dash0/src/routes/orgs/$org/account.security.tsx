@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
 import { AlertCircle, KeyRound, Loader2, Lock, Trash2, ShieldAlert, ShieldCheck } from "lucide-react";
@@ -30,7 +31,7 @@ import {
   renamePasskey,
   type PasskeyInfo,
 } from "@/api/passkeys";
-import { disable2FA } from "@/api/twofa";
+import { disable2FA, stepUp2FA } from "@/api/twofa";
 import { TOTPSetupDialog } from "@/components/security/TOTPSetupDialog";
 import { TOTPDisableDialog } from "@/components/security/TOTPDisableDialog";
 import { ReauthPasswordDialog, SignInAgainAlert } from "@/components/security/reauth";
@@ -54,7 +55,7 @@ type SecuritySearch = {
   /**
    * "required" when the org requires a second factor this account lacks (spec
    * 2026-12-13-10), "step-up" when this session did not prove the account's
-   * passkey (spec 2026-12-20-02).
+   * second factor (specs 2026-12-20-02 and 2026-12-29-05).
    */
   enroll?: string;
   /** Where to go back to once enrolled. */
@@ -105,20 +106,32 @@ function TwoFactorRequiredBanner({ orgName }: { orgName: string }) {
 }
 
 /**
- * The banner of a passkey-only member whose session was opened another way
- * (password, LDAP, an identity provider) on an org that requires two-factor
- * authentication (spec 2026-12-20-02): confirming the passkey replaces the
- * session with one that proved it.
+ * The banner of a member whose session did not prove their second factor, on an
+ * org that requires two-factor authentication: a passkey account signed in
+ * another way (spec 2026-12-20-02), or a session opened before the account
+ * turned TOTP on (spec 2026-12-29-05). Confirming a factor replaces the session
+ * with one that proved it.
  */
-function TwoFactorStepUpBanner({ orgName, onConfirmed }: { orgName: string; onConfirmed: () => void }) {
-  const { t } = useTranslation(["account"]);
+function TwoFactorStepUpBanner({
+  orgName,
+  hasTotp,
+  hasPasskey,
+  onConfirmed,
+}: {
+  orgName: string;
+  hasTotp: boolean;
+  hasPasskey: boolean;
+  onConfirmed: () => void;
+}) {
+  const { t } = useTranslation(["account", "auth"]);
   const { logout } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState<"passkey" | "totp" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState("");
 
-  const onConfirm = async () => {
-    setFailed(false);
-    setBusy(true);
+  const onConfirmPasskey = async () => {
+    setError(null);
+    setBusy("passkey");
     try {
       const begin = await beginPasskeyStepUp();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -128,9 +141,31 @@ function TwoFactorStepUpBanner({ orgName, onConfirmed }: { orgName: string; onCo
       setSession(data.accessToken, data.refreshToken, data.expiresIn);
       onConfirmed();
     } catch (err) {
-      if (classifyPasskeyError(err) !== "cancelled") setFailed(true);
+      if (classifyPasskeyError(err) !== "cancelled") setError(t("account:security.stepUp.failed"));
     } finally {
-      setBusy(false);
+      setBusy(null);
+    }
+  };
+
+  const onConfirmCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setBusy("totp");
+    try {
+      const data = await stepUp2FA(code);
+      setSession(data.accessToken, data.refreshToken, data.expiresIn);
+      onConfirmed();
+    } catch (err) {
+      setCode("");
+      if (err instanceof ApiError && err.status === 429) {
+        setError(t("auth:twoFactor.tooManyAttempts"));
+      } else if (err instanceof ApiError && err.code === "INVALID_2FA_CODE") {
+        setError(t("account:security.stepUp.codeInvalid"));
+      } else {
+        setError(err instanceof Error ? err.message : t("account:security.stepUp.codeInvalid"));
+      }
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -138,22 +173,61 @@ function TwoFactorStepUpBanner({ orgName, onConfirmed }: { orgName: string; onCo
     <Alert data-testid="two-factor-step-up-banner">
       <KeyRound className="h-4 w-4" />
       <AlertDescription className="flex flex-col gap-3">
-        <span>{t("account:security.stepUp.message", { org: orgName })}</span>
-        {failed && (
+        <span>
+          {hasTotp
+            ? t("account:security.stepUp.messageTotp", { org: orgName })
+            : t("account:security.stepUp.message", { org: orgName })}
+        </span>
+        {error && (
           <span className="text-destructive" data-testid="two-factor-step-up-error">
-            {t("account:security.stepUp.failed")}
+            {error}
           </span>
         )}
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            data-testid="two-factor-step-up-button"
-            disabled={busy}
-            onClick={() => void onConfirm()}
+        {hasTotp && (
+          <form
+            data-testid="two-factor-step-up-form"
+            onSubmit={onConfirmCode}
+            className="flex flex-wrap items-end gap-2"
           >
-            {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {t("account:security.stepUp.confirm")}
-          </Button>
+            <div className="space-y-1">
+              <Label htmlFor="two-factor-step-up-code">
+                {t("account:security.totp.codeLabel")}
+              </Label>
+              <Input
+                id="two-factor-step-up-code"
+                data-testid="two-factor-step-up-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                placeholder="000000"
+                className="w-32 font-mono"
+              />
+            </div>
+            <Button
+              type="submit"
+              data-testid="two-factor-step-up-code-submit"
+              disabled={busy !== null || code.length !== 6}
+            >
+              {busy === "totp" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {t("account:security.totp.confirm")}
+            </Button>
+          </form>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {hasPasskey && (
+            <Button
+              variant={hasTotp ? "outline" : "default"}
+              size="sm"
+              data-testid="two-factor-step-up-button"
+              disabled={busy !== null}
+              onClick={() => void onConfirmPasskey()}
+            >
+              {busy === "passkey" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {t("account:security.stepUp.confirm")}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -360,8 +434,8 @@ function SecurityPage() {
     refreshAll();
   }, []);
 
-  // Sent here by the org's two-factor requirement and now enrolled (and, for a
-  // passkey-only account, the passkey confirmed): go back where the member
+  // Sent here by the org's two-factor requirement and now enrolled (and the
+  // factor confirmed on this session): go back where the member
   // was, with a full load so nothing refused stays cached.
   const goBack = () => {
     const basepath = import.meta.env.VITE_BASE_URL || "";
@@ -486,7 +560,12 @@ function SecurityPage() {
       )}
 
       {me.user?.twoFactorStepUpRequired && (
-        <TwoFactorStepUpBanner orgName={me.organization?.name || org} onConfirmed={goBack} />
+        <TwoFactorStepUpBanner
+          orgName={me.organization?.name || org}
+          hasTotp={me.totpEnabled}
+          hasPasskey={me.passkeyCount > 0}
+          onConfirmed={goBack}
+        />
       )}
 
       {error && (

@@ -100,6 +100,7 @@
     "preheader": "Logowanie wymaga teraz kodu z aplikacji uwierzytelniającej.",
     "title": "Uwierzytelnianie dwuskładnikowe zostało włączone",
     "body": "Uwierzytelnianie dwuskładnikowe zostało włączone dla Twojego konta SolidPing w dniu {date}. Logowanie wymaga teraz kodu z aplikacji uwierzytelniającej, za pomocą której je skonfigurowano.",
+    "sessions": "Twoje pozostałe sesje zostały wylogowane.",
     "revoke": "Jeśli nie włączyłeś go samodzielnie, skontaktuj się natychmiast z administratorem i zmień hasło:",
     "cta": "Sprawdź bezpieczeństwo mojego konta"
   },

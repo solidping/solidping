@@ -3260,6 +3260,10 @@ type AcknowledgeIncidentRequest struct {
 	// EchoOriginGuildID is the Discord counterpart of EchoOriginTeamID, set
 	// only by the Discord button path for the same reason.
 	EchoOriginGuildID string
+	// EchoOriginDiscordUID is the Discord integration whose message was
+	// clicked. When known it is the only one skipped: a DM and a channel of
+	// the same guild each have their own message.
+	EchoOriginDiscordUID string
 	// EchoOriginMattermostUID names the Mattermost integration whose post was
 	// clicked. Its ack notice is skipped because the original post is updated
 	// in place with "Acknowledged by @them".
@@ -3576,6 +3580,9 @@ type AddCommentRequest struct {
 	// ingest path, never by the `comment` command, for the same reason as
 	// EchoOriginTeamID above.
 	EchoOriginGuildID string
+	// EchoOriginDiscordUID is the Discord integration that opened that thread.
+	// When known it is the only one skipped.
+	EchoOriginDiscordUID string
 	// A2A attribution (a2a source): the AI agent integration that replied.
 	IntegrationUID  string
 	IntegrationName string
@@ -3642,8 +3649,9 @@ func (s *Service) AddCommentFromSlackCommand(
 // or above, security finding BE1), and is credited to that user. actor.Author
 // carries the Discord id and name, kept on the event payload as the label of
 // who pressed the button, and the guild the button was pressed in
-// (WorkspaceID, "" in a DM). That guild is skipped by the ack-notice fan-out
-// for the same reason as the Slack workspace: that message is rewritten in
+// (WorkspaceID, "" in a DM). The integration that posted the pressed message
+// (ConnectionUID, or the whole guild when it is not known) is skipped by the
+// ack-notice fan-out for the same reason as the Slack workspace: that message is rewritten in
 // place AND an acknowledgment notice is already posted into the incident's
 // thread there.
 func (s *Service) AcknowledgeIncidentFromDiscord(
@@ -3663,6 +3671,7 @@ func (s *Service) AcknowledgeIncidentFromDiscord(
 		req.DiscordUserID = author.UserID
 		req.DiscordUsername = author.UserName
 		req.EchoOriginGuildID = author.WorkspaceID
+		req.EchoOriginDiscordUID = author.ConnectionUID
 	}
 
 	return s.acknowledgeIncidentByOrgUID(ctx, orgUID, req)
@@ -3689,20 +3698,21 @@ func (s *Service) AcknowledgeIncidentFromMattermost(
 }
 
 // AddCommentFromDiscord appends a comment ingested from a Discord thread reply.
-// The echo origin is set so the guild whose thread the author typed into does
-// not get the comment repeated back at them.
+// The echo origin is set so the integration whose thread the author typed into
+// does not get the comment repeated back at them.
 func (s *Service) AddCommentFromDiscord(
-	ctx context.Context, orgUID, incidentUID, text, discordUserID, discordUserName, guildID, messageID string,
+	ctx context.Context, orgUID, incidentUID, text string, author *models.ChatAuthor, messageID string,
 ) (*models.Event, error) {
 	return s.addCommentByOrgUID(ctx, orgUID, &AddCommentRequest{
-		IncidentUID:       incidentUID,
-		Text:              text,
-		Source:            CommentSourceDiscord,
-		DiscordUserID:     discordUserID,
-		DiscordUserName:   discordUserName,
-		DiscordGuildID:    guildID,
-		DiscordMessageID:  messageID,
-		EchoOriginGuildID: guildID,
+		IncidentUID:          incidentUID,
+		Text:                 text,
+		Source:               CommentSourceDiscord,
+		DiscordUserID:        author.UserID,
+		DiscordUserName:      author.UserName,
+		DiscordGuildID:       author.WorkspaceID,
+		DiscordMessageID:     messageID,
+		EchoOriginGuildID:    author.WorkspaceID,
+		EchoOriginDiscordUID: author.ConnectionUID,
 	})
 }
 
@@ -4059,23 +4069,32 @@ func isCommentEchoOrigin(conn *models.Integration, req *AddCommentRequest) bool 
 
 		return settings.TeamID == req.EchoOriginTeamID
 	case req.Source == CommentSourceDiscord && conn.Type == models.ConnectionTypeDiscord:
-		// Guild-level, for the same reason as the Slack workspace match: the
-		// incident's Discord thread is stored once per incident, so any
-		// connection in that guild would post into the very thread the author
-		// is reading.
-		if req.EchoOriginGuildID == "" {
-			return false
-		}
-
-		settings, err := models.DiscordSettingsFromJSONMap(conn.Settings)
-		if err != nil || settings == nil {
-			return false
-		}
-
-		return settings.GuildID == req.EchoOriginGuildID
+		return isDiscordEchoOrigin(conn, req.EchoOriginDiscordUID, req.EchoOriginGuildID)
 	default:
 		return false
 	}
+}
+
+// isDiscordEchoOrigin reports whether conn is the Discord integration a
+// comment or an acknowledgment came from. Each integration has its own message
+// and thread for an incident, so the match is on the integration. Without it
+// (a thread opened before that was recorded) the match is on the guild, because
+// one thread was then shared by all of them.
+func isDiscordEchoOrigin(conn *models.Integration, connectionUID, guildID string) bool {
+	if connectionUID != "" {
+		return conn.UID == connectionUID
+	}
+
+	if guildID == "" {
+		return false
+	}
+
+	settings, err := models.DiscordSettingsFromJSONMap(conn.Settings)
+	if err != nil || settings == nil {
+		return false
+	}
+
+	return settings.GuildID == guildID
 }
 
 // UnacknowledgeIncident clears the acknowledgment on an incident. Use case:

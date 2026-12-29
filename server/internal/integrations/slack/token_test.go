@@ -175,7 +175,7 @@ func TestCreateOrUpdateConnection_SealsTheToken(t *testing.T) {
 	resp.Team.Name = "Install Org"
 	resp.AuthedUser.ID = "U0ADMIN"
 
-	connUID, err := svc.createOrUpdateConnection(ctx, org.UID, resp)
+	connUID, err := svc.createOrUpdateConnection(ctx, org.UID, resp, true)
 	r.NoError(err)
 
 	conn, err := svc.db.GetChannel(ctx, connUID)
@@ -197,7 +197,7 @@ func TestCreateOrUpdateConnection_SealsTheToken(t *testing.T) {
 
 	// A re-install of the same workspace must keep the same shape.
 	resp.AccessToken = "xoxb-reinstalled"
-	_, err = svc.createOrUpdateConnection(ctx, org.UID, resp)
+	_, err = svc.createOrUpdateConnection(ctx, org.UID, resp, true)
 	r.NoError(err)
 
 	conn, err = svc.db.GetChannel(ctx, connUID)

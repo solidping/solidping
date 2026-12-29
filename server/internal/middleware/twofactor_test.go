@@ -77,6 +77,7 @@ func setupTwoFactorFixture(t *testing.T, serverSwitch bool) *twoFactorFixture {
 	group.POST("/auth/logout", ok)
 	group.POST("/auth/2fa/setup", ok)
 	group.POST("/auth/2fa/confirm", ok)
+	group.POST("/auth/2fa/step-up", ok)
 	group.POST("/auth/passkeys/register/begin", ok)
 	group.POST("/auth/change-password", ok)
 	group.POST("/auth/switch-org", ok)
@@ -155,7 +156,10 @@ func TestRequireAuthTwoFactorRequirement(t *testing.T) {
 		{"an org that does not require 2FA", noFactor, http.MethodGet, "/api/v1/orgs/relaxed/checks", http.StatusOK},
 		{"a relaxed session on a user route", relaxedSession, http.MethodGet, "/api/v1/auth/tokens", http.StatusOK},
 		{"an unknown org is left alone", noFactor, http.MethodGet, "/api/v1/orgs/ghost/checks", http.StatusOK},
-		{"a member with TOTP passes", withTOTP, http.MethodGet, "/api/v1/orgs/strict/checks", http.StatusOK},
+		// Spec 2026-12-29-05: having TOTP is not enough either, the session
+		// must have proved the code.
+		{"a TOTP session without the code is asked", withTOTP, http.MethodGet, "/api/v1/orgs/strict/checks", 403},
+		{"the TOTP step-up stays reachable", withTOTP, http.MethodPost, "/api/v1/auth/2fa/step-up", http.StatusOK},
 		// Spec 2026-12-20-02: a passkey-only member whose session did not
 		// prove the passkey is asked for it, and reaches the step-up.
 		{"a passkey-only session is asked for it", passkeyToken, http.MethodGet, "/api/v1/orgs/strict/checks", 403},
@@ -172,7 +176,7 @@ func TestRequireAuthTwoFactorRequirement(t *testing.T) {
 
 			if tc.want == http.StatusForbidden {
 				want := "TWO_FACTOR_REQUIRED"
-				if tc.token == passkeyToken {
+				if tc.token == passkeyToken || tc.token == withTOTP {
 					want = "TWO_FACTOR_STEP_UP_REQUIRED"
 				}
 

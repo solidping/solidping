@@ -456,7 +456,7 @@ export const TWO_FACTOR_ENROLL_REQUIRED = "required";
  */
 export const TWO_FACTOR_STEP_UP_REQUIRED_CODE = "TWO_FACTOR_STEP_UP_REQUIRED";
 
-/** The search value the security page reads to ask for the passkey. */
+/** The search value the security page reads to ask for the second factor. */
 export const TWO_FACTOR_STEP_UP = "step-up";
 
 /**
@@ -723,8 +723,8 @@ export async function handleResponse<T>(
       redirectToTwoFactorEnrollment();
     }
 
-    // It does, and this session was opened without the member's passkey:
-    // send them to confirm it.
+    // It does, and this session did not prove the member's second factor: send
+    // them to confirm it.
     if (response.status === 403 && error.code === TWO_FACTOR_STEP_UP_REQUIRED_CODE) {
       redirectToTwoFactorEnrollment(undefined, undefined, TWO_FACTOR_STEP_UP);
     }

@@ -330,9 +330,9 @@ type Claims struct {
 	// factor: a passkey sign-in, or a TOTP or recovery code after the first
 	// factor (spec 2026-12-20-02). A password, LDAP or federated sign-in
 	// completed without a code leaves it false. Like AuthTime it survives
-	// refreshes and org switches, which never upgrade it; only the passkey
-	// step-up mints a session with it set. The org two-factor requirement
-	// reads it.
+	// refreshes and org switches, which never upgrade it. Proving a factor
+	// does: the passkey and TOTP step-ups, and the code that turns TOTP on
+	// (spec 2026-12-29-05). The org two-factor requirement reads it.
 	MFA bool `json:"mfa,omitempty"`
 	// pat marks claims produced by ValidatePATToken (spec 2026-10-28-01).
 	// Unexported, so it never appears in a signed JWT: no token can claim to
@@ -449,11 +449,12 @@ type UserInfo struct {
 	// meaningful when true.
 	TwoFactorEnrollmentRequired bool `json:"twoFactorEnrollmentRequired,omitempty"`
 	// TwoFactorStepUpRequired is true when the org of this session requires
-	// two-factor authentication, the user's only second factor is a passkey,
-	// and the session was opened without it (spec 2026-12-20-02). The
-	// dashboard asks for the passkey (POST /auth/passkeys/step-up/begin and
-	// /finish) instead of tripping TWO_FACTOR_STEP_UP_REQUIRED. omitempty:
-	// only meaningful when true.
+	// two-factor authentication, the user has a second factor, and the session
+	// did not prove one (specs 2026-12-20-02 and 2026-12-29-05).
+	// The dashboard asks for the passkey (POST /auth/passkeys/step-up/begin
+	// and /finish) or the authenticator code (POST /auth/2fa/step-up) instead
+	// of tripping TWO_FACTOR_STEP_UP_REQUIRED. omitempty: only meaningful when
+	// true.
 	TwoFactorStepUpRequired bool `json:"twoFactorStepUpRequired,omitempty"`
 }
 
@@ -608,8 +609,15 @@ type Confirm2FARequest struct {
 }
 
 // Confirm2FAResponse contains the recovery codes after enabling 2FA.
+//
+// AccessToken replaces the caller's: the code just checked is a second factor,
+// and only the new token says so (Claims.MFA, spec 2026-12-29-05). The refresh
+// token is unchanged. Empty when the caller's session could not be marked:
+// 2FA is on all the same, and the session proves the code through StepUp2FA.
 type Confirm2FAResponse struct {
 	RecoveryCodes []string `json:"recoveryCodes"`
+	AccessToken   string   `json:"accessToken,omitempty"`
+	ExpiresIn     int      `json:"expiresIn,omitempty"`
 }
 
 // Verify2FARequest contains the request data for verifying a 2FA code.
@@ -1747,6 +1755,22 @@ func (s *Service) Refresh(ctx context.Context, refreshTokenValue string) (*Login
 		return nil, ErrTokenExpired
 	}
 
+	resp, err := s.sessionOfRefreshRow(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+
+	resp.RefreshToken = refreshTokenValue
+
+	s.slideSessionExpiry(ctx, token)
+
+	return resp, nil
+}
+
+// sessionOfRefreshRow mints an access token bound to a refresh-token row, for
+// the row's org and the user's current role there. The response carries no
+// refresh token: the row only holds its hash.
+func (s *Service) sessionOfRefreshRow(ctx context.Context, token *models.UserToken) (*LoginResponse, error) {
 	if token.OrganizationUID == nil {
 		return nil, ErrInvalidToken
 	}
@@ -1783,11 +1807,8 @@ func (s *Service) Refresh(ctx context.Context, refreshTokenValue string) (*Login
 		return nil, err
 	}
 
-	s.slideSessionExpiry(ctx, token)
-
 	return &LoginResponse{
 		AccessToken:  accessToken,
-		RefreshToken: refreshTokenValue,
 		ExpiresIn:    int(s.cfg.AccessTokenExpiry.Seconds()),
 		TokenType:    tokenTypeBearer,
 		User:         s.sessionUserInfo(ctx, user, role, org, signIn.mfa),
@@ -5644,7 +5665,16 @@ func (s *Service) Setup2FA(ctx context.Context, userUID string, req Setup2FARequ
 // Confirm2FA validates the TOTP code, enables 2FA, and returns recovery codes.
 // setupToken must be the one Setup2FA returned with the pending secret: it is
 // what proves the re-authentication.
-func (s *Service) Confirm2FA(ctx context.Context, userUID string, req Confirm2FARequest) (*Confirm2FAResponse, error) {
+//
+// The caller's session is marked as having proved a second factor and the
+// user's other sessions end, as after a password change: they were opened
+// without the factor, and one of them may be why the user enrolls (spec
+// 2026-12-29-05).
+func (s *Service) Confirm2FA(
+	ctx context.Context, caller *Claims, req Confirm2FARequest,
+) (*Confirm2FAResponse, error) {
+	userUID := caller.UserUID
+
 	user, err := s.db.GetUser(ctx, userUID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -5698,11 +5728,25 @@ func (s *Service) Confirm2FA(ctx context.Context, userUID string, req Confirm2FA
 		return nil, updateErr
 	}
 
+	s.revokeRefreshTokensForUserExcept(ctx, userUID, caller.RefreshUID)
 	s.notifyTOTPEnabled(ctx, user)
 
-	return &Confirm2FAResponse{
-		RecoveryCodes: recoveryCodes,
-	}, nil
+	resp := &Confirm2FAResponse{RecoveryCodes: recoveryCodes}
+
+	// 2FA is on and the codes are shown once: failing to mark the session must
+	// not lose them.
+	accessToken, err := s.raiseEnrollingSession(ctx, caller, user)
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to mark the enrolling session as two-factor",
+			"userUID", userUID, "error", err)
+	}
+
+	if accessToken != "" {
+		resp.AccessToken = accessToken
+		resp.ExpiresIn = int(s.cfg.AccessTokenExpiry.Seconds())
+	}
+
+	return resp, nil
 }
 
 // bumpTwoFAAttemptCounter increments the per-user 2FA-verification attempt
@@ -5723,20 +5767,15 @@ func (s *Service) resetTwoFAAttemptCounter(ctx context.Context, userUID string) 
 	}
 }
 
-// Verify2FA validates a TOTP code during login and returns full login tokens.
-func (s *Service) Verify2FA(
-	ctx context.Context, tempToken, code string, authContext Context,
-) (*LoginResponse, error) {
-	claims, err := s.validate2FATempToken(tempToken) //nolint:contextcheck // own context
-	if err != nil {
-		return nil, err
-	}
-
+// checkTOTPAttempt spends one attempt of the user's 2FA budget on code, uses
+// the code up and returns the user. Shared by the sign-in and the step-up, so
+// the two cannot give an attacker separate allowances.
+func (s *Service) checkTOTPAttempt(ctx context.Context, userUID, code string) (*models.User, error) {
 	// Rate-limit first, before the code is even looked at: the entire value
 	// of 2FA is being hard to guess, so the per-user budget is spent whether
 	// this attempt turns out right or wrong (mirrors
 	// bumpChangePasswordCounter guarding the current-password oracle).
-	limited, err := s.bumpTwoFAAttemptCounter(ctx, claims.UserUID)
+	limited, err := s.bumpTwoFAAttemptCounter(ctx, userUID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to bump 2FA attempt counter: %w", err)
 	}
@@ -5745,7 +5784,7 @@ func (s *Service) Verify2FA(
 		return nil, ErrRateLimited
 	}
 
-	user, err := s.db.GetUser(ctx, claims.UserUID)
+	user, err := s.db.GetUser(ctx, userUID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrUserNotFound
@@ -5765,14 +5804,31 @@ func (s *Service) Verify2FA(
 
 	// Single use: a replayed code is refused like a wrong one and, the
 	// budget being spent above, counts as a failed attempt.
-	if err = s.consumeTOTPCode(ctx, claims.UserUID, code, secret); err != nil {
+	if err = s.consumeTOTPCode(ctx, userUID, code, secret); err != nil {
 		return nil, err
 	}
 
-	s.resetTwoFAAttemptCounter(ctx, claims.UserUID)
+	s.resetTwoFAAttemptCounter(ctx, userUID)
+
+	return user, nil
+}
+
+// Verify2FA validates a TOTP code during login and returns full login tokens.
+func (s *Service) Verify2FA(
+	ctx context.Context, tempToken, code string, authContext Context,
+) (*LoginResponse, error) {
+	claims, err := s.validate2FATempToken(tempToken) //nolint:contextcheck // own context
+	if err != nil {
+		return nil, err
+	}
+
+	user, err := s.checkTOTPAttempt(ctx, claims.UserUID, code)
+	if err != nil {
+		return nil, err
+	}
 
 	return s.completeLoginAfter2FA(ctx, user, claims.OrgSlug, claims.Role,
-		withSecondFactor(claims.Method, SecondFactorTOTP), authContext)
+		withSecondFactor(claims.Method, SecondFactorTOTP), freshSignIn(true), authContext)
 }
 
 // Recovery2FA validates a recovery code during login and returns full login tokens.
@@ -5841,7 +5897,7 @@ func (s *Service) Recovery2FA(
 	s.resetTwoFAAttemptCounter(ctx, claims.UserUID)
 
 	return s.completeLoginAfter2FA(ctx, user, claims.OrgSlug, claims.Role,
-		withSecondFactor(claims.Method, SecondFactorRecoveryCode), authContext)
+		withSecondFactor(claims.Method, SecondFactorRecoveryCode), freshSignIn(true), authContext)
 }
 
 // Disable2FA disables 2FA for the user after validating the current TOTP code.
@@ -5903,9 +5959,9 @@ func (s *Service) Disable2FA(ctx context.Context, userUID, code string) error {
 // orglessLoginAfter2FA answers a 2FA login that names no organization: an
 // access token alone, no refresh token to store.
 func (s *Service) orglessLoginAfter2FA(
-	user *models.User, role string, userInfo *UserInfo, orgSummaries []OrganizationSummary, now time.Time,
+	user *models.User, role string, userInfo *UserInfo, orgSummaries []OrganizationSummary, signIn sessionSignIn,
 ) (*LoginResponse, error) {
-	accessToken, err := s.generateAccessToken(user.UID, "", role, "", user.Demo, sessionSignIn{at: now.Unix(), mfa: true})
+	accessToken, err := s.generateAccessToken(user.UID, "", role, "", user.Demo, signIn)
 	if err != nil {
 		return nil, err
 	}
@@ -5919,11 +5975,13 @@ func (s *Service) orglessLoginAfter2FA(
 	}, nil
 }
 
-// completeLoginAfter2FA generates full login tokens after successful 2FA verification.
+// completeLoginAfter2FA generates full login tokens after successful 2FA
+// verification. signIn is what the new session remembers of its sign-in.
 func (s *Service) completeLoginAfter2FA(
 	ctx context.Context,
 	user *models.User,
 	orgSlug, role, method string,
+	signIn sessionSignIn,
 	authContext Context,
 ) (*LoginResponse, error) {
 	if err := refuseAgentAccount(user); err != nil {
@@ -5961,7 +6019,7 @@ func (s *Service) completeLoginAfter2FA(
 	}
 
 	if orgSlug == "" {
-		return s.orglessLoginAfter2FA(user, role, userInfo, orgSummaries, now) //nolint:contextcheck // own context
+		return s.orglessLoginAfter2FA(user, role, userInfo, orgSummaries, signIn) //nolint:contextcheck // own context
 	}
 
 	// Resolve org for refresh token storage
@@ -5986,8 +6044,6 @@ func (s *Service) completeLoginAfter2FA(
 	refreshToken.Properties = models.JSONMap{
 		keyCreatedWith: authContext.ToMap(),
 	}
-	// The code just checked is the second factor (spec 2026-12-20-02).
-	signIn := sessionSignIn{at: now.Unix(), mfa: true}
 	stampSignIn(refreshToken, signIn)
 
 	if createErr := s.startSession(

@@ -225,6 +225,8 @@ type Service struct {
 	// JobContext (webhook, discord, …).
 	registry  *services.Registry
 	appConfig *config.Config
+	// discordGuard decides which channels a Discord integration may point at.
+	discordGuard *discord.DestinationGuard
 	// slackIdentityClient builds the Slack lookup client used by the member
 	// identity auto-match. Per-instance seam (see SetSlackIdentityClient) so
 	// parallel tests never race on a shared package-level override.
@@ -248,11 +250,18 @@ func NewService(
 	cfg *config.Config,
 ) *Service {
 	return &Service{
-		db:        dbService,
-		creds:     creds,
-		registry:  registry,
-		appConfig: cfg,
+		db:           dbService,
+		creds:        creds,
+		registry:     registry,
+		appConfig:    cfg,
+		discordGuard: discord.NewConfigDestinationGuard(dbService, cfg),
 	}
+}
+
+// SetDiscordDestinationGuard replaces the guard confirming Discord channels.
+// Tests use it to stand in for Discord.
+func (s *Service) SetDiscordDestinationGuard(guard *discord.DestinationGuard) {
+	s.discordGuard = guard
 }
 
 // IntegrationResponse represents a connection in API responses.
@@ -870,7 +879,7 @@ func (s *Service) checkCreateTypeConstraints(
 		return err
 	}
 
-	switch connType { //nolint:exhaustive // only Slack/Teams-bot/Twilio/SMS Factor have creation-time constraints.
+	switch connType { //nolint:exhaustive // only these types have creation-time constraints.
 	case models.ConnectionTypeSlack:
 		// Slack channels can only be created by the OAuth install flow (which
 		// calls s.db.CreateChannel directly and writes the bot token). A
@@ -879,6 +888,8 @@ func (s *Service) checkCreateTypeConstraints(
 		return ErrSlackManualCreate
 	case models.ConnectionTypeMSTeamsBot:
 		return ErrMSTeamsBotManualCreate
+	case models.ConnectionTypeDiscord:
+		return validateDiscordCreate(settings)
 	case models.ConnectionTypeTwilio:
 		// A POST always sets the account SID / auth token (both required by
 		// validateTwilioSettings above), so creation always verifies them
@@ -1771,6 +1782,10 @@ func (s *Service) applyUpdateSettings(
 		return vErr
 	}
 
+	if vErr := s.validateDiscordChannel(ctx, conn, existing, merged); vErr != nil {
+		return vErr
+	}
+
 	merged, vErr := validateMergedConnectionSettings(conn.Type, merged)
 	if vErr != nil {
 		return vErr
@@ -1860,7 +1875,7 @@ var msTeamsBotServerOwnedKeys = []string{
 	"app_id",
 	"service_url",
 	"destinations",
-	"installed_by_user_id",
+	installedByUserIDKey,
 	"uninstalled_at",
 }
 
@@ -1900,7 +1915,8 @@ func validateMSTeamsBotDestination(merged map[string]any) error {
 //
 // A Slack connection's workspace identity and bot credentials are written
 // only by the OAuth exchange. Inbound routing and install-time org reuse key
-// on team_id, so it must not be settable through this API either.
+// on team_id, so it must not be settable through this API either. The same goes
+// for the guild of a Discord integration, written by the bot install.
 func restoreServerOwnedSettings(connType models.ConnectionType, existing, merged map[string]any) error {
 	switch connType { //nolint:exhaustive // only these types have server-owned keys.
 	case models.ConnectionTypeMSTeamsBot:
@@ -1909,6 +1925,10 @@ func restoreServerOwnedSettings(connType models.ConnectionType, existing, merged
 		return validateMSTeamsBotDestination(merged)
 	case models.ConnectionTypeSlack:
 		restoreServerOwnedFields(slackServerOwnedKeys, existing, merged)
+
+		return nil
+	case models.ConnectionTypeDiscord:
+		restoreServerOwnedFields(discordServerOwnedKeys, existing, merged)
 
 		return nil
 	default:
@@ -1927,7 +1947,7 @@ var slackServerOwnedKeys = []string{
 	"team_id",
 	"team_name",
 	"bot_user_id",
-	"installed_by_user_id",
+	installedByUserIDKey,
 	"scopes",
 	"access_token",
 }

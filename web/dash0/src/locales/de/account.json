@@ -52,6 +52,7 @@
       "confirm": "Bestätigen",
       "recoveryTitle": "Wiederherstellungscodes",
       "recoverySubtitle": "Bewahren Sie diese Codes auf: Mit ihnen können Sie sich anmelden, wenn Sie Ihr Gerät verlieren. Jeder Code funktioniert nur einmal.",
+      "otherSessionsEnded": "Ihre anderen Sitzungen wurden abgemeldet. Diese bleibt angemeldet.",
       "copyAll": "Alle Codes kopieren",
       "savedCheck": "Ich habe diese Codes an einem sicheren Ort gespeichert.",
       "done": "Fertig",
@@ -80,7 +81,9 @@
     "stepUp": {
       "message": "{{org}} erfordert Zwei-Faktor-Authentifizierung, und diese Sitzung wurde ohne Ihren Passkey geöffnet. Bestätigen Sie mit Ihrem Passkey, um sie weiter zu nutzen.",
       "confirm": "Mit meinem Passkey bestätigen",
-      "failed": "Der Passkey konnte nicht überprüft werden. Versuchen Sie es erneut."
+      "failed": "Der Passkey konnte nicht überprüft werden. Versuchen Sie es erneut.",
+      "messageTotp": "{{org}} erfordert Zwei-Faktor-Authentifizierung, und diese Sitzung hat sie noch nicht nachgewiesen. Geben Sie einen Code aus Ihrer Authenticator-App ein, um sie weiter zu nutzen.",
+      "codeInvalid": "Dieser Code ist ungültig. Warten Sie auf den nächsten und versuchen Sie es erneut."
     }
   },
   "profile": {

@@ -15,6 +15,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/defaults"
+	"github.com/fclairamb/solidping/server/internal/integrations/discord"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobsvc"
 	"github.com/fclairamb/solidping/server/internal/systemconfig"
@@ -146,6 +147,11 @@ func (r *StartupJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) error 
 	// Every private location owns a liveness monitor (spec 2026-09-25-05).
 	// Best effort: a failure here must not stop the node from starting.
 	r.backfillPrivateLocationMonitors(ctx, jctx)
+
+	// Discord servers stored before they became install-only. Best effort.
+	if _, err := discord.WarnUntracedInstalls(ctx, jctx.DBService, log); err != nil {
+		log.WarnContext(ctx, "Could not check the Discord installs", "error", err)
+	}
 
 	return r.ensureGlobalSweeps(ctx, jctx)
 }

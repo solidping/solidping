@@ -1007,6 +1007,9 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	rootAuthProtected.POST("/2fa/setup", authHandler.Setup2FA)
 	rootAuthProtected.POST("/2fa/confirm", authHandler.Confirm2FA)
 	rootAuthProtected.DELETE("/2fa", authHandler.Disable2FA)
+	// The TOTP step-up of the org two-factor requirement (spec 2026-12-29-05):
+	// a session that did not prove the code proves it.
+	rootAuthProtected.POST("/2fa/step-up", authHandler.StepUp2FA)
 	// Static /tokens/current is registered ahead of the /tokens/:tokenUid param
 	// route; chi matches the static segment first (as with
 	// /passkeys/register/begin vs /passkeys/:uid). It revokes the caller's own
@@ -1617,7 +1620,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	// pattern as the org-level integrations block: `/integrations` is canonical
 	// going forward, `/channels` is the prior name (the notify role). The legacy
 	// `/connections` path was dropped in PR-E.
-	checkChannelsService := checkchannels.NewService(s.dbService)
+	checkChannelsService := checkchannels.NewService(s.dbService, s.config)
 	checkChannelsHandler := checkchannels.NewHandler(checkChannelsService, s.config)
 	for _, suffix := range []string{"/integrations", "/channels"} {
 		orgChecks.GET("/:check"+suffix, checkChannelsHandler.ListChannels)

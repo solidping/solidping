@@ -364,9 +364,9 @@ interface SessionUser {
   // The org of this session requires two-factor authentication and the
   // account has none yet (spec 2026-12-13-10).
   twoFactorEnrollmentRequired?: boolean;
-  // The org of this session requires two-factor authentication, the account's
-  // only second factor is a passkey, and the session was opened without it
-  // (spec 2026-12-20-02).
+  // The org of this session requires two-factor authentication, the account
+  // has a second factor, and the session did not prove one (specs
+  // 2026-12-20-02 and 2026-12-29-05).
   twoFactorStepUpRequired?: boolean;
 }
 
@@ -604,7 +604,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // tab goes to the enrolment page rather than into a wall of 403s.
         redirectToTwoFactorEnrollment(data.organization?.slug);
       } else if (data.user.twoFactorStepUpRequired) {
-        // A session opened without the member's passkey (spec 2026-12-20-02).
+        // A session that did not prove the member's second factor (specs
+        // 2026-12-20-02 and 2026-12-29-05).
         redirectToTwoFactorEnrollment(data.organization?.slug, undefined, TWO_FACTOR_STEP_UP);
       }
       setUser(toUser(data.user, data.impersonation ?? null));

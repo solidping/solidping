@@ -47,7 +47,7 @@ func TestOrgInstallRequiresMintingBrowser(t *testing.T) {
 
 			svc.oauthTokenURL = exchangeServer.URL
 
-			authorizeURL, binding, err := svc.BuildOrgInstallURL(ctx, org.UID, org.Slug, "")
+			authorizeURL, binding, err := svc.BuildOrgInstallURL(ctx, org.UID, org.Slug, "", "")
 			r.NoError(err)
 			r.NotEmpty(binding)
 

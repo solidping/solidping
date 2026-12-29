@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/integrations/installauth"
 )
 
 // fakeOAuthResponse builds a minimal *OAuthResponse for exercising
@@ -45,11 +46,11 @@ func TestCreateOrUpdateConnection_TwoOrgsOneWorkspace(t *testing.T) {
 
 	oauthResp := fakeOAuthResponse(teamID, "Shared Workspace")
 
-	connUIDInA, err := svc.createOrUpdateConnection(ctx, orgA.UID, oauthResp)
+	connUIDInA, err := svc.createOrUpdateConnection(ctx, orgA.UID, oauthResp, true)
 	r.NoError(err)
 	r.NotEmpty(connUIDInA)
 
-	connUIDInB, err := svc.createOrUpdateConnection(ctx, orgB.UID, oauthResp)
+	connUIDInB, err := svc.createOrUpdateConnection(ctx, orgB.UID, oauthResp, true)
 	r.NoError(err)
 	r.NotEmpty(connUIDInB)
 
@@ -87,7 +88,7 @@ func TestCreateOrUpdateConnection_SameOrgReinstall(t *testing.T) {
 
 	firstResp := fakeOAuthResponse(teamID, "Reinstall Workspace")
 
-	firstUID, err := svc.createOrUpdateConnection(ctx, org.UID, firstResp)
+	firstUID, err := svc.createOrUpdateConnection(ctx, org.UID, firstResp, true)
 	r.NoError(err)
 	r.NotEmpty(firstUID)
 
@@ -95,7 +96,7 @@ func TestCreateOrUpdateConnection_SameOrgReinstall(t *testing.T) {
 	secondResp := fakeOAuthResponse(teamID, "Reinstall Workspace")
 	secondResp.AccessToken = "xoxb-refreshed-token"
 
-	secondUID, err := svc.createOrUpdateConnection(ctx, org.UID, secondResp)
+	secondUID, err := svc.createOrUpdateConnection(ctx, org.UID, secondResp, true)
 	r.NoError(err)
 
 	r.Equal(firstUID, secondUID, "re-install in the same org must update the existing row, not create a new one")
@@ -209,7 +210,7 @@ func TestCreateOrUpdateConnection_PreservesCommentIngestion(t *testing.T) {
 
 	oauthResp := fakeOAuthResponse("T-REINSTALL", "Acme")
 
-	connUID, err := svc.createOrUpdateConnection(ctx, org.UID, oauthResp)
+	connUID, err := svc.createOrUpdateConnection(ctx, org.UID, oauthResp, true)
 	r.NoError(err)
 
 	// A brand-new integration starts explicit.
@@ -219,7 +220,7 @@ func TestCreateOrUpdateConnection_PreservesCommentIngestion(t *testing.T) {
 	setCommentIngestion(t, svc, connUID, models.SlackCommentIngestionAll)
 
 	// …and re-runs the install flow (token refresh, scope change, re-auth).
-	sameConnUID, err := svc.createOrUpdateConnection(ctx, org.UID, oauthResp)
+	sameConnUID, err := svc.createOrUpdateConnection(ctx, org.UID, oauthResp, true)
 	r.NoError(err)
 	r.Equal(connUID, sameConnUID, "re-install must update the same row")
 
@@ -258,7 +259,9 @@ func TestUpdateExistingChannel_PreservesCommentIngestion(t *testing.T) {
 	}
 	r.NoError(svc.db.CreateChannel(ctx, conn))
 
-	updated, err := svc.updateExistingChannel(ctx, conn.UID, fakeOAuthResponse("T-EDITPAGE", "Acme"))
+	updated, err := svc.updateExistingChannel(ctx, &installauth.Installer{
+		Org: org, User: models.NewUser("admin@acme.test"), Admin: true,
+	}, conn.UID, fakeOAuthResponse("T-EDITPAGE", "Acme"))
 	r.NoError(err)
 	r.Equal(conn.UID, updated)
 

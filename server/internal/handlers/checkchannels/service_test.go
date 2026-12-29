@@ -36,7 +36,7 @@ func testSetup(t *testing.T, conns ...*models.Integration) (
 		r.NoError(dbSvc.CreateChannel(ctx, conn))
 	}
 
-	return ctx, checkchannels.NewService(dbSvc), org, check
+	return ctx, checkchannels.NewService(dbSvc, nil), org, check
 }
 
 // TestSetConnectionsRejectsNonNotifyIntegration verifies binding a Freebox

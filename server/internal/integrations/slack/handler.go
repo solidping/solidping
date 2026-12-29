@@ -15,6 +15,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/httpx"
+	"github.com/fclairamb/solidping/server/internal/integrations/installauth"
 	mw "github.com/fclairamb/solidping/server/internal/middleware"
 	"github.com/fclairamb/solidping/server/internal/oauthstate"
 )
@@ -163,7 +164,7 @@ type installURLResponse struct {
 // RequireOrgAccess already rejects non-members before this handler runs.
 //
 // POST /api/v1/orgs/:org/integrations/slack/install-url
-// Body (optional): { "channelUid": "<uid>" }.
+// Body (optional): { "channelUid": "<uid>" }, which needs an org admin.
 func (h *Handler) BuildInstallURLForOrg(writer http.ResponseWriter, req *http.Request) error {
 	org, ok := mw.GetOrganizationFromContext(req.Context())
 	if !ok || org == nil {
@@ -192,6 +193,11 @@ func (h *Handler) BuildInstallURLForOrg(writer http.ResponseWriter, req *http.Re
 		if errors.Is(err, ErrConnectionNotFound) {
 			return h.WriteError(writer, http.StatusNotFound, base.ErrorCodeIntegrationNotFound,
 				"Channel not found")
+		}
+
+		if errors.Is(err, ErrInstallNotAuthorized) {
+			return h.WriteError(writer, http.StatusForbidden, base.ErrorCodeForbidden,
+				installauth.AdminRequiredMessage)
 		}
 
 		slog.ErrorContext(req.Context(), "Failed to build org-scoped Slack install URL", "error", err)

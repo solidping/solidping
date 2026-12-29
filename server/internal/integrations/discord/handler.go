@@ -11,6 +11,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/httpx"
+	"github.com/fclairamb/solidping/server/internal/integrations/installauth"
 	mw "github.com/fclairamb/solidping/server/internal/middleware"
 	"github.com/fclairamb/solidping/server/internal/oauthstate"
 )
@@ -68,7 +69,7 @@ type installURLResponse struct {
 // 2026-07-05-01 closed on the Slack side.
 //
 // POST /api/v1/orgs/:org/integrations/discord/install-url
-// Body (optional): { "channelUid": "<uid>" }.
+// Body (optional): { "channelUid": "<uid>" }, which needs an org admin.
 func (h *Handler) BuildInstallURLForOrg(writer http.ResponseWriter, req *http.Request) error {
 	org, ok := mw.GetOrganizationFromContext(req.Context())
 	if !ok || org == nil {
@@ -83,12 +84,22 @@ func (h *Handler) BuildInstallURLForOrg(writer http.ResponseWriter, req *http.Re
 		})
 	}
 
-	authorizeURL, binding, err := h.svc.BuildOrgInstallURL(req.Context(), org.UID, org.Slug, body.ChannelUID)
+	user, ok := mw.GetUserFromContext(req.Context())
+	if !ok || user == nil {
+		return h.WriteError(writer, http.StatusUnauthorized, base.ErrorCodeUnauthorized,
+			"Authentication required")
+	}
+
+	authorizeURL, binding, err := h.svc.BuildOrgInstallURL(
+		req.Context(), org.UID, org.Slug, body.ChannelUID, user.UID)
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrConnectionNotFound):
 			return h.WriteError(writer, http.StatusNotFound, base.ErrorCodeIntegrationNotFound,
 				"Channel not found")
+		case errors.Is(err, ErrInstallNotAuthorized):
+			return h.WriteError(writer, http.StatusForbidden, base.ErrorCodeForbidden,
+				installauth.AdminRequiredMessage)
 		case errors.Is(err, ErrBotNotConfigured):
 			return h.WriteError(writer, http.StatusConflict, base.ErrorCodeChannelNotConnected,
 				"Discord bot is not configured on this instance")
@@ -157,6 +168,10 @@ func installErrorReason(req *http.Request, err error) string {
 		slog.WarnContext(req.Context(), "Discord install state rejected", "error", err)
 
 		return "state_invalid"
+	case errors.Is(err, ErrInstallNotAuthorized):
+		slog.WarnContext(req.Context(), "Discord org-scoped install not authorized", "error", err)
+
+		return "install_not_authorized"
 	case errors.Is(err, ErrGuildMissing):
 		slog.WarnContext(req.Context(), "Discord install returned no guild", "error", err)
 

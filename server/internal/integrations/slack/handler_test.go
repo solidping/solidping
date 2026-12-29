@@ -16,6 +16,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
 	"github.com/fclairamb/solidping/server/internal/httpx"
+	"github.com/fclairamb/solidping/server/internal/integrations/installauth"
 	"github.com/fclairamb/solidping/server/internal/integrations/slack"
 	"github.com/fclairamb/solidping/server/internal/middleware"
 	"github.com/fclairamb/solidping/server/internal/oauthstate"
@@ -296,6 +297,34 @@ func TestBuildInstallURLForOrg_ChannelInSameOrgSucceeds(t *testing.T) {
 	}
 	r.NoError(json.Unmarshal(rec.Body.Bytes(), &resp))
 	r.Contains(resp.URL, "https://slack.com/oauth/v2/authorize?")
+}
+
+// TestBuildInstallURLForOrg_ExistingChannelNeedsAdmin pins that installing over
+// an existing integration takes an admin: the install could move the org's
+// alerts to a workspace the member controls.
+func TestBuildInstallURLForOrg_ExistingChannelNeedsAdmin(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	env := newInstallURLTestEnv(t)
+
+	channel := models.NewIntegration(env.orgA.UID, models.ConnectionTypeSlack, "Org A channel")
+	r.NoError(env.db.CreateChannel(t.Context(), channel))
+
+	for role, want := range map[models.MemberRole]int{
+		models.MemberRoleUser:  http.StatusForbidden,
+		models.MemberRoleAdmin: http.StatusOK,
+		models.MemberRoleOwner: http.StatusOK,
+	} {
+		token := env.mintToken(t, env.orgA, role)
+		rec := env.do(t, env.orgA.Slug, token, map[string]string{"channelUid": channel.UID})
+		r.Equal(want, rec.Code, role)
+
+		if want == http.StatusForbidden {
+			r.Contains(rec.Body.String(), installauth.AdminRequiredMessage)
+			r.Empty(rec.Result().Cookies(), "no install is started")
+		}
+	}
 }
 
 // TestInstall_IgnoresOrgAndChannelUIDQueryParams is the regression test for

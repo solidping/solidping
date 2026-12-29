@@ -463,7 +463,7 @@ L'ajout d'une passkey vous envoie un e-mail, avec un lien vers la page de
 sécurité de votre compte : une passkey se connecte à toutes les organisations
 du compte et survit à une réinitialisation de mot de passe, donc une que vous
 n'avez pas ajoutée ne doit pas passer inaperçue. L'activation de la 2FA en
-envoie un également.
+envoie un également, et déconnecte vos autres sessions (depuis la v0.81).
 
 ## Connecter l'extension de navigateur {#connecting-the-browser-extension}
 

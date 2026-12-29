@@ -12,6 +12,10 @@ export interface Setup2FAResponse {
 
 export interface Confirm2FAResponse {
   recoveryCodes: string[];
+  // Replaces the current access token: only the new one says this session
+  // proved the code (spec 2026-12-29-05). The refresh token is unchanged.
+  accessToken?: string;
+  expiresIn?: number;
 }
 
 // VerifyResponse mirrors LoginResponse — same shape returned on
@@ -50,6 +54,18 @@ export async function confirm2FA(
   return apiFetch<Confirm2FAResponse>("/api/v1/auth/2fa/confirm", {
     method: "POST",
     body: JSON.stringify({ code, setupToken }),
+    suppress401Handling: true,
+  });
+}
+
+// The TOTP step-up (spec 2026-12-29-05): an org requiring two-factor
+// authentication answers TWO_FACTOR_STEP_UP_REQUIRED to a session opened before
+// TOTP was turned on; a code replaces it with one that proved it. A wrong code
+// answers 401 about the body, not the session.
+export async function stepUp2FA(code: string): Promise<Verify2FAResponse> {
+  return apiFetch<Verify2FAResponse>("/api/v1/auth/2fa/step-up", {
+    method: "POST",
+    body: JSON.stringify({ code }),
     suppress401Handling: true,
   });
 }

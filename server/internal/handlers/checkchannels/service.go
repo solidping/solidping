@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"errors"
 
+	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/integrations/discord"
 )
 
 var (
@@ -34,11 +36,15 @@ var (
 // Service provides check-connection management functionality.
 type Service struct {
 	db db.Service
+	// discordGuard decides which channels a Discord override may name.
+	discordGuard *discord.DestinationGuard
 }
 
-// NewService creates a new check-connection service.
-func NewService(dbService db.Service) *Service {
-	return &Service{db: dbService}
+// NewService creates a new check-connection service. cfg provides the Discord
+// bot token used to confirm a Discord channel override; without it, only
+// channels already confirmed are accepted.
+func NewService(dbService db.Service, cfg *config.Config) *Service {
+	return &Service{db: dbService, discordGuard: discord.NewConfigDestinationGuard(dbService, cfg)}
 }
 
 // ChannelResponse represents a connection in API responses.
@@ -261,6 +267,10 @@ func (s *Service) UpdateConnectionSettings(
 		return vErr
 	}
 
+	if vErr := s.validateDiscordOverride(ctx, conn, req.Settings); vErr != nil {
+		return vErr
+	}
+
 	update := &models.CheckConnectionUpdate{
 		Settings: &req.Settings,
 	}
@@ -304,4 +314,31 @@ func validateMSTeamsBotOverride(conn *models.Integration, settings models.JSONMa
 	}
 
 	return nil
+}
+
+// discordOverrideKey is the per-check settings key that redirects one check's
+// Discord notifications to a different channel.
+const discordOverrideKey = "channel_id"
+
+// validateDiscordOverride enforces that a per-check Discord channel is in the
+// integration's own guild, or is a DM opened for it. Channel ids are global
+// and the bot is shared, so any other id could reach another organization.
+func (s *Service) validateDiscordOverride(
+	ctx context.Context, conn *models.Integration, settings models.JSONMap,
+) error {
+	if conn.Type != models.ConnectionTypeDiscord {
+		return nil
+	}
+
+	value := settings[discordOverrideKey]
+	if value == nil || value == "" {
+		return nil
+	}
+
+	override, ok := value.(string)
+	if !ok {
+		return discord.ErrDestinationNotAllowed
+	}
+
+	return s.discordGuard.Authorize(ctx, conn, override)
 }
