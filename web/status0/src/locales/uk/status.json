@@ -22,6 +22,8 @@
   "statusChangedTo": "Статус змінено на: {{status}}",
   "incidentCountChanged": "Активні інциденти: {{count}}",
   "allUpdatesShown": "Показано всі оновлення",
+  "lastUpdated": "Останнє оновлення: {{time}}",
+  "nextRefreshIn": "Наступне оновлення через {{time}}",
   "skipToContent": "Перейти до вмісту",
   "noActiveChecks": "Немає активних перевірок",
   "noResourcesConfigured": "Немає налаштованих ресурсів",

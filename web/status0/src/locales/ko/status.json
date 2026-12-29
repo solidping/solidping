@@ -22,6 +22,8 @@
   "statusChangedTo": "상태가 {{status}}(으)로 변경되었습니다",
   "incidentCountChanged": "활성 인시던트: {{count}}건",
   "allUpdatesShown": "모든 업데이트를 표시했습니다",
+  "lastUpdated": "마지막 업데이트: {{time}}",
+  "nextRefreshIn": "다음 새로 고침까지 {{time}}",
   "skipToContent": "본문으로 건너뛰기",
   "noActiveChecks": "활성 체크 없음",
   "noResourcesConfigured": "구성된 리소스가 없습니다",
