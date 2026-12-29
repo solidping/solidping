@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.80.0](https://github.com/solidping/solidping/compare/v0.79.1...v0.80.0) (2026-12-29)
+
+
+### Features
+
+* **checks:** a JSONPath assertion can compare a number with the time of the check, so a check goes down when a timestamp in the answer is too old: `$nowMs - 2h`, or `$now` for Unix seconds. A private agent must be updated to this version too. It works for HTTP and MQTT checks, requested by [@matheusfenolio](https://github.com/matheusfenolio) ([#1921](https://github.com/solidping/solidping/issues/1921)) ([c5bda18](https://github.com/solidping/solidping/commit/c5bda18ac30d531c9bb081ee4d68592a71f6cd4c))
+
+
+### Bug Fixes
+
+* **checks:** a JavaScript check can start a sub-check with a whole number in its settings, such as `solidping.tcp({ host, port: 443 })`, which failed with "port: must be a number" ([#1921](https://github.com/solidping/solidping/issues/1921)) ([c5bda18](https://github.com/solidping/solidping/commit/c5bda18ac30d531c9bb081ee4d68592a71f6cd4c))
+* **checks:** choosing the regions of a check that goes through a private location no longer ticks that location again. Saving was then refused ([#1922](https://github.com/solidping/solidping/issues/1922)) ([2bda7bd](https://github.com/solidping/solidping/commit/2bda7bd9df6e774f59bb668fbc363a6265030957))
+* **deps:** update go dependencies (non-major) ([#1920](https://github.com/solidping/solidping/issues/1920)) ([79e2032](https://github.com/solidping/solidping/commit/79e2032f258b62b5c5aeeeb057903c0da795d783))
+
 ## [0.79.1](https://github.com/solidping/solidping/compare/v0.79.0...v0.79.1) (2026-12-29)
 
 
