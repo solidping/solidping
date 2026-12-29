@@ -266,6 +266,11 @@ Notes:
   that renders in one region renders in all of them.
 - **Do not publish port 9222.** A reachable CDP endpoint is remote control of a
   browser; keep it on the compose network only.
+- **With v0.80 and earlier**, SolidPing reports no headless Chrome with
+  `ws://browser:9222`: Chrome refuses a request made to a container name. Upgrade, or
+  give the `browser` service the network alias `browser.localhost` and use
+  `ws://browser.localhost:9222`. Do not put a proxy that rewrites the `Host` header
+  in front of Chrome: that check protects it from the pages it loads.
 - **Under an enforcing [egress policy](/configuration/egress-policy#browser-checks)**,
   a separate `browser` service cannot reach SolidPing's egress proxy, so a page
   can still send requests to private addresses (their content never reaches the

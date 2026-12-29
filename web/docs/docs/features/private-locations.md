@@ -203,8 +203,50 @@ Good to know:
 - **The setting filters checks, not the agent.** Its connection to its server and
   its DNS lookups are never filtered, wherever the server and the DNS resolver
   are.
+- **`public` includes your own public addresses.** Devices with a public IPv6
+  address are reachable by it from an agent that has IPv6. See
+  [Give a Docker agent IPv6](#docker-ipv6).
 - **Without `public`**, checks that ask a public service fail too: `domain`
   (RDAP and WHOIS servers) and `reputation`.
+
+### Give a Docker agent IPv6 {#docker-ipv6}
+
+Docker networks carry IPv4 only unless you ask for IPv6, even when the host has
+it. An agent installed with the commands above then shows **No IPv6** in the
+dashboard, and its checks pinned to IPv6 fail.
+
+:::warning What IPv6 opens
+On most home and office networks, each device also has a **public** IPv6 address.
+`SP_AGENT_ALLOWED_NETWORKS=public` allows every public address, so with IPv6 a
+check can reach those devices by that address, from inside, without passing the
+router's firewall. Leaving `192.168.1.0/24` out of the list does not prevent it.
+
+Enable IPv6 only if you trust everyone who can edit the checks of this location,
+or block your own IPv6 prefix for the agent's network in the host's firewall. The
+same applies to an agent that runs without Docker on a host with IPv6.
+:::
+
+It needs Docker Engine 27 or later and a Linux host with working IPv6. With
+Docker Compose, add this at the end of `docker-compose.yml`, then run
+`docker compose up -d`:
+
+```yaml
+networks:
+  default:
+    enable_ipv6: true
+```
+
+With `docker run`, create a network and add `--network solidping-agent` to the
+command:
+
+```bash
+docker network create --ipv6 solidping-agent
+```
+
+Docker gives the container a private IPv6 address and hides it behind the host's:
+nothing can connect to the agent from outside, as with IPv4. Keep it so: the agent
+needs no published port, `--network host` or `routed` gateway mode. The dashboard
+shows **IPv6** within a few minutes.
 
 ### On a Linux host without Docker {#linux-without-docker}
 

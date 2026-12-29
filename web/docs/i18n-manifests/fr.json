@@ -255,8 +255,8 @@
       "translatedHash": "sha256:e8cf1ecbc39dca91ee9f44c221a832604a3fd1d9f945b4a7ef21e5881378e0db"
     },
     "features/private-locations.md": {
-      "sourceHash": "sha256:20753a94e29a1d3f07c922a58b14c725f717e0fd7c19574c989f939a1aeeefee",
-      "translatedHash": "sha256:794aded1545c8b89ea53946e97ce34a5dc01615ed40aabdb4bce1d7e99b00c29"
+      "sourceHash": "sha256:0b21ffb2b1f44bc406dd0ba1317de91f172c4ee117ad6fdf35a329356a5890b6",
+      "translatedHash": "sha256:7cd60adb02d49741a07e134fad73a1a560935b259b211aa26be9800d801b2f6d"
     },
     "features/region-placement.md": {
       "sourceHash": "sha256:6fe646ebc3ecf8a5ab917c135eae77aabdce2567db675f151de8d4271961279d",
@@ -343,8 +343,8 @@
       "translatedHash": "sha256:d33d0533f6a6f994d36f303dbb0685d68db92278231be1966b397fb95584ea73"
     },
     "installation/docker-compose.md": {
-      "sourceHash": "sha256:362f7e453c3ae5c3e8c958290e2f190eb7e275d2954aaa57d679efa4e8f921dd",
-      "translatedHash": "sha256:ce19764668a98a35572910c637484feadb7a8888467bf587eab408d34a1ab349"
+      "sourceHash": "sha256:d30d2a02013f55312bd9a905305574567e5b3a48bba611a309089bb9f783eee6",
+      "translatedHash": "sha256:38f5ed3bdadd63ac1c21ac1d38c55554cc57cecc235a1c4f4bba7906044964d6"
     },
     "installation/docker.md": {
       "sourceHash": "sha256:e6b50ad12e15b30972c944fd06a229fe717baa30304d2fd46cac3aa98f14ff2a",
