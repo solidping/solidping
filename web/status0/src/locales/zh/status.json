@@ -22,6 +22,8 @@
   "statusChangedTo": "状态已变更为{{status}}",
   "incidentCountChanged": "进行中的事件：{{count}} 起",
   "allUpdatesShown": "已显示全部更新",
+  "lastUpdated": "最后更新：{{time}}",
+  "nextRefreshIn": "{{time}} 后刷新",
   "skipToContent": "跳转到内容",
   "noActiveChecks": "没有启用的监控项",
   "noResourcesConfigured": "尚未配置任何服务",

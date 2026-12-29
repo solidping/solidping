@@ -22,6 +22,8 @@
   "statusChangedTo": "ステータスが {{status}} に変わりました",
   "incidentCountChanged": "アクティブなインシデント：{{count}}件",
   "allUpdatesShown": "すべての更新を表示しました",
+  "lastUpdated": "最終更新：{{time}}",
+  "nextRefreshIn": "次の更新まで {{time}}",
   "skipToContent": "コンテンツへスキップ",
   "noActiveChecks": "有効なチェックはありません",
   "noResourcesConfigured": "リソースが設定されていません",
