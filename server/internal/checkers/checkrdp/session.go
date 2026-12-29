@@ -2,6 +2,7 @@ package checkrdp
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -190,7 +191,7 @@ func (f *frameBuffer) snapshot() image.Image {
 }
 
 // rdpSession is ONE authenticated RDP session: the grdp client, the
-// framebuffer it paints, and the concurrency slot it holds.
+// framebuffer it paints. It lives in the child process.
 type rdpSession struct {
 	// client is the grdp client this session drives. Typed as inputClient (a
 	// private interface over the *RdpClient methods the check needs) so the
@@ -202,51 +203,22 @@ type rdpSession struct {
 	// the state waitForStable reads.
 	mu         sync.Mutex
 	lastBitmap time.Time
-
-	// release returns the concurrency slot. Called exactly once, by close.
-	release func()
+	// failure is why the connection ended, nil while it lasts.
+	failure error
 
 	// closed guards the once-only teardown; idempotent like Session.Close.
 	closed bool
 }
 
-// openRDPSession connects and logs on. conn is the caller's pre-dialed
-// connection (a tunnel), or nil to let grdp dial the target itself.
-func openRDPSession(
-	ctx context.Context,
-	cfg *checkconfig.RDPConfig,
-	width, height int,
-	conn net.Conn,
-) (*rdpSession, error) {
-	// The concurrency cap lives here, around the whole session, and its wait
-	// counts against the caller's context — an execution that never gets a
-	// slot reports a timeout rather than queueing invisibly.
-	release, acquired := acquireRDPSlot(ctx)
-	if !acquired {
-		return nil, ErrSlotTimeout
-	}
-
-	session, err := openRDPSessionLogged(ctx, cfg, width, height, conn)
-	if err != nil {
-		release()
-
-		return nil, err
-	}
-
-	session.release = release
-
-	return session, nil
-}
-
-// openRDPSessionLogged is openRDPSession without the slot: connect, logon,
-// settle. The slot ownership travels on the session so Close releases it.
+// openRDPSessionLogged connects, logs on and waits for the desktop to settle.
+// It runs in the session's child process (see remote.go), which holds the
+// session: everything the server sends is parsed there.
 func openRDPSessionLogged(
 	ctx context.Context,
 	cfg *checkconfig.RDPConfig,
 	width, height int,
-	conn net.Conn,
 ) (*rdpSession, error) {
-	hostPort := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
+	hostPort := net.JoinHostPort(cfg.Host, strconv.Itoa(cmp.Or(cfg.Port, defaultPort)))
 
 	width, height = sessionGeometry(width, height)
 
@@ -254,36 +226,15 @@ func openRDPSessionLogged(
 		frame: newFrameBuffer(width, height),
 	}
 
-	// The dialer seam is what routes the session through the caller's conn:
-	// grdp dials through it exactly once per login attempt. A server
-	// redirection triggers a second dial, which a pre-supplied (and already
-	// consumed) connection cannot honor — that surfaces as the redirect error
-	// it is rather than a mysterious hang.
-	dialUsed := false
+	// grdp dials through this once per login attempt, and once more when the
+	// server redirects the session.
 	dialer := func(string) (net.Conn, error) {
-		if conn != nil && !dialUsed {
-			dialUsed = true
-
-			return conn, nil
-		}
-
-		if conn != nil {
-			return nil, errRedirectWithSuppliedConn
-		}
-
-		if tunneled := checkerdef.TunnelDialerFrom(ctx); tunneled != nil {
-			return tunneled.DialContext(ctx, "tcp", hostPort)
-		}
-
-		// Egress guard (spec 2026-09-25-19) on the untunneled path.
-		return checkerdef.GuardDialerOr(ctx, &net.Dialer{}).DialContext(ctx, "tcp", hostPort)
+		return checkerdef.OutboundDialerOr(ctx, &net.Dialer{}).DialContext(ctx, "tcp", hostPort)
 	}
 
 	session.client = grdp.NewRdpClient(hostPort, width, height, dialer)
 	session.client.OnBitmap(session.paintBitmaps)
-	session.client.OnError(func(_ error) {
-		session.recordBitmapTime() // any server activity counts for stability
-	})
+	session.client.OnError(session.recordFailure)
 	session.client.OnClose(func() {
 		session.recordBitmapTime()
 	})
@@ -338,6 +289,17 @@ func (s *rdpSession) recordBitmapTime() {
 	s.mu.Unlock()
 }
 
+// recordFailure keeps the first error of the connection: a screen that stopped
+// changing because the connection ended is not a settled desktop.
+func (s *rdpSession) recordFailure(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.failure == nil {
+		s.failure = err
+	}
+}
+
 // waitForStable blocks until no bitmap update has arrived for quiet, or the
 // context ends. Bounded by the check's timeout — a hung logon times out.
 func (s *rdpSession) WaitForStable(ctx context.Context, quiet time.Duration) error {
@@ -350,8 +312,12 @@ func (s *rdpSession) WaitForStable(ctx context.Context, quiet time.Duration) err
 			return authFailuref(AuthTimedOut, ctx.Err())
 		case <-tick.C:
 			s.mu.Lock()
-			last := s.lastBitmap
+			last, failure := s.lastBitmap, s.failure
 			s.mu.Unlock()
+
+			if failure != nil {
+				return authFailuref(AuthServerDropped, failure)
+			}
 
 			if !last.IsZero() && time.Since(last) >= quiet {
 				return nil
@@ -421,10 +387,6 @@ func (s *rdpSession) close() {
 
 	if s.client != nil {
 		s.client.Close()
-	}
-
-	if s.release != nil {
-		s.release()
 	}
 }
 

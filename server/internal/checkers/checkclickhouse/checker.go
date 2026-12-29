@@ -13,6 +13,7 @@ import (
 
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkclickhouse/config"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 const microsecondsPerMilli = 1000.0
@@ -33,9 +34,8 @@ func (c *ClickHouseChecker) Validate(spec *checkerdef.CheckSpec) error {
 }
 
 // buildOptions turns the config into native-protocol client options. The
-// tunnel dialer, when present, receives the raw host:port so the bastion
-// resolves the hostname; untunneled, DialContext stays nil and the driver uses
-// its own net.Dialer unchanged.
+// dialer receives the raw host:port, so a tunnel's bastion resolves the
+// hostname.
 func buildOptions(ctx context.Context, cfg *ClickHouseConfig) *clickhouse.Options {
 	timeout := cfg.ResolvedTimeout()
 
@@ -60,32 +60,45 @@ func buildOptions(ctx context.Context, cfg *ClickHouseConfig) *clickhouse.Option
 		}
 	}
 
-	if dialer := checkerdef.TunnelDialerFrom(ctx); dialer != nil {
-		opts.DialContext = func(ctx context.Context, addr string) (net.Conn, error) {
-			return dialer.DialContext(ctx, "tcp", addr)
-		}
-	} else if checkerdef.EgressEnforcing(ctx) {
-		// Egress guard (spec 2026-09-25-19). A custom DialContext replaces the
-		// driver's whole dial, TLS included, so this reproduces the driver's
-		// own default (tls.DialWithDialer / plain dial with DialTimeout) over
-		// a guarded net.Dialer (tls.Dialer is tls.DialWithDialer with a context).
-		guarded := checkerdef.GuardedNetDialer(ctx, &net.Dialer{Timeout: timeout})
-		tlsConfig := opts.TLS
+	// A custom DialContext replaces the driver's whole dial, TLS included, so
+	// this reproduces it: the tunnel, the egress guard (spec 2026-09-25-19) or
+	// a plain dial, then TLS.
+	dialer := checkerdef.OutboundDialerOr(ctx, &net.Dialer{Timeout: timeout})
+	tlsConfig := opts.TLS
 
-		opts.DialContext = func(dialCtx context.Context, addr string) (net.Conn, error) {
-			if tlsConfig != nil {
-				return (&tls.Dialer{NetDialer: guarded, Config: tlsConfig}).DialContext(dialCtx, "tcp", addr)
-			}
-
-			return guarded.DialContext(dialCtx, "tcp", addr)
+	opts.DialContext = func(dialCtx context.Context, addr string) (net.Conn, error) {
+		conn, err := dialer.DialContext(dialCtx, "tcp", addr)
+		if err != nil || tlsConfig == nil {
+			return conn, err
 		}
+
+		tlsConn := tls.Client(conn, tlsConfig)
+		if err := tlsConn.HandshakeContext(dialCtx); err != nil {
+			_ = conn.Close()
+
+			return nil, err
+		}
+
+		return tlsConn, nil
 	}
 
 	return opts
 }
 
-// Execute performs the ClickHouse check and returns the result.
-func (c *ClickHouseChecker) Execute(
+// Execute performs the check in a child process (spec 2026-12-29-02): the
+// driver trusts sizes the server announces, and parses its replies in
+// goroutines of its own, which nothing recovers.
+func (c *ClickHouseChecker) Execute(ctx context.Context, config checkerdef.Config) (*checkerdef.Result, error) {
+	cfg, err := checkerdef.AssertConfig[*ClickHouseConfig](config)
+	if err != nil {
+		return nil, err
+	}
+
+	return isolation.Execute(ctx, c.Type(), cfg, cfg.ResolvedTimeout())
+}
+
+// execute performs the ClickHouse check in the child process and returns the result.
+func (c *ClickHouseChecker) execute(
 	ctx context.Context,
 	config checkerdef.Config,
 ) (*checkerdef.Result, error) {
@@ -107,7 +120,7 @@ func (c *ClickHouseChecker) Execute(
 		"secure":                 cfg.Secure,
 	}
 
-	if checkerdef.TunnelDialerFrom(ctx) != nil {
+	if checkerdef.Tunneled(ctx) {
 		output["tunneled"] = true
 	}
 

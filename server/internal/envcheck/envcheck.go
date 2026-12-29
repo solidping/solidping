@@ -209,6 +209,8 @@ func otherManualReaderEnvVars() []string {
 		"SP_TEST_PG_BINARIES_PATH",
 		"SP_MCP_TOOLSETS",
 		"SP_PLUGIN_FINGER_KEYS",
+		"SP_CHECK_CHILD",
+		"SP_CHECK_MEMORY_LIMIT_MB",
 		"SP_JS_CGROUP",
 		"SP_JS_CHILD",
 		"SP_JS_ISOLATION",

@@ -13,15 +13,10 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkmysql/config"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 const microsecondsPerMilli = 1000.0
-
-//nolint:gochecknoinits // one-time process-wide registration of the driver logger
-func init() {
-	// SetLogger only fails on a nil logger.
-	_ = mysql.SetLogger(mysqlLogger{})
-}
 
 // buildDriverConfig turns the check configuration into a go-sql-driver
 // *mysql.Config by plain field assignment. The values never pass through
@@ -116,8 +111,20 @@ func newExecParams(cfg *MySQLConfig) execParams {
 	return params
 }
 
-// Execute performs the MySQL check and returns the result.
-func (c *MySQLChecker) Execute(
+// Execute performs the check in a child process (spec 2026-12-29-02): the
+// driver trusts sizes the server announces, and parses its replies in
+// goroutines of its own, which nothing recovers.
+func (c *MySQLChecker) Execute(ctx context.Context, config checkerdef.Config) (*checkerdef.Result, error) {
+	cfg, err := checkerdef.AssertConfig[*MySQLConfig](config)
+	if err != nil {
+		return nil, err
+	}
+
+	return isolation.Execute(ctx, c.Type(), cfg, newExecParams(cfg).timeout)
+}
+
+// execute performs the MySQL check in the child process and returns the result.
+func (c *MySQLChecker) execute(
 	ctx context.Context,
 	config checkerdef.Config,
 ) (*checkerdef.Result, error) {
@@ -145,7 +152,7 @@ func (c *MySQLChecker) Execute(
 		output = map[string]any{"socket": cfg.Socket}
 		dialer = checkerdef.LocalSocketDialer(ctx, cfg.Socket, params.timeout)
 	} else {
-		if checkerdef.TunnelDialerFrom(ctx) != nil {
+		if checkerdef.Tunneled(ctx) {
 			output["tunneled"] = true
 		}
 

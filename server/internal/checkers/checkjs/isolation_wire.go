@@ -3,13 +3,13 @@ package checkjs
 import (
 	"bufio"
 	"bytes"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"strconv"
+
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 // The channel between a check process and the child running its script
@@ -17,8 +17,6 @@ import (
 // way and its stdout the other.
 
 const (
-	// frameHeaderBytes is the big-endian length in front of every frame.
-	frameHeaderBytes = 4
 	// maxCallArgsBytes caps the arguments of one binding call. The largest
 	// legitimate one is an http request body or a browser script, both far
 	// below (a response body is 1 MiB at most, and JSON escaping can grow
@@ -48,7 +46,7 @@ const (
 )
 
 // errFrameTooLarge is a frame over its cap.
-var errFrameTooLarge = errors.New("message too large")
+var errFrameTooLarge = isolation.ErrFrameTooLarge
 
 // errTooManyValues is a frame holding more JSON values than the parent
 // builds.
@@ -118,31 +116,12 @@ type wireResult struct {
 
 // writeFrame writes msg as one frame.
 func writeFrame(dst io.Writer, msg *wireMsg) error {
-	body, err := json.Marshal(msg)
-	if err != nil {
-		return fmt.Errorf("encoding a message: %w", err)
-	}
-
-	if uint64(len(body)) > math.MaxUint32 {
-		return errFrameTooLarge
-	}
-	if frameHeaderBytes > math.MaxInt || len(body) > math.MaxInt-frameHeaderBytes {
-		return errFrameTooLarge
-	}
-
-	frame := binary.BigEndian.AppendUint32(nil, uint32(len(body)))
-	frame = append(frame, body...)
-
-	if _, err := dst.Write(frame); err != nil {
-		return fmt.Errorf("writing a message: %w", err)
-	}
-
-	return nil
+	return isolation.WriteFrame(dst, msg)
 }
 
 // readFrame reads one frame of at most limit bytes.
 func readFrame(src *bufio.Reader, limit int) (*wireMsg, error) {
-	body, err := readFrameBody(src, limit)
+	body, err := isolation.ReadFrameBody(src, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -153,26 +132,6 @@ func readFrame(src *bufio.Reader, limit int) (*wireMsg, error) {
 	}
 
 	return msg, nil
-}
-
-// readFrameBody reads the body of one frame of at most limit bytes.
-func readFrameBody(src *bufio.Reader, limit int) ([]byte, error) {
-	var header [frameHeaderBytes]byte
-	if _, err := io.ReadFull(src, header[:]); err != nil {
-		return nil, err //nolint:wrapcheck // io.EOF is how the caller sees the peer leave.
-	}
-
-	size := binary.BigEndian.Uint32(header[:])
-	if uint64(size) > uint64(limit) {
-		return nil, fmt.Errorf("%w: %d bytes, the limit is %d", errFrameTooLarge, size, limit)
-	}
-
-	body := make([]byte, size)
-	if _, err := io.ReadFull(src, body); err != nil {
-		return nil, fmt.Errorf("reading a message: %w", err)
-	}
-
-	return body, nil
 }
 
 // childFrame is a frame the child sent, with its result left undecoded
@@ -188,7 +147,7 @@ type childFrame struct {
 // their count of JSON values, so the objects the parent builds stay bounded
 // whatever text the child wrote.
 func readChildFrame(src *bufio.Reader) (*wireMsg, error) {
-	body, err := readFrameBody(src, maxChildFrameBytes)
+	body, err := isolation.ReadFrameBody(src, maxChildFrameBytes)
 	if err != nil {
 		return nil, err
 	}

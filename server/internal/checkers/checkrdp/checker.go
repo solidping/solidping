@@ -29,6 +29,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/checkers/checkbrowser"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkrdp/config"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 const microsecondsPerMilli = 1000.0
@@ -250,9 +251,9 @@ func (c *RDPChecker) runAuthSession(ctx context.Context, cfg *RDPConfig, conn ne
 	}
 
 	if outcome.endSession == checkconfig.EndSessionDisconnect {
-		session.disconnect()
+		session.EndDisconnect()
 	} else {
-		outcome.logoffErr = session.logoff()
+		outcome.logoffErr = session.EndLogoff()
 	}
 
 	return outcome, nil
@@ -269,6 +270,16 @@ func authErrorResult(
 
 		return &checkerdef.Result{
 			Status: checkerdef.StatusTimeout, Duration: time.Since(start), Metrics: metrics, Output: output,
+		}
+	}
+
+	var died *isolation.DiedError
+	if errors.As(err, &died) {
+		// Not a verdict on the target: the run itself could not complete.
+		output[checkerdef.OutputKeyError] = died.Error()
+
+		return &checkerdef.Result{
+			Status: checkerdef.StatusError, Duration: time.Since(start), Metrics: metrics, Output: output,
 		}
 	}
 

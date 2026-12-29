@@ -11,6 +11,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkoracle/config"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 const microsecondsPerMilli = 1000.0
@@ -81,8 +82,20 @@ func newExecParams(cfg *OracleConfig) execParams {
 	return params
 }
 
-// Execute performs the Oracle check and returns the result.
-func (c *OracleChecker) Execute(
+// Execute performs the check in a child process (spec 2026-12-29-02): the
+// driver allocates sizes the server announces, and an out of memory of the Go
+// runtime ends the process.
+func (c *OracleChecker) Execute(ctx context.Context, config checkerdef.Config) (*checkerdef.Result, error) {
+	cfg, err := checkerdef.AssertConfig[*OracleConfig](config)
+	if err != nil {
+		return nil, err
+	}
+
+	return isolation.Execute(ctx, c.Type(), cfg, newExecParams(cfg).timeout)
+}
+
+// execute performs the Oracle check in the child process and returns the result.
+func (c *OracleChecker) execute(
 	ctx context.Context,
 	config checkerdef.Config,
 ) (*checkerdef.Result, error) {
@@ -108,7 +121,7 @@ func (c *OracleChecker) Execute(
 		output["service_name"] = cfg.ServiceName
 	}
 
-	if checkerdef.TunnelDialerFrom(ctx) != nil {
+	if checkerdef.Tunneled(ctx) {
 		output["tunneled"] = true
 	}
 

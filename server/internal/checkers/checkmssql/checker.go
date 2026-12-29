@@ -12,6 +12,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkmssql/config"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 const microsecondsPerMilli = 1000.0
@@ -98,8 +99,20 @@ func newExecParams(cfg *MSSQLConfig) execParams {
 	return params
 }
 
-// Execute performs the MSSQL check and returns the result.
-func (c *MSSQLChecker) Execute(
+// Execute performs the check in a child process (spec 2026-12-29-02): the
+// driver allocates sizes the server announces, and an out of memory of the Go
+// runtime ends the process.
+func (c *MSSQLChecker) Execute(ctx context.Context, config checkerdef.Config) (*checkerdef.Result, error) {
+	cfg, err := checkerdef.AssertConfig[*MSSQLConfig](config)
+	if err != nil {
+		return nil, err
+	}
+
+	return isolation.Execute(ctx, c.Type(), cfg, newExecParams(cfg).timeout)
+}
+
+// execute performs the MSSQL check in the child process and returns the result.
+func (c *MSSQLChecker) execute(
 	ctx context.Context,
 	config checkerdef.Config,
 ) (*checkerdef.Result, error) {
@@ -121,7 +134,7 @@ func (c *MSSQLChecker) Execute(
 		"port": params.port,
 	}
 
-	if checkerdef.TunnelDialerFrom(ctx) != nil {
+	if checkerdef.Tunneled(ctx) {
 		output["tunneled"] = true
 	}
 
