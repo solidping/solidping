@@ -195,7 +195,7 @@ func rank(status checkerdef.Status) int {
 // fold writes the script's verdict into the result. The script's own output
 // stays under one key, so it can never replace what the check wrote.
 func fold(result, verdict *checkerdef.Result) {
-	output := make(map[string]any, len(result.Output)+2)
+	output := make(map[string]any, len(result.Output))
 	for key, value := range result.Output {
 		output[key] = value
 	}
@@ -219,7 +219,7 @@ func fold(result, verdict *checkerdef.Result) {
 	result.Output = output
 
 	if len(verdict.Metrics) > 0 {
-		metrics := make(map[string]any, len(result.Metrics)+len(verdict.Metrics))
+		metrics := make(map[string]any, len(result.Metrics))
 		for key, value := range verdict.Metrics {
 			metrics[key] = value
 		}

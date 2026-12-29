@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"time"
 
 	"github.com/google/uuid"
@@ -313,10 +314,8 @@ func requireResultScript(job *models.CheckJob, req *SubmitResultRequest, result 
 	status := int(checkerdef.StatusError)
 	result.Status = &status
 
-	output := make(models.JSONMap, len(req.Output)+1)
-	for key, value := range req.Output {
-		output[key] = value
-	}
+	output := make(models.JSONMap, len(req.Output))
+	maps.Copy(output, req.Output)
 
 	output[checkerdef.OutputKeyError] = msgAgentWithoutResultScript
 	result.Output = output
