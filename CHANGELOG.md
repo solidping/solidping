@@ -5,7 +5,7 @@
 
 ### Bug Fixes
 
-* **checks:** move a check from a private location to its relay ([#1918](https://github.com/solidping/solidping/issues/1918)) ([22fa12e](https://github.com/solidping/solidping/commit/22fa12e55d76ba9b6cc7c00ac13bfc8fa5f1e4d4))
+* **checks:** a check that the ESP32 board of a private location cannot run itself, such as SSH, can be moved to SolidPing's servers from the edit form, through that location. Saving was refused, and the option was missing when the location also had a full agent ([#1918](https://github.com/solidping/solidping/issues/1918)) ([22fa12e](https://github.com/solidping/solidping/commit/22fa12e55d76ba9b6cc7c00ac13bfc8fa5f1e4d4))
 
 ## [0.79.0](https://github.com/solidping/solidping/compare/v0.78.1...v0.79.0) (2026-12-28)
 
