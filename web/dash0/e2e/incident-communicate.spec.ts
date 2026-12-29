@@ -162,7 +162,20 @@ test.describe("Incident page Communicate block", () => {
       { statusPageUid: statusPage.uid },
     );
 
+    // Hold the publications back: Resolve must wait for them, or it would
+    // resolve the incident without offering the publication too.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(`**/incidents/${incident.uid}/publications`, async (route) => {
+      await held;
+      await route.continue();
+    });
+
     await page.goto(`${DASH_BASE}/orgs/test/incidents/${incident.uid}`);
+    await expect(page.getByTestId("incident-resolve-button")).toBeDisabled();
+    release();
     await page.getByTestId("incident-resolve-button").click();
     await page.getByTestId("resolve-also-publication").click();
     await page.getByTestId("resolve-incident-confirm").click();
