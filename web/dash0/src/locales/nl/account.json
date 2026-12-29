@@ -52,6 +52,7 @@
       "confirm": "Bevestigen",
       "recoveryTitle": "Herstelcodes",
       "recoverySubtitle": "Bewaar deze codes: hiermee kun je inloggen als je je apparaat kwijtraakt. Elke code werkt één keer.",
+      "otherSessionsEnded": "Je andere sessies zijn uitgelogd. Deze blijft ingelogd.",
       "copyAll": "Alle codes kopiëren",
       "savedCheck": "Ik heb deze codes op een veilige plek bewaard.",
       "done": "Klaar",
@@ -80,7 +81,9 @@
     "stepUp": {
       "message": "{{org}} vereist tweestapsverificatie, en deze sessie is geopend zonder je passkey. Bevestig met je passkey om de organisatie te blijven gebruiken.",
       "confirm": "Bevestigen met mijn passkey",
-      "failed": "Kan de passkey niet verifiëren. Probeer het opnieuw."
+      "failed": "Kan de passkey niet verifiëren. Probeer het opnieuw.",
+      "messageTotp": "{{org}} vereist tweestapsverificatie, en deze sessie heeft die stap niet doorlopen. Voer een code uit je authenticator-app in om de organisatie te blijven gebruiken.",
+      "codeInvalid": "Deze code is niet geldig. Wacht op de volgende en probeer het dan opnieuw."
     }
   },
   "profile": {
