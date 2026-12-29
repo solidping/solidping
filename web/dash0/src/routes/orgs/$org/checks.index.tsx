@@ -47,6 +47,7 @@ import { useAIChecksEnabled } from "@/api/public-config";
 import { toast } from "sonner";
 import { AutoPlacementBulkDialog } from "@/components/checks/auto-placement-bulk";
 import { SetRegionsBulkDialog } from "@/components/checks/set-regions-bulk";
+import { MoveCheckDescription } from "@/components/checks/move-check-description";
 import { MoveGroupBulkDialog } from "@/components/checks/move-group-bulk";
 import { SetPeriodBulkDialog } from "@/components/checks/set-period-bulk";
 import { AddDependencyBulkDialog } from "@/components/checks/add-dependency-bulk";
@@ -3026,7 +3027,7 @@ function ChecksIndexPage() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">
-              {t("dialog.moveCheckDescription", { name: changeGroupCheck?.name || changeGroupCheck?.slug })}
+              <MoveCheckDescription name={changeGroupCheck?.name || changeGroupCheck?.slug || ""} />
             </p>
             <div className="space-y-2">
               <Label>{t("dialog.group")}</Label>
