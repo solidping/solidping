@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/crypto/credentials"
@@ -35,7 +36,7 @@ func discordGuardFor(t *testing.T, dbSvc *sqlite.Service) *discord.DestinationGu
 			guildID = "G-OWN"
 		}
 
-		_ = json.NewEncoder(w).Encode(discord.ChannelInfo{ID: id, GuildID: guildID})
+		assert.NoError(t, json.NewEncoder(w).Encode(discord.ChannelInfo{ID: id, GuildID: guildID}))
 	}))
 	t.Cleanup(server.Close)
 
