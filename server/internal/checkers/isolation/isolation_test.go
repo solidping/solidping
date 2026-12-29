@@ -33,13 +33,14 @@ const (
 	kindPlain   = checkerdef.CheckType("test-plain")
 	kindReuse   = checkerdef.CheckType("test-reuse")
 	kindLeave   = checkerdef.CheckType("test-leave")
+	kindLate    = checkerdef.CheckType("test-late")
 	kindStale   = checkerdef.CheckType("test-stale")
 	kindSession = "test-session"
 )
 
 //nolint:gochecknoinits // The child entry points must run before main.
 func init() {
-	for _, kind := range []checkerdef.CheckType{kindPlain, kindReuse, kindLeave, kindStale} {
+	for _, kind := range []checkerdef.CheckType{kindPlain, kindReuse, kindLeave, kindLate, kindStale} {
 		isolation.Serve(kind, runTestCheck)
 	}
 
@@ -510,6 +511,25 @@ func TestRerunAfterALeftover(t *testing.T) {
 		&testConfig{Mode: "sleep", Sleep: 2 * time.Second}, time.Minute)
 	r.Equal(checkerdef.StatusUp, second.Status, "%v", second.Output)
 	r.NotEqual(first.Output["pid"], second.Output["pid"], "run again in a new child")
+}
+
+// The same with no time left to run again: the check timed out, and does not
+// report what the leftover died of, which is another check's.
+func TestLeftoverAfterTheDeadline(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	first := execute(t.Context(), t, kindLate,
+		&testConfig{Mode: "leave-panic", Sleep: 1200 * time.Millisecond}, time.Minute)
+	r.Equal(checkerdef.StatusUp, first.Status)
+
+	// Killed one second after its deadline, so the leftover panics before that.
+	ctx, cancel := context.WithTimeout(t.Context(), 800*time.Millisecond)
+	defer cancel()
+
+	second := execute(ctx, t, kindLate, &testConfig{Mode: "hang"}, time.Minute)
+	r.Equal(checkerdef.StatusTimeout, second.Status, "%v", second.Output)
+	r.Equal(map[string]any{checkerdef.OutputKeyError: "connection timeout"}, second.Output)
 }
 
 // A dialer kept from a run has no rights in the next one.

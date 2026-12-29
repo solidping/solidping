@@ -55,7 +55,8 @@ func Execute(
 
 // execute runs req in an idle child, or a new one. When a child that served
 // earlier runs dies, one of them may be the cause: req is run again, alone in
-// a new child, and that verdict is its own.
+// a new child, and that verdict is its own. Without the time for that, it timed
+// out: how the child died may tell about another organization's check.
 func execute(ctx context.Context, kind string, req *request) (*doneMsg, error) {
 	if ctx.Err() != nil {
 		return nil, errNoTime
@@ -65,8 +66,15 @@ func execute(ctx context.Context, kind string, req *request) (*doneMsg, error) {
 		done, err := executeIn(ctx, proc, req)
 
 		var died *DiedError
-		if !errors.As(err, &died) || ctx.Err() != nil {
+		if !errors.As(err, &died) {
 			return done, err
+		}
+
+		if ctx.Err() != nil {
+			slog.WarnContext(ctx, "Check process died, no time left to run the check again",
+				"check_type", kind, "reason", died.Reason)
+
+			return nil, errNoTime
 		}
 
 		slog.WarnContext(ctx, "Check process died, running the check again in a new one",
