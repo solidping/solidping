@@ -1279,7 +1279,7 @@
   },
   "resultScript": {
     "title": "Script de resultado",
-    "help": "JavaScript que avalia cada resultado bem-sucedido. Lê `value` (a resposta, a mensagem ou os dados recebidos, interpretados como JSON), `body` (o mesmo como texto) e `result`, e devolve true, false ou { status, output, metrics }. Só pode piorar o estado.",
+    "help": "JavaScript que avalia cada resultado bem-sucedido. Lê `value` (a resposta, a mensagem ou os dados recebidos, interpretados como JSON), `body` (o mesmo como texto) e `result`, e devolve true, false ou { status, output, metrics }. Só pode piorar o estado. Use o script ou as asserções JSON, não ambos.",
     "on": "Ativado",
     "off": "Desativado"
   },

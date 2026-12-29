@@ -1333,7 +1333,7 @@
   },
   "resultScript": {
     "title": "Skrypt wyniku",
-    "help": "JavaScript oceniający każdy udany wynik. Czyta `value` (odpowiedź, wiadomość lub odebrane dane jako JSON), `body` (to samo jako tekst) i `result`, a zwraca true, false lub { status, output, metrics }. Może tylko pogorszyć status.",
+    "help": "JavaScript oceniający każdy udany wynik. Czyta `value` (odpowiedź, wiadomość lub odebrane dane jako JSON), `body` (to samo jako tekst) i `result`, a zwraca true, false lub { status, output, metrics }. Może tylko pogorszyć status. Użyj skryptu albo asercji JSON, nie obu naraz.",
     "on": "Włączony",
     "off": "Wyłączony"
   },

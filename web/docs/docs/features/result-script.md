@@ -6,7 +6,7 @@ description: Judge the result of any check, active or passive, with a few lines 
 
 # Result script
 
-*Since v0.80.*
+*Since v0.81.*
 
 A result script is JavaScript that runs **on top of a check's result**. It works
 like a [JSONPath assertion](./check-types.md#httphttps), for the rules an assertion
@@ -102,8 +102,9 @@ browser and no secret: a result script only computes.
 - The script can only make the status **worse**. It runs on a result that is up
   or in warning, never on a failure. To expect a failure, use
   [Inverted result](./check-types.md#inverted-result), which applies after the script.
-- A check can have both JSONPath assertions and a script. The assertions run first.
-  When one fails, the check is down and the script does not run.
+- A check has either JSONPath assertions or a script, not both: move the assertions
+  into the script. Status code, header and body text rules still work with a script.
+  They run first, and a failure there skips the script.
 - `output.message` is the reason shown when the status gets worse.
 - The run is stored in the result's output, under `resultScript`. Metrics join
   the check's own, which they never replace.
@@ -118,6 +119,6 @@ browser and no secret: a result script only computes.
 - An MQTT listening check runs its script once per run of its broker check, on
   the last message.
 - JavaScript checks, plugins and crawl checks have no result script.
-- On a [private location](./private-locations.md), the agent must run v0.80 or
+- On a [private location](./private-locations.md), the agent must run v0.81 or
   later. An older one would not run the script, so its successful results are
   shown as errors that ask to update it. The ESP32 agent does not run scripts.

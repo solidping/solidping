@@ -1252,7 +1252,7 @@
   },
   "resultScript": {
     "title": "结果脚本",
-    "help": "用于判断每个成功结果的 JavaScript。它读取 `value`（收到的响应、消息或数据，按 JSON 解析）、`body`（同样内容的文本）和 `result`，并返回 true、false 或 { status, output, metrics }。它只能让状态变差。",
+    "help": "用于判断每个成功结果的 JavaScript。它读取 `value`（收到的响应、消息或数据，按 JSON 解析）、`body`（同样内容的文本）和 `result`，并返回 true、false 或 { status, output, metrics }。它只能让状态变差。不能与 JSON 校验同时使用。",
     "on": "开启",
     "off": "关闭"
   },

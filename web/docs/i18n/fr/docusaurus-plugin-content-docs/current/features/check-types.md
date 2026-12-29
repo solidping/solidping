@@ -1935,7 +1935,7 @@ monte un pas à pas, avec une capture d'écran de chaque situation.
 | `waitForPath` | Ignorer les messages qui ne sont pas du JSON ou qui manquent ce JSONPath | `$.temperature` |
 | `jsonPathAssertions` | L'arbre d'assertions du contrôle HTTP, appliqué à chaque message accepté | `$.temperature` lt `90` |
 | `outputPaths` | JSONPaths dont les valeurs sont gardées par chaque résultat, à la place du message entier | `[$.temperature]` |
-| `resultScript` | JavaScript qui juge le dernier message de chaque exécution (depuis v0.80), voir [Script de résultat](./result-script.md) | `return value < 90;` |
+| `resultScript` | JavaScript qui juge le dernier message de chaque exécution (depuis v0.81), voir [Script de résultat](./result-script.md) | `return value < 90;` |
 | `countRetained` | Compter un message retained comme un message. Désactivé par défaut : un broker le rejoue à chaque nouvel abonnement, quel que soit son âge | `false` |
 
 Comme un [contrôle heartbeat](#heartbeat), un contrôle écoutant n'a pas de régions et son
@@ -2734,7 +2734,7 @@ l'évaluation confirmant qu'il est arrivé à temps. Que cette ligne n'ait pas d
 d'appelant est attendu, puisque rien n'est entré à ce moment. Dans le tableau de bord, elle
 indique « Evaluated by SolidPing every period ».
 
-Un [script de résultat](./result-script.md) (depuis v0.80) juge un battement d'après les données
+Un [script de résultat](./result-script.md) (depuis v0.81) juge un battement d'après les données
 envoyées avec lui.
 
 Messages d'évaluation :
@@ -3210,7 +3210,7 @@ prennent en charge, piloté par `supportsTunnel` sur `/api/v1/orgs/{org}/check-t
 
 ### Script de résultat {#result-script}
 
-*Depuis v0.80.*
+*Depuis v0.81.*
 
 Quelques lignes de JavaScript peuvent juger le résultat d'un contrôle : une valeur envoyée avec un
 battement, un message MQTT, le corps d'une réponse HTTP. Le script renvoie

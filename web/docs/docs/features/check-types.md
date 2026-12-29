@@ -1684,7 +1684,7 @@ by step, with a screenshot of each situation.
 | `waitForPath` | Ignore messages that are not JSON or lack this JSONPath | `$.temperature` |
 | `jsonPathAssertions` | The HTTP check's assertion tree, applied to each accepted message | `$.temperature` lt `90` |
 | `outputPaths` | JSONPaths whose values each result keeps, instead of the whole message | `[$.temperature]` |
-| `resultScript` | JavaScript that judges the last message of each run (since v0.80), see [Result script](./result-script.md) | `return value < 90;` |
+| `resultScript` | JavaScript that judges the last message of each run (since v0.81), see [Result script](./result-script.md) | `return value < 90;` |
 | `countRetained` | Count a retained message as a message. Off by default: a broker replays it to every new subscription, however old it is | `false` |
 
 Like a [heartbeat check](#heartbeat), a listening check has no regions and its history holds two
@@ -2418,7 +2418,7 @@ evaluation confirming it arrived on time. That row having no caller metadata
 is expected, since nothing called in at that moment. In the dashboard it says
 "Evaluated by SolidPing every period".
 
-A [result script](./result-script.md) (since v0.80) judges a beat by the data
+A [result script](./result-script.md) (since v0.81) judges a beat by the data
 sent with it.
 
 Evaluation messages:
@@ -2889,7 +2889,7 @@ by `supportsTunnel` on `/api/v1/orgs/{org}/check-types`.
 
 ### Result script {#result-script}
 
-*Since v0.80.*
+*Since v0.81.*
 
 A few lines of JavaScript can judge the result of a check: a value sent with a
 heartbeat, an MQTT message, the body of an HTTP response. The script returns

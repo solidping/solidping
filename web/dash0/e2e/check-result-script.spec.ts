@@ -68,6 +68,35 @@ test.describe("Result script", () => {
     }
   });
 
+  test("is refused beside JSON assertions", async ({ authenticatedPage }) => {
+    const page = authenticatedPage;
+    const headers = { Authorization: `Bearer ${await getAuthToken(page)}` };
+
+    const created = await page.request.post("/api/v1/orgs/test/checks", {
+      headers,
+      data: {
+        name: `Assertions ${Date.now()}`,
+        type: "http",
+        enabled: false,
+        config: {
+          url: "https://acme.com",
+          jsonPathAssertions: { type: "assertion", path: "$.status", operator: "eq", value: "ok" },
+        },
+      },
+    });
+    expect(created.ok()).toBeTruthy();
+    const { uid } = await created.json();
+
+    try {
+      await page.goto(`orgs/test/checks/${uid}/edit?section=result-script`);
+      await page.getByTestId("check-result-script").locator(".cm-content").fill("return true;");
+      await page.getByTestId("check-submit-button").click();
+      await expect(page.locator("#check-result-script-error")).toContainText("not both");
+    } finally {
+      await page.request.delete(`/api/v1/orgs/test/checks/${uid}`, { headers });
+    }
+  });
+
   test("is offered on an active check, and not on a script check", async ({ authenticatedPage }) => {
     const page = authenticatedPage;
 

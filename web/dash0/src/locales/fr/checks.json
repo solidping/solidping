@@ -1279,7 +1279,7 @@
   },
   "resultScript": {
     "title": "Script de résultat",
-    "help": "JavaScript qui juge chaque résultat réussi. Il lit `value` (la réponse, le message ou les données reçues, décodés en JSON), `body` (la même chose en texte) et `result`, et renvoie true, false ou { status, output, metrics }. Il peut seulement dégrader le statut.",
+    "help": "JavaScript qui juge chaque résultat réussi. Il lit `value` (la réponse, le message ou les données reçues, décodés en JSON), `body` (la même chose en texte) et `result`, et renvoie true, false ou { status, output, metrics }. Il peut seulement dégrader le statut. Utilisez-le ou les assertions JSON, pas les deux.",
     "on": "Activé",
     "off": "Désactivé"
   },

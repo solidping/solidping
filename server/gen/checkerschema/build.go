@@ -183,7 +183,8 @@ func declareResultScript(schema *jsonschema.Schema, checkType checkerdef.CheckTy
 		Type:      schemaTypeString,
 		MaxLength: &maxLength,
 		Description: "JavaScript that judges the result of a check that passed. It reads `result`, `value` and `body`, " +
-			"and returns true, false or {status, output, metrics}. It can only make the status worse.",
+			"and returns true, false or {status, output, metrics}. It can only make the status worse. " +
+			"Not with JSONPath assertions on the same check.",
 	})
 }
 

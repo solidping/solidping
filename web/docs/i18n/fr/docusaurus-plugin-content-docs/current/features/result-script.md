@@ -6,7 +6,7 @@ description: Jugez le résultat de n'importe quel contrôle, actif ou passif, av
 
 # Script de résultat
 
-*Depuis v0.80.*
+*Depuis v0.81.*
 
 Un script de résultat est du JavaScript qui s'exécute **sur le résultat d'un contrôle**. Il fonctionne
 comme une [assertion JSONPath](./check-types.md#httphttps), pour les règles qu'une assertion
@@ -102,8 +102,9 @@ navigateur, ni secret : un script de résultat ne fait que calculer.
 - Le script peut seulement **dégrader** le statut. Il s'exécute sur un résultat disponible
   ou en avertissement, jamais sur une panne. Pour attendre une panne, utilisez le
   [Résultat inversé](./check-types.md#inverted-result), qui s'applique après le script.
-- Un contrôle peut avoir à la fois des assertions JSONPath et un script. Les assertions passent d'abord.
-  Si l'une échoue, le contrôle est indisponible et le script ne s'exécute pas.
+- Un contrôle a soit des assertions JSONPath, soit un script, pas les deux : reportez les assertions
+  dans le script. Les règles sur le code de statut, les en-têtes et le texte du corps restent possibles avec
+  un script. Elles passent d'abord, et un échec à ce stade évite l'exécution du script.
 - `output.message` est la raison affichée quand le statut se dégrade.
 - L'exécution est enregistrée dans la sortie du résultat, sous `resultScript`. Les métriques s'ajoutent à
   celles du contrôle, qu'elles ne remplacent jamais.
@@ -118,6 +119,6 @@ navigateur, ni secret : un script de résultat ne fait que calculer.
 - Un contrôle d'écoute MQTT exécute son script une fois par exécution de son contrôle de broker, sur
   le dernier message.
 - Les contrôles JavaScript, les plugins et les contrôles crawl n'ont pas de script de résultat.
-- Sur un [emplacement privé](./private-locations.md), l'agent doit être en v0.80 ou
+- Sur un [emplacement privé](./private-locations.md), l'agent doit être en v0.81 ou
   plus récent. Un agent plus ancien n'exécuterait pas le script : ses résultats réussis sont donc
   affichés comme des erreurs qui demandent de le mettre à jour. L'agent ESP32 n'exécute pas de scripts.

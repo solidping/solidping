@@ -27,7 +27,10 @@ The script runs on the result, like the assertions do.
    by the period. A `warning` signal counts as received.
 3. It computes, it does not probe: no `http`, socket, browser, sub-check, `env`
    or secret.
-4. A result the script could not judge is never recorded as `up`.
+4. A check has JSONPath assertions or a script, never both: one place holds the
+   rule. Allowing both later breaks nothing, forbidding it later would. Status
+   code, header and body text rules still combine with a script.
+5. A result the script could not judge is never recorded as `up`.
 
 ## Where it runs
 
@@ -61,7 +64,7 @@ replace one. No migration.
 
 ## Agents
 
-An agent older than v0.80 ignores the key. The server sees an `up` or `warning`
+An agent older than v0.81 ignores the key. The server sees an `up` or `warning`
 without `output.resultScript` and records an `error` that asks to update the
 agent. Results of a run started before the check's last edit are let through.
 
