@@ -168,7 +168,7 @@ func TestTOTPConfirmCodeCannotSignIn(t *testing.T) {
 	code, err := totp.GenerateCode(secret, time.Now())
 	r.NoError(err)
 
-	_, err = svc.Confirm2FA(ctx, user.UID, Confirm2FARequest{Code: code, SetupToken: setupToken})
+	_, err = svc.Confirm2FA(ctx, &Claims{UserUID: user.UID}, Confirm2FARequest{Code: code, SetupToken: setupToken})
 	r.NoError(err)
 
 	_, err = svc.Verify2FA(ctx, mintTwoFATempToken(t, svc, org, user), code, Context{})
@@ -250,6 +250,6 @@ func TestDisable2FASendsNotice(t *testing.T) {
 	r.Equal(newEmail, stored.Email)
 
 	_, err = svc.completeLoginAfter2FA(ctx, stored, org.Slug, string(models.MemberRoleAdmin),
-		AuthMethodLDAP, Context{})
+		AuthMethodLDAP, freshSignIn(true), Context{})
 	r.NoError(err)
 }

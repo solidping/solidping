@@ -100,6 +100,7 @@
     "preheader": "O início de sessão passa a pedir um código de uma aplicação autenticadora.",
     "title": "A autenticação de dois fatores foi ativada",
     "body": "A autenticação de dois fatores foi ativada na sua conta SolidPing em {date}. O início de sessão passa a pedir um código da aplicação autenticadora com que foi configurada.",
+    "sessions": "As suas outras sessões foram terminadas.",
     "revoke": "Se não a ativou, contacte de imediato o administrador e altere a sua palavra-passe:",
     "cta": "Rever a segurança da minha conta"
   },

@@ -121,7 +121,7 @@ func (w *seal2FAWorld) confirm2FA(t *testing.T, setupToken string) *Confirm2FARe
 	code, err := totp.GenerateCode(w.secret, time.Now())
 	require.NoError(t, err)
 
-	resp, err := w.svc.Confirm2FA(w.ctx, w.user.UID, Confirm2FARequest{Code: code, SetupToken: setupToken})
+	resp, err := w.svc.Confirm2FA(w.ctx, &Claims{UserUID: w.user.UID}, Confirm2FARequest{Code: code, SetupToken: setupToken})
 	require.NoError(t, err)
 
 	return resp
@@ -236,7 +236,7 @@ func TestSealed2FAWithoutKeyFailsLoudly(t *testing.T) {
 	code, err := totp.GenerateCode(pending.secret, time.Now())
 	require.NoError(t, err)
 
-	_, err = pending.svc.Confirm2FA(pending.ctx, pending.user.UID,
+	_, err = pending.svc.Confirm2FA(pending.ctx, &Claims{UserUID: pending.user.UID},
 		Confirm2FARequest{Code: code, SetupToken: setupToken})
 	require.ErrorIs(t, err, ErrTOTPSecretUnreadable)
 }

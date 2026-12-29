@@ -100,6 +100,7 @@
     "preheader": "Agora o login pede um código de um aplicativo autenticador.",
     "title": "A autenticação de dois fatores foi ativada",
     "body": "A autenticação de dois fatores foi ativada na sua conta SolidPing em {date}. Agora o login pede um código do aplicativo autenticador com o qual ela foi configurada.",
+    "sessions": "Suas outras sessões foram encerradas.",
     "revoke": "Se você não a ativou você mesmo, contate imediatamente seu administrador e altere sua senha:",
     "cta": "Revisar a segurança da minha conta"
   },

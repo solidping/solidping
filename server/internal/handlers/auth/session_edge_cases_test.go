@@ -174,7 +174,7 @@ func TestUnknownUserIsNotFound(t *testing.T) { //nolint:tparallel // subtests sh
 			return err
 		},
 		"confirm 2FA": func() error {
-			_, err := w.svc.Confirm2FA(w.ctx, ghost, Confirm2FARequest{Code: "000000"})
+			_, err := w.svc.Confirm2FA(w.ctx, &Claims{UserUID: ghost}, Confirm2FARequest{Code: "000000"})
 
 			return err
 		},

@@ -124,6 +124,7 @@ func TestPATCannotLeaveItsOrg(t *testing.T) {
 		{"2FA setup", http.MethodPost, "/api/v1/auth/2fa/setup", `{}`},
 		{"2FA confirm", http.MethodPost, "/api/v1/auth/2fa/confirm", `{"code":"123456"}`},
 		{"2FA removal", http.MethodDelete, "/api/v1/auth/2fa", `{"code":"123456"}`},
+		{"2FA step-up", http.MethodPost, "/api/v1/auth/2fa/step-up", `{"code":"123456"}`},
 		{"passkey add (begin)", http.MethodPost, "/api/v1/auth/passkeys/register/begin", `{}`},
 		{"passkey add (finish)", http.MethodPost, "/api/v1/auth/passkeys/register/finish", `{}`},
 		{"passkey removal", http.MethodDelete, "/api/v1/auth/passkeys/abc", ``},

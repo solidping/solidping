@@ -122,10 +122,10 @@ func TestSetup2FAAndConfirmWithCurrentPassword(t *testing.T) {
 	r.NoError(err)
 
 	// The code alone does not enable 2FA: the setup token is the proof.
-	_, err = svc.Confirm2FA(ctx, user.UID, Confirm2FARequest{Code: code})
+	_, err = svc.Confirm2FA(ctx, &Claims{UserUID: user.UID}, Confirm2FARequest{Code: code})
 	r.ErrorIs(err, ErrInvalidSetupToken)
 
-	resp, err := svc.Confirm2FA(ctx, user.UID, Confirm2FARequest{Code: code, SetupToken: setup.SetupToken})
+	resp, err := svc.Confirm2FA(ctx, &Claims{UserUID: user.UID}, Confirm2FARequest{Code: code, SetupToken: setup.SetupToken})
 	r.NoError(err)
 	r.NotEmpty(resp.RecoveryCodes)
 
@@ -151,16 +151,16 @@ func TestConfirm2FARefusesASetupTokenForAnotherSecretOrUser(t *testing.T) {
 	r.NoError(err)
 
 	// The first token was for a secret that has since been replaced.
-	_, err = svc.Confirm2FA(ctx, user.UID, Confirm2FARequest{Code: code, SetupToken: first.SetupToken})
+	_, err = svc.Confirm2FA(ctx, &Claims{UserUID: user.UID}, Confirm2FARequest{Code: code, SetupToken: first.SetupToken})
 	r.ErrorIs(err, ErrInvalidSetupToken)
 
 	// Another user's token never confirms this user's setup.
 	otherSetup, err := svc.Setup2FA(ctx, other.UID, Setup2FARequest{CurrentPassword: strPtr(reauthTestPassword)})
 	r.NoError(err)
-	_, err = svc.Confirm2FA(ctx, user.UID, Confirm2FARequest{Code: code, SetupToken: otherSetup.SetupToken})
+	_, err = svc.Confirm2FA(ctx, &Claims{UserUID: user.UID}, Confirm2FARequest{Code: code, SetupToken: otherSetup.SetupToken})
 	r.ErrorIs(err, ErrInvalidSetupToken)
 
-	_, err = svc.Confirm2FA(ctx, user.UID, Confirm2FARequest{Code: code, SetupToken: second.SetupToken})
+	_, err = svc.Confirm2FA(ctx, &Claims{UserUID: user.UID}, Confirm2FARequest{Code: code, SetupToken: second.SetupToken})
 	r.NoError(err)
 }
 
@@ -260,7 +260,7 @@ func TestConfirm2FAEnqueuesTOTPEnabledNotice(t *testing.T) {
 
 	code, err := totp.GenerateCode(setup.Secret, time.Now())
 	r.NoError(err)
-	_, err = svc.Confirm2FA(reqCtx, user.UID, Confirm2FARequest{Code: code, SetupToken: setup.SetupToken})
+	_, err = svc.Confirm2FA(reqCtx, &Claims{UserUID: user.UID}, Confirm2FARequest{Code: code, SetupToken: setup.SetupToken})
 	r.NoError(err)
 
 	listed, err := dbSvc.ListJobs(ctx, nil, 0)

@@ -2055,8 +2055,10 @@ paths:
         Checks a code from the authenticator against the pending secret and
         enables two-factor authentication. Returns the recovery codes, once.
         `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with
-        that secret (it expires after 10 minutes). A notice email is sent to
-        the account's address.
+        that secret (it expires after 10 minutes). The user's other sessions
+        are signed out. The current one now counts as having proved a second
+        factor: use the returned `accessToken` from here on, the refresh token
+        is unchanged. A notice email is sent to the account's address.
       operationId: confirm2FA
       security:
         - bearerAuth: []
@@ -2089,6 +2091,63 @@ paths:
                 $ref: "#/components/schemas/Error"
         "409":
           $ref: "#/components/responses/Conflict"
+
+  /api/v1/auth/2fa/step-up:
+    post:
+      tags: [Authentication]
+      summary: Prove the authenticator code on the current session
+      description: >
+        For an organization that requires two-factor authentication, a session
+        of a member with TOTP that did not prove the code (it was opened before
+        the member turned TOTP on) gets 403 `TWO_FACTOR_STEP_UP_REQUIRED`. This
+        checks a code and answers a new session for the same organization that
+        proved it. The previous session is signed out. Each code works once,
+        and wrong codes spend the same attempts as the sign-in.
+      operationId: stepUp2FA
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  description: A current code from the authenticator.
+      responses:
+        "200":
+          description: A session that proved a second factor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: The account has no authenticator app.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: >
+            Not authenticated, or the code is wrong or was already used (error
+            code `INVALID_2FA_CODE`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The credential may not open a session (a personal access token, an impersonation).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/auth/passkeys/register/begin:
     post:
@@ -17269,12 +17328,13 @@ components:
           type: boolean
           description: >
             True when the organization of this session requires two-factor
-            authentication, the account's only second factor is a passkey, and
-            the session was opened without it (a password, LDAP or identity
-            provider sign-in). The organization's endpoints answer 403 with
-            code TWO_FACTOR_STEP_UP_REQUIRED until the session is replaced
-            through POST /auth/passkeys/step-up/begin and /finish. Omitted when
-            false.
+            authentication, the account has a second factor, and the session
+            did not prove one (a password, LDAP or identity provider sign-in of
+            an account with a passkey, or a session opened before the account
+            turned TOTP on). The organization's endpoints answer 403 with code
+            TWO_FACTOR_STEP_UP_REQUIRED until the session is replaced through
+            POST /auth/2fa/step-up (authenticator code) or POST
+            /auth/passkeys/step-up/begin and /finish. Omitted when false.
         preferences:
           $ref: "#/components/schemas/UserPreferences"
 
@@ -17899,6 +17959,15 @@ components:
           type: array
           items:
             type: string
+        accessToken:
+          type: string
+          description: >
+            Replaces the caller's access token, which does not carry the second
+            factor just proved. Absent when the session could not be marked:
+            two-factor authentication is on all the same.
+        expiresIn:
+          type: integer
+          description: Lifetime of `accessToken` in seconds.
 
     PasskeyRegisterBeginRequest:
       type: object

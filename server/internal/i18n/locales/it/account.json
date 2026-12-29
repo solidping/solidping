@@ -100,6 +100,7 @@
     "preheader": "L'accesso chiede ora un codice da un'app di autenticazione.",
     "title": "L'autenticazione a due fattori è stata attivata",
     "body": "Il {date} è stata attivata l'autenticazione a due fattori per il tuo account SolidPing. L'accesso chiede ora un codice dall'app di autenticazione con cui è stata configurata.",
+    "sessions": "Le tue altre sessioni sono state disconnesse.",
     "revoke": "Se non l'hai attivata tu, contatta subito il tuo amministratore e cambia la password:",
     "cta": "Rivedi la sicurezza del mio account"
   },
