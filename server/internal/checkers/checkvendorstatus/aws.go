@@ -19,6 +19,9 @@ const (
 	awsPageName   = "AWS"
 	awsHealthHost = "health.aws.amazon.com"
 	awsLink       = "https://health.aws.amazon.com/health/status"
+	// awsResolved is the status of an event that is over: AWS keeps it in the
+	// current events for a while, with an end_time.
+	awsResolved = "0"
 )
 
 var errNotAWS = errors.New("not an AWS Health current events document")
@@ -31,11 +34,15 @@ type awsEvent struct {
 	Status      json.RawMessage `json:"status"`
 }
 
-// awsStatus maps an event status (a string at the top level, observed "3") to
-// the Statuspage vocabulary: 1 informational, 2 degradation, 3 disruption.
-func awsStatus(raw json.RawMessage) string {
-	value := strings.Trim(strings.TrimSpace(string(raw)), `"`)
+// statusCode is the event status without its quotes: a string at the top level
+// (observed "0" and "3"), a number in the event log.
+func (e *awsEvent) statusCode() string {
+	return strings.Trim(strings.TrimSpace(string(e.Status)), `"`)
+}
 
+// awsStatus maps an event status to the Statuspage vocabulary: 1 informational,
+// 2 degradation, 3 disruption.
+func awsStatus(value string) string {
 	switch value {
 	case "1":
 		return statusOperational
@@ -86,8 +93,8 @@ func decodeUTF16(body []byte) []byte {
 	return []byte(string(utf16.Decode(units)))
 }
 
-// parseAWS decodes the current events: each one is a problem, an empty array
-// means none.
+// parseAWS decodes the current events: each one that is not resolved is a
+// problem, an empty array means none.
 func parseAWS(body []byte) (*summary, error) {
 	var doc []awsEvent
 	if err := json.Unmarshal(decodeUTF16(body), &doc); err != nil || doc == nil {
@@ -103,13 +110,17 @@ func parseAWS(body []byte) (*summary, error) {
 			return nil, errNotAWS
 		}
 
+		if event.statusCode() == awsResolved {
+			continue
+		}
+
 		title := event.Summary
 		if event.ServiceName != "" {
 			title = event.ServiceName + ": " + event.Summary
 		}
 
 		out.Problems = append(out.Problems, openProblem{
-			Status: awsStatus(event.Status), Title: title, Link: awsLink,
+			Status: awsStatus(event.statusCode()), Title: title, Link: awsLink,
 			Updated: event.Date, Matches: event.matches,
 		})
 	}
