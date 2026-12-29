@@ -70,11 +70,7 @@ func runChildProcess(stdin io.Reader, stdout io.Writer) int {
 
 	setup := msg.Init
 
-	limit := setup.MemoryLimit
-	if limit <= 0 {
-		limit = defaultChildMemoryLimit
-	}
-
+	limit := childMemoryLimit(setup)
 	isolation.LimitMemory(limit)
 
 	deadline := time.Unix(0, setup.DeadlineNs)
@@ -140,6 +136,15 @@ func runChildProcess(stdin io.Reader, stdout io.Writer) int {
 	}
 
 	return 0
+}
+
+// childMemoryLimit is the memory limit init asks for, or the default one.
+func childMemoryLimit(setup *wireInit) int64 {
+	if setup.MemoryLimit > 0 {
+		return setup.MemoryLimit
+	}
+
+	return defaultChildMemoryLimit
 }
 
 // roundTrip sends msg and reads the parent's answer.
