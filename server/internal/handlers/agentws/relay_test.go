@@ -236,8 +236,11 @@ func TestServerAddressIsStoredWithTheAgent(t *testing.T) {
 	e := newEnv(t)
 	_, _, enrolled := e.enroll(e.mintToken(), "board")
 
-	agent, err := e.dbSvc.GetAgent(t.Context(), enrolled.AgentUID)
-	r.NoError(err)
-	r.NotNil(agent.ServerURL)
-	r.NotNil(agent.LastSeenAt)
+	// The server stores the address after it sent the enrolled and hello
+	// frames, so the row can still be without it when enroll returns.
+	r.Eventually(func() bool {
+		agent, err := e.dbSvc.GetAgent(t.Context(), enrolled.AgentUID)
+
+		return err == nil && agent.ServerURL != nil && agent.LastSeenAt != nil
+	}, 5*time.Second, 10*time.Millisecond, "the address of the server is stored with the agent")
 }
