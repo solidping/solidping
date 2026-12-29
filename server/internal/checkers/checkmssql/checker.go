@@ -33,12 +33,12 @@ func (d mssqlTunnelDialer) DialContext(ctx context.Context, network, addr string
 
 func (d mssqlTunnelDialer) HostName() string { return d.host }
 
-// openMSSQL opens the SQL Server handle. Tunneled, it builds a connector wired to
-// dial through the bastion; untunneled, it is the byte-for-byte `sql.Open`.
+// openMSSQL opens the SQL Server handle. The check runs in a child process
+// (spec 2026-12-29-02), where every connection goes through a dialer: the
+// parent's, which applies the tunnel or the egress guard.
 func openMSSQL(ctx context.Context, connURL, host string) (*sql.DB, error) {
-	// The tunnel dialer, or the egress guard under an enforcing policy (spec
-	// 2026-09-25-19); nil keeps the driver's own dial byte-for-byte. The
-	// driver negotiates TLS above this dialer either way.
+	// nil only outside of that child. The driver negotiates TLS above this
+	// dialer either way.
 	dialer := checkerdef.OutboundDialer(ctx)
 	if dialer == nil {
 		return sql.Open("sqlserver", connURL)
