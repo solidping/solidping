@@ -63,12 +63,15 @@ type WebhookPayload struct {
 	// IncidentUID is the PUBLICATION's uid when the update is threaded under an
 	// incident — the same opaque id the public incidents endpoint returns, not
 	// the internal incident.
-	IncidentUID  *string   `json:"incidentUid,omitempty"`
-	Kind         string    `json:"kind"`
-	Title        string    `json:"title"`
-	BodyMarkdown string    `json:"bodyMarkdown"`
-	LinkURL      *string   `json:"linkUrl,omitempty"`
-	PublishedAt  time.Time `json:"publishedAt"`
+	IncidentUID  *string `json:"incidentUid,omitempty"`
+	Kind         string  `json:"kind"`
+	Title        string  `json:"title"`
+	BodyMarkdown string  `json:"bodyMarkdown"`
+	LinkURL      *string `json:"linkUrl,omitempty"`
+	// StatusPageURL is the public address of the page. Absent when the page has
+	// no address a visitor can open.
+	StatusPageURL string    `json:"statusPageUrl,omitempty"`
+	PublishedAt   time.Time `json:"publishedAt"`
 	// ComponentChanges are the component impact changes the update made
 	// (spec 2026-12-03-03).
 	ComponentChanges []WebhookComponentChange `json:"componentChanges,omitempty"`
@@ -91,9 +94,12 @@ type slackPayload struct {
 	Blocks []slackBlock `json:"blocks,omitempty"`
 }
 
+// slackBlock is a `section` (Text) or a `context` (Elements) block. Slack
+// refuses the whole message when a context block carries Text.
 type slackBlock struct {
-	Type string     `json:"type"`
-	Text *slackText `json:"text,omitempty"`
+	Type     string      `json:"type"`
+	Text     *slackText  `json:"text,omitempty"`
+	Elements []slackText `json:"elements,omitempty"`
 }
 
 type slackText struct {
@@ -158,6 +164,7 @@ func buildDeliveryBody(channel models.SubscriberChannel, event *UpdateEvent) ([]
 		Title:         event.Title,
 		BodyMarkdown:  event.BodyMarkdown,
 		LinkURL:       event.LinkURL,
+		StatusPageURL: event.PageURL,
 		PublishedAt:   time.Now().UTC(),
 
 		ComponentChanges: webhookComponentChanges(event),
@@ -181,14 +188,27 @@ func slackPayloadFor(event *UpdateEvent) slackPayload {
 		})
 	}
 
-	if event.LinkURL != nil && *event.LinkURL != "" {
-		blocks = append(blocks, slackBlock{
-			Type: "context",
-			Text: &slackText{Type: slackMarkdownType, Text: *event.LinkURL},
-		})
+	if links := slackLinks(event); len(links) > 0 {
+		blocks = append(blocks, slackBlock{Type: "context", Elements: links})
 	}
 
 	return slackPayload{Text: headline, Blocks: blocks}
+}
+
+// slackLinks lists the links under a Slack message: the one the operator gave,
+// then the status page.
+func slackLinks(event *UpdateEvent) []slackText {
+	var links []slackText
+
+	if event.LinkURL != nil && *event.LinkURL != "" && *event.LinkURL != event.PageURL {
+		links = append(links, slackText{Type: slackMarkdownType, Text: *event.LinkURL})
+	}
+
+	if event.PageURL != "" {
+		links = append(links, slackText{Type: slackMarkdownType, Text: event.PageURL})
+	}
+
+	return links
 }
 
 // post performs the signed HTTP delivery.
