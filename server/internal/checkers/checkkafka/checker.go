@@ -2,6 +2,7 @@
 package checkkafka
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkkafka/config"
+	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
 )
 
 // tunnelProxyDialer adapts a checkerdef.ContextDialer to the context-less
@@ -43,8 +45,21 @@ func (c *KafkaChecker) Validate(spec *checkerdef.CheckSpec) error {
 	return checkconfig.ValidateSpec(spec)
 }
 
-// Execute performs the Kafka cluster health check and returns the result.
-func (c *KafkaChecker) Execute(
+// Execute performs the check in a child process (spec 2026-12-29-02): the
+// client reserves the sizes a broker announces, up to 100 MiB each, and parses
+// its replies in goroutines of its own, which nothing recovers.
+func (c *KafkaChecker) Execute(ctx context.Context, config checkerdef.Config) (*checkerdef.Result, error) {
+	cfg, err := checkerdef.AssertConfig[*KafkaConfig](config)
+	if err != nil {
+		return nil, err
+	}
+
+	return isolation.Execute(ctx, c.Type(), cfg, cmp.Or(cfg.Timeout, defaultTimeout))
+}
+
+// execute performs the Kafka cluster health check in the child process and
+// returns the result.
+func (c *KafkaChecker) execute(
 	ctx context.Context,
 	config checkerdef.Config,
 ) (*checkerdef.Result, error) {
@@ -69,27 +84,22 @@ func (c *KafkaChecker) Execute(
 
 	saramaCfg := c.buildSaramaConfig(cfg, timeout)
 
-	// Tunneled: dial every broker through the bastion. sarama's Net.Proxy.Dialer
-	// is a context-less proxy.Dialer, so we bind the execution context in an
-	// adapter and hand it the raw broker host:port (no local resolution) — the
-	// bastion resolves the hostname. Untunneled, Proxy stays disabled and sarama
-	// uses its default net.Dialer byte-for-byte.
-	if dialer := checkerdef.TunnelDialerFrom(ctx); dialer != nil {
-		saramaCfg.Net.Proxy.Enable = true
-		saramaCfg.Net.Proxy.Dialer = tunnelProxyDialer{ctx: ctx, dialer: dialer}
+	// Every broker connection (the bootstrap list and the brokers the cluster
+	// advertises in its metadata) goes through the execution's dialer: the
+	// parent process, which applies the tunnel or the egress guard (spec
+	// 2026-09-25-19). sarama's Net.Proxy.Dialer is a context-less
+	// proxy.Dialer, so an adapter binds the execution context. sarama applies
+	// TLS above the dialer.
+	saramaCfg.Net.Proxy.Enable = true
+	saramaCfg.Net.Proxy.Dialer = tunnelProxyDialer{
+		ctx: ctx,
+		dialer: checkerdef.OutboundDialerOr(ctx, &net.Dialer{
+			Timeout: saramaCfg.Net.DialTimeout, KeepAlive: saramaCfg.Net.KeepAlive,
+		}),
+	}
+
+	if checkerdef.Tunneled(ctx) {
 		output["tunneled"] = true
-	} else if checkerdef.EgressEnforcing(ctx) {
-		// Egress guard (spec 2026-09-25-19): every broker connection — the
-		// bootstrap list AND the brokers the cluster advertises in its
-		// metadata — goes through the guard. sarama applies TLS above the
-		// dialer, so only the TCP connect changes.
-		saramaCfg.Net.Proxy.Enable = true
-		saramaCfg.Net.Proxy.Dialer = tunnelProxyDialer{
-			ctx: ctx,
-			dialer: checkerdef.GuardDialerOr(ctx, &net.Dialer{
-				Timeout: saramaCfg.Net.DialTimeout, KeepAlive: saramaCfg.Net.KeepAlive,
-			}),
-		}
 	}
 
 	client, err := sarama.NewClient(cfg.Brokers, saramaCfg)

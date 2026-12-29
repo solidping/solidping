@@ -157,7 +157,11 @@ func TestExecuteWithMockBroker(t *testing.T) {
 			broker := newMockBroker(t, "events")
 
 			res, err := (&KafkaChecker{}).Execute(context.Background(), &KafkaConfig{
-				Brokers: []string{broker.Addr()}, Topic: tt.topic, ProduceTest: tt.produc, Timeout: time.Second,
+				Brokers: []string{broker.Addr()}, Topic: tt.topic, ProduceTest: tt.produc,
+				// The mock leaves the client's version requests unanswered: it
+				// waits for its read timeout twice, which must end before the
+				// check process is killed, a second after the check's timeout.
+				Timeout: 400 * time.Millisecond,
 			})
 			require.NoError(t, err)
 			require.Equal(t, tt.want, res.Status, "%v", res.Output)

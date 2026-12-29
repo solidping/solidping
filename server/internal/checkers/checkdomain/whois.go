@@ -228,7 +228,8 @@ func (d *contextDialer) Dial(network, addr string) (net.Conn, error) {
 		return nil, err
 	}
 
-	return newContextConn(d.ctx, conn), nil
+	// The library reads the reply to its end, whatever its size.
+	return newContextConn(d.ctx, checkerdef.LimitConn(conn, checkerdef.MaxDialogBytes)), nil
 }
 
 // contextConn closes the underlying connection when ctx is done and never

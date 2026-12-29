@@ -18,8 +18,6 @@ const (
 	maxControlBytes = 1 << 20
 )
 
-var errTooMuchData = errors.New("the server sent more data than the check reads")
-
 // connections opens the connections of one FTP session: the control one first,
 // then one per transfer. Each has the check's deadline, and a limit on what is
 // read from it: the library keeps every line of a listing.
@@ -49,7 +47,9 @@ func (c *connections) dial(network, address string) (net.Conn, error) {
 	}
 
 	if c.control != nil {
-		limited := &limitedConn{Conn: conn, left: maxListingBytes, onLimit: c.stop}
+		limited := checkerdef.LimitConn(conn, maxListingBytes)
+		limited.OnLimit = c.stop
+
 		if c.tlsConfig == nil {
 			return limited, nil
 		}
@@ -60,7 +60,7 @@ func (c *connections) dial(network, address string) (net.Conn, error) {
 	}
 
 	c.control = conn
-	limited := &limitedConn{Conn: conn, left: maxControlBytes}
+	limited := checkerdef.LimitConn(conn, maxControlBytes)
 
 	if !c.implicitTLS {
 		return limited, nil
@@ -82,29 +82,6 @@ func (c *connections) stop() {
 	c.overLimit.Store(true)
 
 	_ = c.control.Close()
-}
-
-// limitedConn fails its reads once left bytes were read.
-type limitedConn struct {
-	net.Conn
-
-	left    int
-	onLimit func()
-}
-
-func (c *limitedConn) Read(buf []byte) (int, error) {
-	if c.left <= 0 {
-		if c.onLimit != nil {
-			c.onLimit()
-		}
-
-		return 0, errTooMuchData
-	}
-
-	n, err := c.Conn.Read(buf[:min(len(buf), c.left)])
-	c.left -= n
-
-	return n, err
 }
 
 // isTimeout reports whether a failure is the check's deadline: the context's,
