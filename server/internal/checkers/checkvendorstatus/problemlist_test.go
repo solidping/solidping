@@ -215,7 +215,8 @@ func TestAWSStatuses(t *testing.T) {
 		`"3"`: checkerdef.StatusDown,
 		`3`:   checkerdef.StatusDown,
 		`"9"`: checkerdef.StatusError,
-		`"0"`: checkerdef.StatusError,
+		`"0"`: checkerdef.StatusUp, // resolved, still listed
+		`0`:   checkerdef.StatusUp,
 	} {
 		doc := strings.Replace(readFixture(t, "aws-acme.json"), `"status": "3"`, `"status": `+status, 1)
 		url := awsServer(t, utf16Body(doc, binary.BigEndian, true))

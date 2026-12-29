@@ -48,5 +48,7 @@ func TestDiscoverSession_OversizedResponseFails(t *testing.T) {
 
 	_, err := client.DiscoverSession(ctx)
 	r.ErrorIs(err, jmap.ErrResponseTooLarge)
-	r.Less(written.Load(), int64(24<<20), "the client read far past the cap")
+	// What the server wrote includes the socket buffers of both ends, tens of MB
+	// on Linux: only the whole stream would mean that the client read it all.
+	r.Less(written.Load(), int64(64<<20), "the client read far past the cap")
 }

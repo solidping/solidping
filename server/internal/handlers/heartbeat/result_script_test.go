@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -99,16 +100,12 @@ func TestHeartbeatResultScriptRateLimit(t *testing.T) {
 	s := newHeartbeatHandlerSetup(t)
 	s.setScript(t, `return true;`, false)
 
-	var limited *httptest.ResponseRecorder
+	r.Equal(http.StatusOK, s.post(t, "", `{}`).Code)
 
-	for range 60 {
-		if rec := s.post(t, "", `{}`); rec.Code != http.StatusOK {
-			limited = rec
+	// Not by posting: under the race detector a post takes longer than the
+	// second that gives one beat back.
+	s.svc.UseUpScriptBeats(s.check.UID, time.Now().Add(time.Hour))
 
-			break
-		}
-	}
-
-	r.NotNil(limited, "60 beats in a row pass the burst")
+	limited := s.post(t, "", `{}`)
 	r.Equal(http.StatusTooManyRequests, limited.Code, limited.Body.String())
 }

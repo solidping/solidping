@@ -47,10 +47,16 @@ jobs:
   # Dynamic analysis: the SQLite test layer under Go's race detector, which
   # instruments every memory access and fails the run on a data race. Too slow
   # for every pull request, so it runs here, before the next release goes out.
+  # Split in three: in one job it reached its 60 minutes on most nights of
+  # December 2026, and a cancelled job reports nothing.
   race:
-    name: Race detector (SQLite layer)
+    name: Race detector (SQLite layer, ${{ matrix.shard }}/3)
     runs-on: ubuntu-26.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: server
@@ -70,7 +76,12 @@ jobs:
           CGO_ENABLED: "1"
         # -timeout: the default 10m per package is too short for the
         # instrumented auth handlers (600s timeout on 2026-12-06).
-        run: go test -race -short -count=1 -timeout 30m ./...
+        # Every third package of the list, from the shard's own offset.
+        run: |
+          set -euo pipefail
+          go list ./... > /tmp/packages
+          awk -v n=${{ matrix.shard }} 'NR % 3 == n % 3' /tmp/packages > /tmp/shard
+          xargs go test -race -short -count=1 -timeout 30m < /tmp/shard
 
   # Known-vulnerability scan of the Go dependencies and the standard library,
   # reachable-symbol based (no false positive for code we never call). Nightly

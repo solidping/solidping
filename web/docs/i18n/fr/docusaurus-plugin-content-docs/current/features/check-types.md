@@ -912,7 +912,7 @@ indisponible. Sur Google Cloud, un incident ouvert (un sans `end`) est indisponi
 `SERVICE_OUTAGE`, avertissement pour `SERVICE_DISRUPTION` et disponible pour
 `SERVICE_INFORMATION` (`status_impact`, le champ dont la page publique tire ses icônes). Sur
 AWS, un `status` d'événement à `1` (informational) est disponible, `2` (degradation)
-avertissement et `3` (disruption) indisponible. Sur Gatus, un dernier résultat réussi est
+avertissement et `3` (disruption) indisponible ; `0` (résolu) est ignoré. Sur Gatus, un dernier résultat réussi est
 disponible et un échoué indisponible ; un endpoint sans résultat est une erreur. Sur Cachet, 1
 est disponible, 2 avertissement, 3 et 4 indisponibles. Sur Uptime Kuma, 1 (up) et 3
 (maintenance) sont disponibles, 2 (pending) avertissement, 0 indisponible, et un moniteur sans
