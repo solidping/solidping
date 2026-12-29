@@ -660,6 +660,21 @@ contrôle que l'équipe crée est sur l'écran dès qu'il existe, et parce que l
 page est privée il n'y a rien à divulguer — ce qui fait de **Tous les contrôles**
 la bonne règle ici et la mauvaise sur une page publique.
 
+## Fraîcheur de la page {#how-fresh-the-page-is}
+
+Une page publique s'actualise toute seule, toutes les 30 secondes sauf si vous
+changez sa fréquence d'actualisation. Elle l'indique à droite de son titre :
+l'heure de la dernière mise à jour, dans le fuseau horaire du visiteur, et un
+compte à rebours jusqu'à la prochaine actualisation. Quand l'actualisation
+automatique est désactivée, seule l'heure est affichée.
+
+Quand une actualisation reste sans réponse, le texte devient « Aucune mise à
+jour reçue depuis 09:41:07 » : le statut affiché est le dernier connu, et la page
+continue d'essayer.
+
+Pour le masquer, utilisez son [crochet CSS](#element-hooks) :
+`.sp-last-updated { display: none; }`.
+
 ## Sans JavaScript {#without-javascript}
 
 Un visiteur avec JavaScript désactivé reçoit un instantané simple d'une page
@@ -1236,6 +1251,7 @@ généré, celles-ci ne changeront pas sous vos pieds.
 | `sp-page-title` | Titre de la page (`<h1>`) en haut du corps |
 | `sp-page-description` | Description de la page sous le titre |
 | `sp-status-banner` | Bandeau du statut global sous le titre |
+| `sp-last-updated` | Heure de la dernière mise à jour et compte à rebours, à droite du titre |
 | `sp-footer` | Conteneur du pied de page |
 | `sp-powered-by` | Lien sortant « Powered by SolidPing » |
 | `sp-version` | Ligne de version (`v1.2.3`) |

@@ -22,6 +22,8 @@
   "statusChangedTo": "Status gewijzigd in {{status}}",
   "incidentCountChanged": "Actieve incidenten: {{count}}",
   "allUpdatesShown": "Alle updates worden getoond",
+  "lastUpdated": "Laatst bijgewerkt: {{time}}",
+  "nextRefreshIn": "Volgende vernieuwing over {{time}}",
   "skipToContent": "Naar de inhoud",
   "noActiveChecks": "Geen actieve checks",
   "noResourcesConfigured": "Geen onderdelen ingesteld",

@@ -579,6 +579,20 @@ from the moment it exists, and because the page is private there is nothing to
 disclose — which is what makes **All checks** the right rule here and the wrong
 one on a public page.
 
+## How fresh the page is
+
+A public page refreshes itself, every 30 seconds unless you change its refresh
+interval. To the right of its title it says so: the time of the last update, in
+the visitor's own time zone, and a countdown to the next refresh. With automatic
+refresh off, only the time is shown.
+
+When a refresh gets no answer, the text changes to "No update received since
+9:41:07 AM": the status on screen is the last known one, and the page keeps
+trying.
+
+To hide it, use its [CSS hook](#element-hooks):
+`.sp-last-updated { display: none; }`.
+
 ## Without JavaScript
 
 A visitor with JavaScript turned off gets a plain snapshot of a public page
@@ -1102,6 +1116,7 @@ generated markup, these will not change under you.
 | `sp-page-title` | Page heading (`<h1>`) at the top of the body |
 | `sp-page-description` | Page description under the heading |
 | `sp-status-banner` | Overall-status banner strip below the heading |
+| `sp-last-updated` | Last update time and countdown, to the right of the title |
 | `sp-footer` | Footer container |
 | `sp-powered-by` | "Powered by SolidPing" outbound link |
 | `sp-version` | Version line (`v1.2.3`) |

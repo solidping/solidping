@@ -22,6 +22,8 @@
   "statusChangedTo": "Status zmienił się na: {{status}}",
   "incidentCountChanged": "Aktywne incydenty: {{count}}",
   "allUpdatesShown": "Wyświetlono wszystkie aktualizacje",
+  "lastUpdated": "Ostatnia aktualizacja: {{time}}",
+  "nextRefreshIn": "Następne odświeżenie za {{time}}",
   "skipToContent": "Przejdź do treści",
   "noActiveChecks": "Brak aktywnych kontroli",
   "noResourcesConfigured": "Nie skonfigurowano żadnych zasobów",

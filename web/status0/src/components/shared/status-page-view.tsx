@@ -58,6 +58,8 @@ import {
 } from "@/lib/preview-css";
 import { themeToCss } from "@/lib/theme-css";
 import { displayLocale } from "@/lib/display-locale";
+import type { PageFreshness } from "@/lib/page-freshness";
+import { PageFreshnessLine } from "./page-freshness-line";
 
 function getStatusLabelKey(status: string) {
   return statusStyle(status).labelKey;
@@ -598,6 +600,8 @@ export interface PageStages {
   olderLoading?: boolean;
   canShowOlder: boolean;
   showOlder: () => void;
+  /** Age of the data on screen, shown to the right of the title. */
+  freshness?: PageFreshness;
 }
 
 const DetailsLoadingContext = createContext(false);
@@ -831,9 +835,14 @@ export function StatusPageView({
             data-testid="overall-status-badge" is kept as the trailing pill —
             e2e/overall-status-badge.spec.ts asserts on it. */}
         <div className="mb-8">
-          <h1 className="sp-page-title text-2xl sm:text-3xl font-bold tracking-tight">
-            {page.name}
-          </h1>
+          <div className="flex items-start justify-between gap-3 sm:gap-4">
+            <h1 className="sp-page-title min-w-0 flex-1 break-words text-2xl sm:text-3xl font-bold tracking-tight">
+              {page.name}
+            </h1>
+            {stages?.freshness && (
+              <PageFreshnessLine freshness={stages.freshness} />
+            )}
+          </div>
           {page.description && (
             <p className="sp-page-description mt-1.5 text-sm text-muted-foreground">
               {page.description}
