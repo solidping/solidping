@@ -6,7 +6,8 @@
     <h1>{{.Title}}</h1>
     {{if .BodyMarkdown}}<div class="prose">{{.BodyMarkdown}}</div>{{end}}
     {{if .ComponentLines}}<p class="meta">{{t "subscriber.update.components"}}</p><ul>{{range .ComponentLines}}<li>{{.}}</li>{{end}}</ul>{{end}}
-    {{if .LinkURL}}<div class="cta-wrap">{{template "button" dict "URL" .LinkURL "Label" (t "subscriber.update.viewStatusPage") "Variant" "primary"}}</div>{{end}}
+    {{if and .LinkURL (ne .LinkURL .PageURL)}}<p><a href="{{.LinkURL}}">{{t "subscriber.update.moreInfo"}}</a></p>{{end}}
+    {{if .PageURL}}<div class="cta-wrap">{{template "button" dict "URL" .PageURL "Label" (t "subscriber.update.viewStatusPage") "Variant" "primary"}}</div>{{end}}
     <p class="meta">{{t "subscriber.update.reason" "page" .PageName}} <a href="{{.SubscriberUnsubscribeURL}}">{{t "common.footer.unsubscribe"}}</a>.</p>
 {{end}}
 {{define "text"}}{{.Label}}
@@ -17,8 +18,10 @@
 {{end}}{{if .ComponentLines}}
 {{t "subscriber.update.components"}}
 {{range .ComponentLines}}- {{.}}
-{{end}}{{end}}{{if .LinkURL}}
+{{end}}{{end}}{{if and .LinkURL (ne .LinkURL .PageURL)}}
 {{t "common.textField" "label" (t "subscriber.update.moreInfo") "value" .LinkURL}}
+{{end}}{{if .PageURL}}
+{{t "common.textField" "label" (t "subscriber.update.viewStatusPage") "value" .PageURL}}
 {{end}}
 {{t "subscriber.update.reason" "page" .PageName}}
 {{t "common.textField" "label" (t "common.footer.unsubscribe") "value" .SubscriberUnsubscribeURL}}

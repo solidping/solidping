@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+
+	"github.com/fclairamb/solidping/server/internal/config"
 )
 
 // MailKind identifies which subscriber message to render.
@@ -33,6 +35,18 @@ type MailData struct {
 	UnsubscribeURL string
 	// LinkURL is an optional "more info" link from the status update.
 	LinkURL string
+	// PageURL is the public address of the status page, "" when it has none.
+	PageURL string
+}
+
+// statusPageURL builds the address of a status page on this instance, "" when
+// either slug is missing.
+func statusPageURL(baseURL, orgSlug, pageSlug string) string {
+	if orgSlug == "" || pageSlug == "" {
+		return ""
+	}
+
+	return fmt.Sprintf("%s%s/%s/%s", strings.TrimRight(baseURL, "/"), config.StatusBasePath, orgSlug, pageSlug)
 }
 
 // confirmURL builds the public confirm link from the base URL and token.

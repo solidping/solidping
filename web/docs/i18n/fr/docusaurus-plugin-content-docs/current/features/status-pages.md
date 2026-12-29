@@ -1346,6 +1346,10 @@ Les visiteurs s'abonnent eux-mêmes depuis la page :
 
 - **Double inscription** — un lien de confirmation est envoyé par e-mail avant
   l'envoi de toute mise à jour.
+- Chaque mise à jour contient un lien vers la page de statut : vers son
+  [domaine personnalisé](./custom-domains.md) quand elle en a un de vérifié. Un
+  lien que vous ajoutez à une mise à jour est affiché à côté, sous le nom
+  **Plus d'informations**.
 - Les abonnés peuvent se désinscrire à tout moment via un lien dans chaque
   message.
 - La liste des abonnés est réservée aux admins ; les adresses sont rédigées
@@ -1409,9 +1413,14 @@ Ajoutez-en un en choisissant le canal et en collant l'URL de livraison :
     "kind": "info",
     "title": "Database degraded",
     "bodyMarkdown": "We are investigating.",
+    "statusPageUrl": "https://status.acme.com/",
     "publishedAt": "2026-08-21T09:00:00Z"
   }
   ```
+
+  `linkUrl` est ajouté quand la mise à jour porte un lien, et `statusPageUrl`
+  est absent quand les visiteurs ne peuvent pas ouvrir la page (privée ou
+  désactivée).
 
   La charge utile ne porte que ce que la page publique montre déjà — jamais de
   sortie de sondes, d'identifiants de contrôles ni de noms d'hôtes internes.
