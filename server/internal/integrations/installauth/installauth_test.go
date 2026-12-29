@@ -97,12 +97,19 @@ func TestAuthorizeUnknown(t *testing.T) {
 	_, err = Authorize(ctx, dbSvc, org.UID, "")
 	r.ErrorIs(err, ErrNotAuthorized)
 
+	admin, err := IsAdmin(ctx, dbSvc, org.UID, "no-such-user")
+	r.NoError(err)
+	r.False(admin)
+
 	// A store that is down is not a refusal.
 	r.NoError(dbSvc.Close())
 
 	_, err = Authorize(ctx, dbSvc, org.UID, "no-such-user")
 	r.Error(err)
 	r.NotErrorIs(err, ErrNotAuthorized)
+
+	_, err = IsAdmin(ctx, dbSvc, org.UID, "no-such-user")
+	r.Error(err)
 }
 
 func TestRecordMove(t *testing.T) {

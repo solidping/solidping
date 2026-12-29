@@ -142,7 +142,8 @@ func generateLinkCode(ctx context.Context, dbService db.Service, grant *linkGran
 	return formatLinkCode(code), nil
 }
 
-// redeemLinkCode consumes a code and returns what it authorizes. Redemption is single-use and race-safe: the delete is the
+// redeemLinkCode consumes a code and returns what it authorizes.
+// Redemption is single-use and race-safe: the delete is the
 // arbiter, so two activities quoting the same code can never both succeed.
 func redeemLinkCode(ctx context.Context, dbService db.Service, raw string) (*linkGrant, error) {
 	code := normalizeLinkCode(raw)

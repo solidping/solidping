@@ -501,30 +501,31 @@ func (s *Service) BuildOrgInstallURL(
 	ctx context.Context, orgUID, orgSlug, channelUID, installUserUID string,
 ) (string, string, error) {
 	if channelUID != "" {
-		conn, getErr := s.db.GetChannel(ctx, channelUID)
-		if getErr != nil {
-			if errors.Is(getErr, sql.ErrNoRows) {
-				return "", "", ErrConnectionNotFound
-			}
-
-			return "", "", fmt.Errorf("get channel: %w", getErr)
-		}
-
-		if conn.OrganizationUID != orgUID || conn.Type != models.ConnectionTypeSlack || conn.DeletedAt != nil {
-			return "", "", ErrConnectionNotFound
-		}
-
-		installer, authErr := installauth.Authorize(ctx, s.db, orgUID, installUserUID)
-		if authErr != nil {
-			return "", "", authErr
-		}
-
-		if targetErr := installer.CheckTarget(); targetErr != nil {
-			return "", "", targetErr
+		if err := s.checkInstallTarget(ctx, orgUID, channelUID, installUserUID); err != nil {
+			return "", "", err
 		}
 	}
 
 	return s.buildInstallURL(ctx, "dashboard", channelUID, orgSlug, installUserUID)
+}
+
+// checkInstallTarget returns nil when installUserUID may install over the
+// integration channelUID: it must be a Slack one of orgUID, and they an admin.
+func (s *Service) checkInstallTarget(ctx context.Context, orgUID, channelUID, installUserUID string) error {
+	conn, err := s.db.GetChannel(ctx, channelUID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrConnectionNotFound
+		}
+
+		return fmt.Errorf("get channel: %w", err)
+	}
+
+	if conn.OrganizationUID != orgUID || conn.Type != models.ConnectionTypeSlack || conn.DeletedAt != nil {
+		return ErrConnectionNotFound
+	}
+
+	return installauth.AuthorizeTarget(ctx, s.db, orgUID, installUserUID)
 }
 
 // landingPath is where the dashboard should land once it has redeemed the
@@ -638,14 +639,7 @@ func (s *Service) HandleOAuthCallback(ctx context.Context, code, state, binding 
 	// installer was left pending: the bot credentials belong to the
 	// organization, not to the human who clicked install, and dropping them
 	// would leave the workspace with an app that cannot talk to SolidPing.
-	// An existing integration only gets its token refreshed, unless the
-	// installer is an admin of the org.
-	installer, err := installauth.Authorize(ctx, s.db, org.UID, user.UID)
-	if err != nil && !errors.Is(err, installauth.ErrNotAuthorized) {
-		return nil, err
-	}
-
-	connUID, err := s.createOrUpdateConnection(ctx, org.UID, oauthResp, installer != nil && installer.Admin)
+	connUID, err := s.connectForUser(ctx, org.UID, user.UID, oauthResp)
 	if err != nil {
 		return nil, err
 	}
@@ -1021,6 +1015,19 @@ func (s *Service) createOrUpdateConnection(
 	}
 
 	return conn.UID, nil
+}
+
+// connectForUser is createOrUpdateConnection with the rights userUID has in the
+// org now. Someone outside the org has none.
+func (s *Service) connectForUser(
+	ctx context.Context, orgUID, userUID string, oauthResp *OAuthResponse,
+) (string, error) {
+	isAdmin, err := installauth.IsAdmin(ctx, s.db, orgUID, userUID)
+	if err != nil {
+		return "", err
+	}
+
+	return s.createOrUpdateConnection(ctx, orgUID, oauthResp, isAdmin)
 }
 
 // refreshBotToken stores the bot token of oauthResp on conn, with the bot user

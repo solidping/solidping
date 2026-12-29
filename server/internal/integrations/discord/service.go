@@ -327,32 +327,31 @@ func (s *Service) BuildOrgInstallURL(
 	ctx context.Context, orgUID, orgSlug, channelUID, installUserUID string,
 ) (string, string, error) {
 	if channelUID != "" {
-		conn, getErr := s.db.GetChannel(ctx, channelUID)
-		if getErr != nil {
-			if errors.Is(getErr, sql.ErrNoRows) {
-				return "", "", ErrConnectionNotFound
-			}
-
-			return "", "", fmt.Errorf("get channel: %w", getErr)
-		}
-
-		if conn.OrganizationUID != orgUID ||
-			conn.Type != models.ConnectionTypeDiscord ||
-			conn.DeletedAt != nil {
-			return "", "", ErrConnectionNotFound
-		}
-
-		installer, authErr := installauth.Authorize(ctx, s.db, orgUID, installUserUID)
-		if authErr != nil {
-			return "", "", authErr
-		}
-
-		if targetErr := installer.CheckTarget(); targetErr != nil {
-			return "", "", targetErr
+		if err := s.checkInstallTarget(ctx, orgUID, channelUID, installUserUID); err != nil {
+			return "", "", err
 		}
 	}
 
 	return s.BuildInstallURL(ctx, channelUID, orgSlug, installUserUID)
+}
+
+// checkInstallTarget returns nil when installUserUID may install over the
+// integration channelUID: it must be a Discord one of orgUID, and they an admin.
+func (s *Service) checkInstallTarget(ctx context.Context, orgUID, channelUID, installUserUID string) error {
+	conn, err := s.db.GetChannel(ctx, channelUID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrConnectionNotFound
+		}
+
+		return fmt.Errorf("get channel: %w", err)
+	}
+
+	if conn.OrganizationUID != orgUID || conn.Type != models.ConnectionTypeDiscord || conn.DeletedAt != nil {
+		return ErrConnectionNotFound
+	}
+
+	return installauth.AuthorizeTarget(ctx, s.db, orgUID, installUserUID)
 }
 
 // InstallResult is what a completed bot install produced.

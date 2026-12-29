@@ -97,7 +97,7 @@ func TestLinkCodeOutlivesAnotherLink(t *testing.T) {
 	first, err := svc.StartLink(ctx, org.UID, "", user)
 	r.NoError(err)
 
-	var codes []string
+	codes := make([]string, 0, 2)
 
 	for range 2 {
 		code, codeErr := generateLinkCode(ctx, svc.db, &linkGrant{

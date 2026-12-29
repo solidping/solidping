@@ -76,6 +76,17 @@ test.describe("Integration writes are admin-only", () => {
     return { orgSlug, integrationUid, ownerEmail, memberEmail };
   }
 
+  // seedTeams creates an unlinked Teams (bot) integration: a link code with no
+  // target is the only way to get one.
+  async function seedTeams(page: Page, orgSlug: string, session: Session): Promise<string> {
+    const resp = await page.request.post(
+      `${API_BASE}/api/v1/orgs/${orgSlug}/integrations/msteams/link-code`,
+      { headers: { Authorization: `Bearer ${session.accessToken}` }, data: {} },
+    );
+    expect(resp.status()).toBe(200);
+    return ((await resp.json()) as { connectionUid: string }).connectionUid;
+  }
+
   async function useSession(page: Page, session: Session, slug: string) {
     await page.addInitScript(
       ({ accessToken, refreshToken, expiresIn, slug }) => {
@@ -143,60 +154,60 @@ test.describe("Integration writes are admin-only", () => {
     await expect(page.getByTestId("group-notify")).toHaveCount(0);
   });
 
-  // Installing over an existing integration can move the org's alerts to another
+  // Reconnecting an existing integration can move the org's alerts to another
   // workspace: the API and the dashboard keep it for admins.
   test("a user member cannot reconnect an existing integration", async ({ page }) => {
-    const { orgSlug, ownerEmail, memberEmail } = await seedOrg(page);
+    const { orgSlug, integrationUid, ownerEmail, memberEmail } = await seedOrg(page);
     const owner = await login(page, ownerEmail, orgSlug);
     const member = await login(page, memberEmail, orgSlug);
-    const orgApi = `${API_BASE}/api/v1/orgs/${orgSlug}`;
+    const teamsUid = await seedTeams(page, orgSlug, owner);
 
-    const create = async (type: string) => {
-      const resp = await page.request.post(`${orgApi}/integrations`, {
-        headers: { Authorization: `Bearer ${owner.accessToken}` },
-        data: { type, name: `Gate ${type}`, settings: {} },
-      });
-      expect(resp.status()).toBe(201);
-      return ((await resp.json()) as { uid: string }).uid;
-    };
-    const slackUid = await create("slack");
-    const teamsUid = await create("msteams-bot");
-
-    const attempt = async (session: Session, path: string, data: Record<string, string>) => {
-      const resp = await page.request.post(`${orgApi}/integrations/${path}`, {
-        headers: { Authorization: `Bearer ${session.accessToken}` },
-        data,
-      });
+    const linkCode = async (session: Session, data: Record<string, string>) => {
+      const resp = await page.request.post(
+        `${API_BASE}/api/v1/orgs/${orgSlug}/integrations/msteams/link-code`,
+        { headers: { Authorization: `Bearer ${session.accessToken}` }, data },
+      );
       return resp.status();
     };
-    expect(await attempt(member, "slack/install-url", { channelUid: slackUid })).toBe(403);
-    expect(await attempt(owner, "slack/install-url", { channelUid: slackUid })).toBe(200);
-    expect(await attempt(member, "slack/install-url", {})).toBe(200);
-    expect(await attempt(member, "msteams/link-code", { connectionUid: teamsUid })).toBe(403);
-    expect(await attempt(owner, "msteams/link-code", { connectionUid: teamsUid })).toBe(200);
+    expect(await linkCode(member, { connectionUid: teamsUid })).toBe(403);
+    expect(await linkCode(owner, { connectionUid: teamsUid })).toBe(200);
+    expect(await linkCode(member, {})).toBe(200);
 
     await useSession(page, member, orgSlug);
-    await page.goto(`orgs/${orgSlug}/integrations/${slackUid}`);
-    await expect(page.getByTestId("slack-not-connected")).toBeVisible({ timeout: 10000 });
-    await expect(page.getByTestId("integration-admin-only-note")).toBeVisible();
-    await expect(page.getByTestId("slack-install")).toHaveCount(0);
-
     await page.goto(`orgs/${orgSlug}/integrations/${teamsUid}`);
     await expect(page.getByTestId("msteams-bot-panel")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId("integration-admin-only-note")).toBeVisible();
     await expect(page.getByTestId("msteams-bot-connect")).toHaveCount(0);
+
+    // Only a real install creates a Slack integration: show one through a stub.
+    await page.route(`**/api/v1/orgs/${orgSlug}/integrations/${integrationUid}`, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          uid: integrationUid,
+          type: "slack",
+          name: "Slack",
+          enabled: true,
+          isDefault: false,
+          settings: {},
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }),
+      }),
+    );
+    await page.goto(`orgs/${orgSlug}/integrations/${integrationUid}`);
+    await expect(page.getByTestId("slack-not-connected")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId("slack-install")).toHaveCount(0);
   });
 
   test("an admin reads the rule when a reconnect is refused", async ({ page }) => {
     const { orgSlug, ownerEmail } = await seedOrg(page);
     const session = await login(page, ownerEmail, orgSlug);
-    const created = await page.request.post(`${API_BASE}/api/v1/orgs/${orgSlug}/integrations`, {
-      headers: { Authorization: `Bearer ${session.accessToken}` },
-      data: { type: "slack", name: "Gate Slack", settings: {} },
-    });
-    const { uid } = (await created.json()) as { uid: string };
+    const teamsUid = await seedTeams(page, orgSlug, session);
 
     // The role was lowered while the page was open.
-    await page.route("**/integrations/slack/install-url", (route) =>
+    await page.route("**/integrations/msteams/link-code", (route) =>
       route.fulfill({
         status: 403,
         contentType: "application/json",
@@ -205,11 +216,11 @@ test.describe("Integration writes are admin-only", () => {
     );
 
     await useSession(page, session, orgSlug);
-    await page.goto(`orgs/${orgSlug}/integrations/${uid}`);
-    await page.getByTestId("slack-install").click({ timeout: 10000 });
-    await expect(
-      page.getByText("Only organization administrators can add, change or delete integrations."),
-    ).toBeVisible();
+    await page.goto(`orgs/${orgSlug}/integrations/${teamsUid}`);
+    await page.getByTestId("msteams-bot-connect").click({ timeout: 10000 });
+    await expect(page.locator("[data-sonner-toaster]")).toContainText(
+      "Only organization administrators can add, change or delete integrations.",
+    );
   });
 
   test("an admin sees the create, edit and delete controls", async ({ page }) => {

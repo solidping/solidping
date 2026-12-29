@@ -45,6 +45,28 @@ func (i *Installer) CheckTarget() error {
 	return nil
 }
 
+// AuthorizeTarget checks that userUID may install over an existing integration
+// of orgUID.
+func AuthorizeTarget(ctx context.Context, dbService db.Service, orgUID, userUID string) error {
+	installer, err := Authorize(ctx, dbService, orgUID, userUID)
+	if err != nil {
+		return err
+	}
+
+	return installer.CheckTarget()
+}
+
+// IsAdmin tells whether userUID is an admin of orgUID. Someone who may not
+// install at all is not.
+func IsAdmin(ctx context.Context, dbService db.Service, orgUID, userUID string) (bool, error) {
+	err := AuthorizeTarget(ctx, dbService, orgUID, userUID)
+	if errors.Is(err, ErrNotAuthorized) {
+		return false, nil
+	}
+
+	return err == nil, err
+}
+
 // Authorize reads the rights of userUID in orgUID from the database. It
 // returns ErrNotAuthorized below the `user` role, the one an install needs.
 func Authorize(ctx context.Context, dbService db.Service, orgUID, userUID string) (*Installer, error) {

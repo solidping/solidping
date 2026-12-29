@@ -365,13 +365,8 @@ func (s *Service) resolveLinkTarget(
 		return nil, ErrNotMSTeamsBotChannel
 	}
 
-	installer, err := installauth.Authorize(ctx, s.db, orgUID, userUID)
-	if err != nil {
-		return nil, err
-	}
-
-	if targetErr := installer.CheckTarget(); targetErr != nil {
-		return nil, targetErr
+	if authErr := installauth.AuthorizeTarget(ctx, s.db, orgUID, userUID); authErr != nil {
+		return nil, authErr
 	}
 
 	settings, err := settingsOf(conn)
