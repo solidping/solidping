@@ -397,6 +397,47 @@ func TestDocExampleJSONHealth(t *testing.T) {
 	r.InDelta(42, result.Metrics["latencyMs"], 0.001)
 }
 
+// TestDocExampleDataFreshness runs the "data-freshness" example, which is also
+// the promoted sample, on fresh, stale and missing timestamps.
+func TestDocExampleDataFreshness(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	script := requireExample(t, extractJSExamples(t), "data-freshness")
+
+	var sample string
+
+	for _, spec := range (&JSChecker{}).GetSampleConfigs(nil) {
+		if spec.Slug == sampleFreshnessSlug {
+			sample, _ = spec.Config["script"].(string)
+		}
+	}
+
+	r.Equal(script, sample, "the %s sample and the doc example must be the same script", sampleFreshnessSlug)
+
+	run := func(body string) *checkerdef.Result {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(body))
+		}))
+		defer server.Close()
+
+		return runDocExample(t, script, map[string]string{"URL": server.URL, "MAX_AGE_MINUTES": "120"}, nil)
+	}
+	seen := func(age time.Duration) string {
+		return fmt.Sprintf(`{"last_seen":%d}`, time.Now().Add(-age).UnixMilli())
+	}
+
+	fresh := run(seen(10 * time.Minute))
+	r.Equal("up", fresh.Status.String(), "output: %#v", fresh.Output)
+	r.InDelta(10, fresh.Metrics["ageMinutes"], 1)
+
+	stale := run(seen(3 * time.Hour))
+	r.Equal("down", stale.Status.String())
+	r.InDelta(180, stale.Metrics["ageMinutes"], 1)
+
+	r.Equal("down", run(`{"state":"online"}`).Status.String())
+}
+
 // TestDocExampleBearerChain is section 4's chaining example: log in, extract
 // the token, use it on the next call. Credentials come from secrets, per the
 // spec's own point that the example must NOT put the password in env.

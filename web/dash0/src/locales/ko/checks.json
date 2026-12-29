@@ -1095,6 +1095,7 @@
   "jsonPath": "JSONPath",
   "operator": "연산자",
   "expectedValue": "기대 값",
+  "assertionNumericHint": "숫자 또는 시각: $now(Unix 초) 또는 $nowMs(밀리초)에 선택적으로 오프셋을 붙입니다. 예: $nowMs - 2h",
   "actualValue": "실제 값",
   "passed": "통과",
   "failed": "실패",

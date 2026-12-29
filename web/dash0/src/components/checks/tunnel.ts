@@ -41,6 +41,12 @@ export function needsRelay(region: Pick<RegionDefinition, "private" | "capabilit
   );
 }
 
+/** The regions a check going through a location can run in: an agent never
+ * opens the connection of another one. */
+export function withoutLocations(regions: readonly string[]): string[] {
+  return regions.filter((slug) => !slug.startsWith("@"));
+}
+
 /** Reads the tunnel reference off a check's config, or undefined when direct. */
 export function tunnelCheckUidOf(check: Check | undefined): string | undefined {
   const value = check?.config?.[TUNNEL_CHECK_UID_KEY];

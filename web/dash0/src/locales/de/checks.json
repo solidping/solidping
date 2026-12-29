@@ -1112,6 +1112,7 @@
   "jsonPath": "JSONPath",
   "operator": "Operator",
   "expectedValue": "Erwarteter Wert",
+  "assertionNumericHint": "Eine Zahl oder eine Zeit: $now (Unix-Sekunden) oder $nowMs (Millisekunden), optional mit Versatz. Beispiel: $nowMs - 2h",
   "actualValue": "Tatsächlicher Wert",
   "passed": "Bestanden",
   "failed": "Fehlgeschlagen",

@@ -7,6 +7,7 @@ import (
 	"regexp/syntax"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ohler55/ojg/jp"
 )
@@ -92,19 +93,25 @@ type AssertionResult struct {
 
 // Evaluate recursively evaluates the assertion AST against parsed JSON data.
 func (n *AssertionNode) Evaluate(data any) AssertionResult {
+	return n.evaluateAt(data, time.Now())
+}
+
+// evaluateAt evaluates the tree with one clock reading for every time-relative
+// value in it.
+func (n *AssertionNode) evaluateAt(data any, now time.Time) AssertionResult {
 	switch n.Type {
 	case NodeTypeAssertion:
-		return n.evaluateLeaf(data)
+		return n.evaluateLeaf(data, now)
 	case NodeTypeAnd:
-		return n.evaluateAnd(data)
+		return n.evaluateAnd(data, now)
 	case NodeTypeOr:
-		return n.evaluateOr(data)
+		return n.evaluateOr(data, now)
 	default:
 		return AssertionResult{Type: n.Type, Pass: false, Error: "unknown node type"}
 	}
 }
 
-func (n *AssertionNode) evaluateLeaf(data any) AssertionResult {
+func (n *AssertionNode) evaluateLeaf(data any, now time.Time) AssertionResult {
 	result := AssertionResult{
 		Type:       NodeTypeAssertion,
 		Path:       n.Path,
@@ -147,14 +154,21 @@ func (n *AssertionNode) evaluateLeaf(data any) AssertionResult {
 		return result
 	}
 
-	actual := fmt.Sprintf("%v", results[0])
+	numeric := isNumericOperator(n.Operator)
+	if numeric {
+		if resolved, ok := resolveRelativeTime(n.Value, now); ok {
+			result.Expected = resolved
+		}
+	}
+
+	actual := formatActual(fmt.Sprintf("%v", results[0]), results[0], numeric)
 	result.Actual = actual
 
-	result.Pass = compareValues(n.Operator, actual, n.Value, n.IgnoreCase)
+	result.Pass = compareValues(n.Operator, actual, result.Expected, n.IgnoreCase)
 	return result
 }
 
-func (n *AssertionNode) evaluateAnd(data any) AssertionResult {
+func (n *AssertionNode) evaluateAnd(data any, now time.Time) AssertionResult {
 	result := AssertionResult{
 		Type:     NodeTypeAnd,
 		Pass:     true,
@@ -162,7 +176,7 @@ func (n *AssertionNode) evaluateAnd(data any) AssertionResult {
 	}
 
 	for i := range n.Children {
-		childResult := n.Children[i].Evaluate(data)
+		childResult := n.Children[i].evaluateAt(data, now)
 		result.Children = append(result.Children, childResult)
 		if !childResult.Pass {
 			result.Pass = false
@@ -172,7 +186,7 @@ func (n *AssertionNode) evaluateAnd(data any) AssertionResult {
 	return result
 }
 
-func (n *AssertionNode) evaluateOr(data any) AssertionResult {
+func (n *AssertionNode) evaluateOr(data any, now time.Time) AssertionResult {
 	result := AssertionResult{
 		Type:     NodeTypeOr,
 		Pass:     false,
@@ -180,7 +194,7 @@ func (n *AssertionNode) evaluateOr(data any) AssertionResult {
 	}
 
 	for i := range n.Children {
-		childResult := n.Children[i].Evaluate(data)
+		childResult := n.Children[i].evaluateAt(data, now)
 		result.Children = append(result.Children, childResult)
 		if childResult.Pass {
 			result.Pass = true
@@ -280,7 +294,7 @@ var (
 	errPathRequired         = errors.New("assertion path is required")
 	errInvalidOperator      = errors.New("invalid operator")
 	errExistsNoValue        = errors.New("exists/not_exists operator must not have a value")
-	errNumericValueRequired = errors.New("numeric operator requires a numeric value")
+	errNumericValueRequired = errors.New("numeric operator requires a number or a time such as $nowMs - 2h")
 	errInvalidRegex         = errors.New("invalid regex pattern")
 	errEmptyGroup           = errors.New("group must have at least one child")
 )
@@ -317,11 +331,9 @@ func (n *AssertionNode) validateLeaf() error {
 		return errExistsNoValue
 	}
 
-	// Numeric operators must have parseable value
-	if isNumericOperator(n.Operator) {
-		if _, err := strconv.ParseFloat(n.Value, 64); err != nil {
-			return fmt.Errorf("%w: %s", errNumericValueRequired, n.Operator)
-		}
+	// Numeric operators take a number or a time-relative value
+	if isNumericOperator(n.Operator) && !isNumericValue(n.Value) {
+		return fmt.Errorf("%w: %s", errNumericValueRequired, n.Operator)
 	}
 
 	// Regex must compile

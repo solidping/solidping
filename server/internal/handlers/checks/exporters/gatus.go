@@ -541,6 +541,11 @@ func assertionCondition(node *checkhttp.AssertionNode) (string, bool) {
 		return "", false
 	}
 
+	// Gatus has no "now": `$nowMs - 2h` would be compared as text.
+	if node.UsesRelativeTime() {
+		return "", false
+	}
+
 	return path + " " + operator + " " + node.Value, true
 }
 

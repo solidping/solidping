@@ -162,7 +162,7 @@ DNS, TLS) — the existing error output already covers those.
 | `type` | string | Node type: `"assertion"`, `"and"`, or `"or"` |
 | `path` | string | JSONPath expression (for `assertion` type) |
 | `operator` | string | Comparison operator (for `assertion` type) |
-| `value` | string | Expected value (for `assertion` type) |
+| `value` | string | Expected value (for `assertion` type). Numeric operators take a number, or `$now` (Unix seconds) / `$nowMs` (milliseconds) with an optional `+`/`-` Go duration, resolved at evaluation (`relativetime.go`) |
 | `children` | node[] | Child assertion nodes (for `and`/`or` types) |
 
 The assertions open the response-body read on their own — no `body_*` key is

@@ -1015,7 +1015,9 @@ func subCheckGateRefusal(execCtx context.Context, typeStr string, checkType chec
 // Validate(), so a sub-check cannot run a config a top-level check of the same
 // type would reject at write time.
 func parseSubCheckConfig(cfg checkerdef.Config, configMap map[string]any) error {
-	if err := cfg.FromMap(configMap); err != nil {
+	normalized, _ := jsonNumbers(configMap).(map[string]any)
+
+	if err := cfg.FromMap(normalized); err != nil {
 		return err
 	}
 
@@ -1024,6 +1026,33 @@ func parseSubCheckConfig(cfg checkerdef.Config, configMap map[string]any) error 
 	}
 
 	return nil
+}
+
+// jsonNumbers copies val with every int64 turned into a float64. A script's
+// whole number is exported as an int64, but configs read their numbers the way
+// encoding/json decodes them and refuse any other type (`port: 443` was "must
+// be a number").
+func jsonNumbers(val any) any {
+	switch typed := val.(type) {
+	case int64:
+		return float64(typed)
+	case map[string]any:
+		out := make(map[string]any, len(typed))
+		for key, inner := range typed {
+			out[key] = jsonNumbers(inner)
+		}
+
+		return out
+	case []any:
+		out := make([]any, len(typed))
+		for i, inner := range typed {
+			out[i] = jsonNumbers(inner)
+		}
+
+		return out
+	default:
+		return val
+	}
 }
 
 // subCheckHostTypes are the sub-check types a run held to its allowedHosts
