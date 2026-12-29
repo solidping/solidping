@@ -23,7 +23,9 @@ function useSeconds(ticking: boolean): number {
 }
 
 /**
- * "Last updated: 09:41:07 · Next refresh in 0:24", under the status banner.
+ * "Last updated: 09:41:07" over "Next refresh in 0:24", to the right of the
+ * title. The minimum height is the title's line height: the two lines fit in it,
+ * so they take no room of their own, and a single one is centered on the title.
  *
  * When the page can no longer reach the server it says since when, instead of
  * leaving an old "All Systems Operational" on screen with nothing to tell it
@@ -50,29 +52,32 @@ export function PageFreshnessLine({ freshness }: { freshness: PageFreshness }) {
 
   return (
     <p
-      className="sp-last-updated mt-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-0.5 text-xs text-muted-foreground tabular-nums"
+      className="sp-last-updated flex min-h-8 max-w-[55%] shrink-0 flex-col justify-center text-right text-xs text-muted-foreground tabular-nums sm:min-h-9"
       data-testid="page-freshness"
       data-refresh-failed={refreshFailed ? "true" : "false"}
       translate="no"
     >
       <time
         dateTime={new Date(updatedAt).toISOString()}
-        className={
-          refreshFailed
-            ? "inline-flex items-center gap-1.5 font-medium text-foreground"
-            : undefined
-        }
+        className={refreshFailed ? "font-medium text-foreground" : undefined}
         data-testid="page-last-updated"
       >
         {refreshFailed ? (
-          <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <WifiOff
+            className="mr-1.5 inline h-3.5 w-3.5 align-text-bottom"
+            aria-hidden="true"
+          />
         ) : null}
         {refreshFailed
           ? t("tv.staleSince", { time })
           : t("lastUpdated", { time })}
       </time>
       {nextRefreshAt !== undefined ? (
-        <span data-testid="page-next-refresh">
+        // On a phone the failure text needs both lines for itself.
+        <span
+          className={refreshFailed ? "max-sm:hidden" : undefined}
+          data-testid="page-next-refresh"
+        >
           {t("nextRefreshIn", { time: formatCountdown(nextRefreshAt - now) })}
         </span>
       ) : null}

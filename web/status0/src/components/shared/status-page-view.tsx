@@ -600,7 +600,7 @@ export interface PageStages {
   olderLoading?: boolean;
   canShowOlder: boolean;
   showOlder: () => void;
-  /** Age of the data on screen, shown under the status banner. */
+  /** Age of the data on screen, shown to the right of the title. */
   freshness?: PageFreshness;
 }
 
@@ -835,9 +835,14 @@ export function StatusPageView({
             data-testid="overall-status-badge" is kept as the trailing pill —
             e2e/overall-status-badge.spec.ts asserts on it. */}
         <div className="mb-8">
-          <h1 className="sp-page-title text-2xl sm:text-3xl font-bold tracking-tight">
-            {page.name}
-          </h1>
+          <div className="flex items-start justify-between gap-3 sm:gap-4">
+            <h1 className="sp-page-title min-w-0 flex-1 break-words text-2xl sm:text-3xl font-bold tracking-tight">
+              {page.name}
+            </h1>
+            {stages?.freshness && (
+              <PageFreshnessLine freshness={stages.freshness} />
+            )}
+          </div>
           {page.description && (
             <p className="sp-page-description mt-1.5 text-sm text-muted-foreground">
               {page.description}
@@ -940,9 +945,6 @@ export function StatusPageView({
                 )}
             </div>
           </div>
-          {stages?.freshness && (
-            <PageFreshnessLine freshness={stages.freshness} />
-          )}
         </div>
 
         {/* Live announcer (sr-only): one polite message when the overall
