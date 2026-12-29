@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.79.1](https://github.com/solidping/solidping/compare/v0.79.0...v0.79.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **checks:** move a check from a private location to its relay ([#1918](https://github.com/solidping/solidping/issues/1918)) ([22fa12e](https://github.com/solidping/solidping/commit/22fa12e55d76ba9b6cc7c00ac13bfc8fa5f1e4d4))
+
 ## [0.79.0](https://github.com/solidping/solidping/compare/v0.78.1...v0.79.0) (2026-12-28)
 
 
