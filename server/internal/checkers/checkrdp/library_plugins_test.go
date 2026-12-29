@@ -176,7 +176,7 @@ func TestLibraryClipboardText(t *testing.T) {
 	// server's rules once the monitor is ready.
 	sent := &sentPackets{}
 	handler.Sender(sent)
-	handler.Process([]byte("\x07\x00\x00\x00\x10\x00\x00\x00\x01\x00\x00\x00\x01\x00\x0c\x00\x02\x00\x00\x00\x02\x00\x00\x00"))
+	handler.Process(words(7, 0, 16, 0, 1, 0, 1, 12, 2, 0, 2, 0))
 	handler.Process([]byte{1, 0, 0, 0, 0, 0, 0, 0})
 	require.Equal(t, int32(2), sent.count.Load())
 }
