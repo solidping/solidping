@@ -78,10 +78,10 @@ func (h *CliprdrHandler) Process(s []byte) {
 	msgFlags, _ := core.ReadUint16LE(r)
 	dataLen, _ := core.ReadUInt32LE(r)
 
-	body := make([]byte, dataLen)
-	if dataLen > 0 {
-		n, _ := r.Read(body)
-		body = body[:n]
+	// The length is the server's: never more than what it sent.
+	body := s[8:]
+	if uint64(dataLen) < uint64(len(body)) {
+		body = body[:dataLen]
 	}
 
 	slog.Debug("cliprdr recv", "msgType", msgType, "msgFlags", msgFlags, "dataLen", dataLen)
@@ -121,7 +121,10 @@ func (h *CliprdrHandler) processClipCaps(body []byte) {
 		}
 		capType := binary.LittleEndian.Uint16(body[offset:])
 		capLen := binary.LittleEndian.Uint16(body[offset+2:])
-		if capType == CB_CAPSTYPE_GENERAL && capLen >= 12 {
+		if capLen < 4 {
+			break
+		}
+		if capType == CB_CAPSTYPE_GENERAL && capLen >= 12 && offset+12 <= len(body) {
 			generalFlags := binary.LittleEndian.Uint32(body[offset+8:])
 			h.useLongFormatNames = generalFlags&CB_USE_LONG_FORMAT_NAMES != 0
 			slog.Debug("cliprdr: server caps", "generalFlags", generalFlags, "longNames", h.useLongFormatNames)

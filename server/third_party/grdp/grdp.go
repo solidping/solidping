@@ -1036,7 +1036,7 @@ func (g *RdpClient) MouseMove(x, y int) {
 	// (unless one is already scheduled).
 	if g.mouse.timer == nil {
 		delay := mouseCoalesceInterval - since
-		g.mouse.timer = time.AfterFunc(delay, g.flushMouseMoveTimer)
+		g.mouse.timer = core.AfterFunc(delay, "mouse move", g.fail, g.flushMouseMoveTimer)
 	}
 	g.mouse.mu.Unlock()
 }
@@ -1055,15 +1055,15 @@ func (g *RdpClient) flushMouseMove() {
 	g.mouse.mu.Unlock()
 }
 
-// flushMouseMoveTimer is the time.AfterFunc callback.  Acquires the lock
+// flushMouseMoveTimer is the core.AfterFunc callback.  Acquires the lock
 // itself and sends whatever's pending.
 func (g *RdpClient) flushMouseMoveTimer() {
 	g.mouse.mu.Lock()
+	defer g.mouse.mu.Unlock() // Also when the send panics.
 	g.mouse.timer = nil
 	if g.mouse.pending && g.eventReady.Load() {
 		g.sendMouseMoveLocked(time.Now())
 	}
-	g.mouse.mu.Unlock()
 }
 
 // sendMouseMoveLocked must be called with mouse.mu held.
@@ -1108,7 +1108,7 @@ func (g *RdpClient) MouseWheel(delta float64) {
 
 	if g.wheel.timer == nil {
 		delay := mouseCoalesceInterval - since
-		g.wheel.timer = time.AfterFunc(delay, g.flushWheelTimer)
+		g.wheel.timer = core.AfterFunc(delay, "mouse wheel", g.fail, g.flushWheelTimer)
 	}
 	g.wheel.mu.Unlock()
 }
@@ -1127,14 +1127,14 @@ func (g *RdpClient) flushWheel() {
 	g.wheel.mu.Unlock()
 }
 
-// flushWheelTimer is the time.AfterFunc callback for wheel coalescing.
+// flushWheelTimer is the core.AfterFunc callback for wheel coalescing.
 func (g *RdpClient) flushWheelTimer() {
 	g.wheel.mu.Lock()
+	defer g.wheel.mu.Unlock() // Also when the send panics.
 	g.wheel.timer = nil
 	if g.wheel.accum != 0 && g.eventReady.Load() {
 		g.sendWheelLocked(time.Now())
 	}
-	g.wheel.mu.Unlock()
 }
 
 // sendWheelLocked must be called with wheel.mu held.

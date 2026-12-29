@@ -32,24 +32,34 @@ This directory is a vendored fork of `github.com/nakagami/grdp` v0.9.11
 4. **A target that is not trusted.** The server a check talks to may be
    hostile, and upstream parses what it sends in its own goroutines: an empty
    packet was a panic, so the end of the whole process.
-   - `core/guard_solidping.go`: `core.Recover` / `core.Go`. Every goroutine the
-     library starts runs under one of them (`plugin/rdpgfx` has its
-     `workGroup`, which hands a worker's panic to the decode loop, in
-     `guard_solidping.go`). The read loop (`protocol/tpkt`) turns a panic into
-     the `error` event; the other goroutines call `TPKT.Fail`, which closes the
-     connection and makes the read loop emit it.
+   - `core/guard_solidping.go`: `core.Recover` / `core.Go` / `core.AfterFunc`.
+     Every goroutine the library starts, timer callbacks included, runs under
+     one of them (`plugin/rdpgfx` has its `workGroup`, which hands a worker's
+     panic to the decode loop, in `guard_solidping.go`). The read loop
+     (`protocol/tpkt`) turns a panic into the `error` event; the other
+     goroutines call `TPKT.Fail`, which closes the connection and makes the read
+     loop emit it. No loop starts again after a panic, and nothing on the way
+     only logs it: upstream's recovers in `drdynvc`, `rdpsnd` and `rdpgfx` are
+     gone. So is `cliprdr.ClipWatcher`, a goroutine that did nothing.
+     `core.StartReadBytes`, which the library no longer calls, gives a panic to
+     its callback.
    - Length checks, and errors no longer ignored, in the parsers the read loop
      feeds: `core/io.go` (`ReadBytes` refuses a negative length and never
      reserves more than what arrives), `core/socket.go`, `protocol/{tpkt,x224,
      t125,t125/gcc,t125/per,t125/ber,sec,lic,nla,pdu}`.
    - Sizes the server announces are bounded: bitmaps (`pdu.MaxBitmapPixels`),
-     RDPGFX surfaces, certificate chains.
+     certificate chains, clipboard packets (by what was received), and in RDPGFX
+     every area a packet names, what a payload decompresses to, and the updates
+     queued for one packet (`plugin/rdpgfx/guard_solidping.go`). What a server
+     makes the client keep over many packets (surfaces, bitmap cache) is only
+     bounded by the memory limit of the check process.
    - The read loop starts with the first packet written, once every listener is
      registered: a server that answered fast could have its packet dropped, and
      the login then waited 30 s.
 
-   The tests are in `server/internal/checkers/checkrdp/library_test.go`, in the
-   main module, so that `make test` runs them.
+   The tests are `library_test.go` and `library_plugins_test.go` in
+   `server/internal/checkers/checkrdp`, in the main module, so that `make test`
+   runs them.
 
 Patches 1 to 3 are confined to files this fork adds (`patch_solidping.go`) or
 are one-line import-path rewrites. Patch 4 edits upstream functions: if you

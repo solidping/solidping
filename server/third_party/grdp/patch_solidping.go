@@ -110,3 +110,7 @@ func (g *RdpClient) SendScancode(sc uint16, release bool) {
 func (g *RdpClient) EventReady() bool {
 	return g.eventReady.Load()
 }
+
+// fail ends the session because of a panic in one of the client's timers: the
+// read loop then emits err as the "error" event.
+func (g *RdpClient) fail(err error) { g.tpkt.Fail(err) }

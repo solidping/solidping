@@ -89,12 +89,7 @@ func New(s *core.SocketLayer, ntlm *nla.NTLMv2) *TPKT {
 // Every parser of the stack runs under it, so it is where a packet one of them
 // chokes on becomes an "error" event.
 func (t *TPKT) readLoop() {
-	defer core.Recover("read loop", func(err error) {
-		// Not in the middle of what panicked: the listeners must not be able
-		// to panic again out of here.
-		defer core.Recover("error listener", nil)
-		t.Emit("error", err)
-	})
+	defer core.Recover("read loop", func(err error) { t.Emit("error", err) })
 	var hdr [2]byte
 	for {
 		if _, err := io.ReadFull(t.Conn, hdr[:]); err != nil {

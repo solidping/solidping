@@ -2165,7 +2165,6 @@ func shouldUseAVCRegions(regions []avcRect, frameW, frameH int) bool {
 func (g *GfxHandler) blitAndEmitAVCRegions(s *surface, left, top, frameW, frameH int, decoded []byte, regions []avcRect) {
 	frameStride := frameW * 4
 	surfStride := int(s.width) * 4
-	g.updatesBuf = g.updatesBuf[:0]
 	for _, rc := range regions {
 		if rc.right <= rc.left || rc.bottom <= rc.top {
 			continue
@@ -2211,13 +2210,13 @@ func (g *GfxHandler) blitAndEmitAVCRegions(s *surface, left, top, frameW, frameH
 		}
 		destL := int(s.outputX) + left + rx
 		destT := int(s.outputY) + top + ry
-		g.updatesBuf = append(g.updatesBuf, BitmapUpdate{
+		g.queueUpdate(BitmapUpdate{
 			DestLeft: destL, DestTop: destT,
 			DestRight: destL + rw - 1, DestBottom: destT + rh - 1,
 			Width: rw, Height: rh, Bpp: 4, Data: region,
 		})
 	}
-	g.emitAndReleaseUpdates(g.updatesBuf)
+	g.flushUpdates()
 }
 
 // blitAVCRegionsToSurface copies only the dirty rectangles of a decoded AVC

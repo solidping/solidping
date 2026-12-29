@@ -234,11 +234,6 @@ func (d *rfxDecoder) decodeTileset(data []byte, left, top int, surfData []byte, 
 		var wg workGroup
 		for range workers {
 			wg.Go(func() {
-				defer func() {
-					if r := recover(); r != nil {
-						slog.Error("RFX: tile decode panic", "err", r)
-					}
-				}()
 				for t := range ch {
 					d.decodeTile(t.content, quants, rlgrMode, left, top, surfData, width, height, false)
 				}

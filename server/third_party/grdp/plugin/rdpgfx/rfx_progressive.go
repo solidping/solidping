@@ -266,11 +266,6 @@ func (d *rfxProgressiveDecoder) parseRegion(data []byte, surfData []byte, outW, 
 		var wg workGroup
 		for range workers {
 			wg.Go(func() {
-				defer func() {
-					if r := recover(); r != nil {
-						slog.Error("RFX progressive: tile decode panic", "err", r)
-					}
-				}()
 				for tw := range ch {
 					decodeTile(tw, false)
 				}
