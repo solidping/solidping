@@ -110,7 +110,7 @@ func deliverOnce(t *testing.T, s *subSetup, rec *receiver) {
 	t.Helper()
 
 	notifier := statussubscribers.NewNotifier(
-		s.dbSvc, nil, nil, "https://status.example.com", nil, nil, nil, testTokenSecret)
+		s.dbSvc, nil, nil, "https://status.example.com", nil, nil, nil, testTokenSecret, nil)
 	// The receiver's own client, so the httptest TLS certificate verifies.
 	notifier.SetHTTPClient(rec.server.Client())
 

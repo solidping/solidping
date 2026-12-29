@@ -80,7 +80,7 @@ func TestNotifierUnsubscribeLinkWorks(t *testing.T) {
 
 	sender := &fakeSender{}
 	notifier := statussubscribers.NewNotifier(
-		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret)
+		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil, testTokenSecret, nil)
 
 	notifier.NotifyStatusUpdate(ctx, statussubscribers.UpdateEventFor(
 		s.page.UID, nil, string(models.StatusUpdateKindInfo), "Heads up", "Body", nil, "Acme Status", 0))
@@ -134,7 +134,7 @@ func TestNotifierWrongSecretUnsubscribeLinkRejected(t *testing.T) {
 	sender := &fakeSender{}
 	notifier := statussubscribers.NewNotifier(
 		s.dbSvc, sender, testFormatter(t), "https://status.example.com", nil, nil, nil,
-		signingkeys.Static([]byte("other-secret")))
+		signingkeys.Static([]byte("other-secret")), nil)
 
 	notifier.NotifyStatusUpdate(ctx, statussubscribers.UpdateEventFor(
 		s.page.UID, nil, string(models.StatusUpdateKindInfo), "Heads up", "Body", nil, "Acme Status", 0))
