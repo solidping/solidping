@@ -1276,6 +1276,12 @@
     "addRequestHeader": "Ajouter un en-tête",
     "removeRequestHeader": "Supprimer {{header}}"
   },
+  "resultScript": {
+    "title": "Script de résultat",
+    "help": "JavaScript qui juge chaque résultat réussi. Il lit `value` (la réponse, le message ou les données reçues, décodés en JSON), `body` (la même chose en texte) et `result`, et renvoie true, false ou { status, output, metrics }. Il peut seulement dégrader le statut.",
+    "on": "Activé",
+    "off": "Désactivé"
+  },
   "ipVersion": {
     "label": "Version IP (optionnel)",
     "auto": "Auto",

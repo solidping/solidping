@@ -69,6 +69,11 @@
       "additionalProperties": false,
       "type": "object",
       "description": "Discovery settings: list what the target holds and suggest checks. Admin only."
+    },
+    "resultScript": {
+      "type": "string",
+      "maxLength": 16384,
+      "description": "JavaScript that judges the result of a check that passed. It reads `result`, `value` and `body`, and returns true, false or {status, output, metrics}. It can only make the status worse."
     }
   },
   "type": "object",

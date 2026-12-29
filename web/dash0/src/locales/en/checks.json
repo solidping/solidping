@@ -1276,6 +1276,12 @@
     "addRequestHeader": "Add header",
     "removeRequestHeader": "Remove {{header}}"
   },
+  "resultScript": {
+    "title": "Result script",
+    "help": "JavaScript that judges each successful result. It reads `value` (the response, the message or the data received, parsed as JSON), `body` (the same as text) and `result`, and returns true, false or { status, output, metrics }. It can only make the status worse.",
+    "on": "On",
+    "off": "Off"
+  },
   "ipVersion": {
     "label": "IP version (optional)",
     "auto": "Auto",

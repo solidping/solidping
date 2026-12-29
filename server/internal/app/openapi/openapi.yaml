@@ -26675,6 +26675,10 @@ components:
         supportsIpVersion:
           type: boolean
           description: The type honours the shared `ipVersion` key (auto/ipv4/ipv6).
+        supportsResultScript:
+          type: boolean
+          description: >-
+            Checks of the type accept the shared `resultScript` key: JavaScript that judges the check's result.
         supportsLocalSocket:
           type: boolean
           description: >-

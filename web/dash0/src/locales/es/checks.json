@@ -1276,6 +1276,12 @@
     "addRequestHeader": "Añadir cabecera",
     "removeRequestHeader": "Eliminar {{header}}"
   },
+  "resultScript": {
+    "title": "Script de resultado",
+    "help": "JavaScript que evalúa cada resultado correcto. Lee `value` (la respuesta, el mensaje o los datos recibidos, interpretados como JSON), `body` (lo mismo como texto) y `result`, y devuelve true, false o { status, output, metrics }. Solo puede empeorar el estado.",
+    "on": "Activado",
+    "off": "Desactivado"
+  },
   "ipVersion": {
     "label": "Versión IP (opcional)",
     "auto": "Auto",

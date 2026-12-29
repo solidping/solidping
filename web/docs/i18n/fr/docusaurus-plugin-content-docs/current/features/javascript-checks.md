@@ -16,6 +16,10 @@ Plutôt décrire le contrôle que l'écrire ? Voir
 [Contrôles rédigés par l'IA](/features/ai-authored-checks) : une IA écrit et teste le script une
 fois, puis le script simple s'exécute.
 
+Pour juger le résultat d'un contrôle qui existe déjà (une réponse HTTP, un
+battement, un message MQTT), utilisez plutôt un [script de résultat](./result-script.md) :
+quelques lignes au-dessus de ce contrôle.
+
 Cette page documente la surface d'API réelle du runtime — chaque global qu'un script peut appeler,
 ce qu'il renvoie, et où sont ses limites — avec des exemples complets et testés pour les flux
 ci-dessus. Chaque exemple encadré de cette page est extrait et compilé par un test Go

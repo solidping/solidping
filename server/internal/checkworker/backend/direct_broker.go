@@ -162,6 +162,17 @@ func (b *DirectBackend) recordBrokerSignals(
 	}
 }
 
+// signalStatus is the status a signal is stored with: its own when a signal
+// can have it, down for anything else.
+func signalStatus(status checkerdef.Status) checkerdef.Status {
+	switch status { //nolint:exhaustive // everything else is a failed message
+	case checkerdef.StatusUp, checkerdef.StatusWarning, checkerdef.StatusError:
+		return status
+	default:
+		return checkerdef.StatusDown
+	}
+}
+
 func (b *DirectBackend) recordBrokerSignal(
 	ctx context.Context, check *models.Check, signal *checkerdef.BrokerSignal, region *string,
 ) error {
@@ -170,10 +181,7 @@ func (b *DirectBackend) recordBrokerSignal(
 		return err
 	}
 
-	status := int(checkerdef.StatusUp)
-	if signal.Status != checkerdef.StatusUp {
-		status = int(checkerdef.StatusDown)
-	}
+	status := int(signalStatus(signal.Status))
 
 	output := make(models.JSONMap, len(signal.Output)+2)
 	for key, value := range signal.Output {
@@ -184,6 +192,11 @@ func (b *DirectBackend) recordBrokerSignal(
 	// before, at most one period of that check earlier.
 	output[checkerdef.OutputKeyReceivedAt] = signal.ReceivedAt.UTC().Format(time.RFC3339Nano)
 	output[checkerdef.OutputKeyMessagesSinceLastSignal] = signal.Messages
+
+	metrics := make(models.JSONMap, len(signal.Metrics))
+	for key, value := range signal.Metrics {
+		metrics[key] = value
+	}
 
 	duration := float32(0)
 	now := time.Now()
@@ -197,7 +210,7 @@ func (b *DirectBackend) recordBrokerSignal(
 		Region:          region,
 		Status:          &status,
 		Duration:        &duration,
-		Metrics:         models.JSONMap{},
+		Metrics:         metrics,
 		Output:          output,
 		CreatedAt:       now,
 	}

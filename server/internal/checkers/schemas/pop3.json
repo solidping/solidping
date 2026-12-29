@@ -34,6 +34,11 @@
       "type": "string",
       "format": "solidping-secret-ref",
       "description": "Stored encrypted. Prefer a `${env:VAR}` or `${param:key}` reference over an inlined credential in a config-as-code manifest."
+    },
+    "resultScript": {
+      "type": "string",
+      "maxLength": 16384,
+      "description": "JavaScript that judges the result of a check that passed. It reads `result`, `value` and `body`, and returns true, false or {status, output, metrics}. It can only make the status worse."
     }
   },
   "type": "object",

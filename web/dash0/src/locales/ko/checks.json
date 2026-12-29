@@ -1249,6 +1249,12 @@
     "addRequestHeader": "헤더 추가",
     "removeRequestHeader": "{{header}} 제거"
   },
+  "resultScript": {
+    "title": "결과 스크립트",
+    "help": "성공한 결과를 매번 판정하는 JavaScript입니다. `value`(수신한 응답, 메시지 또는 데이터를 JSON으로 파싱한 값), `body`(같은 내용의 텍스트), `result`를 읽고 true, false 또는 { status, output, metrics }를 반환합니다. 상태를 더 나쁘게만 바꿀 수 있습니다.",
+    "on": "켜짐",
+    "off": "꺼짐"
+  },
   "ipVersion": {
     "label": "IP 버전 (선택 사항)",
     "auto": "자동",

@@ -35,6 +35,7 @@ repeated in the per-type tables below.
 | `timeout` | duration | O | `15s` | Per-check execution budget, 1s-30s. Overrides the cost-aware clamp. |
 | `tunnelCheckUid` | string | O | | Dial the probe through an `ssh` check's bastion. Only on types whose `supportsTunnel` metadata is true. |
 | `ipVersion` | string | O | `auto` | Address family to probe over: `auto` / `ipv4` / `ipv6`. Read fallback: `ip_version`. Only on types whose `supportsIpVersion` metadata is true (`http`, `tcp`, `udp`, `icmp`, `ssl`, `ssh`, `smtp`, `imap`, `pop3`, `dnsbl`). |
+| `resultScript` | string | O | | JavaScript judging the check's result (spec 2026-12-29-01), 16 KB. Every type but `js`, plugins, types that run in slices (`crawl`) and synthetic ones: `supportsResultScript` metadata, `checkerdef.SupportsResultScript`. |
 
 `ipVersion` notes — `auto` is the historical behaviour (probe one address,
 IPv4-first for the address-picking checkers, Happy Eyeballs for `http`) and is
@@ -47,6 +48,16 @@ and a tunneled check rejects it, because the bastion resolves and dials. The
 family actually used is reported as the `ip_version` result-output field. Address
 selection lives in exactly one place, `checkerdef.SelectIPAddr` — no checker
 keeps its own IPv4-preference loop.
+
+`resultScript` notes — the script runs wherever the result is produced: the
+worker or the agent (`checkworker/result_script.go`), the heartbeat and email
+ingests, and for `mqtt-listen` the worker running the broker check. It runs
+after the checker, before the inversion, only on `up` or `warning`, and can only
+worsen the status (`internal/resultscript`). A checker that reads a payload
+hands it over with `checkerdef.PayloadSinkFrom(ctx).Set(...)`: **do it in every
+new checker that reads one**, or `value` and `body` are `null`. An agent marks
+the result with `output.resultScript`; without that mark the server turns an
+`up` into an error, so an old agent never hides what the script would catch.
 
 ---
 

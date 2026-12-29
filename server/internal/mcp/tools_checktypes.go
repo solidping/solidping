@@ -50,6 +50,7 @@ func checkTypeOutputProps() map[string]any {
 		"defaultPeriodSeconds": intProp("Default check interval in seconds; absent when there is no default."),
 		"supportsTunnel":       boolProp("The type can run through a tunnel: an ssh or socks5 check, possibly chained."),
 		"supportsIpVersion":    boolProp("The type honors the shared ipVersion config key."),
+		"supportsResultScript": boolProp("The type accepts the shared resultScript config key: a script judging the result."),
 		"secretFields":         arrayOfStringsProp("Top-level config keys the type stores encrypted."),
 		"targetFields":         arrayOfStringsProp("Config keys browser-sealed secrets are bound to."),
 	}

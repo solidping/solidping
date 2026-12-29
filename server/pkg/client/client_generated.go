@@ -7146,6 +7146,29 @@ type AgentCheckRef struct {
 	Uid  string  `json:"uid"`
 }
 
+// AgentDescription What the agent says it is. Null for an agent that predates it.
+type AgentDescription struct {
+	// Capabilities `relay` when the checks of a server can go through it
+	Capabilities *[]string `json:"capabilities"`
+
+	// CheckTypes The check types it runs itself. Null means all of them
+	CheckTypes *[]string `json:"checkTypes"`
+
+	// Device The device it runs on, for an agent that is one
+	Device *string `json:"device,omitempty"`
+
+	// Relay What it connects to for the checks of a server. The list is edited on the agent itself, never through this API.
+	Relay *struct {
+		// Allow Addresses, names or CIDR ranges, with an optional port: `192.168.1.0/24:5432`
+		Allow []string `json:"allow"`
+
+		// MaxStreams How many connections it holds at once
+		MaxStreams *int `json:"maxStreams,omitempty"`
+	} `json:"relay,omitempty"`
+	Software             *string        `json:"software,omitempty"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
 // AgentToken defines model for AgentToken.
 type AgentToken struct {
 	CreatedAt    time.Time  `json:"createdAt"`
@@ -8400,7 +8423,10 @@ type CheckTypeInfo struct {
 	// SupportsLocalSocket The type's config accepts a local Unix socket target in place of a host and port (e.g. `socket` for tcp).
 	SupportsLocalSocket *bool `json:"supportsLocalSocket,omitempty"`
 
-	// SupportsTunnel The type can run through a tunnel — an ssh or socks5 check, possibly chained (`tunnelCheckUid`).
+	// SupportsResultScript Checks of the type accept the shared `resultScript` key: JavaScript that judges the check's result.
+	SupportsResultScript *bool `json:"supportsResultScript,omitempty"`
+
+	// SupportsTunnel The type can run through a tunnel — an ssh check, a socks5 check or the monitor of a private location whose agent relays connections, possibly chained (`tunnelCheckUid`).
 	SupportsTunnel *bool `json:"supportsTunnel,omitempty"`
 
 	// TargetFields Config keys that decide where this type's secrets go (the URL, the host and port, the tunnel reference). Browser-sealed secrets carry a binding to the digest of these fields, and the agent refuses them once one changes.
@@ -13866,13 +13892,16 @@ type SystemRegionConfig struct {
 // SystemWorker defines model for SystemWorker.
 type SystemWorker struct {
 	// AgentUid The agent behind the row, agent kinds only
-	AgentUid     *string          `json:"agentUid,omitempty"`
-	ImageVersion *string          `json:"imageVersion,omitempty"`
-	Kind         SystemWorkerKind `json:"kind"`
-	LastSeenAt   *time.Time       `json:"lastSeenAt,omitempty"`
-	MinVersion   string           `json:"minVersion"`
-	Name         string           `json:"name"`
-	Online       bool             `json:"online"`
+	AgentUid *string `json:"agentUid,omitempty"`
+
+	// Description What the agent says it is. Null for an agent that predates it.
+	Description  *AgentDescription `json:"description"`
+	ImageVersion *string           `json:"imageVersion,omitempty"`
+	Kind         SystemWorkerKind  `json:"kind"`
+	LastSeenAt   *time.Time        `json:"lastSeenAt,omitempty"`
+	MinVersion   string            `json:"minVersion"`
+	Name         string            `json:"name"`
+	Online       bool              `json:"online"`
 
 	// Org Owning organization slug, org agents only
 	Org      *string `json:"org,omitempty"`
@@ -14299,7 +14328,7 @@ type UpdateCheckRequest struct {
 	// RegionSpread Optional inter-region scheduling offset (e.g., "00:00:20"). An empty string clears it back to the default of period ÷ region count. Must satisfy 0 <= regionSpread < period.
 	RegionSpread *string `json:"regionSpread"`
 
-	// Regions A non-empty list pins the check to exactly these regions. An empty list puts the check back on the default placement (automatic, unless the organization's `default_regions` names a private location). Omit to leave the placement alone.
+	// Regions A non-empty list pins the check to exactly these regions. An empty list puts the check back on the default placement (automatic, unless the organization's `default_regions` names a private location). Omit to leave the placement alone. A check that runs in a private location only becomes automatic with an empty list and `placement: auto` together.
 	Regions *[]string `json:"regions,omitempty"`
 
 	// ReminderIntervalSeconds Re-notify the check's channels every this many seconds while an incident stays open and unacknowledged (`incident.reminder`). `null` inherits the organization default, `0` turns reminders off, otherwise 900 to 86400 (15 minutes to 24 hours). Any other value is a `VALIDATION_ERROR`. Omit to leave unchanged; `null` puts the check back on the organization default.
@@ -16893,6 +16922,134 @@ type ImpersonateUserJSONRequestBody ImpersonateUserJSONBody
 // RunToolJSONRequestBody defines body for RunTool for application/json ContentType.
 type RunToolJSONRequestBody = ToolRunRequest
 
+// Getter for additional properties for AgentDescription. Returns the specified
+// element and whether it was found
+func (a AgentDescription) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for AgentDescription
+func (a *AgentDescription) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for AgentDescription to handle AdditionalProperties
+func (a *AgentDescription) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["capabilities"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Capabilities)
+		if err != nil {
+			return fmt.Errorf("error reading 'capabilities': %w", err)
+		}
+		delete(object, "capabilities")
+	}
+
+	if raw, found := object["checkTypes"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.CheckTypes)
+		if err != nil {
+			return fmt.Errorf("error reading 'checkTypes': %w", err)
+		}
+		delete(object, "checkTypes")
+	}
+
+	if raw, found := object["device"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Device)
+		if err != nil {
+			return fmt.Errorf("error reading 'device': %w", err)
+		}
+		delete(object, "device")
+	}
+
+	if raw, found := object["relay"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Relay)
+		if err != nil {
+			return fmt.Errorf("error reading 'relay': %w", err)
+		}
+		delete(object, "relay")
+	}
+
+	if raw, found := object["software"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Software)
+		if err != nil {
+			return fmt.Errorf("error reading 'software': %w", err)
+		}
+		delete(object, "software")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for AgentDescription to handle AdditionalProperties
+func (a AgentDescription) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Capabilities != nil {
+		object["capabilities"], err = runtime.JSONMarshal(a.Capabilities)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'capabilities': %w", err)
+		}
+	}
+
+	if a.CheckTypes != nil {
+		object["checkTypes"], err = runtime.JSONMarshal(a.CheckTypes)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'checkTypes': %w", err)
+		}
+	}
+
+	if a.Device != nil {
+		object["device"], err = runtime.JSONMarshal(a.Device)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'device': %w", err)
+		}
+	}
+
+	if a.Relay != nil {
+		object["relay"], err = runtime.JSONMarshal(a.Relay)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'relay': %w", err)
+		}
+	}
+
+	if a.Software != nil {
+		object["software"], err = runtime.JSONMarshal(a.Software)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'software': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
 // Getter for additional properties for OrgAgent. Returns the specified
 // element and whether it was found
 func (a OrgAgent) Get(fieldName string) (value any, found bool) {
@@ -17633,6 +17790,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/mgmt/version (the `GetVersion` operationId).
 	GetVersion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RelayThroughAgent Open connections through an agent connected to this server
+	//
+	// Internal: used by the check workers of the same installation. A worker whose check goes through a private location connects here, as a WebSocket, to the server that holds the connection of the location's agent. Authenticated with a ticket the worker signs for one agent and one check, valid for a minute (`Authorization: Bearer`), never with a user's token.
+	//
+	// Corresponds with GET /api/v1/agent/relay (the `RelayThroughAgent` operationId).
+	RelayThroughAgent(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DownloadAgentRelease Download a release asset for the agent self-update
 	//
@@ -22356,6 +22520,23 @@ func (c *Client) GetLastSchedulingReview(ctx context.Context, reqEditors ...Requ
 // Corresponds with GET /api/mgmt/version (the `GetVersion` operationId).
 func (c *Client) GetVersion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetVersionRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RelayThroughAgent Open connections through an agent connected to this server
+//
+// Internal: used by the check workers of the same installation. A worker whose check goes through a private location connects here, as a WebSocket, to the server that holds the connection of the location's agent. Authenticated with a ticket the worker signs for one agent and one check, valid for a minute (`Authorization: Bearer`), never with a user's token.
+//
+// Corresponds with GET /api/v1/agent/relay (the `RelayThroughAgent` operationId).
+func (c *Client) RelayThroughAgent(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRelayThroughAgentRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -32776,6 +32957,33 @@ func NewGetVersionRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/api/mgmt/version"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRelayThroughAgentRequest constructs an http.Request for the RelayThroughAgent method
+func NewRelayThroughAgentRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/agent/relay"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -54091,6 +54299,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/mgmt/version (the `GetVersion` operationId).
 	GetVersionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVersionResult, error)
 
+	// RelayThroughAgentWithResponse Open connections through an agent connected to this server
+	//
+	// Internal: used by the check workers of the same installation. A worker whose check goes through a private location connects here, as a WebSocket, to the server that holds the connection of the location's agent. Authenticated with a ticket the worker signs for one agent and one check, valid for a minute (`Authorization: Bearer`), never with a user's token.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/agent/relay (the `RelayThroughAgent` operationId).
+	RelayThroughAgentWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RelayThroughAgentResult, error)
+
 	// DownloadAgentReleaseWithResponse Download a release asset for the agent self-update
 	//
 	// A self-updating agent (SP_AGENT_SELF_UPDATE) downloads the release binary of the server's version through this route, then verifies it against the checksums file. Authenticated with the agent's Ed25519 signed headers (X-Sp-Agent-Uid, X-Sp-Timestamp, X-Sp-Nonce, X-Sp-Signature, signature version 2), never a bearer token. Answers a 307 to the GitHub release asset.
@@ -59624,6 +59841,54 @@ func (r GetVersionResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetVersionResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RelayThroughAgentResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RelayThroughAgentResult) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RelayThroughAgentResult) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r RelayThroughAgentResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RelayThroughAgentResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RelayThroughAgentResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RelayThroughAgentResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -84360,6 +84625,21 @@ func (c *ClientWithResponses) GetVersionWithResponse(ctx context.Context, reqEdi
 	return ParseGetVersionResult(rsp)
 }
 
+// RelayThroughAgentWithResponse Open connections through an agent connected to this server
+//
+// Internal: used by the check workers of the same installation. A worker whose check goes through a private location connects here, as a WebSocket, to the server that holds the connection of the location's agent. Authenticated with a ticket the worker signs for one agent and one check, valid for a minute (`Authorization: Bearer`), never with a user's token.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/agent/relay (the `RelayThroughAgent` operationId).
+func (c *ClientWithResponses) RelayThroughAgentWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RelayThroughAgentResult, error) {
+	rsp, err := c.RelayThroughAgent(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRelayThroughAgentResult(rsp)
+}
+
 // DownloadAgentReleaseWithResponse Download a release asset for the agent self-update
 //
 // A self-updating agent (SP_AGENT_SELF_UPDATE) downloads the release binary of the server's version through this route, then verifies it against the checksums file. Authenticated with the agent's Ed25519 signed headers (X-Sp-Agent-Uid, X-Sp-Timestamp, X-Sp-Nonce, X-Sp-Signature, signature version 2), never a bearer token. Answers a 307 to the GitHub release asset.
@@ -93107,6 +93387,42 @@ func ParseGetVersionResult(rsp *http.Response) (*GetVersionResult, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRelayThroughAgentResult parses an HTTP response from a RelayThroughAgentWithResponse call
+func ParseRelayThroughAgentResult(rsp *http.Response) (*RelayThroughAgentResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RelayThroughAgentResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 101:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

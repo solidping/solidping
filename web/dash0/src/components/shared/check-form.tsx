@@ -158,11 +158,13 @@ import {
   IPVersionSelect,
   IP_VERSION_AUTO,
 } from "@/components/checks/form/ip-version-select";
+import { ResultScriptEditor } from "@/components/checks/form/result-script-editor";
 import {
   getConfigField,
   durationStringToSeconds,
   assembleSubmittedConfig,
   passthroughConfigFor,
+  RESULT_SCRIPT_CONFIG_KEY,
 } from "@/components/checks/form/types/common";
 import type {
   CheckType,
@@ -782,6 +784,8 @@ export function CheckForm({
   // a checker gaining `ipVersion` support needs no frontend change.
   const supportsIpVersion =
     checkTypeInfoMap.get(type)?.supportsIpVersion === true;
+  // Same again for the script judging the result (spec 2026-12-29-01).
+  const supportsResultScript = checkTypeInfoMap.get(type)?.supportsResultScript === true;
 
   // Discovery from a check (spec 2026-12-19-04): server-declared too. Only
   // an admin changes the setting; anyone else saves the stored value as is.
@@ -982,6 +986,11 @@ const showSlugFromNameOffer =
     getConfigField(initialData?.config, "ipVersion") || IP_VERSION_AUTO,
   );
 
+  // Optional script judging the result — the well-known `resultScript` config
+  // key, on active and passive types alike (spec 2026-12-29-01).
+  const storedResultScript = getConfigField(initialData?.config, RESULT_SCRIPT_CONFIG_KEY);
+  const [resultScript, setResultScript] = useState(storedResultScript);
+
   // The active check type's config state — one object seeded via the type
   // module's `fromConfig` (spec §3), replacing the ~96 flat per-type useState
   // hooks. Re-seeded on type change so shared fields (host, url, …) carry over.
@@ -1134,7 +1143,7 @@ const showSlugFromNameOffer =
   // escalationPolicyUid, period (normalized to seconds, from the passive
   // value+unit or the raw HMS string), the full per-type config state (from
   // which the submit payload's `config` is built), timeoutSeconds,
-  // tunnelCheckUid, discovery settings, ipVersion, placement / regionCount /
+  // tunnelCheckUid, discovery settings, ipVersion, resultScript, placement / regionCount /
   // selectedRegions, regionSpread (value + unit), tracerouteOnFailure,
   // reminderInterval, failQuorum (mode + count), flapping tuning
   // (reopenCooldownMultiplier, flappingWindowSeconds, flapBackoffFactor,
@@ -1161,6 +1170,7 @@ const showSlugFromNameOffer =
     tunnelCheckUid,
     discovery: discoverySettings,
     ipVersion,
+    resultScript,
     regions: {
       placement,
       regionCount,
@@ -1484,6 +1494,9 @@ const showSlugFromNameOffer =
     ) {
       shared.ipVersion = ipVersion;
     }
+    if (supportsResultScript && resultScript.trim() !== "") {
+      shared[RESULT_SCRIPT_CONFIG_KEY] = resultScript;
+    }
     // An admin writes the Discovery section; anyone else sends the stored
     // value back unchanged, so the save passes the server's admin gate.
     if (supportsDiscovery) {
@@ -1508,6 +1521,8 @@ const showSlugFromNameOffer =
     tunnelCheckUid,
     supportsIpVersion,
     ipVersion,
+    supportsResultScript,
+    resultScript,
     supportsDiscovery,
     supportsAutoCreate,
     autoCreateFromLabels,
@@ -1659,6 +1674,7 @@ const showSlugFromNameOffer =
     setTimeoutSeconds(durationStringToSeconds(getConfigField(sample.config, "timeout")));
     setTunnelCheckUid(getConfigField(sample.config, "tunnelCheckUid"));
     setIpVersion(getConfigField(sample.config, "ipVersion") || IP_VERSION_AUTO);
+    setResultScript(getConfigField(sample.config, RESULT_SCRIPT_CONFIG_KEY));
   }
 
   // Browser-sealed secrets (spec 2026-11-08-01). Browser encryption needs
@@ -1951,12 +1967,13 @@ const showSlugFromNameOffer =
         escalationPolicyUid:
           escalationPolicyUid || (mode === "edit" ? "" : undefined),
         period: isPassiveCheckType(type) ? formatPeriod(periodValue, periodUnit) : period,
-        // Passive edits omit config: heartbeat has no editable key and a
-        // private location's region is read-only. Email is an exception, its
+        // Passive edits omit config: the only editable key of a heartbeat is
+        // its result script, and a private location's region is read-only. Email is an exception, its
         // sender-authentication options live in config, and so is a listening
         // check (broker check, topic, assertions). The server keeps the stored
         // token when a PATCH leaves it out.
-        ...(isPassiveCheckType(type) && type !== "email" && type !== "mqtt-listen" && mode === "edit"
+        ...(isPassiveCheckType(type) && type !== "email" && type !== "mqtt-listen" && mode === "edit" &&
+          resultScript === storedResultScript
           ? {}
           : { config: submittedConfig }),
         // Automatic placement sends the count and lets the server choose the
@@ -2242,6 +2259,8 @@ const showSlugFromNameOffer =
 
   // Result inversion's summary: it leads with the flip's state, since the
   // section has a single switch. "On" when active, otherwise off.
+  const resultScriptCustomized = supportsResultScript && resultScript.trim() !== "";
+  const resultScriptError = getFieldError(fieldErrors, RESULT_SCRIPT_CONFIG_KEY);
   const invertedCustomized = inverted !== false;
   const invertedSummary = inverted
     ? t("form.invertedOn")
@@ -2366,7 +2385,7 @@ const showSlugFromNameOffer =
     {
       id: "advanced-settings",
       label: t("form.advanced"),
-      customized: invertedCustomized || (!isPassiveCheckType(type) && advancedCustomized),
+      customized: resultScriptCustomized || invertedCustomized || (!isPassiveCheckType(type) && advancedCustomized),
       error: groupHasProblem("advanced-settings"),
     },
   ];
@@ -3912,6 +3931,27 @@ const showSlugFromNameOffer =
           </FormGroup>
 
           <FormGroup id="advanced-settings">
+          {/* The result script (spec 2026-12-29-01) runs before the inversion
+              below, so it comes first. */}
+          {supportsResultScript && (
+            <CollapsibleSection
+              id="result-script"
+              data-testid="section-result-script-trigger"
+              title={t("resultScript.title")}
+              summary={t(resultScriptCustomized ? "resultScript.on" : "resultScript.off")}
+              customized={resultScriptCustomized}
+              defaultOpen={sectionOpen("result-script", resultScriptCustomized || !!resultScriptError)}
+              expandSignal={problemSections.has("result-script") ? revealSignal : 0}
+            >
+              <ResultScriptEditor
+                value={resultScript}
+                onChange={setResultScript}
+                error={resultScriptError}
+                errorId="check-result-script-error"
+              />
+            </CollapsibleSection>
+          )}
+
           {/* Result inversion (issue #1732): one switch, all check types. It
               flips the meaning of the verdict — a succeeding probe reports
               down and a failing one up — so the section stays minimal. */}

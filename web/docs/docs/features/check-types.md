@@ -1656,6 +1656,7 @@ by step, with a screenshot of each situation.
 | `waitForPath` | Ignore messages that are not JSON or lack this JSONPath | `$.temperature` |
 | `jsonPathAssertions` | The HTTP check's assertion tree, applied to each accepted message | `$.temperature` lt `90` |
 | `outputPaths` | JSONPaths whose values each result keeps, instead of the whole message | `[$.temperature]` |
+| `resultScript` | JavaScript that judges the last message of each run (since v0.80), see [Result script](./result-script.md) | `return value < 90;` |
 | `countRetained` | Count a retained message as a message. Off by default: a broker replays it to every new subscription, however old it is | `false` |
 
 Like a [heartbeat check](#heartbeat), a listening check has no regions and its history holds two
@@ -1667,6 +1668,7 @@ previous run (the latest message, its `receivedAt` time and `messagesSinceLastSi
 |-----------|--------|---------|
 | A message arrived within the period | up | `Message on time` |
 | The last message failed its assertions | down | `Last message failed its assertions` |
+| The [result script](./result-script.md) refused the last message, or gave it a warning | down or warning | The script's message at the end |
 | No message yet, but the connection has been listening for less than the period | up | `Listening on <topic>` |
 | Silence for longer than the period | down | `No message on <topic> for <duration>` |
 | Nothing is listening | error | `Not listening: <reason>` |
@@ -2388,6 +2390,9 @@ evaluation confirming it arrived on time. That row having no caller metadata
 is expected, since nothing called in at that moment. In the dashboard it says
 "Evaluated by SolidPing every period".
 
+A [result script](./result-script.md) (since v0.80) judges a beat by the data
+sent with it.
+
 Evaluation messages:
 
 | Situation | Message |
@@ -2396,6 +2401,7 @@ Evaluation messages:
 | The last beat was `up` but is now older than the period | `Heartbeat overdue` |
 | The last beat reported failure (`?status=down`) | `Last heartbeat reported failure` |
 | The last beat reported an error (`?status=error`) | `Last heartbeat reported error` |
+| The [result script](./result-script.md) refused the last beat, or gave it a warning | The same, or `Last heartbeat reported a warning`, followed by the script's message |
 | A `running` beat is still inside the 2× period grace window | `Run in progress` |
 | A `running` beat exceeded that window | `Run started but never completed` |
 | No beat on record at all | `No heartbeat received` |
@@ -2701,6 +2707,7 @@ All check types support these common options:
 | `recoveryPeriodSeconds` | Seconds of passing results before the incident resolves (`0` = on the first success) | `120` |
 | `reminderIntervalSeconds` | Re-notify the channels every this many seconds while an incident is open and unacknowledged: `0` off, or `900` to `86400`. See [Reminders](./incidents.md#reminders) | `null` (organization default, itself off) |
 | `ipVersion` | Address family to probe over (`auto`, `ipv4`, `ipv6`) | `auto` |
+| `resultScript` | JavaScript that judges the result, see [Result script](./result-script.md) | - |
 | `quietIncidents` | Alert without a listed incident, see [Alerts without an incident](./incidents.md#quiet) | `false` |
 | `inverted` | Report a succeeding check as down and a failing one as up — see [Inverted result](#inverted-result) | `false` |
 
@@ -2851,6 +2858,15 @@ UDP- and ICMP-based types (`icmp`, `udp`, `ntp`, `snmp`, `dns`, `dnsbl`, `sip`,
 `a2s`) cannot tunnel — an SSH `direct-tcpip` forward and a SOCKS5 `CONNECT` are
 TCP only. The dashboard only shows the option on types that support it, driven
 by `supportsTunnel` on `/api/v1/orgs/{org}/check-types`.
+
+### Result script {#result-script}
+
+*Since v0.80.*
+
+A few lines of JavaScript can judge the result of a check: a value sent with a
+heartbeat, an MQTT message, the body of an HTTP response. The script returns
+`true` or `false`, or a status with a message and metrics. See
+[Result script](./result-script.md).
 
 ### Inverted result {#inverted-result}
 

@@ -1,0 +1,114 @@
+package heartbeat_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/db/models"
+)
+
+func (s *heartbeatHandlerSetup) setScript(t *testing.T, script string, inverted bool) {
+	t.Helper()
+
+	config := models.JSONMap{"token": testToken, checkerdef.ResultScriptConfigKey: script}
+	require.NoError(t, s.dbSvc.UpdateCheck(t.Context(), s.check.UID,
+		&models.CheckUpdate{Config: &config, Inverted: &inverted}))
+}
+
+func (s *heartbeatHandlerSetup) post(t *testing.T, query, body string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, s.url()+query, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+testToken)
+
+	rec := httptest.NewRecorder()
+	s.router.ServeHTTP(rec, req)
+
+	return rec
+}
+
+// The script judges the data sent with the beat (spec 2026-12-29-01).
+func TestHeartbeatResultScript(t *testing.T) {
+	t.Parallel()
+
+	const script = `return { status: value.rows > 0 ? "up" : "down",
+		output: { message: value.rows + " rows" }, metrics: { rows: value.rows } };`
+
+	tests := []struct {
+		name        string
+		query       string
+		body        string
+		inverted    bool
+		wantStatus  models.ResultStatus
+		wantMessage string
+		notRun      bool
+	}{
+		{name: "good value", body: `{"rows":3}`, wantStatus: models.ResultStatusUp, wantMessage: "Heartbeat received"},
+		{name: "bad value", body: `{"rows":0}`, wantStatus: models.ResultStatusDown, wantMessage: "0 rows"},
+		{name: "no value", body: ``, wantStatus: models.ResultStatusError, wantMessage: ""},
+		{
+			name: "inverted after the script", body: `{"rows":0}`, inverted: true,
+			wantStatus: models.ResultStatusUp, wantMessage: "0 rows",
+		},
+		{
+			name: "a failure beat is not judged", query: "?status=down", body: `{"rows":3}`,
+			wantStatus: models.ResultStatusDown, notRun: true,
+		},
+		{
+			name: "a start beat is not judged", query: "?status=running", body: `{"rows":0}`,
+			wantStatus: models.ResultStatusRunning, notRun: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+			s := newHeartbeatHandlerSetup(t)
+			s.setScript(t, script, tt.inverted)
+
+			rec := s.post(t, tt.query, tt.body)
+			r.Equal(http.StatusOK, rec.Code, rec.Body.String())
+
+			row := s.lastResult(t)
+			r.Equal(int(tt.wantStatus), *row.Status, "output: %v", row.Output)
+
+			if tt.wantMessage != "" {
+				r.Equal(tt.wantMessage, row.Output["message"])
+			}
+
+			_, ran := row.Output[checkerdef.OutputKeyResultScript]
+			r.Equal(!tt.notRun, ran)
+		})
+	}
+}
+
+// A sender that beats faster than the scripts may run is told so, and the beat
+// is not recorded as good.
+func TestHeartbeatResultScriptRateLimit(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	s := newHeartbeatHandlerSetup(t)
+	s.setScript(t, `return true;`, false)
+
+	var limited *httptest.ResponseRecorder
+
+	for range 60 {
+		if rec := s.post(t, "", `{}`); rec.Code != http.StatusOK {
+			limited = rec
+
+			break
+		}
+	}
+
+	r.NotNil(limited, "60 beats in a row pass the burst")
+	r.Equal(http.StatusTooManyRequests, limited.Code, limited.Body.String())
+}
