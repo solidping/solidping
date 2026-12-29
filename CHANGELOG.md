@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.80.0](https://github.com/solidping/solidping/compare/v0.79.1...v0.80.0) (2026-12-29)
+
+
+### Features
+
+* **assertions:** time-relative values ($now, $nowMs) in numeric JSONPath assertions ([c5bda18](https://github.com/solidping/solidping/commit/c5bda18ac30d531c9bb081ee4d68592a71f6cd4c))
+
+
+### Bug Fixes
+
+* **checkjs:** accept whole numbers in sub-check configs ([c5bda18](https://github.com/solidping/solidping/commit/c5bda18ac30d531c9bb081ee4d68592a71f6cd4c))
+* **checks:** keep a relaying location out of the chosen regions ([#1922](https://github.com/solidping/solidping/issues/1922)) ([2bda7bd](https://github.com/solidping/solidping/commit/2bda7bd9df6e774f59bb668fbc363a6265030957))
+* **deps:** update go dependencies (non-major) ([#1920](https://github.com/solidping/solidping/issues/1920)) ([79e2032](https://github.com/solidping/solidping/commit/79e2032f258b62b5c5aeeeb057903c0da795d783))
+
 ## [0.79.1](https://github.com/solidping/solidping/compare/v0.79.0...v0.79.1) (2026-12-29)
 
 
