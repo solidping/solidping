@@ -36,6 +36,7 @@ export function AgentWarnings({
 
   return warnings.map((warning) => {
     const key = agentWarningKey(warning.code);
+    const relayed = key === "cannotRun" ? relay : undefined;
 
     return (
       <Alert
@@ -44,9 +45,13 @@ export function AgentWarnings({
         data-testid={`check-agent-warning-${key ?? "other"}`}
       >
         <AlertTriangle />
-        <AlertDescription className="space-y-1">
+        <AlertDescription className="space-y-2">
           <span className="block">
-            {key ? t(`agentChoice.warnings.${key}`, { agent: agentName }) : warning.message}
+            {relayed
+              ? t("agentChoice.warnings.cannotRunRelay", { agent: agentName, location: relayed.location })
+              : key
+                ? t(`agentChoice.warnings.${key}`, { agent: agentName })
+                : warning.message}
           </span>
           {key === "notMonitored" && canManageLocations && (
             <Link
@@ -58,17 +63,16 @@ export function AgentWarnings({
               {t("agentChoice.restoreMonitor")}
             </Link>
           )}
-          {key === "cannotRun" && relay && (
+          {relayed && (
             <Button
               type="button"
-              variant="link"
               size="sm"
-              className="h-auto whitespace-normal p-0 text-left"
-              disabled={relay.isPending}
-              onClick={relay.onUse}
+              className="h-auto min-h-9 whitespace-normal"
+              disabled={relayed.isPending}
+              onClick={relayed.onUse}
               data-testid="check-agent-use-relay"
             >
-              {t("tunnel.location.useInstead", { location: relay.location })}
+              {t("tunnel.location.useAsRelay", { location: relayed.location })}
             </Button>
           )}
         </AlertDescription>

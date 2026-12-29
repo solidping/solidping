@@ -1588,7 +1588,8 @@
       "monitorOn": "The monitor of {{location}} is on again: it alerts when the location is offline.",
       "monitorFailed": "The monitor of {{location}} is off and could not be turned on. Ask an administrator to turn it on in the private locations.",
       "typeNotRun": "Its agents cannot run {{type}} checks.",
-      "useInstead": "Run it on SolidPing's servers, through {{location}}"
+      "useInstead": "Run it on SolidPing's servers, through {{location}}",
+      "useAsRelay": "Use {{location}} as a relay"
     }
   },
   "web": {
@@ -2577,6 +2578,7 @@
     "warnings": {
       "suggested": "This check looks at the agent's own machine. Choose the agent it runs on.",
       "cannotRun": "{{agent}} does not support this check type: the check will not run there.",
+      "cannotRunRelay": "{{agent}} cannot run this type of check itself, so the check does not run. {{location}} can relay it: SolidPing's servers run the check, and an agent of {{location}} opens the connection.",
       "noIcmp": "{{agent}} cannot send ICMP pings: the check will not run there.",
       "secrets": "{{agent}} cannot read this check's secrets yet. The check will not run until they are shared with it or entered again.",
       "notMonitored": "Nobody is alerted if {{agent}} goes offline: the monitor of its location is off."

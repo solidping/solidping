@@ -102,6 +102,8 @@ interface ValidateResponse {
 export interface CheckValidationResult {
   errors: FieldError[];
   warnings: FieldError[];
+  /** The agent the findings are about: they lag the form by the debounce. */
+  validatedAgentUid: string | undefined;
 }
 
 /** The not-yet-saved check shape sent to the validate endpoint. Everything
@@ -148,6 +150,7 @@ export function useCheckValidationResult(
   } = input;
   const [errors, setErrors] = useState<FieldError[]>([]);
   const [warnings, setWarnings] = useState<FieldError[]>([]);
+  const [validatedAgentUid, setValidatedAgentUid] = useState<string>();
   const isFirstRender = useRef(true);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -196,6 +199,7 @@ export function useCheckValidationResult(
 
         setErrors(resp.valid ? [] : (resp.fields ?? []).map(localizeFieldError));
         setWarnings((resp.warnings ?? []).map(localizeFieldError));
+        setValidatedAgentUid(agentUid);
       } catch {
         // Silently ignore validation errors (network issues, etc.)
         setErrors([]);
@@ -224,7 +228,7 @@ export function useCheckValidationResult(
     debounceMs,
   ]);
 
-  return { errors, warnings };
+  return { errors, warnings, validatedAgentUid };
 }
 
 /** Errors only — the long-standing shape, kept for call sites that do not care

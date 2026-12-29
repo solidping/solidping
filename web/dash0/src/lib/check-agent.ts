@@ -11,11 +11,14 @@ export function agentLocation(
   return placement !== "auto" && regions.length === 1 && regions[0].startsWith("@") ? regions[0] : null;
 }
 
+/** The chosen agent does not run the check type. */
+export const AGENT_CANNOT_RUN_TYPE = "AGENT_CANNOT_RUN_TYPE";
+
 /** The advisory codes of the server on `agentUid`, and the catalog text of
  * each under `checks:agentChoice.warnings`. */
 const AGENT_WARNINGS: Record<string, string> = {
   AGENT_CHOICE_SUGGESTED: "suggested",
-  AGENT_CANNOT_RUN_TYPE: "cannotRun",
+  [AGENT_CANNOT_RUN_TYPE]: "cannotRun",
   AGENT_NO_ICMP: "noIcmp",
   AGENT_CANNOT_READ_SECRETS: "secrets",
   AGENT_NOT_MONITORED: "notMonitored",

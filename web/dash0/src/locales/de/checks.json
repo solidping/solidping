@@ -1588,7 +1588,8 @@
       "monitorOn": "Die Überwachung von {{location}} ist wieder eingeschaltet: Sie alarmiert, wenn der Standort offline ist.",
       "monitorFailed": "Die Überwachung von {{location}} ist aus und konnte nicht eingeschaltet werden. Bitten Sie einen Administrator, sie bei den privaten Standorten einzuschalten.",
       "typeNotRun": "Seine Agenten können keine {{type}}-Checks ausführen.",
-      "useInstead": "Auf den Servern von SolidPing ausführen, über {{location}}"
+      "useInstead": "Auf den Servern von SolidPing ausführen, über {{location}}",
+      "useAsRelay": "{{location}} als Relay verwenden"
     }
   },
   "web": {
@@ -2577,6 +2578,7 @@
     "warnings": {
       "suggested": "Dieser Check betrachtet die eigene Maschine des Agenten. Wählen Sie den Agenten, auf dem er läuft.",
       "cannotRun": "{{agent}} unterstützt diesen Check-Typ nicht: Der Check wird dort nicht ausgeführt.",
+      "cannotRunRelay": "{{agent}} kann diesen Check-Typ nicht selbst ausführen, daher läuft der Check nicht. {{location}} kann ihn weiterleiten: Die Server von SolidPing führen den Check aus, und ein Agent von {{location}} öffnet die Verbindung.",
       "noIcmp": "{{agent}} kann keine ICMP-Pings senden: Der Check wird dort nicht ausgeführt.",
       "secrets": "{{agent}} kann die Geheimnisse dieses Checks noch nicht lesen. Der Check läuft erst, wenn sie mit ihm geteilt oder erneut eingegeben werden.",
       "notMonitored": "Niemand wird benachrichtigt, wenn {{agent}} offline geht: Der Monitor seines Standorts ist ausgeschaltet."

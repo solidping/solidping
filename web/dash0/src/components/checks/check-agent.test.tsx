@@ -102,7 +102,8 @@ describe("AgentSelect", () => {
     const onUse = vi.fn();
     renderSelect({ value: "u-umbrel", warnings, relay: { location: "Office", isPending: false, onUse } });
     const offer = screen.getByTestId("check-agent-use-relay");
-    expect(offer.textContent).toBe("Run it on SolidPing's servers, through Office");
+    expect(offer.textContent).toBe("Use Office as a relay");
+    expect(screen.getByTestId("check-agent-warning-cannotRun").textContent).toContain("Office can relay it");
     fireEvent.click(offer);
     expect(onUse).toHaveBeenCalledOnce();
   });

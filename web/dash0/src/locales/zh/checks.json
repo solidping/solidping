@@ -1558,7 +1558,8 @@
       "monitorOn": "{{location}} 的存活监控已重新开启：该位置离线时会发出告警。",
       "monitorFailed": "{{location}} 的存活监控已关闭，且无法开启。请让管理员在私有位置中开启它。",
       "typeNotRun": "其代理无法运行 {{type}} 监控项。",
-      "useInstead": "在 SolidPing 服务器上运行，经由 {{location}}"
+      "useInstead": "在 SolidPing 服务器上运行，经由 {{location}}",
+      "useAsRelay": "将 {{location}} 用作中继"
     }
   },
   "web": {
@@ -2485,6 +2486,7 @@
     "warnings": {
       "suggested": "此检查查看的是代理自身的机器。请选择运行它的代理。",
       "cannotRun": "{{agent}} 不支持此检查类型：检查不会在其上运行。",
+      "cannotRunRelay": "{{agent}} 自身无法运行此类检查，因此检查没有运行。{{location}} 可以中继：由 SolidPing 服务器运行检查，由 {{location}} 的代理打开连接。",
       "noIcmp": "{{agent}} 无法发送 ICMP ping：检查不会在其上运行。",
       "secrets": "{{agent}} 尚无法读取此检查的机密。在与其共享或重新输入之前，检查不会运行。",
       "notMonitored": "{{agent}} 离线时不会有人收到告警：其位置的监控已关闭。"
