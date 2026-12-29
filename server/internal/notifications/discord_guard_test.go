@@ -2,6 +2,7 @@ package notifications
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -196,6 +197,25 @@ func sendDiscord(t *testing.T, fake *discordFake, db *mockDBService, payload *Pa
 	return writes
 }
 
+// lastDiscordBody is the JSON body of the last "METHOD path" call.
+func lastDiscordBody(t *testing.T, fake *discordFake, write string) string {
+	t.Helper()
+
+	calls := messageWrites(fake)
+	for i := len(calls) - 1; i >= 0; i-- {
+		if calls[i].Method+" "+calls[i].Path == write {
+			body, err := json.Marshal(calls[i].Body)
+			require.NoError(t, err)
+
+			return string(body)
+		}
+	}
+
+	require.Fail(t, "no such call", write)
+
+	return ""
+}
+
 // followUpEvents land under the alert; the bool tells if they also rewrite it.
 var followUpEvents = map[string]bool{ //nolint:gochecknoglobals // test table
 	eventTypeIncidentReminder:       false,
@@ -237,11 +257,29 @@ func TestDiscordSender_TwoServers(t *testing.T) {
 	r.Equal([]string{"POST /channels/C-B/messages", "POST /channels/C-B/messages/M-2/threads"},
 		sendDiscord(t, fake, db, discordEvent(t, eventTypeIncidentCreated, "conn-b", second)))
 
+	for _, write := range []string{"POST /channels/C-A/messages", "POST /channels/C-B/messages"} {
+		alert := lastDiscordBody(t, fake, write)
+		r.Contains(alert, "API health", write)
+		r.Contains(alert, "Acknowledge", write)
+	}
+
 	for event, edits := range followUpEvents {
 		r.Equal(threadFollowUp("C-A", "M-1", edits),
 			sendDiscord(t, fake, db, discordEvent(t, event, "conn-a", first)), event)
 		r.Equal(threadFollowUp("C-B", "M-2", edits),
 			sendDiscord(t, fake, db, discordEvent(t, event, "conn-b", second)), event)
+	}
+
+	// The resolution rewrites each server's own alert.
+	sendDiscord(t, fake, db, discordEvent(t, eventTypeIncidentResolved, "conn-a", first))
+	sendDiscord(t, fake, db, discordEvent(t, eventTypeIncidentResolved, "conn-b", second))
+
+	for _, write := range []string{
+		"PATCH /channels/C-A/messages/M-1", "PATCH /channels/C-B/messages/M-2",
+	} {
+		resolved := lastDiscordBody(t, fake, write)
+		r.Contains(resolved, "resolved API health incident", write)
+		r.NotContains(resolved, "Acknowledge", write)
 	}
 
 	// A reply in either thread finds the incident and the integration.
@@ -273,6 +311,10 @@ func TestDiscordSender_DMAndChannelOfTheSameServer(t *testing.T) {
 		sendDiscord(t, fake, db, discordEvent(t, eventTypeIncidentResolved, "conn-ch", channel)))
 	r.Equal([]string{"PATCH /channels/" + discordTestDMChannel + "/messages/M-2", dmPost},
 		sendDiscord(t, fake, db, discordEvent(t, eventTypeIncidentResolved, "conn-dm", direct)))
+
+	// The DM's follow-up links to its own alert, the channel's to no DM.
+	r.Contains(lastDiscordBody(t, fake, dmPost), "/channels/@me/"+discordTestDMChannel+"/M-2")
+	r.NotContains(lastDiscordBody(t, fake, "POST /channels/T-M-1/messages"), "/channels/@me/")
 }
 
 // TestDiscordSender_IncidentOpenDuringUpgrade: the single entry of an incident
