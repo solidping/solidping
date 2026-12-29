@@ -10,7 +10,7 @@ SolidPing is open source under the [AGPL-3.0](https://github.com/solidping/solid
 
 ## The short version
 
-- **Every feature is free on a self-hosted SolidPing.** There is no "enterprise edition" and no feature held back for a paid plan: SSO, SAML, LDAP, private locations, status pages, on-call and white-labeling are all in the same binary.
+- **Every feature is free on a self-hosted SolidPing.** There is no "enterprise edition" and no feature held back for a paid plan: SSO, SAML, LDAP, private locations, status pages and on-call are all in the same binary. The one thing off by default is [white labeling](./features/status-pages.md#white-label) of status pages, which a super admin can turn on.
 - **There is no limit on what you monitor.** Checks, check frequency, agents, status pages and custom domains are unlimited.
 - **An organization with more than 30 users is asked to buy a license**, at €100 per month.
 

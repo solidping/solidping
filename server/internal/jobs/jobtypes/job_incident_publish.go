@@ -115,7 +115,7 @@ func newJobPublicationService(jctx *jobdef.JobContext) *incidentpublications.Ser
 		svc.SetSubscriberNotifier(statussubscribers.NewNotifier(
 			jctx.DBService, jctx.Services.EmailSender, jctx.Services.EmailFormatter,
 			baseURL, jctx.Logger, jctx.Services.Credentials, egressGuardFrom(jctx),
-			keySourceFromConfig(jctx),
+			keySourceFromConfig(jctx), jctx.Services.Entitlements,
 		))
 	}
 

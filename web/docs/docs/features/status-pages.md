@@ -504,12 +504,23 @@ organization's name or logo.
 
 ### White label
 
-Turning on **Hide "Powered by SolidPing"** removes the footer link from the
-public page. It takes effect when your plan includes white labelling — on a
-self-hosted instance that is always, and on SolidPing Cloud it comes with a paid
-plan. The setting is stored either way, so upgrading applies it immediately with
-nothing to re-tick. The version line stays: it is information about the
-instance, not an advertisement, and support answers depend on it.
+Turning on **Hide "Powered by SolidPing"** removes SolidPing's name from what
+your visitors and subscribers see:
+
+- the footer link of the public page,
+- the preview shown when the page's link is shared in a chat or on a social
+  network: it carries your organization's name, and the page's logo instead of
+  the SolidPing banner (no image when the page has no logo),
+- the emails sent to subscribers.
+
+It takes effect when your plan includes white labelling. On SolidPing Cloud
+that is every paid plan. On a self-hosted instance it is off by default, and a
+super admin allows it for an organization in **Server → Entitlements**. The
+setting is stored either way, so upgrading applies it with nothing to re-tick.
+
+The version line stays: it is information about the instance, not an
+advertisement, and support answers depend on it. A chat application can keep
+the old preview of a link it has already shown for some time.
 
 ## Private and password-protected pages
 

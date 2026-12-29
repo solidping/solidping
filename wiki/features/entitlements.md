@@ -38,7 +38,7 @@ The OSS never models "you're on the Pro plan, so you get…". It stores the
 | `maxWhatsappPerMonth` | Outbound WhatsApp template messages per UTC calendar month. | notification dispatch (WhatsApp channel) |
 | `maxSlos` | Service-level objectives the org may hold. | `SloCreateAllowed` → [`entitlements/usage.go`](../../server/internal/entitlements/usage.go), called from [`slos/service.go` (`CreateSLO`)](../../server/internal/handlers/slos/service.go) |
 | `maxAiTokensPerDay` | LLM tokens (input + output) the org spends per UTC day on AI-authored js checks (spec 2026-10-03-07). Summed from `check.ai_usage` events. | `budgetLeft` → [`aichecks/service.go`](../../server/internal/aichecks/service.go), before every contract, generation and repair (429 `QUOTA_EXCEEDED`) |
-| `whiteLabel` | **Boolean, not a cap.** Whether the org may drop the "powered by SolidPing" badge from its status pages (spec 2026-08-21-07). | `WhiteLabelAllowed` → [`entitlements/service.go`](../../server/internal/entitlements/service.go), called from [`statuspages/service.go`](../../server/internal/handlers/statuspages/service.go) |
+| `whiteLabel` | **Boolean, not a cap.** Whether the org may take SolidPing's branding off its status pages (spec 2026-08-21-07): the "powered by" badge, the link preview and the subscriber emails. | `WhiteLabelAllowed` / `HidesBranding` → [`entitlements/service.go`](../../server/internal/entitlements/service.go), called from [`statuspages/service.go`](../../server/internal/handlers/statuspages/service.go) (public payload, path-based preview), [`app/custom_domain_routing.go`](../../server/internal/app/custom_domain_routing.go) (custom-domain preview) and [`statussubscribers/`](../../server/internal/handlers/statussubscribers/notifier.go) (emails) |
 
 **An internal check counts nowhere, in all three systems** (spec
 `2026-08-27-01`). `internal` marks server-created plumbing — the worker
@@ -83,6 +83,11 @@ the decision: the badge disappears only when the org is entitled AND the page
 sets `hideBranding`. The resolver fails CLOSED (a lookup error keeps the badge),
 because losing the badge when the plan does not include it is a silent revenue
 leak while showing it for a moment is cosmetic.
+
+`page.Settings.HideBranding()` is the stored opt-in alone. Any code whose output
+reaches a visitor or a subscriber reads `Service.HidesBranding` (or the public
+payload's `hideBranding`, already resolved), never the setting: the subscriber
+emails used to read the setting, so a Free org got them unbranded.
 
 `maxCustomDomains` is a **soft, one-directional gate**: only the transition
 from "page has no custom domain" to "page has one" is checked against the
@@ -142,11 +147,15 @@ after an upgrade or after deleting another agent.
 
 | Mode | maxChecks | maxUsers | maxChecksPerMinute | maxDeportedAgents | maxCustomDomains | maxSmsPerMonth | maxCallsPerMonth | maxWhatsappPerMonth | maxSlos | maxAiTokensPerDay | whiteLabel | Display identity |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Self-hosted | unlimited | 30 | unlimited | unlimited | unlimited | unlimited | unlimited | unlimited | unlimited | unlimited | **true** | 🏠 Self-hosted |
+| Self-hosted | unlimited | 30 | unlimited | unlimited | unlimited | unlimited | unlimited | unlimited | unlimited | unlimited | **false** | 🏠 Self-hosted |
 | SaaS | 100 | 5 | 10 | 1 | 1 | 0 | 0 | 5 | 2 | 200000 | **false** | 🆓 Free |
 
-Self-hosted gets `whiteLabel` unconditionally: an operator running their own
-instance should never have to pay to take our badge off their own status page.
+No mode grants `whiteLabel` by default since 2026-08-27 (#278): it is what a paid
+plan buys, and billing sends an explicit `true` for every paid SKU. The badge is
+the project's only distribution channel on an install we otherwise never see, so
+self-hosted does not get it either. An operator can still allow it per
+organization (**Server → Entitlements**), or flip the constant: the default is a
+request, not a lock.
 
 Self-hosted's unlimited `maxDeportedAgents` preserves the "free private
 locations" competitive positioning (see

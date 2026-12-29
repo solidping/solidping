@@ -124,6 +124,60 @@ func TestBuildStatus0MetaTags(t *testing.T) {
 	r.Contains(block, `<meta name="description" content="Our public API status" />`)
 }
 
+// TestApplyWhiteLabel pins what a white-label page's preview carries: the
+// customer's name as the site, the page's logo or no image, and never the
+// SolidPing banner. TestBuildStatus0MetaTags above is the positive control: the
+// stock page does carry both.
+func TestApplyWhiteLabel(t *testing.T) {
+	t.Parallel()
+
+	const origin = "https://status.acme.com"
+
+	tests := []struct {
+		name      string
+		orgName   string
+		logoURL   *string
+		wantSite  string
+		wantImage string
+	}{
+		{
+			name: "organization name and page logo", orgName: "Acme",
+			logoURL:  strPtr("/pub/status-page-assets/logo-uid"),
+			wantSite: "Acme", wantImage: origin + "/pub/status-page-assets/logo-uid",
+		},
+		{name: "no logo, no image", orgName: "Acme", wantSite: "Acme"},
+		{name: "blank logo, no image", orgName: "Acme", logoURL: strPtr(""), wantSite: "Acme"},
+		{name: "unnamed organization falls back to the page", orgName: " ", wantSite: "Acme Status"},
+		{name: "the name is escaped", orgName: `A&B "Co"`, wantSite: `A&amp;B &#34;Co&#34;`},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			meta := ogMetadata{Title: "Acme Status — Status", Image: origin + ogDefaultImagePath}
+			meta.applyWhiteLabel(origin, testCase.orgName, "Acme Status", testCase.logoURL)
+			block := buildStatus0MetaTags(&meta)
+
+			r.Contains(block, `<meta property="og:site_name" content="`+testCase.wantSite+`" />`)
+			r.Contains(block, `<meta name="twitter:card" content="summary" />`)
+			r.NotContains(block, "SolidPing")
+			r.NotContains(block, "og-default.png")
+
+			if testCase.wantImage == "" {
+				r.NotContains(block, "og:image")
+				r.NotContains(block, "twitter:image")
+
+				return
+			}
+
+			r.Contains(block, `<meta property="og:image" content="`+testCase.wantImage+`" />`)
+			r.Contains(block, `<meta name="twitter:image" content="`+testCase.wantImage+`" />`)
+		})
+	}
+}
+
 func TestBuildStatus0MetaTagsSpPage(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
