@@ -199,7 +199,7 @@ func TestSubscriberUpdateMailFollowsThePageLanguage(t *testing.T) {
 			reason:  "Je ontvangt dit omdat je geabonneerd bent op Acme Status.",
 			unsubscribeLine: "Afmelden: " +
 				"https://status.example.com/api/v1/public/status-subscribers/unsubscribe?token=",
-			moreInfo: "Meer informatie: https://status.example.com/s/acme/acme-status", //nolint:misspell // Dutch copy
+			moreInfo: "Meer informatie: https://acme.com/postmortems/42", //nolint:misspell // Dutch copy
 		},
 	}
 	incidentUID := "incident-1"
