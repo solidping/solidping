@@ -225,7 +225,14 @@ Revoke a personal access token. Auth: required
 Begin 2FA setup. Returns a TOTP secret and QR code URI. Auth: required
 
 ### POST /api/v1/auth/2fa/confirm
-Confirm 2FA setup by verifying a TOTP code. Auth: required
+Confirm 2FA setup by verifying a TOTP code. Signs out the user's other
+sessions, and answers the recovery codes plus an `accessToken` that replaces the
+caller's (it carries the second factor just proved). Auth: required
+
+### POST /api/v1/auth/2fa/step-up
+Prove a TOTP code on a session that did not (403 `TWO_FACTOR_STEP_UP_REQUIRED`
+on an organization that requires 2FA). Answers a new session and signs the
+current one out. Shares the attempt budget of `/2fa/verify`. Auth: required
 
 ### DELETE /api/v1/auth/2fa
 Disable 2FA for the current user. Auth: required

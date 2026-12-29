@@ -16,7 +16,7 @@
     },
     "configuration/authentication.md": {
       "sourceHash": "sha256:af80efdc8e7a89cbb7e7705e8d05403d6f5ecf3a916878eaaa30d08638e48fd6",
-      "translatedHash": "sha256:87b7bd8a989c27010d72ef6b902caf81ff36e4ab4b6abbc8251a43f00d8f4ac2"
+      "translatedHash": "sha256:66a292e858ef87dc99ee3620ea5e9993f0cce680ecd0521a4e371e07824296d0"
     },
     "configuration/data-retention.md": {
       "sourceHash": "sha256:5322362a045d267d65732700bb3180fe8393df14b4912a33e44e9b0deb309e62",
@@ -60,7 +60,7 @@
     },
     "configuration/security.md": {
       "sourceHash": "sha256:6c1c2757a5615b9f22c2d31b0d5b9c6ae0a5e41318b4f89f681196ef3e2bb365",
-      "translatedHash": "sha256:34aa711dc738fe69bac837ef3af31f729a1618e4a792fe1c16f93901e852a7fe"
+      "translatedHash": "sha256:793ab22a0465be0737a3a0242c94d021eca705c969959cbe64c1cbf59b9f1a6f"
     },
     "configuration/sms.md": {
       "sourceHash": "sha256:d47155d2af02079f9fcc79ee3fa1e757dbbdeb228b8c1fe250d217217bd6d9b8",

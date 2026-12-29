@@ -870,6 +870,7 @@ Les utilisateurs peuvent sécuriser leurs comptes avec l'authentification à deu
 - SolidPing ne s'appuie pas sur la MFA propre du fournisseur d'identité (OIDC `amr`, SAML `AuthnContextClassRef`) : un utilisateur qui a activé la 2FA est toujours interrogé.
 - Chaque code fonctionne une fois (RFC 6238 §5.2). Après l'acceptation d'un code, à la connexion ou lors de l'activation ou la désactivation de la 2FA, ce code et les précédents sont refusés comme un code erroné, et le refus compte comme une tentative échouée. Pour faire une seconde opération immédiatement, attendez le prochain code.
 - L'activation ou la désactivation de la 2FA envoie un email d'avis à l'adresse du compte.
+- L'activation de la 2FA déconnecte vos autres sessions (depuis la v0.81), qu'une organisation exige la 2FA ou non : elles ont été ouvertes sans le code. La session depuis laquelle vous l'activez continue. Les tokens d'accès personnels continuent de fonctionner.
 
 ### Exiger l'authentification à deux facteurs {#requiring-two-factor-authentication}
 
@@ -887,13 +888,15 @@ Ce que voit un membre sans second facteur :
 - Les tokens d'accès personnels et les tokens OAuth (MCP) d'un tel membre sont refusés sur cette organisation aussi. Les tokens d'agent, de heartbeat et de page de statut ne sont pas des identifiants d'utilisateur et continuent de fonctionner.
 - Une connexion via un fournisseur d'identité (OIDC, SAML, LDAP, OAuth) exige quand même un second facteur SolidPing : la MFA propre du fournisseur d'identité n'est pas encore considérée comme fiable pour cela.
 
-Ce que voit un membre dont le seul second facteur est une passkey (depuis la v0.73.0) :
+Ce que voit un membre qui a un second facteur, sur une session qui ne l'a pas prouvé (depuis la v0.73.0 pour les passkeys, la v0.81 pour les applications authenticateur) :
 
-- Avoir une passkey ne suffit pas : la session doit la prouver. Une connexion avec la passkey le fait. Une connexion par mot de passe, LDAP ou fournisseur d'identité ne le fait pas : la passkey est donc demandée au membre avant d'accéder à l'organisation. Le tableau de bord ouvre la page de sécurité du compte avec un bouton **Confirmer avec ma passkey**, puis le ramène là où il était.
-- D'ici là, les points de terminaison de l'organisation répondent `403` avec le code `TWO_FACTOR_STEP_UP_REQUIRED`, et `GET /auth/me` porte `twoFactorStepUpRequired: true`. `POST /auth/passkeys/step-up/begin` et `/finish` vérifient la passkey de l'utilisateur connecté et répondent une nouvelle session qui l'a prouvée ; la précédente est déconnectée. Chaque défi ne fonctionne qu'une fois.
+- Avoir un second facteur ne suffit pas : la session doit le prouver.
+- Avec une passkey : Une connexion avec la passkey le fait. Une connexion par mot de passe, LDAP ou fournisseur d'identité ne le fait pas : la passkey est donc demandée au membre avant d'accéder à l'organisation. Le tableau de bord ouvre la page de sécurité du compte avec un bouton **Confirmer avec ma passkey**, puis le ramène là où il était.
+- Avec une application authenticateur : chaque connexion demande le code, donc sa session le prouve, tout comme la session qui a activé la 2FA. Seule une session ouverte avant ne l'a pas fait. Elle a été déconnectée à l'activation de la 2FA, et ce qu'il en reste (son token d'accès, jusqu'à son expiration) se voit demander un code sur la même page. Une session ouverte avant la v0.73.0 se le voit demander une fois aussi.
+- D'ici là, les points de terminaison de l'organisation répondent `403` avec le code `TWO_FACTOR_STEP_UP_REQUIRED`, et `GET /auth/me` porte `twoFactorStepUpRequired: true`. `POST /auth/passkeys/step-up/begin` et `/finish` vérifient la passkey de l'utilisateur connecté, `POST /auth/2fa/step-up` vérifie un code de son application authenticateur (`{"code": "123456"}`). Les deux répondent une nouvelle session qui l'a prouvé ; la précédente est déconnectée. Chaque défi de passkey et chaque code ne fonctionne qu'une fois, et les codes erronés consomment les mêmes tentatives que la connexion.
 - Rafraîchir une session ou changer d'organisation conserve ce que la connexion a prouvé : une session par mot de passe ne devient jamais une session qui a prouvé un second facteur.
-- Les membres qui ont une application authenticateur doivent donner son code à chaque connexion : leurs sessions le prouvent donc toujours.
-- Les tokens d'accès personnels et les tokens OAuth (MCP) ne sont pas des connexions interactives : ils continuent de fonctionner pour un membre qui a une passkey, comme avant.
+- `POST /auth/2fa/confirm` répond un `accessToken` qui remplace celui de l'appelant : utilisez-le à partir de là, car le précédent ne porte pas la preuve.
+- Les tokens d'accès personnels et les tokens OAuth (MCP) ne sont pas des connexions interactives : ils continuent de fonctionner pour un membre qui a un second facteur.
 
 Les auto-hébergeurs peuvent l'exiger dans chaque organisation de l'instance :
 
