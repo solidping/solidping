@@ -28,7 +28,7 @@ Found by reading the code at `456b1e95a`, not reproduced on a running server.
 
 - A changed API: new response fields, a new `with` value and a new query parameter, so an OpenAPI change.
 - More than 4 source files: results service, both SQL dialects, archive, incident snapshot, three dashboard pages, every locale.
-- Product decisions the issue leaves open (see Open questions).
+- Product decisions the issue leaves open (see Resolved open questions).
 
 ## Proposal
 
@@ -72,11 +72,11 @@ One helper decides whether the agent is shown, for the three places. It is shown
 - `web/docs/docs/features/private-locations.md`, near "Run a check on one agent": how to find the agent that fails, with the version that introduces it (`Since vX.Y`).
 - `wiki/api-specification/`: the results page.
 
-## Open questions
+## Resolved open questions
 
-1. **When is the agent shown?** Recommended: only when the location has several agents, as the issue suggests, plus always on the result detail and in the incident. Trade-off: with a single agent the table hides which one it is, but the location already says it.
-2. **Is the optional filter part of this?** Recommended: yes, on the results of one check. The column is stored and both dialects only need one more condition. Trade-off: no filter across the whole organization, which would need an index on the largest table.
-3. **Which name after a rename?** Recommended: the current name on results, the name at that time in an incident. Trade-off: the two can differ after a rename, but the incident stays readable once the agent is deleted.
+1. **When is the agent shown?** (autopilot: recommended answer) In the results table, show it only when the location has several agents (the helper of section 4). On the result detail and in the incident, always show it when the API returns it.
+2. **Is the optional filter part of this?** (autopilot: recommended answer) Yes: build it, on the results of one check only (`checkUid` required). Do not add a filter across the organization.
+3. **Which name after a rename?** (autopilot: recommended answer) Use the current name on results, and the name at that time in an incident.
 
 ## Out of scope
 
