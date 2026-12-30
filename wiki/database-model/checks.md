@@ -185,6 +185,8 @@ check per region.
 | lease_worker_uid | uuid | FK to workers (assigned worker) |
 | lease_expires_at | timestamptz | Lease expiration |
 | lease_token | text | Random ID of the claim that holds the lease; a release must present it |
+| lease_boot_id | text | Agent process (`agent_boots.boot_id`) that claimed the lease, NULL for an in-process worker |
+| revoked_lease_token | text | Token of the last lease freed because another process of the same agent connected |
 | lease_starts | smallint | Execution attempt counter |
 | run_requested_at | timestamptz | Run request parked while the job was leased ("Run now", or a check edit mid-run); every release makes the job due at it and clears it, a fresh claim clears it. NULL: none pending (spec 2026-10-12-05) |
 

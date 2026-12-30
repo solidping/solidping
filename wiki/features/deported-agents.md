@@ -202,11 +202,36 @@ plain words, then `agent is still refused by the server` at WARN for each dial.
 
 The agent also sends `X-Sp-Agent-Boot-Id` (and `bootId` in the enroll frame): a
 random ID generated once per process (spec 2026-11-14-03). It is not signed. The
-server stores it on the agent's `workers` row (`boot_id`) and, when it changes,
-frees the check-job leases the previous process left, so a restarted agent runs
-them at once instead of after `lease_expires_at`. A reconnect with the same boot
-ID (a network blip) keeps its in-flight leases. An agent that sends none keeps
-the old behaviour.
+server records every process of an agent in `agent_boots` (`agentboots`, spec
+2026-12-30-01) and the process that claimed each lease in
+`check_jobs.lease_boot_id`. When a process connects
+(`checkjobsvc.ReleaseLeasesOnNewBoot`):
+
+- **Known boot ID**: a reconnect (a network blip). Nothing is freed, whatever
+  other process connected in between.
+- **New one, no other process has an open connection**: a restart. The leases
+  the previous process left are freed before the hello, so the agent runs those
+  jobs at once instead of after `lease_expires_at`.
+- **New one, another process has an open connection** (a rolling update, a power
+  cut the server has not noticed yet, or two processes with the same keys): the
+  server asks for a sign of life. `agent.probe` goes through the notifier, every
+  replica pings its connections of that agent, and after 5 seconds only the
+  leases of the processes that stayed silent are freed, followed by a
+  `jobs-available`. The hello and the claims of the new process do not wait. If it
+  disconnects meanwhile, the leases expire normally.
+
+`last_seen_at` and `first_seen_at` are on the database's clock, so replicas
+compare. A lease freed this way leaves its token in
+`check_jobs.revoked_lease_token`, and the late result logs "its lease was
+released when another process of the same agent connected". An agent that sends
+no boot ID frees nothing: its leases expire.
+
+**Shared identity.** Two processes seen within the liveness window, the older one
+still seen 2 minutes after the newer one first connected
+(`agentboots.FindShared`): the agent list has `identitySharedSince`, the
+dashboard shows a badge and an alert, and the server logs one WARN per agent, per
+hour and per replica with both boot IDs. No event and no email. `connRegistry`
+keeps one connection per agent, so an unsolicited request can reach either process.
 
 ### 3. Job flow
 

@@ -26,8 +26,10 @@ Auth (agent credentials, two phases):
   timestamp bounds replay windows and the nonce makes each signature
   single-use.
 - Both phases carry the agent's per-process boot ID (`bootId` in the enroll
-  frame, `X-Sp-Agent-Boot-Id` on reconnect, optional). A changed boot ID frees
-  the leases of the agent's previous process (spec 2026-11-14-03).
+  frame, `X-Sp-Agent-Boot-Id` on reconnect, optional). A boot ID the
+  server never saw frees the leases of the agent's previous process, unless that
+  process is still alive (specs 2026-11-14-03 and 2026-12-30-01, see
+  [deported agents](../features/deported-agents.md)).
 
 ### POST /api/v1/agent/enroll-device
 Enrollment of a device: a board (ESP32) set up from a phone. Either it was given
@@ -228,6 +230,8 @@ the moved checks whose secrets the target cannot open yet.
 
 The agent list gives `dedicatedChecks`, the checks that only run on each agent,
 and keeps a deleted agent (status `deleted`) while it has some.
+`identitySharedSince` (nullable timestamp) is set while two live processes use
+the keys of the agent: when the second one was first seen (spec 2026-12-30-01).
 
 ### POST /api/v1/orgs/:org/agents/:uid/rotate-sealing-key
 Ask a connected agent to rotate its sealing key (issue #1177 part B). The

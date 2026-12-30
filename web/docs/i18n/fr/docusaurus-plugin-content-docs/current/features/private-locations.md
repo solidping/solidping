@@ -636,13 +636,37 @@ découverte, avec le compte de service de son propre pod et sans identifiant sto
 Enrôlez plusieurs agents dans la même localisation — chacun avec **sa propre** identité
 (propre Secret) et un jeton d'enrôlement chacun. Ils partagent le travail via le même mécanisme de
 bail que les workers cloud — si un agent meurt, ses baux expirent et un frère reprend les
-contrôles, sauf ceux qui [s'exécutent sur un seul agent](#run-on-one-agent). Ne pointez jamais deux répliques de pod vers le même Secret de clés : deux agents
-présentant la même identité sont indiscernables pour le serveur, donnez donc à chaque réplique la
-sienne.
+contrôles, sauf ceux qui [s'exécutent sur un seul agent](#run-on-one-agent). Ne pointez jamais deux répliques de pod vers le
+même Secret de clés : donnez à chaque réplique le sien, sinon elles
+[partagent une même identité](#shared-identity).
 
 Comme l'agent en fonctionnement ne conserve aucun état local, le Deployment n'a besoin d'aucun
 volume, d'aucun `fsGroup`, ni d'aucun `strategy: Recreate` — il peut utiliser la mise à jour
 déroulante par défaut et être replanifié sur n'importe quel nœud librement.
+
+#### Deux processus avec la même identité {#shared-identity}
+
+Since v0.81, la page Localisations privées affiche un badge **Identité partagée** sur un agent quand
+deux processus en cours d'exécution utilisent ses clés, et la page de l'agent indique quoi faire.
+La cause est en général un volume de données copié, un second conteneur démarré avec les mêmes
+`SP_AGENT_KEYS`, ou deux répliques qui lisent le même Secret de clés.
+
+Le badge apparaît quand les deux processus ont tourné côte à côte pendant 2 minutes. Un redémarrage
+ou une mise à jour déroulante se chevauche moins longtemps, et ne l'affiche donc pas. SolidPing
+n'envoie aucun e-mail à ce sujet.
+
+Les contrôles continuent de s'exécuter, et chaque exécution n'est faite que par un des deux
+processus. Mais le serveur voit un seul agent là où il y en a deux : il ne peut pas vous dire que
+l'un d'eux s'est arrêté, et une demande ponctuelle comme une capture d'écran peut atteindre l'un ou
+l'autre.
+
+Pour corriger, faites l'une de ces actions :
+
+- **Arrêtez le processus dont vous n'avez pas besoin.** Le badge disparaît tout seul quelques
+  minutes plus tard.
+- **Donnez au second sa propre identité.** Arrêtez-le, supprimez les clés qu'il a copiées (son
+  volume de données, ou ses `SP_AGENT_KEYS`), puis
+  [créez un jeton d'enrôlement](#2-mint-an-enrollment-token) et démarrez-le avec ce jeton.
 
 ## Savoir quand un agent passe hors ligne {#knowing-when-an-agent-goes-offline}
 

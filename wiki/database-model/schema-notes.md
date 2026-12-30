@@ -68,6 +68,8 @@ Moved from the backend agent file. Read when changing organizations, slugs, para
 - `lease_worker_uid` - Worker assigned to execute
 - `lease_expires_at` - Lease timeout
 - `lease_token` - Random ID of the claim that holds the lease; a release must present it
+- `lease_boot_id` - Agent process that claimed the lease (NULL for an in-process worker)
+- `revoked_lease_token` - Token of the last lease freed because another process of the same agent connected
 - `lease_starts` - Execution attempt counter (0-1 normal, 10 indicates crash)
 
 **results** - Time-series monitoring data — both raw check executions and rollups
