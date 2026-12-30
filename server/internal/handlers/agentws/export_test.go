@@ -43,3 +43,15 @@ func (h *Handler) SetRotationTTL(ttl time.Duration) {
 func (h *Handler) SetKeyStrength(strength func(recipient string) (int, error)) {
 	h.keyStrength = strength
 }
+
+// SetSignOfLifeTimeout overrides how long a new agent process waits for a sign
+// of life of the others.
+func (h *Handler) SetSignOfLifeTimeout(d time.Duration) {
+	h.signOfLifeTimeout = d
+}
+
+// SetSharedOverlap overrides how long two processes must be seen side by side
+// before the identity counts as shared.
+func (h *Handler) SetSharedOverlap(d time.Duration) {
+	h.sharedOverlap = d
+}

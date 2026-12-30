@@ -257,17 +257,8 @@ type Service interface {
 	// Returns the number of jobs freed.
 	ReleaseWorkerLeases(ctx context.Context, workerUID string, claimedBefore time.Time) (int, error)
 
-	// ReleaseLeasesOnNewBoot records bootID, the random ID a deported agent
-	// process sends on enroll and reconnect, on its workers row, and frees
-	// the worker's leases (ReleaseWorkerLeases) only when it replaces a
-	// DIFFERENT stored boot ID (spec 2026-11-14-03). A reconnect from the
-	// same process (a network blip) keeps its in-flight leases, so the result
-	// it submits afterwards is still accepted. An empty bootID (an agent too
-	// old to send one) does nothing. A first report on a row that has none
-	// only stores it: there is no way to tell whether the process changed.
-	// Both writes share one transaction, so a failed release leaves the old
-	// boot ID in place and the next connection tries again.
-	ReleaseLeasesOnNewBoot(ctx context.Context, workerUID string, bootID string) (int, error)
+	// AgentBootRelease: the leases a restarted agent process left behind.
+	AgentBootRelease
 }
 
 // serviceImpl implements the Service interface.
@@ -449,7 +440,7 @@ func (s *serviceImpl) ClaimJobs(
 
 		if len(jobs) > 0 {
 			// Update each job with lease info
-			if err := s.updateJobsWithLease(ctx, tx, jobs, workerUID, now, isPostgres); err != nil {
+			if err := s.updateJobsWithLease(ctx, tx, jobs, leaseHolder{workerUID: workerUID}, now, isPostgres); err != nil {
 				return err
 			}
 
@@ -513,7 +504,7 @@ func (s *serviceImpl) ClaimJobsForCheck(
 			return nil
 		}
 
-		if err := s.updateJobsWithLease(ctx, tx, jobs, workerUID, now, isPostgres); err != nil {
+		if err := s.updateJobsWithLease(ctx, tx, jobs, leaseHolder{workerUID: workerUID}, now, isPostgres); err != nil {
 			return err
 		}
 
@@ -545,6 +536,9 @@ type AgentScope struct {
 	// (check_jobs.agent_uid) is only handed to that one, online or not (spec
 	// 2026-12-28-01). Empty: only the jobs any agent may take.
 	AgentUID string
+	// BootID is the process of the agent that claims (check_jobs.lease_boot_id).
+	// It widens nothing: it only names the owner of the leases. Empty: unknown.
+	BootID string
 	// System marks a platform-operated agent, whose scope is the region alone
 	// (the same scope the in-cluster DirectBackend claims with). Tenant-private
 	// agents leave it false.
@@ -783,6 +777,8 @@ func (s *serviceImpl) ClaimJobsForAgent(
 		return nil, 0, err
 	}
 
+	holder := leaseHolder{workerUID: workerUID, bootID: scope.BootID}
+
 	var jobs []*models.CheckJob
 	var nextIn time.Duration
 
@@ -815,7 +811,7 @@ func (s *serviceImpl) ClaimJobsForAgent(
 		}
 
 		if len(jobs) > 0 {
-			if err := s.updateJobsWithLease(ctx, tx, jobs, workerUID, now, isPostgres); err != nil {
+			if err := s.updateJobsWithLease(ctx, tx, jobs, holder, now, isPostgres); err != nil {
 				return err
 			}
 
@@ -888,7 +884,7 @@ func (s *serviceImpl) ClaimPassiveJobs(
 		}
 
 		if len(jobs) > 0 {
-			if err := s.updateJobsWithLease(ctx, tx, jobs, workerUID, now, isPostgres); err != nil {
+			if err := s.updateJobsWithLease(ctx, tx, jobs, leaseHolder{workerUID: workerUID}, now, isPostgres); err != nil {
 				return err
 			}
 
@@ -1331,17 +1327,25 @@ func (s *serviceImpl) selectAvailableJobs(
 	return nil
 }
 
+// leaseHolder is who claims a lease.
+type leaseHolder struct {
+	workerUID string
+	// bootID is the agent process that claims, empty for an in-process worker
+	// or an agent that sends no boot ID.
+	bootID string
+}
+
 // updateJobsWithLease updates each job with lease information.
 func (s *serviceImpl) updateJobsWithLease(
 	ctx context.Context,
 	tx bun.Tx,
 	jobs []*models.CheckJob,
-	workerUID string,
+	holder leaseHolder,
 	now time.Time,
 	isPostgres bool,
 ) error {
 	for _, job := range jobs {
-		if err := s.updateSingleJobLease(ctx, tx, job, workerUID, now, isPostgres); err != nil {
+		if err := s.updateSingleJobLease(ctx, tx, job, holder, now, isPostgres); err != nil {
 			return err
 		}
 	}
@@ -1354,7 +1358,7 @@ func (s *serviceImpl) updateSingleJobLease(
 	ctx context.Context,
 	tx bun.Tx,
 	job *models.CheckJob,
-	workerUID string,
+	holder leaseHolder,
 	now time.Time,
 	isPostgres bool,
 ) error {
@@ -1370,12 +1374,20 @@ func (s *serviceImpl) updateSingleJobLease(
 	}
 	leaseExpiresAt := latest.Add(LeaseDuration(job, s.checkTimeout, s.leaseMargin))
 
+	// NULL unless an agent process claims: a claim never inherits the boot ID
+	// of the lease before it.
+	var bootID *string
+	if holder.bootID != "" {
+		bootID = &holder.bootID
+	}
+
 	// Update the job
 	leaseToken := uuid.NewString()
 	update := tx.NewUpdate().
 		Model((*models.CheckJob)(nil)).
-		Set("lease_worker_uid = ?", workerUID).
+		Set("lease_worker_uid = ?", holder.workerUID).
 		Set("lease_token = ?", leaseToken).
+		Set("lease_boot_id = ?", bootID).
 		Set("lease_expires_at = ?", leaseExpiresAt).
 		Set("lease_starts = lease_starts + 1").
 		Set("updated_at = ?", now).
@@ -1430,7 +1442,8 @@ func (s *serviceImpl) updateSingleJobLease(
 	}
 
 	// Update the job object with new lease info for return
-	job.LeaseWorkerUID = &workerUID
+	job.LeaseWorkerUID = &holder.workerUID
+	job.LeaseBootID = bootID
 	job.LeaseExpiresAt = &leaseExpiresAt
 	job.LeaseToken = &leaseToken
 	job.ClaimedAt = &claimedAt
@@ -1526,6 +1539,7 @@ func (s *serviceImpl) ReleaseLease(
 		Set("lease_worker_uid = NULL").
 		Set("lease_expires_at = NULL").
 		Set("lease_token = NULL").
+		Set("lease_boot_id = NULL").
 		Set("lease_starts = 0"). // Reset since the attempt is over
 		Set(pendingRequestOr("scheduled_at"), nextScheduledAt).
 		// Re-anchor the ordering key to the new schedule so a released job does
@@ -1571,6 +1585,7 @@ func (s *serviceImpl) DeferLeaseRateLimited(
 		Set("lease_worker_uid = NULL").
 		Set("lease_expires_at = NULL").
 		Set("lease_token = NULL").
+		Set("lease_boot_id = NULL").
 		Set("lease_starts = 0"). // The probe never started; don't count it as a crash
 		// A run request parked under this lease makes the job due at it, like
 		// every other release (spec 2026-10-12-05).
@@ -1597,11 +1612,18 @@ func (s *serviceImpl) ReleaseWorkerLeases(
 }
 
 func releaseWorkerLeases(ctx context.Context, idb bun.IDB, workerUID string, claimedBefore time.Time) (int, error) {
-	result, err := idb.NewUpdate().
+	return execWorkerRelease(ctx, workerLeaseRelease(idb, workerUID, claimedBefore))
+}
+
+// workerLeaseRelease is the UPDATE that frees the leases workerUID claimed
+// before claimedBefore.
+func workerLeaseRelease(idb bun.IDB, workerUID string, claimedBefore time.Time) *bun.UpdateQuery {
+	return idb.NewUpdate().
 		Model((*models.CheckJob)(nil)).
 		Set("lease_worker_uid = NULL").
 		Set("lease_expires_at = NULL").
 		Set("lease_token = NULL").
+		Set("lease_boot_id = NULL").
 		// lease_starts is deliberately kept: see the interface doc.
 		// scheduled_at / effective_scheduled_at are kept: the job is overdue,
 		// so it is due right away. run_requested_at is kept: no probe ran.
@@ -1609,8 +1631,11 @@ func releaseWorkerLeases(ctx context.Context, idb bun.IDB, workerUID string, cla
 		Set("capture_claimed_at = NULL").
 		Set("updated_at = ?", time.Now()).
 		Where("lease_worker_uid = ?", workerUID).
-		Where("updated_at < ?", claimedBefore).
-		Exec(ctx)
+		Where("updated_at < ?", claimedBefore)
+}
+
+func execWorkerRelease(ctx context.Context, update *bun.UpdateQuery) (int, error) {
+	result, err := update.Exec(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("failed to release the worker's leases: %w", err)
 	}
@@ -1621,62 +1646,6 @@ func releaseWorkerLeases(ctx context.Context, idb bun.IDB, workerUID string, cla
 	}
 
 	return int(rows), nil
-}
-
-// maxBootIDLen caps the boot ID a client may store. The agent sends a UUID.
-const maxBootIDLen = 64
-
-// ReleaseLeasesOnNewBoot records the agent's boot ID and frees its leases
-// when the process changed (spec 2026-11-14-03).
-func (s *serviceImpl) ReleaseLeasesOnNewBoot(ctx context.Context, workerUID string, bootID string) (int, error) {
-	if bootID == "" || len(bootID) > maxBootIDLen {
-		return 0, nil
-	}
-
-	released := 0
-
-	err := s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		claimedBefore := time.Now()
-
-		changed, err := tx.NewUpdate().
-			Model((*models.Worker)(nil)).
-			Set("boot_id = ?", bootID).
-			Where("uid = ?", workerUID).
-			Where("boot_id IS NOT NULL").
-			Where("boot_id <> ?", bootID).
-			Exec(ctx)
-		if err != nil {
-			return fmt.Errorf("failed to record the worker boot ID: %w", err)
-		}
-
-		rows, err := changed.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("failed to get rows affected: %w", err)
-		}
-
-		if rows == 0 {
-			// Same process, or the first boot ID this row ever saw.
-			if _, firstErr := tx.NewUpdate().
-				Model((*models.Worker)(nil)).
-				Set("boot_id = ?", bootID).
-				Where("uid = ?", workerUID).
-				Where("boot_id IS NULL").
-				Exec(ctx); firstErr != nil {
-				return fmt.Errorf("failed to record the worker boot ID: %w", firstErr)
-			}
-
-			return nil
-		}
-
-		released, err = releaseWorkerLeases(ctx, tx, workerUID, claimedBefore)
-
-		return err
-	})
-	if err != nil {
-		return 0, err
-	}
-
-	return released, nil
 }
 
 // ReleaseLeaseWithSchedulingState releases the lease and folds the post-exec
@@ -1697,6 +1666,7 @@ func (s *serviceImpl) ReleaseLeaseWithSchedulingState(
 		Set("lease_worker_uid = NULL").
 		Set("lease_expires_at = NULL").
 		Set("lease_token = NULL").
+		Set("lease_boot_id = NULL").
 		Set("lease_starts = 0"). // Reset since job completed
 		Set(pendingRequestOr("scheduled_at"), nextScheduledAt).
 		Set("cost_ewma_ms = ?", costEWMAMs).

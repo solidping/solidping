@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/fclairamb/solidping/server/internal/agentboots"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
@@ -87,7 +88,7 @@ type AgentGCJobRun struct {
 }
 
 // Run retires stale platform agents, purges long-revoked agents of any kind,
-// and prunes consumed reconnect nonces, then reschedules itself.
+// and prunes consumed reconnect nonces and long-gone agent processes, then reschedules itself.
 //
 // Why the stale-system-agent pass exists (spec 2026-07-27-01): a platform
 // region on fly.io is a fleet of machines that each generate their own
@@ -165,6 +166,11 @@ func (r *AgentGCJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) error 
 		log.WarnContext(ctx, "Failed to prune agent nonces", "error", pruneErr)
 	} else if pruned > 0 {
 		log.InfoContext(ctx, "Pruned consumed agent nonces", "pruned", pruned)
+	}
+
+	// Same as the nonces: a failed prune is a housekeeping miss.
+	if _, pruneErr := agentboots.Prune(ctx, jctx.DBService.DB(), now.Add(-agentboots.Retention)); pruneErr != nil {
+		log.WarnContext(ctx, "Failed to prune agent processes", "error", pruneErr)
 	}
 
 	r.rescheduleSelf(ctx, jctx)

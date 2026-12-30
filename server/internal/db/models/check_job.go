@@ -36,6 +36,14 @@ type CheckJob struct {
 	// runners of a worker share its UID, so only the token tells a run whether
 	// the lease is still its own. NULL when unleased.
 	LeaseToken *string `bun:"lease_token"`
+	// LeaseBootID is the agent process (AgentBoot.BootID) that claimed the
+	// lease. NULL when unleased, or leased by an in-process worker or an agent
+	// that sends no boot ID (spec 2026-12-30-01).
+	LeaseBootID *string `bun:"lease_boot_id"`
+	// RevokedLeaseToken is the token of the last lease freed because another
+	// process of the same agent connected: it tells the late result of that
+	// lease from one that outlived its lease.
+	RevokedLeaseToken *string `bun:"revoked_lease_token"`
 	// StickyWorkerUID is the worker that holds the kept connection of a
 	// broker check (an `mqtt` check with shareConnection, spec 2026-12-13-07).
 	// While it is set, only that worker may claim the job until scheduled_at

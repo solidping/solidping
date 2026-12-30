@@ -71,6 +71,9 @@ type AgentRelease struct {
 	ExecStart *time.Time
 	// Duration is the probe duration the agent reported.
 	Duration time.Duration
+	// Revoked is set when the lease did not expire: it was freed because
+	// another process of the same agent connected (check_jobs.revoked_lease_token).
+	Revoked bool
 }
 
 // ObserveAgentRelease is ObserveRelease for a result that came from a deported
@@ -115,10 +118,13 @@ func ObserveAgentRelease(
 		)
 	}
 
-	logger.WarnContext(ctx,
-		"Agent result arrived after its lease expired: the job was re-claimed before the result came "+
-			"(a slow probe, a sleeping device or a dropped connection on the agent delays its results)",
-		attrs...)
+	msg := "Agent result arrived after its lease expired: the job was re-claimed before the result came " +
+		"(a slow probe, a sleeping device or a dropped connection on the agent delays its results)"
+	if rel.Revoked {
+		msg = "Agent result refused: its lease was released when another process of the same agent connected"
+	}
+
+	logger.WarnContext(ctx, msg, attrs...)
 }
 
 // leaseLostAttrs returns the attributes every lost-lease line carries.

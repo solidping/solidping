@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/agentboots"
 	"github.com/fclairamb/solidping/server/internal/app/services"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
@@ -195,4 +196,25 @@ func TestAgentGC_WithoutJobService(t *testing.T) {
 	r.False(world.live(t, world.stale))
 	r.False(world.live(t, world.revoked))
 	r.Empty(world.jobs.calls)
+}
+
+// TestAgentGC_AgentProcesses: a purged agent leaves no process behind, and a
+// failed prune does not fail the sweep.
+func TestAgentGC_AgentProcesses(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	world := newAgentGCWorld(t)
+	r.NoError(agentboots.Connect(t.Context(), world.db.DB(), world.revoked.UID, "boot-1", "conn-1"))
+
+	r.NoError((&AgentGCJobRun{}).Run(t.Context(), world.jctx))
+
+	boots, err := agentboots.List(t.Context(), world.db.DB(), world.revoked.UID)
+	r.NoError(err)
+	r.Empty(boots)
+
+	_, err = world.db.DB().NewDropTable().Model((*models.AgentBoot)(nil)).Exec(t.Context())
+	r.NoError(err)
+	r.NoError((&AgentGCJobRun{}).Run(t.Context(), world.jctx))
+	r.Error(world.db.RetireAgentWorkerRow(t.Context(), world.revoked.UID))
 }
