@@ -160,8 +160,10 @@
     "ping_timeout": "ping タイムアウト",
     "revoked": "失効",
     "server_shutdown": "サーバー停止",
+    "replaced": "新しい接続に置き換え",
     "error": "エラー"
   },
+  "agentProcess": "プロセス {{id}}",
   "relayNoAddress": "アドレスなし",
   "actorTypes": {
     "user": "ユーザー",

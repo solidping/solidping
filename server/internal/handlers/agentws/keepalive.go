@@ -199,72 +199,92 @@ type probeResult struct {
 	// sentSeq is the sensor sequence when the probe was sent.
 	sentSeq uint64
 	// skipped reports that no ping went out: the connection is idle-aware and
-	// the agent was heard from within the window. The loop treats it as an
+	// the agent has not been silent for long enough. The loop treats it as an
 	// answered probe (re-checks revocation), except that it leaves
-	// last_seen_at alone: the agent may have been silent for almost a whole
-	// window, and the claim or result it sent already recorded when.
+	// last_seen_at alone: the agent may have been silent for several
+	// windows, and the claim or result it sent already recorded when.
 	skipped bool
 }
 
 // pingerSchedule is when the pinger probes.
 type pingerSchedule struct {
-	// interval is the probe cadence (legacy), or the idle window.
+	// interval is the probe cadence (legacy), or the longest the pinger sleeps
+	// with an idle window: every wake re-checks revocation.
 	interval time.Duration
-	// idleAware probes only after interval of silence from the agent, instead
-	// of every interval whatever the traffic. Set when the agent set an idle
-	// window (agentcrypto.ParamMaxIdleSeconds): its own frames then keep the
-	// link observed, and an idle agent sends one claim per window and gets no
-	// ping at all.
-	idleAware bool
+	// pongWait is how long a probe waits for its pong.
+	pongWait time.Duration
+	// silence is how long the agent must have been silent before it is probed.
+	// 0 probes every interval whatever the traffic (legacy). Set when the agent
+	// set an idle window (agentcrypto.ParamMaxIdleSeconds): its own frames then
+	// keep the link observed, and an idle agent gets no ping at all.
+	silence time.Duration
 }
 
-// withMaxIdle switches the schedule to the agent's idle window. 0 (none set)
-// keeps the legacy fixed cadence.
-func (s pingerSchedule) withMaxIdle(maxIdle time.Duration) pingerSchedule {
-	if maxIdle <= 0 {
-		return s
+// legacySchedule probes every interval, whatever the traffic.
+func legacySchedule(interval time.Duration) pingerSchedule {
+	return pingerSchedule{interval: interval, pongWait: interval / 2}
+}
+
+// idleSchedule probes an agent that set an idle window, and counts as offline
+// after offlineAfter of silence.
+//
+// The first probe waits until one window before that: a second one follows
+// half a window later, so a dead agent's connection closes just as the agent
+// counts as offline. Probing any sooner costs a sleeping phone its connection:
+// TCP retransmits an undelivered ping for about 15 minutes, then fails the
+// socket, while a link nobody writes to survives the sleep.
+func idleSchedule(window, offlineAfter time.Duration) pingerSchedule {
+	return pingerSchedule{
+		interval: window,
+		pongWait: window / 2,
+		silence:  max(offlineAfter-window, window),
+	}
+}
+
+// nextWake is how long to sleep before looking at an agent last heard from
+// lastAge ago.
+func (s pingerSchedule) nextWake(lastAge time.Duration) time.Duration {
+	if s.silence <= 0 {
+		return s.interval
 	}
 
-	return pingerSchedule{interval: maxIdle, idleAware: true}
+	return min(s.interval, s.silence-lastAge)
 }
 
 // pingWriteBudget bounds how long one probe may take as a whole: writing the
 // ping frame, then waiting for its pong. It is deliberately NOT the pong
-// deadline (interval/2): coder/websocket hard-closes the socket — no close
+// deadline (pongWait): coder/websocket hard-closes the socket — no close
 // frame, no reason — when the context of a write ends while the frame is
-// still being written. Giving the write only interval/2 made a ping that was
+// still being written. Giving the write only pongWait made a ping that was
 // merely slow to write (a goroutine descheduled under load, a peer slow to
 // drain its socket) destroy the connection instead of counting as one
 // unanswered probe. 5 s is the library's own budget for a control frame.
 const pingWriteBudget = 5 * time.Second
 
-// errPongTimeout reports a probe whose pong did not arrive within interval/2.
-var errPongTimeout = errors.New("keepalive probe unanswered within half an interval")
+// errPongTimeout reports a probe whose pong did not arrive within pongWait.
+var errPongTimeout = errors.New("keepalive probe unanswered in time")
 
 // runPinger probes the peer, OUTSIDE the event loop: Ping must never occupy
 // the goroutine that drains frames, and a silent-but-healthy agent (nothing
 // to claim, nothing to submit) still needs a probe to be observable at all.
 // Each outcome is handed to the loop with the sensor sequence at send time.
 //
-// On the legacy schedule it probes every interval. On an idle-aware one it
-// wakes when the agent has been silent for interval and probes only then: a
-// wake that finds the agent heard from within the window reports a skipped
-// probe and sleeps until that observation is interval old. A schedule received
-// on schedules replaces the current one at once (the agent changed its idle
+// On the legacy schedule it probes every interval. With an idle window it
+// probes only once the agent has been silent for schedule.silence: an earlier
+// wake reports a skipped probe and sleeps again. A schedule received on
+// schedules replaces the current one at once (the agent changed its idle
 // window); nil keeps the first one for the whole connection.
 //
-// A probe is unanswered when no pong arrives within interval/2, but its ping
+// A probe is unanswered when no pong arrives within pongWait, but its ping
 // keeps running on its own goroutine with pingWriteBudget (see there): the
 // outcome is decided by a timer, never by canceling the write. A pong that
 // arrives later is still observed by the sensor. In-flight pings are bounded
-// by pingWriteBudget/interval + 1.
+// by pingWriteBudget/pongWait + 2.
 func runPinger(
 	ctx context.Context, conn *websocket.Conn, sensor *liveness, schedule pingerSchedule,
 	schedules <-chan pingerSchedule, probes chan<- probeResult,
 ) {
-	interval := schedule.interval
-
-	timer := time.NewTimer(interval)
+	timer := time.NewTimer(schedule.interval)
 	defer timer.Stop()
 
 	for {
@@ -273,11 +293,11 @@ func runPinger(
 			return
 		case next := <-schedules:
 			// Restart the wait on the new schedule: the next wake re-checks
-			// the silence against the new window.
-			schedule, interval = next, next.interval
+			// the silence against it.
+			schedule = next
 
 			timer.Stop()
-			timer.Reset(interval)
+			timer.Reset(schedule.interval)
 
 			continue
 		case <-timer.C:
@@ -285,10 +305,9 @@ func runPinger(
 
 		snap := sensor.snapshot()
 
-		if schedule.idleAware && snap.lastAge < interval {
-			// Heard from within the window: nothing to probe yet. Wake when
-			// that observation turns interval old.
-			timer.Reset(interval - snap.lastAge)
+		if snap.lastAge < schedule.silence {
+			// Not silent for long enough: nothing to probe yet.
+			timer.Reset(schedule.nextWake(snap.lastAge))
 
 			if !sendProbe(ctx, probes, probeResult{sentSeq: snap.seq, skipped: true}) {
 				return
@@ -298,19 +317,24 @@ func runPinger(
 		}
 
 		// The next probe is one interval after this one is sent, as with a
-		// ticker; an idle-aware wake then re-checks for silence first.
-		timer.Reset(interval)
+		// ticker. With an idle window it follows as soon as this one is given
+		// up on, and the wake re-checks for silence first.
+		if schedule.silence > 0 {
+			timer.Reset(schedule.pongWait)
+		} else {
+			timer.Reset(schedule.interval)
+		}
 
 		answered := make(chan error, 1)
 
 		go func() {
-			pingCtx, cancel := context.WithTimeout(ctx, max(interval, pingWriteBudget))
+			pingCtx, cancel := context.WithTimeout(ctx, max(schedule.interval, pingWriteBudget))
 			defer cancel()
 
 			answered <- conn.Ping(pingCtx)
 		}()
 
-		err := awaitPong(ctx, answered, interval/2)
+		err := awaitPong(ctx, answered, schedule.pongWait)
 		if ctx.Err() != nil {
 			return
 		}

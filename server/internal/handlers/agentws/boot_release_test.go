@@ -11,6 +11,7 @@ import (
 
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/handlers/agentws"
 )
 
 // reconnectBoot dials a signed reconnect carrying bootID (none when empty)
@@ -128,4 +129,57 @@ func TestAgentRestartFreesLeasesReconnectKeepsThem(t *testing.T) {
 	again := roundTrip(t, conn4, agentcrypto.ClientFrame{Type: agentcrypto.MsgTypeClaim, ID: "c2", MaxJobs: 5})
 	r.Len(again.Jobs, 1, "the restarted agent claims the job at once")
 	r.Equal(jobUID, again.Jobs[0].UID)
+}
+
+// TestReconnectReplacesTheConnectionOfTheSameProcess: a process keeps one
+// connection, so a new one closes the one it left behind and says so. Another
+// process under the same identity (positive control: no replacement) keeps its
+// own.
+func TestReconnectReplacesTheConnectionOfTheSameProcess(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	e := newEnv(t)
+
+	first, keys, enrolled := e.enrollBoot(e.mintToken(), "phone", &websocket.DialOptions{}, "boot-1")
+
+	other := e.reconnectBoot(keys, enrolled.AgentUID, "nonce-1", "boot-2")
+	answer := setParameter(t, first, "alive", agentcrypto.ParamMaxIdleSeconds, `60`)
+	r.Equal(agentcrypto.MsgTypeParameter, answer.Type, "another process does not replace it")
+	r.Empty(e.agentEvents(models.EventTypeAgentDisconnected))
+
+	second := e.reconnectBoot(keys, enrolled.AgentUID, "nonce-2", "boot-1")
+
+	disconnected := e.waitForEvent(models.EventTypeAgentDisconnected)
+	r.Len(disconnected, 1)
+	r.Equal(models.AgentDisconnectReasonReplaced, disconnected[0].Payload[models.AgentEventPayloadReason])
+
+	for _, conn := range []*websocket.Conn{other, second} {
+		answer = setParameter(t, conn, "alive", agentcrypto.ParamMaxIdleSeconds, `60`)
+		r.Equal(agentcrypto.MsgTypeParameter, answer.Type)
+	}
+
+	r.Len(e.agentEvents(models.EventTypeAgentDisconnected), 1)
+	r.Equal("boot-1", disconnected[0].Payload[models.AgentEventPayloadProcessID])
+
+	// The connect events tell the reconnection (same process) from the copy.
+	r.Eventually(func() bool {
+		processes := map[any]int{}
+		for _, event := range e.agentEvents(models.EventTypeAgentConnected) {
+			processes[event.Payload[models.AgentEventPayloadProcessID]]++
+		}
+
+		return processes["boot-1"] == 2 && processes["boot-2"] == 1
+	}, 5*time.Second, 20*time.Millisecond)
+}
+
+func TestShortProcessID(t *testing.T) {
+	t.Parallel()
+
+	for bootID, want := range map[string]string{
+		"6a1f0c2e-1111-4222-8333-444455556666": "6a1f0c2e",
+		"boot-1":                               "boot-1",
+		"ééééééééé":                            "éééééééé",
+	} {
+		require.Equal(t, want, agentws.ShortProcessID(bootID))
+	}
 }

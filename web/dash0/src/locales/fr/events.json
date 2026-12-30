@@ -160,8 +160,10 @@
     "ping_timeout": "délai de ping dépassé",
     "revoked": "révoqué",
     "server_shutdown": "arrêt du serveur",
+    "replaced": "remplacée par une connexion plus récente",
     "error": "erreur"
   },
+  "agentProcess": "processus {{id}}",
   "relayNoAddress": "aucune adresse",
   "actorTypes": {
     "user": "utilisateur",
