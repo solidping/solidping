@@ -192,7 +192,8 @@ During an active [maintenance window](/features/maintenance-windows), incident p
 A check whose newest real result, across all its regions, is older than
 `max(3 × period, 5 min)` reads **No data** (status `stale`). It is neither up
 nor down: whatever stopped it — a dark region, a stuck scheduler, a database
-stall — the dashboard, status pages and badges stop claiming it is healthy.
+stall, or the agent chosen to run it being offline or unable to run it (the check
+page says so, and leads to the setting) — the dashboard, status pages and badges stop claiming it is healthy.
 
 - No data never opens, resolves or notifies an incident.
 - An open incident **stays open**. Its timeline gets "monitoring interrupted"

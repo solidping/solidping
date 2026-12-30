@@ -2492,8 +2492,10 @@
     "warnings": {
       "suggested": "이 체크는 에이전트 자신의 머신을 확인합니다. 실행할 에이전트를 선택하세요.",
       "cannotRun": "{{agent}}은(는) 이 체크 유형을 지원하지 않아 체크가 그곳에서 실행되지 않습니다.",
+      "cannotRunStale": "{{agent}}은(는) 이 체크 유형을 실행할 수 없어 데이터가 없습니다.",
       "cannotRunRelay": "{{agent}}은(는) 이 유형의 체크를 직접 실행할 수 없어 체크가 실행되지 않습니다. {{location}}에서 중계할 수 있습니다. SolidPing 서버가 체크를 실행하고 {{location}}의 에이전트가 연결을 엽니다.",
       "noIcmp": "{{agent}}은(는) ICMP ping을 보낼 수 없어 체크가 그곳에서 실행되지 않습니다.",
+      "noIcmpStale": "{{agent}}은(는) ICMP ping을 보낼 수 없어 체크에 데이터가 없습니다.",
       "secrets": "{{agent}}은(는) 아직 이 체크의 시크릿을 읽을 수 없습니다. 공유되거나 다시 입력될 때까지 체크가 실행되지 않습니다.",
       "notMonitored": "{{agent}}이(가) 오프라인이 되어도 아무도 알림을 받지 않습니다. 해당 위치의 모니터가 꺼져 있습니다."
     },
@@ -2506,6 +2508,7 @@
     },
     "runsOn": "{{agent}}에서 실행",
     "openAgent": "에이전트 열기",
+    "changeRunsOn": "실행 위치 변경",
     "away": {
       "offline": "{{agent}}이(가) 오프라인입니다",
       "revoked": "{{agent}}이(가) 해지되었습니다",

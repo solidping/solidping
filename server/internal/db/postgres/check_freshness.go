@@ -195,6 +195,7 @@ func (s *Service) ListStaleCheckPlacements(ctx context.Context) ([]models.StaleC
 		ColumnExpr("c.uid AS check_uid, c.organization_uid, o.slug AS organization_slug").
 		ColumnExpr("c.slug AS check_slug, c.name AS check_name").
 		ColumnExpr("coalesce(cj.region, '') AS region, c.last_result_at, c.created_at").
+		ColumnExpr("c.agent_uid, c.type AS check_type, c.config_sealed").
 		Where("c.status = ?", models.CheckStatusStale).
 		Where("c.deleted_at IS NULL").
 		Where("c.enabled = ?", true).

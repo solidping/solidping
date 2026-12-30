@@ -2584,8 +2584,10 @@
     "warnings": {
       "suggested": "Deze check kijkt naar de machine van de agent zelf. Kies de agent waarop hij draait.",
       "cannotRun": "{{agent}} ondersteunt dit checktype niet: de check zal er niet draaien.",
+      "cannotRunStale": "{{agent}} kan dit checktype niet uitvoeren, dus de check heeft geen gegevens.",
       "cannotRunRelay": "{{agent}} kan dit type check zelf niet uitvoeren, dus de check draait niet. {{location}} kan hem doorgeven: de servers van SolidPing voeren de check uit, en een agent van {{location}} opent de verbinding.",
       "noIcmp": "{{agent}} kan geen ICMP-pings versturen: de check zal er niet draaien.",
+      "noIcmpStale": "{{agent}} kan geen ICMP-pings versturen, dus de check heeft geen gegevens.",
       "secrets": "{{agent}} kan de geheimen van deze check nog niet lezen. De check draait pas als ze met de agent zijn gedeeld of opnieuw zijn ingevuld.",
       "notMonitored": "Niemand krijgt een alert als {{agent}} offline gaat: de bewaking van zijn locatie staat uit."
     },
@@ -2598,6 +2600,7 @@
     },
     "runsOn": "Draait op {{agent}}",
     "openAgent": "De agent openen",
+    "changeRunsOn": "Wijzig waar de check draait",
     "away": {
       "offline": "{{agent}} is offline",
       "revoked": "{{agent}} is ingetrokken",
