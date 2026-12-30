@@ -490,6 +490,9 @@ const (
 	// AgentDisconnectReasonServerShutdown: this server stopped; the agent
 	// reconnects to another replica or after the restart.
 	AgentDisconnectReasonServerShutdown = "server_shutdown"
+	// AgentDisconnectReasonReplaced: the same agent process opened another
+	// connection, so this one was closed. The agent is still connected.
+	AgentDisconnectReasonReplaced = "replaced"
 	// AgentDisconnectReasonError: the socket failed or the agent closed it
 	// (process stopped, protocol error).
 	AgentDisconnectReasonError = "error"

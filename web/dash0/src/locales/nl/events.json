@@ -158,6 +158,7 @@
     "ping_timeout": "time-out van de ping",
     "revoked": "ingetrokken",
     "server_shutdown": "server afgesloten",
+    "replaced": "vervangen door een nieuwere verbinding",
     "error": "fout"
   },
   "relayNoAddress": "geen adres",

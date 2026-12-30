@@ -45,7 +45,7 @@ not the full list of what can appear here.
 
 Private-location agent rows (`agent.connected` / `agent.disconnected`) name
 the agent under the label — its name and private location, plus the reason
-it dropped (`ping timeout`, `revoked`, `server shutdown` or `error`) on a
+it dropped (`ping timeout`, `revoked`, `server shutdown`, `replaced by a newer connection` or `error`) on a
 disconnect — and the **Related** column links the agent to
 **Organization → Private locations**.
 

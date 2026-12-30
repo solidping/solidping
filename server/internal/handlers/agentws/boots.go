@@ -2,6 +2,7 @@ package agentws
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/coder/websocket"
@@ -226,5 +227,58 @@ func (h *Handler) warnOnSharedIdentity(ctx context.Context, state *connState, no
 		h.logger.WarnContext(ctx, "two processes use the identity of this agent: enroll the second one separately",
 			logKeyAgent, agentUID, "region", state.agent.Region, "since", shared.Since,
 			"boot_id", shared.OlderBootID, "second_boot_id", shared.NewerBootID, "suppressed", suppressed)
+	}
+}
+
+// processConns holds the current connection of each agent process on this
+// replica.
+//
+// A process keeps one connection. When it opens another it has given the
+// previous one up, but over a link that broke without a word (a phone that
+// slept or changed network) the server would hold that one until its keepalive
+// or TCP gave up, and then report a healthy agent as disconnected by an error.
+// Two processes that share an identity have different boot IDs, so neither ever
+// closes the other's connection.
+type processConns struct {
+	mu      sync.Mutex
+	current map[processKey]chan struct{}
+}
+
+type processKey struct {
+	agentUID, bootID string
+}
+
+func newProcessConns() *processConns {
+	return &processConns{current: map[processKey]chan struct{}{}}
+}
+
+// replace makes the caller's connection the current one of its process and
+// tells the previous one. It returns the channel that closes when the caller's
+// connection is replaced in turn, and the function that forgets it. An agent
+// that sends no boot ID is not tracked.
+func (p *processConns) replace(agentUID, bootID string) (<-chan struct{}, func()) {
+	if bootID == "" {
+		return nil, func() {}
+	}
+
+	key := processKey{agentUID: agentUID, bootID: bootID}
+	replaced := make(chan struct{})
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	if previous, ok := p.current[key]; ok {
+		close(previous)
+	}
+
+	p.current[key] = replaced
+
+	return replaced, func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+
+		if p.current[key] == replaced {
+			delete(p.current, key)
+		}
 	}
 }

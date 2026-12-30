@@ -358,6 +358,7 @@ var disconnectReasonLabels = map[string]string{
 	models.AgentDisconnectReasonPingTimeout:    "ping timeout",
 	models.AgentDisconnectReasonRevoked:        "revoked",
 	models.AgentDisconnectReasonServerShutdown: "server shutdown",
+	models.AgentDisconnectReasonReplaced:       "replaced by a newer connection",
 	models.AgentDisconnectReasonError:          "error",
 }
 

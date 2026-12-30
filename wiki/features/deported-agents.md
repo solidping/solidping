@@ -286,9 +286,14 @@ a close. The identity hello lists the accepted parameters with their stored
 values (`"parameters":{"maxIdleSeconds":180}`), so the next connection starts
 with the stored window, and an agent only sends `set-parameter` to a server that
 lists it (an older one closes on unknown frame types). With a window, the server
-pinger only probes after a window of silence from the agent (a wake that finds
-recent traffic is a `skipped` probe that re-checks revocation and leaves
-`last_seen_at` alone); the agent claims at 90% of the window (never more often
+pinger only probes an agent about to count as offline: the first probe goes out
+one window before the offline delay below, the second half a window later, and
+the connection closes as the agent turns offline (30 min window: probes at 2 h
+and 2 h 15, close at 2 h 30). Probing after a single window broke the connection
+of a sleeping phone: TCP gives up on an undelivered ping after about 15 minutes.
+The pinger still wakes every window (a `skipped` probe, which re-checks
+revocation and leaves `last_seen_at` alone). Whatever sits in front of the server
+must let a silent connection live that long too (`proxy_timeout` and the like); the agent claims at 90% of the window (never more often
 than once a minute), pings only after 1.5 windows without hearing from the
 server (or at once when a request got no answer and nothing else was heard since,
 which catches a phone that changed network), and polls worker tasks once per window. An idle agent then exchanges one
@@ -701,14 +706,16 @@ party that can restart it:
   `custom_regions`. It is exempt from `MaxChecks`
   (`CheckType.IsQuotaExempt`) and from `maxChecksPerMinute` (passive).
 - **Events.** `runAgentConnection` writes `agent.connected` / `agent.disconnected`
-  (`ping_timeout`, `revoked`, `server_shutdown`, `error`), org agents only, on a
+  (`ping_timeout`, `revoked`, `server_shutdown`, `replaced`, `error`), org agents only, on a
   detached goroutine tracked by `Handler.WaitForEvents`. `server_shutdown` is
   written synchronously: on shutdown `app/server.go` calls `Handler.Close()`
   (hijacked sockets are invisible to `http.Server.Shutdown`) and then
   `WaitForEvents`, so a deploy records one disconnect per connected agent.
   Both events of one connection carry the same 8-hex `connection_id` (shown as
   `#<id>` on the events page), so a disconnect that lands after the agent's
-  reconnect still names the connection it closed.
+  reconnect still names the connection it closed. `replaced` means the same agent
+  process (same boot ID) opened another connection on this replica, so the one it
+  left behind was closed (`processConns` in `boots.go`).
 
 ---
 

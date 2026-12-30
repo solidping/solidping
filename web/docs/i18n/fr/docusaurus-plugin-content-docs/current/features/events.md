@@ -43,7 +43,7 @@ peut apparaître ici.
 
 Les lignes d'agents de localisation privée (`agent.connected` / `agent.disconnected`) nomment
 l'agent sous le libellé — son nom et sa localisation privée, plus la raison de sa déconnexion
-(`ping timeout`, `revoked`, `server shutdown` ou `error`) en cas de déconnexion — et la colonne
+(`ping timeout`, `revoked`, `server shutdown`, `replaced by a newer connection` ou `error`) en cas de déconnexion — et la colonne
 **Related** lie l'agent à **Organization → Private locations**.
 
 Depuis la v0.79, une ligne `agent.relay_changed` enregistre une modification des

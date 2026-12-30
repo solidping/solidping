@@ -677,13 +677,14 @@ export const AGENT_DISCONNECT_REASONS = [
   "ping_timeout",
   "revoked",
   "server_shutdown",
+  "replaced",
   "error",
 ] as const;
 
 export type AgentDisconnectReason = (typeof AGENT_DISCONNECT_REASONS)[number];
 
 // getEventDisconnectReason returns why an agent connection closed
-// (models.AgentEventPayloadReason = "reason"), narrowed to the four
+// (models.AgentEventPayloadReason = "reason"), narrowed to the
 // AgentDisconnectReason* values. Anything else — missing key, historical row,
 // a future reason this build does not know — returns undefined rather than a
 // raw machine code: the row must never render `ping_timeout` untranslated.

@@ -133,6 +133,9 @@ type Handler struct {
 	// arrived on (spec 2026-08-21-05). In-process and best-effort — see
 	// uploads.go.
 	conns *connRegistry
+	// processes holds the current connection of each agent process, so that a
+	// new one closes the one it replaces (boots.go).
+	processes *processConns
 	// relays holds the connected agents that relay connections, and
 	// relayTickets lets other machines use them (relay.go). Nil: no relay.
 	relays       *relay.Hub
@@ -173,6 +176,9 @@ type Handler struct {
 	// only so tests can run idle cycles in milliseconds; see SetMaxIdleBounds.
 	maxIdleMin time.Duration
 	maxIdleMax time.Duration
+	// minOfflineAfter is the shortest silence that counts an agent as offline
+	// (regions.WorkerLivenessWindow). A field for the same reason.
+	minOfflineAfter time.Duration
 	// legacyWarn throttles the v1 reconnect deprecation WARN to one line per
 	// agent per interval (nil: every reconnect logs).
 	legacyWarn *agentcrypto.DeprecationThrottle
@@ -238,29 +244,31 @@ func NewHandler(
 	shutdownCtx, stopConns := context.WithCancel(context.Background())
 
 	return &Handler{
-		shutdownCtx:  shutdownCtx,
-		stopConns:    stopConns,
-		HandlerBase:  base.NewHandlerBase(cfg),
-		dbService:    dbService,
-		checkJobSvc:  checkJobSvc,
-		workersSvc:   workersSvc,
-		entitlements: entSvc,
-		events:       events,
-		creds:        creds,
-		cfg:          cfg,
-		regions:      regions.NewService(dbService),
-		nonces:       agentcrypto.NewStoredNonceGuard(dbService, db.ErrAgentNonceReplayed),
-		reseal:       reseal,
-		conns:        newConnRegistry(),
-		logger:       slog.Default().With("component", "agent_ws"),
-		pingInterval: defaultPingInterval,
-		maxIdleMin:   agentcrypto.MinMaxIdle,
-		maxIdleMax:   agentcrypto.MaxMaxIdle,
-		rotationTTL:  agentcrypto.RotationChallengeTTL,
-		keyStrength:  credentials.SealingKeyStrength,
-		legacyWarn:   agentcrypto.NewDeprecationThrottle(agentcrypto.DefaultDeprecationLogInterval),
-		rejectWarn:   agentcrypto.NewDeprecationThrottle(agentcrypto.DefaultDeprecationLogInterval),
-		refusals:     newRefusalLog(),
+		shutdownCtx:     shutdownCtx,
+		stopConns:       stopConns,
+		HandlerBase:     base.NewHandlerBase(cfg),
+		dbService:       dbService,
+		checkJobSvc:     checkJobSvc,
+		workersSvc:      workersSvc,
+		entitlements:    entSvc,
+		events:          events,
+		creds:           creds,
+		cfg:             cfg,
+		regions:         regions.NewService(dbService),
+		nonces:          agentcrypto.NewStoredNonceGuard(dbService, db.ErrAgentNonceReplayed),
+		reseal:          reseal,
+		conns:           newConnRegistry(),
+		processes:       newProcessConns(),
+		logger:          slog.Default().With("component", "agent_ws"),
+		pingInterval:    defaultPingInterval,
+		maxIdleMin:      agentcrypto.MinMaxIdle,
+		maxIdleMax:      agentcrypto.MaxMaxIdle,
+		minOfflineAfter: regions.WorkerLivenessWindow,
+		rotationTTL:     agentcrypto.RotationChallengeTTL,
+		keyStrength:     credentials.SealingKeyStrength,
+		legacyWarn:      agentcrypto.NewDeprecationThrottle(agentcrypto.DefaultDeprecationLogInterval),
+		rejectWarn:      agentcrypto.NewDeprecationThrottle(agentcrypto.DefaultDeprecationLogInterval),
+		refusals:        newRefusalLog(),
 
 		sharedWarn:        agentcrypto.NewDeprecationThrottle(agentcrypto.DefaultDeprecationLogInterval),
 		signOfLifeTimeout: defaultSignOfLifeTimeout,
@@ -284,11 +292,12 @@ func (h *Handler) SetPingInterval(d time.Duration) {
 
 // SetMaxIdleBounds overrides the bounds of the idle window the pinger applies
 // (agentcrypto.MinMaxIdle and MaxMaxIdle by default). The stored value keeps
-// the protocol bounds. It exists for tests, which run idle cycles in
-// milliseconds.
+// the protocol bounds. It also drops the 5-minute floor of the offline delay.
+// It exists for tests, which run idle cycles in milliseconds.
 func (h *Handler) SetMaxIdleBounds(lo, hi time.Duration) {
 	if lo > 0 && hi >= lo {
 		h.maxIdleMin, h.maxIdleMax = lo, hi
+		h.minOfflineAfter = 0
 	}
 }
 
@@ -1191,6 +1200,9 @@ func (h *Handler) serveAgent(
 	outbound := h.conns.add(workerUID)
 	defer h.conns.remove(workerUID, outbound)
 
+	replaced, release := h.processes.replace(agent.UID, state.bootID)
+	defer release()
+
 	// Subscribe BEFORE announcing the connection with the hello frame below.
 	// An agent that has seen hello is, from the client's point of view, live —
 	// so a check created the instant after must reach it. Subscribing after
@@ -1239,8 +1251,8 @@ func (h *Handler) serveAgent(
 	go readFrames(loopCtx, conn, live, &state.relay, frames, readErr)
 
 	probes := make(chan probeResult)
-	// An agent that set an idle window is probed only after that much
-	// silence; any other keeps the fixed legacy cadence. A set-parameter frame
+	// An agent that set an idle window is probed only when it is about to
+	// count as offline; any other keeps the fixed legacy cadence. A set-parameter frame
 	// changes the schedule through state.schedules.
 	go runPinger(loopCtx, conn, live, h.pingerScheduleFor(agent.MaxIdleSeconds()), state.schedules, probes)
 
@@ -1255,6 +1267,7 @@ func (h *Handler) serveAgent(
 		outbound: outbound,
 		hints:    hints,
 		upgrade:  upgradeTick,
+		replaced: replaced,
 	})
 
 	h.finishConnection(ctx, agent, connID, reason)
@@ -1402,6 +1415,9 @@ type connChannels struct {
 	hints <-chan string
 	// upgrade ticks the rolling agent upgrade (nil when it is off).
 	upgrade <-chan time.Time
+	// replaced is closed when the same agent process opens another connection
+	// (nil when the agent sends no boot ID).
+	replaced <-chan struct{}
 }
 
 // serveConnEvents runs one connection's event loop until it ends, and returns
@@ -1421,14 +1437,16 @@ func (h *Handler) serveConnEvents(
 			if reason, done := stepConn(ctx, state, func() bool { return h.handleProbe(ctx, conn, state, probe) }); done {
 				return reason
 			}
+		case <-chans.replaced:
+			// No close handshake: the agent gave this connection up already.
+			state.closeReason = models.AgentDisconnectReasonReplaced
+			_ = conn.CloseNow()
+
+			return state.closeReason
 		case <-chans.observed:
 			h.handleObserved(ctx, state)
 		case frame := <-chans.outbound:
-			if frame.Type == agentcrypto.MsgTypeRotateKeyRequest {
-				state.rotationRequested = true
-			}
-
-			if err := wsjson.Write(ctx, conn, frame); err != nil {
+			if err := sendOutbound(ctx, conn, state, &frame); err != nil {
 				return disconnectReason(ctx, state)
 			}
 		case <-chans.upgrade:
@@ -1450,6 +1468,17 @@ func (h *Handler) serveConnEvents(
 			}
 		}
 	}
+}
+
+// sendOutbound writes one unsolicited frame to the agent.
+func sendOutbound(
+	ctx context.Context, conn *websocket.Conn, state *connState, frame *agentcrypto.ServerFrame,
+) error {
+	if frame.Type == agentcrypto.MsgTypeRotateKeyRequest {
+		state.rotationRequested = true
+	}
+
+	return wsjson.Write(ctx, conn, frame)
 }
 
 // stepConn runs one event handler of the connection loop, unless shutdown began

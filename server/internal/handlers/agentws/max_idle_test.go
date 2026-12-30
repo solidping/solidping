@@ -13,6 +13,7 @@ import (
 
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/checkworker/backend"
+	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
 // reconnectWithHello dials a signed reconnect and returns the connection and its
@@ -199,7 +200,7 @@ func TestSkippedProbeLeavesLastSeenAlone(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 
-	const window = 2 * time.Second
+	const window = time.Second
 
 	e := newEnv(t)
 	e.handler.SetMaxIdleBounds(window, window)
@@ -212,8 +213,9 @@ func TestSkippedProbeLeavesLastSeenAlone(t *testing.T) {
 	seen := e.agentLastSeen(enrolled.AgentUID)
 
 	// Refused frames: heard from, but neither a claim nor a result, and the
-	// ping schedule stays as it is. Every wake over two windows is a skip.
-	for until := time.Now().Add(2*window + window/2); time.Now().Before(until); {
+	// ping schedule stays as it is. Every wake over six windows, longer than
+	// the offline delay, is a skip.
+	for until := time.Now().Add(6 * window); time.Now().Before(until); {
 		setParameter(t, conn, "refused", "nope", `1`)
 		time.Sleep(window / 8)
 	}
@@ -223,5 +225,40 @@ func TestSkippedProbeLeavesLastSeenAlone(t *testing.T) {
 	_ = conn.CloseRead(t.Context()) // answers the pings
 
 	r.Eventually(func() bool { return e.agentLastSeen(enrolled.AgentUID).After(seen) },
-		10*time.Second, 20*time.Millisecond, "an answered probe refreshes last_seen_at")
+		20*time.Second, 20*time.Millisecond, "an answered probe refreshes last_seen_at")
+}
+
+// TestSilentIdleAgentIsClosedWhenOffline: an agent with an idle window that dies
+// without a word is still closed as ping_timeout, but not before it counts as
+// offline (five windows).
+func TestSilentIdleAgentIsClosedWhenOffline(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	const window = 500 * time.Millisecond
+
+	e := newEnv(t)
+	e.handler.SetMaxIdleBounds(window, window)
+
+	conn, _, _ := e.enrollWith(e.mintToken(), "phone", &websocket.DialOptions{
+		OnPingReceived: func(context.Context, []byte) bool { return false }, // never pong
+	})
+
+	setParameter(t, conn, "window", agentcrypto.ParamMaxIdleSeconds, `60`)
+
+	silentSince := time.Now()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	var frame agentcrypto.ServerFrame
+
+	r.Equal(websocket.StatusGoingAway, websocket.CloseStatus(wsjson.Read(ctx, conn, &frame)))
+	r.GreaterOrEqual(time.Since(silentSince)+150*time.Millisecond, 5*window)
+
+	r.NoError(e.handler.WaitForEvents(ctx))
+
+	disconnected := e.agentEvents(models.EventTypeAgentDisconnected)
+	r.Len(disconnected, 1)
+	r.Equal(models.AgentDisconnectReasonPingTimeout, disconnected[0].Payload[models.AgentEventPayloadReason])
 }

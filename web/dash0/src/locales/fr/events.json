@@ -158,6 +158,7 @@
     "ping_timeout": "délai de ping dépassé",
     "revoked": "révoqué",
     "server_shutdown": "arrêt du serveur",
+    "replaced": "remplacée par une connexion plus récente",
     "error": "erreur"
   },
   "relayNoAddress": "aucune adresse",

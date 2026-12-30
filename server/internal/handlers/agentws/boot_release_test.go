@@ -129,3 +129,33 @@ func TestAgentRestartFreesLeasesReconnectKeepsThem(t *testing.T) {
 	r.Len(again.Jobs, 1, "the restarted agent claims the job at once")
 	r.Equal(jobUID, again.Jobs[0].UID)
 }
+
+// TestReconnectReplacesTheConnectionOfTheSameProcess: a process keeps one
+// connection, so a new one closes the one it left behind and says so. Another
+// process under the same identity (positive control: no replacement) keeps its
+// own.
+func TestReconnectReplacesTheConnectionOfTheSameProcess(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	e := newEnv(t)
+
+	first, keys, enrolled := e.enrollBoot(e.mintToken(), "phone", &websocket.DialOptions{}, "boot-1")
+
+	other := e.reconnectBoot(keys, enrolled.AgentUID, "nonce-1", "boot-2")
+	answer := setParameter(t, first, "alive", agentcrypto.ParamMaxIdleSeconds, `60`)
+	r.Equal(agentcrypto.MsgTypeParameter, answer.Type, "another process does not replace it")
+	r.Empty(e.agentEvents(models.EventTypeAgentDisconnected))
+
+	second := e.reconnectBoot(keys, enrolled.AgentUID, "nonce-2", "boot-1")
+
+	disconnected := e.waitForEvent(models.EventTypeAgentDisconnected)
+	r.Len(disconnected, 1)
+	r.Equal(models.AgentDisconnectReasonReplaced, disconnected[0].Payload[models.AgentEventPayloadReason])
+
+	for _, conn := range []*websocket.Conn{other, second} {
+		answer = setParameter(t, conn, "alive", agentcrypto.ParamMaxIdleSeconds, `60`)
+		r.Equal(agentcrypto.MsgTypeParameter, answer.Type)
+	}
+
+	r.Len(e.agentEvents(models.EventTypeAgentDisconnected), 1)
+}

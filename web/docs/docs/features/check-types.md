@@ -2543,7 +2543,7 @@ create it yourself.
 "Seen" is the agent's last contact with SolidPing (connect, the 25 s keepalive,
 a claim or a result). The 5-minute window absorbs reconnect blips. When the
 location's last agent disconnected, the Down result also names why: ping
-timeout, revoked, server shutdown or error.
+timeout, revoked, server shutdown, replaced by a newer connection or error.
 
 It is a normal check in every other way: confirmation and recovery periods,
 escalation policy, integrations (the org defaults are attached on creation),

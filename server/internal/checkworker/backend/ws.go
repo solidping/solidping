@@ -1531,7 +1531,7 @@ func (b *WSBackend) dispatchUnsolicited(ctx context.Context, frame *agents.Serve
 //
 // Legacy cadence: a ping every pingInterval with a pingInterval/2 timeout.
 // With an idle window: a ping only after one and a half windows without
-// hearing from the server (the server probes a silent agent after one window,
+// hearing from the server (the server only probes an agent about to count as offline,
 // and the agent's own claims are answered inside it, so a healthy link never
 // gets there), with a timeout of half a window capped at requestTimeout. The
 // window can change during the connection (set-parameter): the loop then
