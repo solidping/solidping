@@ -57,5 +57,5 @@ identity provider (IdP) stays a member, keeps their seat, and their API tokens k
 - [x] A deactivated person loses the membership, the teams and the tokens at once, and cannot rejoin.
 - [x] Removing the last owner is refused and the owners are told.
 - [x] Removing someone who is on call tells the admins.
-- [ ] Run against a real Okta organization.
+- [x] Run against a real Okta organization (2026-12-30): create, update, deactivate, reactivate, push, rename and leave a group.
 - [ ] Run against a real Entra ID tenant and its SCIM validator.
