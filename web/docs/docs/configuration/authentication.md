@@ -909,6 +909,8 @@ Each organization then behaves as if its setting were on, the switch is shown lo
 
 Single sign-on does not replace SolidPing's own second factor: an organization that also [requires two-factor authentication](#requiring-two-factor-authentication) asks for both. Google and Microsoft cannot be required yet, because signing in with them does not prove that the account belongs to your company.
 
+To also remove the people who leave, along with their API tokens, let the identity provider [manage the members over SCIM](./scim.md).
+
 Over the API, `requiredSsoProviders` in `PATCH /api/v1/orgs/{org}/settings` takes a list among `oidc`, `saml` and `ldap`; an empty list accepts any sign-in method again.
 
 ## Configuration File
