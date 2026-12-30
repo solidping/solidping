@@ -146,13 +146,6 @@ func (r *CheckWorker) saveTunnelFailureResult(
 	ctx context.Context, checkJob *models.CheckJob, tunnelErr error, active *activeTunnel,
 	egressDenials *egress.Recorder,
 ) error {
-	saveCtx := ctx //nolint:contextcheck // Conditional context assignment mirrors saveErrorResult
-	if ctx.Err() != nil {
-		var cancel context.CancelFunc
-		saveCtx, cancel = context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-	}
-
 	metrics := map[string]any{}
 	tunnelCheckUID := ""
 
@@ -178,9 +171,7 @@ func (r *CheckWorker) saveTunnelFailureResult(
 
 	prommetrics.RecordExecution(checkJob.Type, result.Status.String(), region, checkJob.OrganizationUID, 0)
 
-	return r.backend.SubmitResult(
-		saveCtx, checkJob, r.getWorker().UID, r.buildSubmitRequest(checkJob, result, time.Now()),
-	)
+	return r.submitResult(ctx, checkJob, r.buildSubmitRequest(checkJob, result, time.Now()))
 }
 
 // tunnelFailureOutput builds the result output for a tunnel failure, preserving
