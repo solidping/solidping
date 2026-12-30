@@ -130,3 +130,8 @@ import guides.
 
 By contributing, you agree your contribution is licensed under the project's
 [AGPL-3.0 license](LICENSE).
+
+On your first pull request, a bot asks you to sign our
+[Contributor License Agreement](https://github.com/solidping/cla/blob/main/CLA.md)
+with a comment, once for all the SolidPing projects. You keep your copyright, and
+[every feature stays open to everyone](https://github.com/solidping/cla#why-it-exists).
