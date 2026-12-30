@@ -123,6 +123,7 @@
       "latestRelapse": "최근 재발",
       "status": "상태",
       "region": "리전",
+      "agent": "에이전트",
       "duration": "소요 시간",
       "time": "시각",
       "copyCurl": "cURL로 복사",

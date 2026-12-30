@@ -123,6 +123,7 @@
       "latestRelapse": "Najnowszy nawrót",
       "status": "Status",
       "region": "Region",
+      "agent": "Agent",
       "duration": "Czas trwania",
       "time": "Czas",
       "copyCurl": "Kopiuj jako cURL",

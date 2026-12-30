@@ -123,6 +123,7 @@
       "latestRelapse": "Останній повторний збій",
       "status": "Статус",
       "region": "Регіон",
+      "agent": "Агент",
       "duration": "Тривалість",
       "time": "Час",
       "copyCurl": "Копіювати як cURL",

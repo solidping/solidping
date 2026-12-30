@@ -686,6 +686,8 @@ export interface OrgResult {
   periodEnd?: string;
   periodType?: string;
   region?: string;
+  /** Raw rows of a private location, with=agent: the agent that ran it. */
+  agent?: { uid: string; name: string };
   metrics?: Record<string, unknown>;
   output?: Record<string, unknown>;
   /** Raw rows only, with=failureReason: one-line cause of a failed result. */
@@ -716,6 +718,9 @@ export interface IncidentResultSnapshot {
   resultUid?: string;
   status?: string;
   region?: string;
+  /** Set when a private location agent ran it; the name at that time. */
+  agentUid?: string;
+  agentName?: string;
   duration?: number;
   periodStart?: string;
   output?: Record<string, unknown>;
@@ -3059,6 +3064,8 @@ export function useResults(
     periodStartAfter?: string;
     periodEndBefore?: string;
     region?: string;
+    /** Only the raw results of this private location agent; needs checkUid. */
+    agentUid?: string;
     /** Comma-separated result statuses; "down" also matches timeout and error. */
     status?: string;
     with?: string;
@@ -3080,6 +3087,7 @@ export function useResults(
       if (options?.periodEndBefore)
         params.set("periodEndBefore", options.periodEndBefore);
       if (options?.region) params.set("region", options.region);
+      if (options?.agentUid) params.set("agentUid", options.agentUid);
       if (options?.status) params.set("status", options.status);
       if (options?.with) params.set("with", options.with);
       if (options?.cursor) params.set("cursor", options.cursor);
