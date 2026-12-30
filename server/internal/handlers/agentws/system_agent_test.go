@@ -205,12 +205,18 @@ func TestSystemAgentClaimsAcrossOrgs(t *testing.T) {
 	r.Len(jobsResp.Jobs, 2, "a system agent claims its region across every org")
 
 	claimed := map[string]bool{}
+	orgs := map[string]string{}
+
 	for _, job := range jobsResp.Jobs {
 		claimed[job.CheckUID] = true
+		orgs[job.CheckUID] = job.OrganizationUID
 
 		r.NotNil(job.Region)
 		r.Equal(systemRegion, *job.Region, "the region scope stays exact")
 	}
+
+	r.Equal(map[string]string{checkA.UID: e.org.UID, checkB.UID: e.orgB.UID}, orgs,
+		"each job names its organization, for the limits the agent applies to each")
 
 	r.True(claimed[checkA.UID], "org A's job must be claimable")
 	r.True(claimed[checkB.UID], "org B's job must be claimable by the same platform agent")

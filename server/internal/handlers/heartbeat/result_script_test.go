@@ -1,9 +1,11 @@
 package heartbeat_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -108,4 +110,56 @@ func TestHeartbeatResultScriptRateLimit(t *testing.T) {
 
 	limited := s.post(t, "", `{}`)
 	r.Equal(http.StatusTooManyRequests, limited.Code, limited.Body.String())
+}
+
+// The scripts of one organization that never end do not cost another one its
+// beats.
+//
+//nolint:paralleltest // floods the slots of the process
+func TestHeartbeatResultScriptOtherOrganizationFloods(t *testing.T) {
+	r := require.New(t)
+
+	flooder := newHeartbeatHandlerSetup(t)
+	flooder.setScript(t, `while (true) {}`, false)
+
+	victim := newHeartbeatHandlerSetup(t)
+	victim.setScript(t, `return { metrics: { rows: value.rows } };`, false)
+
+	ctx, stop := context.WithCancel(t.Context())
+	refused := make(chan struct{}, 30)
+
+	var flood sync.WaitGroup
+
+	defer flood.Wait()
+	defer stop()
+
+	// The burst a check may send.
+	for range 30 {
+		flood.Go(func() {
+			req := httptest.NewRequestWithContext(ctx, http.MethodPost, flooder.url(), strings.NewReader(`{}`))
+			req.Header.Set("Authorization", "Bearer "+testToken)
+
+			rec := httptest.NewRecorder()
+			flooder.router.ServeHTTP(rec, req)
+
+			if rec.Code == http.StatusServiceUnavailable {
+				refused <- struct{}{}
+			}
+		})
+	}
+
+	// A refused beat means that the organization's queue is full.
+	select {
+	case <-refused:
+	case <-time.After(2 * time.Second):
+	}
+
+	started := time.Now()
+	rec := victim.post(t, "", `{"rows":3}`)
+	r.Equal(http.StatusOK, rec.Code, rec.Body.String())
+	r.Less(time.Since(started), 3*time.Second)
+
+	row := victim.lastResult(t)
+	r.Equal(int(models.ResultStatusUp), *row.Status, "output: %v", row.Output)
+	r.EqualValues(3, row.Metrics["rows"])
 }
