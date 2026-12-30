@@ -872,6 +872,23 @@ able to read them yet: SolidPing warns you when you choose it, and the check
 runs there once they are shared with it or typed again.
 :::
 
+### Find the agent that fails {#find-failing-agent}
+
+*Since v0.81.*
+
+When one agent of a location is set up differently (another DNS server, another
+network), some runs fail and others pass. The dashboard says which agent ran a
+result:
+
+- **Recent Results** of a check shows the agent's name next to the location, when
+  the location has several agents. Click a name to keep only its runs, and clear
+  the chip to see them all again.
+- The **result detail** and the **incident** show the agent too. An incident
+  keeps the name the agent had when it opened.
+
+In the API, add `with=agent` to the results, or filter the results of one check
+with `agentUid`.
+
 ### Checks a small device cannot run {#relay}
 
 *Since v0.79.* An ESP32 board runs `icmp`, `dns`, `tcp` and `http` checks itself.
