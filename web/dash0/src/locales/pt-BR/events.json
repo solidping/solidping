@@ -105,6 +105,8 @@
     "org.two_factor_requirement.disabled": "Exigência de dois fatores desativada",
     "org.sso_requirement.enabled": "Exigência de logon único ativada",
     "org.sso_requirement.disabled": "Exigência de logon único desativada",
+    "org.scim.token_created": "Token SCIM criado",
+    "org.scim.disconnected": "Provedor de identidade desconectado",
     "org.access_review.completed": "Revisão de acesso concluída",
     "org.audit_log.exported": "Registro de auditoria exportado",
     "org.evidence_pack.generated": "Pacote de evidências gerado",

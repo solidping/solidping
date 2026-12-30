@@ -215,6 +215,9 @@ export const EVENT_TYPE_REGISTRY: Record<string, { emoji: string; tone: string }
   // Enforced single sign-on (spec 2026-12-30-02), same reading.
   "org.sso_requirement.enabled": { emoji: "🛡️", tone: TONE_EMERALD },
   "org.sso_requirement.disabled": { emoji: "🔕", tone: TONE_AMBER },
+  // The identity provider of the organization over SCIM (spec 2026-12-30-03).
+  "org.scim.token_created": { emoji: "🔑", tone: TONE_AMBER },
+  "org.scim.disconnected": { emoji: "🔌", tone: TONE_AMBER },
   // An admin marked the periodic access review done (spec 2026-12-13-11).
   "org.access_review.completed": { emoji: "✅", tone: TONE_EMERALD },
   // A member exported the audit log (spec 2026-12-13-12).
@@ -487,6 +490,8 @@ export const EVENT_TYPE_MARKS: Record<string, EventMark> = {
   "org.two_factor_requirement.disabled": { icon: ShieldOff, tone: MARK_WARNING },
   "org.sso_requirement.enabled": { icon: ShieldCheck, tone: MARK_QUIET },
   "org.sso_requirement.disabled": { icon: ShieldOff, tone: MARK_WARNING },
+  "org.scim.token_created": { icon: KeyRound, tone: MARK_WARNING },
+  "org.scim.disconnected": { icon: Unplug, tone: MARK_WARNING },
   "org.access_review.completed": { icon: ShieldCheck, tone: MARK_QUIET },
   "org.audit_log.exported": { icon: ShieldCheck, tone: MARK_QUIET },
   "org.evidence_pack.generated": { icon: ShieldCheck, tone: MARK_QUIET },

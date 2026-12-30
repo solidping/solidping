@@ -14,10 +14,13 @@ import {
   useTeam,
   useUpdateTeam,
   type Team,
+  TEAM_ROLES,
   type TeamAccess,
+  type TeamRole,
 } from "@/api/hooks";
 import { CheckGroupPicker } from "@/components/shared/check-group-picker";
 import { QueryErrorView } from "@/components/shared/error-views";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,6 +41,9 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+
+// Sentinel Select value for "no role" (Radix needs a non-empty value).
+const NO_ROLE = "none";
 
 export const Route = createFileRoute("/orgs/$org/organization/teams/$team")({
   component: TeamEditPage,
@@ -81,7 +87,13 @@ function TeamEditPage() {
           <Users className="h-5 w-5 text-muted-foreground" />
           {team.name}
         </h2>
+        {team.managedByScim && <Badge variant="outline">{t("teams.scim.badge")}</Badge>}
       </div>
+      {team.managedByScim && (
+        <Alert data-testid="team-scim-notice">
+          <AlertDescription>{t("teams.scim.hint")}</AlertDescription>
+        </Alert>
+      )}
       {/* Keyed on updatedAt: a save remounts it with the stored values. */}
       <TeamDetailsCard key={team.updatedAt} org={org} team={team} />
       <TeamMembersCard org={org} team={team} />
@@ -95,13 +107,21 @@ function TeamDetailsCard({ org, team }: { org: string; team: Team }) {
   const updateTeam = useUpdateTeam(org, team.uid);
   const [name, setName] = useState(team.name);
   const [description, setDescription] = useState(team.description ?? "");
+  const [role, setRole] = useState<TeamRole | "">(team.role ?? "");
 
-  const dirty = name.trim() !== team.name || description.trim() !== (team.description ?? "");
+  const dirty =
+    name.trim() !== team.name ||
+    description.trim() !== (team.description ?? "") ||
+    role !== (team.role ?? "");
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     try {
-      await updateTeam.mutateAsync({ name: name.trim(), description: description.trim() });
+      await updateTeam.mutateAsync({
+        name: name.trim(),
+        description: description.trim(),
+        ...(team.managedByScim ? { role } : {}),
+      });
       toast.success(t("teams.form.saved"));
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : t("teams.form.saveFailed"));
@@ -122,6 +142,7 @@ function TeamDetailsCard({ org, team }: { org: string; team: Team }) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
+              disabled={team.managedByScim}
               data-testid="team-name-input"
             />
           </div>
@@ -135,6 +156,28 @@ function TeamDetailsCard({ org, team }: { org: string; team: Team }) {
               data-testid="team-description-input"
             />
           </div>
+          {team.managedByScim && (
+            <div className="space-y-2">
+              <Label htmlFor="team-role">{t("teams.scim.role")}</Label>
+              <Select
+                value={role || NO_ROLE}
+                onValueChange={(v) => setRole(v === NO_ROLE ? "" : (v as TeamRole))}
+              >
+                <SelectTrigger id="team-role" className="w-full sm:w-60" data-testid="team-role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_ROLE}>{t("teams.scim.noRole")}</SelectItem>
+                  {TEAM_ROLES.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {t(`members.role.${value}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">{t("teams.scim.roleHint")}</p>
+            </div>
+          )}
           <div className="flex justify-end">
             <Button
               type="submit"
@@ -206,44 +249,48 @@ function TeamMembersCard({ org, team }: { org: string; team: Team }) {
                     <p className="truncate text-xs text-muted-foreground">{member.email}</p>
                   )}
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-destructive hover:text-destructive"
-                  aria-label={t("teams.members.remove")}
-                  data-testid="team-member-remove"
-                  onClick={() => remove(member.userUid)}
-                  disabled={removeMember.isPending}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                {!team.managedByScim && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-destructive hover:text-destructive"
+                    aria-label={t("teams.members.remove")}
+                    data-testid="team-member-remove"
+                    onClick={() => remove(member.userUid)}
+                    disabled={removeMember.isPending}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
         )}
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Select value={picked} onValueChange={setPicked}>
-            <SelectTrigger className="sm:flex-1" data-testid="team-member-picker">
-              <SelectValue placeholder={t("teams.members.pick")} />
-            </SelectTrigger>
-            <SelectContent>
-              {candidates.map((member) => (
-                <SelectItem key={member.userUid} value={member.userUid}>
-                  {member.name ? `${member.name} (${member.email})` : member.email}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button
-            type="button"
-            onClick={add}
-            disabled={!picked || addMember.isPending}
-            data-testid="team-member-add"
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t("teams.members.add")}
-          </Button>
-        </div>
+        {!team.managedByScim && (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Select value={picked} onValueChange={setPicked}>
+              <SelectTrigger className="sm:flex-1" data-testid="team-member-picker">
+                <SelectValue placeholder={t("teams.members.pick")} />
+              </SelectTrigger>
+              <SelectContent>
+                {candidates.map((member) => (
+                  <SelectItem key={member.userUid} value={member.userUid}>
+                    {member.name ? `${member.name} (${member.email})` : member.email}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              onClick={add}
+              disabled={!picked || addMember.isPending}
+              data-testid="team-member-add"
+            >
+              <Plus className="mr-1 h-4 w-4" />
+              {t("teams.members.add")}
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

@@ -135,6 +135,24 @@
       "noFallback": "No owner could sign in if the identity provider went down. Add a passkey, or a password and an authenticator app, to an owner's account.",
       "actorNotSso": "Sign in with this provider first, then require it. Otherwise you would lock yourself out."
     },
+    "scim": {
+      "title": "User provisioning (SCIM)",
+      "description": "Let your identity provider add and remove members and teams. A person removed there loses access here at once.",
+      "baseUrl": "Address to give to your identity provider",
+      "create": "Create a token",
+      "copyOnce": "Copy this token into your identity provider now. It will not be shown again.",
+      "counts": "Members managed: {{users}}. Teams managed: {{groups}}.",
+      "lastUsed": "Last request",
+      "rotate": "Replace the token",
+      "rotateTitle": "Replace the token?",
+      "rotateDescription": "The current token stops working at once. Your identity provider cannot update anything until you give it the new one.",
+      "disconnect": "Disconnect",
+      "disconnectTitle": "Disconnect your identity provider?",
+      "disconnectDescription": "Members and teams stay, and you manage them by hand again. The people it removed can be let back in.",
+      "disconnected": "Identity provider disconnected",
+      "failed": "The change could not be saved",
+      "cancel": "Cancel"
+    },
     "requireTwoFactor": {
       "title": "Two-factor authentication",
       "description": "Require every member to have an authenticator app or a passkey before they can use this organization.",
@@ -802,6 +820,13 @@
       "description": "{{name}} and the rights it gives will be removed. Its members keep their role.",
       "deleted": "Team deleted",
       "failed": "Could not delete the team"
+    },
+    "scim": {
+      "badge": "Identity provider",
+      "hint": "Your identity provider manages the name and the members of this team. You choose here the role and the rights it gives.",
+      "role": "Role of the members",
+      "roleHint": "A member of several teams gets the highest role. A role you gave by hand is never lowered.",
+      "noRole": "No role"
     }
   },
   "accessReview": {

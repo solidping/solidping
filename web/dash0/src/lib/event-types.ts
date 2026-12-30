@@ -106,6 +106,8 @@ export const ALL_EVENT_TYPES = [
   "org.two_factor_requirement.disabled",
   "org.sso_requirement.enabled",
   "org.sso_requirement.disabled",
+  "org.scim.token_created",
+  "org.scim.disconnected",
   "org.access_review.completed",
   "org.audit_log.exported",
   "org.evidence_pack.generated",

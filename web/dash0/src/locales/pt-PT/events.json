@@ -105,6 +105,8 @@
     "org.two_factor_requirement.disabled": "Exigência de dois fatores desativada",
     "org.sso_requirement.enabled": "Exigência de início de sessão único ativada",
     "org.sso_requirement.disabled": "Exigência de início de sessão único desativada",
+    "org.scim.token_created": "Token SCIM criado",
+    "org.scim.disconnected": "Fornecedor de identidade desligado",
     "org.access_review.completed": "Revisão de acesso concluída",
     "org.audit_retention.changed": "Retenção de auditoria alterada",
     "auth.token_misuse": "Tentativa de utilização indevida de token",

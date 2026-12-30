@@ -135,6 +135,24 @@
       "noFallback": "Aucun propriétaire ne pourrait se connecter si le fournisseur d'identité tombait en panne. Ajoutez une clé d'accès, ou un mot de passe et une application d'authentification, au compte d'un propriétaire.",
       "actorNotSso": "Connectez-vous d'abord avec ce fournisseur, puis exigez-le. Sinon, vous perdriez votre propre accès."
     },
+    "scim": {
+      "title": "Provisionnement des utilisateurs (SCIM)",
+      "description": "Laissez votre fournisseur d'identité ajouter et retirer les membres et les équipes. Une personne retirée là-bas perd aussitôt son accès ici.",
+      "baseUrl": "Adresse à donner à votre fournisseur d'identité",
+      "create": "Créer un jeton",
+      "copyOnce": "Copiez ce jeton dans votre fournisseur d'identité maintenant. Il ne sera plus affiché.",
+      "counts": "Membres gérés : {{users}}. Équipes gérées : {{groups}}.",
+      "lastUsed": "Dernière requête",
+      "rotate": "Remplacer le jeton",
+      "rotateTitle": "Remplacer le jeton ?",
+      "rotateDescription": "Le jeton actuel cesse aussitôt de fonctionner. Votre fournisseur d'identité ne peut plus rien mettre à jour tant que vous ne lui avez pas donné le nouveau.",
+      "disconnect": "Déconnecter",
+      "disconnectTitle": "Déconnecter votre fournisseur d'identité ?",
+      "disconnectDescription": "Les membres et les équipes restent, et vous les gérez de nouveau à la main. Les personnes qu'il avait retirées peuvent de nouveau être admises.",
+      "disconnected": "Fournisseur d'identité déconnecté",
+      "failed": "La modification n'a pas pu être enregistrée",
+      "cancel": "Annuler"
+    },
     "requireTwoFactor": {
       "title": "Double authentification",
       "description": "Exiger de chaque membre une application d'authentification ou une clé d'accès pour utiliser cette organisation.",
@@ -802,6 +820,13 @@
       "description": "{{name}} et les droits qu'elle donne seront supprimés. Ses membres gardent leur rôle.",
       "deleted": "Équipe supprimée",
       "failed": "Impossible de supprimer l'équipe"
+    },
+    "scim": {
+      "badge": "Fournisseur d'identité",
+      "hint": "Votre fournisseur d'identité gère le nom et les membres de cette équipe. Vous choisissez ici le rôle et les droits qu'elle donne.",
+      "role": "Rôle des membres",
+      "roleHint": "Un membre de plusieurs équipes reçoit le rôle le plus élevé. Un rôle donné à la main n'est jamais abaissé.",
+      "noRole": "Aucun rôle"
     }
   },
   "accessReview": {

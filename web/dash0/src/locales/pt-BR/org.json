@@ -135,6 +135,24 @@
       "noFallback": "Nenhum proprietário conseguiria entrar se o provedor de identidade saísse do ar. Adicione uma chave de acesso, ou uma senha e um aplicativo autenticador, à conta de um proprietário.",
       "actorNotSso": "Entre primeiro com este provedor e depois passe a exigi-lo. Caso contrário, você perderia o próprio acesso."
     },
+    "scim": {
+      "title": "Provisionamento de usuários (SCIM)",
+      "description": "Deixe seu provedor de identidade adicionar e remover membros e equipes. Quem é removido lá perde o acesso aqui na hora.",
+      "baseUrl": "Endereço para informar ao provedor de identidade",
+      "create": "Criar um token",
+      "copyOnce": "Copie este token para o provedor de identidade agora. Ele não será exibido novamente.",
+      "counts": "Membros gerenciados: {{users}}. Equipes gerenciadas: {{groups}}.",
+      "lastUsed": "Última solicitação",
+      "rotate": "Substituir o token",
+      "rotateTitle": "Substituir o token?",
+      "rotateDescription": "O token atual para de funcionar na hora. O provedor de identidade não consegue atualizar nada até você informar o novo.",
+      "disconnect": "Desconectar",
+      "disconnectTitle": "Desconectar o provedor de identidade?",
+      "disconnectDescription": "Os membros e as equipes permanecem, e você volta a gerenciá-los manualmente. As pessoas removidas por ele podem ser admitidas novamente.",
+      "disconnected": "Provedor de identidade desconectado",
+      "failed": "Não foi possível salvar a alteração",
+      "cancel": "Cancelar"
+    },
     "requireTwoFactor": {
       "title": "Autenticação de dois fatores",
       "description": "Exige que cada membro tenha um aplicativo autenticador ou uma chave de acesso antes de poder usar esta organização.",
@@ -802,6 +820,13 @@
       "description": "{{name}} e os direitos que ela concede serão removidos. Os membros mantêm a função deles.",
       "deleted": "Equipe excluída",
       "failed": "Não foi possível excluir a equipe"
+    },
+    "scim": {
+      "badge": "Provedor de identidade",
+      "hint": "Seu provedor de identidade gerencia o nome e os membros desta equipe. Aqui você escolhe a função e os direitos que ela concede.",
+      "role": "Função dos membros",
+      "roleHint": "Quem está em várias equipes recebe a função mais alta. Uma função atribuída manualmente nunca é rebaixada.",
+      "noRole": "Nenhuma função"
     }
   },
   "accessReview": {

@@ -135,6 +135,24 @@
       "noFallback": "Bei einem Ausfall des Identitätsanbieters könnte sich kein Inhaber anmelden. Fügen Sie einem Inhaberkonto einen Passkey oder ein Passwort und eine Authenticator-App hinzu.",
       "actorNotSso": "Melden Sie sich zuerst mit diesem Anbieter an und verlangen Sie ihn dann. Sonst würden Sie sich selbst aussperren."
     },
+    "scim": {
+      "title": "Benutzerbereitstellung (SCIM)",
+      "description": "Lassen Sie Ihren Identitätsanbieter Mitglieder und Teams hinzufügen und entfernen. Wer dort entfernt wird, verliert hier sofort den Zugriff.",
+      "baseUrl": "Adresse für Ihren Identitätsanbieter",
+      "create": "Token erstellen",
+      "copyOnce": "Kopieren Sie dieses Token jetzt in Ihren Identitätsanbieter. Es wird nicht noch einmal angezeigt.",
+      "counts": "Verwaltete Mitglieder: {{users}}. Verwaltete Teams: {{groups}}.",
+      "lastUsed": "Letzte Anfrage",
+      "rotate": "Token ersetzen",
+      "rotateTitle": "Token ersetzen?",
+      "rotateDescription": "Das aktuelle Token funktioniert sofort nicht mehr. Ihr Identitätsanbieter kann nichts aktualisieren, bis Sie ihm das neue geben.",
+      "disconnect": "Trennen",
+      "disconnectTitle": "Identitätsanbieter trennen?",
+      "disconnectDescription": "Mitglieder und Teams bleiben bestehen, und Sie verwalten sie wieder von Hand. Von ihm entfernte Personen können wieder aufgenommen werden.",
+      "disconnected": "Identitätsanbieter getrennt",
+      "failed": "Die Änderung konnte nicht gespeichert werden",
+      "cancel": "Abbrechen"
+    },
     "requireTwoFactor": {
       "title": "Zwei-Faktor-Authentifizierung",
       "description": "Jedes Mitglied muss eine Authenticator-App oder einen Passkey haben, um diese Organisation zu nutzen.",
@@ -802,6 +820,13 @@
       "description": "{{name}} und die Rechte, die es vergibt, werden entfernt. Seine Mitglieder behalten ihre Rolle.",
       "deleted": "Team gelöscht",
       "failed": "Team konnte nicht gelöscht werden"
+    },
+    "scim": {
+      "badge": "Identitätsanbieter",
+      "hint": "Ihr Identitätsanbieter verwaltet den Namen und die Mitglieder dieses Teams. Hier wählen Sie die Rolle und die Rechte, die es gibt.",
+      "role": "Rolle der Mitglieder",
+      "roleHint": "Wer in mehreren Teams ist, erhält die höchste Rolle. Eine von Hand vergebene Rolle wird nie herabgestuft.",
+      "noRole": "Keine Rolle"
     }
   },
   "accessReview": {

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/email"
 )
 
 // SCIM provisioning (spec 2026-12-30-03) through the real routes, with the
@@ -487,4 +489,93 @@ func TestSCIMDiscoveryAndErrors(t *testing.T) {
 	r.EqualValues(1, second["itemsPerPage"])
 	r.EqualValues(2, second["startIndex"])
 	r.Equal([]any{}, env.mustSCIM(http.StatusOK, http.MethodGet, "/Users?count=0", ``)["Resources"])
+}
+
+// scimEmails returns the recipients and the bodies of the queued notices.
+func (e *scimEnv) scimEmails() map[string]string {
+	e.t.Helper()
+
+	jobs, err := e.server.dbService.ListJobs(context.Background(), &e.org.UID, 100)
+	require.NoError(e.t, err)
+
+	notices := map[string]string{}
+
+	for _, job := range jobs {
+		content, marshalErr := json.Marshal(job.Config)
+		require.NoError(e.t, marshalErr)
+
+		if !strings.Contains(string(content), email.TemplateSCIMMemberRemoved) {
+			continue
+		}
+
+		for _, address := range []string{"owner@acme.com", "admin@acme.com", "user@acme.com"} {
+			if strings.Contains(string(content), `"`+address+`"`) {
+				notices[address] = string(content)
+			}
+		}
+	}
+
+	return notices
+}
+
+// TestSCIMTellsWhoIsStillOnCall: removing somebody an on-call schedule counts
+// on tells the admins, and only them.
+func TestSCIMTellsWhoIsStillOnCall(t *testing.T) {
+	t.Parallel()
+
+	env := newSCIMEnv(t)
+	r := require.New(t)
+	ctx := t.Context()
+
+	env.newMember("admin@acme.com", models.MemberRoleAdmin)
+	env.newMember("user@acme.com", models.MemberRoleUser)
+	quiet := env.provision("bob@acme.com")
+	id := env.provision("alice@acme.com")
+
+	schedule := models.NewOnCallSchedule(env.org.UID, "Night shift", "UTC", models.RotationTypeWeekly)
+	r.NoError(env.server.dbService.CreateOnCallSchedule(ctx, schedule))
+	r.NoError(env.server.dbService.ReplaceOnCallScheduleUsers(
+		ctx, schedule.UID, []string{env.member("alice@acme.com").UserUID}))
+
+	env.mustSCIM(http.StatusOK, http.MethodPatch, "/Users/"+quiet, oktaDeactivate)
+	r.Empty(env.scimEmails(), "nobody counts on this person")
+
+	env.mustSCIM(http.StatusOK, http.MethodPatch, "/Users/"+id, oktaDeactivate)
+
+	notices := env.scimEmails()
+	r.Len(notices, 2)
+	r.Contains(notices["owner@acme.com"], "Night shift")
+	r.Contains(notices["admin@acme.com"], "Night shift")
+}
+
+// TestSCIMRemovedPersonCannotSignBackIn: no rule of the organization gives back
+// the access its identity provider took away.
+func TestSCIMRemovedPersonCannotSignBackIn(t *testing.T) {
+	t.Parallel()
+
+	env := newSCIMEnv(t)
+	r := require.New(t)
+	ctx := t.Context()
+
+	id := env.provision("alice@acme.com")
+	user, err := env.server.dbService.GetUserByEmail(ctx, "alice@acme.com")
+	r.NoError(err)
+	env.mustSCIM(http.StatusOK, http.MethodPatch, "/Users/"+id, oktaDeactivate)
+	r.NoError(env.server.dbService.SetOrgParameter(
+		ctx, env.org.UID, "registration.email_pattern", `.*@acme\.com`, false))
+
+	member, pending, err := env.server.authService.JoinOrgViaLogin(ctx, env.org, user)
+	r.NoError(err)
+	r.Nil(member)
+	r.True(pending)
+
+	// Control: the same rule admits somebody the identity provider never removed.
+	now := time.Now()
+	other := models.NewUser("carol@acme.com")
+	other.EmailVerifiedAt = &now
+	r.NoError(env.server.dbService.CreateUser(ctx, other))
+
+	member, _, err = env.server.authService.JoinOrgViaLogin(ctx, env.org, other)
+	r.NoError(err)
+	r.NotNil(member)
 }

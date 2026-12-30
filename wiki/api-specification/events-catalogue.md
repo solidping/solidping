@@ -187,7 +187,11 @@ Payloads carry `email`, `role`, and for role changes `previous_role`.
 `member.joined` also covers the memberships a LOGIN creates on the fly, which
 is how most seats appear in an SSO org. Its `source` says which admission rule
 let the user in: `admin_add`, `invitation`, `org_bootstrap`,
-`invitation_at_login`, `slack_workspace`, `email_pattern`, `auto_join_pattern`.
+`invitation_at_login`, `slack_workspace`, `email_pattern`, `auto_join_pattern`, `scim`.
+
+The identity provider's changes over SCIM carry `source: "scim"` on the
+`member.*` and `team.*` events. `org.scim.token_created` and
+`org.scim.disconnected` record the connection itself.
 
 ### Configuration families
 

@@ -54,6 +54,10 @@
       "sourceHash": "sha256:5f87fd9e0414862e27dc6e77580aa22eda9d8c08b48111c4c9926d941f98afaa",
       "translatedHash": "sha256:85c861d6458b0768fb845d44c8718b2a35df03d73e0c2f2be86491cd5f0a57a1"
     },
+    "configuration/scim.md": {
+      "sourceHash": "sha256:5e8d241dcd9e64e1b8d115366e47b7604a3c83e540e5b092910afba22b5e3e10",
+      "translatedHash": "sha256:2dd884401554031f9e1652f93fcf3e1dd474236eff93fcafd31621a4259b4679"
+    },
     "configuration/security-headers.md": {
       "sourceHash": "sha256:1ceef7d9719336ba5fa64fce397bfd9ac4d9855311875bd22ca94bec355910d1",
       "translatedHash": "sha256:1f1208f192a2f21579449feeb30479f1f782f45b243f9487ef6036fa3906657b"
@@ -299,8 +303,8 @@
       "translatedHash": "sha256:880cfc7cf265a00d01d6e8516a36526cadb29ea8461ccce4d17005c2ca229179"
     },
     "features/teams.md": {
-      "sourceHash": "sha256:3ef1baa12abe03a533f5669cb7d6bd3470eb2cbc97d4a7d6256fe318062140a4",
-      "translatedHash": "sha256:479a8a6cfa350038db8420d2b5120b6c58efc6e75d94866a01ef8909f3b2a281"
+      "sourceHash": "sha256:f9c7e61c6dc8b51e1a3a5a1ac735f85414bf9c7ccf4cdd03df6461bfb572bf8b",
+      "translatedHash": "sha256:27b7f3f77fb8075b3fdec210a79a7499462427c39d3809b40bd096b74297a8f2"
     },
     "features/traceroute-diagnostics.md": {
       "sourceHash": "sha256:64ca1f06628c5b5bec7033688d25326a810938928b9578222058a7bc7e6141be",

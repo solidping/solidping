@@ -105,6 +105,8 @@
     "org.two_factor_requirement.disabled": "Verificación en dos pasos ya no exigida",
     "org.sso_requirement.enabled": "Inicio de sesión único exigido",
     "org.sso_requirement.disabled": "Inicio de sesión único no exigido",
+    "org.scim.token_created": "Token SCIM creado",
+    "org.scim.disconnected": "Proveedor de identidad desconectado",
     "org.access_review.completed": "Revisión de accesos completada",
     "org.audit_log.exported": "Registro de auditoría exportado",
     "org.evidence_pack.generated": "Paquete de evidencias generado",

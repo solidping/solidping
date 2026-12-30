@@ -139,6 +139,24 @@
       "noFallback": "Żaden właściciel nie mógłby się zalogować, gdyby dostawca tożsamości przestał działać. Dodaj klucz dostępu albo hasło i aplikację uwierzytelniającą do konta właściciela.",
       "actorNotSso": "Najpierw zaloguj się przez tego dostawcę, a potem go wymagaj. W przeciwnym razie utracisz własny dostęp."
     },
+    "scim": {
+      "title": "Automatyczne zarządzanie użytkownikami (SCIM)",
+      "description": "Pozwól dostawcy tożsamości dodawać i usuwać członków oraz zespoły. Osoba usunięta u dostawcy od razu traci dostęp tutaj.",
+      "baseUrl": "Adres dla dostawcy tożsamości",
+      "create": "Utwórz token",
+      "copyOnce": "Skopiuj teraz ten token do dostawcy tożsamości. Nie zostanie pokazany ponownie.",
+      "counts": "Zarządzani członkowie: {{users}}. Zarządzane zespoły: {{groups}}.",
+      "lastUsed": "Ostatnie żądanie",
+      "rotate": "Zastąp token",
+      "rotateTitle": "Zastąpić token?",
+      "rotateDescription": "Obecny token natychmiast przestanie działać. Dostawca tożsamości niczego nie zaktualizuje, dopóki nie podasz mu nowego.",
+      "disconnect": "Odłącz",
+      "disconnectTitle": "Odłączyć dostawcę tożsamości?",
+      "disconnectDescription": "Członkowie i zespoły pozostaną, a Ty znów będziesz zarządzać nimi ręcznie. Osoby usunięte przez dostawcę będzie można ponownie przyjąć.",
+      "disconnected": "Odłączono dostawcę tożsamości",
+      "failed": "Nie udało się zapisać zmiany",
+      "cancel": "Anuluj"
+    },
     "requireTwoFactor": {
       "title": "Uwierzytelnianie dwuskładnikowe",
       "description": "Wymagaj od każdego członka aplikacji uwierzytelniającej lub klucza dostępu (passkey), zanim będzie mógł korzystać z tej organizacji.",
@@ -824,6 +842,13 @@
       "description": "{{name}} i nadawane przez niego uprawnienia zostaną usunięte. Jego członkowie zachowają swoją rolę.",
       "deleted": "Zespół usunięty",
       "failed": "Nie udało się usunąć zespołu"
+    },
+    "scim": {
+      "badge": "Dostawca tożsamości",
+      "hint": "Dostawca tożsamości zarządza nazwą i członkami tego zespołu. Tutaj wybierasz rolę i uprawnienia, które zespół nadaje.",
+      "role": "Rola członków",
+      "roleHint": "Osoba należąca do kilku zespołów otrzymuje najwyższą rolę. Rola nadana ręcznie nigdy nie jest obniżana.",
+      "noRole": "Bez roli"
     }
   },
   "accessReview": {

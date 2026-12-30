@@ -105,6 +105,8 @@
     "org.two_factor_requirement.disabled": "二要素認証要件を無効化",
     "org.sso_requirement.enabled": "シングルサインオン必須を有効化",
     "org.sso_requirement.disabled": "シングルサインオン必須を無効化",
+    "org.scim.token_created": "SCIM トークンを作成",
+    "org.scim.disconnected": "ID プロバイダーの接続を解除",
     "org.access_review.completed": "アクセスレビュー完了",
     "org.audit_log.exported": "監査ログをエクスポート",
     "org.evidence_pack.generated": "エビデンスパックを生成",

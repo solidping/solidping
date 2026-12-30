@@ -12373,6 +12373,56 @@ export function useRevokeEventFeed(org: string) {
   });
 }
 
+// ---- SCIM (spec 2026-12-30-03) ----
+
+/** The identity provider that manages the members and the teams of the org. */
+export interface ScimConnection {
+  /** False on the hosted service, where SCIM cannot be used. */
+  available: boolean;
+  enabled: boolean;
+  baseUrl: string;
+  createdAt?: string;
+  lastUsedAt?: string;
+  users: number;
+  groups: number;
+}
+
+/** Owner-only, like every SCIM route of the dashboard. */
+export function useScimConnection(org: string) {
+  return useQuery({
+    queryKey: ["scim", org],
+    queryFn: () => apiFetch<ScimConnection>(`/api/v1/orgs/${org}/scim`),
+    enabled: !!org,
+  });
+}
+
+/** Creates the token, or replaces it. The token is in this answer only. */
+export function useCreateScimToken(org: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<ScimConnection & { token: string }>(`/api/v1/orgs/${org}/scim/token`, {
+        method: "POST",
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["scim", org] });
+    },
+  });
+}
+
+export function useDisconnectScim(org: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => apiFetch<void>(`/api/v1/orgs/${org}/scim`, { method: "DELETE" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["scim", org] });
+      queryClient.invalidateQueries({ queryKey: ["teams", org] });
+    },
+  });
+}
+
 // ---- Teams (spec 2026-12-08-03) ----
 
 export type TeamAccess = "view" | "edit";
@@ -12402,9 +12452,17 @@ export interface Team {
   description?: string;
   members: TeamMember[];
   links: TeamLink[];
+  /** True when the identity provider manages the name and the members (SCIM). */
+  managedByScim?: boolean;
+  /** The role the members of such a team get; absent when it gives none. */
+  role?: TeamRole;
   createdAt: string;
   updatedAt: string;
 }
+
+/** The roles a team of the identity provider can give. */
+export const TEAM_ROLES = ["viewer", "user", "admin"] as const;
+export type TeamRole = (typeof TEAM_ROLES)[number];
 
 export interface CheckGroupTeam {
   teamUid: string;
@@ -12477,7 +12535,7 @@ export function useCreateTeam(org: string) {
 }
 
 export function useUpdateTeam(org: string, team: string) {
-  return useTeamMutation(org, (request: { name?: string; slug?: string; description?: string }) =>
+  return useTeamMutation(org, (request: { name?: string; slug?: string; description?: string; role?: TeamRole | "" }) =>
     apiFetch<Team>(`/api/v1/orgs/${org}/teams/${encodeURIComponent(team)}`, {
       method: "PATCH",
       body: JSON.stringify(request),

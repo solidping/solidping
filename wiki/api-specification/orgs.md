@@ -451,3 +451,25 @@ Reject a request. Auth: required (admin). Body:
 `{"reason":"<optional>"}`. Sends a decision email to the requester. The
 requester can re-submit only after the cooldown
 (`membership_requests.cooldown_days`, default 7).
+
+## SCIM provisioning (spec 2026-12-30-03)
+
+Self-hosted only (403 `SCIM_UNAVAILABLE` on the hosted service). User guide:
+`web/docs/docs/configuration/scim.md`.
+
+### GET /api/v1/orgs/:org/scim
+The connection: `available`, `enabled`, `baseUrl`, `lastUsedAt`, `users`, `groups`. Auth: owner
+
+### POST /api/v1/orgs/:org/scim/token
+Create the token, or replace it (the previous one stops at once). The answer is
+the only one that carries `token`. Auth: owner, from a session: a personal
+access token and an impersonated session are refused.
+
+### DELETE /api/v1/orgs/:org/scim
+Disconnect. Members and teams stay, managed by hand. Auth: owner
+
+### /api/v1/orgs/:org/scim/v2/*
+The SCIM 2.0 protocol (RFC 7643, RFC 7644): `Users`, `Groups`,
+`ServiceProviderConfig`, `ResourceTypes`, `Schemas`. Auth: the SCIM token, valid
+here only. Not in `openapi.yaml`: identity providers read the standard, and the
+SDKs have no use for it.
