@@ -366,12 +366,8 @@ func (s *Service) Initialize(ctx context.Context) error {
 		return err
 	}
 
-	// Mark a migration applied only once it succeeded (spec 2026-10-13-01). A
-	// migration that failed half way is retried on the next boot; statements
-	// that already ran may then fail with "already exists", a loud startup error
-	// naming the migration instead of a silently missing column.
-	migrator := migrate.NewMigrator(s.db, migrations, migrate.WithMarkAppliedOnSuccess(true))
-	if initErr := migrator.Init(ctx); initErr != nil {
+	runner := newLockRetryMigrator(s.db, migrations)
+	if initErr := runner.migrator.Init(ctx); initErr != nil {
 		return fmt.Errorf("failed to init migrator: %w", initErr)
 	}
 
@@ -389,8 +385,8 @@ func (s *Service) Initialize(ctx context.Context) error {
 
 	migrationguard.LogMismatches(ctx, mismatches)
 
-	if _, migrateErr := migrator.Migrate(ctx); migrateErr != nil {
-		return fmt.Errorf("failed to run migrations: %w", migrateErr)
+	if migrateErr := runner.migrate(ctx); migrateErr != nil {
+		return migrateErr
 	}
 
 	// Data half of 024's hash-user-tokens section; idempotent, and must run
