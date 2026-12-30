@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 
-import { ApiError, getApiErrorField } from "@/api/client";
+import { ApiError, getApiErrorField, NetworkError } from "@/api/client";
 
 /** Why a sign-up, an invitation or its acceptance was refused, for display. */
 export interface AccountRefusal {
@@ -18,9 +18,10 @@ export interface AccountRefusal {
  * English only, and the title of a 422 is just "Validation error". The codes
  * are those of handleRegistrationError and handleInvitationError
  * (server/internal/handlers/auth/handler.go). Any other refusal shows the
- * server's field messages, then its title.
+ * server's field messages, then its title. A request that got no answer says so.
  */
 export function accountRefusal(t: TFunction<"auth">, err: unknown): AccountRefusal {
+  if (err instanceof NetworkError) return { message: err.message };
   if (!(err instanceof ApiError)) return { message: t("auth:unexpectedError") };
 
   if (getApiErrorField(err, "email") !== undefined) {

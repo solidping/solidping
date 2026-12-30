@@ -17,6 +17,7 @@ const (
 	refusalClockSkew    = "clock skew"
 	refusalReplayed     = "replayed nonce"
 	refusalBadSignature = "bad signature"
+	refusalTooManyBoots = "too many new processes"
 )
 
 // maxUnclaimedRefusals caps how many agent UIDs that name no agent the refusal

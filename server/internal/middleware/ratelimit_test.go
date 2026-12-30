@@ -882,8 +882,10 @@ func TestConcurrencyLimit_QueuesUntilRelease(t *testing.T) {
 		}()
 	}
 
-	// Let the queued requests register; then release the holders.
-	time.Sleep(50 * time.Millisecond)
+	// Release the holders once both requests are queued.
+	r.Eventually(func() bool {
+		return rl.QueuedRequests(newBunRequest("20.0.0.1", "/api/v1/orgs/default/checks")) == 2
+	}, 10*time.Second, time.Millisecond)
 	close(release)
 	holders.Wait()
 	queued.Wait()

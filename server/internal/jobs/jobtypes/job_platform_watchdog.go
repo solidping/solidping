@@ -186,7 +186,13 @@ func logWatchdogReport(ctx context.Context, log *slog.Logger, report *watchdog.R
 	for i := range report.Anomalies {
 		anomaly := &report.Anomalies[i]
 
-		log.WarnContext(ctx, "Platform watchdog anomaly",
+		// An info anomaly is not the operator's to fix: no warning for it.
+		level := slog.LevelWarn
+		if anomaly.Severity == watchdog.SeverityInfo {
+			level = slog.LevelInfo
+		}
+
+		log.Log(ctx, level, "Platform watchdog anomaly",
 			"fingerprint", anomaly.Fingerprint(),
 			"severity", anomaly.Severity.String(),
 			"headline", anomaly.Headline,

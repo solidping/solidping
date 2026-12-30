@@ -1253,6 +1253,11 @@ func (r *CheckWorker) logClaimError(ctx context.Context, logger *slog.Logger, er
 		// (`read_timeout` in the Postgres DSN, default 10s).
 		logger.WarnContext(ctx, "Claim timed out: retrying after back-off",
 			"error", err, "elapsed", elapsed.String(), "retry_in", claimRetryDelay.String())
+	case dbfault.IsLockConflict(err):
+		// Another transaction won the locks, typically the migration of a newer
+		// version during a rollout. The claim was rolled back whole.
+		logger.WarnContext(ctx, "Claim lost a lock conflict: retrying after back-off",
+			"error", err, "elapsed", elapsed.String(), "retry_in", claimRetryDelay.String())
 	default:
 		logger.ErrorContext(ctx, "Failed to claim jobs", "error", err)
 	}
@@ -1721,6 +1726,7 @@ func (r *CheckWorker) executeJob(
 		storedConfig = checkJob.StoredConfig
 	}
 
+	//nolint:contextcheck // resolves references in memory, no I/O
 	if refErr := r.materializeConfig(checkJob); refErr != nil {
 		return r.saveErrorResult(ctx, checkJob, refErr)
 	}
@@ -1882,18 +1888,9 @@ func (r *CheckWorker) executeJob(
 
 	// The check's result script judges the final result, once, and so do the
 	// scripts of the checks listening through this one (spec 2026-12-29-01).
-	applyResultScripts(checkJob, result, outcome.payload, share)
+	applyResultScripts(checkJob, result, outcome.payload, share) //nolint:contextcheck // has its own time budget
 
 	// 5. Save result
-	// Use a fallback context for cleanup operations if the main context is canceled
-	saveCtx := ctx //nolint:contextcheck // Conditional context assignment is intentional
-	if ctx.Err() != nil {
-		// Context is canceled, use background context with timeout for cleanup
-		var cancel context.CancelFunc
-		saveCtx, cancel = context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-	}
-
 	r.stats.AddMetric(result.Status == checkerdef.StatusUp, result.Duration, delay)
 
 	// Wire up the long-standing Prometheus counter + duration histogram.
@@ -1922,9 +1919,7 @@ func (r *CheckWorker) executeJob(
 	submitReq := r.buildSubmitRequest(checkJob, *result, execStart)
 	attachBrokerOutcome(submitReq, share)
 
-	if submitErr := r.backend.SubmitResult(
-		saveCtx, checkJob, r.getWorker().UID, submitReq,
-	); submitErr != nil {
+	if submitErr := r.submitResult(ctx, checkJob, submitReq); submitErr != nil {
 		return fmt.Errorf("failed to submit result: %w", submitErr)
 	}
 	r.outage.noteRecovered(ctx, logger)
@@ -2340,15 +2335,6 @@ func NewDeploymentGate(cfg *config.Config) checkjs.DeploymentGateFunc {
 // saveErrorResult submits an error result (with a plain lease release) when
 // check execution fails before/without a probe result.
 func (r *CheckWorker) saveErrorResult(ctx context.Context, checkJob *models.CheckJob, err error) error {
-	// Use a fallback context for cleanup operations if the main context is canceled
-	saveCtx := ctx //nolint:contextcheck // Conditional context assignment is intentional
-	if ctx.Err() != nil {
-		// Context is canceled, use background context with timeout for cleanup
-		var cancel context.CancelFunc
-		saveCtx, cancel = context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-	}
-
 	req := &backend.SubmitResultRequest{
 		Status:          int(checkerdef.StatusError),
 		Duration:        0,
@@ -2358,7 +2344,7 @@ func (r *CheckWorker) saveErrorResult(ctx context.Context, checkJob *models.Chec
 		NextScheduledAt: r.calculateNextScheduledAt(checkJob),
 	}
 
-	return r.backend.SubmitResult(saveCtx, checkJob, r.getWorker().UID, req)
+	return r.submitResult(ctx, checkJob, req)
 }
 
 // deferRateLimited releases the job lease and reschedules for the next
@@ -2756,7 +2742,7 @@ func (r *CheckWorker) executePassiveJob(ctx context.Context, logger *slog.Logger
 		NextScheduledAt: r.calculateNextScheduledAt(checkJob),
 	}
 
-	if err := r.backend.SubmitResult(ctx, checkJob, r.getWorker().UID, req); err != nil {
+	if err := r.submitResult(ctx, checkJob, req); err != nil {
 		return fmt.Errorf("failed to submit passive check result: %w", err)
 	}
 

@@ -327,7 +327,10 @@ func (e *PassiveEvaluator) evaluate(ctx context.Context, job *models.CheckJob, w
 		return e.jobs.ReleaseLease(ctx, checkjobsvc.LeaseOf(job, workerUID), next)
 	}
 
-	return e.backend.SubmitResult(ctx, job, workerUID, &backend.SubmitResultRequest{
+	submitCtx, cancel := submitContext(ctx)
+	defer cancel()
+
+	return e.backend.SubmitResult(submitCtx, job, workerUID, &backend.SubmitResultRequest{
 		Status:          int(status),
 		Duration:        0,
 		Metrics:         map[string]any{},

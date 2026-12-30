@@ -182,18 +182,18 @@ Presence of `X-Sp-Agent-Uid` is what selects the signed path over the
 
 A refused reconnect logs `agent connection refused` at WARN with the agent UID,
 the `reason` (`unknown`, `revoked`, `clock skew`, `replayed nonce`,
-`bad signature`, `malformed`) and the `status`: the first one at once, then at
-most one line per agent and reason per hour, with the `suppressed` count
+`bad signature`, `malformed`, `too many new processes`) and the `status`: the first one at once,
+then at most one line per agent and reason per hour, with the `suppressed` count
 ([`agentws/refusals.go`](../../server/internal/handlers/agentws/refusals.go)). A
 deleted agent is `unknown`. UIDs that name no agent are capped at 64 lines per
 hour, because anyone can send them.
 
 On its side, a refused agent slows down
 ([`ws_refusal.go`](../../server/internal/checkworker/backend/ws_refusal.go), spec
-`2026-12-27-07`). A refusal is a 403, or a 401 that no enrollment token can
-solve (none configured, or refused as well). The next dial waits 1 min, then 2,
-4, 8 and at most 10 min (±20%), and that pace is shared by the reconnect
-supervisor, every request (claims, results) and the registration: before the
+`2026-12-27-07`). A refusal is a 403, a 429 (too many new processes), or a 401 that
+no enrollment token can solve (none configured, or refused as well). The next
+dial waits 1 min, then 2, 4, 8 and at most 10 min (±20%, and never before the
+`Retry-After` of a 429), and that pace is shared by the reconnect supervisor, every request (claims, results) and the registration: before the
 dial is due they get a `RefusedError` at once, without dialing. Worker tasks
 send nothing meanwhile. The agent never gives up, so it comes back alone when
 the refusal ends; a success, no answer or a 5xx clears the state, and so does a
@@ -221,6 +221,18 @@ server records every process of an agent in `agent_boots` (`agentboots`, spec
   disconnects meanwhile, the leases expire normally. A connection subscribes to
   `agent.probe` before it is recorded, so a probe can never find it recorded but
   not listening.
+
+The agent chooses its boot IDs, so the server bounds them (spec 2026-12-30-04):
+
+- `agent_boots` keeps 20 processes per agent (`agentboots.MaxPerAgent`). Each
+  connection forgets the ones beyond, those with an open connection still heard
+  from last, so a flood of new processes does not free the leases of a live one.
+- Over 30 new boot IDs at once, refilled over 10 minutes (one per 20 seconds),
+  a reconnect gets a 429 with `Retry-After`, after its signature is checked
+  ([`boot_limit.go`](../../server/internal/handlers/agentws/boot_limit.go)). The
+  limit is per agent and per replica, in memory. A known boot ID is never limited.
+  Agents that enroll with the same token each have their own agent UID, so a fleet
+  restart does not add up.
 
 `last_seen_at` and `first_seen_at` are on the database's clock, so replicas
 compare. A lease freed this way leaves its token in
