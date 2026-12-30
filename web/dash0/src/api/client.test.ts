@@ -234,6 +234,17 @@ describe("handleResponse — forced password rotation", () => {
     expect(location.href).toContain("/change-password");
   });
 
+  it("redirects to the single sign-on screen on SSO_REQUIRED, once", async () => {
+    const location = stubWindow(`${DASH_BASE}/orgs/acme/checks`);
+
+    await expect(handleResponse(forbidden("SSO_REQUIRED"), opts)).rejects.toBeInstanceOf(ApiError);
+    expect(location.href).toContain("/sso-required?org=acme");
+
+    const there = stubWindow(`${import.meta.env.VITE_BASE_URL || ""}/sso-required`);
+    await expect(handleResponse(forbidden("SSO_REQUIRED"), opts)).rejects.toBeInstanceOf(ApiError);
+    expect(there.href).toBe("");
+  });
+
   it("does not redirect when already on the rotation screen", async () => {
     const basepath = import.meta.env.VITE_BASE_URL || "";
     const location = stubWindow(`${basepath}/change-password`);

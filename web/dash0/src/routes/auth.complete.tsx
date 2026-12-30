@@ -137,6 +137,7 @@ function AuthCompletePage() {
         await applyLoginResponse({ ...data, user: data.user, accessToken: data.accessToken });
         if (
           data.user.mustChangePassword ||
+          data.user.ssoRequired?.length ||
           data.user.twoFactorEnrollmentRequired ||
           data.user.twoFactorStepUpRequired
         ) {
@@ -163,7 +164,8 @@ function AuthCompletePage() {
   // The second factor passed: verify2FA / useRecoveryCode already fed the
   // response to applyLoginResponse, so land like a session exchanged directly.
   const onChallengeVerified = (result: LoginResult) => {
-    if (!challenge || result.mustChangePassword || result.twoFactorEnrollmentRequired) return;
+    if (!challenge || result.mustChangePassword || result.ssoRequired) return;
+    if (result.twoFactorEnrollmentRequired) return;
     const notice = membershipPendingNotice(
       {
         organization: result.resolvedOrg ? { uid: "", slug: result.resolvedOrg } : undefined,

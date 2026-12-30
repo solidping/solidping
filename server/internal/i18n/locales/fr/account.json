@@ -54,7 +54,8 @@
     "intro": "Nous avons reçu une demande de réinitialisation de votre mot de passe SolidPing. Cliquez ci-dessous pour en choisir un nouveau.",
     "introText": "Nous avons reçu une demande de réinitialisation de votre mot de passe SolidPing. Réinitialisez-le ici :",
     "cta": "Réinitialiser le mot de passe",
-    "expiry": "Ce lien de réinitialisation expire dans {expiresIn}. Si vous n'avez rien demandé, vous pouvez ignorer cet e-mail : votre mot de passe ne changera pas."
+    "expiry": "Ce lien de réinitialisation expire dans {expiresIn}. Si vous n'avez rien demandé, vous pouvez ignorer cet e-mail : votre mot de passe ne changera pas.",
+    "ssoOrgs": "Un mot de passe ne donne pas accès aux organisations qui exigent l'authentification unique (SSO) : {orgs}. Continuez à vous y connecter avec leur fournisseur d'identité."
   },
   "passwordResetSSO": {
     "preheader": "Vous vous connectez avec {providers}. Définissez un mot de passe ci-dessous.",

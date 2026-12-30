@@ -219,7 +219,7 @@ func testExchangeOrgLessSession(t *testing.T, svc *Service, dbSvc db.Service) {
 	fixture := nextFixture()
 	user := joinTestUser(ctx, t, dbSvc, "pending-"+fixture+"@acme.com")
 
-	pending, err := svc.pendingSession(ctx, user)
+	pending, err := svc.pendingSession(ctx, user, signupMethodOIDC)
 	r.NoError(err)
 
 	code, err := authhandoff.Issue(ctx, dbSvc, (&ProviderOutcome{

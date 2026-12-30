@@ -184,7 +184,8 @@ func (m *AuthMiddleware) authenticate(req *http.Request) (*http.Request, *authFa
 		}
 	}
 
-	// Org-wide two-factor requirement (spec 2026-12-13-10). Same choke point
+	// Org-wide sign-in requirements: single sign-on (spec 2026-12-30-02), then
+	// two-factor authentication (spec 2026-12-13-10). Same choke point
 	// as the rotation gate, but org-scoped: a member without a second factor
 	// keeps full access to the orgs that do not require one. The org is the
 	// :org path param, else the one the credential is bound to. A session
@@ -192,7 +193,7 @@ func (m *AuthMiddleware) authenticate(req *http.Request) (*http.Request, *authFa
 	// 2026-12-20-02 and 2026-12-29-05).
 	ctx := auth.WithTwoFactorMemo(req.Context())
 	if !auth.IsTwoFactorEnrollmentExempt(req.Method, req.URL.Path) {
-		if refusal := m.authService.TwoFactorGateForSlug(ctx, user, claims, requestOrgSlug(req, claims)); refusal != nil {
+		if refusal := m.authService.OrgGateForSlug(ctx, user, claims, requestOrgSlug(req, claims)); refusal != nil {
 			return nil, &authFailure{
 				status: http.StatusForbidden, code: refusal.Code, message: refusal.Message,
 			}
@@ -449,7 +450,7 @@ func (m *AuthMiddleware) RequireMCPAuth(next httpx.HandlerFunc) httpx.HandlerFun
 		// the same predicates as RequireAuth. MCP has no :org in its path: the
 		// org is the one the credential is bound to. An MCP credential is not an
 		// interactive sign-in, so only the enrollment half applies to it.
-		if refusal := m.authService.TwoFactorGateForSlug(req.Context(), user, claims, claims.OrgSlug); refusal != nil {
+		if refusal := m.authService.OrgGateForSlug(req.Context(), user, claims, claims.OrgSlug); refusal != nil {
 			return m.WriteError(writer, http.StatusForbidden, refusal.Code, refusal.Message)
 		}
 

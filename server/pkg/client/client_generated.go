@@ -3738,6 +3738,27 @@ func (e OrgSettingsResponseAuditRetentionSource) Valid() bool {
 	}
 }
 
+// Defines values for OrgSettingsResponseRequiredSsoProviders.
+const (
+	OrgSettingsResponseRequiredSsoProvidersLdap OrgSettingsResponseRequiredSsoProviders = "ldap"
+	OrgSettingsResponseRequiredSsoProvidersOidc OrgSettingsResponseRequiredSsoProviders = "oidc"
+	OrgSettingsResponseRequiredSsoProvidersSaml OrgSettingsResponseRequiredSsoProviders = "saml"
+)
+
+// Valid indicates whether the value is a known member of the OrgSettingsResponseRequiredSsoProviders enum.
+func (e OrgSettingsResponseRequiredSsoProviders) Valid() bool {
+	switch e {
+	case OrgSettingsResponseRequiredSsoProvidersLdap:
+		return true
+	case OrgSettingsResponseRequiredSsoProvidersOidc:
+		return true
+	case OrgSettingsResponseRequiredSsoProvidersSaml:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrganizationMemberSummaryRole.
 const (
 	OrganizationMemberSummaryRoleAdmin  OrganizationMemberSummaryRole = "admin"
@@ -5154,6 +5175,27 @@ func (e UpdateMemberRequestRole) Valid() bool {
 	case UpdateMemberRequestRoleUser:
 		return true
 	case UpdateMemberRequestRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateOrgSettingsRequestRequiredSsoProviders.
+const (
+	UpdateOrgSettingsRequestRequiredSsoProvidersLdap UpdateOrgSettingsRequestRequiredSsoProviders = "ldap"
+	UpdateOrgSettingsRequestRequiredSsoProvidersOidc UpdateOrgSettingsRequestRequiredSsoProviders = "oidc"
+	UpdateOrgSettingsRequestRequiredSsoProvidersSaml UpdateOrgSettingsRequestRequiredSsoProviders = "saml"
+)
+
+// Valid indicates whether the value is a known member of the UpdateOrgSettingsRequestRequiredSsoProviders enum.
+func (e UpdateOrgSettingsRequestRequiredSsoProviders) Valid() bool {
+	switch e {
+	case UpdateOrgSettingsRequestRequiredSsoProvidersLdap:
+		return true
+	case UpdateOrgSettingsRequestRequiredSsoProvidersOidc:
+		return true
+	case UpdateOrgSettingsRequestRequiredSsoProvidersSaml:
 		return true
 	default:
 		return false
@@ -12042,6 +12084,9 @@ type OrgSettingsResponse struct {
 	// AvailabilityExcludeMaintenance Whether the organization's availability figures leave probes recorded during an active maintenance window out: the dashboard (glance strips, the 24h / 7d / 30d tiles, the check page strip and table), the availability API, badges and the uptime report email. True when the organization has never set it. Status pages and SLOs keep their own setting.
 	AvailabilityExcludeMaintenance bool `json:"availabilityExcludeMaintenance"`
 
+	// AvailableSsoProviders The identity providers configured on this server that `requiredSsoProviders` accepts.
+	AvailableSsoProviders *[]AuthProvider `json:"availableSsoProviders,omitempty"`
+
 	// DefaultEscalationPolicyUid Org-wide fallback escalation policy for checks that resolve to no policy of their own (check → group → org default → none). Omitted when unset (legacy behavior).
 	DefaultEscalationPolicyUid *openapi_types.UUID `json:"defaultEscalationPolicyUid"`
 
@@ -12050,6 +12095,9 @@ type OrgSettingsResponse struct {
 
 	// MembersWithoutTwoFactor How many members have no second factor: those the requirement blocks, or would block once turned on.
 	MembersWithoutTwoFactor *int `json:"membersWithoutTwoFactor,omitempty"`
+
+	// OwnersWithSsoFallback How many owners could still sign in while the identity provider is down: those with a passkey, or a password and an authenticator app.
+	OwnersWithSsoFallback *int `json:"ownersWithSsoFallback,omitempty"`
 
 	// RegistrationEmailPattern Auto-join email regex; empty when unset
 	RegistrationEmailPattern string `json:"registrationEmailPattern"`
@@ -12065,6 +12113,9 @@ type OrgSettingsResponse struct {
 	// RequireTwoFactorEnforcedByServer True when the server-wide `auth.require_two_factor` switch (`SP_AUTH_REQUIRE_TWO_FACTOR`) enforces two-factor authentication in every organization: `requireTwoFactor` cannot be turned off.
 	RequireTwoFactorEnforcedByServer *bool `json:"requireTwoFactorEnforcedByServer,omitempty"`
 
+	// RequiredSsoProviders The identity providers members must sign in with. A session opened any other way gets 403 `SSO_REQUIRED` on the organization's endpoints, except an owner's who signed in with a password and two-factor authentication, or a passkey. API tokens already issued keep working. Empty when any sign-in method is accepted.
+	RequiredSsoProviders *[]OrgSettingsResponseRequiredSsoProviders `json:"requiredSsoProviders,omitempty"`
+
 	// SessionMaxDurationSeconds Org-level session max duration override in seconds; omitted when inherited
 	SessionMaxDurationSeconds *int `json:"sessionMaxDurationSeconds,omitempty"`
 
@@ -12077,6 +12128,9 @@ type OrgSettingsResponse struct {
 
 // OrgSettingsResponseAuditRetentionSource `organization` when an owner raised the retention, `server` when the server window applies.
 type OrgSettingsResponseAuditRetentionSource string
+
+// OrgSettingsResponseRequiredSsoProviders defines model for OrgSettingsResponse.RequiredSsoProviders.
+type OrgSettingsResponseRequiredSsoProviders string
 
 // OrganizationMemberSummary defines model for OrganizationMemberSummary.
 type OrganizationMemberSummary struct {
@@ -14486,6 +14540,9 @@ type UpdateOrgSettingsRequest struct {
 	// RequireTwoFactor Turns the organization's two-factor requirement on or off. Turning it on is refused with 409 `TWO_FACTOR_REQUIRED_FOR_ACTOR` when the caller has no second factor themselves, and emails every member who has none. Turning it off is refused with 409 `TWO_FACTOR_ENFORCED_BY_SERVER` while the server-wide switch enforces it. Omit to leave unchanged.
 	RequireTwoFactor *bool `json:"requireTwoFactor,omitempty"`
 
+	// RequiredSsoProviders Replaces the list of identity providers members must sign in with. An empty array accepts any sign-in method again; omit to leave unchanged. A provider that is not configured on the server is refused with a `VALIDATION_ERROR`, and a list that does not contain the provider of the caller's own session with 409 `SSO_REQUIRED_FOR_ACTOR`. Applies at once to the sessions already open.
+	RequiredSsoProviders *[]UpdateOrgSettingsRequestRequiredSsoProviders `json:"requiredSsoProviders,omitempty"`
+
 	// SessionMaxDurationSeconds Session max duration override in seconds; <=0 clears the override
 	SessionMaxDurationSeconds *int `json:"sessionMaxDurationSeconds,omitempty"`
 
@@ -14495,6 +14552,9 @@ type UpdateOrgSettingsRequest struct {
 	// TracerouteOnFailure Sets the organization default for path-trace-on-failure. Omit to leave unchanged.
 	TracerouteOnFailure *bool `json:"tracerouteOnFailure,omitempty"`
 }
+
+// UpdateOrgSettingsRequestRequiredSsoProviders defines model for UpdateOrgSettingsRequest.RequiredSsoProviders.
+type UpdateOrgSettingsRequestRequiredSsoProviders string
 
 // UpdatePreferencesRequest Partial update. An absent field is left alone; an empty string clears it.
 type UpdatePreferencesRequest struct {
@@ -14846,6 +14906,9 @@ type UserSummary struct {
 	// Preferences What the user picked: the language and timezone of their emails, and dashboard settings that follow them across browsers. Present on /auth/me and every login response, `{}` when nothing is set (emails then use English and UTC, the dashboard its defaults).
 	Preferences *UserPreferences `json:"preferences,omitempty"`
 	Role        *UserSummaryRole `json:"role,omitempty"`
+
+	// SsoRequired The identity providers to sign in with again, when the organization of this session requires single sign-on and refuses the way the session was opened. The organization's endpoints answer 403 with code SSO_REQUIRED. Omitted when the session is accepted.
+	SsoRequired *[]AuthProvider `json:"ssoRequired,omitempty"`
 
 	// TwoFactorEnrollmentRequired True when the organization of this session requires two-factor authentication and the account has no second factor yet. The session reaches only GET /auth/me, POST /auth/logout, the TOTP setup and passkey registration endpoints, POST /auth/change-password and POST /auth/switch-org; the organization's other endpoints answer 403 with code TWO_FACTOR_REQUIRED. Omitted when false.
 	TwoFactorEnrollmentRequired *bool `json:"twoFactorEnrollmentRequired,omitempty"`

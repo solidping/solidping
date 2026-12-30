@@ -119,8 +119,8 @@ func TestSessionSignInPlumbing(t *testing.T) {
 	r.Equal(sessionSignIn{}, callerSignIn(context.Background()))
 	r.Equal(sessionSignIn{at: 9, mfa: true},
 		callerSignIn(context.WithValue(context.Background(), base.ContextKeyClaims, &Claims{AuthTime: 9, MFA: true})))
-	r.True(freshSignIn(true).mfa)
-	r.Positive(freshSignIn(false).at)
+	r.True(freshSignIn(AuthMethodPassword, true).mfa)
+	r.Positive(freshSignIn(AuthMethodPassword, false).at)
 
 	// An org created from a stepped-up session keeps the claim.
 	w := newTwoFactorWorld(t, false)

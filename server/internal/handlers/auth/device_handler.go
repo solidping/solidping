@@ -264,6 +264,9 @@ func (h *Handler) writeDeviceConsentError(writer http.ResponseWriter, request *h
 	case errors.Is(err, ErrPATForbidden):
 		return h.WriteErrorErr(writer, request, http.StatusForbidden, base.ErrorCodePATForbidden,
 			PATForbiddenMessage, err)
+	case errors.Is(err, ErrSSOSessionRequired):
+		return h.WriteErrorErr(writer, request, http.StatusForbidden, base.ErrorCodeSSORequiredForToken,
+			SSOSessionRequiredMessage, err)
 	case errors.Is(err, ErrDeviceInvalidExpiry):
 		return h.WriteValidationError(writer, "Validation error", []base.ValidationErrorField{
 			{Name: "expiresInDays", Message: "Must be between 0 (no expiration) and 3650"},

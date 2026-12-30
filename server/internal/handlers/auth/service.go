@@ -334,6 +334,12 @@ type Claims struct {
 	// does: the passkey and TOTP step-ups, and the code that turns TOTP on
 	// (spec 2026-12-29-05). The org two-factor requirement reads it.
 	MFA bool `json:"mfa,omitempty"`
+	// SignInMethod is how the primary sign-in that opened this session was done
+	// ("password", "passkey", "ldap", "oidc", "saml", "github", ...), without
+	// the second factor (spec 2026-12-30-02). Like AuthTime it survives
+	// refreshes, org switches and step-ups. Empty when unknown, which no
+	// organization requiring single sign-on accepts.
+	SignInMethod string `json:"signInMethod,omitempty"`
 	// pat marks claims produced by ValidatePATToken (spec 2026-10-28-01).
 	// Unexported, so it never appears in a signed JWT: no token can claim to
 	// be, or not to be, a PAT. See IsPAT and patForbiddenRoutes.
@@ -456,18 +462,24 @@ type UserInfo struct {
 	// of tripping TWO_FACTOR_STEP_UP_REQUIRED. omitempty: only meaningful when
 	// true.
 	TwoFactorStepUpRequired bool `json:"twoFactorStepUpRequired,omitempty"`
+	// SSORequired lists the providers the org of this session requires, when
+	// the session was not opened with one of them (spec 2026-12-30-02). The
+	// dashboard asks to sign in again with one instead of tripping
+	// SSO_REQUIRED. Omitted when the session is accepted.
+	SSORequired []ProviderInfo `json:"ssoRequired,omitempty"`
 }
 
 // sessionUserInfo is newUserInfo for a session bound to org (nil for an
-// org-less one): it adds the org's two-factor requirement. sessionMFA is
-// whether the session proved a second factor (or is not an interactive
-// session, which the step-up does not apply to).
+// org-less one): it adds what the org's single sign-on and two-factor
+// requirements ask of the session.
 func (s *Service) sessionUserInfo(
-	ctx context.Context, user *models.User, role string, org *models.Organization, sessionMFA bool,
+	ctx context.Context, user *models.User, role string, org *models.Organization, signIn sessionSignIn,
 ) *UserInfo {
 	info := newUserInfo(user, role)
 	if info != nil && org != nil {
-		switch s.twoFactorGate(ctx, user, org.UID, sessionMFA) {
+		info.SSORequired = s.ssoGate(ctx, user, org.UID, signIn).providers
+
+		switch s.twoFactorGate(ctx, user, org.UID, signIn.mfa) {
 		case twoFactorGateEnroll:
 			info.TwoFactorEnrollmentRequired = true
 		case twoFactorGateStepUp:
@@ -1059,7 +1071,7 @@ func (s *Service) completeLogin(
 	// when it was a passkey: the TOTP users of every other method finish in
 	// completeLoginAfter2FA. The session minted after an org deletion is not a
 	// sign-in: it keeps the caller's.
-	signIn := freshSignIn(method == AuthMethodPasskey)
+	signIn := freshSignIn(method, method == AuthMethodPasskey)
 	if method == methodOrgDeleted {
 		signIn = callerSignIn(ctx)
 	}
@@ -1068,7 +1080,7 @@ func (s *Service) completeLogin(
 		slog.ErrorContext(ctx, "Failed to update user last_active_at", "error", updateErr, "userUID", user.UID)
 	}
 
-	userInfo := s.sessionUserInfo(ctx, user, role, resolvedOrg, signIn.mfa)
+	userInfo := s.sessionUserInfo(ctx, user, role, resolvedOrg, signIn)
 
 	if resolvedOrg == nil {
 		accessToken, tokenErr := s.generateAccessToken(user.UID, "", role, "", user.Demo, signIn) //nolint:contextcheck,lll // own context
@@ -1811,7 +1823,7 @@ func (s *Service) sessionOfRefreshRow(ctx context.Context, token *models.UserTok
 		AccessToken:  accessToken,
 		ExpiresIn:    int(s.cfg.AccessTokenExpiry.Seconds()),
 		TokenType:    tokenTypeBearer,
-		User:         s.sessionUserInfo(ctx, user, role, org, signIn.mfa),
+		User:         s.sessionUserInfo(ctx, user, role, org, signIn),
 		Organization: newOrganizationInfo(org),
 	}, nil
 }
@@ -2037,7 +2049,7 @@ func (s *Service) GetUserInfo(ctx context.Context, claims *Claims) (*MeResponse,
 	hasPassword := user.PasswordHash != nil && *user.PasswordHash != ""
 
 	return &MeResponse{
-		User:                      s.sessionUserInfo(ctx, user, role, org, claims.sessionProvedSecondFactor()),
+		User:                      s.sessionUserInfo(ctx, user, role, org, claims.sessionSignIn()),
 		Organization:              newOrganizationInfo(org),
 		Organizations:             orgs,
 		TOTPEnabled:               user.TOTPEnabled,
@@ -2616,7 +2628,7 @@ func (s *Service) SwitchOrg(
 		RefreshToken: refreshTokenValue,
 		ExpiresIn:    int(s.cfg.AccessTokenExpiry.Seconds()),
 		TokenType:    tokenTypeBearer,
-		User:         s.sessionUserInfo(ctx, user, role, org, signIn.mfa),
+		User:         s.sessionUserInfo(ctx, user, role, org, signIn),
 		Organization: newOrganizationInfo(org),
 	}, nil
 }
@@ -2703,19 +2715,21 @@ func (s *Service) GetAllUserTokens(
 // pass "" when there is no such row (no-org login, PAT validation, 2FA temp
 // tokens). demo is the owning user's users.demo flag, which the write guard
 // reads straight off the claims (spec 2026-09-06-02). signIn is the primary
-// sign-in of the session (Claims.AuthTime, 0 when unknown, and Claims.MFA).
+// sign-in of the session (Claims.AuthTime, 0 when unknown, Claims.MFA and
+// Claims.SignInMethod).
 func (s *Service) generateAccessToken(
 	userUID, orgSlug, role, refreshUID string, demo bool, signIn sessionSignIn,
 ) (string, error) {
 	now := time.Now()
 	claims := &Claims{
-		UserUID:    userUID,
-		OrgSlug:    orgSlug,
-		Role:       role,
-		RefreshUID: refreshUID,
-		Demo:       demo,
-		AuthTime:   signIn.at,
-		MFA:        signIn.mfa,
+		UserUID:      userUID,
+		OrgSlug:      orgSlug,
+		Role:         role,
+		RefreshUID:   refreshUID,
+		Demo:         demo,
+		AuthTime:     signIn.at,
+		MFA:          signIn.mfa,
+		SignInMethod: signIn.method,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(s.cfg.AccessTokenExpiry)),
 			IssuedAt:  jwt.NewNumericDate(now),
@@ -2858,7 +2872,7 @@ func (s *Service) GenerateTokensForOAuth(
 
 	// A federated sign-in proves no second factor of SolidPing's own: a TOTP
 	// user is challenged before reaching here (spec 2026-12-20-02).
-	signIn := sessionSignIn{at: now.Unix()}
+	signIn := freshSignIn(method, false)
 	stampSignIn(refreshToken, signIn)
 
 	if err = s.startSession(
@@ -3264,7 +3278,7 @@ func (s *Service) ConfirmRegistration(ctx context.Context, token string) (*Login
 	createdWith[keyMethod] = AuthMethodRegistration
 	refreshToken.Properties = models.JSONMap{keyCreatedWith: createdWith}
 
-	signIn := sessionSignIn{at: now.Unix()}
+	signIn := freshSignIn(AuthMethodRegistration, false)
 	stampSignIn(refreshToken, signIn)
 
 	if err = s.startSession(
@@ -3283,7 +3297,7 @@ func (s *Service) ConfirmRegistration(ctx context.Context, token string) (*Login
 		RefreshToken: refreshTokenValue,
 		ExpiresIn:    int(s.cfg.AccessTokenExpiry.Seconds()),
 		TokenType:    tokenTypeBearer,
-		User:         s.sessionUserInfo(ctx, user, role, org, signIn.mfa),
+		User:         s.sessionUserInfo(ctx, user, role, org, signIn),
 		Organization: newOrganizationInfo(org),
 	}, nil
 }
@@ -3475,6 +3489,10 @@ func (s *Service) RequestPasswordReset(
 	if !hasPassword {
 		emailTemplate = "password-reset-sso.html"
 		templateData["Providers"] = ssoProviderLabel
+	}
+
+	if orgs := s.orgsRequiringSSO(ctx, user.UID); len(orgs) > 0 {
+		templateData["SSOOrgs"] = strings.Join(orgs, ", ")
 	}
 
 	s.enqueueSecretEmail(ctx, "", req.Email, emailTemplate, loc, templateData,
@@ -4866,7 +4884,7 @@ func (s *Service) AcceptInvite(ctx context.Context, req AcceptInviteRequest, cal
 
 	// Accepting from a signed-in session keeps that session's sign-in time;
 	// accepting while signed out signs in.
-	signIn := sessionSignIn{at: now.Unix()}
+	signIn := freshSignIn(AuthMethodInvitation, false)
 	if callerUID != "" {
 		signIn = callerSignIn(ctx)
 	}
@@ -4894,7 +4912,7 @@ func (s *Service) AcceptInvite(ctx context.Context, req AcceptInviteRequest, cal
 		RefreshToken:  refreshTokenValue,
 		ExpiresIn:     int(s.cfg.AccessTokenExpiry.Seconds()),
 		TokenType:     tokenTypeBearer,
-		User:          s.sessionUserInfo(ctx, user, role, matchedOrg, signIn.mfa),
+		User:          s.sessionUserInfo(ctx, user, role, matchedOrg, signIn),
 		Organization:  newOrganizationInfo(matchedOrg),
 		Organizations: orgSummaries,
 	}, nil
@@ -4989,6 +5007,9 @@ type OrgSettingsResponse struct {
 	// MembersWithoutTwoFactor counts the members who have no second factor:
 	// those the requirement blocks, or would block once turned on.
 	MembersWithoutTwoFactor int `json:"membersWithoutTwoFactor"`
+	// SSORequirementSettings is the single sign-on requirement (spec
+	// 2026-12-30-02), flattened into the response.
+	SSORequirementSettings
 	// AuditRetentionSettings is the audit log retention (spec 2026-12-16-32),
 	// flattened into the response.
 	AuditRetentionSettings
@@ -5055,12 +5076,13 @@ func (s *Service) GetOrgSettings(ctx context.Context, orgSlug string) (*OrgSetti
 		return nil, err
 	}
 
-	twoFactor, err := s.getOrgTwoFactorSettings(ctx, org.UID)
+	twoFactor, sso, err := s.getOrgSignInRequirements(ctx, org.UID)
 	if err != nil {
 		return nil, err
 	}
 
 	return &OrgSettingsResponse{
+		SSORequirementSettings:           *sso,
 		AuditRetentionSettings:           auditRetentionSettings(audit.EffectiveRetention(ctx, s.db, s.fullCfg, org.UID)),
 		RequireTwoFactor:                 twoFactor.required,
 		RequireTwoFactorEnforcedByServer: twoFactor.enforcedByServer,
@@ -5150,6 +5172,11 @@ type UpdateOrgSettingsRequest struct {
 	// caller's own account; turning it off is refused while the server
 	// switch enforces it. Omit to leave it unchanged.
 	RequireTwoFactor *bool `json:"requireTwoFactor"`
+	// RequiredSSOProviders replaces the providers members must sign in with
+	// (spec 2026-12-30-02); an empty list accepts any sign-in method again.
+	// Each one must be configured on the server, and the caller must be signed
+	// in with one of them. Omit to leave it unchanged.
+	RequiredSSOProviders *[]string `json:"requiredSsoProviders"`
 	// AuditRetentionDays raises the org's audit retention (spec
 	// 2026-12-16-32): 0 removes the org value (back to the server window),
 	// otherwise above the server window and at most the server maximum.
@@ -5171,7 +5198,7 @@ func (s *Service) UpdateOrgSettings(
 	// Validated BEFORE the first write: a refused embed origin or reminder
 	// interval must refuse the whole PATCH, not land a 400 after the fields
 	// above it were saved.
-	if validErr := s.validateOrgSettings(ctx, &req); validErr != nil {
+	if validErr := s.validateOrgSettings(ctx, org.UID, &req); validErr != nil {
 		return nil, validErr
 	}
 
@@ -5205,15 +5232,13 @@ func (s *Service) UpdateOrgSettings(
 		return nil, updateErr
 	}
 
-	if req.RequireTwoFactor != nil {
-		if updateErr := s.updateRequireTwoFactor(ctx, org, *req.RequireTwoFactor); updateErr != nil {
-			return nil, updateErr
-		}
+	if updateErr := s.updateOrgSignInRequirements(ctx, org, &req); updateErr != nil {
+		return nil, updateErr
 	}
 
 	if changed := orgSettingsChangedFields(req); len(changed) > 0 {
 		audit.Record(ctx, s.db, org.UID, models.EventTypeOrgSettingsUpdated,
-			audit.Target{Type: "organization", UID: org.UID, Name: org.Slug},
+			audit.Target{Type: auditTargetOrganization, UID: org.UID, Name: org.Slug},
 			audit.ChangePayload(changed, nil, nil, nil))
 	}
 
@@ -5221,13 +5246,17 @@ func (s *Service) UpdateOrgSettings(
 }
 
 // validateOrgSettings checks a settings PATCH before anything is written: the
-// range and enum fields, then the two-factor requirement.
-func (s *Service) validateOrgSettings(ctx context.Context, req *UpdateOrgSettingsRequest) error {
+// range and enum fields, then the single sign-on and two-factor requirements.
+func (s *Service) validateOrgSettings(ctx context.Context, orgUID string, req *UpdateOrgSettingsRequest) error {
 	if err := validateOrgSettingsEnums(req); err != nil {
 		return err
 	}
 
 	if err := s.validateAuditRetention(ctx, req.AuditRetentionDays); err != nil {
+		return err
+	}
+
+	if err := s.validateRequiredSSOProviders(ctx, orgUID, req.RequiredSSOProviders); err != nil {
 		return err
 	}
 
@@ -5828,7 +5857,7 @@ func (s *Service) Verify2FA(
 	}
 
 	return s.completeLoginAfter2FA(ctx, user, claims.OrgSlug, claims.Role,
-		withSecondFactor(claims.Method, SecondFactorTOTP), freshSignIn(true), authContext)
+		withSecondFactor(claims.Method, SecondFactorTOTP), freshSignIn(claims.Method, true), authContext)
 }
 
 // Recovery2FA validates a recovery code during login and returns full login tokens.
@@ -5897,7 +5926,7 @@ func (s *Service) Recovery2FA(
 	s.resetTwoFAAttemptCounter(ctx, claims.UserUID)
 
 	return s.completeLoginAfter2FA(ctx, user, claims.OrgSlug, claims.Role,
-		withSecondFactor(claims.Method, SecondFactorRecoveryCode), freshSignIn(true), authContext)
+		withSecondFactor(claims.Method, SecondFactorRecoveryCode), freshSignIn(claims.Method, true), authContext)
 }
 
 // Disable2FA disables 2FA for the user after validating the current TOTP code.
@@ -6062,7 +6091,7 @@ func (s *Service) completeLoginAfter2FA(
 		RefreshToken:  refreshTokenValue,
 		ExpiresIn:     int(s.cfg.AccessTokenExpiry.Seconds()),
 		TokenType:     tokenTypeBearer,
-		User:          userInfo,
+		User:          s.sessionUserInfo(ctx, user, role, org, signIn),
 		Organization:  newOrganizationInfo(org),
 		Organizations: orgSummaries,
 	}, nil

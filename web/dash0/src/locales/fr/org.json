@@ -127,6 +127,14 @@
         "maintenance_window_all": "Fenêtres de maintenance"
       }
     },
+    "requireSso": {
+      "title": "Authentification unique (SSO)",
+      "description": "Exiger que les membres se connectent avec votre fournisseur d'identité. Les sessions ouvertes autrement sont refusées immédiatement. Les jetons d'API existants continuent de fonctionner.",
+      "label": "Exiger {{provider}}",
+      "fallback": "Si le fournisseur d'identité est en panne, les propriétaires peuvent toujours se connecter avec une clé d'accès, ou avec un mot de passe et une application d'authentification.",
+      "noFallback": "Aucun propriétaire ne pourrait se connecter si le fournisseur d'identité tombait en panne. Ajoutez une clé d'accès, ou un mot de passe et une application d'authentification, au compte d'un propriétaire.",
+      "actorNotSso": "Connectez-vous d'abord avec ce fournisseur, puis exigez-le. Sinon, vous perdriez votre propre accès."
+    },
     "requireTwoFactor": {
       "title": "Double authentification",
       "description": "Exiger de chaque membre une application d'authentification ou une clé d'accès pour utiliser cette organisation.",

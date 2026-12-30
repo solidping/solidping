@@ -591,7 +591,7 @@ func TestPendingCallbackRedirectsWithHandoffCode(t *testing.T) {
 			svc, dbSvc, ctx := setupAuthTestService(t)
 			user := joinTestUser(ctx, t, dbSvc, "outsider@elsewhere.example")
 
-			pending, err := svc.pendingSession(ctx, user)
+			pending, err := svc.pendingSession(ctx, user, signupMethodOIDC)
 			r.NoError(err)
 
 			rec := httptest.NewRecorder()

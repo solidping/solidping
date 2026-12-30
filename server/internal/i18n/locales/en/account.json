@@ -54,7 +54,8 @@
     "intro": "We received a request to reset your SolidPing password. Click below to set a new one.",
     "introText": "We received a request to reset your SolidPing password. Reset it here:",
     "cta": "Reset password",
-    "expiry": "This reset link expires in {expiresIn}. If you didn't request a password reset, you can safely ignore this email. Your password will not change."
+    "expiry": "This reset link expires in {expiresIn}. If you didn't request a password reset, you can safely ignore this email. Your password will not change.",
+    "ssoOrgs": "A password does not open the organizations that require single sign-on: {orgs}. Keep signing in to them with their identity provider."
   },
   "passwordResetSSO": {
     "preheader": "You sign in with {providers}. Set a password below.",

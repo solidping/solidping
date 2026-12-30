@@ -52,7 +52,7 @@ func TestAgentAccountRefusedAtEveryLoginPath(t *testing.T) {
 
 	// The second factor and a pending join.
 	_, err = svc.completeLoginAfter2FA(ctx, agent, org.Slug, string(models.MemberRoleViewer),
-		AuthMethodPassword, freshSignIn(true), Context{})
+		AuthMethodPassword, freshSignIn(AuthMethodPassword, true), Context{})
 	r.ErrorIs(err, ErrAgentAccount)
 	_, err = svc.completePendingLogin(ctx, org, agent, AuthMethodOAuth)
 	r.ErrorIs(err, ErrAgentAccount)

@@ -54,7 +54,8 @@
     "intro": "我们收到重置你的 SolidPing 密码的请求。点击下方按钮设置新密码。",
     "introText": "我们收到重置你的 SolidPing 密码的请求。在此重置：",
     "cta": "重置密码",
-    "expiry": "此重置链接将在 {expiresIn} 后过期。如果你没有请求重置密码，可以放心忽略这封邮件。你的密码不会改变。"
+    "expiry": "此重置链接将在 {expiresIn} 后过期。如果你没有请求重置密码，可以放心忽略这封邮件。你的密码不会改变。",
+    "ssoOrgs": "密码无法用于访问要求单点登录 (SSO) 的组织：{orgs}。请继续使用这些组织的身份提供商登录。"
   },
   "passwordResetSSO": {
     "preheader": "你使用 {providers} 登录。请在下方设置密码。",
