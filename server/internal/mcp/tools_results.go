@@ -20,6 +20,7 @@ const (
 
 	propSize       = "size"
 	propPeriodType = "periodType"
+	propAgentUID   = "agentUid"
 
 	// Default lookback windows per period type. Constant names avoid
 	// time-unit suffixes to keep the revive `time-naming` linter happy.
@@ -55,6 +56,10 @@ func listResultsDef() ToolDefinition {
 					"and is NOT downtime. Example: \"down\" or \"down,abandoned\".",
 			),
 			schemaKeyRegion: stringProp(descRegionsFilter),
+			propAgentUID: stringProp(
+				"Comma-separated agent UIDs of a private location: only the raw results they ran " +
+					"(implies periodType raw when periodType is omitted). Requires checkUid.",
+			),
 			propPeriodType: stringProp(
 				"Comma-separated period types. Allowed: raw (single executions), " +
 					"hour, day, month (rollups). Defaults to \"hour\" when omitted. " +
@@ -72,6 +77,7 @@ func listResultsDef() ToolDefinition {
 					"  durationMinMs    — min response time in the bucket (aggregated rows only)\n" +
 					"  durationMaxMs    — max response time in the bucket (aggregated rows only)\n" +
 					"  region           — region the check ran in\n" +
+					"  agent            — private location agent that ran a raw result ({uid, name})\n" +
 					"  metrics          — per-execution metrics\n" +
 					"  output           — full check output incl. error messages\n" +
 					"  failureReason    — one-line cause of a failed raw result\n" +
@@ -149,6 +155,15 @@ func resultResponseOutputProps() map[string]any {
 			schemaKeyDescription: "Response time in ms (with=durationMs).",
 		},
 		schemaKeyRegion: stringProp("Region the check ran in (with=region)."),
+		"agent": map[string]any{
+			schemaKeyType: schemaTypeObject,
+			schemaKeyDescription: "Agent of a private location that ran a raw result (with=agent). " +
+				"Absent for cloud regions and rollups.",
+			schemaKeyProperties: map[string]any{
+				propUID: stringProp("Agent UID."),
+				"name":  stringProp("Current agent name."),
+			},
+		},
 		"failureReason": stringProp("One-line cause of a failed raw result (with=failureReason): the output " +
 			"error, else its message, else \"HTTP <status_code>\", else a status fallback. " +
 			"Absent on rollups and non-failing rows."),
@@ -224,10 +239,16 @@ func buildListResultsOptions(args map[string]any, now time.Time) *results.ListRe
 	if v := getStringArg(args, schemaKeyRegion); v != "" {
 		opts.Regions = strings.Split(v, ",")
 	}
+	if v := getStringArg(args, propAgentUID); v != "" {
+		opts.AgentUIDs = strings.Split(v, ",")
+	}
 
 	// PeriodType default
 	if v := getStringArg(args, propPeriodType); v != "" {
 		opts.PeriodTypes = strings.Split(v, ",")
+	} else if len(opts.AgentUIDs) > 0 {
+		// Only raw rows have an agent: the hour default would match nothing.
+		opts.PeriodTypes = []string{periodTypeRaw}
 	} else {
 		opts.PeriodTypes = []string{periodTypeHour}
 	}

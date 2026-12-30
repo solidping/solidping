@@ -27,6 +27,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/entitlements"
 	"github.com/fclairamb/solidping/server/internal/handlers/agentws"
 	"github.com/fclairamb/solidping/server/internal/handlers/incidents"
+	resultsapi "github.com/fclairamb/solidping/server/internal/handlers/results"
 	"github.com/fclairamb/solidping/server/internal/handlers/workers"
 	"github.com/fclairamb/solidping/server/internal/httpx"
 	"github.com/fclairamb/solidping/server/internal/integrations/sshtunnel/sshtunneltest"
@@ -353,6 +354,15 @@ func TestEnrollClaimResultIncident(t *testing.T) {
 	got, ok := results[check.UID]
 	r.True(ok, "result row must exist")
 	r.Equal(int(models.ResultStatusDown), *got.Status)
+
+	// The API names the agent: its worker row has the agent's uid.
+	listed, err := resultsapi.NewService(e.dbSvc, nil).ListResults(ctx, e.org.Slug, &resultsapi.ListResultsOptions{
+		Checks: []string{check.UID}, PeriodTypes: []string{models.PeriodTypeRaw},
+		Statuses: []string{"down"}, With: []string{"agent"}, Size: 10,
+	})
+	r.NoError(err)
+	r.Len(listed.Data, 1)
+	r.Equal(&resultsapi.AgentRef{UID: enrolled.AgentUID, Name: "dc1-agent"}, listed.Data[0].Agent)
 
 	incidents, _, err := e.dbSvc.ListIncidents(ctx, &models.ListIncidentsFilter{OrganizationUID: e.org.UID})
 	r.NoError(err)

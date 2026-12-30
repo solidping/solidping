@@ -42,6 +42,19 @@ func Status(agent *models.Agent, now time.Time) string {
 	}
 }
 
+// ResultAgentUID returns the uid under which the agent of a private location
+// is looked up for a result: a raw row of a private region (`@…`) with a
+// worker (an agent's worker row has the agent's uid). It only says where to
+// look: the uid names an agent only when Load finds it in the organization.
+func ResultAgentUID(result *models.Result) (string, bool) {
+	if result == nil || result.PeriodType != models.PeriodTypeRaw || result.WorkerUID == nil ||
+		result.Region == nil || !regions.IsPrivateRegion(*result.Region) {
+		return "", false
+	}
+
+	return *result.WorkerUID, true
+}
+
 // Load returns agents of an organization by uid, revoked and deleted ones
 // included. An unknown uid is absent from the map.
 func Load(ctx context.Context, idb bun.IDB, orgUID string, uids []string) (map[string]*models.Agent, error) {
