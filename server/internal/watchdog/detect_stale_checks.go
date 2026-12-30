@@ -257,9 +257,11 @@ func chosenAgentCause(reason checkagent.Reason, checkType string) string {
 		return "cannot send ICMP pings"
 	case checkagent.ReasonCannotReadSecrets:
 		return "cannot read its secrets"
-	default:
-		return "is " + string(reason)
+	case checkagent.ReasonDeleted, checkagent.ReasonRevoked, checkagent.ReasonOffline, checkagent.ReasonNone:
 	}
+
+	// The agent's state: deleted, revoked or offline.
+	return "is " + string(reason)
 }
 
 // rateLimitedOrgs has one line per org of the stale checks whose runs the

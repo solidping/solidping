@@ -71,8 +71,10 @@ func TestWhyNotRun(t *testing.T) {
 			want: checkagent.ReasonCannotReadSecrets,
 		},
 		"able": {
-			agent:   online(),
-			subject: &checkagent.Subject{CheckType: "ssh", Capabilities: []string{models.CheckTypeCapability("ssh")}, Described: true},
+			agent: online(),
+			subject: &checkagent.Subject{
+				CheckType: "ssh", Capabilities: []string{models.CheckTypeCapability("ssh")}, Described: true,
+			},
 		},
 		"never reported": {agent: online(), subject: &checkagent.Subject{CheckType: "icmp"}},
 	}

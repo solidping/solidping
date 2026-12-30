@@ -37,15 +37,7 @@ func runStaleCheckPlacements(t *testing.T, fix *fixture) {
 	must.NoError(svc.CreateCheck(ctx, anyAgent))
 
 	for _, check := range []*models.Check{chosen, anyAgent} {
-		_, err = svc.DB().NewDelete().Model((*models.CheckJob)(nil)).Where("check_uid = ?", check.UID).Exec(ctx)
-		must.NoError(err)
-
-		stored, getErr := svc.GetCheck(ctx, org.UID, check.UID)
-		must.NoError(getErr)
-
-		changed, markErr := svc.MarkCheckStale(ctx, check.UID, stored.Status, time.Now().Add(time.Hour), time.Now())
-		must.NoError(markErr)
-		must.True(changed)
+		makeStaleWithoutJob(t, fix, org.UID, check.UID)
 	}
 
 	placements, err := svc.ListStaleCheckPlacements(ctx)
@@ -70,4 +62,24 @@ func runStaleCheckPlacements(t *testing.T, fix *fixture) {
 
 	must.NoError(svc.DeleteCheck(ctx, chosen.UID))
 	must.NoError(svc.DeleteCheck(ctx, anyAgent.UID))
+}
+
+// makeStaleWithoutJob drops the jobs of a check and marks it stale, the way the
+// freshness sweep does.
+func makeStaleWithoutJob(t *testing.T, fix *fixture, orgUID, checkUID string) {
+	t.Helper()
+
+	must := require.New(t)
+	ctx := t.Context()
+	svc := fix.svc
+
+	_, err := svc.DB().NewDelete().Model((*models.CheckJob)(nil)).Where("check_uid = ?", checkUID).Exec(ctx)
+	must.NoError(err)
+
+	stored, err := svc.GetCheck(ctx, orgUID, checkUID)
+	must.NoError(err)
+
+	changed, err := svc.MarkCheckStale(ctx, checkUID, stored.Status, time.Now().Add(time.Hour), time.Now())
+	must.NoError(err)
+	must.True(changed)
 }

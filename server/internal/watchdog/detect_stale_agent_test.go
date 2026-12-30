@@ -36,7 +36,7 @@ func (e *testEnv) chosenAgent(t *testing.T, name string, change func(*models.Age
 }
 
 // staleOfficeCheck creates a stale check of the office location, with its job.
-func (e *testEnv) staleOfficeCheck(t *testing.T, slug, checkType string, change func(*models.Check)) *models.Check {
+func (e *testEnv) staleOfficeCheck(t *testing.T, slug, checkType string, change func(*models.Check)) {
 	t.Helper()
 
 	check := models.NewCheck(e.org.UID, slug, checkType)
@@ -60,8 +60,6 @@ func (e *testEnv) staleOfficeCheck(t *testing.T, slug, checkType string, change 
 	require.NoError(t, err)
 
 	e.markStale(t, check.UID)
-
-	return check
 }
 
 func onAgent(agent *models.Agent) func(*models.Check) {

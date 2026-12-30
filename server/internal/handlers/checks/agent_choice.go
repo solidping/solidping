@@ -405,11 +405,14 @@ func capabilityWarning(reason checkagent.Reason, name, checkType string) base.Va
 	case checkagent.ReasonNoICMP:
 		return agentWarning(CodeAgentNoICMP, fmt.Sprintf(
 			"agent %q cannot send ICMP pings: the check will not run there", name))
-	default:
-		return agentWarning(CodeAgentCannotReadSecrets, fmt.Sprintf(
-			"agent %q cannot read this check's secrets yet: the check will not run until they are shared with it "+
-				"or entered again", name))
+	case checkagent.ReasonCannotReadSecrets, checkagent.ReasonNone, checkagent.ReasonDeleted,
+		checkagent.ReasonRevoked, checkagent.ReasonOffline:
 	}
+
+	// The only capability reason left: a state is not one of them.
+	return agentWarning(CodeAgentCannotReadSecrets, fmt.Sprintf(
+		"agent %q cannot read this check's secrets yet: the check will not run until they are shared with it "+
+			"or entered again", name))
 }
 
 func agentWarning(code, message string) base.ValidationErrorField {
