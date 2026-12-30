@@ -190,8 +190,13 @@ let the user in: `admin_add`, `invitation`, `org_bootstrap`,
 `invitation_at_login`, `slack_workspace`, `email_pattern`, `auto_join_pattern`, `scim`.
 
 The identity provider's changes over SCIM carry `source: "scim"` on the
-`member.*` and `team.*` events. `org.scim.token_created` and
-`org.scim.disconnected` record the connection itself.
+`member.*` and `team.*` events, and their actor is the service account of the
+identity provider (`actorType: service`). `org.scim.token_created`,
+`org.scim.token_revoked` and `org.scim.disconnected` record the connection itself.
+
+`team.members_changed` says who came in or left: `action` (`added` or `removed`),
+`userUid` and `email`; the API resolves the name as `targetUserName`. A person SCIM
+deactivates leaves every team, with one event per team.
 
 ### Configuration families
 

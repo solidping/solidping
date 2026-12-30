@@ -15,12 +15,22 @@ SCIM manages who has access, not how they sign in. Pair it with [required single
 
 The identity provider calls SolidPing, so the server needs an `https://` address it can reach, set as its base URL.
 
-An **owner** opens **Organization → Settings → User provisioning (SCIM)** and selects **Create a token**. The card shows two values to copy into the identity provider:
+An **owner** opens **Organization → Settings → User provisioning (SCIM)** and names a token, chooses when it expires, and selects **Create a token**. The card shows two values to copy into the identity provider:
 
 - the address, `https://solidping.acme.com/api/v1/orgs/acme/scim/v2`;
 - the token, `scim_...`, shown once. It works on the SCIM address of this organization and nowhere else.
 
-**Replace the token** creates a new one, and the previous one stops working at once. The card also shows when the identity provider last called, and how many members and teams it manages.
+The card also shows how many members and teams the identity provider manages, and when each token was last used.
+
+### Replacing a token
+
+Several tokens can work at the same time, so a token is replaced without a cut:
+
+1. Create a new token, with a name that tells it apart, such as `Okta 2027`.
+2. Paste it in the identity provider, and test the connection there.
+3. **Revoke** the previous one. It stops working at once.
+
+A token has no end date unless you choose one. An expired token is refused and stays in the list, marked **Expired**. Revoking the last token does not disconnect the identity provider: its teams stay managed there, and it goes on with the next token you create.
 
 ### Okta
 
@@ -72,11 +82,13 @@ A member of several such teams gets the highest role. A role given by hand can b
 
 ## Disconnecting
 
-**Disconnect** deletes the token. The members and the teams stay as they are, and you manage them by hand again. The people the identity provider had removed are forgotten, so they can be invited, or join again if the organization lets them.
+**Disconnect** revokes every token. The members and the teams stay as they are, and you manage them by hand again. The people the identity provider had removed are forgotten, so they can be invited, or join again if the organization lets them.
 
 ## Audit log
 
-Every change is in the [audit log](../features/audit-log.md): `member.joined`, `member.removed`, `member.role_changed` and the `team.*` events carry `scim` as their source. Creating a token and disconnecting are recorded as `org.scim.token_created` and `org.scim.disconnected`.
+Every change is in the [audit log](../features/audit-log.md): `member.joined`, `member.removed`, `member.role_changed` and the `team.*` events carry `scim` as their source, and their author is **Identity provider (SCIM)**. `team.members_changed` names the person who came in the team or left it, also for the teams a removed person leaves. Creating a token, revoking one and disconnecting are recorded with the owner who did it, as `org.scim.token_created`, `org.scim.token_revoked` and `org.scim.disconnected`.
+
+**Identity provider (SCIM)** is a service account. It is not a member, takes no seat, cannot sign in, and nobody can put it on call or in an escalation policy.
 
 ## What is supported
 

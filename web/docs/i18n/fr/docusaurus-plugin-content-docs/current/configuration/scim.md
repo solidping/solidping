@@ -15,12 +15,22 @@ SCIM gère qui a accès, pas la façon de se connecter. Associez-le à [l'authen
 
 C'est le fournisseur d'identité qui appelle SolidPing : le serveur a besoin d'une adresse `https://` qu'il peut joindre, définie comme URL de base.
 
-Un **propriétaire** ouvre **Organisation → Paramètres → Provisionnement des utilisateurs (SCIM)** et choisit **Créer un jeton**. La carte affiche deux valeurs à copier dans le fournisseur d'identité :
+Un **propriétaire** ouvre **Organisation → Paramètres → Provisionnement des utilisateurs (SCIM)** nomme un jeton, choisit sa date d'expiration, puis **Créer un jeton**. La carte affiche deux valeurs à copier dans le fournisseur d'identité :
 
 - l'adresse, `https://solidping.acme.com/api/v1/orgs/acme/scim/v2` ;
 - le jeton, `scim_...`, affiché une seule fois. Il fonctionne sur l'adresse SCIM de cette organisation et nulle part ailleurs.
 
-**Remplacer le jeton** en crée un nouveau, et le précédent cesse aussitôt de fonctionner. La carte indique aussi la dernière requête du fournisseur d'identité, et combien de membres et d'équipes il gère.
+La carte indique aussi combien de membres et d'équipes le fournisseur d'identité gère, et la dernière utilisation de chaque jeton.
+
+### Remplacer un jeton {#replacing-a-token}
+
+Plusieurs jetons peuvent fonctionner en même temps : un jeton se remplace donc sans coupure.
+
+1. Créez un nouveau jeton, avec un nom qui le distingue, comme `Okta 2027`.
+2. Collez-le dans le fournisseur d'identité, et testez-y la connexion.
+3. **Révoquez** le précédent. Il cesse aussitôt de fonctionner.
+
+Un jeton n'expire pas, sauf si vous choisissez une date. Un jeton expiré est refusé et reste dans la liste, marqué **Expiré**. Révoquer le dernier jeton ne déconnecte pas le fournisseur d'identité : ses équipes restent gérées là-bas, et il reprend avec le prochain jeton que vous créez.
 
 ### Okta {#okta}
 
@@ -72,11 +82,13 @@ Un membre de plusieurs de ces équipes reçoit le rôle le plus élevé. Un rôl
 
 ## Déconnecter {#disconnecting}
 
-**Déconnecter** supprime le jeton. Les membres et les équipes restent tels quels, et vous les gérez de nouveau à la main. Les personnes que le fournisseur d'identité avait retirées sont oubliées : elles peuvent être invitées, ou revenir si l'organisation le permet.
+**Déconnecter** révoque tous les jetons. Les membres et les équipes restent tels quels, et vous les gérez de nouveau à la main. Les personnes que le fournisseur d'identité avait retirées sont oubliées : elles peuvent être invitées, ou revenir si l'organisation le permet.
 
 ## Journal d'audit {#audit-log}
 
-Chaque changement figure dans le [journal d'audit](../features/audit-log.md) : `member.joined`, `member.removed`, `member.role_changed` et les événements `team.*` portent `scim` comme source. La création d'un jeton et la déconnexion sont consignées sous `org.scim.token_created` et `org.scim.disconnected`.
+Chaque changement figure dans le [journal d'audit](../features/audit-log.md) : `member.joined`, `member.removed`, `member.role_changed` et les événements `team.*` portent `scim` comme source, et leur auteur est **Identity provider (SCIM)**. `team.members_changed` nomme la personne qui rejoint ou quitte l'équipe, y compris pour les équipes que quitte une personne retirée. La création d'un jeton, sa révocation et la déconnexion sont consignées avec le propriétaire qui les a faites, sous `org.scim.token_created`, `org.scim.token_revoked` et `org.scim.disconnected`.
+
+**Identity provider (SCIM)** est un compte de service. Il n'est pas membre, ne compte pas dans les utilisateurs, ne peut pas se connecter, et personne ne peut le mettre d'astreinte ni dans une politique d'escalade.
 
 ## Ce qui est pris en charge {#what-is-supported}
 
