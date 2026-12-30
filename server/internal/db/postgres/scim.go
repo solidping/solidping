@@ -58,6 +58,6 @@ func (s *Service) SCIMRolesOfMember(ctx context.Context, orgUID, userUID string)
 }
 
 // RemoveUserFromTeams takes an account out of the teams of an organization.
-func (s *Service) RemoveUserFromTeams(ctx context.Context, orgUID, userUID string, includeSCIM bool) error {
-	return db.RemoveUserFromTeamsOn(ctx, s.db, orgUID, userUID, includeSCIM)
+func (s *Service) RemoveUserFromTeams(ctx context.Context, orgUID, userUID string) error {
+	return db.RemoveUserFromTeamsOn(ctx, s.db, orgUID, userUID)
 }

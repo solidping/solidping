@@ -45,7 +45,7 @@ Un **propriétaire** ouvre **Organisation → Paramètres → Provisionnement de
 | Affectée | Elle devient membre avec le rôle **user**, ou avec celui de [ses équipes](#teams-and-roles). Un compte est créé si l'adresse n'en a pas. |
 | Affectée, déjà membre | Elle est reliée par son adresse email. Rien ne change pour elle. |
 | Désaffectée, désactivée ou supprimée | Son appartenance prend fin aussitôt, ses jetons d'API et autorisations OAuth sur cette organisation sont révoqués, et elle quitte ses équipes. |
-| Affectée de nouveau | Elle redevient membre. Ses anciens jetons restent révoqués. |
+| Affectée de nouveau | Elle redevient membre, et retrouve ses équipes quand le fournisseur d'identité renvoie ses groupes. Okta le fait en quelques secondes. Ses anciens jetons restent révoqués. |
 
 - L'adresse email doit être vérifiée dans SolidPing pour qu'un compte existant soit relié. Sinon, le fournisseur d'identité reçoit une erreur qui le dit.
 - SCIM ne modifie jamais l'adresse email, le nom ou le mot de passe d'un compte, et n'en supprime jamais : la personne peut appartenir à d'autres organisations. Un nouveau compte n'a pas de mot de passe.

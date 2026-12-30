@@ -138,7 +138,7 @@ func (s *Service) CreateUser(
 
 	// A member the identity provider creates as inactive loses their access.
 	if !fields.Active {
-		if err = s.takeAccess(ctx, org, record, false); err != nil {
+		if err = s.takeAccess(ctx, org, record); err != nil {
 			return nil, err
 		}
 	}
@@ -241,7 +241,7 @@ func (s *Service) saveUser(
 	}
 
 	if !fields.Active {
-		if err := s.takeAccess(ctx, org, record, false); err != nil {
+		if err := s.takeAccess(ctx, org, record); err != nil {
 			return nil, err
 		}
 	}
@@ -300,7 +300,7 @@ func (s *Service) DeleteUser(ctx context.Context, org *models.Organization, uid 
 		return err
 	}
 
-	if err = s.takeAccess(ctx, org, record, true); err != nil {
+	if err = s.takeAccess(ctx, org, record); err != nil {
 		return err
 	}
 

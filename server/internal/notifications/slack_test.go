@@ -1635,7 +1635,7 @@ func (m *mockDBService) SCIMRolesOfMember(_ context.Context, _, _ string) ([]mod
 	panic("not implemented")
 }
 
-func (m *mockDBService) RemoveUserFromTeams(_ context.Context, _, _ string, _ bool) error {
+func (m *mockDBService) RemoveUserFromTeams(_ context.Context, _, _ string) error {
 	panic("not implemented")
 }
 

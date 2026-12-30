@@ -30,6 +30,8 @@ identity provider (IdP) stays a member, keeps their seat, and their API tokens k
 - A role given by hand is raised, never lowered. An owner is never touched.
 - The person SCIM removed is refused by every way back in (invitation, membership request, email
   pattern, Slack workspace, OIDC groups) until SCIM sends them again.
+- A deactivated person leaves every team, the managed ones included. Okta does not send the removal from a
+  group when it also takes the application away, and sends the groups again when the person comes back.
 - On-call schedules and escalation policies are not edited: the admins get an email naming those
   that still count on the person.
 - Removing the last owner or admin is refused, with an email to the owners (one a day).

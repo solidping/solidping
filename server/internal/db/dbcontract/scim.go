@@ -168,9 +168,8 @@ func scimTeams(t *testing.T, fix *fixture, org *models.Organization, account *mo
 		return len(list)
 	}
 
-	must.NoError(svc.RemoveUserFromTeams(ctx, org.UID, account.UID, false))
-	must.Equal(1, members(), "the SCIM team keeps them")
-	must.NoError(svc.RemoveUserFromTeams(ctx, org.UID, account.UID, true))
+	must.Equal(2, members(), "one team made by hand, one managed over SCIM")
+	must.NoError(svc.RemoveUserFromTeams(ctx, org.UID, account.UID))
 	must.Equal(0, members())
 
 	none := models.MemberRole("")

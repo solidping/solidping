@@ -1415,7 +1415,7 @@ type Service interface {
 	// SCIMRolesOfMember lists the roles given by the SCIM teams of an account.
 	SCIMRolesOfMember(ctx context.Context, orgUID, userUID string) ([]models.MemberRole, error)
 	// RemoveUserFromTeams takes an account out of the teams of an organization.
-	RemoveUserFromTeams(ctx context.Context, orgUID, userUID string, includeSCIM bool) error
+	RemoveUserFromTeams(ctx context.Context, orgUID, userUID string) error
 
 	// Teams (spec 2026-12-08-03): named lists of organization members, linked
 	// to entities with a view or edit right that only adds to the org role.

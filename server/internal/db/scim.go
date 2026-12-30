@@ -221,20 +221,13 @@ func SCIMRolesOfMemberOn(ctx context.Context, idb bun.IDB, orgUID, userUID strin
 }
 
 // RemoveUserFromTeamsOn takes an account out of the teams of an organization,
-// the ones managed over SCIM included or not.
-func RemoveUserFromTeamsOn(ctx context.Context, idb bun.IDB, orgUID, userUID string, includeSCIM bool) error {
-	query := idb.NewDelete().
+// the ones managed over SCIM included.
+func RemoveUserFromTeamsOn(ctx context.Context, idb bun.IDB, orgUID, userUID string) error {
+	_, err := idb.NewDelete().
 		Model((*models.TeamMember)(nil)).
 		Where("organization_uid = ?", orgUID).
-		Where("user_uid = ?", userUID)
-
-	if !includeSCIM {
-		query = query.Where(
-			"team_uid NOT IN (SELECT t.uid FROM teams AS t WHERE t.organization_uid = ? AND t.scim_managed = ?)",
-			orgUID, true)
-	}
-
-	_, err := query.Exec(ctx)
+		Where("user_uid = ?", userUID).
+		Exec(ctx)
 
 	return err
 }

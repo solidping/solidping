@@ -137,9 +137,7 @@ func (s *Service) notifyRefusal(ctx context.Context, org *models.Organization, r
 // organization. It runs after the record says so (inactive or deleted), so a
 // failure in the middle is finished by the next attempt and never leaves a way
 // back in. Running it again changes nothing.
-func (s *Service) takeAccess(
-	ctx context.Context, org *models.Organization, record *models.SCIMUser, deleted bool,
-) error {
+func (s *Service) takeAccess(ctx context.Context, org *models.Organization, record *models.SCIMUser) error {
 	member, err := s.db.GetMemberByUserAndOrg(ctx, record.UserUID, org.UID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("get the member: %w", err)
@@ -153,9 +151,11 @@ func (s *Service) takeAccess(
 		}
 	}
 
-	// A person who is only deactivated stays in the groups of the identity
-	// provider, which does not send them again when they come back.
-	if err = s.db.RemoveUserFromTeams(ctx, org.UID, record.UserUID, deleted); err != nil {
+	// Teams of the identity provider included. When leaving a group also takes
+	// the application away, Okta only sends active: false, never the removal from
+	// the group: a team kept here would give its role back to somebody who left
+	// it. Okta sends the groups again when the person comes back.
+	if err = s.db.RemoveUserFromTeams(ctx, org.UID, record.UserUID); err != nil {
 		return fmt.Errorf("remove from the teams: %w", err)
 	}
 

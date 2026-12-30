@@ -45,7 +45,7 @@ An **owner** opens **Organization → Settings → User provisioning (SCIM)** an
 | Assigned | They become a member with the **user** role, or with the role of [their teams](#teams-and-roles). An account is created when the address has none. |
 | Assigned, already a member | They are linked by email address. Nothing changes for them. |
 | Unassigned, disabled or deleted | Their membership ends at once, their API tokens and OAuth grants on this organization are revoked, and they leave its teams. |
-| Assigned again | They are a member again. Their old tokens stay revoked. |
+| Assigned again | They are a member again, and join their teams when the identity provider sends its groups again. Okta does it within seconds. Their old tokens stay revoked. |
 
 - The email address must be verified in SolidPing before an existing account is linked. Otherwise the identity provider gets an error that says so.
 - SCIM never changes the email address, the name or the password of an account, and never deletes one: the person may belong to other organizations. A new account has no password.

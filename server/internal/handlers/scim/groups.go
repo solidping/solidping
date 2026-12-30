@@ -374,8 +374,8 @@ func (s *Service) writeMembers(
 	}
 
 	for id, record := range dir.byID {
-		// An inactive user is not listed among the members but may still be in
-		// the team, waiting to come back.
+		// An inactive user is not listed among the members, but the identity
+		// provider may have put them in the team ahead of their return.
 		leaves := present[id] || fields.Removed[id] || (fields.Replaced && !record.Active)
 		if fields.Members[id] || !leaves {
 			continue

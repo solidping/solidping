@@ -295,13 +295,31 @@ func TestSCIMGroupsGiveTeamsAndRoles(t *testing.T) {
 	env.mustSCIM(http.StatusBadRequest, http.MethodPatch, "/Groups/"+id,
 		`{"Operations":[{"op":"add","path":"members","value":[{"value":"nobody"}]}]}`)
 
-	// A person who is only deactivated finds their group and role back.
+	// Bob leaves the group, and the application with it. Okta sends active: false
+	// and the unchanged name of the group, never the removal: coming back without
+	// the group must not give its role back.
+	rename := `{"Operations":[{"op":"replace","value":{"id":"` + id + `","displayName":"Platform"}}]}`
 	env.mustSCIM(http.StatusOK, http.MethodPatch, "/Users/"+bob, oktaDeactivate)
+	env.mustSCIM(http.StatusNoContent, http.MethodPatch, "/Groups/"+id, rename)
+	env.mustSCIM(http.StatusOK, http.MethodPatch, "/Users/"+bob, activate)
+	env.requireRole("bob@acme.com", models.MemberRoleUser)
+
+	// Coming back to the group gives the role back: Okta adds the member again.
+	env.mustSCIM(http.StatusNoContent, http.MethodPatch, "/Groups/"+id,
+		`{"Operations":[{"op":"add","path":"members","value":[{"value":"`+bob+`","display":"bob@acme.com"}]}]}`)
+	env.requireRole("bob@acme.com", models.MemberRoleAdmin)
+
+	// A member added while inactive has the role once back, unless the group let
+	// them go meanwhile.
+	env.mustSCIM(http.StatusOK, http.MethodPatch, "/Users/"+bob, oktaDeactivate)
+	env.mustSCIM(http.StatusNoContent, http.MethodPatch, "/Groups/"+id,
+		`{"Operations":[{"op":"add","path":"members","value":[{"value":"`+bob+`"}]}]}`)
 	env.mustSCIM(http.StatusOK, http.MethodPatch, "/Users/"+bob, activate)
 	env.requireRole("bob@acme.com", models.MemberRoleAdmin)
 
-	// Unless the group let them go meanwhile.
 	env.mustSCIM(http.StatusOK, http.MethodPatch, "/Users/"+bob, oktaDeactivate)
+	env.mustSCIM(http.StatusNoContent, http.MethodPatch, "/Groups/"+id,
+		`{"Operations":[{"op":"add","path":"members","value":[{"value":"`+bob+`"}]}]}`)
 	env.mustSCIM(http.StatusOK, http.MethodPut, "/Groups/"+id,
 		`{"displayName":"Platform team","members":[{"value":"`+alice+`"}]}`)
 	env.mustSCIM(http.StatusOK, http.MethodPatch, "/Users/"+bob, activate)
