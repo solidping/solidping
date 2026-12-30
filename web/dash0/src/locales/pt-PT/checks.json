@@ -2584,8 +2584,10 @@
     "warnings": {
       "suggested": "Esta verificação observa a própria máquina do agente. Escolha o agente em que é executada.",
       "cannotRun": "{{agent}} não suporta este tipo de verificação: não será executada lá.",
+      "cannotRunStale": "{{agent}} não consegue executar este tipo de verificação, pelo que não tem dados.",
       "cannotRunRelay": "{{agent}} não consegue executar este tipo de verificação, por isso ela não é executada. {{location}} pode retransmiti-la: os servidores do SolidPing executam a verificação e um agente de {{location}} abre a ligação.",
       "noIcmp": "{{agent}} não consegue enviar pings ICMP: a verificação não será executada lá.",
+      "noIcmpStale": "{{agent}} não consegue enviar pings ICMP, pelo que a verificação não tem dados.",
       "secrets": "{{agent}} ainda não consegue ler os segredos desta verificação. Não será executada até que sejam partilhados com ele ou introduzidos novamente.",
       "notMonitored": "Ninguém é alertado se {{agent}} ficar offline: o monitor da sua localização está desativado."
     },
@@ -2598,6 +2600,7 @@
     },
     "runsOn": "Executada em {{agent}}",
     "openAgent": "Abrir o agente",
+    "changeRunsOn": "Alterar onde é executada",
     "away": {
       "offline": "{{agent}} está offline",
       "revoked": "{{agent}} foi revogado",

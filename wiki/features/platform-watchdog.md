@@ -158,6 +158,19 @@ When the per-org rate cap skipped runs today (UTC) in an org of these checks, th
 anomaly adds a line with the skip count, the scheduled demand and the cap (at most
 three orgs).
 
+**The chosen agent cannot run it** (spec `2026-12-30-02`). A check that runs on
+one agent is only claimable by that agent, so another agent of the location being
+awake explains nothing. A stale check whose chosen agent is deleted, revoked or
+offline, does not run the check type, cannot ping (`icmp`) or cannot open the
+check's secrets (`checkagent.WhyNotRun`) is left out of `unexplained`: neither
+its count nor its severity includes it, and it is not in the report's
+`StaleChecks`. Those checks go into a second anomaly of this detector, subject
+`chosen-agent`, always `info`: the count and the three longest-silent checks,
+each with the agent and the cause. It is the organization's to fix, on the check
+(another agent, or the relay of the location), so it is logged at INFO and the
+digest leaves it out at the default `minSeverity`. If the agents cannot be read,
+the detector fails.
+
 This detector reads the dark-region detector's `RegionHealth` report, so it is
 the one detector that is **not** independent: when the dark-region pass fails,
 `stale-checks` fails too (with `ErrRegionHealthUnavailable`) rather than guess —

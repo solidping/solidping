@@ -2584,8 +2584,10 @@
     "warnings": {
       "suggested": "Esta comprobación observa la propia máquina del agente. Elija el agente en el que se ejecuta.",
       "cannotRun": "{{agent}} no admite este tipo de comprobación: no se ejecutará allí.",
+      "cannotRunStale": "{{agent}} no puede ejecutar este tipo de comprobación, por lo que no tiene datos.",
       "cannotRunRelay": "{{agent}} no puede ejecutar este tipo de comprobación, así que no se ejecuta. {{location}} puede retransmitirla: los servidores de SolidPing ejecutan la comprobación y un agente de {{location}} abre la conexión.",
       "noIcmp": "{{agent}} no puede enviar pings ICMP: la comprobación no se ejecutará allí.",
+      "noIcmpStale": "{{agent}} no puede enviar pings ICMP, por lo que la comprobación no tiene datos.",
       "secrets": "{{agent}} aún no puede leer los secretos de esta comprobación. No se ejecutará hasta que se compartan con él o se vuelvan a introducir.",
       "notMonitored": "Nadie recibe una alerta si {{agent}} se queda sin conexión: el monitor de su ubicación está desactivado."
     },
@@ -2598,6 +2600,7 @@
     },
     "runsOn": "Se ejecuta en {{agent}}",
     "openAgent": "Abrir el agente",
+    "changeRunsOn": "Cambiar dónde se ejecuta",
     "away": {
       "offline": "{{agent}} está sin conexión",
       "revoked": "{{agent}} fue revocado",
