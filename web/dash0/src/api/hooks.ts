@@ -10809,6 +10809,9 @@ export interface AgentInfo {
   /** How many checks only run on this agent (spec 2026-12-28-01). A deleted
    * agent stays listed, with the status `deleted`, as long as it has some. */
   dedicatedChecks?: number;
+  /** Set while two live processes use the identity of this agent (spec
+   * 2026-12-30-01): when the second one was first seen. */
+  identitySharedSince?: string | null;
 }
 
 export interface EnrollmentToken {

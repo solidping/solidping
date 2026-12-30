@@ -537,6 +537,11 @@
       "actions": "Acciones",
       "cancel": "Cancelar token"
     },
+    "sharedIdentity": {
+      "title": "Identidad compartida",
+      "body": "Dos procesos usan la identidad de este agente. Detenga uno de ellos o inscríbalo por separado para que tenga sus propias claves.",
+      "docs": "Cómo solucionarlo"
+    },
     "sealingHybrid": {
       "keyUpdateNeeded": "Actualizar la clave",
       "keyUpdateNeededHint": "La clave de sellado de este agente no es poscuántica y sus claves son de solo lectura. Ejecute el comando de abajo donde se ejecuta el agente, despliegue las nuevas claves y reinícielo:",
