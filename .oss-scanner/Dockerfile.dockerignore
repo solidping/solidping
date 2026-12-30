@@ -1,0 +1,2 @@
+# Replaces /.dockerignore for this Dockerfile: the scanner needs the whole checkout, tests and docs included.
+**/node_modules
