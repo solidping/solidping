@@ -212,9 +212,6 @@ func (h *Handler) toolListResults(ctx context.Context, orgSlug string, args map[
 	})
 }
 
-// buildListResultsOptions parses MCP args into ListResultsOptions and
-// applies the periodType / periodStartAfter defaults. `now` is injected so
-// tests can pin time.
 // defaultPeriodTypes applies the periodType default. Only raw rows have an
 // agent, so an agent filter defaults to raw: hour would match nothing.
 func defaultPeriodTypes(requested string, byAgent bool) []string {
@@ -228,6 +225,9 @@ func defaultPeriodTypes(requested string, byAgent bool) []string {
 	}
 }
 
+// buildListResultsOptions parses MCP args into ListResultsOptions and
+// applies the periodType / periodStartAfter defaults. `now` is injected so
+// tests can pin time.
 func buildListResultsOptions(args map[string]any, now time.Time) *results.ListResultsOptions {
 	opts := &results.ListResultsOptions{
 		Cursor: getStringArg(args, propCursor),
