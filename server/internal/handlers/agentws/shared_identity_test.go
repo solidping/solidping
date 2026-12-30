@@ -373,7 +373,11 @@ func TestProbeRightAfterRegistrationIsAnswered(t *testing.T) {
 func TestNewProcessLeavingDuringTheWait(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
-	e := newEnvConfigured(t, nil, signOfLife(200*time.Millisecond))
+	// The server must see the new process leave before the wait ends: a few
+	// hundred milliseconds are not enough for that on a loaded machine.
+	const wait = 5 * time.Second
+
+	e := newEnvConfigured(t, nil, signOfLife(wait))
 	check := e.createCheck("web", []string{testRegion})
 
 	silent, keys, enrolled := e.enrollBoot(e.mintToken(), "dc1-agent", &websocket.DialOptions{}, "boot-1")
@@ -382,7 +386,7 @@ func TestNewProcessLeavingDuringTheWait(t *testing.T) {
 	}).Jobs, 1)
 
 	_ = e.reconnectBoot(keys, enrolled.AgentUID, "n1", "boot-2").Close(websocket.StatusNormalClosure, "bye")
-	time.Sleep(400 * time.Millisecond)
+	time.Sleep(wait + time.Second)
 	r.NotNil(e.jobFor(check.UID).LeaseToken)
 }
 
