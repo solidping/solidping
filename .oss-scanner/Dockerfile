@@ -4,7 +4,7 @@
 # Check a change with `tools/check solidping` of the oss-scanner repository.
 
 FROM docker.io/library/node:26-trixie AS node
-FROM docker.io/oven/bun:1.3.4 AS bun
+FROM docker.io/oven/bun:1.5.0 AS bun
 
 # Same Go version as server/go.mod and /Dockerfile.
 FROM docker.io/library/golang:1.27.5-trixie

@@ -106,6 +106,7 @@ type ListResultsOptions struct {
 	CheckTypes       []string // http, dns, ping, ssl
 	Statuses         []string // up, down, unknown
 	Regions          []string
+	AgentUIDs        []string   // Agents that ran the raw rows; needs Checks
 	PeriodTypes      []string   // raw, hour, day, month
 	PeriodStartAfter *time.Time // Filter period_start >= this value
 	PeriodEndBefore  *time.Time // Filter period_start < this value
@@ -131,6 +132,7 @@ type ResultResponse struct {
 	DurationP95Ms *float32       `json:"durationP95Ms,omitempty"`
 	DurationP50Ms *float32       `json:"durationP50Ms,omitempty"`
 	Region        *string        `json:"region,omitempty"`
+	Agent         *AgentRef      `json:"agent,omitempty"`
 	CheckSlug     *string        `json:"checkSlug,omitempty"`
 	CheckName     *string        `json:"checkName,omitempty"`
 	Metrics       map[string]any `json:"metrics,omitempty"`
@@ -284,6 +286,10 @@ func (s *Service) buildListFilter(
 
 	filter.Regions = normalizedRegions
 
+	if err := s.applyAgentFilter(ctx, orgUID, opts.AgentUIDs, len(opts.Checks) > 0, filter); err != nil {
+		return nil, err
+	}
+
 	// Parse cursor
 	if opts.Cursor != "" {
 		ts, uid, errCursor := s.decodeCursor(opts.Cursor)
@@ -339,6 +345,10 @@ func (s *Service) ListResults(
 	responses := make([]ResultResponse, len(results))
 	for i, result := range results {
 		responses[i] = s.convertResultToResponse(result, opts.With)
+	}
+
+	if err := s.attachAgents(ctx, org.UID, results, responses, opts.With); err != nil {
+		return nil, err
 	}
 
 	// Build next cursor
@@ -614,6 +624,7 @@ const (
 	withDurationP95Ms    = "durationp95ms"
 	withDurationP50Ms    = "durationp50ms"
 	withRegion           = "region"
+	withAgent            = "agent"
 	withMetrics          = "metrics"
 	withOutput           = "output"
 	withFailureReason    = "failurereason"
@@ -630,7 +641,7 @@ func allWithFields() []string {
 	return []string{
 		withDurationMs, withDurationMinMs, withDurationMaxMs,
 		withDurationAvgMs, withDurationP95Ms, withDurationP50Ms,
-		withRegion, withMetrics, withOutput,
+		withRegion, withAgent, withMetrics, withOutput,
 		withAvailabilityPct, withTotalChecks, withSuccessfulChecks,
 		withCheckSlug, withCheckName,
 	}
@@ -699,18 +710,9 @@ func (s *Service) GetResult(
 
 	withAll := allWithFields()
 
-	if direct, getErr := s.db.GetResult(ctx, resultUID); getErr == nil && direct != nil {
-		if direct.OrganizationUID == org.UID && direct.CheckUID == check.UID {
-			resp := s.convertResultToResponse(direct, withAll)
-
-			prevUID, nextUID, neighborErr := s.db.GetResultNeighbors(
-				ctx, org.UID, check.UID, resp.PeriodType, regionScope, resp.PeriodStart, resp.UID)
-			if neighborErr != nil {
-				return nil, neighborErr
-			}
-
-			return &GetResultResponse{ResultResponse: resp, PreviousUID: prevUID, NextUID: nextUID}, nil
-		}
+	direct, getErr := s.db.GetResult(ctx, resultUID)
+	if getErr == nil && direct != nil && direct.OrganizationUID == org.UID && direct.CheckUID == check.UID {
+		return s.directResult(ctx, org.UID, check.UID, direct, regionScope)
 	}
 
 	// UUIDv7 timestamps the row was created with; matches PeriodStart for raw
@@ -723,8 +725,9 @@ func (s *Service) GetResult(
 
 	// The archive holds the raw row a compaction deleted (spec 2026-11-28-02).
 	if s.archive != nil {
-		if archived := s.archivedResult(ctx, org.UID, check.UID, resultUID, regionScope); archived != nil {
-			return archived, nil
+		archived, archiveErr := s.archivedResult(ctx, org.UID, check.UID, resultUID, regionScope)
+		if archiveErr != nil || archived != nil {
+			return archived, archiveErr
 		}
 	}
 
@@ -765,6 +768,24 @@ func (s *Service) GetResult(
 	}
 
 	return nil, ErrResultNotFound
+}
+
+// directResult builds the response of a result row found by its UID.
+func (s *Service) directResult(
+	ctx context.Context, orgUID, checkUID string, row *models.Result, regionScope []string,
+) (*GetResultResponse, error) {
+	resp, err := s.convertOne(ctx, orgUID, row, allWithFields())
+	if err != nil {
+		return nil, err
+	}
+
+	prevUID, nextUID, err := s.db.GetResultNeighbors(
+		ctx, orgUID, checkUID, resp.PeriodType, regionScope, resp.PeriodStart, resp.UID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &GetResultResponse{ResultResponse: resp, PreviousUID: prevUID, NextUID: nextUID}, nil
 }
 
 // findCoveringAggregation returns the aggregation row of `level` that covers

@@ -28,6 +28,9 @@ export type AllowlistLang = "fr" | "de" | "es" | "zh" | "ru" | "pl" | "ja" | "ko
 export type IdenticalAllowlist = Readonly<Record<string, readonly AllowlistLang[]>>;
 
 export const DASH0_IDENTICAL_ALLOWLIST: IdenticalAllowlist = {
+  "checks:resultDetail.agent": ["fr", "de", "pl", "nl"], // "Agent"
+  "checks:detail.results.agentFilter": ["de", "pl", "nl"], // "Agent: {{name}}"
+  "incidents:detail.failureDetails.agent": ["fr", "de", "pl", "nl"], // "Agent"
   // Status-updates filter label: "Check" is the product term these locales keep
   // untranslated (same word as their "All checks" filters).
   "statusUpdates:filters.check": ["de", "es", "fr", "nl"], // "Check"

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -611,15 +612,7 @@ func modalRegions(values [][]string) []string {
 // regionsKey builds a stable map key for a regions slice. Region slugs never
 // contain a NUL byte, so it is an unambiguous separator.
 func regionsKey(regions []string) string {
-	out := make([]byte, 0, len(regions)*8)
-	for i, r := range regions {
-		if i > 0 {
-			out = append(out, 0)
-		}
-		out = append(out, r...)
-	}
-
-	return string(out)
+	return strings.Join(regions, "\x00")
 }
 
 // equalStringSlice reports whether two string slices are element-wise equal.

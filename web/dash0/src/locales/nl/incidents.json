@@ -123,6 +123,7 @@
       "latestRelapse": "Laatste terugval",
       "status": "Status",
       "region": "Regio",
+      "agent": "Agent",
       "duration": "Duur",
       "time": "Tijd",
       "copyCurl": "Kopiëren als cURL",

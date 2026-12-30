@@ -105,6 +105,7 @@ func Run(t *testing.T, svc db.Service) {
 		{"check_samples", runCheckSamples},
 		{"check_stats_filters", runCheckStatsFilters},
 		{"recent_failures", runRecentFailures},
+		{"results_agent_filter", runResultsAgentFilter},
 		{"audit_streams", runAuditStreams},
 		{"system_audit_streams", runSystemAuditStreams},
 		{"member_by_invalid_uid", runMemberByInvalidUID},

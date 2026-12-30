@@ -31,7 +31,7 @@ require (
 	github.com/crewjam/saml v0.6.5
 	github.com/dlclark/regexp2/v2 v2.19.0
 	github.com/docker/go-units v0.5.0
-	github.com/dop251/goja v0.0.0-20261229123615-bc4beeab621b
+	github.com/dop251/goja v0.0.0-20261230123208-ecee7c350258
 	github.com/dustin/go-humanize v1.1.0
 	github.com/eclipse/paho.mqtt.golang v1.5.2
 	github.com/emersion/go-msgauth v0.7.3
@@ -68,7 +68,7 @@ require (
 	github.com/lmittmann/tint v1.2.1
 	github.com/mattn/go-sqlite3 v1.14.55
 	github.com/microsoft/go-mssqldb v1.12.0
-	github.com/miekg/dns v1.1.74
+	github.com/miekg/dns v1.1.75
 	github.com/moby/moby/api v1.57.1
 	github.com/moby/moby/client v0.6.4
 	github.com/oapi-codegen/oapi-codegen/v2 v2.9.0
@@ -77,7 +77,7 @@ require (
 	github.com/pires/go-proxyproto v0.16.0
 	github.com/pkg/sftp v1.13.13
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2
-	github.com/posthog/posthog-go/v2 v2.24.2
+	github.com/posthog/posthog-go/v2 v2.25.0
 	github.com/pquerna/otp v1.5.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3

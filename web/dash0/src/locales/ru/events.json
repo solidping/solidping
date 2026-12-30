@@ -162,8 +162,10 @@
     "ping_timeout": "тайм-аут пинга",
     "revoked": "токен отозван",
     "server_shutdown": "остановка сервера",
+    "replaced": "заменено новым соединением",
     "error": "ошибка"
   },
+  "agentProcess": "процесс {{id}}",
   "relayNoAddress": "нет адресов",
   "actorTypes": {
     "user": "пользователь",

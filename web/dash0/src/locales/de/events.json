@@ -162,8 +162,10 @@
     "ping_timeout": "Ping-Timeout",
     "revoked": "widerrufen",
     "server_shutdown": "Server-Abschaltung",
+    "replaced": "durch neuere Verbindung ersetzt",
     "error": "Fehler"
   },
+  "agentProcess": "Prozess {{id}}",
   "relayNoAddress": "keine Adresse",
   "actorTypes": {
     "user": "Benutzer",

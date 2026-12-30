@@ -43,8 +43,10 @@ const (
 //
 // With a window set, both sides only probe a silent link:
 //
-//   - the server pings only when it has heard nothing from the agent for the
-//     window (any frame, ping or pong counts), instead of every 25 s;
+//   - the server pings only when it has heard nothing from the agent (any
+//     frame, ping or pong counts) until one window before the agent counts as
+//     offline, instead of every 25 s: a ping a sleeping phone cannot receive
+//     would break its connection;
 //   - the agent's periodic claim, sent just inside the window, is what keeps
 //     the link observed, so an idle agent exchanges one claim and its answer
 //     per window and nothing else;

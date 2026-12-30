@@ -361,16 +361,20 @@ type PoolReport struct {
 // this path), and just enough scheduling metadata for the agent's worker loop
 // (phase-locked rescheduling, cost-aware ordering).
 type AgentJob struct {
-	UID          string         `json:"uid"`
-	CheckUID     string         `json:"checkUid"`
-	Type         string         `json:"type"`
-	Config       map[string]any `json:"config,omitempty"`
-	ConfigSealed *string        `json:"configSealed,omitempty"`
-	Region       *string        `json:"region,omitempty"`
-	Period       string         `json:"period"`
-	ScheduledAt  *time.Time     `json:"scheduledAt,omitempty"`
-	CostEWMAMs   float64        `json:"costEwmaMs,omitempty"`
-	Lane         uint8          `json:"lane,omitempty"`
+	UID      string `json:"uid"`
+	CheckUID string `json:"checkUid"`
+	// OrganizationUID is the check's organization: a system agent runs those of
+	// all of them, and shares its result script slots fairly between them.
+	// Empty from an older server.
+	OrganizationUID string         `json:"organizationUid,omitempty"`
+	Type            string         `json:"type"`
+	Config          map[string]any `json:"config,omitempty"`
+	ConfigSealed    *string        `json:"configSealed,omitempty"`
+	Region          *string        `json:"region,omitempty"`
+	Period          string         `json:"period"`
+	ScheduledAt     *time.Time     `json:"scheduledAt,omitempty"`
+	CostEWMAMs      float64        `json:"costEwmaMs,omitempty"`
+	Lane            uint8          `json:"lane,omitempty"`
 	// CheckPeriod / CheckRegions carry the attached check's schedule identity
 	// so the agent's phase-locked rescheduling matches the server's.
 	CheckPeriod  string   `json:"checkPeriod,omitempty"`
@@ -590,16 +594,17 @@ type TraceRequestFrame struct {
 // the agent path, and the envelope itself must never leave the server.
 func ToAgentJob(job *models.CheckJob) AgentJob {
 	out := AgentJob{
-		UID:          job.UID,
-		CheckUID:     job.CheckUID,
-		Type:         job.Type,
-		Config:       job.Config,
-		ConfigSealed: job.ConfigSealed,
-		Region:       job.Region,
-		Period:       time.Duration(job.Period).String(),
-		ScheduledAt:  job.ScheduledAt,
-		CostEWMAMs:   job.CostEWMAMs,
-		Lane:         job.Lane,
+		UID:             job.UID,
+		CheckUID:        job.CheckUID,
+		OrganizationUID: job.OrganizationUID,
+		Type:            job.Type,
+		Config:          job.Config,
+		ConfigSealed:    job.ConfigSealed,
+		Region:          job.Region,
+		Period:          time.Duration(job.Period).String(),
+		ScheduledAt:     job.ScheduledAt,
+		CostEWMAMs:      job.CostEWMAMs,
+		Lane:            job.Lane,
 		// A pending "Capture now" request travels with the job so a deported
 		// agent forces the capture exactly like the in-process worker.
 		CaptureRequestedAt: job.CaptureRequestedAt,
@@ -620,16 +625,17 @@ func (j *AgentJob) ToCheckJob() *models.CheckJob {
 	period, _ := time.ParseDuration(j.Period)
 
 	job := &models.CheckJob{
-		UID:          j.UID,
-		CheckUID:     j.CheckUID,
-		Type:         j.Type,
-		Config:       models.JSONMap(j.Config),
-		ConfigSealed: j.ConfigSealed,
-		Region:       j.Region,
-		Period:       timeutils.Duration(period),
-		ScheduledAt:  j.ScheduledAt,
-		CostEWMAMs:   j.CostEWMAMs,
-		Lane:         j.Lane,
+		UID:             j.UID,
+		CheckUID:        j.CheckUID,
+		OrganizationUID: j.OrganizationUID,
+		Type:            j.Type,
+		Config:          models.JSONMap(j.Config),
+		ConfigSealed:    j.ConfigSealed,
+		Region:          j.Region,
+		Period:          timeutils.Duration(period),
+		ScheduledAt:     j.ScheduledAt,
+		CostEWMAMs:      j.CostEWMAMs,
+		Lane:            j.Lane,
 
 		CaptureRequestedAt: j.CaptureRequestedAt,
 		LeaseToken:         j.LeaseToken,

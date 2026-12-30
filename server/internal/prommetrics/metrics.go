@@ -799,7 +799,7 @@ var (
 
 	// AgentWSConnClosed counts agent WebSocket connections ended, by the
 	// recorded disconnect reason (ping_timeout, revoked, server_shutdown,
-	// error). A burst of reason="ping_timeout" is the flapping signature.
+	// replaced, error). A burst of reason="ping_timeout" is the flapping signature.
 	AgentWSConnClosed = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "solidping_agent_ws_conn_closed_total",

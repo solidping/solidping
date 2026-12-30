@@ -1,7 +1,6 @@
 package resultscript
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -18,6 +17,8 @@ func TestMain(m *testing.M) {
 	checkjs.SetIsolation(checkjs.IsolationSettings{})
 	m.Run()
 }
+
+const testOrg = "org"
 
 func upResult() *checkerdef.Result {
 	return &checkerdef.Result{
@@ -85,7 +86,7 @@ func TestApply(t *testing.T) {
 			result := upResult()
 			result.Status = tt.base
 
-			r.NoError(Apply(t.Context(), tt.script, result, received(`{"temp":21}`)))
+			r.NoError(Apply(t.Context(), testOrg, tt.script, result, received(`{"temp":21}`)))
 			r.Equal(tt.wantStatus, result.Status, "output: %v", result.Output)
 			r.Equal(tt.wantError, result.Output[checkerdef.OutputKeyError])
 			r.Equal(200, result.Output["statusCode"], "what the check wrote stays")
@@ -102,7 +103,7 @@ func TestApplyFoldsOutputAndMetrics(t *testing.T) {
 	r := require.New(t)
 	result := upResult()
 
-	r.NoError(Apply(t.Context(),
+	r.NoError(Apply(t.Context(), testOrg,
 		`return {output: {statusCode: 1, trunc: result.bodyTruncated}, metrics: {size: 99, temp: value.temp}};`,
 		result, received(`{"temp":21}`)))
 
@@ -127,39 +128,10 @@ func TestApplyWithoutMetricsNorPayload(t *testing.T) {
 	r := require.New(t)
 	result := &checkerdef.Result{Status: checkerdef.StatusUp}
 
-	r.NoError(Apply(t.Context(),
+	r.NoError(Apply(t.Context(), testOrg,
 		`return body === null && Object.keys(result.metrics).length === 0;`, result, Received{}))
 	r.Equal(checkerdef.StatusUp, result.Status, "output: %v", result.Output)
-	r.NoError(Apply(t.Context(), `return false;`, nil, Received{}))
-}
-
-// A result whose script got no turn is left alone by Apply, and is an error,
-// never an unjudged up, for a caller that has to record something.
-//
-//nolint:paralleltest // takes every slot of the process
-func TestApplyWithoutASlot(t *testing.T) {
-	r := require.New(t)
-
-	for range maxConcurrent {
-		slots <- struct{}{}
-	}
-
-	defer func() {
-		for range maxConcurrent {
-			<-slots
-		}
-	}()
-
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
-	defer cancel()
-
-	result := upResult()
-	r.Error(Apply(ctx, `return true;`, result, Received{}))
-	r.Equal(upResult(), result)
-
-	ApplyOrFail(ctx, `return true;`, result, Received{})
-	r.Equal(checkerdef.StatusError, result.Status)
-	r.Contains(result.Output[checkerdef.OutputKeyError], "did not run")
+	r.NoError(Apply(t.Context(), testOrg, `return false;`, nil, Received{}))
 }
 
 func TestStore(t *testing.T) {

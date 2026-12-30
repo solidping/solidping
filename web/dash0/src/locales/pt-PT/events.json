@@ -168,8 +168,10 @@
     "ping_timeout": "tempo limite de ping",
     "revoked": "revogado",
     "server_shutdown": "encerramento do servidor",
+    "replaced": "substituída por uma ligação mais recente",
     "error": "erro"
   },
+  "agentProcess": "processo {{id}}",
   "relayNoAddress": "nenhum endereço",
   "actorTypes": {
     "user": "utilizador",

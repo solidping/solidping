@@ -35,6 +35,14 @@ RUN setcap cap_net_raw+p /app/solidping \
 # `browser` service of docker-compose.yml: bump them together.
 FROM chromedp/headless-shell:160.0.8195.45
 
+# Debian security fixes the published base lags behind on (openssl, glibc, zstd:
+# nightly Trivy alerts on image-latest-chrome). The weekly rebuild reruns it.
+# The only step of this stage that executes: the arm64 image needs QEMU for it
+# (chrome-image.yml).
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 COPY --from=netraw /app/solidping /app/solidping
@@ -53,8 +61,6 @@ COPY --from=app /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificate
 # everywhere else (spec 2026-12-06-01), so a host install or an agent is not
 # left unsandboxed. Chrome here runs as the server's user, next to /data: see
 # the trust-boundary note in web/docs/docs/installation/docker.md.
-# A COPY, not a RUN: the arm64 image is built without emulation (no QEMU in
-# chrome-image.yml), so nothing may execute in this stage at build time.
 COPY --chmod=0755 <<"EOF" /usr/local/bin/chrome
 #!/bin/sh
 exec /headless-shell/headless-shell --no-sandbox --disable-dev-shm-usage "$@"

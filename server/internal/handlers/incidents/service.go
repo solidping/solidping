@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/fclairamb/solidping/server/internal/checkagent"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/checkfilter"
 	"github.com/fclairamb/solidping/server/internal/db"
@@ -1571,6 +1572,28 @@ func (s *Service) recordFlap(ctx context.Context, check *models.Check) {
 	}
 }
 
+// resultAgent returns the agent of the organization that ran the result in a
+// private location, or nil. A failed lookup is logged and returns nil: naming
+// the agent must never stop an incident.
+func (s *Service) resultAgent(
+	ctx context.Context, check *models.Check, result *models.Result,
+) *models.Agent {
+	uid, ok := checkagent.ResultAgentUID(result)
+	if !ok {
+		return nil
+	}
+
+	agents, err := checkagent.Load(ctx, s.db.DB(), check.OrganizationUID, []string{uid})
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to name the agent of an incident result",
+			"checkUID", check.UID, "resultUID", result.UID, "error", err)
+
+		return nil
+	}
+
+	return agents[uid]
+}
+
 // createIncident creates a new incident.
 func (s *Service) createIncident(
 	ctx context.Context, check *models.Check, result *models.Result, eval *regionquorum.Evaluation,
@@ -1587,6 +1610,7 @@ func (s *Service) createIncident(
 	incident.TitleI18n = titleI18n
 	incident.Quiet = check.QuietIncidents
 	incident.Details = withFailedComponents(check, result, failureDetails(result))
+	addSnapshotAgent(incident.Details, firstResultDetailsKey, s.resultAgent(ctx, check, result))
 	if regions := s.regionsSnapshot(ctx, check, result, eval); regions != nil {
 		incident.Details[regionsDetailsKey] = regions
 	}
@@ -1817,6 +1841,7 @@ func (s *Service) reopenDetails(
 	eval *regionquorum.Evaluation,
 ) models.JSONMap {
 	details := lastFailureDetails(incident.Details, result)
+	addSnapshotAgent(details, lastFailureDetailsKey, s.resultAgent(ctx, check, result))
 
 	if regions := s.regionsSnapshot(ctx, check, result, eval); regions != nil {
 		details[regionsDetailsKey] = regions

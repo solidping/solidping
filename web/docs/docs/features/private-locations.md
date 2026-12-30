@@ -385,7 +385,7 @@ drain.
 | `SP_AGENT_WRAPPER_NAME` | unset | Set by an app that launches the agent binary and owns its lifecycle, such as the Android app (`android`). Shown next to the agent's system on the agents pages. Leave it unset for a binary, container or service you run yourself |
 | `SP_AGENT_WRAPPER_VERSION` | unset | That app's own version (not the agent's), shown with its name. Ignored without `SP_AGENT_WRAPPER_NAME` |
 | `SP_AGENT_OS_NAME` | the distribution's `PRETTY_NAME` (Linux) | Replaces the OS name the agent reports, for a host where it cannot read it (Android has no `/etc/os-release`) |
-| `SP_AGENT_MAX_IDLE` | unset | The longest silence the agent wants on its connection, as a duration (`4m`) or seconds (`240`). The server applies 25 s to 30 min, and counts the agent offline after 5 times the window (at least 5 min); the Private Locations page shows both. When set, the agent and the server only exchange traffic when there is something to say or the window ran out: an idle agent sends one claim per window instead of pings every 25 s, a claim every minute and a task poll every 15 s. New jobs still reach it at once (the server pushes a hint), but a missed hint or a new worker task can wait up to one window. Meant for agents on metered or battery-powered links, such as a phone |
+| `SP_AGENT_MAX_IDLE` | unset | The longest silence the agent wants on its connection, as a duration (`4m`) or seconds (`240`). The server applies 25 s to 30 min, and counts the agent offline after 5 times the window (at least 5 min); the Private Locations page shows both. When set, the agent and the server only exchange traffic when there is something to say or the window ran out: an idle agent sends one claim per window instead of pings every 25 s, a claim every minute and a task poll every 15 s. New jobs still reach it at once (the server pushes a hint), but a missed hint or a new worker task can wait up to one window. The server keeps a silent connection open until the agent counts as offline: a reverse proxy in front of it must not cut an idle WebSocket sooner. Meant for agents on metered or battery-powered links, such as a phone |
 | `SP_AGENT_PRINT_KEYS` | `false` | Prints the agent's **private key material** to stdout — opt-in bootstrap only (honoured on every start); unset it again afterwards |
 | `SP_SERVER_LISTEN` | `:4000` | Only its port is used: the agent answers its [container healthcheck](#container-healthcheck) on `127.0.0.1` at that port |
 
@@ -871,6 +871,23 @@ separate location. An agent that joined after the secrets were typed may not be
 able to read them yet: SolidPing warns you when you choose it, and the check
 runs there once they are shared with it or typed again.
 :::
+
+### Find the agent that fails {#find-failing-agent}
+
+*Since v0.81.*
+
+When one agent of a location is set up differently (another DNS server, another
+network), some runs fail and others pass. The dashboard says which agent ran a
+result:
+
+- **Recent Results** of a check shows the agent's name next to the location, when
+  the location has several agents. Click a name to keep only its runs, and clear
+  the chip to see them all again.
+- The **result detail** and the **incident** show the agent too. An incident
+  keeps the name the agent had when it opened.
+
+In the API, add `with=agent` to the results, or filter the results of one check
+with `agentUid`.
 
 ### Checks a small device cannot run {#relay}
 

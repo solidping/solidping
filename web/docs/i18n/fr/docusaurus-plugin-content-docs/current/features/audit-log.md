@@ -29,7 +29,7 @@ Retrouvez-le dans le tableau de bord sous **Organization → Audit**. Il n'est v
 | Fenêtres de maintenance | créées, mises à jour, supprimées |
 | Config as code | apply, avec les compteurs créés/mis à jour/supprimés |
 | Organisation | paramètres mis à jour ; export du journal d'audit (`org.audit_log.exported`) ; rétention du journal d'audit modifiée (`org.audit_retention.changed`, avec le nombre de jours avant et après) |
-| Agents de localisation privée | connectés, déconnectés (avec la raison : ping timeout, révoqué, arrêt du serveur, erreur) |
+| Agents de localisation privée | connectés, déconnectés (avec la raison : ping timeout, révoqué, arrêt du serveur, remplacé par une connexion plus récente, erreur) |
 | Contrôles & incidents | les événements de cycle de vie préexistants des contrôles et incidents, et les réinitialisations d'historique (`check.history_reset`, avec les dates demandée et effective) |
 
 Chaque entrée porte l'utilisateur à l'origine de l'action (ou « system » / un token d'API), l'heure,

@@ -162,8 +162,10 @@
     "ping_timeout": "ping 시간 초과",
     "revoked": "철회됨",
     "server_shutdown": "서버 종료",
+    "replaced": "새 연결로 대체됨",
     "error": "오류"
   },
+  "agentProcess": "프로세스 {{id}}",
   "relayNoAddress": "주소 없음",
   "actorTypes": {
     "user": "사용자",

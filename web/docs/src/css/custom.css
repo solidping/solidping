@@ -176,8 +176,10 @@ h3 {
   line-height: 0;
 }
 
+/* No `display` here: the served HTML holds one logo per theme, and Docusaurus hides
+   the unused one with `display: none` until JavaScript runs. A `display` in this
+   more specific rule shows both. */
 .navbar__logo img {
-  display: block;
   height: 26px;
   width: auto;
 }

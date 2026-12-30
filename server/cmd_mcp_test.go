@@ -289,9 +289,6 @@ func TestMCPStdioCommandRunsChecks(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 
-	ctx, cancel := context.WithTimeout(t.Context(), mcpStdioTimeout)
-	defer cancel()
-
 	var probes atomic.Int64
 
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -302,6 +299,10 @@ func TestMCPStdioCommandRunsChecks(t *testing.T) {
 
 	dataDir := t.TempDir()
 	seedAcmeDatabase(t, dataDir)
+
+	// After the seeding, which is not on the child's time.
+	ctx, cancel := context.WithTimeout(t.Context(), mcpStdioTimeout)
+	defer cancel()
 
 	cmd := mcpStdioChild(ctx, t, dataDir, nil, "--org", "acme", "mcp", "--stdio")
 
@@ -413,13 +414,16 @@ func TestMCPStdioCommandPrincipalErrors(t *testing.T) {
 			t.Parallel()
 			r := require.New(t)
 
-			ctx, cancel := context.WithTimeout(t.Context(), mcpStdioTimeout)
-			defer cancel()
-
 			// One database per child: concurrent boots on one SQLite file
 			// would race each other's migrations.
 			dataDir := t.TempDir()
 			seedAcmeDatabase(t, dataDir)
+
+			// After the seeding, which is not on the child's time: under the
+			// race detector the migrations alone took two minutes on CI, and
+			// the child never started.
+			ctx, cancel := context.WithTimeout(t.Context(), mcpStdioTimeout)
+			defer cancel()
 
 			// No check worker: the seeded org has no checks, but the errors
 			// under test must not depend on one either.

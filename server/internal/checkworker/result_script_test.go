@@ -1,6 +1,7 @@
 package checkworker
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkmqtt/mqtttest"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/resultscript"
 )
 
 func (e *listenE2E) setConfig(check *models.Check, key string, value any) {
@@ -130,5 +132,53 @@ func TestPassiveEvaluatorWarningBeat(t *testing.T) {
 			r.Equal(int(tt.want), *rows[0].Status, "output: %v", rows[0].Output)
 			r.Equal(tt.message, rows[0].Output[outputKeyMessage])
 		})
+	}
+}
+
+// Many checks listening through one broker check are all judged: they wait for
+// each other rather than fill the organization's queue, where those over the
+// limit would be refused.
+//
+//nolint:paralleltest // changes the limits of the process
+func TestSignalScriptsOfManyListeners(t *testing.T) {
+	t.Cleanup(func() { resultscript.SetOneOrganization(false) })
+
+	for name, oneOrganization := range map[string]bool{"shared process": false, "one organization": true} {
+		t.Run(name, func(t *testing.T) {
+			resultscript.SetOneOrganization(oneOrganization)
+			requireManyListenersJudged(t)
+		})
+	}
+}
+
+func requireManyListenersJudged(t *testing.T) {
+	t.Helper()
+
+	const listeners = 40
+
+	r := require.New(t)
+	share := &checkerdef.BrokerShare{}
+	signals := make([]checkerdef.BrokerSignal, 0, listeners)
+
+	for i := range listeners {
+		uid := "listener-" + strconv.Itoa(i)
+		share.Listeners = append(share.Listeners, checkerdef.BrokerListener{
+			CheckUID: uid,
+			Config:   map[string]any{checkerdef.ResultScriptConfigKey: `return {status: "warning", metrics: {v: value}};`},
+		})
+		signals = append(signals, checkerdef.BrokerSignal{
+			CheckUID: uid, Status: checkerdef.StatusUp, Payload: []byte(strconv.Itoa(i)),
+		})
+	}
+
+	share.SetSignals(signals)
+	// Without signalScriptsBudget: under the race detector each script process
+	// takes about a second, and 40 of them more than the budget. This is about
+	// the queue.
+	applySignalScripts(t.Context(), "org-many-listeners", share)
+
+	for i, signal := range share.Signals() {
+		r.Equal(checkerdef.StatusWarning, signal.Status, "output: %v", signal.Output)
+		r.EqualValues(i, signal.Metrics["v"])
 	}
 }

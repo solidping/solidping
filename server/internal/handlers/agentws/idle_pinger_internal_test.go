@@ -14,32 +14,41 @@ import (
 	"github.com/stretchr/testify/require"
 
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
+	"github.com/fclairamb/solidping/server/internal/regions"
 )
 
 // TestIdleAwarePingerProbesOnlyASilentAgent: with an idle window, an agent
 // whose frames keep arriving inside the window is never pinged (every wake is
-// a skipped probe), and the same agent gone silent is pinged once per window.
+// a skipped probe), and the same agent gone silent is pinged, but only once it is
+// about to count as offline.
 // The legacy schedule (positive control) pings the busy agent anyway.
 func TestIdleAwarePingerProbesOnlyASilentAgent(t *testing.T) {
 	t.Parallel()
 
-	const window = 1500 * time.Millisecond
+	const (
+		window       = 500 * time.Millisecond
+		offlineAfter = 5 * window
+	)
 
 	for _, tc := range []struct {
 		name     string
 		schedule pingerSchedule
 		wantBusy func(r *require.Assertions, pings int64)
+		// minSilence is how long the agent must have been silent before its
+		// first ping.
+		minSilence time.Duration
 	}{
 		{
 			name:     "idle-aware",
-			schedule: pingerSchedule{interval: 0}.withMaxIdle(window),
+			schedule: idleSchedule(window, offlineAfter),
 			wantBusy: func(r *require.Assertions, pings int64) {
 				r.Zero(pings, "an agent heard from within the window is never pinged")
 			},
+			minSilence: offlineAfter - window,
 		},
 		{
 			name:     "legacy",
-			schedule: pingerSchedule{interval: window},
+			schedule: legacySchedule(window),
 			wantBusy: func(r *require.Assertions, pings int64) {
 				r.Positive(pings, "the legacy cadence pings whatever the traffic")
 			},
@@ -103,8 +112,8 @@ func TestIdleAwarePingerProbesOnlyASilentAgent(t *testing.T) {
 			// The client must read for its automatic pongs to go out.
 			clientCtx := client.CloseRead(ctx)
 
-			// Busy: a frame every 100ms for four windows.
-			busyUntil := time.Now().Add(4 * window)
+			// Busy: a frame every 100ms for longer than the offline delay.
+			busyUntil := time.Now().Add(offlineAfter + window)
 			for time.Now().Before(busyUntil) {
 				r.NoError(wsjson.Write(clientCtx, client, agentcrypto.ClientFrame{Type: agentcrypto.MsgTypeClaim}))
 				time.Sleep(100 * time.Millisecond)
@@ -116,6 +125,11 @@ func TestIdleAwarePingerProbesOnlyASilentAgent(t *testing.T) {
 			// beat the half-window timer is the legacy state machine's business,
 			// and timing-dependent under load.)
 			before := pings.Load()
+			silentSince := time.Now()
+
+			r.Eventually(func() bool { return pings.Load() > before }, 20*time.Second, 10*time.Millisecond)
+			r.GreaterOrEqual(time.Since(silentSince)+150*time.Millisecond, tc.minSilence,
+				"a ping sent while the phone sleeps would break its connection")
 
 			r.Eventually(func() bool { return pings.Load()-before >= 2 }, 20*time.Second, 10*time.Millisecond,
 				"a silent agent is pinged")
@@ -133,13 +147,38 @@ func TestIdleAwarePingerProbesOnlyASilentAgent(t *testing.T) {
 	}
 }
 
-// TestPingerScheduleWithMaxIdle: no idle window keeps the legacy schedule.
-func TestPingerScheduleWithMaxIdle(t *testing.T) {
+// TestIdleSchedule: a dead agent's connection closes when the agent counts as
+// offline: the first probe, then a second one as soon as the first is given up
+// on, each waiting pongWait.
+func TestIdleSchedule(t *testing.T) {
 	t.Parallel()
-	r := require.New(t)
 
-	legacy := pingerSchedule{interval: 25 * time.Second}
+	handler := &Handler{
+		pingInterval: 25 * time.Second, maxIdleMin: agentcrypto.MinMaxIdle, maxIdleMax: agentcrypto.MaxMaxIdle,
+		minOfflineAfter: regions.WorkerLivenessWindow,
+	}
 
-	r.Equal(legacy, legacy.withMaxIdle(0))
-	r.Equal(pingerSchedule{interval: 4 * time.Minute, idleAware: true}, legacy.withMaxIdle(4*time.Minute))
+	for _, tc := range []struct {
+		window, firstProbe time.Duration
+	}{
+		{window: 25 * time.Second, firstProbe: 275 * time.Second},
+		{window: time.Minute, firstProbe: 4 * time.Minute},
+		{window: 4 * time.Minute, firstProbe: 16 * time.Minute},
+		{window: 30 * time.Minute, firstProbe: 2 * time.Hour},
+	} {
+		t.Run(tc.window.String(), func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			seconds := agentcrypto.MaxIdleSecondsOf(tc.window)
+			schedule := handler.pingerScheduleFor(seconds)
+
+			r.Equal(tc.firstProbe, schedule.silence)
+			r.Equal(regions.LivenessWindow(seconds), schedule.silence+2*schedule.pongWait)
+			r.Equal(tc.window, schedule.nextWake(0), "wakes every window, to re-check revocation")
+			r.Equal(time.Second, schedule.nextWake(tc.firstProbe-time.Second))
+		})
+	}
+
+	require.Equal(t, legacySchedule(25*time.Second), handler.pingerScheduleFor(nil), "no window: legacy cadence")
 }

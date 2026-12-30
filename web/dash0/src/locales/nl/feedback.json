@@ -1,6 +1,7 @@
 {
   "trigger_title": "Een bug melden",
   "dialog_title": "Een bug melden",
+  "shortcut_hint": "Druk ergens op een pagina op <keys/> om te melden wat er op het scherm staat.",
   "comment_label": "Wat is er gebeurd?",
   "comment_placeholder": "Beschrijf wat er misging…",
   "no_screenshot": "Geen schermafbeelding beschikbaar",

@@ -45,9 +45,14 @@ not the full list of what can appear here.
 
 Private-location agent rows (`agent.connected` / `agent.disconnected`) name
 the agent under the label — its name and private location, plus the reason
-it dropped (`ping timeout`, `revoked`, `server shutdown` or `error`) on a
-disconnect — and the **Related** column links the agent to
+it dropped (`ping timeout`, `revoked`, `server shutdown`, `replaced by a newer connection` or `error`) on a
+disconnect, and the **Related** column links the agent to
 **Organization → Private locations**.
+
+These rows also show two short IDs. `#44aee2cc` is the connection: its connect
+and disconnect rows carry the same one. `process 6a1f0c2e` is the running agent
+program: the same process ID on a new connection means the agent reconnected,
+another one means it restarted, or that a second agent runs with the same keys.
 
 Since v0.79, an `agent.relay_changed` row records a change of the
 [addresses a small device relays to](./private-locations.md#relay): the agent,

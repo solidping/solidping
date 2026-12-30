@@ -8,6 +8,7 @@ import (
 
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/regions"
 )
 
 // connectionParameters lists, on the identity hello, the parameters an agent
@@ -24,7 +25,12 @@ func connectionParameters(agent *models.Agent) map[string]int {
 // pingerScheduleFor is the pinger schedule of an agent with this stored idle
 // window (nil: the legacy cadence).
 func (h *Handler) pingerScheduleFor(maxIdleSeconds *int) pingerSchedule {
-	return pingerSchedule{interval: h.pingInterval}.withMaxIdle(h.pingerWindow(maxIdleSeconds))
+	window := h.pingerWindow(maxIdleSeconds)
+	if window <= 0 {
+		return legacySchedule(h.pingInterval)
+	}
+
+	return idleSchedule(window, max(h.minOfflineAfter, regions.LivenessIdleFactor*window))
 }
 
 // syncWorkerParameters copies the agent's stored parameters onto its worker

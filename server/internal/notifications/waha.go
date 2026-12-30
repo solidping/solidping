@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -155,9 +156,9 @@ func normalizeWahaSession(raw string) (string, error) {
 // Used by the integrations service on create and on the merged PATCH result,
 // so the stored row is canonical before encryption.
 func NormalizeWahaSettings(settings models.JSONMap) (models.JSONMap, error) {
-	out := make(models.JSONMap, len(settings)+2)
-	for key, value := range settings {
-		out[key] = value
+	out := maps.Clone(settings)
+	if out == nil {
+		out = models.JSONMap{}
 	}
 
 	serverURL, err := normalizeWahaServerURLSetting(out)

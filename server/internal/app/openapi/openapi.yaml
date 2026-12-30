@@ -6338,6 +6338,16 @@ paths:
           description: Filter by region (comma-separated for multiple)
           schema:
             type: string
+        - name: agentUid
+          in: query
+          description: >-
+            Only the raw results run by these private location agents
+            (comma-separated UIDs). Rollup rows have no agent and are left out.
+            Requires `checkUid`, else 400 `VALIDATION_ERROR`. At most 100
+            entries. A UID that is not an agent of the organization matches
+            nothing.
+          schema:
+            type: string
         - name: periodType
           in: query
           description: >
@@ -6407,10 +6417,11 @@ paths:
             the column. failureReason is a one-line cause of a failed raw
             result (derived from the output error, else its message, else
             "HTTP <status_code>", else the status); absent on rollups and
-            non-failing rows.
+            non-failing rows. agent names the private location agent that ran a
+            raw result; absent for cloud regions and rollups.
           schema:
             type: string
-          example: "metrics,output,durationMs,region"
+          example: "metrics,output,durationMs,region,agent"
       responses:
         "200":
           description: List of results
@@ -20975,6 +20986,20 @@ components:
         region:
           type: string
           description: Region identifier (with=region)
+        agent:
+          type: object
+          description: >-
+            The private location agent that ran the result (with=agent, and
+            always on the detail). Only on raw rows of a private region run by
+            an agent of the organization; absent otherwise. The name is the
+            agent's current one.
+          required: [uid, name]
+          properties:
+            uid:
+              type: string
+              format: uuid
+            name:
+              type: string
         checkSlug:
           type: string
           description: Check slug (with=checkSlug)
@@ -21261,8 +21286,10 @@ components:
           description: >-
             Snapshot of the failing result captured at incident open/reopen:
             `failure_reason` (string), `first_result` (object —
-            resultUid/status/region/duration/periodStart/output), and, after a
-            relapse, `last_failure` (same shape as `first_result`).
+            resultUid/status/region/duration/periodStart/output, plus
+            agentUid/agentName when a private location agent ran it, the name
+            being the one at that time), and, after a relapse, `last_failure`
+            (same shape as `first_result`).
 
 
             `failureResponse` (object) is present only for HTTP checks with
