@@ -157,7 +157,6 @@ func requireManyListenersJudged(t *testing.T) {
 	const listeners = 40
 
 	r := require.New(t)
-	job := &models.CheckJob{OrganizationUID: "org-many-listeners"}
 	share := &checkerdef.BrokerShare{}
 	signals := make([]checkerdef.BrokerSignal, 0, listeners)
 
@@ -173,7 +172,10 @@ func requireManyListenersJudged(t *testing.T) {
 	}
 
 	share.SetSignals(signals)
-	applyResultScripts(job, &checkerdef.Result{Status: checkerdef.StatusUp}, nil, share)
+	// Without signalScriptsBudget: under the race detector each script process
+	// takes about a second, and 40 of them more than the budget. This is about
+	// the queue.
+	applySignalScripts(t.Context(), "org-many-listeners", share)
 
 	for i, signal := range share.Signals() {
 		r.Equal(checkerdef.StatusWarning, signal.Status, "output: %v", signal.Output)

@@ -32,6 +32,15 @@ func applyResultScripts(
 		return
 	}
 
+	ctx, cancel := context.WithTimeout(context.Background(), signalScriptsBudget)
+	defer cancel()
+
+	applySignalScripts(ctx, job.OrganizationUID, share)
+}
+
+// applySignalScripts runs the result scripts of the checks that listened
+// through a broker check, until ctx ends.
+func applySignalScripts(ctx context.Context, orgUID string, share *checkerdef.BrokerShare) {
 	scripts := make(map[string]string)
 
 	for i := range share.Listeners {
@@ -44,9 +53,6 @@ func applyResultScripts(
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), signalScriptsBudget)
-	defer cancel()
-
 	signals := share.Signals()
 
 	// No more at once than the organization may run: the others would only fill
@@ -58,7 +64,7 @@ func applyResultScripts(
 	for i := range signals {
 		if script := scripts[signals[i].CheckUID]; script != "" {
 			group.Go(func() error {
-				applySignalScript(ctx, job.OrganizationUID, script, &signals[i])
+				applySignalScript(ctx, orgUID, script, &signals[i])
 
 				return nil
 			})

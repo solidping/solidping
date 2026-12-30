@@ -1,6 +1,7 @@
 {
   "trigger_title": "Zgłoś błąd",
   "dialog_title": "Zgłoś błąd",
+  "shortcut_hint": "Naciśnij <keys/> w dowolnym miejscu strony, aby zgłosić to, co widać na ekranie.",
   "comment_label": "Co się stało?",
   "comment_placeholder": "Opisz, co poszło nie tak…",
   "no_screenshot": "Brak dostępnego zrzutu ekranu",

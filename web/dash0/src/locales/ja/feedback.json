@@ -1,6 +1,7 @@
 {
   "trigger_title": "バグを報告",
   "dialog_title": "バグを報告",
+  "shortcut_hint": "ページのどこからでも <keys/> を押すと、表示中の画面を報告できます。",
   "comment_label": "何が起きましたか？",
   "comment_placeholder": "問題の内容を記載してください…",
   "no_screenshot": "スクリーンショットはありません",

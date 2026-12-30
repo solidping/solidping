@@ -1,6 +1,7 @@
 {
   "trigger_title": "Comunicar um erro",
   "dialog_title": "Comunicar um erro",
+  "shortcut_hint": "Prima <keys/> em qualquer ponto de uma página para comunicar o que está no ecrã.",
   "comment_label": "O que aconteceu?",
   "comment_placeholder": "Descreva o que correu mal…",
   "no_screenshot": "Nenhuma captura de ecrã disponível",
