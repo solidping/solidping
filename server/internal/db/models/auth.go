@@ -472,6 +472,12 @@ type OrganizationMemberUpdate struct {
 // org-admin group claim (organization_members.role_source).
 const MemberRoleSourceOIDCGroup = "oidc_group"
 
+// MemberRoleSourceSCIM marks a membership role given over SCIM (spec
+// 2026-12-30-03): the default role of a member the identity provider created,
+// or the role of their groups. The groups change it; a role set by hand is
+// never lowered.
+const MemberRoleSourceSCIM = "scim"
+
 // TokenType represents the type of user token.
 type TokenType string
 

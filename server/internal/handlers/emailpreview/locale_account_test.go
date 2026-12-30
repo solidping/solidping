@@ -24,6 +24,7 @@ var accountTemplates = []string{
 	"password-changed.html", "email-changed.html", "device-token-created.html", "passkey-added.html", "totp-enabled.html",
 	"totp-disabled.html",
 	"two-factor-required.html",
+	"scim-member-removed.html",
 	"discord-linked.html",
 	"telegram-linked.html",
 	"contact-added.html", "contact-verify-code.html",
@@ -415,6 +416,64 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			i18n.LangKorean: {
 				"SolidPing 계정에서 2단계 인증이 꺼졌습니다",
 				"7월 5일 10:00 UTC에 SolidPing 계정에서 2단계 인증이 꺼졌습니다.",
+			},
+		},
+		"scim-member-removed.html": {
+			i18n.LangEnglish: {
+				"Alice left Acme but is still on call",
+				"On-call schedule: Production",
+			},
+			i18n.LangFrench: {
+				"Alice a quitté Acme mais reste d'astreinte",
+				"Planning d'astreinte : Production",
+			},
+			i18n.LangGerman: {
+				"Alice hat Acme verlassen, ist aber noch in Bereitschaft",
+				"Bereitschaftsplan: Production",
+			},
+			i18n.LangSpanish: {
+				"Alice ha dejado Acme pero sigue de guardia",
+				"Calendario de guardias: Production",
+			},
+			i18n.LangItalian: {
+				"Alice ha lasciato Acme ma è ancora reperibile",
+				"Turno di reperibilità: Production",
+			},
+			i18n.LangDutch: {
+				"Alice heeft Acme verlaten maar heeft nog piketdienst",
+				"Piketrooster: Production",
+			},
+			i18n.LangPolish: {
+				"Alice nie należy już do Acme, ale nadal ma dyżury",
+				"Grafik dyżurów: Production",
+			},
+			i18n.LangPortugueseBR: {
+				"Alice saiu de Acme, mas ainda está de plantão",
+				"Escala de plantão: Production",
+			},
+			i18n.LangPortuguesePT: {
+				"Alice saiu de Acme, mas continua de prevenção",
+				"Escala de prevenção: Production",
+			},
+			i18n.LangRussian: {
+				"Alice больше не в Acme, но остаётся в графике дежурств",
+				"График дежурств: Production",
+			},
+			i18n.LangUkrainian: {
+				"Alice більше не в Acme, але залишається в графіку чергувань",
+				"Графік чергувань: Production",
+			},
+			i18n.LangJapanese: {
+				"Alice さんは Acme を離れましたが、まだオンコール担当です",
+				"オンコールスケジュール: Production",
+			},
+			i18n.LangKorean: {
+				"Alice 님이 Acme을(를) 떠났지만 아직 온콜 담당입니다",
+				"온콜 일정: Production",
+			},
+			i18n.LangChinese: {
+				"Alice 已离开 Acme，但仍在值班",
+				"值班表：Production",
 			},
 		},
 		"two-factor-required.html": {

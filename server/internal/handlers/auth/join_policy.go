@@ -188,6 +188,8 @@ func resolveLoginOptions(opts []LoginOption) loginOptions {
 //
 //  0. Super admin      → no membership row, implicit access (member is nil).
 //  1. Existing member  → returned as-is (pure login, nothing changes).
+//     Somebody the org's identity provider deprovisioned over SCIM stops here:
+//     no membership and no request, whatever the rules below say.
 //  2. Zero-member org  → joins as OWNER (bootstrap / self-hosted onboarding);
 //     whoever brings an org into existence owns it.
 //  3. Pending invite for the email → joins with the invited role, invite consumed.
@@ -217,11 +219,8 @@ func (s *Service) JoinOrgViaLogin(
 		return nil, false, fmt.Errorf("failed to get member: %w", err)
 	}
 
-	// Rule 0: super admins reach every org through resolveOrgForSuperAdmin;
-	// they need no membership row and must never be demoted to a membership
-	// request by an org's email pattern.
-	if user.SuperAdmin {
-		return nil, false, nil
+	if settled, pending, settleErr := s.settleWithoutMembership(ctx, org, user); settled || settleErr != nil {
+		return nil, pending, settleErr
 	}
 
 	// Rule 2: bootstrap. The first ever member of an org becomes its OWNER.
@@ -421,7 +420,8 @@ func (s *Service) completePendingLogin(
 
 	// Name the org only when there is a request an admin can act on.
 	pendingOrgSlug := ""
-	if s.loginJoinRequestSuppressedReason(org) == "" {
+	if s.loginJoinRequestSuppressedReason(org) == "" &&
+		db.CheckNotDeprovisioned(ctx, s.db, org.UID, user.UID) == nil {
 		pendingOrgSlug = org.Slug
 	}
 
@@ -595,6 +595,10 @@ func (s *Service) pendingSession(
 func (s *Service) createLoginMembership(
 	ctx context.Context, orgUID string, user *models.User, role models.MemberRole, inviterUID, source string,
 ) (*models.OrganizationMember, error) {
+	if err := db.CheckNotDeprovisioned(ctx, s.db, orgUID, user.UID); err != nil {
+		return nil, err
+	}
+
 	if err := s.CheckMembershipSlot(ctx, orgUID); err != nil {
 		return nil, err
 	}
@@ -1133,4 +1137,25 @@ func redirectWithOAuthError(writer http.ResponseWriter, req *http.Request, baseU
 	parsedURL.RawQuery = query.Encode()
 
 	http.Redirect(writer, req, parsedURL.String(), http.StatusFound)
+}
+
+// settleWithoutMembership handles the two sign-ins that end with no membership
+// row whatever the rules of the organization say. The first value says that this
+// is one of them, the second that the person is left outside the organization.
+func (s *Service) settleWithoutMembership(
+	ctx context.Context, org *models.Organization, user *models.User,
+) (bool, bool, error) {
+	// Super admins reach every org through resolveOrgForSuperAdmin; they need
+	// no membership row and must never be demoted to a membership request by an
+	// org's email pattern.
+	if user.SuperAdmin {
+		return true, false, nil
+	}
+
+	// The organization's identity provider took this person's access away over
+	// SCIM (spec 2026-12-30-03): no rule lets them back in, and no admin is
+	// asked to.
+	refused, err := s.deprovisioned(ctx, org.UID, user.UID)
+
+	return refused, refused, err
 }

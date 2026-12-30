@@ -227,5 +227,21 @@
     "title": "A autenticação de dois fatores agora é obrigatória",
     "body": "{org} agora exige autenticação de dois fatores de todos os seus membros. Até que você configure um aplicativo autenticador ou uma chave de acesso, não será possível usar esta organização no SolidPing.",
     "cta": "Configurar autenticação de dois fatores"
+  },
+  "scimMemberRemoved": {
+    "subject": "{person} saiu de {org}, mas ainda está de plantão",
+    "preheader": "Substitua essa pessoa para que os alertas cheguem a alguém.",
+    "title": "Uma pessoa removida pelo seu provedor de identidade ainda está de plantão",
+    "body": "Seu provedor de identidade removeu {person} de {org}. Os itens a seguir ainda contam com essa pessoa, então seus alertas podem não chegar a ninguém:",
+    "schedule": "Escala de plantão: {name}",
+    "policy": "Política de escalonamento: {name}",
+    "cta": "Revisar as escalas de plantão"
+  },
+  "scimRemovalRefused": {
+    "subject": "Não foi possível remover {person} de {org}",
+    "preheader": "É a última pessoa proprietária ou administradora.",
+    "title": "Seu provedor de identidade não conseguiu remover uma pessoa",
+    "body": "Seu provedor de identidade tentou remover {person} de {org}. O SolidPing recusou porque é a última pessoa proprietária ou administradora: ninguém mais poderia gerenciar a organização. Dê essa função a outra pessoa e remova-a novamente no seu provedor de identidade.",
+    "cta": "Abrir os membros"
   }
 }

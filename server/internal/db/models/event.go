@@ -385,6 +385,11 @@ const (
 	EventTypeOrgSSORequirementEnabled EventType = "org.sso_requirement.enabled"
 	// EventTypeOrgSSORequirementDisabled records it being turned off.
 	EventTypeOrgSSORequirementDisabled EventType = "org.sso_requirement.disabled"
+	// EventTypeOrgSCIMTokenCreated records an owner connecting an identity
+	// provider over SCIM, or replacing its token (spec 2026-12-30-03).
+	EventTypeOrgSCIMTokenCreated EventType = "org.scim.token_created"
+	// EventTypeOrgSCIMDisconnected records the end of that connection.
+	EventTypeOrgSCIMDisconnected EventType = "org.scim.disconnected"
 	// EventTypeOrgAuditRetentionChanged records an owner changing the org's
 	// audit retention (spec 2026-12-16-32). Payload: from_days, to_days (the
 	// effective retention before and after) and source (organization or

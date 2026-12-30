@@ -227,5 +227,21 @@
     "title": "La double authentification est désormais obligatoire",
     "body": "{org} exige désormais la double authentification pour tous ses membres. Tant que vous n'avez pas configuré une application d'authentification ou une clé d'accès, vous ne pouvez pas utiliser cette organisation sur SolidPing.",
     "cta": "Configurer la double authentification"
+  },
+  "scimMemberRemoved": {
+    "subject": "{person} a quitté {org} mais reste d'astreinte",
+    "preheader": "Remplacez cette personne pour que les alertes arrivent à quelqu'un.",
+    "title": "Une personne retirée par votre fournisseur d'identité est encore d'astreinte",
+    "body": "Votre fournisseur d'identité a retiré {person} de {org}. Les éléments suivants comptent encore sur cette personne, leurs alertes risquent donc de n'arriver à personne :",
+    "schedule": "Planning d'astreinte : {name}",
+    "policy": "Politique d'escalade : {name}",
+    "cta": "Revoir les plannings d'astreinte"
+  },
+  "scimRemovalRefused": {
+    "subject": "{person} n'a pas pu être retiré(e) de {org}",
+    "preheader": "C'est le dernier propriétaire ou administrateur.",
+    "title": "Votre fournisseur d'identité n'a pas pu retirer une personne",
+    "body": "Votre fournisseur d'identité a voulu retirer {person} de {org}. SolidPing a refusé, car cette personne en est le dernier propriétaire ou administrateur : plus personne ne pourrait gérer l'organisation. Donnez ce rôle à quelqu'un d'autre, puis retirez-la à nouveau depuis votre fournisseur d'identité.",
+    "cta": "Ouvrir les membres"
   }
 }

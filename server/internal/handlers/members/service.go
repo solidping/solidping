@@ -300,6 +300,10 @@ func (s *Service) AddMember(
 		return nil, ErrAlreadyMember
 	}
 
+	if err := db.CheckNotDeprovisioned(ctx, s.db, org.UID, user.UID); err != nil {
+		return nil, err
+	}
+
 	// Create membership
 	now := time.Now()
 	member := models.NewOrganizationMember(org.UID, user.UID, role)

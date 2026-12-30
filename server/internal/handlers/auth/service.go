@@ -3355,6 +3355,14 @@ func (s *Service) autoJoinMatchingOrgs(ctx context.Context, user *models.User) {
 			continue // Already a member
 		}
 
+		// The org's identity provider removed this person: no auto-join.
+		if err := db.CheckNotDeprovisioned(ctx, s.db, *param.OrganizationUID, userUID); err != nil {
+			slog.InfoContext(ctx, "Skipping auto-join, deprovisioned by the identity provider",
+				"orgUID", *param.OrganizationUID, "userUID", userUID, "error", err)
+
+			continue
+		}
+
 		// Skip orgs that are at their MaxUsers cap. Logged at INFO so
 		// operators can see why an auto-join didn't happen.
 		if err := s.CheckMembershipSlot(ctx, *param.OrganizationUID); err != nil {
@@ -4792,6 +4800,12 @@ func (s *Service) AcceptInvite(ctx context.Context, req AcceptInviteRequest, cal
 	// accepts with no password, which keeps working (spec 2026-11-21-02).
 	if user == nil || req.Password != "" {
 		if err = s.requireLocalLogin(ctx); err != nil {
+			return nil, err
+		}
+	}
+
+	if user != nil {
+		if err = db.CheckNotDeprovisioned(ctx, s.db, matchedOrg.UID, user.UID); err != nil {
 			return nil, err
 		}
 	}

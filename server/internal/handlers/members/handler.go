@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/fclairamb/solidping/server/internal/config"
+	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/httpx"
 	"github.com/fclairamb/solidping/server/internal/middleware"
@@ -219,6 +220,9 @@ func (h *Handler) handleMembershipError(writer http.ResponseWriter, err error) (
 		return true, h.WriteError(writer, http.StatusNotFound, base.ErrorCodeNotFound, "Member not found")
 	case errors.Is(err, ErrUserNotFound):
 		return true, h.WriteError(writer, http.StatusNotFound, base.ErrorCodeUserNotFound, "User not found")
+	case errors.Is(err, db.ErrDeprovisioned):
+		return true, h.WriteError(writer, http.StatusConflict, base.ErrorCodeMemberDeprovisioned,
+			base.MemberDeprovisionedMessage)
 	case errors.Is(err, ErrAlreadyMember):
 		return true, h.WriteError(writer, http.StatusConflict, base.ErrorCodeConflict,
 			"User is already a member of this organization")

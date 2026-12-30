@@ -4854,6 +4854,27 @@ func (e SystemWorkerStartReason) Valid() bool {
 	}
 }
 
+// Defines values for TeamRole.
+const (
+	TeamRoleAdmin  TeamRole = "admin"
+	TeamRoleUser   TeamRole = "user"
+	TeamRoleViewer TeamRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the TeamRole enum.
+func (e TeamRole) Valid() bool {
+	switch e {
+	case TeamRoleAdmin:
+		return true
+	case TeamRoleUser:
+		return true
+	case TeamRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TeamLinkAccess.
 const (
 	TeamLinkAccessEdit TeamLinkAccess = "edit"
@@ -5277,6 +5298,30 @@ func (e UpdateSupportThreadRequestStatus) Valid() bool {
 	case UpdateSupportThreadRequestStatusOpen:
 		return true
 	case UpdateSupportThreadRequestStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateTeamRequestRole.
+const (
+	UpdateTeamRequestRoleAdmin  UpdateTeamRequestRole = "admin"
+	UpdateTeamRequestRoleEmpty  UpdateTeamRequestRole = ""
+	UpdateTeamRequestRoleUser   UpdateTeamRequestRole = "user"
+	UpdateTeamRequestRoleViewer UpdateTeamRequestRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the UpdateTeamRequestRole enum.
+func (e UpdateTeamRequestRole) Valid() bool {
+	switch e {
+	case UpdateTeamRequestRoleAdmin:
+		return true
+	case UpdateTeamRequestRoleEmpty:
+		return true
+	case UpdateTeamRequestRoleUser:
+		return true
+	case UpdateTeamRequestRoleViewer:
 		return true
 	default:
 		return false
@@ -6863,7 +6908,7 @@ type AccessReviewRow struct {
 	OauthGrants  AccessReviewCredentials `json:"oauthGrants"`
 	Role         AccessReviewRowRole     `json:"role"`
 
-	// RoleSource Who granted the role (`oidc_group`), null for a local grant.
+	// RoleSource Who granted the role (`oidc_group` or `scim`), null for a local grant.
 	RoleSource    *string                        `json:"roleSource"`
 	SignInMethods []AccessReviewRowSignInMethods `json:"signInMethods"`
 	Tokens        AccessReviewCredentials        `json:"tokens"`
@@ -13197,6 +13242,51 @@ type SchedulingReviewResponse struct {
 	Data *SchedulingReview `json:"data,omitempty"`
 }
 
+// ScimConnection defines model for ScimConnection.
+type ScimConnection struct {
+	// Available False on the hosted service, where SCIM cannot be used.
+	Available bool `json:"available"`
+
+	// BaseUrl The address to give to the identity provider.
+	BaseUrl   string     `json:"baseUrl"`
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+
+	// Enabled True when the organization has a SCIM token.
+	Enabled bool `json:"enabled"`
+
+	// Groups The teams the identity provider manages.
+	Groups int `json:"groups"`
+
+	// LastUsedAt The last request of the identity provider, to the minute.
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+
+	// Users The people the identity provider gives access to.
+	Users int `json:"users"`
+}
+
+// ScimToken The connection with its new token, returned once.
+type ScimToken struct {
+	// Available False on the hosted service, where SCIM cannot be used.
+	Available bool `json:"available"`
+
+	// BaseUrl The address to give to the identity provider.
+	BaseUrl   string     `json:"baseUrl"`
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+
+	// Enabled True when the organization has a SCIM token.
+	Enabled bool `json:"enabled"`
+
+	// Groups The teams the identity provider manages.
+	Groups int `json:"groups"`
+
+	// LastUsedAt The last request of the identity provider, to the minute.
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+	Token      string     `json:"token"`
+
+	// Users The people the identity provider gives access to.
+	Users int `json:"users"`
+}
+
 // SetCheckChannelsRequest defines model for SetCheckChannelsRequest.
 type SetCheckChannelsRequest struct {
 	ConnectionUids []openapi_types.UUID `json:"connectionUids"`
@@ -14000,15 +14090,24 @@ type SystemWorkerStartReason string
 
 // Team A named list of members of the organization, linked to entities with a right (spec 2026-12-08-03).
 type Team struct {
-	CreatedAt   time.Time          `json:"createdAt"`
-	Description *string            `json:"description,omitempty"`
-	Links       []TeamLink         `json:"links"`
-	Members     []TeamMember       `json:"members"`
-	Name        string             `json:"name"`
-	Slug        string             `json:"slug"`
-	Uid         openapi_types.UUID `json:"uid"`
-	UpdatedAt   time.Time          `json:"updatedAt"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	Description *string    `json:"description,omitempty"`
+	Links       []TeamLink `json:"links"`
+
+	// ManagedByScim True when the identity provider of the organization manages the name and the members of the team over SCIM. They cannot be changed here then.
+	ManagedByScim bool         `json:"managedByScim"`
+	Members       []TeamMember `json:"members"`
+	Name          string       `json:"name"`
+
+	// Role The organization role the members get, on a team managed over SCIM. Absent when the team gives none.
+	Role      *TeamRole          `json:"role,omitempty"`
+	Slug      string             `json:"slug"`
+	Uid       openapi_types.UUID `json:"uid"`
+	UpdatedAt time.Time          `json:"updatedAt"`
 }
+
+// TeamRole The organization role the members get, on a team managed over SCIM. Absent when the team gives none.
+type TeamRole string
 
 // TeamLink defines model for TeamLink.
 type TeamLink struct {
@@ -14762,8 +14861,14 @@ type UpdateTeamRequest struct {
 	// Description An empty string clears it.
 	Description *string `json:"description,omitempty"`
 	Name        *string `json:"name,omitempty"`
-	Slug        *string `json:"slug,omitempty"`
+
+	// Role The organization role the members of a team managed over SCIM get. An empty string takes it away.
+	Role *UpdateTeamRequestRole `json:"role,omitempty"`
+	Slug *string                `json:"slug,omitempty"`
 }
+
+// UpdateTeamRequestRole The organization role the members of a team managed over SCIM get. An empty string takes it away.
+type UpdateTeamRequestRole string
 
 // UpsertCheckRequest defines model for UpsertCheckRequest.
 type UpsertCheckRequest struct {
@@ -21086,6 +21191,27 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/orgs/{org}/results (the `ListOrgResults` operationId).
 	ListOrgResults(ctx context.Context, org OrgPath, params *ListOrgResultsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteScimConnection Disconnect SCIM
+	//
+	// Revokes the SCIM token. The members and the teams stay, and are managed by hand again. Owner only.
+	//
+	// Corresponds with DELETE /api/v1/orgs/{org}/scim (the `DeleteScimConnection` operationId).
+	DeleteScimConnection(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetScimConnection Get the SCIM connection
+	//
+	// The identity provider that manages the members and the teams of the organization over SCIM 2.0, and the address to give it. Since v0.81. Owner only.
+	//
+	// Corresponds with GET /api/v1/orgs/{org}/scim (the `GetScimConnection` operationId).
+	GetScimConnection(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateScimToken Create the SCIM token
+	//
+	// Connects an identity provider, or replaces its token: the previous one stops working at once. The token is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/scim/token (the `CreateScimToken` operationId).
+	CreateScimToken(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListSealingRecipients List what a browser-sealed secret for private regions must be sealed to
 	//
 	// Returns the age recipients a browser must seal a check's secrets to for the listed private regions: the region key of a shared region, the active agents of a per-agent one. Any member of the org can call it. Without `region`, the list is empty and only the org's `browserSealingMode` is returned.
@@ -21636,7 +21762,7 @@ type ClientInterface interface {
 
 	// UpdateTeamWithBody Update a team
 	//
-	// Renames a team, changes its slug or its description. Admin only.
+	// Renames a team, changes its slug or its description. A team managed over SCIM keeps the name its identity provider gives it (409 TEAM_MANAGED_BY_SCIM), and is the only one that can give a role. Admin only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -21645,7 +21771,7 @@ type ClientInterface interface {
 
 	// UpdateTeam Update a team
 	//
-	// Renames a team, changes its slug or its description. Admin only.
+	// Renames a team, changes its slug or its description. A team managed over SCIM keeps the name its identity provider gives it (409 TEAM_MANAGED_BY_SCIM), and is the only one that can give a role. Admin only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -29711,6 +29837,57 @@ func (c *Client) ListOrgResults(ctx context.Context, org OrgPath, params *ListOr
 	return c.Client.Do(req)
 }
 
+// DeleteScimConnection Disconnect SCIM
+//
+// Revokes the SCIM token. The members and the teams stay, and are managed by hand again. Owner only.
+//
+// Corresponds with DELETE /api/v1/orgs/{org}/scim (the `DeleteScimConnection` operationId).
+func (c *Client) DeleteScimConnection(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteScimConnectionRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetScimConnection Get the SCIM connection
+//
+// The identity provider that manages the members and the teams of the organization over SCIM 2.0, and the address to give it. Since v0.81. Owner only.
+//
+// Corresponds with GET /api/v1/orgs/{org}/scim (the `GetScimConnection` operationId).
+func (c *Client) GetScimConnection(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetScimConnectionRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateScimToken Create the SCIM token
+//
+// Connects an identity provider, or replaces its token: the previous one stops working at once. The token is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+//
+// Corresponds with POST /api/v1/orgs/{org}/scim/token (the `CreateScimToken` operationId).
+func (c *Client) CreateScimToken(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateScimTokenRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListSealingRecipients List what a browser-sealed secret for private regions must be sealed to
 //
 // Returns the age recipients a browser must seal a check's secrets to for the listed private regions: the region key of a shared region, the active agents of a per-agent one. Any member of the org can call it. Without `region`, the list is empty and only the org's `browserSealingMode` is returned.
@@ -31061,7 +31238,7 @@ func (c *Client) GetTeam(ctx context.Context, org OrgPath, team string, reqEdito
 
 // UpdateTeamWithBody Update a team
 //
-// Renames a team, changes its slug or its description. Admin only.
+// Renames a team, changes its slug or its description. A team managed over SCIM keeps the name its identity provider gives it (409 TEAM_MANAGED_BY_SCIM), and is the only one that can give a role. Admin only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -31080,7 +31257,7 @@ func (c *Client) UpdateTeamWithBody(ctx context.Context, org OrgPath, team strin
 
 // UpdateTeam Update a team
 //
-// Renames a team, changes its slug or its description. Admin only.
+// Renames a team, changes its slug or its description. A team managed over SCIM keeps the name its identity provider gives it (409 TEAM_MANAGED_BY_SCIM), and is the only one that can give a role. Admin only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -48063,6 +48240,108 @@ func NewListOrgResultsRequest(server string, org OrgPath, params *ListOrgResults
 	return req, nil
 }
 
+// NewDeleteScimConnectionRequest constructs an http.Request for the DeleteScimConnection method
+func NewDeleteScimConnectionRequest(server string, org OrgPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/orgs/" + pathParam0 + "/scim"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetScimConnectionRequest constructs an http.Request for the GetScimConnection method
+func NewGetScimConnectionRequest(server string, org OrgPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/orgs/" + pathParam0 + "/scim"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateScimTokenRequest constructs an http.Request for the CreateScimToken method
+func NewCreateScimTokenRequest(server string, org OrgPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/orgs/" + pathParam0 + "/scim/token"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListSealingRecipientsRequest constructs an http.Request for the ListSealingRecipients method
 func NewListSealingRecipientsRequest(server string, org OrgPath, params *ListSealingRecipientsParams) (*http.Request, error) {
 	var err error
@@ -58054,6 +58333,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/orgs/{org}/results (the `ListOrgResults` operationId).
 	ListOrgResultsWithResponse(ctx context.Context, org OrgPath, params *ListOrgResultsParams, reqEditors ...RequestEditorFn) (*ListOrgResultsResult, error)
 
+	// DeleteScimConnectionWithResponse Disconnect SCIM
+	//
+	// Revokes the SCIM token. The members and the teams stay, and are managed by hand again. Owner only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/orgs/{org}/scim (the `DeleteScimConnection` operationId).
+	DeleteScimConnectionWithResponse(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*DeleteScimConnectionResult, error)
+
+	// GetScimConnectionWithResponse Get the SCIM connection
+	//
+	// The identity provider that manages the members and the teams of the organization over SCIM 2.0, and the address to give it. Since v0.81. Owner only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/orgs/{org}/scim (the `GetScimConnection` operationId).
+	GetScimConnectionWithResponse(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*GetScimConnectionResult, error)
+
+	// CreateScimTokenWithResponse Create the SCIM token
+	//
+	// Connects an identity provider, or replaces its token: the previous one stops working at once. The token is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/scim/token (the `CreateScimToken` operationId).
+	CreateScimTokenWithResponse(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*CreateScimTokenResult, error)
+
 	// ListSealingRecipientsWithResponse List what a browser-sealed secret for private regions must be sealed to
 	//
 	// Returns the age recipients a browser must seal a check's secrets to for the listed private regions: the region key of a shared region, the active agents of a per-agent one. Any member of the org can call it. Without `region`, the list is empty and only the org's `browserSealingMode` is returned.
@@ -58672,7 +58978,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateTeamWithBodyWithResponse Update a team
 	//
-	// Renames a team, changes its slug or its description. Admin only.
+	// Renames a team, changes its slug or its description. A team managed over SCIM keeps the name its identity provider gives it (409 TEAM_MANAGED_BY_SCIM), and is the only one that can give a role. Admin only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -58681,7 +58987,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateTeamWithResponse Update a team
 	//
-	// Renames a team, changes its slug or its description. Admin only.
+	// Renames a team, changes its slug or its description. A team managed over SCIM keeps the name its identity provider gives it (409 TEAM_MANAGED_BY_SCIM), and is the only one that can give a role. Admin only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -77204,6 +77510,185 @@ func (r ListOrgResultsResult) ContentType() string {
 	return ""
 }
 
+type DeleteScimConnectionResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteScimConnectionResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteScimConnectionResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteScimConnectionResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteScimConnectionResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteScimConnectionResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteScimConnectionResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteScimConnectionResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetScimConnectionResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ScimConnection
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetScimConnectionResult) GetJSON200() *ScimConnection {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetScimConnectionResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetScimConnectionResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetScimConnectionResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetScimConnectionResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetScimConnectionResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetScimConnectionResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetScimConnectionResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateScimTokenResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ScimToken
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateScimTokenResult) GetJSON201() *ScimToken {
+	return r.JSON201
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateScimTokenResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateScimTokenResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateScimTokenResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateScimTokenResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateScimTokenResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateScimTokenResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateScimTokenResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListSealingRecipientsResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -90795,6 +91280,51 @@ func (c *ClientWithResponses) ListOrgResultsWithResponse(ctx context.Context, or
 	return ParseListOrgResultsResult(rsp)
 }
 
+// DeleteScimConnectionWithResponse Disconnect SCIM
+//
+// Revokes the SCIM token. The members and the teams stay, and are managed by hand again. Owner only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/orgs/{org}/scim (the `DeleteScimConnection` operationId).
+func (c *ClientWithResponses) DeleteScimConnectionWithResponse(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*DeleteScimConnectionResult, error) {
+	rsp, err := c.DeleteScimConnection(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteScimConnectionResult(rsp)
+}
+
+// GetScimConnectionWithResponse Get the SCIM connection
+//
+// The identity provider that manages the members and the teams of the organization over SCIM 2.0, and the address to give it. Since v0.81. Owner only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/orgs/{org}/scim (the `GetScimConnection` operationId).
+func (c *ClientWithResponses) GetScimConnectionWithResponse(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*GetScimConnectionResult, error) {
+	rsp, err := c.GetScimConnection(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetScimConnectionResult(rsp)
+}
+
+// CreateScimTokenWithResponse Create the SCIM token
+//
+// Connects an identity provider, or replaces its token: the previous one stops working at once. The token is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/orgs/{org}/scim/token (the `CreateScimToken` operationId).
+func (c *ClientWithResponses) CreateScimTokenWithResponse(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*CreateScimTokenResult, error) {
+	rsp, err := c.CreateScimToken(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateScimTokenResult(rsp)
+}
+
 // ListSealingRecipientsWithResponse List what a browser-sealed secret for private regions must be sealed to
 //
 // Returns the age recipients a browser must seal a check's secrets to for the listed private regions: the region key of a shared region, the active agents of a per-agent one. Any member of the org can call it. Without `region`, the list is empty and only the org's `browserSealingMode` is returned.
@@ -91893,7 +92423,7 @@ func (c *ClientWithResponses) GetTeamWithResponse(ctx context.Context, org OrgPa
 
 // UpdateTeamWithBodyWithResponse Update a team
 //
-// Renames a team, changes its slug or its description. Admin only.
+// Renames a team, changes its slug or its description. A team managed over SCIM keeps the name its identity provider gives it (409 TEAM_MANAGED_BY_SCIM), and is the only one that can give a role. Admin only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -91908,7 +92438,7 @@ func (c *ClientWithResponses) UpdateTeamWithBodyWithResponse(ctx context.Context
 
 // UpdateTeamWithResponse Update a team
 //
-// Renames a team, changes its slug or its description. Admin only.
+// Renames a team, changes its slug or its description. A team managed over SCIM keeps the name its identity provider gives it (409 TEAM_MANAGED_BY_SCIM), and is the only one that can give a role. Admin only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -106545,6 +107075,143 @@ func ParseListOrgResultsResult(rsp *http.Response) (*ListOrgResultsResult, error
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteScimConnectionResult parses an HTTP response from a DeleteScimConnectionWithResponse call
+func ParseDeleteScimConnectionResult(rsp *http.Response) (*DeleteScimConnectionResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteScimConnectionResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetScimConnectionResult parses an HTTP response from a GetScimConnectionWithResponse call
+func ParseGetScimConnectionResult(rsp *http.Response) (*GetScimConnectionResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetScimConnectionResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ScimConnection
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateScimTokenResult parses an HTTP response from a CreateScimTokenWithResponse call
+func ParseCreateScimTokenResult(rsp *http.Response) (*CreateScimTokenResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateScimTokenResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ScimToken
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFound

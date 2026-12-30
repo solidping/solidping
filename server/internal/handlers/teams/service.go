@@ -26,6 +26,14 @@ const slugFallback = "team"
 // auditKeyAction is the payload key saying what a members or links event did.
 const auditKeyAction = "action"
 
+// The names these fields have in the API, in its route parameters and in the
+// audit trail.
+const (
+	keyUserUID    = "userUid"
+	keyEntityType = "entityType"
+	keyEntityUID  = "entityUid"
+)
+
 // maxSlugAttempts bounds the numeric suffixes tried for a generated slug.
 const maxSlugAttempts = 100
 
@@ -52,16 +60,31 @@ var (
 	ErrLinkNotFound = errors.New("link not found")
 	// ErrMemberNotInTeam is returned when removing a user the team does not hold.
 	ErrMemberNotInTeam = errors.New("user is not in this team")
+	// ErrManagedBySCIM is returned when the name, the members or the existence
+	// of a team are changed here while the identity provider manages them.
+	ErrManagedBySCIM = errors.New("this team is managed by the identity provider")
+	// ErrRoleNeedsSCIM is returned when an organization role is set on a team
+	// managed by hand.
+	ErrRoleNeedsSCIM = errors.New("only a team managed by the identity provider can give a role")
+	// ErrInvalidRole is returned for a role a team cannot give.
+	ErrInvalidRole = errors.New("invalid role")
 )
 
 // Service implements the teams API.
 type Service struct {
 	db db.Service
+	// syncRoles gives the members of a SCIM team the role they should have
+	// after the role of the team changed (spec 2026-12-30-03).
+	syncRoles RoleSync
 }
 
-// NewService constructs a Service.
-func NewService(dbService db.Service) *Service {
-	return &Service{db: dbService}
+// RoleSync recomputes the organization role of these users from their SCIM teams.
+type RoleSync func(ctx context.Context, org *models.Organization, userUIDs []string) error
+
+// NewService constructs a Service. syncRoles may be nil where no role is set on
+// a team.
+func NewService(dbService db.Service, syncRoles RoleSync) *Service {
+	return &Service{db: dbService, syncRoles: syncRoles}
 }
 
 // TeamMemberResponse is one member of a team.
@@ -87,14 +110,20 @@ type TeamLinkResponse struct {
 
 // TeamResponse is a team with its members and links.
 type TeamResponse struct {
-	UID         string               `json:"uid"`
-	Slug        string               `json:"slug"`
-	Name        string               `json:"name"`
-	Description *string              `json:"description,omitempty"`
-	Members     []TeamMemberResponse `json:"members"`
-	Links       []TeamLinkResponse   `json:"links"`
-	CreatedAt   time.Time            `json:"createdAt"`
-	UpdatedAt   time.Time            `json:"updatedAt"`
+	UID         string  `json:"uid"`
+	Slug        string  `json:"slug"`
+	Name        string  `json:"name"`
+	Description *string `json:"description,omitempty"`
+	// ManagedBySCIM is true when the identity provider of the organization
+	// manages the name and the members of the team.
+	ManagedBySCIM bool `json:"managedByScim"`
+	// Role is the organization role the members get, on a team managed over
+	// SCIM; absent when the team gives none.
+	Role      string               `json:"role,omitempty"`
+	Members   []TeamMemberResponse `json:"members"`
+	Links     []TeamLinkResponse   `json:"links"`
+	CreatedAt time.Time            `json:"createdAt"`
+	UpdatedAt time.Time            `json:"updatedAt"`
 }
 
 // ListResponse wraps the teams of an organization.
@@ -115,6 +144,9 @@ type UpdateRequest struct {
 	Name        *string `json:"name"`
 	Slug        *string `json:"slug"`
 	Description *string `json:"description"`
+	// Role is the organization role of the members of a SCIM team: viewer, user
+	// or admin. An empty value takes it away.
+	Role *string `json:"role"`
 }
 
 // SetLinkRequest is the body of PUT /orgs/:org/teams/:team/links.
@@ -177,7 +209,7 @@ func (s *Service) Create(ctx context.Context, orgSlug string, req CreateRequest)
 		return TeamResponse{}, ErrNameRequired
 	}
 
-	slug, err := s.createSlug(ctx, org.UID, req.Slug, name)
+	slug, err := createSlug(ctx, s.db, org.UID, req.Slug, name)
 	if err != nil {
 		return TeamResponse{}, err
 	}
@@ -206,24 +238,60 @@ func (s *Service) Update(
 		return TeamResponse{}, err
 	}
 
-	update := models.TeamUpdate{}
+	update, changed, err := s.teamUpdate(ctx, org.UID, team, req)
+	if err != nil {
+		return TeamResponse{}, err
+	}
+
+	if len(changed) > 0 {
+		if errUpdate := s.db.UpdateTeam(ctx, team.UID, update); errUpdate != nil {
+			return TeamResponse{}, errUpdate
+		}
+
+		audit.Record(ctx, s.db, org.UID, models.EventTypeTeamUpdated, auditTarget(team),
+			models.JSONMap{"changed": changed})
+	}
+
+	if update.SCIMRole != nil {
+		if errSync := s.syncTeamRoles(ctx, org, team.UID); errSync != nil {
+			return TeamResponse{}, errSync
+		}
+	}
+
+	updated, err := s.db.GetTeam(ctx, org.UID, team.UID)
+	if err != nil {
+		return TeamResponse{}, err
+	}
+
+	return s.fullResponse(ctx, org.UID, updated)
+}
+
+// teamUpdate turns a request into the fields to write and their names.
+func (s *Service) teamUpdate(
+	ctx context.Context, orgUID string, team *models.Team, req UpdateRequest,
+) (*models.TeamUpdate, []string, error) {
+	update := &models.TeamUpdate{}
 	changed := []string{}
 
 	if req.Name != nil {
 		name := strings.TrimSpace(*req.Name)
 		if name == "" {
-			return TeamResponse{}, ErrNameRequired
+			return nil, nil, ErrNameRequired
 		}
 
 		if name != team.Name {
+			if team.SCIMManaged {
+				return nil, nil, ErrManagedBySCIM
+			}
+
 			update.Name = &name
 			changed = append(changed, "name")
 		}
 	}
 
 	if req.Slug != nil && *req.Slug != team.Slug {
-		if errSlug := s.checkSlug(ctx, org.UID, *req.Slug); errSlug != nil {
-			return TeamResponse{}, errSlug
+		if errSlug := checkSlug(ctx, s.db, orgUID, *req.Slug); errSlug != nil {
+			return nil, nil, errSlug
 		}
 
 		update.Slug = req.Slug
@@ -236,21 +304,67 @@ func (s *Service) Update(
 		changed = append(changed, "description")
 	}
 
-	if len(changed) > 0 {
-		if errUpdate := s.db.UpdateTeam(ctx, team.UID, &update); errUpdate != nil {
-			return TeamResponse{}, errUpdate
-		}
-
-		audit.Record(ctx, s.db, org.UID, models.EventTypeTeamUpdated, auditTarget(team),
-			models.JSONMap{"changed": changed})
-	}
-
-	updated, err := s.db.GetTeam(ctx, org.UID, team.UID)
+	role, err := roleUpdate(team, req.Role)
 	if err != nil {
-		return TeamResponse{}, err
+		return nil, nil, err
 	}
 
-	return s.fullResponse(ctx, org.UID, updated)
+	if role != nil {
+		update.SCIMRole = role
+		changed = append(changed, "role")
+	}
+
+	return update, changed, nil
+}
+
+// roleUpdate returns the role to write on the team, nil when it does not change.
+func roleUpdate(team *models.Team, requested *string) (*models.MemberRole, error) {
+	if requested == nil {
+		return nil, nil //nolint:nilnil // no change is not an error.
+	}
+
+	role := models.MemberRole(*requested)
+
+	current := models.MemberRole("")
+	if team.SCIMRole != nil {
+		current = *team.SCIMRole
+	}
+
+	if role == current {
+		return nil, nil //nolint:nilnil // no change is not an error.
+	}
+
+	if !team.SCIMManaged {
+		return nil, ErrRoleNeedsSCIM
+	}
+
+	switch role {
+	case "", models.MemberRoleViewer, models.MemberRoleUser, models.MemberRoleAdmin:
+		return &role, nil
+	case models.MemberRoleOwner:
+		// Ownership is given by an owner, person by person.
+		return nil, ErrInvalidRole
+	default:
+		return nil, ErrInvalidRole
+	}
+}
+
+func (s *Service) syncTeamRoles(ctx context.Context, org *models.Organization, teamUID string) error {
+	if s.syncRoles == nil {
+		return nil
+	}
+
+	members, err := s.db.ListTeamMembers(ctx, org.UID, teamUID)
+	if err != nil {
+		return err
+	}
+
+	userUIDs := make([]string, 0, len(members))
+	for _, member := range members {
+		userUIDs = append(userUIDs, member.UserUID)
+	}
+
+	return s.syncRoles(ctx, org, userUIDs)
 }
 
 // Delete removes a team, its members and its links. The rights it gave end
@@ -259,6 +373,10 @@ func (s *Service) Delete(ctx context.Context, orgSlug, identifier string) error 
 	org, team, err := s.team(ctx, orgSlug, identifier)
 	if err != nil {
 		return err
+	}
+
+	if team.SCIMManaged {
+		return ErrManagedBySCIM
 	}
 
 	if err := s.db.DeleteTeam(ctx, team.UID); err != nil {
@@ -278,6 +396,10 @@ func (s *Service) AddMember(ctx context.Context, orgSlug, identifier, userUID st
 		return TeamResponse{}, err
 	}
 
+	if team.SCIMManaged {
+		return TeamResponse{}, ErrManagedBySCIM
+	}
+
 	if _, errMember := s.db.GetMemberByUserAndOrg(ctx, userUID, org.UID); errMember != nil {
 		return TeamResponse{}, ErrNotAMember
 	}
@@ -289,7 +411,7 @@ func (s *Service) AddMember(ctx context.Context, orgSlug, identifier, userUID st
 
 	if added {
 		audit.Record(ctx, s.db, org.UID, models.EventTypeTeamMembersChanged, auditTarget(team),
-			models.JSONMap{auditKeyAction: "added", "userUid": userUID})
+			models.JSONMap{auditKeyAction: "added", keyUserUID: userUID})
 	}
 
 	return s.fullResponse(ctx, org.UID, team)
@@ -302,6 +424,10 @@ func (s *Service) RemoveMember(ctx context.Context, orgSlug, identifier, userUID
 		return err
 	}
 
+	if team.SCIMManaged {
+		return ErrManagedBySCIM
+	}
+
 	removed, err := s.db.RemoveTeamMember(ctx, team.UID, userUID)
 	if err != nil {
 		return err
@@ -312,7 +438,7 @@ func (s *Service) RemoveMember(ctx context.Context, orgSlug, identifier, userUID
 	}
 
 	audit.Record(ctx, s.db, org.UID, models.EventTypeTeamMembersChanged, auditTarget(team),
-		models.JSONMap{auditKeyAction: "removed", "userUid": userUID})
+		models.JSONMap{auditKeyAction: "removed", keyUserUID: userUID})
 
 	return nil
 }
@@ -345,7 +471,7 @@ func (s *Service) SetLink(ctx context.Context, orgSlug, identifier string, req S
 	}
 
 	audit.Record(ctx, s.db, org.UID, models.EventTypeTeamLinksChanged, auditTarget(team), models.JSONMap{
-		auditKeyAction: "set", "entityType": string(entityType), "entityUid": entityUID, "access": string(access),
+		auditKeyAction: "set", keyEntityType: string(entityType), keyEntityUID: entityUID, "access": string(access),
 	})
 
 	return s.fullResponse(ctx, org.UID, team)
@@ -373,7 +499,7 @@ func (s *Service) RemoveLink(ctx context.Context, orgSlug, identifier, entityTyp
 	}
 
 	audit.Record(ctx, s.db, org.UID, models.EventTypeTeamLinksChanged, auditTarget(team), models.JSONMap{
-		auditKeyAction: "removed", "entityType": entityType, "entityUid": entityUID,
+		auditKeyAction: "removed", keyEntityType: entityType, keyEntityUID: entityUID,
 	})
 
 	return nil
@@ -424,9 +550,14 @@ func (s *Service) resolveEntity(
 	}
 }
 
-func (s *Service) createSlug(ctx context.Context, orgUID, requested, name string) (string, error) {
+// NewSlug returns a slug no team of the organization has, made from a name.
+func NewSlug(ctx context.Context, dbService db.Service, orgUID, name string) (string, error) {
+	return createSlug(ctx, dbService, orgUID, "", name)
+}
+
+func createSlug(ctx context.Context, dbService db.Service, orgUID, requested, name string) (string, error) {
 	if requested != "" {
-		if err := s.checkSlug(ctx, orgUID, requested); err != nil {
+		if err := checkSlug(ctx, dbService, orgUID, requested); err != nil {
 			return "", err
 		}
 
@@ -441,7 +572,7 @@ func (s *Service) createSlug(ctx context.Context, orgUID, requested, name string
 			candidate = fmt.Sprintf("%s-%d", base, attempt)
 		}
 
-		if err := s.checkSlug(ctx, orgUID, candidate); err == nil {
+		if err := checkSlug(ctx, dbService, orgUID, candidate); err == nil {
 			return candidate, nil
 		} else if !errors.Is(err, ErrSlugConflict) {
 			return "", err
@@ -451,12 +582,12 @@ func (s *Service) createSlug(ctx context.Context, orgUID, requested, name string
 	return "", ErrSlugConflict
 }
 
-func (s *Service) checkSlug(ctx context.Context, orgUID, slug string) error {
+func checkSlug(ctx context.Context, dbService db.Service, orgUID, slug string) error {
 	if _, err := uuid.Parse(slug); err == nil || !slugs.Entity().Valid(slug) {
 		return ErrInvalidSlug
 	}
 
-	_, err := s.db.GetTeam(ctx, orgUID, slug)
+	_, err := dbService.GetTeam(ctx, orgUID, slug)
 	if err == nil {
 		return ErrSlugConflict
 	}
@@ -508,14 +639,19 @@ func (s *Service) response(
 	}
 
 	resp := TeamResponse{
-		UID:         team.UID,
-		Slug:        team.Slug,
-		Name:        team.Name,
-		Description: team.Description,
-		Members:     make([]TeamMemberResponse, 0, len(members)),
-		Links:       make([]TeamLinkResponse, 0, len(links)),
-		CreatedAt:   team.CreatedAt,
-		UpdatedAt:   team.UpdatedAt,
+		UID:           team.UID,
+		Slug:          team.Slug,
+		Name:          team.Name,
+		Description:   team.Description,
+		ManagedBySCIM: team.SCIMManaged,
+		Members:       make([]TeamMemberResponse, 0, len(members)),
+		Links:         make([]TeamLinkResponse, 0, len(links)),
+		CreatedAt:     team.CreatedAt,
+		UpdatedAt:     team.UpdatedAt,
+	}
+
+	if team.SCIMRole != nil {
+		resp.Role = string(*team.SCIMRole)
 	}
 
 	for _, member := range members {

@@ -167,6 +167,17 @@ const (
 	// from anything but a session the organization accepts. It is not
 	// SSO_REQUIRED: the token may be for another organization than the session's.
 	ErrorCodeSSORequiredForToken ErrorCode = "SSO_REQUIRED_FOR_TOKEN"
+	// ErrorCodeMemberDeprovisioned is the 409 answered when somebody the
+	// organization's identity provider removed over SCIM would become a member
+	// again (spec 2026-12-30-03): it has to give them access back itself.
+	ErrorCodeMemberDeprovisioned ErrorCode = "MEMBER_DEPROVISIONED"
+	// ErrorCodeTeamManagedBySCIM is the 409 answered when the name or the
+	// members of a team are changed here while the identity provider manages them.
+	ErrorCodeTeamManagedBySCIM ErrorCode = "TEAM_MANAGED_BY_SCIM"
+	// ErrorCodeSCIMUnavailable is the 403 answered on a server where SCIM cannot
+	// be used: the hosted service, whose identity provider is not the
+	// organization's own.
+	ErrorCodeSCIMUnavailable ErrorCode = "SCIM_UNAVAILABLE"
 	// ErrorCodeDemoReadOnly accompanies the 403 a shared public-demo session
 	// gets for anything outside its four-route write allowlist (spec
 	// 2026-09-06-02). Deliberately NOT ErrorCodeForbidden: a client that
@@ -224,6 +235,10 @@ const (
 	// ContextKeyClaims is the context key for the JWT claims.
 	ContextKeyClaims ContextKey = "claims"
 )
+
+// MemberDeprovisionedMessage is the human half of MEMBER_DEPROVISIONED.
+const MemberDeprovisionedMessage = "The identity provider of this organization removed this person. " +
+	"Give them access again from there."
 
 // HandlerBase provides common functionality for HTTP handlers.
 type HandlerBase struct {

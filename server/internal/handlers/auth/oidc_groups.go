@@ -329,6 +329,11 @@ func (s *OIDCOAuthService) grantOrgAdmin(
 	source := models.MemberRoleSourceOIDCGroup
 
 	if member == nil {
+		// Deprovisioned over SCIM: the group claim does not bring them back.
+		if refused, checkErr := s.authService.deprovisioned(ctx, org.UID, user.UID); refused || checkErr != nil {
+			return "", checkErr
+		}
+
 		member = models.NewOrganizationMember(org.UID, user.UID, models.MemberRoleAdmin)
 		member.RoleSource = &source
 

@@ -1,0 +1,39 @@
+{{define "subject"}}{{if .Refused}}{{t "account.scimRemovalRefused.subject" "person" .PersonName "org" .OrgName}}{{else}}{{t "account.scimMemberRemoved.subject" "person" .PersonName "org" .OrgName}}{{end}}{{end}}
+{{define "preheader"}}{{if .Refused}}{{t "account.scimRemovalRefused.preheader"}}{{else}}{{t "account.scimMemberRemoved.preheader"}}{{end}}{{end}}
+{{template "base.html" .}}
+{{define "content"}}
+{{- if .Refused}}
+    <h1>{{t "account.scimRemovalRefused.title"}}</h1>
+    <p>{{t "account.scimRemovalRefused.body" "person" (nolink .PersonName) "org" .OrgName}}</p>
+    <div class="cta-wrap">{{template "button" dict "URL" .ActionURL "Label" (t "account.scimRemovalRefused.cta") "Variant" "primary"}}</div>
+{{- else}}
+    <h1>{{t "account.scimMemberRemoved.title"}}</h1>
+    <p>{{t "account.scimMemberRemoved.body" "person" (nolink .PersonName) "org" .OrgName}}</p>
+    <ul>
+    {{- range .Schedules}}
+      <li>{{t "account.scimMemberRemoved.schedule" "name" (nolink .)}}</li>
+    {{- end}}
+    {{- range .Policies}}
+      <li>{{t "account.scimMemberRemoved.policy" "name" (nolink .)}}</li>
+    {{- end}}
+    </ul>
+    <div class="cta-wrap">{{template "button" dict "URL" .ActionURL "Label" (t "account.scimMemberRemoved.cta") "Variant" "primary"}}</div>
+{{- end}}
+{{end}}
+{{define "text"}}{{if .Refused}}{{t "account.scimRemovalRefused.title"}}
+
+{{t "account.scimRemovalRefused.body" "person" .PersonName "org" .OrgName}}
+
+{{t "account.scimRemovalRefused.cta"}}: {{.ActionURL}}
+{{else}}{{t "account.scimMemberRemoved.title"}}
+
+{{t "account.scimMemberRemoved.body" "person" .PersonName "org" .OrgName}}
+{{range .Schedules}}
+- {{t "account.scimMemberRemoved.schedule" "name" .}}
+{{- end}}
+{{- range .Policies}}
+- {{t "account.scimMemberRemoved.policy" "name" .}}
+{{- end}}
+
+{{t "account.scimMemberRemoved.cta"}}: {{.ActionURL}}
+{{end}}{{end}}

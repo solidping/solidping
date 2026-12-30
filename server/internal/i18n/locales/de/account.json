@@ -227,5 +227,21 @@
     "title": "Zwei-Faktor-Authentifizierung ist jetzt erforderlich",
     "body": "{org} verlangt jetzt die Zwei-Faktor-Authentifizierung für alle Mitglieder. Bis Sie eine Authenticator-App oder einen Passkey eingerichtet haben, können Sie diese Organisation in SolidPing nicht nutzen.",
     "cta": "Zwei-Faktor-Authentifizierung einrichten"
+  },
+  "scimMemberRemoved": {
+    "subject": "{person} hat {org} verlassen, ist aber noch in Bereitschaft",
+    "preheader": "Ersetzen Sie die Person, damit Alarme jemanden erreichen.",
+    "title": "Eine von Ihrem Identitätsanbieter entfernte Person ist noch in Bereitschaft",
+    "body": "Ihr Identitätsanbieter hat {person} aus {org} entfernt. Folgendes verlässt sich noch auf diese Person, die Alarme erreichen also möglicherweise niemanden:",
+    "schedule": "Bereitschaftsplan: {name}",
+    "policy": "Eskalationsrichtlinie: {name}",
+    "cta": "Bereitschaftspläne prüfen"
+  },
+  "scimRemovalRefused": {
+    "subject": "{person} konnte nicht aus {org} entfernt werden",
+    "preheader": "Die Person ist der letzte Inhaber oder Administrator.",
+    "title": "Ihr Identitätsanbieter konnte eine Person nicht entfernen",
+    "body": "Ihr Identitätsanbieter wollte {person} aus {org} entfernen. SolidPing hat abgelehnt, weil die Person der letzte Inhaber oder Administrator ist: Niemand könnte die Organisation mehr verwalten. Geben Sie diese Rolle jemand anderem und entfernen Sie die Person dann erneut in Ihrem Identitätsanbieter.",
+    "cta": "Mitglieder öffnen"
   }
 }

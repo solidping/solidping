@@ -113,6 +113,18 @@ func twoFactorRequiredFixture(_ i18n.Locale) map[string]any {
 	}
 }
 
+func scimMemberRemovedFixture(_ i18n.Locale) map[string]any {
+	return map[string]any{
+		"OrgName":     "Acme",
+		"Refused":     false,
+		"PersonName":  "Alice",
+		"PersonEmail": "alice@acme.com",
+		"Schedules":   []string{"Production"},
+		"Policies":    []string{"Critical"},
+		"ActionURL":   fixtureDashboardURL + "/orgs/acme/on-call",
+	}
+}
+
 func discordLinkedFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
 		"LinkedAt":     fixtureChangedAt(),

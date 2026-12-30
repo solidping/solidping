@@ -227,5 +227,21 @@
     "title": "L'autenticazione a due fattori è ora obbligatoria",
     "body": "{org} richiede ora l'autenticazione a due fattori a tutti i suoi membri. Finché non configuri un'app di autenticazione o una chiave d'accesso, non puoi usare questa organizzazione su SolidPing.",
     "cta": "Configura l'autenticazione a due fattori"
+  },
+  "scimMemberRemoved": {
+    "subject": "{person} ha lasciato {org} ma è ancora reperibile",
+    "preheader": "Sostituisci questa persona perché gli avvisi raggiungano qualcuno.",
+    "title": "Una persona rimossa dal tuo provider di identità è ancora reperibile",
+    "body": "Il tuo provider di identità ha rimosso {person} da {org}. Questi elementi contano ancora su questa persona, quindi i loro avvisi potrebbero non raggiungere nessuno:",
+    "schedule": "Turno di reperibilità: {name}",
+    "policy": "Policy di escalation: {name}",
+    "cta": "Rivedi i turni di reperibilità"
+  },
+  "scimRemovalRefused": {
+    "subject": "Impossibile rimuovere {person} da {org}",
+    "preheader": "È l'ultimo proprietario o amministratore.",
+    "title": "Il tuo provider di identità non ha potuto rimuovere una persona",
+    "body": "Il tuo provider di identità ha provato a rimuovere {person} da {org}. SolidPing ha rifiutato perché è l'ultimo proprietario o amministratore: nessuno potrebbe più gestire l'organizzazione. Assegna questo ruolo a qualcun altro, poi rimuovi di nuovo la persona dal tuo provider di identità.",
+    "cta": "Apri i membri"
   }
 }

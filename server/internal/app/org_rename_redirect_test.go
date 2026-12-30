@@ -382,6 +382,12 @@ func TestEveryOrgScopedAPIRouteRedirectsOnAPreviousSlug(t *testing.T) {
 			return nil
 		}
 
+		// SCIM serves the previous slug itself instead of redirecting:
+		// identity providers do not follow a redirect (TestSCIMAfterARename).
+		if strings.HasPrefix(pattern, "/api/v1/orgs/{org}/scim/v2/") {
+			return nil
+		}
+
 		if pattern != wsRoutePattern {
 			patterns = append(patterns, pattern)
 		}
