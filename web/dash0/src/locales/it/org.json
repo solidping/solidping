@@ -537,6 +537,11 @@
       "actions": "Azioni",
       "cancel": "Annulla il token"
     },
+    "sharedIdentity": {
+      "title": "Identità condivisa",
+      "body": "Due processi usano l'identità di questo agente. Arrestane uno, oppure registralo separatamente in modo che abbia le proprie chiavi.",
+      "docs": "Come risolvere"
+    },
     "sealingHybrid": {
       "keyUpdateNeeded": "Aggiornamento della chiave necessario",
       "keyUpdateNeededHint": "La chiave di sigillatura di questo agente non è post-quantistica e le sue chiavi sono di sola lettura. Esegui il comando qui sotto dove gira l'agente, distribuisci le nuove chiavi e riavvialo:",

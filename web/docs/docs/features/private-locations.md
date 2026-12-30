@@ -688,13 +688,37 @@ Enroll several agents into the same location — each with its **own** identity
 (own Secret) and one enrollment token each. They share the work through the same
 lease mechanism cloud workers use — if one agent dies, its leases expire and a
 sibling picks the checks up, except those that
-[run on one agent](#run-on-one-agent). Never point two pod replicas at the same keys
-Secret: two agents presenting the same identity are indistinguishable to the
-server, so give every replica its own.
+[run on one agent](#run-on-one-agent). Never point two pod replicas at the same
+keys Secret: give every replica its own, or they
+[share one identity](#shared-identity).
 
 Because the running agent keeps no local state, the Deployment needs no volume,
 no `fsGroup`, and no `strategy: Recreate` — it can use the default rolling
 update and be rescheduled onto any node freely.
+
+#### Two processes with the same identity {#shared-identity}
+
+Since v0.81, the Private Locations page shows a **Shared identity** badge on an
+agent when two running processes use its keys, and the agent's page says what to
+do. It usually comes from a copied data volume, a second container started with
+the same `SP_AGENT_KEYS`, or two replicas that read the same keys Secret.
+
+The badge appears after the two processes have run side by side for 2 minutes. A
+restart or a rolling update overlaps for less, so it does not show it. SolidPing
+sends no email about it.
+
+The checks keep running, and each run is done by only one of the two processes.
+But the server sees one agent where there are two: it cannot tell you that one of
+them stopped, and an on-demand request such as a screenshot can reach either.
+
+To fix it, do one of these:
+
+- **Stop the process you do not need.** The badge goes away by itself a few
+  minutes later.
+- **Give the second one its own identity.** Stop it, remove the keys it copied
+  (its data volume, or its `SP_AGENT_KEYS`), then
+  [mint an enrollment token](#2-mint-an-enrollment-token) and start it with that
+  token.
 
 ## Knowing when an agent goes offline
 

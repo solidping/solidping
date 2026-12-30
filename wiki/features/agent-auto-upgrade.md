@@ -19,7 +19,8 @@ that predates it drops it in its read pump's default case.
   (the fetcher stops claiming; runners finish the job they hold, its result is
   submitted on the `saveCtx` fallback, bounded by the job's timeout), closes the
   socket and `Run` returns nil: exit 0. Leases of jobs claimed but not started
-  are freed by the next process's new boot ID (spec 2026-11-14-03).
+  are freed when the next process connects with a new boot ID (spec
+  2026-11-14-03), once the old connection is closed or silent.
 - **One agent per region at a time, across replicas**
   (`handlers/agentws/upgrade.go`, migration `040_v0_54_0`):
   `agent_upgrade_slots` holds one row per region key (`<org uid>|<region>` or
@@ -43,6 +44,12 @@ that predates it drops it in its read pump's default case.
   without waiting for the timeout, and that agent is not asked again for this
   server version. The container cannot see the image reference it was started
   from, so this is how the server tells `:current` from a pinned tag.
+- **Two processes with one identity** (spec 2026-12-30-01): the slot and the
+  attempts are per agent. While the agent holds its region's slot before the
+  deadline, its other connection stays silent; the WARN `agent did not come back`
+  waits for the deadline. `releaseFailedUpgrade` only acts for a process first
+  seen (`agent_boots.first_seen_at`) after the slot was taken: the other process
+  reconnecting drifted says nothing about the upgrade.
 - **Newer agents** (issue #1110): an agent ahead of its server is never asked.
   It used to be, on a plain `!=`: a restart cannot take it back, so it exited
   for nothing on every request, and for good under a supervisor that

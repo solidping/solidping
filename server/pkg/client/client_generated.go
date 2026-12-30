@@ -8574,6 +8574,11 @@ type Confirm2FARequest struct {
 
 // Confirm2FAResponse defines model for Confirm2FAResponse.
 type Confirm2FAResponse struct {
+	// AccessToken Replaces the caller's access token, which does not carry the second factor just proved. Absent when the session could not be marked: two-factor authentication is on all the same.
+	AccessToken *string `json:"accessToken,omitempty"`
+
+	// ExpiresIn Lifetime of `accessToken` in seconds.
+	ExpiresIn     *int     `json:"expiresIn,omitempty"`
 	RecoveryCodes []string `json:"recoveryCodes"`
 }
 
@@ -11821,6 +11826,9 @@ type OrgAgent struct {
 	EnrolledAt      *time.Time `json:"enrolledAt,omitempty"`
 	Fingerprint     *string    `json:"fingerprint,omitempty"`
 
+	// IdentitySharedSince Set while two live processes use the identity of this agent (the same keys): when the second one was first seen. Null once one of the two is gone.
+	IdentitySharedSince *time.Time `json:"identitySharedSince"`
+
 	// LanAccess What the checks of this agent may reach. It is set on the agent (`SP_AGENT_ALLOWED_NETWORKS`) and only reported here. Null when the agent did not report it (an older agent).
 	LanAccess *struct {
 		// Mode `list` reaches what `networks` lists and nothing else. `default-all` reaches every network without the operator having chosen it: an agent enrolled before the setting existed.
@@ -14842,7 +14850,7 @@ type UserSummary struct {
 	// TwoFactorEnrollmentRequired True when the organization of this session requires two-factor authentication and the account has no second factor yet. The session reaches only GET /auth/me, POST /auth/logout, the TOTP setup and passkey registration endpoints, POST /auth/change-password and POST /auth/switch-org; the organization's other endpoints answer 403 with code TWO_FACTOR_REQUIRED. Omitted when false.
 	TwoFactorEnrollmentRequired *bool `json:"twoFactorEnrollmentRequired,omitempty"`
 
-	// TwoFactorStepUpRequired True when the organization of this session requires two-factor authentication, the account's only second factor is a passkey, and the session was opened without it (a password, LDAP or identity provider sign-in). The organization's endpoints answer 403 with code TWO_FACTOR_STEP_UP_REQUIRED until the session is replaced through POST /auth/passkeys/step-up/begin and /finish. Omitted when false.
+	// TwoFactorStepUpRequired True when the organization of this session requires two-factor authentication, the account has a second factor, and the session did not prove one (a password, LDAP or identity provider sign-in of an account with a passkey, or a session opened before the account turned TOTP on). The organization's endpoints answer 403 with code TWO_FACTOR_STEP_UP_REQUIRED until the session is replaced through POST /auth/2fa/step-up (authenticator code) or POST /auth/passkeys/step-up/begin and /finish. Omitted when false.
 	TwoFactorStepUpRequired *bool               `json:"twoFactorStepUpRequired,omitempty"`
 	Uid                     *openapi_types.UUID `json:"uid,omitempty"`
 
@@ -15187,6 +15195,12 @@ type GetCostDistributionParams struct {
 
 // DownloadAgentReleaseParamsAsset defines parameters for DownloadAgentRelease.
 type DownloadAgentReleaseParamsAsset string
+
+// StepUp2FAJSONBody defines body for StepUp2FA for application/json ContentType.
+type StepUp2FAJSONBody struct {
+	// Code A current code from the authenticator.
+	Code string `json:"code"`
+}
 
 // GetAppSignInParams defines parameters for GetAppSignIn.
 type GetAppSignInParams struct {
@@ -16486,6 +16500,9 @@ type Confirm2FAJSONRequestBody = Confirm2FARequest
 // Setup2FAJSONRequestBody defines body for Setup2FA for application/json ContentType.
 type Setup2FAJSONRequestBody = Setup2FARequest
 
+// StepUp2FAJSONRequestBody defines body for StepUp2FA for application/json ContentType.
+type StepUp2FAJSONRequestBody StepUp2FAJSONBody
+
 // AcceptInviteJSONRequestBody defines body for AcceptInvite for application/json ContentType.
 type AcceptInviteJSONRequestBody = AcceptInviteRequest
 
@@ -17102,6 +17119,14 @@ func (a *OrgAgent) UnmarshalJSON(b []byte) error {
 		delete(object, "fingerprint")
 	}
 
+	if raw, found := object["identitySharedSince"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.IdentitySharedSince)
+		if err != nil {
+			return fmt.Errorf("error reading 'identitySharedSince': %w", err)
+		}
+		delete(object, "identitySharedSince")
+	}
+
 	if raw, found := object["lanAccess"]; found {
 		err = runtime.JSONUnmarshal(raw, &a.LanAccess)
 		if err != nil {
@@ -17259,6 +17284,13 @@ func (a OrgAgent) MarshalJSON() ([]byte, error) {
 		object["fingerprint"], err = runtime.JSONMarshal(a.Fingerprint)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'fingerprint': %w", err)
+		}
+	}
+
+	if a.IdentitySharedSince != nil {
+		object["identitySharedSince"], err = runtime.JSONMarshal(a.IdentitySharedSince)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'identitySharedSince': %w", err)
 		}
 	}
 
@@ -17810,7 +17842,7 @@ type ClientInterface interface {
 
 	// Confirm2FAWithBody Confirm and enable TOTP two-factor authentication
 	//
-	// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). A notice email is sent to the account's address.
+	// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). The user's other sessions are signed out. The current one now counts as having proved a second factor: use the returned `accessToken` from here on, the refresh token is unchanged. A notice email is sent to the account's address.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -17819,7 +17851,7 @@ type ClientInterface interface {
 
 	// Confirm2FA Confirm and enable TOTP two-factor authentication
 	//
-	// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). A notice email is sent to the account's address.
+	// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). The user's other sessions are signed out. The current one now counts as having proved a second factor: use the returned `accessToken` from here on, the refresh token is unchanged. A notice email is sent to the account's address.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -17843,6 +17875,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/auth/2fa/setup (the `Setup2FA` operationId).
 	Setup2FA(ctx context.Context, body Setup2FAJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StepUp2FAWithBody Prove the authenticator code on the current session
+	//
+	// For an organization that requires two-factor authentication, a session of a member with TOTP that did not prove the code (it was opened before the member turned TOTP on) gets 403 `TWO_FACTOR_STEP_UP_REQUIRED`. This checks a code and answers a new session for the same organization that proved it. The previous session is signed out. Each code works once, and wrong codes spend the same attempts as the sign-in.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/auth/2fa/step-up (the `StepUp2FA` operationId).
+	StepUp2FAWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StepUp2FA Prove the authenticator code on the current session
+	//
+	// For an organization that requires two-factor authentication, a session of a member with TOTP that did not prove the code (it was opened before the member turned TOTP on) gets 403 `TWO_FACTOR_STEP_UP_REQUIRED`. This checks a code and answers a new session for the same organization that proved it. The previous session is signed out. Each code works once, and wrong codes spend the same attempts as the sign-in.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/auth/2fa/step-up (the `StepUp2FA` operationId).
+	StepUp2FA(ctx context.Context, body StepUp2FAJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AcceptInviteWithBody Accept an invitation
 	//
@@ -22569,7 +22619,7 @@ func (c *Client) DownloadAgentRelease(ctx context.Context, version string, asset
 
 // Confirm2FAWithBody Confirm and enable TOTP two-factor authentication
 //
-// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). A notice email is sent to the account's address.
+// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). The user's other sessions are signed out. The current one now counts as having proved a second factor: use the returned `accessToken` from here on, the refresh token is unchanged. A notice email is sent to the account's address.
 //
 // Takes any type of body and a specified content type.
 //
@@ -22588,7 +22638,7 @@ func (c *Client) Confirm2FAWithBody(ctx context.Context, contentType string, bod
 
 // Confirm2FA Confirm and enable TOTP two-factor authentication
 //
-// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). A notice email is sent to the account's address.
+// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). The user's other sessions are signed out. The current one now counts as having proved a second factor: use the returned `accessToken` from here on, the refresh token is unchanged. A notice email is sent to the account's address.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -22633,6 +22683,44 @@ func (c *Client) Setup2FAWithBody(ctx context.Context, contentType string, body 
 // Corresponds with POST /api/v1/auth/2fa/setup (the `Setup2FA` operationId).
 func (c *Client) Setup2FA(ctx context.Context, body Setup2FAJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetup2FARequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StepUp2FAWithBody Prove the authenticator code on the current session
+//
+// For an organization that requires two-factor authentication, a session of a member with TOTP that did not prove the code (it was opened before the member turned TOTP on) gets 403 `TWO_FACTOR_STEP_UP_REQUIRED`. This checks a code and answers a new session for the same organization that proved it. The previous session is signed out. Each code works once, and wrong codes spend the same attempts as the sign-in.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/auth/2fa/step-up (the `StepUp2FA` operationId).
+func (c *Client) StepUp2FAWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStepUp2FARequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StepUp2FA Prove the authenticator code on the current session
+//
+// For an organization that requires two-factor authentication, a session of a member with TOTP that did not prove the code (it was opened before the member turned TOTP on) gets 403 `TWO_FACTOR_STEP_UP_REQUIRED`. This checks a code and answers a new session for the same organization that proved it. The previous session is signed out. Each code works once, and wrong codes spend the same attempts as the sign-in.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/auth/2fa/step-up (the `StepUp2FA` operationId).
+func (c *Client) StepUp2FA(ctx context.Context, body StepUp2FAJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStepUp2FARequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -33106,6 +33194,46 @@ func NewSetup2FARequestWithBody(server string, contentType string, body io.Reade
 	}
 
 	operationPath := "/api/v1/auth/2fa/setup"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewStepUp2FARequest calls the generic StepUp2FA builder with application/json body
+func NewStepUp2FARequest(server string, body StepUp2FAJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStepUp2FARequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewStepUp2FARequestWithBody constructs an http.Request for the StepUp2FA method, with any body, and a specified content type
+func NewStepUp2FARequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/auth/2fa/step-up"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -54322,7 +54450,7 @@ type ClientWithResponsesInterface interface {
 
 	// Confirm2FAWithBodyWithResponse Confirm and enable TOTP two-factor authentication
 	//
-	// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). A notice email is sent to the account's address.
+	// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). The user's other sessions are signed out. The current one now counts as having proved a second factor: use the returned `accessToken` from here on, the refresh token is unchanged. A notice email is sent to the account's address.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -54331,7 +54459,7 @@ type ClientWithResponsesInterface interface {
 
 	// Confirm2FAWithResponse Confirm and enable TOTP two-factor authentication
 	//
-	// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). A notice email is sent to the account's address.
+	// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). The user's other sessions are signed out. The current one now counts as having proved a second factor: use the returned `accessToken` from here on, the refresh token is unchanged. A notice email is sent to the account's address.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -54355,6 +54483,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/auth/2fa/setup (the `Setup2FA` operationId).
 	Setup2FAWithResponse(ctx context.Context, body Setup2FAJSONRequestBody, reqEditors ...RequestEditorFn) (*Setup2FAResult, error)
+
+	// StepUp2FAWithBodyWithResponse Prove the authenticator code on the current session
+	//
+	// For an organization that requires two-factor authentication, a session of a member with TOTP that did not prove the code (it was opened before the member turned TOTP on) gets 403 `TWO_FACTOR_STEP_UP_REQUIRED`. This checks a code and answers a new session for the same organization that proved it. The previous session is signed out. Each code works once, and wrong codes spend the same attempts as the sign-in.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/auth/2fa/step-up (the `StepUp2FA` operationId).
+	StepUp2FAWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StepUp2FAResult, error)
+
+	// StepUp2FAWithResponse Prove the authenticator code on the current session
+	//
+	// For an organization that requires two-factor authentication, a session of a member with TOTP that did not prove the code (it was opened before the member turned TOTP on) gets 403 `TWO_FACTOR_STEP_UP_REQUIRED`. This checks a code and answers a new session for the same organization that proved it. The previous session is signed out. Each code works once, and wrong codes spend the same attempts as the sign-in.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/auth/2fa/step-up (the `StepUp2FA` operationId).
+	StepUp2FAWithResponse(ctx context.Context, body StepUp2FAJSONRequestBody, reqEditors ...RequestEditorFn) (*StepUp2FAResult, error)
 
 	// AcceptInviteWithBodyWithResponse Accept an invitation
 	//
@@ -60078,6 +60224,82 @@ func (r Setup2FAResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r Setup2FAResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StepUp2FAResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoginResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ValidationError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r StepUp2FAResult) GetJSON200() *LoginResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StepUp2FAResult) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StepUp2FAResult) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r StepUp2FAResult) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r StepUp2FAResult) GetJSON422() *ValidationError {
+	return r.JSON422
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r StepUp2FAResult) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r StepUp2FAResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StepUp2FAResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StepUp2FAResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StepUp2FAResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -84660,7 +84882,7 @@ func (c *ClientWithResponses) DownloadAgentReleaseWithResponse(ctx context.Conte
 
 // Confirm2FAWithBodyWithResponse Confirm and enable TOTP two-factor authentication
 //
-// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). A notice email is sent to the account's address.
+// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). The user's other sessions are signed out. The current one now counts as having proved a second factor: use the returned `accessToken` from here on, the refresh token is unchanged. A notice email is sent to the account's address.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -84675,7 +84897,7 @@ func (c *ClientWithResponses) Confirm2FAWithBodyWithResponse(ctx context.Context
 
 // Confirm2FAWithResponse Confirm and enable TOTP two-factor authentication
 //
-// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). A notice email is sent to the account's address.
+// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). The user's other sessions are signed out. The current one now counts as having proved a second factor: use the returned `accessToken` from here on, the refresh token is unchanged. A notice email is sent to the account's address.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -84716,6 +84938,36 @@ func (c *ClientWithResponses) Setup2FAWithResponse(ctx context.Context, body Set
 		return nil, err
 	}
 	return ParseSetup2FAResult(rsp)
+}
+
+// StepUp2FAWithBodyWithResponse Prove the authenticator code on the current session
+//
+// For an organization that requires two-factor authentication, a session of a member with TOTP that did not prove the code (it was opened before the member turned TOTP on) gets 403 `TWO_FACTOR_STEP_UP_REQUIRED`. This checks a code and answers a new session for the same organization that proved it. The previous session is signed out. Each code works once, and wrong codes spend the same attempts as the sign-in.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/auth/2fa/step-up (the `StepUp2FA` operationId).
+func (c *ClientWithResponses) StepUp2FAWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StepUp2FAResult, error) {
+	rsp, err := c.StepUp2FAWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStepUp2FAResult(rsp)
+}
+
+// StepUp2FAWithResponse Prove the authenticator code on the current session
+//
+// For an organization that requires two-factor authentication, a session of a member with TOTP that did not prove the code (it was opened before the member turned TOTP on) gets 403 `TWO_FACTOR_STEP_UP_REQUIRED`. This checks a code and answers a new session for the same organization that proved it. The previous session is signed out. Each code works once, and wrong codes spend the same attempts as the sign-in.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/auth/2fa/step-up (the `StepUp2FA` operationId).
+func (c *ClientWithResponses) StepUp2FAWithResponse(ctx context.Context, body StepUp2FAJSONRequestBody, reqEditors ...RequestEditorFn) (*StepUp2FAResult, error) {
+	rsp, err := c.StepUp2FA(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStepUp2FAResult(rsp)
 }
 
 // AcceptInviteWithBodyWithResponse Accept an invitation
@@ -93569,6 +93821,67 @@ func ParseSetup2FAResult(rsp *http.Response) (*Setup2FAResult, error) {
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStepUp2FAResult parses an HTTP response from a StepUp2FAWithResponse call
+func ParseStepUp2FAResult(rsp *http.Response) (*StepUp2FAResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StepUp2FAResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoginResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests

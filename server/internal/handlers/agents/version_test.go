@@ -361,3 +361,60 @@ func TestListAgentsSurfacesLANAccess(t *testing.T) {
 
 	check(access)
 }
+
+// TestListAgentsSurfacesSharedIdentity: set while two live processes use the
+// agent's keys (spec 2026-12-30-01), null once one of them is gone.
+func TestListAgentsSurfacesSharedIdentity(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	env := newSetup(t)
+	ctx := t.Context()
+	bunDB := env.dbSvc.DB()
+
+	agent := models.NewAgent(env.org.UID, "@dc1", "copied-agent", "ed1", "age1x", "fp1")
+	_, err := bunDB.NewInsert().Model(agent).Exec(ctx)
+	r.NoError(err)
+
+	secondSeen := time.Now().Add(-3 * time.Minute).UTC().Truncate(time.Millisecond)
+
+	for bootID, firstSeen := range map[string]time.Time{"boot-1": secondSeen.Add(-time.Hour), "boot-2": secondSeen} {
+		_, err = bunDB.NewInsert().Model(&models.AgentBoot{
+			AgentUID: agent.UID, BootID: bootID, FirstSeenAt: firstSeen, LastSeenAt: time.Now().UTC(),
+		}).Exec(ctx)
+		r.NoError(err)
+	}
+
+	shared := func() []*time.Time {
+		list, listErr := env.svc.ListAgents(ctx, env.org.Slug)
+		r.NoError(listErr)
+		r.Len(list.Data, 1)
+
+		fleet, fleetErr := env.svc.ListAllAgents(ctx)
+		r.NoError(fleetErr)
+		r.Len(fleet.Data, 1)
+
+		return []*time.Time{list.Data[0].IdentitySharedSince, fleet.Data[0].IdentitySharedSince}
+	}
+
+	for _, since := range shared() {
+		r.NotNil(since)
+		r.WithinDuration(secondSeen, *since, 0)
+	}
+
+	_, err = bunDB.NewUpdate().Model((*models.AgentBoot)(nil)).
+		Set("last_seen_at = ?", time.Now().Add(-6*time.Minute).UTC()).
+		Where("boot_id = ?", "boot-1").Exec(ctx)
+	r.NoError(err)
+
+	for _, since := range shared() {
+		r.Nil(since, "one of the two processes is gone")
+	}
+
+	_, err = bunDB.NewDropTable().Model((*models.AgentBoot)(nil)).Exec(ctx)
+	r.NoError(err)
+	_, err = env.svc.ListAgents(ctx, env.org.Slug)
+	r.Error(err)
+	_, err = env.svc.ListAllAgents(ctx)
+	r.Error(err)
+}

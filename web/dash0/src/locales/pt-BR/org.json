@@ -537,6 +537,11 @@
       "actions": "Ações",
       "cancel": "Cancelar token"
     },
+    "sharedIdentity": {
+      "title": "Identidade compartilhada",
+      "body": "Dois processos usam a identidade deste agente. Pare um deles ou registre-o separadamente para que tenha suas próprias chaves.",
+      "docs": "Como corrigir"
+    },
     "sealingHybrid": {
       "keyUpdateNeeded": "Atualização de chave necessária",
       "keyUpdateNeededHint": "A chave de selagem deste agente não é pós-quântica e as chaves dele são somente leitura. Execute o comando abaixo onde o agente roda, implante as novas chaves e reinicie-o:",

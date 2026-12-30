@@ -184,6 +184,8 @@ func (s *Service) SubmitResult(
 		AgentUID:  req.AgentUID,
 		ExecStart: req.ExecStart,
 		Duration:  time.Duration(float64(req.Duration) * float64(time.Millisecond)),
+		Revoked: req.LeaseToken != "" && job.RevokedLeaseToken != nil &&
+			*job.RevokedLeaseToken == req.LeaseToken,
 	}, err)
 
 	if err != nil {

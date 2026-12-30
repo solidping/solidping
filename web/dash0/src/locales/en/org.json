@@ -537,6 +537,11 @@
       "actions": "Actions",
       "cancel": "Cancel token"
     },
+    "sharedIdentity": {
+      "title": "Shared identity",
+      "body": "Two processes use the identity of this agent. Stop one of them, or enroll it separately so that it gets its own keys.",
+      "docs": "How to fix it"
+    },
     "sealingHybrid": {
       "keyUpdateNeeded": "Key update needed",
       "keyUpdateNeededHint": "This agent's sealing key is not post-quantum and its keys are read-only. Run the command below where the agent runs, deploy the new keys and restart it:",

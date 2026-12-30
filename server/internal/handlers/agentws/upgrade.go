@@ -12,6 +12,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 	"github.com/uptrace/bun"
 
+	"github.com/fclairamb/solidping/server/internal/agentboots"
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/version"
@@ -69,6 +70,12 @@ type upgradeSlotRow struct {
 	Released      bool      `bun:"released,notnull"`
 	Generation    int64     `bun:"generation,notnull"`
 	UpdatedAt     time.Time `bun:"updated_at,notnull"`
+}
+
+// pendingFor reports whether agentUID holds the slot and still has time to come
+// back. A nil slot (none taken yet) is pending for nobody.
+func (s *upgradeSlotRow) pendingFor(agentUID string, now time.Time) bool {
+	return s != nil && !s.Released && s.AgentUID == agentUID && now.Before(s.Deadline)
 }
 
 type upgradeCandidateRow struct {
@@ -301,17 +308,26 @@ func (h *Handler) completeUpgrade(ctx context.Context, agent *models.Agent, repo
 // old version, so its image does not follow the server. The next agent of
 // the region is asked right away instead of after the timeout, and this one
 // is not asked again for this version (maxUpgradeAttempts).
+//
+// Only a process first seen after the slot was taken can be the restarted one:
+// another process that shares the agent's identity also reconnects drifted,
+// and says nothing about the upgrade (spec 2026-12-30-01). Both times come from
+// the database's clock. An agent without a boot ID cannot be told apart.
 func (h *Handler) releaseFailedUpgrade(ctx context.Context, state *connState, target string) {
 	agent := state.agent
 
-	res, err := h.dbService.DB().NewUpdate().Model((*upgradeSlotRow)(nil)).
+	release := h.dbService.DB().NewUpdate().Model((*upgradeSlotRow)(nil)).
 		Set("released = ?", true).
 		Set("generation = generation + 1").
 		Set("updated_at = ?", time.Now().UTC()).
 		Where("region_key = ?", upgradeRegionKey(agent)).
 		Where("agent_uid = ?", agent.UID).
-		Where("released = ?", false).
-		Exec(ctx)
+		Where("released = ?", false)
+	if state.bootID != "" {
+		release = release.Where("updated_at < ?", state.bootFirstSeenAt.UTC())
+	}
+
+	res, err := release.Exec(ctx)
 	if err != nil {
 		h.logger.WarnContext(ctx, "could not release the agent's upgrade slot", logKeyAgent, agent.UID, "error", err)
 
@@ -410,23 +426,21 @@ func (h *Handler) tryAcquireUpgradeSlot(ctx context.Context, state *connState, t
 		return false, err
 	}
 
-	if mine.Attempts >= maxUpgradeAttempts {
-		if !state.upgrade.gaveUpLogged {
-			state.upgrade.gaveUpLogged = true
-			h.logger.WarnContext(ctx,
-				"agent did not come back on the server version after an upgrade request; not asking it again "+
-					"(check that it runs <server-host>/solidping:current and that its supervisor pulls it again, "+
-					"e.g. imagePullPolicy: Always)",
-				"agent", agent.UID, "region", agent.Region, "agent_version", state.upgrade.agentVersion,
-				"server_version", target, "attempts", mine.Attempts)
-		}
-
-		return false, nil
-	}
-
 	slot, err := h.loadUpgradeSlot(ctx, regionKey)
 	if err != nil {
 		return false, err
+	}
+
+	if slot.pendingFor(agent.UID, now) {
+		// Asked already, possibly on the connection of another process that
+		// shares the agent's identity: it still has time to come back.
+		return false, nil
+	}
+
+	if mine.Attempts >= maxUpgradeAttempts {
+		h.logGaveUp(ctx, state, target, mine.Attempts)
+
+		return false, nil
 	}
 
 	timedOut := ""
@@ -470,6 +484,22 @@ func (h *Handler) tryAcquireUpgradeSlot(ctx context.Context, state *connState, t
 	h.logUpgradeStart(ctx, state, target, live)
 
 	return true, nil
+}
+
+// logGaveUp logs, at WARN and once per connection, an agent that used its
+// attempts and still runs its old version.
+func (h *Handler) logGaveUp(ctx context.Context, state *connState, target string, attempts int) {
+	if state.upgrade.gaveUpLogged {
+		return
+	}
+
+	state.upgrade.gaveUpLogged = true
+	h.logger.WarnContext(ctx,
+		"agent did not come back on the server version after an upgrade request; not asking it again "+
+			"(check that it runs <server-host>/solidping:current and that its supervisor pulls it again, "+
+			"e.g. imagePullPolicy: Always)",
+		logKeyAgent, state.agent.UID, "region", state.agent.Region, "agent_version", state.upgrade.agentVersion,
+		"server_version", target, "attempts", attempts)
 }
 
 // logUpgradeTimeout logs, at WARN, the agent that held the region's slot past
@@ -579,8 +609,8 @@ func (h *Handler) takeUpgradeSlot(
 	if slot == nil {
 		res, err := db.NewInsert().Model(&upgradeSlotRow{
 			RegionKey: regionKey, AgentUID: agentUID, TargetVersion: target,
-			Deadline: deadline, UpdatedAt: now,
-		}).On("CONFLICT (region_key) DO NOTHING").Exec(ctx)
+			Deadline: deadline,
+		}).Value("updated_at", "?", agentboots.Now(db)).On("CONFLICT (region_key) DO NOTHING").Exec(ctx)
 		if err != nil {
 			return false, fmt.Errorf("take upgrade slot: %w", err)
 		}
@@ -596,7 +626,7 @@ func (h *Handler) takeUpgradeSlot(
 		Set("deadline = ?", deadline).
 		Set("released = ?", false).
 		Set("generation = generation + 1").
-		Set("updated_at = ?", now).
+		Set("updated_at = ?", agentboots.Now(db)).
 		Where("region_key = ?", regionKey).
 		Where("generation = ?", slot.Generation).
 		Exec(ctx)

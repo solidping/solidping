@@ -66,9 +66,9 @@ func startServer(t *testing.T, sink heartbeatpush.Sink, mutate func(*config.Hear
 	return server
 }
 
-// sendDatagram sends one payload and waits briefly for a reply, returning the
-// reply bytes and whether one arrived at all.
-func sendDatagram(t *testing.T, addr net.Addr, payload string) ([]byte, bool) {
+// sendDatagram sends one payload and waits briefly, reporting whether any reply
+// arrived at all.
+func sendDatagram(t *testing.T, addr net.Addr, payload string) bool {
 	t.Helper()
 
 	udpAddr, ok := addr.(*net.UDPAddr)
@@ -84,14 +84,40 @@ func sendDatagram(t *testing.T, addr net.Addr, payload string) ([]byte, bool) {
 
 	require.NoError(t, conn.SetReadDeadline(time.Now().Add(300*time.Millisecond)))
 
+	_, err = conn.Read(make([]byte, 512))
+
+	return err == nil
+}
+
+// expectReply is sendDatagram for positive controls. UDP may drop a datagram
+// even on loopback when the machine is loaded (seen on macOS with many packages
+// testing in parallel), so it waits longer and retransmits. Only for a sink
+// that accepts every time.
+func expectReply(t *testing.T, addr net.Addr, payload string) ([]byte, bool) {
+	t.Helper()
+
+	udpAddr, ok := addr.(*net.UDPAddr)
+	require.True(t, ok)
+
+	conn, err := net.DialUDP("udp", nil, udpAddr)
+	require.NoError(t, err)
+
+	defer func() { _ = conn.Close() }()
+
 	buf := make([]byte, 512)
 
-	n, err := conn.Read(buf)
-	if err != nil {
-		return nil, false
+	for range 4 {
+		_, err = conn.Write([]byte(payload))
+		require.NoError(t, err)
+
+		require.NoError(t, conn.SetReadDeadline(time.Now().Add(10*time.Second)))
+
+		if n, err := conn.Read(buf); err == nil {
+			return buf[:n], true
+		}
 	}
 
-	return buf[:n], true
+	return nil, false
 }
 
 const validLine = "SP1 acme/sensor-1 0123456789abcdef0123456789abcdef"
@@ -105,7 +131,7 @@ func TestUDPRepliesOKOnlyWhenAccepted(t *testing.T) {
 	sink := &fakeSink{accept: true}
 	server := startServer(t, sink, nil)
 
-	reply, gotReply := sendDatagram(t, server.UDPAddr(), validLine)
+	reply, gotReply := expectReply(t, server.UDPAddr(), validLine)
 	r.True(gotReply)
 	r.Equal("OK\n", string(reply))
 
@@ -124,7 +150,7 @@ func TestUDPAndTCPRepliesAreByteIdentical(t *testing.T) {
 	sink := &fakeSink{accept: true}
 	server := startServer(t, sink, nil)
 
-	udpReply, gotReply := sendDatagram(t, server.UDPAddr(), validLine)
+	udpReply, gotReply := expectReply(t, server.UDPAddr(), validLine)
 	r.True(gotReply)
 
 	conn, reader := dialTCP(t, server.TCPAddr())
@@ -159,7 +185,7 @@ func TestUDPIsSilentOnEveryFailure(t *testing.T) {
 		"garbage", // malformed
 		"",        // empty
 	} {
-		_, gotReply := sendDatagram(t, server.UDPAddr(), payload)
+		gotReply := sendDatagram(t, server.UDPAddr(), payload)
 		r.False(gotReply, "a failure must produce no bytes at all: %q", payload)
 	}
 
@@ -174,7 +200,7 @@ func TestUDPIsSilentOnEveryFailure(t *testing.T) {
 	// handlers/heartbeat's TestWireUDPFailuresAreIndistinguishable.
 	accepting := &fakeSink{accept: true}
 	okServer := startServer(t, accepting, nil)
-	_, gotReply := sendDatagram(t, okServer.UDPAddr(), validLine)
+	_, gotReply := expectReply(t, okServer.UDPAddr(), validLine)
 	r.True(gotReply)
 }
 
@@ -186,7 +212,7 @@ func TestUDPDoesNotReplyWhenDisabled(t *testing.T) {
 	sink := &fakeSink{accept: true}
 	server := startServer(t, sink, func(cfg *config.HeartbeatConfig) { cfg.UDPReplyOK = false })
 
-	_, gotReply := sendDatagram(t, server.UDPAddr(), validLine)
+	gotReply := sendDatagram(t, server.UDPAddr(), validLine)
 	r.False(gotReply)
 
 	// The beat was still ingested — only the reply is suppressed.
@@ -206,7 +232,7 @@ func TestUDPRejectsOversizedDatagramWithoutParsing(t *testing.T) {
 		oversized += "0123456789"
 	}
 
-	_, gotReply := sendDatagram(t, server.UDPAddr(), oversized)
+	gotReply := sendDatagram(t, server.UDPAddr(), oversized)
 	r.False(gotReply)
 	r.Zero(sink.count(), "an oversized datagram must never reach the ingest")
 }

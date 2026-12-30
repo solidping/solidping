@@ -59,6 +59,21 @@ func TestObserveAgentRelease(t *testing.T) {
 		require.InDelta(t, 1.0, testutil.ToFloat64(prommetrics.CheckLeaseLost.WithLabelValues(region))-before, 0)
 	})
 
+	t.Run("revoked lease", func(t *testing.T) {
+		t.Parallel()
+
+		before := testutil.ToFloat64(prommetrics.CheckLeaseLost.WithLabelValues(region + "-revoked"))
+		logs := &bytes.Buffer{}
+		checkjobsvc.ObserveAgentRelease(ctx, slog.New(slog.NewTextHandler(logs, nil)), job, region+"-revoked",
+			checkjobsvc.AgentRelease{AgentUID: "agent-4", Revoked: true}, checkjobsvc.ErrJobClaimedByAnother)
+
+		require.Contains(t, logs.String(),
+			"Agent result refused: its lease was released when another process of the same agent connected")
+		require.NotContains(t, logs.String(), "lease expired")
+		require.InDelta(t, 1.0,
+			testutil.ToFloat64(prommetrics.CheckLeaseLost.WithLabelValues(region+"-revoked"))-before, 0)
+	})
+
 	t.Run("no exec start", func(t *testing.T) {
 		t.Parallel()
 

@@ -71,6 +71,7 @@ import {
 } from "@/components/shared/browser-capability";
 import { AgentSystemCell } from "@/components/shared/agent-system";
 import { AgentUptime } from "@/components/shared/agent-uptime";
+import { AgentSharedIdentityBadge } from "@/components/shared/agent-shared-identity";
 import { AgentVersionCell, followsServerVersion, isAgentOutdated, isAgentUnsupported } from "@/components/shared/agent-version";
 import { LiveDurationAgo } from "@/components/shared/relative-time";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -704,7 +705,12 @@ function AgentsCard({ org }: { org: string }) {
               <TableBody>
                 {agents?.map((agent) => (
                   <TableRow key={agent.uid} data-testid={`agent-row-${agent.uid}`}>
-                    <TableCell className="font-medium">{agent.name}</TableCell>
+                    <TableCell className="font-medium">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {agent.name}
+                        <AgentSharedIdentityBadge agent={agent} />
+                      </div>
+                    </TableCell>
                     <TableCell>
                       <code className="rounded bg-muted px-1.5 py-0.5 text-xs">{agent.region}</code>
                     </TableCell>

@@ -2,6 +2,7 @@ package checkjobsvc_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/uptrace/bun"
 
+	"github.com/fclairamb/solidping/server/internal/agentboots"
 	"github.com/fclairamb/solidping/server/internal/checkworker/checkjobsvc"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -46,6 +48,17 @@ func (f *restartFixture) newWorker() *models.Worker {
 	require.NoError(f.t, err)
 
 	return worker
+}
+
+func (f *restartFixture) newAgent() string {
+	f.t.Helper()
+
+	name := "ra-" + uuid.New().String()
+	agent := models.NewAgent(f.org.UID, "@dc1", name, "ed-"+name, "x-"+name, "fp-"+name[:12])
+	_, err := f.bunDB.NewInsert().Model(agent).Exec(f.ctx)
+	require.NoError(f.t, err)
+
+	return agent.UID
 }
 
 // leasedJob creates a check and leases its job to workerUID as a claim at
@@ -215,32 +228,156 @@ func exerciseReleaseOnNewBoot(ctx context.Context, t *testing.T, dbSvc db.Servic
 		r.NotNil(got.LeaseWorkerUID, msg)
 	}
 
-	released, err := svc.ReleaseLeasesOnNewBoot(ctx, worker.UID, "")
-	r.NoError(err)
-	r.Zero(released)
+	agentUID := f.newAgent()
+
+	connect := func(bootID, connID string) *checkjobsvc.BootOutcome {
+		outcome, err := svc.ReleaseLeasesOnNewBoot(ctx, &checkjobsvc.BootConnection{
+			AgentUID: agentUID, WorkerUID: worker.UID, BootID: bootID, ConnID: connID,
+		})
+		r.NoError(err)
+
+		return outcome
+	}
+
+	r.Zero(connect("", "c0").Released)
 	stillLeased("an agent that sends no boot ID keeps today's behavior")
 	r.Nil(bootOf())
 
-	released, err = svc.ReleaseLeasesOnNewBoot(ctx, worker.UID, "boot-1")
-	r.NoError(err)
-	r.Zero(released)
+	r.Zero(connect(strings.Repeat("x", 65), "c0").Released)
+	r.Nil(bootOf(), "an oversized boot ID is ignored")
+
+	r.Zero(connect("boot-1", "").Released)
 	stillLeased("a first boot ID cannot tell a restart from a reconnect")
 	r.NotNil(bootOf())
 	r.Equal("boot-1", *bootOf())
 
-	released, err = svc.ReleaseLeasesOnNewBoot(ctx, worker.UID, "boot-1")
-	r.NoError(err)
-	r.Zero(released)
+	first := connect("boot-1", "")
+	r.Zero(first.Released)
+	r.False(first.FirstSeenAt.IsZero())
 	stillLeased("a reconnect from the same process keeps its leases")
 
-	released, err = svc.ReleaseLeasesOnNewBoot(ctx, worker.UID, "boot-2")
-	r.NoError(err)
-	r.Equal(1, released, "a new process frees its predecessor's leases")
+	restarted := connect("boot-2", "")
+	r.Equal(1, restarted.Released, "a new process frees its predecessor's leases")
+	r.Empty(restarted.Unproven)
+	r.True(restarted.FirstSeenAt.After(first.FirstSeenAt))
 	r.Equal("boot-2", *bootOf())
 
 	got := loadJob(ctx, t, bunDB, job.UID)
 	r.Nil(got.LeaseWorkerUID)
 	r.Nil(got.LeaseExpiresAt)
+}
+
+// exerciseSharedIdentity: a new process that finds another connection open
+// frees only the leases of the processes that stay silent, never those of a live
+// one nor its own, and the freed lease leaves its token behind.
+func exerciseSharedIdentity(ctx context.Context, t *testing.T, dbSvc db.Service, bunDB *bun.DB) {
+	t.Helper()
+
+	r := require.New(t)
+	svc := checkjobsvc.NewService(bunDB)
+	f := newRestartFixture(ctx, t, dbSvc, bunDB)
+	worker := f.newWorker()
+	agentUID := f.newAgent()
+	before := time.Now().Add(-time.Minute)
+
+	conn := func(bootID string) *checkjobsvc.BootConnection {
+		return &checkjobsvc.BootConnection{
+			AgentUID: agentUID, WorkerUID: worker.UID, BootID: bootID, ConnID: "conn-" + bootID,
+		}
+	}
+	leased := func(bootID any) *models.CheckJob {
+		job := f.leasedJob(worker.UID, before)
+		f.set(job.UID, "lease_boot_id = ?", bootID)
+		f.set(job.UID, "lease_token = ?", "token-"+job.UID)
+
+		return job
+	}
+	held := func(job *models.CheckJob) bool { return loadJob(ctx, t, bunDB, job.UID).LeaseWorkerUID != nil }
+
+	for _, bootID := range []string{"alive", "dead"} {
+		_, err := svc.ReleaseLeasesOnNewBoot(ctx, conn(bootID))
+		r.NoError(err)
+	}
+
+	ofAlive, ofDead, ofNew, ofNobody := leased("alive"), leased("dead"), leased("new"), leased(nil)
+
+	outcome, err := svc.ReleaseLeasesOnNewBoot(ctx, conn("new"))
+	r.NoError(err)
+	r.Zero(outcome.Released, "an open connection: nothing is freed yet")
+	r.ElementsMatch([]string{"alive", "dead"}, outcome.Unproven)
+
+	r.NoError(agentboots.Touch(ctx, bunDB, agentUID, "alive"))
+
+	released, err := svc.ReleaseSilentBootLeases(ctx, conn("new"), outcome)
+	r.NoError(err)
+	r.Equal(1, released)
+	r.True(held(ofAlive), "a live process keeps its lease")
+	r.True(held(ofNew), "the connecting process keeps its own lease")
+	r.True(held(ofNobody), "a lease without a boot ID may be the live process's")
+	r.False(held(ofDead), "the silent process loses its lease")
+
+	freed := loadJob(ctx, t, bunDB, ofDead.UID)
+	r.Nil(freed.LeaseBootID)
+	r.Nil(freed.LeaseToken)
+	r.NotNil(freed.RevokedLeaseToken)
+	r.Equal("token-"+ofDead.UID, *freed.RevokedLeaseToken)
+
+	// Everybody answered: nothing to free.
+	r.NoError(agentboots.Touch(ctx, bunDB, agentUID, "dead"))
+
+	released, err = svc.ReleaseSilentBootLeases(ctx, conn("new"), outcome)
+	r.NoError(err)
+	r.Zero(released)
+
+	// Nobody is alive: the unattributed lease goes too, the connecting
+	// process's own still stays.
+	outcome, err = svc.ReleaseLeasesOnNewBoot(ctx, conn("newest"))
+	r.NoError(err)
+	r.Len(outcome.Unproven, 3)
+	f.set(ofNew.UID, "lease_boot_id = ?", "newest")
+
+	released, err = svc.ReleaseSilentBootLeases(ctx, conn("newest"), outcome)
+	r.NoError(err)
+	r.Equal(2, released)
+	r.False(held(ofAlive))
+	r.False(held(ofNobody))
+	r.True(held(ofNew))
+}
+
+// exerciseLeaseBootID: an agent's claim names its process, an in-process one
+// clears what a previous lease left, and a release clears it.
+func exerciseLeaseBootID(ctx context.Context, t *testing.T, dbSvc db.Service, bunDB *bun.DB) {
+	t.Helper()
+
+	r := require.New(t)
+	svc := checkjobsvc.NewService(bunDB)
+	f := newRestartFixture(ctx, t, dbSvc, bunDB)
+	worker := f.newWorker()
+	job := f.leasedJob(worker.UID, time.Now().Add(-time.Minute))
+	stored := func() *models.CheckJob { return loadJob(ctx, t, bunDB, job.UID) }
+
+	_, err := svc.ReleaseWorkerLeases(ctx, worker.UID, time.Now())
+	r.NoError(err)
+	f.set(job.UID, "lease_boot_id = ?", "stale")
+
+	claimed, err := svc.ClaimJobsForCheck(ctx, worker.UID, job.Region, job.CheckUID)
+	r.NoError(err)
+	r.Len(claimed, 1)
+	r.Nil(stored().LeaseBootID, "an in-process claim names no boot")
+
+	r.NoError(svc.ReleaseLease(ctx, checkjobsvc.LeaseOf(claimed[0], worker.UID), time.Now().Add(-time.Second)))
+	f.set(job.UID, "region = ?", "@dc1")
+
+	claimed, _, err = svc.ClaimJobsForAgent(ctx, worker.UID, checkjobsvc.AgentScope{
+		OrgUID: job.OrganizationUID, Region: "@dc1", BootID: "boot-1",
+	}, job.CheckUID, 1, time.Minute)
+	r.NoError(err)
+	r.Len(claimed, 1)
+	r.NotNil(stored().LeaseBootID)
+	r.Equal("boot-1", *stored().LeaseBootID)
+
+	r.NoError(svc.ReleaseLease(ctx, checkjobsvc.LeaseOf(claimed[0], worker.UID), time.Now().Add(time.Minute)))
+	r.Nil(stored().LeaseBootID)
 }
 
 func runRestartRelease(ctx context.Context, t *testing.T, dbSvc db.Service, bunDB *bun.DB) {
@@ -249,6 +386,8 @@ func runRestartRelease(ctx context.Context, t *testing.T, dbSvc db.Service, bunD
 	exerciseReleaseWorkerLeases(ctx, t, dbSvc, bunDB)
 	exerciseReleaseFieldsBeforeReclaim(ctx, t, dbSvc, bunDB)
 	exerciseReleaseOnNewBoot(ctx, t, dbSvc, bunDB)
+	exerciseSharedIdentity(ctx, t, dbSvc, bunDB)
+	exerciseLeaseBootID(ctx, t, dbSvc, bunDB)
 }
 
 // TestReleaseWorkerLeases runs the restart contract on SQLite.

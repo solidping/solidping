@@ -100,9 +100,11 @@ type Worker struct {
 	OutdatedEventMinVersion *string `bun:"outdated_event_min_version"`
 	// BootID is the random ID of the deported agent process that last
 	// connected under this row (spec 2026-11-14-03). The agent sends it on
-	// enroll and reconnect; a change means a new process, whose predecessor's
-	// check-job leases are freed at once. Nil: never reported (an in-process
-	// worker, or an agent too old to send one). Written only by
+	// enroll and reconnect. A change alone does not mean a restart: two live
+	// processes can share the agent's keys, and AgentBoot tells the two cases
+	// apart (spec 2026-12-30-01). It is still written for server replicas that
+	// predate that table. Nil: never reported (an in-process worker, or an
+	// agent too old to send one). Written only by
 	// checkjobsvc.ReleaseLeasesOnNewBoot, never by RegisterOrUpdateWorker.
 	// PoolSize, FastLaneReserved and MaxPoolHint are the check worker's
 	// capacity as it reported it at registration (spec 2026-12-08-01): its
