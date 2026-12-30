@@ -46,34 +46,53 @@ func (w *wireSetup) sendUDP(t *testing.T, payload string) []byte {
 
 // sendUDPExpectReply is sendUDP for positive controls: a reply is expected, so
 // it waits long enough for a loaded machine to answer, and retransmits when a
-// datagram was lost. UDP may drop one even on loopback (seen on macOS with many
-// packages testing in parallel: written by the client, never read by the
-// server).
+// datagram was lost. UDP may drop one even on loopback, in either direction
+// (seen on macOS with many packages testing in parallel).
 //
-// The same socket is kept across attempts, so a late reply to an earlier one is
-// still read. It only retransmits when nothing was recorded: a beat that was
-// processed must not be sent again, as an SP1 one would count twice and an SP2
-// one is now a replay, answered with silence.
-func (w *wireSetup) sendUDPExpectReply(t *testing.T, payload string) []byte {
+// The beat may have been recorded while its reply was the datagram lost, so
+// each attempt sends payload(attempt): an SP2 one needs a fresh counter, a
+// resent counter being a replay, answered with silence. It returns the number
+// of datagrams sent, which bounds how many beats they can have recorded.
+func (w *wireSetup) sendUDPExpectReply(t *testing.T, payload func(attempt int) string) ([]byte, int) {
 	t.Helper()
 
 	conn := w.dialUDP(t)
 	defer func() { _ = conn.Close() }()
 
-	before := w.beatCount(t)
-
-	for range udpAttempts {
-		if w.beatCount(t) == before {
-			_, err := conn.Write([]byte(payload))
-			require.NoError(t, err)
-		}
+	for attempt := range udpAttempts {
+		_, err := conn.Write([]byte(payload(attempt)))
+		require.NoError(t, err)
 
 		if reply := readReply(t, conn, udpReplyWait); reply != nil {
-			return reply
+			return reply, attempt + 1
 		}
 	}
 
-	return nil
+	return nil, udpAttempts
+}
+
+// requireBeats waits for the beats of one sendUDPExpectReply to be recorded:
+// at least one, and no more than the datagrams it sent. It returns the new
+// total, which is exactly before+1 when nothing was lost.
+func (w *wireSetup) requireBeats(t *testing.T, before, sent int) int {
+	t.Helper()
+
+	require.Eventually(t, func() bool { return w.beatCount(t) > before }, 2*time.Second, 20*time.Millisecond)
+
+	count := w.beatCount(t)
+	require.LessOrEqual(t, count, before+sent)
+
+	return count
+}
+
+// signedFrom builds the SP2 payloads of sendUDPExpectReply, one counter per
+// attempt starting at first.
+func (w *wireSetup) signedFrom(first int64) func(attempt int) string {
+	slug := w.checkSlug()
+
+	return func(attempt int) string {
+		return heartbeatpush.SignSP2(w.org.Slug, slug, testToken, 0, first+int64(attempt), "")
+	}
 }
 
 // udpAttempts bounds the retransmissions of a datagram that must get through,
@@ -131,9 +150,10 @@ func TestWireUDPAcceptsAndRecords(t *testing.T) {
 
 	w := newWireSetup(t)
 
-	reply := w.sendUDPExpectReply(t, "SP1 "+w.org.Slug+"/"+w.checkSlug()+" "+testToken)
+	line := "SP1 " + w.org.Slug + "/" + w.checkSlug() + " " + testToken
+	reply, sent := w.sendUDPExpectReply(t, func(int) string { return line })
 	r.Equal("OK\n", string(reply))
-	r.Eventually(func() bool { return w.beatCount(t) == 1 }, 2*time.Second, 20*time.Millisecond)
+	w.requireBeats(t, 0, sent)
 }
 
 // TestWireUDPFailuresAreIndistinguishable is the no-oracle property measured on
@@ -151,8 +171,9 @@ func TestWireUDPFailuresAreIndistinguishable(t *testing.T) {
 
 	// Burn one signed counter so the replay case below is a genuine replay.
 	replayed := heartbeatpush.SignSP2(w.org.Slug, slug, testToken, 0, 5, "")
-	r.Equal("OK\n", string(w.sendUDPExpectReply(t, replayed)), "positive control")
-	r.Eventually(func() bool { return w.beatCount(t) == 1 }, 2*time.Second, 20*time.Millisecond)
+	reply, sent := w.sendUDPExpectReply(t, w.signedFrom(5))
+	r.Equal("OK\n", string(reply), "positive control")
+	recorded := w.requireBeats(t, 0, sent)
 
 	for name, payload := range map[string]string{
 		"nonexistent org":   "SP1 no-such-org/" + slug + " " + testToken,
@@ -169,11 +190,12 @@ func TestWireUDPFailuresAreIndistinguishable(t *testing.T) {
 	}
 
 	// None of them recorded anything either.
-	r.Equal(1, w.beatCount(t))
+	r.Equal(recorded, w.beatCount(t))
 
 	// Positive control again, so the silences above are not a dead listener.
-	r.Equal("OK\n", string(w.sendUDPExpectReply(t, heartbeatpush.SignSP2(w.org.Slug, slug, testToken, 0, 6, ""))))
-	r.Eventually(func() bool { return w.beatCount(t) == 2 }, 2*time.Second, 20*time.Millisecond)
+	reply, sent = w.sendUDPExpectReply(t, w.signedFrom(10))
+	r.Equal("OK\n", string(reply))
+	w.requireBeats(t, recorded, sent)
 }
 
 // TestWireTCPOpenConnectionRecordsNothing measures the liveness rule against a
@@ -232,6 +254,7 @@ func TestWireSP1RejectedOnRequireHMACCheck(t *testing.T) {
 	r.Zero(w.beatCount(t))
 
 	// Positive control: the signed form on the same check is accepted.
-	r.Equal("OK\n", string(w.sendUDPExpectReply(t, heartbeatpush.SignSP2(w.org.Slug, slug, testToken, 0, 1, ""))))
-	r.Eventually(func() bool { return w.beatCount(t) == 1 }, 2*time.Second, 20*time.Millisecond)
+	reply, sent := w.sendUDPExpectReply(t, w.signedFrom(1))
+	r.Equal("OK\n", string(reply))
+	w.requireBeats(t, 0, sent)
 }
