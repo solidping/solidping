@@ -810,4 +810,32 @@ test.describe("Public live demo", () => {
       page.getByTestId("status-page-add-section-button"),
     ).toHaveCount(0);
   });
+
+  // PATCH .../status-pages/:uid is outside the demo write allowlist: a visitor
+  // may try presets and CSS in the preview, but no save is offered.
+  test("the appearance page keeps the presets and offers no save to a demo session", async ({
+    page,
+    request,
+  }) => {
+    const org = (await demoConfig(request))?.orgSlug as string;
+
+    await page.goto("orgs/test/login?demo=1");
+    await expect(page.getByTestId("demo-banner")).toBeVisible({
+      timeout: 20000,
+    });
+
+    await page.goto(`orgs/${org}/status-pages/demo/appearance`);
+    await expect(page.getByTestId("theme-save-demo-note")).toBeVisible({
+      timeout: 20000,
+    });
+    await expect(page.getByTestId("custom-css-save-demo-note")).toBeVisible();
+
+    const preset = page.getByTestId("theme-presets").getByRole("button").nth(1);
+    await preset.click();
+    await page.getByTestId("custom-css-input").fill(":root { --brand: red; }");
+
+    await expect(page.getByTestId("theme-save")).toHaveCount(0);
+    await expect(page.getByTestId("theme-reset")).toHaveCount(0);
+    await expect(page.getByTestId("custom-css-save")).toHaveCount(0);
+  });
 });
