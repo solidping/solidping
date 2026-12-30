@@ -104,7 +104,7 @@
     },
     "features/audit-log.md": {
       "sourceHash": "sha256:b0660521c50be5afeb31677debec70ac92ba77faf817f7f4ea98628416bae34c",
-      "translatedHash": "sha256:f515fee5fef4aef936d541a120783dec997aeedf11a274ebad2987f8904e8d3b"
+      "translatedHash": "sha256:837c089f7eb396289c8efd76050d2bc74745e2f7d787fc7afd3281efefedb0b9"
     },
     "features/browser-sealed-secrets.md": {
       "sourceHash": "sha256:8212789347dcd131f10b76d3438d22ee0ba68688349c12adc7badfa3b4f58899",
@@ -151,8 +151,8 @@
       "translatedHash": "sha256:43ab34a9cb92b054448ca2ae3f6aeedd6163c03886311f2d12a15167c96aea05"
     },
     "features/events.md": {
-      "sourceHash": "sha256:f3c393c41731f37623f2d25d991345d97662b5dd8ee65fca53e19f1683612e03",
-      "translatedHash": "sha256:ef3615ded91fdd2b1105c42aa0f429952b11c8e0d8d8ed5a4c47c028d28cd8bf"
+      "sourceHash": "sha256:ec946b26682737ab856a9715c531ffc788af5d026de005c03f15aaaceef293ca",
+      "translatedHash": "sha256:f976259f76897707be171d4d71531f173aaa62f4d1a8e44ad2d4b91492420f0e"
     },
     "features/evidence-api.md": {
       "sourceHash": "sha256:ae5e9bdcb9b5489fdf36f0f281446bb88c24e8af1061134a5d34f5d5979fff2c",
