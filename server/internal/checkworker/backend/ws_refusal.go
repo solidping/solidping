@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -27,7 +28,8 @@ var errReenrollRefused = errors.New("enrolling again failed")
 // connection gets it at once, without a dial.
 type RefusedError struct {
 	// Status is the HTTP status of the refused reconnect: 403 for a revoked
-	// agent, 401 for one the server does not accept.
+	// agent, 401 for one the server does not accept, 429 for one that restarts
+	// too often.
 	Status int
 	// RetryIn is the time left before the next dial.
 	RetryIn time.Duration
@@ -40,6 +42,26 @@ func (e *RefusedError) Error() string {
 }
 
 func (e *RefusedError) Unwrap() error { return e.Err }
+
+// tooManyBootsError is ErrTooManyBoots with the wait the server asked for.
+type tooManyBootsError struct {
+	retryAfter time.Duration
+}
+
+func (e *tooManyBootsError) Error() string { return ErrTooManyBoots.Error() }
+
+func (e *tooManyBootsError) Is(target error) bool { return target == ErrTooManyBoots }
+
+// retryAfterOf reads a Retry-After in seconds, 0 when there is none. It is
+// capped like any other wait between two refused dials.
+func retryAfterOf(resp *http.Response) time.Duration {
+	seconds, err := strconv.Atoi(resp.Header.Get("Retry-After"))
+	if err != nil || seconds < 0 {
+		return 0
+	}
+
+	return time.Duration(min(seconds, int(maxRefusalBackoff.Seconds()))) * time.Second
+}
 
 // refusal is the refusal in progress, the zero value when there is none.
 type refusal struct {
@@ -84,6 +106,8 @@ func (b *WSBackend) refusalStatus(err error) int {
 	switch {
 	case errors.Is(err, ErrAgentRevoked):
 		return http.StatusForbidden
+	case errors.Is(err, ErrTooManyBoots):
+		return http.StatusTooManyRequests
 	case errors.Is(err, errReenrollRefused),
 		errors.Is(err, ErrAuthRefused) && b.enrollmentToken == "":
 		return http.StatusUnauthorized
@@ -111,6 +135,12 @@ func (b *WSBackend) noteDialFailure(ctx context.Context, err error) error {
 
 	delay := min(max(previous.delay*2, refusalBackoff), maxRefusalBackoff)
 	retryIn := jitterDuration(delay)
+
+	var tooMany *tooManyBootsError
+	if errors.As(err, &tooMany) {
+		retryIn = max(retryIn, tooMany.retryAfter)
+	}
+
 	b.refusal = refusal{err: err, status: status, delay: delay, nextDial: b.now().mono.Add(retryIn)}
 	agentUID := b.identity.AgentUID
 	b.mu.Unlock()
@@ -134,6 +164,9 @@ func (b *WSBackend) refusalMessage(status int) string {
 	switch {
 	case status == http.StatusForbidden:
 		return "this agent was revoked: remove its stored identity and enroll it again with a new token, or stop it"
+	case status == http.StatusTooManyRequests:
+		return "the server holds this agent back: too many of its processes started in a short time; " +
+			"find what restarts it, or what else runs with its keys"
 	case b.enrollmentToken != "":
 		return "the server accepts neither this agent nor its enrollment token: " +
 			"the agent was deleted, or its clock is wrong; set a new enrollment token, check the clock, or stop it"
