@@ -135,6 +135,55 @@ describe("CheckAgentNotice", () => {
     expect(screen.queryByTestId("check-agent-link")).toBeNull();
   });
 
+  const warned = (code: string, extra: Partial<Check> = {}) =>
+    ({
+      ...check(umbrel),
+      regionWarnings: [{ name: "agentUid", code, message: "server text" }],
+      ...extra,
+    }) as Check;
+
+  it.each([
+    ["AGENT_CANNOT_RUN_TYPE", "cannotRun"],
+    ["AGENT_NO_ICMP", "noIcmp"],
+    ["AGENT_CANNOT_READ_SECRETS", "secrets"],
+  ])("offers an editor to change where it runs on %s, not a viewer", (code, key) => {
+    render(<CheckAgentNotice org="acme" check={warned(code)} isAdmin={false} />);
+    expect(screen.getByTestId(`check-agent-change-${key}`).textContent).toBe("Change where it runs");
+    cleanup();
+
+    render(<CheckAgentNotice org="acme" check={warned(code, { canEdit: false })} isAdmin={false} />);
+    expect(screen.getByTestId(`check-agent-warning-${key}`)).toBeTruthy();
+    expect(screen.queryByTestId(`check-agent-change-${key}`)).toBeNull();
+  });
+
+  it("offers an editor to change where it runs when the agent is away, not a viewer", () => {
+    const away = check({ ...umbrel, status: "offline" });
+    render(<CheckAgentNotice org="acme" check={away} isAdmin={false} />);
+    expect(screen.getByTestId("check-agent-change-away")).toBeTruthy();
+    cleanup();
+
+    render(<CheckAgentNotice org="acme" check={{ ...away, canEdit: false }} isAdmin={false} />);
+    expect(screen.queryByTestId("check-agent-change-away")).toBeNull();
+  });
+
+  it("offers no change for the monitor warning", () => {
+    render(<CheckAgentNotice org="acme" check={warned("AGENT_NOT_MONITORED")} isAdmin />);
+    expect(screen.queryByRole("link", { name: "Change where it runs" })).toBeNull();
+    expect(screen.queryByTestId("check-agent-change-notMonitored")).toBeNull();
+  });
+
+  it.each([
+    ["AGENT_CANNOT_RUN_TYPE", "cannotRun", "umbrel cannot run this type of check, so it has no data."],
+    ["AGENT_NO_ICMP", "noIcmp", "umbrel cannot send ICMP pings, so the check has no data."],
+  ])("speaks in the present on a stale check (%s)", (code, key, text) => {
+    render(<CheckAgentNotice org="acme" check={warned(code, { status: "stale" })} isAdmin />);
+    expect(screen.getByTestId(`check-agent-warning-${key}`).textContent).toContain(text);
+    cleanup();
+
+    render(<CheckAgentNotice org="acme" check={warned(code, { status: "up" })} isAdmin />);
+    expect(screen.getByTestId(`check-agent-warning-${key}`).textContent).toContain("will not run there");
+  });
+
   it("shows nothing for any agent", () => {
     const { container } = render(<CheckAgentNotice org="acme" check={check()} isAdmin />);
     expect(container.textContent).toBe("");

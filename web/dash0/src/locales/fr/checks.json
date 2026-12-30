@@ -2584,8 +2584,10 @@
     "warnings": {
       "suggested": "Ce contrôle observe la machine de l'agent. Choisissez l'agent sur lequel il s'exécute.",
       "cannotRun": "{{agent}} ne prend pas en charge ce type de contrôle : le contrôle ne s'y exécutera pas.",
+      "cannotRunStale": "{{agent}} ne peut pas exécuter ce type de contrôle, il n'a donc aucune donnée.",
       "cannotRunRelay": "{{agent}} ne peut pas exécuter lui-même ce type de contrôle, qui ne s'exécute donc pas. {{location}} peut le relayer : les serveurs de SolidPing exécutent le contrôle, et un agent de {{location}} ouvre la connexion.",
       "noIcmp": "{{agent}} ne peut pas envoyer de pings ICMP : le contrôle ne s'y exécutera pas.",
+      "noIcmpStale": "{{agent}} ne peut pas envoyer de pings ICMP, le contrôle n'a donc aucune donnée.",
       "secrets": "{{agent}} ne peut pas encore lire les secrets de ce contrôle. Le contrôle ne s'exécutera pas tant qu'ils ne lui sont pas partagés ou saisis à nouveau.",
       "notMonitored": "Personne n'est alerté si {{agent}} passe hors ligne : le moniteur de son emplacement est désactivé."
     },
@@ -2598,6 +2600,7 @@
     },
     "runsOn": "S'exécute sur {{agent}}",
     "openAgent": "Ouvrir l'agent",
+    "changeRunsOn": "Changer où il s'exécute",
     "away": {
       "offline": "{{agent}} est hors ligne",
       "revoked": "{{agent}} a été révoqué",
