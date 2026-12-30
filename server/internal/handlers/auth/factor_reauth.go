@@ -58,6 +58,12 @@ const (
 	// token it mints (Claims.MFA). Absent means false.
 	keySignedInMFA = "signed_in_mfa"
 
+	// keySignInMethod is the refresh-row property holding the method of the
+	// primary sign-in that opened the session (AuthMethodPassword, "oidc", ...),
+	// without the second factor. Refresh copies it into every access token it
+	// mints (Claims.SignInMethod, spec 2026-12-30-02).
+	keySignInMethod = "sign_in_method"
+
 	// totpSetupPurpose signs the token Setup2FA hands out and Confirm2FA
 	// requires: the proof that the secret came from a re-authenticated setup.
 	totpSetupPurpose     = "totp-setup"
@@ -75,24 +81,29 @@ func callerAuthTime(ctx context.Context) int64 {
 }
 
 // sessionSignIn is what a session remembers of the sign-in that opened it:
-// when it happened (Claims.AuthTime) and whether it proved a second factor
-// (Claims.MFA). Refreshes, org switches and the other session-to-session mints
-// carry it over unchanged: they never upgrade it.
+// when it happened (Claims.AuthTime), whether it proved a second factor
+// (Claims.MFA) and how it was done (Claims.SignInMethod). Refreshes, org
+// switches and the other session-to-session mints carry it over unchanged: they
+// never upgrade it.
 type sessionSignIn struct {
-	at  int64
-	mfa bool
+	at     int64
+	mfa    bool
+	method string
+	// delegated marks a credential that is not a session (see
+	// Claims.isDelegated). It is never stored.
+	delegated bool
 }
 
-// freshSignIn is a primary sign-in happening now.
-func freshSignIn(mfa bool) sessionSignIn {
-	return sessionSignIn{at: time.Now().Unix(), mfa: mfa}
+// freshSignIn is a primary sign-in with method happening now.
+func freshSignIn(method string, mfa bool) sessionSignIn {
+	return sessionSignIn{at: time.Now().Unix(), mfa: mfa, method: method}
 }
 
 // callerSignIn is the sign-in carried by the request's session, zero when
 // there is none.
 func callerSignIn(ctx context.Context) sessionSignIn {
 	if claims, ok := ctx.Value(base.ContextKeyClaims).(*Claims); ok && claims != nil {
-		return sessionSignIn{at: claims.AuthTime, mfa: claims.MFA}
+		return sessionSignIn{at: claims.AuthTime, mfa: claims.MFA, method: claims.SignInMethod}
 	}
 
 	return sessionSignIn{}
@@ -102,15 +113,17 @@ func callerSignIn(ctx context.Context) sessionSignIn {
 func stampSignIn(row *models.UserToken, signIn sessionSignIn) {
 	stampSignedInAt(row, signIn.at)
 
-	if !signIn.mfa {
-		return
-	}
-
 	if row.Properties == nil {
 		row.Properties = models.JSONMap{}
 	}
 
-	row.Properties[keySignedInMFA] = true
+	if signIn.mfa {
+		row.Properties[keySignedInMFA] = true
+	}
+
+	if signIn.method != "" {
+		row.Properties[keySignInMethod] = signIn.method
+	}
 }
 
 // signInOf reads the sign-in recorded on a refresh row. Rows written before
@@ -122,7 +135,24 @@ func signInOf(row *models.UserToken) sessionSignIn {
 
 	mfa, _ := row.Properties[keySignedInMFA].(bool)
 
-	return sessionSignIn{at: signedInAtOf(row), mfa: mfa}
+	method, _ := row.Properties[keySignInMethod].(string)
+	if method == "" {
+		// A row written before the property existed: the method of the sign-in
+		// is in its provenance, unless the session comes from an org switch.
+		method = createdWithMethod(row)
+	}
+
+	return sessionSignIn{at: signedInAtOf(row), mfa: mfa, method: method}
+}
+
+// createdWithMethod is the first factor recorded in the provenance of a refresh
+// row, "" when there is none.
+func createdWithMethod(row *models.UserToken) string {
+	createdWith, _ := row.Properties[keyCreatedWith].(map[string]any)
+	method, _ := createdWith[keyMethod].(string)
+	first, _, _ := strings.Cut(method, "+")
+
+	return first
 }
 
 // callerIsImpersonation reports whether the request runs on an impersonation

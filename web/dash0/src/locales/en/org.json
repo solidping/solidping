@@ -127,6 +127,14 @@
         "maintenance_window_all": "Maintenance windows"
       }
     },
+    "requireSso": {
+      "title": "Single sign-on",
+      "description": "Require members to sign in with your identity provider. Sessions opened any other way are refused at once. API tokens that already exist keep working.",
+      "label": "Require {{provider}}",
+      "fallback": "If the identity provider is down, owners can still sign in with a passkey, or with a password and an authenticator app.",
+      "noFallback": "No owner could sign in if the identity provider went down. Add a passkey, or a password and an authenticator app, to an owner's account.",
+      "actorNotSso": "Sign in with this provider first, then require it. Otherwise you would lock yourself out."
+    },
     "requireTwoFactor": {
       "title": "Two-factor authentication",
       "description": "Require every member to have an authenticator app or a passkey before they can use this organization.",

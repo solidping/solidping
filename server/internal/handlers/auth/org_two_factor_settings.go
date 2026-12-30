@@ -134,7 +134,7 @@ func (s *Service) updateRequireTwoFactor(ctx context.Context, org *models.Organi
 	}
 
 	audit.Record(ctx, s.db, org.UID, eventType,
-		audit.Target{Type: "organization", UID: org.UID, Name: org.Slug},
+		audit.Target{Type: auditTargetOrganization, UID: org.UID, Name: org.Slug},
 		models.JSONMap{
 			"actorUid":                audit.ActorFromContext(ctx).UserUID,
 			"membersWithoutTwoFactor": len(without),

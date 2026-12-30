@@ -250,6 +250,6 @@ func TestDisable2FASendsNotice(t *testing.T) {
 	r.Equal(newEmail, stored.Email)
 
 	_, err = svc.completeLoginAfter2FA(ctx, stored, org.Slug, string(models.MemberRoleAdmin),
-		AuthMethodLDAP, freshSignIn(true), Context{})
+		AuthMethodLDAP, freshSignIn(AuthMethodPassword, true), Context{})
 	r.NoError(err)
 }

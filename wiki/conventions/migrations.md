@@ -29,6 +29,11 @@ Read when creating or modifying migration files, tables, columns or indexes.
 - Use the plain `.up.sql` name only when the file needs autocommit: SQLite `PRAGMA foreign_keys`
   (a no-op inside a transaction; see 005, 009, 010) and PostgreSQL `CREATE INDEX CONCURRENTLY`.
   Say why in the file header.
+- **Lock conflicts (PostgreSQL).** The previous version still runs during a rollout. Each `.tx`
+  migration runs with a 3 s `lock_timeout`. A lock timeout (`55P03`) or a deadlock (`40P01`) rolls
+  it back and starts it again, up to 6 attempts, with a WARN naming the migration
+  (`postgres/migrate_retry.go`). A plain `.up.sql` file gets neither: `CREATE INDEX CONCURRENTLY`
+  waits for older transactions by design.
 - Never rename the existing files: they are recorded on every install.
 - SQLite builds a brand new database under `solidping.db.init` and renames it when fully
   migrated; an existing one is copied to `solidping.db.pre-<first pending>.bak` before pending

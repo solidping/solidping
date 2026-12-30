@@ -42,6 +42,7 @@ export interface HandoffExchangeResponse {
     demo?: boolean;
     twoFactorEnrollmentRequired?: boolean;
     twoFactorStepUpRequired?: boolean;
+    ssoRequired?: { name: string; type: string }[];
   };
   organization?: { uid: string; slug: string; name?: string };
   organizations?: { slug: string; name?: string; logoUrl?: string | null; role: string }[];

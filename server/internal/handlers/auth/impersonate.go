@@ -197,7 +197,7 @@ func (s *Service) Impersonate(
 		TokenType:   tokenTypeBearer,
 		// An impersonation token is not an interactive sign-in: the step-up
 		// never applies to it (spec 2026-12-20-02).
-		User:         s.sessionUserInfo(ctx, target, role, org, true),
+		User:         s.sessionUserInfo(ctx, target, role, org, sessionSignIn{mfa: true, delegated: true}),
 		Organization: newOrganizationInfo(org),
 	}, nil
 }

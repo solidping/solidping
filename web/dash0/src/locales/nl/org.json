@@ -127,6 +127,14 @@
         "maintenance_window_all": "Onderhoudsvensters"
       }
     },
+    "requireSso": {
+      "title": "Single sign-on (SSO)",
+      "description": "Verplicht leden om in te loggen met je identiteitsprovider. Sessies die anders zijn geopend, worden direct geweigerd. Bestaande API-tokens blijven werken.",
+      "label": "{{provider}} verplichten",
+      "fallback": "Als de identiteitsprovider eruit ligt, kunnen eigenaren nog steeds inloggen met een passkey, of met een wachtwoord en een authenticator-app.",
+      "noFallback": "Geen enkele eigenaar zou kunnen inloggen als de identiteitsprovider uitvalt. Voeg een passkey, of een wachtwoord en een authenticator-app, toe aan het account van een eigenaar.",
+      "actorNotSso": "Log eerst in met deze provider en verplicht hem daarna. Anders sluit je jezelf buiten."
+    },
     "requireTwoFactor": {
       "title": "Tweestapsverificatie",
       "description": "Verplicht elk lid om een authenticator-app of een passkey te hebben voordat het deze organisatie kan gebruiken.",

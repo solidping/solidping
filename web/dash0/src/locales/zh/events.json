@@ -103,6 +103,8 @@
     "org.settings_updated": "组织设置更新",
     "org.two_factor_requirement.enabled": "已要求双重验证",
     "org.two_factor_requirement.disabled": "已取消双重验证要求",
+    "org.sso_requirement.enabled": "已启用单点登录要求",
+    "org.sso_requirement.disabled": "已停用单点登录要求",
     "org.access_review.completed": "访问审查已完成",
     "org.audit_log.exported": "审计日志已导出",
     "org.evidence_pack.generated": "证据包已生成",

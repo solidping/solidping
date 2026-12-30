@@ -907,6 +907,23 @@ auth:
 
 Chaque organisation se comporte alors comme si son réglage était actif, l'interrupteur est affiché verrouillé dans les paramètres, et le désactiver répond `409 TWO_FACTOR_ENFORCED_BY_SERVER`.
 
+### Exiger l'authentification unique (SSO) {#requiring-single-sign-on}
+
+*Depuis la v0.81*, un propriétaire ou un administrateur peut exiger que chaque membre d'une organisation se connecte avec votre fournisseur d'identité : **Organisation → Paramètres → Authentification unique (SSO)**. La carte affiche un interrupteur par fournisseur parmi OIDC, SAML et LDAP, et seulement si le serveur en a un de configuré. Si plusieurs sont activés, les membres peuvent utiliser n'importe lequel.
+
+- Activez-le depuis une session ouverte avec ce fournisseur (sinon `409 SSO_REQUIRED_FOR_ACTOR`) : cela prouve qu'il fonctionne, et vous ne pouvez pas perdre votre propre accès.
+- L'effet est immédiat, y compris sur les sessions déjà ouvertes. Une session ouverte autrement (mot de passe, clé d'accès, GitHub, Google...) reçoit `403` avec le code `SSO_REQUIRED` sur cette organisation, et le tableau de bord propose de se reconnecter avec le fournisseur. Rafraîchir la session ou changer d'organisation ne change pas la façon dont elle a été ouverte.
+- Le réglage est propre à chaque organisation : le membre garde l'accès à ses autres organisations.
+- L'activation et la désactivation sont enregistrées dans le journal d'audit de l'organisation (`org.sso_requirement.enabled` / `.disabled`).
+
+**Quand le fournisseur d'identité est en panne**, les propriétaires (et les super-administrateurs) peuvent toujours se connecter avec une clé d'accès, ou avec un mot de passe et une application d'authentification. Un mot de passe seul ne suffit pas, et les administrateurs et les autres membres doivent attendre. La page des paramètres vous avertit quand aucun propriétaire n'a l'un ou l'autre : configurez-le avant d'en avoir besoin. Le mot de passe ne fonctionne que si la connexion locale est activée.
+
+**Les jetons d'API** existants continuent de fonctionner, de même que les autorisations OAuth (MCP). En créer un nouveau, approuver un appareil ou autoriser une application demande une session ouverte par authentification unique (`403 SSO_REQUIRED_FOR_TOKEN`) : un jeton ne peut donc pas en créer un autre. Révoquez les jetons que vous ne voulez pas garder dans **Organisation → Jetons**.
+
+L'authentification unique ne remplace pas le second facteur de SolidPing : une organisation qui exige aussi la double authentification demande les deux. Google et Microsoft ne peuvent pas encore être exigés, car s'y connecter ne prouve pas que le compte appartient à votre entreprise.
+
+Par l'API, `requiredSsoProviders` dans `PATCH /api/v1/orgs/{org}/settings` prend une liste parmi `oidc`, `saml` et `ldap` ; une liste vide accepte de nouveau toutes les méthodes de connexion.
+
 ## Fichier de configuration {#configuration-file}
 
 ```yaml

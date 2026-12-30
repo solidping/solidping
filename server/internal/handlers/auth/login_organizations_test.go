@@ -52,7 +52,7 @@ func TestCompleteLoginAfter2FAReturnsOrganizations(t *testing.T) {
 
 		resp, err := fixture.svc.completeLoginAfter2FA(ctx, user, fixture.org.Slug,
 			string(models.MemberRoleAdmin),
-			withSecondFactor(AuthMethodPassword, SecondFactorTOTP), freshSignIn(true), Context{})
+			withSecondFactor(AuthMethodPassword, SecondFactorTOTP), freshSignIn(AuthMethodPassword, true), Context{})
 		require.NoError(t, err)
 		require.ElementsMatch(t, want, slugsOf(resp.Organizations))
 	})
@@ -65,7 +65,7 @@ func TestCompleteLoginAfter2FAReturnsOrganizations(t *testing.T) {
 		// nothing to offer the user but the org-less screen.
 		resp, err := fixture.svc.completeLoginAfter2FA(ctx, user, "",
 			string(models.MemberRoleAdmin),
-			withSecondFactor(AuthMethodPassword, SecondFactorRecoveryCode), freshSignIn(true), Context{})
+			withSecondFactor(AuthMethodPassword, SecondFactorRecoveryCode), freshSignIn(AuthMethodPassword, true), Context{})
 		require.NoError(t, err)
 		require.ElementsMatch(t, want, slugsOf(resp.Organizations))
 	})

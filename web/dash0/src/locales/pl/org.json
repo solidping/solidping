@@ -131,6 +131,14 @@
         "maintenance_window_all": "Okna serwisowe"
       }
     },
+    "requireSso": {
+      "title": "Logowanie jednokrotne (SSO)",
+      "description": "Wymagaj, aby członkowie logowali się przez Twojego dostawcę tożsamości. Sesje otwarte inaczej są natychmiast odrzucane. Istniejące tokeny API nadal działają.",
+      "label": "Wymagaj {{provider}}",
+      "fallback": "Gdy dostawca tożsamości nie działa, właściciele nadal mogą zalogować się kluczem dostępu albo hasłem i aplikacją uwierzytelniającą.",
+      "noFallback": "Żaden właściciel nie mógłby się zalogować, gdyby dostawca tożsamości przestał działać. Dodaj klucz dostępu albo hasło i aplikację uwierzytelniającą do konta właściciela.",
+      "actorNotSso": "Najpierw zaloguj się przez tego dostawcę, a potem go wymagaj. W przeciwnym razie utracisz własny dostęp."
+    },
     "requireTwoFactor": {
       "title": "Uwierzytelnianie dwuskładnikowe",
       "description": "Wymagaj od każdego członka aplikacji uwierzytelniającej lub klucza dostępu (passkey), zanim będzie mógł korzystać z tej organizacji.",

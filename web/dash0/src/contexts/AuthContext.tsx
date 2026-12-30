@@ -19,6 +19,7 @@ import {
   getExpiresAt,
   getExpiresInSeconds,
   redirectToPasswordChange,
+  redirectToSSORequired,
   redirectToTwoFactorEnrollment,
   TWO_FACTOR_ENROLL_REQUIRED,
   TWO_FACTOR_STEP_UP,
@@ -73,6 +74,14 @@ interface User {
   // 2026-10-21-01). undefined when the response carried none (an older
   // server); {} when nothing is saved yet.
   preferences?: UserPreferences;
+  // See SessionUser.ssoRequired. Read by the single sign-on screen.
+  ssoRequired?: SSOProvider[];
+}
+
+/** An identity provider an org can require. */
+export interface SSOProvider {
+  name: string;
+  type: string;
 }
 
 export interface ImpersonationInfo {
@@ -118,6 +127,9 @@ export interface LoginResult {
   // applyLoginResponse already sent the browser to the security page, so the
   // caller must not navigate anywhere else.
   twoFactorEnrollmentRequired?: boolean;
+  // Set when the org refuses sessions opened this way (spec 2026-12-30-02):
+  // applyLoginResponse already sent the browser to the single sign-on screen.
+  ssoRequired?: boolean;
 }
 
 // RenamedOrgSession is the session half of the PATCH /orgs/:org response.
@@ -156,6 +168,8 @@ export interface DeletedOrgSession {
     twoFactorEnrollmentRequired?: boolean;
     // See SessionUser.twoFactorStepUpRequired.
     twoFactorStepUpRequired?: boolean;
+    // See SessionUser.ssoRequired.
+    ssoRequired?: SSOProvider[];
   };
   organization?: SessionOrganization;
   organizations?: OrganizationSummary[];
@@ -288,6 +302,8 @@ interface AuthResponse {
     twoFactorEnrollmentRequired?: boolean;
     // See SessionUser.twoFactorStepUpRequired.
     twoFactorStepUpRequired?: boolean;
+    // See SessionUser.ssoRequired.
+    ssoRequired?: SSOProvider[];
   };
   organization?: SessionOrganization;
   organizations?: OrganizationSummary[];
@@ -324,6 +340,8 @@ interface MeResponse {
     twoFactorEnrollmentRequired?: boolean;
     // See SessionUser.twoFactorStepUpRequired.
     twoFactorStepUpRequired?: boolean;
+    // See SessionUser.ssoRequired.
+    ssoRequired?: SSOProvider[];
   };
   // Optional — a zero-org session (a user who belongs to no organization yet)
   // gets a 200 from /auth/me with no organization. Mirrors the sibling
@@ -368,6 +386,17 @@ interface SessionUser {
   // has a second factor, and the session did not prove one (specs
   // 2026-12-20-02 and 2026-12-29-05).
   twoFactorStepUpRequired?: boolean;
+  // The identity providers to sign in with again, when the org of this session
+  // requires single sign-on and refuses how it was opened (spec 2026-12-30-02).
+  ssoRequired?: SSOProvider[];
+}
+
+/**
+ * Whether the page is redeeming the code of a provider sign-in. Read from the
+ * path alone: the page takes the code out of the address at once.
+ */
+function isCompletingSignIn(): boolean {
+  return window.location.pathname === `${import.meta.env.VITE_BASE_URL || ""}/auth/complete`;
 }
 
 // Delays before retrying /auth/me on a cold page load. A returning visitor's
@@ -408,6 +437,7 @@ function toUser(user: SessionUser, impersonation?: ImpersonationInfo | null): Us
     impersonation,
     mustChangePassword: Boolean(user.mustChangePassword),
     preferences: user.preferences,
+    ssoRequired: user.ssoRequired,
   };
 }
 
@@ -597,8 +627,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // A stored session restored on a cold page load never saw a login
       // response, so this is where such a tab discovers it is confined to the
       // rotation screen.
-      if (data.user.mustChangePassword) {
+      if (isCompletingSignIn()) {
+        // The stored session is about to be replaced by the one the page is
+        // redeeming, whose own answer says where to go. Leaving now would drop
+        // the sign-in: a session refused for want of single sign-on would come
+        // back to the same screen for ever (spec 2026-12-30-02).
+      } else if (data.user.mustChangePassword) {
         redirectToPasswordChange();
+      } else if (data.user.ssoRequired?.length) {
+        // The org refuses how this session was opened (spec 2026-12-30-02).
+        redirectToSSORequired(data.organization?.slug);
       } else if (data.user.twoFactorEnrollmentRequired) {
         // Same for an org that requires two-factor authentication: a restored
         // tab goes to the enrolment page rather than into a wall of 403s.
@@ -693,6 +731,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionOrganization(data.organization ?? null);
 
     setUser(toUser(data.user));
+
+    // The org signed into requires single sign-on and refuses this session
+    // (spec 2026-12-30-02): it is stored, so that the user can still open their
+    // other orgs, and the browser goes to the screen that offers the provider.
+    if (data.user.ssoRequired?.length) {
+      setOrganizations(data.organizations || []);
+      redirectToSSORequired(resolvedOrg);
+      return {
+        loginAction: "",
+        organizations: data.organizations || [],
+        resolvedOrg,
+        ssoRequired: true,
+      };
+    }
 
     // The org signed into requires a second factor this account lacks (spec
     // 2026-12-13-10): the session is stored, the browser goes to enrol.

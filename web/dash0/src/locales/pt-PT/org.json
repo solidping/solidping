@@ -127,6 +127,14 @@
         "maintenance_window_all": "Janelas de manutenção"
       }
     },
+    "requireSso": {
+      "title": "Início de sessão único (SSO)",
+      "description": "Exija que os membros iniciem sessão com o seu fornecedor de identidade. As sessões abertas de outra forma são recusadas de imediato. Os tokens de API existentes continuam a funcionar.",
+      "label": "Exigir {{provider}}",
+      "fallback": "Se o fornecedor de identidade estiver em baixo, os proprietários podem iniciar sessão com uma chave de acesso, ou com uma palavra-passe e uma aplicação de autenticação.",
+      "noFallback": "Nenhum proprietário conseguiria iniciar sessão se o fornecedor de identidade falhasse. Adicione uma chave de acesso, ou uma palavra-passe e uma aplicação de autenticação, à conta de um proprietário.",
+      "actorNotSso": "Inicie sessão primeiro com este fornecedor e só depois o exija. Caso contrário, perderia o seu próprio acesso."
+    },
     "requireTwoFactor": {
       "title": "Autenticação de dois fatores",
       "description": "Exige que cada membro tenha uma aplicação autenticadora ou uma chave de acesso antes de poder usar esta organização.",

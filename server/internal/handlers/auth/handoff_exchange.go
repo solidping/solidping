@@ -82,7 +82,14 @@ func (s *Service) ExchangeHandoffCode(ctx context.Context, code, verifier string
 		}, nil
 	}
 
-	info, err := s.GetUserInfo(ctx, &Claims{UserUID: session.UserUID, OrgSlug: session.OrgSlug})
+	claims := &Claims{UserUID: session.UserUID, OrgSlug: session.OrgSlug}
+	// How the user signed in is in the token: the org's sign-in requirements
+	// are judged on it.
+	if minted, parseErr := s.ValidateToken(ctx, session.AccessToken); parseErr == nil {
+		claims.SignInMethod, claims.MFA = minted.SignInMethod, minted.MFA
+	}
+
+	info, err := s.GetUserInfo(ctx, claims)
 	if err != nil {
 		if errors.Is(err, ErrUserNotFound) {
 			return nil, authhandoff.ErrInvalidCode

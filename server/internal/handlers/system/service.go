@@ -272,6 +272,7 @@ func applyActivationEvent(row *ActivationFunnelRow, event *models.Event) {
 		models.EventTypeConfigApplied, models.EventTypeOrgSettingsUpdated, models.EventTypeOrgAuditLogExported,
 		models.EventTypeOrgAccessReviewCompleted, models.EventTypeOrgEvidencePackGenerated,
 		models.EventTypeOrgTwoFactorRequirementEnabled, models.EventTypeOrgTwoFactorRequirementDisabled,
+		models.EventTypeOrgSSORequirementEnabled, models.EventTypeOrgSSORequirementDisabled,
 		models.EventTypeDiscoveryScanStarted, models.EventTypeDiscoveryScanCanceled,
 		models.EventTypeDiscoveryChunkRefused:
 		// Filter only requested activation events; these branches

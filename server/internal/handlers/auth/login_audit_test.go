@@ -531,7 +531,7 @@ func TestEverySessionFunnelEmitsLoginSucceeded(t *testing.T) {
 
 				_, err := f.svc.completeLoginAfter2FA(ctx, user, f.org.Slug,
 					string(models.MemberRoleAdmin),
-					withSecondFactor(AuthMethodPassword, SecondFactorTOTP), freshSignIn(true),
+					withSecondFactor(AuthMethodPassword, SecondFactorTOTP), freshSignIn(AuthMethodPassword, true),
 					Context{RemoteAddr: "203.0.113.7"})
 
 				return err
@@ -545,7 +545,7 @@ func TestEverySessionFunnelEmitsLoginSucceeded(t *testing.T) {
 
 				_, err := f.svc.completeLoginAfter2FA(ctx, user, f.org.Slug,
 					string(models.MemberRoleAdmin),
-					withSecondFactor(AuthMethodLDAP, SecondFactorRecoveryCode), freshSignIn(true),
+					withSecondFactor(AuthMethodLDAP, SecondFactorRecoveryCode), freshSignIn(AuthMethodPassword, true),
 					Context{})
 
 				return err

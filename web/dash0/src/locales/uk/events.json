@@ -103,6 +103,8 @@
     "org.settings_updated": "Налаштування організації оновлено",
     "org.two_factor_requirement.enabled": "Вимогу двофакторної автентифікації увімкнено",
     "org.two_factor_requirement.disabled": "Вимогу двофакторної автентифікації вимкнено",
+    "org.sso_requirement.enabled": "Вимогу єдиного входу ввімкнено",
+    "org.sso_requirement.disabled": "Вимогу єдиного входу вимкнено",
     "org.access_review.completed": "Огляд доступу завершено",
     "org.audit_log.exported": "Журнал аудиту експортовано",
     "org.evidence_pack.generated": "Пакет доказів згенеровано",

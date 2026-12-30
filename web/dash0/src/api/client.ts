@@ -472,6 +472,48 @@ export function safeReturnTo(value: string | null | undefined): string | undefin
 }
 
 /**
+ * The org slug and the in-app path a blocked session should come back to: the
+ * page it is on, or the login page's own returnTo. null without an org.
+ */
+function blockedOrgContext(
+  org?: string | null,
+  returnTo?: string,
+): { slug: string; back?: string } | null {
+  const { pathname, search } = window.location;
+  const slug = org || extractOrgFromPath(pathname) || getStoredOrg();
+  if (!slug) return null;
+
+  const fromLogin = pathname.endsWith("/login")
+    ? new URLSearchParams(search).get("returnTo")
+    : pathname + search;
+
+  return { slug, back: safeReturnTo(returnTo ?? fromLogin) };
+}
+
+/**
+ * The code the API returns (with HTTP 403) when the org requires single sign-on
+ * and refuses how this session was opened (spec 2026-12-30-02). It routes to
+ * the screen that offers the org's identity provider.
+ */
+export const SSO_REQUIRED_CODE = "SSO_REQUIRED";
+
+const SSO_REQUIRED_PATH = "/sso-required";
+
+/** Sends the browser to the single sign-on screen of `org`. Idempotent. */
+export function redirectToSSORequired(org?: string | null): void {
+  const target = `${import.meta.env.VITE_BASE_URL || ""}${SSO_REQUIRED_PATH}`;
+  if (window.location.pathname === target) return;
+
+  const context = blockedOrgContext(org);
+  if (!context) return;
+
+  const params = new URLSearchParams({ org: context.slug });
+  if (context.back) params.set("returnTo", context.back);
+
+  window.location.href = `${target}?${params.toString()}`;
+}
+
+/**
  * Sends the browser to the account security page of `org` with the enrolment
  * banner, remembering where it was (or the login page's own returnTo). Like
  * redirectToPasswordChange it is idempotent: the many requests a page fires at
@@ -483,19 +525,14 @@ export function redirectToTwoFactorEnrollment(
   reason: string = TWO_FACTOR_ENROLL_REQUIRED,
 ): void {
   const basepath = import.meta.env.VITE_BASE_URL || "";
-  const { pathname, search } = window.location;
-  const slug = org || extractOrgFromPath(pathname) || getStoredOrg();
-  if (!slug) return;
+  const context = blockedOrgContext(org, returnTo);
+  if (!context) return;
 
-  const target = `${basepath}/orgs/${slug}/account/security`;
-  if (pathname === target) return;
+  const target = `${basepath}/orgs/${context.slug}/account/security`;
+  if (window.location.pathname === target) return;
 
   const params = new URLSearchParams({ enroll: reason });
-  const fromLogin = pathname.endsWith("/login")
-    ? new URLSearchParams(search).get("returnTo")
-    : pathname + search;
-  const back = safeReturnTo(returnTo ?? fromLogin);
-  if (back) params.set("returnTo", back);
+  if (context.back) params.set("returnTo", context.back);
 
   window.location.href = `${target}?${params.toString()}`;
 }
@@ -715,6 +752,11 @@ export async function handleResponse<T>(
       error.code === PASSWORD_CHANGE_REQUIRED_CODE
     ) {
       redirectToPasswordChange();
+    }
+
+    // The org requires single sign-on and this session was opened another way.
+    if (response.status === 403 && error.code === SSO_REQUIRED_CODE) {
+      redirectToSSORequired();
     }
 
     // The org requires two-factor authentication and this member has none:

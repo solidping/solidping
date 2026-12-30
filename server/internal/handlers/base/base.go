@@ -154,6 +154,19 @@ const (
 	// the org's two-factor requirement off while the server-wide switch
 	// (auth.require_two_factor) enforces it.
 	ErrorCodeTwoFactorEnforcedByServer ErrorCode = "TWO_FACTOR_ENFORCED_BY_SERVER"
+	// ErrorCodeSSORequired accompanies the 403 a session gets on an organization
+	// that requires single sign-on, when it was not opened with one of the
+	// organization's providers (spec 2026-12-30-02). The client asks to sign in
+	// again with one of the providers listed in ssoRequired of GET /auth/me.
+	ErrorCodeSSORequired ErrorCode = "SSO_REQUIRED"
+	// ErrorCodeSSORequiredForActor is the 409 an admin gets when requiring a
+	// provider they are not signed in with: they would lock themselves out.
+	ErrorCodeSSORequiredForActor ErrorCode = "SSO_REQUIRED_FOR_ACTOR"
+	// ErrorCodeSSORequiredForToken is the 403 answered when an API token (or an
+	// OAuth grant) is created for an organization that requires single sign-on,
+	// from anything but a session the organization accepts. It is not
+	// SSO_REQUIRED: the token may be for another organization than the session's.
+	ErrorCodeSSORequiredForToken ErrorCode = "SSO_REQUIRED_FOR_TOKEN"
 	// ErrorCodeDemoReadOnly accompanies the 403 a shared public-demo session
 	// gets for anything outside its four-route write allowlist (spec
 	// 2026-09-06-02). Deliberately NOT ErrorCodeForbidden: a client that

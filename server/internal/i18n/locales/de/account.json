@@ -54,7 +54,8 @@
     "intro": "Wir haben eine Anfrage zum Zurücksetzen Ihres SolidPing-Passworts erhalten. Klicken Sie unten, um ein neues festzulegen.",
     "introText": "Wir haben eine Anfrage zum Zurücksetzen Ihres SolidPing-Passworts erhalten. Setzen Sie es hier zurück:",
     "cta": "Passwort zurücksetzen",
-    "expiry": "Dieser Link läuft in {expiresIn} ab. Wenn Sie das Zurücksetzen nicht angefordert haben, können Sie diese E-Mail einfach ignorieren. Ihr Passwort bleibt unverändert."
+    "expiry": "Dieser Link läuft in {expiresIn} ab. Wenn Sie das Zurücksetzen nicht angefordert haben, können Sie diese E-Mail einfach ignorieren. Ihr Passwort bleibt unverändert.",
+    "ssoOrgs": "Ein Passwort öffnet keine Organisationen, die Single Sign-On verlangen: {orgs}. Melden Sie sich dort weiterhin über deren Identitätsanbieter an."
   },
   "passwordResetSSO": {
     "preheader": "Sie melden sich mit {providers} an. Legen Sie unten ein Passwort fest.",

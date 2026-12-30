@@ -127,6 +127,14 @@
         "maintenance_window_all": "Ventanas de mantenimiento"
       }
     },
+    "requireSso": {
+      "title": "Inicio de sesión único (SSO)",
+      "description": "Exige que los miembros inicien sesión con tu proveedor de identidad. Las sesiones abiertas de otra forma se rechazan de inmediato. Los tokens de API existentes siguen funcionando.",
+      "label": "Exigir {{provider}}",
+      "fallback": "Si el proveedor de identidad no funciona, los propietarios aún pueden iniciar sesión con una clave de acceso, o con una contraseña y una aplicación de autenticación.",
+      "noFallback": "Ningún propietario podría iniciar sesión si fallara el proveedor de identidad. Añade una clave de acceso, o una contraseña y una aplicación de autenticación, a la cuenta de un propietario.",
+      "actorNotSso": "Inicia sesión primero con este proveedor y después exígelo. De lo contrario, perderías tu propio acceso."
+    },
     "requireTwoFactor": {
       "title": "Verificación en dos pasos",
       "description": "Exige a cada miembro una aplicación de autenticación o una llave de acceso para usar esta organización.",

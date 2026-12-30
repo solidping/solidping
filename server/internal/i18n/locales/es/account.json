@@ -54,7 +54,8 @@
     "intro": "Hemos recibido una solicitud para restablecer tu contraseña de SolidPing. Haz clic en el botón para elegir una nueva.",
     "introText": "Hemos recibido una solicitud para restablecer tu contraseña de SolidPing. Restablécela aquí:",
     "cta": "Restablecer contraseña",
-    "expiry": "Este enlace de restablecimiento caduca en {expiresIn}. Si no lo has solicitado, puedes ignorar este correo. Tu contraseña no cambiará."
+    "expiry": "Este enlace de restablecimiento caduca en {expiresIn}. Si no lo has solicitado, puedes ignorar este correo. Tu contraseña no cambiará.",
+    "ssoOrgs": "Una contraseña no da acceso a las organizaciones que exigen el inicio de sesión único (SSO): {orgs}. Sigue accediendo a ellas con su proveedor de identidad."
   },
   "passwordResetSSO": {
     "preheader": "Inicias sesión con {providers}. Elige una contraseña a continuación.",

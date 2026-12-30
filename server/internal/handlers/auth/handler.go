@@ -485,6 +485,15 @@ func (h *Handler) CreateToken(writer http.ResponseWriter, req *http.Request) err
 			PATOutlivesParentMessage, err)
 	}
 
+	if err := h.svc.RequireSSOSessionForToken(req.Context(), claims, orgSlug); err != nil {
+		if errors.Is(err, ErrSSOSessionRequired) {
+			return h.WriteErrorErr(writer, req, http.StatusForbidden, base.ErrorCodeSSORequiredForToken,
+				SSOSessionRequiredMessage, err)
+		}
+
+		return h.WriteInternalError(writer, req, err)
+	}
+
 	resp, err := h.svc.CreatePAT(req.Context(), orgSlug, claims.UserUID, createReq)
 	if err != nil {
 		switch {
@@ -1367,14 +1376,8 @@ func (h *Handler) writeUpdateOrgSettingsError(writer http.ResponseWriter, req *h
 		)
 	}
 
-	if errors.Is(err, ErrTwoFactorRequiredForActor) {
-		return h.WriteErrorErr(writer, req, http.StatusConflict,
-			base.ErrorCodeTwoFactorRequiredForActor, err.Error(), err)
-	}
-
-	if errors.Is(err, ErrTwoFactorEnforcedByServer) {
-		return h.WriteErrorErr(writer, req, http.StatusConflict,
-			base.ErrorCodeTwoFactorEnforcedByServer, err.Error(), err)
+	if handled, writeErr := h.writeSignInRequirementError(writer, req, err); handled {
+		return writeErr
 	}
 
 	if errors.Is(err, ErrInvalidEscalationPolicy) {
@@ -1430,6 +1433,39 @@ func (h *Handler) writeUpdateOrgSettingsError(writer http.ResponseWriter, req *h
 	}
 
 	return h.WriteInternalError(writer, req, err)
+}
+
+// writeSignInRequirementError answers a refused change of the single sign-on or
+// two-factor requirement. false means that err is something else.
+func (h *Handler) writeSignInRequirementError(
+	writer http.ResponseWriter, req *http.Request, err error,
+) (bool, error) {
+	if errors.Is(err, ErrSSORequiredForActor) {
+		return true, h.WriteErrorErr(writer, req, http.StatusConflict,
+			base.ErrorCodeSSORequiredForActor, err.Error(), err)
+	}
+
+	if errors.Is(err, ErrInvalidSSOProvider) {
+		return true, h.WriteJSON(writer, http.StatusBadRequest, base.ValidationError{
+			Title: "Invalid sign-in provider",
+			Code:  string(base.ErrorCodeValidationError),
+			Fields: []base.ValidationErrorField{
+				{Name: "requiredSsoProviders", Message: err.Error()},
+			},
+		})
+	}
+
+	if errors.Is(err, ErrTwoFactorRequiredForActor) {
+		return true, h.WriteErrorErr(writer, req, http.StatusConflict,
+			base.ErrorCodeTwoFactorRequiredForActor, err.Error(), err)
+	}
+
+	if errors.Is(err, ErrTwoFactorEnforcedByServer) {
+		return true, h.WriteErrorErr(writer, req, http.StatusConflict,
+			base.ErrorCodeTwoFactorEnforcedByServer, err.Error(), err)
+	}
+
+	return false, nil
 }
 
 // handleRegistrationError handles errors from registration endpoints.

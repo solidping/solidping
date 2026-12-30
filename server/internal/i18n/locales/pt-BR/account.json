@@ -54,7 +54,8 @@
     "intro": "Recebemos uma solicitação para redefinir sua senha do SolidPing. Clique abaixo para definir uma nova.",
     "introText": "Recebemos uma solicitação para redefinir sua senha do SolidPing. Redefina-a aqui:",
     "cta": "Redefinir senha",
-    "expiry": "Este link de redefinição expira em {expiresIn}. Se você não solicitou uma redefinição de senha, pode ignorar este e-mail com segurança. Sua senha não será alterada."
+    "expiry": "Este link de redefinição expira em {expiresIn}. Se você não solicitou uma redefinição de senha, pode ignorar este e-mail com segurança. Sua senha não será alterada.",
+    "ssoOrgs": "Uma senha não dá acesso às organizações que exigem logon único (SSO): {orgs}. Continue entrando nelas com o provedor de identidade delas."
   },
   "passwordResetSSO": {
     "preheader": "Você entra no SolidPing com {providers}. Defina uma senha abaixo.",

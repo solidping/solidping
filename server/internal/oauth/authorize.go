@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -194,6 +195,17 @@ func (h *Handler) ApproveAuthorize(writer http.ResponseWriter, req *http.Request
 	if req.Form.Get("decision") == "deny" {
 		return h.handleAuthError(writer, req, newRedirectError(ErrAccessDenied,
 			"the user denied the authorization request", authReq.RedirectURI, authReq.State))
+	}
+
+	// The grant outlives the session, like an API token: on an org that requires
+	// single sign-on it must come from a session the org accepts.
+	if err := h.svc.authSvc.RequireSSOSessionForToken(req.Context(), claims, claims.OrgSlug); err != nil {
+		if errors.Is(err, auth.ErrSSOSessionRequired) {
+			return h.WriteErrorErr(writer, req, http.StatusForbidden, base.ErrorCodeSSORequiredForToken,
+				auth.SSOSessionRequiredMessage, err)
+		}
+
+		return h.WriteInternalError(writer, req, err)
 	}
 
 	org, err := h.svc.db.GetOrganizationBySlug(req.Context(), claims.OrgSlug)
