@@ -106,6 +106,7 @@
     "org.sso_requirement.enabled": "シングルサインオン必須を有効化",
     "org.sso_requirement.disabled": "シングルサインオン必須を無効化",
     "org.scim.token_created": "SCIM トークンを作成",
+    "org.scim.token_revoked": "SCIM トークンを失効",
     "org.scim.disconnected": "ID プロバイダーの接続を解除",
     "org.access_review.completed": "アクセスレビュー完了",
     "org.audit_log.exported": "監査ログをエクスポート",
@@ -152,6 +153,10 @@
     "admin": "管理者",
     "user": "ユーザー",
     "viewer": "閲覧者"
+  },
+  "teamMember": {
+    "added": "追加: {{who}}",
+    "removed": "削除: {{who}}"
   },
   "links": {
     "check": "チェック",

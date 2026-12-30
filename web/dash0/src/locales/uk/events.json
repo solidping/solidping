@@ -106,6 +106,7 @@
     "org.sso_requirement.enabled": "Вимогу єдиного входу ввімкнено",
     "org.sso_requirement.disabled": "Вимогу єдиного входу вимкнено",
     "org.scim.token_created": "Створено токен SCIM",
+    "org.scim.token_revoked": "Токен SCIM відкликано",
     "org.scim.disconnected": "Постачальника ідентифікації від’єднано",
     "org.access_review.completed": "Огляд доступу завершено",
     "org.audit_log.exported": "Журнал аудиту експортовано",
@@ -152,6 +153,10 @@
     "admin": "Адміністратор",
     "user": "Користувач",
     "viewer": "Спостерігач"
+  },
+  "teamMember": {
+    "added": "Додано: {{who}}",
+    "removed": "Вилучено: {{who}}"
   },
   "links": {
     "check": "Перевірка",

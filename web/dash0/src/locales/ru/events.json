@@ -106,6 +106,7 @@
     "org.sso_requirement.enabled": "Требование единого входа включено",
     "org.sso_requirement.disabled": "Требование единого входа отключено",
     "org.scim.token_created": "Создан токен SCIM",
+    "org.scim.token_revoked": "Токен SCIM отозван",
     "org.scim.disconnected": "Поставщик удостоверений отключён",
     "org.access_review.completed": "Проверка доступа завершена",
     "org.audit_log.exported": "Журнал аудита экспортирован",
@@ -152,6 +153,10 @@
     "admin": "Администратор",
     "user": "Пользователь",
     "viewer": "Наблюдатель"
+  },
+  "teamMember": {
+    "added": "Добавлен участник: {{who}}",
+    "removed": "Удалён участник: {{who}}"
   },
   "links": {
     "check": "Проверка",

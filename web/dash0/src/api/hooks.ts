@@ -12390,10 +12390,22 @@ export interface ScimConnection {
   enabled: boolean;
   baseUrl: string;
   createdAt?: string;
-  lastUsedAt?: string;
   users: number;
   groups: number;
+  /** Newest first, the expired ones included. */
+  tokens: ScimToken[];
 }
+
+export interface ScimToken {
+  uid: string;
+  name: string;
+  createdAt: string;
+  expiresAt?: string;
+  lastUsedAt?: string;
+}
+
+/** A new token with its value, returned once. */
+export type CreatedScimToken = ScimToken & { token: string };
 
 /** Owner-only, like every SCIM route of the dashboard. */
 export function useScimConnection(org: string) {
@@ -12404,15 +12416,28 @@ export function useScimConnection(org: string) {
   });
 }
 
-/** Creates the token, or replaces it. The token is in this answer only. */
+/** Creates a token: the first one connects the identity provider. */
 export function useCreateScimToken(org: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: () =>
-      apiFetch<ScimConnection & { token: string }>(`/api/v1/orgs/${org}/scim/token`, {
+    mutationFn: (data: { name: string; expiresAt?: string }) =>
+      apiFetch<CreatedScimToken>(`/api/v1/orgs/${org}/scim/tokens`, {
         method: "POST",
+        body: JSON.stringify(data),
       }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["scim", org] });
+    },
+  });
+}
+
+export function useRevokeScimToken(org: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (uid: string) =>
+      apiFetch<void>(`/api/v1/orgs/${org}/scim/tokens/${uid}`, { method: "DELETE" }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["scim", org] });
     },

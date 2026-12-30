@@ -31,16 +31,23 @@ test("an owner connects an identity provider over SCIM", async ({ page }) => {
   await page.waitForURL((url) => url.pathname.includes(`/orgs/${slug}`) && !url.pathname.endsWith("/login"));
 
   await page.goto(`orgs/${slug}/organization/settings`);
-  await page.getByTestId("scim-create").click();
+  const createToken = async (name: string) => {
+    await page.getByTestId("scim-name-input").fill(name);
+    await page.getByTestId("scim-create").click();
+    await expect(page.getByTestId("scim-token-name").first()).toHaveText(name);
+    const shown = await page.getByTestId("scim-token-value").innerText();
+    const value = /scim_[0-9a-f]+/.exec(shown)?.[0];
+    expect(value).toBeTruthy();
+    return value as string;
+  };
+  await expect(page.getByTestId("scim-create")).toBeDisabled();
+  const token = await createToken("Okta");
   await expect(page.getByTestId("scim-base-url")).toContainText(`/api/v1/orgs/${slug}/scim/v2`);
-  const shown = await page.getByTestId("scim-token-value").innerText();
-  const token = /scim_[0-9a-f]+/.exec(shown)?.[0];
-  expect(token).toBeTruthy();
 
   // The identity provider sends one person and a group.
-  const scim = async (path: string, data: object, bearer = token) =>
+  const scim = async (path: string, data: object) =>
     page.request.post(`${API_BASE}/api/v1/orgs/${slug}/scim/v2${path}`, {
-      headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/scim+json" },
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/scim+json" },
       data: JSON.stringify(data),
     });
   const user = await scim("/Users", { userName: `scim-bob-${stamp}@unknown.example`, displayName: "Bob" });
@@ -53,6 +60,35 @@ test("an owner connects an identity provider over SCIM", async ({ page }) => {
   await page.reload();
   await expect(page.getByTestId("scim-counts")).toContainText(/1.*1/);
   await expect(page.getByTestId("scim-token")).toHaveCount(0);
+
+  // The next token, with an end date, replaces it without a cut.
+  await page.getByTestId("scim-token-expiry-select").click();
+  await page.getByRole("option", { name: "1 year", exact: true }).click();
+  const next = await createToken("Okta 2027");
+  const rows = page.getByTestId("scim-token-row");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first().getByTestId("scim-token-expiry")).toContainText("Expires");
+  const list = async (bearer: string) =>
+    (
+      await page.request.get(`${API_BASE}/api/v1/orgs/${slug}/scim/v2/Users`, {
+        headers: { Authorization: `Bearer ${bearer}` },
+      })
+    ).status();
+  expect(await list(token)).toBe(200);
+  expect(await list(next)).toBe(200);
+  await rows.last().getByTestId("scim-token-revoke").click();
+  await page.getByTestId("scim-confirm").click();
+  await expect(rows).toHaveCount(1);
+  expect(await list(token)).toBe(401);
+  expect(await list(next)).toBe(200);
+
+  // The audit log names the identity provider, and who came in the team.
+  await page.goto(`orgs/${slug}/organization/audit`);
+  const joined = page.getByRole("row").filter({ has: page.getByTestId("audit-target-team-member") });
+  await expect(joined).toHaveCount(1);
+  await expect(joined).toContainText("Site reliability");
+  await expect(joined).toContainText(`Bob (scim-bob-${stamp}@unknown.example)`);
+  await expect(joined).toContainText("Identity provider (SCIM)");
 
   // The team is read-only but for the role it gives.
   await page.goto(`orgs/${slug}/organization/teams`);
@@ -73,8 +109,8 @@ test("an owner connects an identity provider over SCIM", async ({ page }) => {
   await page.goto(`orgs/${slug}/organization/settings`);
   await page.getByTestId("scim-disconnect").click();
   await page.getByTestId("scim-confirm").click();
-  await expect(page.getByTestId("scim-create")).toBeVisible();
-  expect((await scim("/Users", { userName: "x@unknown.example" })).status()).toBe(401);
+  await expect(page.getByTestId("scim-disconnect")).toHaveCount(0);
+  expect(await list(next)).toBe(401);
   await page.goto(`orgs/${slug}/organization/teams`);
   await expect(page.getByTestId("team-row-delete")).toBeVisible();
 });

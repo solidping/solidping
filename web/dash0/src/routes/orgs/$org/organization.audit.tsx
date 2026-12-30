@@ -7,6 +7,7 @@ import { useAuditEvents, useMembers, useOrgSettings, type Event } from "@/api/ho
 import {
   EventTypeLabel,
   getEventRowStripe,
+  getEventTeamMember,
 } from "@/components/dashboard/event-display";
 import { auditTarget } from "@/lib/audit-target";
 import { downloadAuditExport, type AuditExportFormat } from "@/lib/audit-export";
@@ -183,7 +184,10 @@ function hasNamedActor(event: Event): boolean {
 /** AuditTargetCell shows the event's target; an incident event links to
  *  its incident. */
 function AuditTargetCell({ event, org }: { event: Event; org: string }) {
+  const { t } = useTranslation("events");
   const target = auditTarget(event);
+  const teamMember = getEventTeamMember(event);
+  const member = teamMember && t(`teamMember.${teamMember.change}`, { who: teamMember.who });
   return (
     <div className="truncate text-sm" title={target.label} data-testid="audit-target">
       {target.incidentUid ? (
@@ -197,6 +201,15 @@ function AuditTargetCell({ event, org }: { event: Event; org: string }) {
         </Link>
       ) : (
         target.label
+      )}
+      {member && (
+        <div
+          className="truncate text-xs text-muted-foreground"
+          title={member}
+          data-testid="audit-target-team-member"
+        >
+          {member}
+        </div>
       )}
     </div>
   );

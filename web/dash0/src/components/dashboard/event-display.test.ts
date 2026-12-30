@@ -22,6 +22,7 @@ import {
   getEventLucideIcon,
   getEventRegionName,
   getEventSampleError,
+  getEventTeamMember,
   getEventTone,
   getCommentSource,
 } from "@/components/dashboard/event-display";
@@ -315,6 +316,7 @@ describe("EVENT_TYPE_REGISTRY pins the binding emoji per event type", () => {
     ["org.sso_requirement.enabled", "🛡️"],
     ["org.sso_requirement.disabled", "🔕"],
     ["org.scim.token_created", "🔑"],
+    ["org.scim.token_revoked", "🔑"],
     ["org.scim.disconnected", "🔌"],
     ["org.access_review.completed", "✅"],
     ["org.audit_log.exported", "📤"],
@@ -661,6 +663,35 @@ describe("getEventFailedLogin", () => {
   it("ignores other event types and rows without an account", () => {
     expect(getEventFailedLogin({ eventType: "auth.login_succeeded", payload: { email: "a@acme.com" } })).toBeUndefined();
     expect(getEventFailedLogin({ eventType: "auth.login_failed", payload: {} })).toBeUndefined();
+  });
+});
+
+describe("getEventTeamMember", () => {
+  const payload = { action: "removed", userUid: "u1", email: "alice@acme.com", target_name: "Ops" };
+
+  it("reads who left the team, never the team itself", () => {
+    expect(
+      getEventTeamMember({ eventType: "team.members_changed", payload, targetUserName: "Alice" }),
+    ).toEqual({ who: "Alice (alice@acme.com)", change: "removed" });
+    expect(getEventTeamMember({ eventType: "team.members_changed", payload })).toEqual({
+      who: "alice@acme.com",
+      change: "removed",
+    });
+    expect(
+      getEventTeamMember({
+        eventType: "team.members_changed",
+        payload: { action: "added", userUid: "u1" },
+        targetUserName: "Alice",
+      }),
+    ).toEqual({ who: "Alice", change: "added" });
+  });
+
+  it("has nothing to say for nobody, nor for another event", () => {
+    expect(
+      getEventTeamMember({ eventType: "team.members_changed", payload: { action: "added", userUid: "u1" } }),
+    ).toBeUndefined();
+    expect(getEventTeamMember({ eventType: "team.members_changed" })).toBeUndefined();
+    expect(getEventTeamMember({ eventType: "team.updated", payload })).toBeUndefined();
   });
 });
 

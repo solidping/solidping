@@ -106,6 +106,7 @@
     "org.sso_requirement.enabled": "Single Sign-On 필수 사용",
     "org.sso_requirement.disabled": "Single Sign-On 필수 해제",
     "org.scim.token_created": "SCIM 토큰 생성됨",
+    "org.scim.token_revoked": "SCIM 토큰 철회됨",
     "org.scim.disconnected": "ID 공급자 연결 해제됨",
     "org.access_review.completed": "접근 검토 완료",
     "org.audit_log.exported": "감사 로그 내보내기됨",
@@ -152,6 +153,10 @@
     "admin": "관리자",
     "user": "사용자",
     "viewer": "뷰어"
+  },
+  "teamMember": {
+    "added": "추가: {{who}}",
+    "removed": "제거: {{who}}"
   },
   "links": {
     "check": "체크",

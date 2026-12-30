@@ -106,6 +106,7 @@
     "org.sso_requirement.enabled": "Exigência de logon único ativada",
     "org.sso_requirement.disabled": "Exigência de logon único desativada",
     "org.scim.token_created": "Token SCIM criado",
+    "org.scim.token_revoked": "Token SCIM revogado",
     "org.scim.disconnected": "Provedor de identidade desconectado",
     "org.access_review.completed": "Revisão de acesso concluída",
     "org.audit_log.exported": "Registro de auditoria exportado",
@@ -152,6 +153,10 @@
     "admin": "Administrador",
     "user": "Usuário",
     "viewer": "Visualizador"
+  },
+  "teamMember": {
+    "added": "Adição: {{who}}",
+    "removed": "Remoção: {{who}}"
   },
   "links": {
     "check": "Monitor",

@@ -106,6 +106,7 @@
     "org.sso_requirement.enabled": "Obbligo di Single Sign-On attivato",
     "org.sso_requirement.disabled": "Obbligo di Single Sign-On disattivato",
     "org.scim.token_created": "Token SCIM creato",
+    "org.scim.token_revoked": "Token SCIM revocato",
     "org.scim.disconnected": "Provider di identità disconnesso",
     "org.access_review.completed": "Verifica degli accessi completata",
     "org.audit_log.exported": "Registro di audit esportato",
@@ -152,6 +153,10 @@
     "admin": "Amministratore",
     "user": "Utente",
     "viewer": "Osservatore"
+  },
+  "teamMember": {
+    "added": "Aggiunta: {{who}}",
+    "removed": "Rimozione: {{who}}"
   },
   "links": {
     "check": "Controllo",

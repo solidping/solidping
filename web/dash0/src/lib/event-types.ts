@@ -107,6 +107,7 @@ export const ALL_EVENT_TYPES = [
   "org.sso_requirement.enabled",
   "org.sso_requirement.disabled",
   "org.scim.token_created",
+  "org.scim.token_revoked",
   "org.scim.disconnected",
   "org.access_review.completed",
   "org.audit_log.exported",
