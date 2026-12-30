@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -14,6 +17,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	"github.com/uptrace/bun"
 
 	"github.com/fclairamb/solidping/server/internal/agentboots"
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
@@ -502,31 +506,182 @@ func TestBootTrackingFailuresKeepTheConnection(t *testing.T) {
 	r.Contains(logs.String(), "failed to release the leases of a previous agent process")
 }
 
+// refuseBoot connects as the process bootID and requires a 429, whose
+// Retry-After it returns.
+func (e *env) refuseBoot(keys *agentcrypto.AgentKeys, agentUID, bootID string) time.Duration {
+	e.t.Helper()
+
+	req, err := http.NewRequestWithContext(e.t.Context(), http.MethodGet, e.server.URL+"/api/v1/agent/ws", nil)
+	require.NoError(e.t, err)
+
+	req.Header = signedReconnectHeaders(e.t, keys, agentUID, uuid.NewString())
+	req.Header.Set(agentcrypto.HeaderBootID, bootID)
+
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(e.t, err)
+	require.NoError(e.t, resp.Body.Close())
+	require.Equal(e.t, http.StatusTooManyRequests, resp.StatusCode)
+
+	seconds, err := strconv.Atoi(resp.Header.Get("Retry-After"))
+	require.NoError(e.t, err)
+
+	return time.Duration(seconds) * time.Second
+}
+
+// TestNewProcessesAreLimited: over the limit, a new process gets a 429 and
+// nothing is written. A known one connects all the same, as do another agent
+// and, once Retry-After has passed, the refused one.
+func TestNewProcessesAreLimited(t *testing.T) {
+	t.Parallel()
+	exerciseBootLimit(t, func(clock *testClock) *bootLimitEnv {
+		e := newEnvConfigured(t, nil, func(h *agentws.Handler) { h.SetBootClock(clock.Now) })
+
+		return &bootLimitEnv{env: e, bunDB: e.dbSvc.DB(), orgUID: e.org.UID}
+	})
+}
+
+// TestNewProcessesAreLimitedPostgres is TestNewProcessesAreLimited on Postgres.
+//
+//nolint:paralleltest // embedded Postgres on a fixed port
+func TestNewProcessesAreLimitedPostgres(t *testing.T) {
+	svc, org := newSharedIdentityPostgres(t)
+
+	exerciseBootLimit(t, func(clock *testClock) *bootLimitEnv {
+		e := newPostgresReplica(t, svc, org, time.Second)
+		e.handler.SetBootClock(clock.Now)
+
+		return &bootLimitEnv{env: e, bunDB: svc.DB(), orgUID: org.UID}
+	})
+}
+
+type bootLimitEnv struct {
+	*env
+
+	bunDB  *bun.DB
+	orgUID string
+}
+
+func (e *bootLimitEnv) newAgent(name string) (*agentcrypto.AgentKeys, string) {
+	e.t.Helper()
+
+	keys, err := agentcrypto.GenerateAgentKeys()
+	require.NoError(e.t, err)
+
+	agent := models.NewAgent(e.orgUID, testRegion, name, keys.Ed25519PublicKey, keys.X25519Recipient, "fp-"+name)
+	_, err = e.bunDB.NewInsert().Model(agent).Exec(e.t.Context())
+	require.NoError(e.t, err)
+
+	return keys, agent.UID
+}
+
+func exerciseBootLimit(t *testing.T, newEnv func(*testClock) *bootLimitEnv) {
+	t.Helper()
+	r := require.New(t)
+	clock := &testClock{now: time.Now()}
+	e := newEnv(clock)
+	keys, agentUID := e.newAgent("flood")
+
+	connect := func(bootID string) {
+		t.Helper()
+
+		_ = e.reconnectBoot(keys, agentUID, uuid.NewString(), bootID).CloseNow()
+	}
+
+	for i := range agentws.NewBootBurst {
+		connect(fmt.Sprintf("boot-%d", i))
+	}
+
+	// state is all a connection writes about the processes of the agent.
+	state := func() (string, []models.AgentBoot) {
+		worker := new(models.Worker)
+		r.NoError(e.bunDB.NewSelect().Model(worker).
+			Where("slug = ?", agentcrypto.WorkerSlug(agentUID)).Scan(t.Context()))
+		r.NotNil(worker.BootID)
+
+		var boots []models.AgentBoot
+		r.NoError(e.bunDB.NewSelect().Model(&boots).
+			Where("agent_uid = ?", agentUID).OrderExpr("boot_id").Scan(t.Context()))
+
+		return *worker.BootID, boots
+	}
+
+	last := fmt.Sprintf("boot-%d", agentws.NewBootBurst-1)
+
+	// Wait for the connections to be closed on the server's side too.
+	r.Eventually(func() bool {
+		_, boots := state()
+
+		return !slices.ContainsFunc(boots, func(boot models.AgentBoot) bool { return boot.ConnID != nil })
+	}, 10*time.Second, 10*time.Millisecond)
+
+	workerBoot, boots := state()
+	r.Equal(last, workerBoot)
+	r.Len(boots, agentboots.MaxPerAgent)
+
+	wait := agentws.NewBootWindow / agentws.NewBootBurst
+	for range 3 {
+		r.Equal(wait, e.refuseBoot(keys, agentUID, "one-too-many"))
+	}
+
+	workerAfter, bootsAfter := state()
+	r.Equal(workerBoot, workerAfter)
+	r.Equal(boots, bootsAfter, "a refused process is not recorded")
+
+	connect(last)
+	connect(last)
+	connect("") // an agent too old to send a boot ID records nothing
+
+	otherKeys, otherUID := e.newAgent("other")
+	_ = e.reconnectBoot(otherKeys, otherUID, uuid.NewString(), "boot").CloseNow()
+
+	clock.Advance(wait - 1500*time.Millisecond)
+	r.Equal(2*time.Second, e.refuseBoot(keys, agentUID, "one-too-many"), "rounded up")
+	clock.Advance(2 * time.Second)
+	connect("one-too-many")
+	e.refuseBoot(keys, agentUID, "yet-another")
+
+	// The agents whose allowance is full again are forgotten.
+	r.Equal(2, e.handler.BootLimitLen())
+	clock.Advance(2 * agentws.NewBootWindow)
+	_ = e.reconnectBoot(otherKeys, otherUID, uuid.NewString(), "boot-2").CloseNow()
+	r.Equal(1, e.handler.BootLimitLen())
+}
+
+// TestLiveProcessKeepsItsLeaseInAFlood: a flood of new processes on its
+// identity does not free the lease of a live one.
+func TestLiveProcessKeepsItsLeaseInAFlood(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	timeout := 1500 * time.Millisecond
+	e := newEnvConfigured(t, nil, signOfLife(timeout))
+	drainOnCleanup(t, e)
+
+	check := e.createCheck("web", []string{testRegion})
+	conn, keys, enrolled := e.enrollBoot(e.mintToken(), "dc1-agent", &websocket.DialOptions{}, "live")
+	live := startProcess(t, conn)
+	jobs := live.claim()
+	r.Len(jobs, 1)
+
+	for i := range agentws.NewBootBurst {
+		startProcess(t, e.reconnectBoot(keys, enrolled.AgentUID, uuid.NewString(), fmt.Sprintf("flood-%d", i)))
+	}
+
+	e.refuseBoot(keys, enrolled.AgentUID, "one-too-many")
+	time.Sleep(timeout + 500*time.Millisecond)
+
+	r.NotNil(e.boot(enrolled.AgentUID, "live"))
+	r.Equal("live", *e.jobFor(check.UID).LeaseBootID)
+	r.Equal(agentcrypto.MsgTypeAck, live.submit(&jobs[0]).Type)
+}
+
 // TestSignOfLifeCrossesReplicas: on Postgres, the process that must prove it is
 // alive is connected to another replica.
 //
 //nolint:paralleltest // embedded Postgres on a fixed port
 func TestSignOfLifeCrossesReplicas(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping embedded-postgres test in -short mode")
-	}
-
 	ctx := t.Context()
 	r := require.New(t)
-
-	svc, err := postgres.New(ctx, &postgres.Config{Embedded: true, Port: portSharedIdentityPG, RunMode: "test"})
-	if err != nil {
-		testsupport.PostgresUnavailable(t, err)
-	}
-
-	t.Cleanup(func() { _ = svc.Close() })
-
-	if initErr := svc.Initialize(ctx); initErr != nil {
-		testsupport.PostgresInitFailed(t, initErr)
-	}
-
-	org := models.NewOrganization("acme", "Acme")
-	r.NoError(svc.CreateOrganization(ctx, org))
+	svc, org := newSharedIdentityPostgres(t)
 
 	timeout := 1500 * time.Millisecond
 	replicaA := newPostgresReplica(t, svc, org, timeout)
@@ -576,6 +731,32 @@ func TestSignOfLifeCrossesReplicas(t *testing.T) {
 	// other one is over too.
 	r.Eventually(func() bool { return !leased(silentCheck) }, 10*time.Second, 50*time.Millisecond)
 	r.True(leased(aliveCheck), "the pong went through replica A")
+}
+
+func newSharedIdentityPostgres(t *testing.T) (*postgres.Service, *models.Organization) {
+	t.Helper()
+
+	if testing.Short() {
+		t.Skip("skipping embedded-postgres test in -short mode")
+	}
+
+	ctx := t.Context()
+
+	svc, err := postgres.New(ctx, &postgres.Config{Embedded: true, Port: portSharedIdentityPG, RunMode: "test"})
+	if err != nil {
+		testsupport.PostgresUnavailable(t, err)
+	}
+
+	t.Cleanup(func() { _ = svc.Close() })
+
+	if initErr := svc.Initialize(ctx); initErr != nil {
+		testsupport.PostgresInitFailed(t, initErr)
+	}
+
+	org := models.NewOrganization("acme", "Acme")
+	require.NoError(t, svc.CreateOrganization(ctx, org))
+
+	return svc, org
 }
 
 func newPostgresReplica(
