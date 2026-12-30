@@ -21,9 +21,12 @@ import {
   StatusPageThemeEditor,
   type ThemeMode,
 } from "@/components/shared/status-page-theme-editor";
+import { DemoReadOnlyNote } from "@/components/shared/demo-read-only-note";
 import { QueryErrorView } from "@/components/shared/error-views";
 import { StatusPageBadgeCard } from "@/components/shared/status-page-badge-card";
 import { StatusPageWidgetCard } from "@/components/shared/status-page-widget-card";
+import { useIsDemoSession } from "@/hooks/use-is-demo-session";
+import { isDemoReadOnlyError } from "@/lib/demo";
 import { normalizeTheme } from "@/lib/status-page-theme-json";
 import { useDebounce } from "@/lib/use-debounce";
 import { STATUS_BASE } from "@/lib/base-path";
@@ -62,6 +65,7 @@ function StatusPageAppearancePage() {
   } = useStatusPage(org, statusPageUid);
   // Distinct per status page: "<Appearance> — <page name>" once loaded.
   useDocumentTitle(page?.name ? `${t("appearance.title")} — ${page.name}` : t("appearance.title"));
+  const isDemoSession = useIsDemoSession();
   const update = useUpdateStatusPage(org, statusPageUid);
 
   // `null` means "untouched": the editor then mirrors whatever the server
@@ -133,6 +137,8 @@ function StatusPageAppearancePage() {
       setCss(null);
       toast.success(t("appearance.savedToast"));
     } catch (err) {
+      // Already toasted by api/client.ts.
+      if (isDemoReadOnlyError(err)) return;
       if (err instanceof ApiError && err.status === 422) {
         toast.error(t("appearance.rejected"));
         return;
@@ -257,17 +263,20 @@ function StatusPageAppearancePage() {
               </p>
             )}
 
+            <DemoReadOnlyNote testId="custom-css-save-demo-note" />
             <div className="flex flex-wrap gap-2">
-              <Button
-                onClick={handleSave}
-                disabled={!dirty || invalid || update.isPending}
-                data-testid="custom-css-save"
-              >
-                {update.isPending && (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                )}
-                {t("appearance.save")}
-              </Button>
+              {!isDemoSession && (
+                <Button
+                  onClick={handleSave}
+                  disabled={!dirty || invalid || update.isPending}
+                  data-testid="custom-css-save"
+                >
+                  {update.isPending && (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  )}
+                  {t("appearance.save")}
+                </Button>
+              )}
               {value === "" && (
                 <Button
                   variant="outline"
