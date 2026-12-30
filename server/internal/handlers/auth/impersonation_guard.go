@@ -30,7 +30,7 @@ const (
 	ImpersonationPathAcceptInvite        = "/api/v1/auth/accept-invite"
 	ImpersonationPatternOrgTokens        = "/api/v1/orgs/{org}/tokens"
 	ImpersonationPatternEnrollmentToken  = "/api/v1/orgs/{org}/agent-enrollment-tokens"
-	ImpersonationPatternSCIMToken        = "/api/v1/orgs/{org}/scim/token"
+	ImpersonationPatternSCIMToken        = "/api/v1/orgs/{org}/scim/tokens"
 	ImpersonationPatternImpersonate      = "/api/v1/system/users/{uid}/impersonate"
 	ImpersonationPatternDiscordLink      = "/api/v1/orgs/{org}/users/me/discord/link-start"
 	ImpersonationPatternDiscordConnect   = "/api/v1/orgs/{org}/users/me/discord/connect"

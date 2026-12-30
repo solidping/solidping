@@ -69,6 +69,10 @@ var (
 	ErrUnauthorized = errors.New("invalid SCIM token")
 	// ErrUnavailable refuses to connect an identity provider on the hosted service.
 	ErrUnavailable = errors.New("SCIM provisioning is only available on self-hosted servers")
+	// ErrInvalidToken is returned for a token request that cannot be accepted.
+	ErrInvalidToken = errors.New("invalid SCIM token request")
+	// ErrTokenNotFound is returned when the token to revoke does not exist.
+	ErrTokenNotFound = errors.New("SCIM token not found")
 	// ErrNotConnected is returned when there is no connection to end.
 	ErrNotConnected = errors.New("no identity provider is connected")
 	// ErrOrganizationNotFound is returned when the organization does not exist.

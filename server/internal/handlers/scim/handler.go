@@ -17,8 +17,9 @@ import (
 )
 
 const (
-	paramOrg = "org"
-	paramID  = "id"
+	paramOrg      = "org"
+	paramID       = "id"
+	paramTokenUID = "tokenUid"
 )
 
 type orgContextKey struct{}
@@ -46,11 +47,16 @@ func (h *Handler) Status(writer http.ResponseWriter, req *http.Request) error {
 	return h.WriteJSON(writer, http.StatusOK, status)
 }
 
-// CreateToken connects an identity provider, or replaces its token.
+// CreateToken creates a token for the identity provider. The first one connects it.
 func (h *Handler) CreateToken(writer http.ResponseWriter, req *http.Request) error {
 	actorUID := audit.ActorFromContext(req.Context()).UserUID
 
-	token, err := h.svc.CreateToken(req.Context(), httpx.Param(req, paramOrg), actorUID)
+	var body CreateTokenRequest
+	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, "Invalid JSON body")
+	}
+
+	token, err := h.svc.CreateToken(req.Context(), httpx.Param(req, paramOrg), actorUID, body)
 	if err != nil {
 		return h.settingsError(writer, req, err)
 	}
@@ -58,6 +64,18 @@ func (h *Handler) CreateToken(writer http.ResponseWriter, req *http.Request) err
 	writer.Header().Set("Cache-Control", "no-store")
 
 	return h.WriteJSON(writer, http.StatusCreated, token)
+}
+
+// RevokeToken ends one token of the identity provider.
+func (h *Handler) RevokeToken(writer http.ResponseWriter, req *http.Request) error {
+	err := h.svc.RevokeToken(req.Context(), httpx.Param(req, paramOrg), httpx.Param(req, paramTokenUID))
+	if err != nil {
+		return h.settingsError(writer, req, err)
+	}
+
+	writer.WriteHeader(http.StatusNoContent)
+
+	return nil
 }
 
 // Disconnect ends the connection.
@@ -79,6 +97,10 @@ func (h *Handler) settingsError(writer http.ResponseWriter, req *http.Request, e
 	case errors.Is(err, ErrNotConnected):
 		return h.WriteErrorErr(writer, req, http.StatusNotFound,
 			base.ErrorCodeNotFound, "No identity provider is connected", err)
+	case errors.Is(err, ErrTokenNotFound):
+		return h.WriteErrorErr(writer, req, http.StatusNotFound, base.ErrorCodeNotFound, "SCIM token not found", err)
+	case errors.Is(err, ErrInvalidToken):
+		return h.WriteErrorErr(writer, req, http.StatusBadRequest, base.ErrorCodeValidationError, err.Error(), err)
 	case errors.Is(err, ErrUnavailable):
 		return h.WriteErrorErr(writer, req, http.StatusForbidden,
 			base.ErrorCodeSCIMUnavailable, "SCIM provisioning is only available on self-hosted servers", err)
@@ -88,7 +110,7 @@ func (h *Handler) settingsError(writer http.ResponseWriter, req *http.Request, e
 }
 
 // RequireToken lets the identity provider of the organization through. Its
-// changes are recorded in the audit log as the ones of a service.
+// changes are recorded in the audit log as the ones of its service account.
 func (h *Handler) RequireToken(next httpx.HandlerFunc) httpx.HandlerFunc {
 	return func(writer http.ResponseWriter, req *http.Request) error {
 		scheme, token, _ := strings.Cut(req.Header.Get("Authorization"), " ")
@@ -96,7 +118,7 @@ func (h *Handler) RequireToken(next httpx.HandlerFunc) httpx.HandlerFunc {
 			token = ""
 		}
 
-		org, err := h.svc.Authenticate(req.Context(), httpx.Param(req, paramOrg), strings.TrimSpace(token))
+		org, account, err := h.svc.Authenticate(req.Context(), httpx.Param(req, paramOrg), strings.TrimSpace(token))
 		if errors.Is(err, ErrUnauthorized) {
 			writer.Header().Set("WWW-Authenticate", `Bearer realm="SolidPing SCIM"`)
 
@@ -109,7 +131,7 @@ func (h *Handler) RequireToken(next httpx.HandlerFunc) httpx.HandlerFunc {
 
 		actor := audit.ActorFromContext(req.Context())
 		actor.Type = models.ActorTypeService
-		actor.UserUID = ""
+		actor.UserUID = account.UID
 
 		ctx := audit.WithActor(req.Context(), actor)
 		req = req.WithContext(context.WithValue(ctx, orgContextKey{}, org))

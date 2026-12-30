@@ -159,7 +159,7 @@ func (s *Service) account(ctx context.Context, fields *userFields) (*models.User
 	case errors.Is(err, auth.ErrEmailNotVerified):
 		return nil, conflict("The SolidPing account of %s has not verified this address: "+
 			"they must do it before they can be linked", address)
-	case errors.Is(err, auth.ErrAgentAccount):
+	case errors.Is(err, auth.ErrServiceAccount):
 		return nil, conflict("%s is not the account of a person", address)
 	default:
 		return user, err

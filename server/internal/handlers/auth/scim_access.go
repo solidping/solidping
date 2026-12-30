@@ -52,12 +52,12 @@ func (s *Service) ProvisionAccount(ctx context.Context, address, name string) (*
 	}
 
 	if user != nil && err == nil {
-		if agentErr := refuseAgentAccount(user); agentErr != nil {
+		if agentErr := refuseServiceAccount(user); agentErr != nil {
 			return nil, agentErr
 		}
 
 		if user.Demo {
-			return nil, ErrAgentAccount
+			return nil, ErrServiceAccount
 		}
 
 		if !emailAdmits(user) {

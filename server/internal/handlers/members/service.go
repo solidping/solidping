@@ -290,6 +290,11 @@ func (s *Service) AddMember(
 		return nil, err
 	}
 
+	// Nobody is behind a service account: it is never a member by hand.
+	if user.IsServiceAccount() {
+		return nil, ErrUserNotFound
+	}
+
 	// Check if already a member
 	existingMember, err := s.db.GetMemberByUserAndOrg(ctx, user.UID, org.UID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {

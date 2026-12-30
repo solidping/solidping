@@ -2210,7 +2210,8 @@ func (s *Service) queueLifecycleNotifications(
 		models.EventTypeOrgAccessReviewCompleted, models.EventTypeOrgEvidencePackGenerated,
 		models.EventTypeOrgTwoFactorRequirementEnabled, models.EventTypeOrgTwoFactorRequirementDisabled,
 		models.EventTypeOrgSSORequirementEnabled, models.EventTypeOrgSSORequirementDisabled,
-		models.EventTypeOrgSCIMTokenCreated, models.EventTypeOrgSCIMDisconnected,
+		models.EventTypeOrgSCIMTokenCreated, models.EventTypeOrgSCIMTokenRevoked,
+		models.EventTypeOrgSCIMDisconnected,
 		models.EventTypeDiscoveryScanStarted, models.EventTypeDiscoveryScanCanceled, models.EventTypeDiscoveryChunkRefused:
 		// No notifications for these event types — operator actions, soft
 		// escalation failures, status updates, activation milestones, or

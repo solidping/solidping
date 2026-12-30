@@ -201,7 +201,7 @@ func TestServiceCreatePolicyRejectsAgent(t *testing.T) {
 	_, err = svc.CreatePolicy(t.Context(), &escalationpolicies.CreatePolicyInput{
 		OrganizationUID: org.UID, Name: "agent", Steps: steps(agent.UID),
 	})
-	r.ErrorIs(err, escalationpolicies.ErrTargetIsAgent)
+	r.ErrorIs(err, escalationpolicies.ErrTargetIsServiceAccount)
 
 	policy, err := svc.CreatePolicy(t.Context(), &escalationpolicies.CreatePolicyInput{
 		OrganizationUID: org.UID, Name: "person", Steps: steps(person.UID),
@@ -211,5 +211,5 @@ func TestServiceCreatePolicyRejectsAgent(t *testing.T) {
 	agentSteps := steps(agent.UID)
 	_, err = svc.UpdatePolicy(t.Context(), org.UID, policy.UID,
 		&escalationpolicies.UpdatePolicyInput{Steps: &agentSteps})
-	r.ErrorIs(err, escalationpolicies.ErrTargetIsAgent)
+	r.ErrorIs(err, escalationpolicies.ErrTargetIsServiceAccount)
 }

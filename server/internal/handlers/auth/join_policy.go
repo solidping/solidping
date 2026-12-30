@@ -414,7 +414,7 @@ func (s *Service) CompleteOrgLogin(
 func (s *Service) completePendingLogin(
 	ctx context.Context, org *models.Organization, user *models.User, method string,
 ) (*ProviderLoginResult, error) {
-	if err := refuseAgentAccount(user); err != nil {
+	if err := refuseServiceAccount(user); err != nil {
 		return nil, err
 	}
 

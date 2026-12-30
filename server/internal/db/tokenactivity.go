@@ -44,6 +44,8 @@ func FoldTokenActivity(tokens []*models.UserToken) map[string]UserTokenActivity 
 			if userActivity.TokenAt == nil || createdAt.After(*userActivity.TokenAt) {
 				userActivity.TokenAt = &createdAt
 			}
+		case models.TokenTypeSCIM:
+			// Belongs to a service account, never to a person.
 		}
 
 		activity[token.UserUID] = userActivity

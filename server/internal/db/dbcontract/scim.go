@@ -11,8 +11,8 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
-// runSCIM pins the SCIM store (spec 2026-12-30-03): the connection upsert, the
-// users that outlive their deletion, the roles of the SCIM teams, and what a
+// runSCIM pins the SCIM store (spec 2026-12-30-03): the service account of the
+// identity provider and its tokens, the users that outlive their deletion, the roles of the SCIM teams, and what a
 // disconnection leaves behind.
 func runSCIM(t *testing.T, fix *fixture) {
 	t.Helper()
@@ -34,29 +34,26 @@ func runSCIM(t *testing.T, fix *fixture) {
 	member.JoinedAt = &now
 	must.NoError(svc.CreateOrganizationMember(ctx, member))
 
-	_, err := svc.GetSCIMConnection(ctx, org.UID)
-	must.ErrorIs(err, sql.ErrNoRows)
-
-	for _, hash := range []string{"first", "second"} {
-		must.NoError(svc.SetSCIMConnection(ctx, &models.SCIMConnection{
-			OrganizationUID: org.UID, TokenHash: hash, CreatedByUID: &account.UID, CreatedAt: now, UpdatedAt: now,
-		}))
-	}
-
-	must.NoError(svc.TouchSCIMConnection(ctx, org.UID, now))
-
-	conn, err := svc.GetSCIMConnection(ctx, org.UID)
-	must.NoError(err)
-	must.Equal("second", conn.TokenHash)
-	must.NotNil(conn.LastUsedAt)
-
+	service := scimAccount(t, fix, org, account)
 	scimUser := scimUsers(t, fix, org, account)
 	scimTeams(t, fix, org, account)
 
-	must.NoError(svc.DeleteSCIMConnection(ctx, org.UID))
+	must.NoError(svc.DisconnectSCIM(ctx, org.UID))
 
-	_, err = svc.GetSCIMConnection(ctx, org.UID)
+	_, err := svc.GetSCIMAccount(ctx, org.UID)
 	must.ErrorIs(err, sql.ErrNoRows)
+	_, err = svc.GetUser(ctx, service.UID)
+	must.ErrorIs(err, sql.ErrNoRows)
+	_, err = svc.GetUserTokenByToken(ctx, "scim-token-1")
+	must.ErrorIs(err, sql.ErrNoRows)
+
+	named, err := svc.GetServiceAccount(ctx, service.UID)
+	must.NoError(err, "the audit log still names it")
+	must.Equal(service.Name, named.Name)
+
+	// The organization can connect an identity provider again.
+	must.NoError(svc.CreateUser(ctx, models.NewServiceAccount(org.UID, models.ServiceAccountSCIM, "Second")))
+
 	_, err = svc.GetSCIMUserByAccount(ctx, org.UID, account.UID)
 	must.ErrorIs(err, sql.ErrNoRows)
 	_, err = svc.GetSCIMUser(ctx, org.UID, scimUser.UID)
@@ -161,16 +158,16 @@ func scimTeams(t *testing.T, fix *fixture, org *models.Organization, account *mo
 	must.NoError(err)
 	must.Equal([]models.MemberRole{models.MemberRoleAdmin}, roles)
 
-	members := func() int {
+	// One team made by hand, one managed over SCIM.
+	for _, want := range []int{2, 0} {
 		list, listErr := svc.ListTeamMembers(ctx, org.UID, "")
 		must.NoError(listErr)
+		must.Len(list, want)
 
-		return len(list)
+		left, leaveErr := svc.RemoveUserFromTeams(ctx, org.UID, account.UID)
+		must.NoError(leaveErr)
+		must.Len(left, want, "it names the teams the person left")
 	}
-
-	must.Equal(2, members(), "one team made by hand, one managed over SCIM")
-	must.NoError(svc.RemoveUserFromTeams(ctx, org.UID, account.UID))
-	must.Equal(0, members())
 
 	none := models.MemberRole("")
 	must.NoError(svc.UpdateTeam(ctx, managed.UID, &models.TeamUpdate{SCIMRole: &none}))
@@ -178,4 +175,40 @@ func scimTeams(t *testing.T, fix *fixture, org *models.Organization, account *mo
 	got, err = svc.GetTeam(ctx, org.UID, managed.UID)
 	must.NoError(err)
 	must.Nil(got.SCIMRole)
+}
+
+// scimAccount creates the service account of the organization's identity
+// provider, with one token.
+func scimAccount(t *testing.T, fix *fixture, org *models.Organization, person *models.User) *models.User {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+
+	_, err := svc.GetSCIMAccount(ctx, org.UID)
+	must.ErrorIs(err, sql.ErrNoRows)
+
+	service := models.NewServiceAccount(org.UID, models.ServiceAccountSCIM, "Identity provider")
+	must.NoError(svc.CreateUser(ctx, service))
+	must.Error(svc.CreateUser(ctx, models.NewServiceAccount(org.UID, models.ServiceAccountSCIM, "Second")),
+		"an organization has one identity provider")
+
+	got, err := svc.GetSCIMAccount(ctx, org.UID)
+	must.NoError(err)
+	must.Equal(service.UID, got.UID)
+	must.True(got.IsServiceAccount())
+	must.False(got.IsAgent())
+
+	_, err = svc.GetServiceAccount(ctx, person.UID)
+	must.ErrorIs(err, sql.ErrNoRows, "a person is not a service account")
+
+	must.NoError(svc.CreateUserToken(ctx,
+		models.NewUserToken(service.UID, &org.UID, "scim-token-1", models.TokenTypeSCIM)))
+
+	token, err := svc.GetUserTokenByToken(ctx, "scim-token-1")
+	must.NoError(err)
+	must.Equal(models.TokenTypeSCIM, token.Type)
+
+	return service
 }

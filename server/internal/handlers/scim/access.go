@@ -155,8 +155,15 @@ func (s *Service) takeAccess(ctx context.Context, org *models.Organization, reco
 	// the application away, Okta only sends active: false, never the removal from
 	// the group: a team kept here would give its role back to somebody who left
 	// it. Okta sends the groups again when the person comes back.
-	if err = s.db.RemoveUserFromTeams(ctx, org.UID, record.UserUID); err != nil {
+	left, err := s.db.RemoveUserFromTeams(ctx, org.UID, record.UserUID)
+	if err != nil {
 		return fmt.Errorf("remove from the teams: %w", err)
+	}
+
+	email := s.accountEmail(ctx, record)
+
+	for _, team := range left {
+		s.auditMember(ctx, org.UID, team, record.UserUID, email, actionRemoved)
 	}
 
 	if err = s.accounts.RevokeOrgTokens(ctx, org.UID, record.UserUID); err != nil {
@@ -165,11 +172,6 @@ func (s *Service) takeAccess(ctx context.Context, org *models.Organization, reco
 
 	if !isMember {
 		return nil
-	}
-
-	email := record.UserName
-	if user, userErr := s.db.GetUser(ctx, record.UserUID); userErr == nil {
-		email = user.Email
 	}
 
 	audit.Record(ctx, s.db, org.UID, models.EventTypeMemberRemoved, memberTarget(member, email), models.JSONMap{
@@ -184,6 +186,16 @@ func (s *Service) takeAccess(ctx context.Context, org *models.Organization, reco
 	}
 
 	return nil
+}
+
+// accountEmail is the address of the linked account, which the identity provider
+// may know under another one.
+func (s *Service) accountEmail(ctx context.Context, record *models.SCIMUser) string {
+	if user, err := s.db.GetUser(ctx, record.UserUID); err == nil {
+		return user.Email
+	}
+
+	return record.UserName
 }
 
 // stillPaged names the on-call schedules and escalation policies that still

@@ -385,9 +385,11 @@ const (
 	EventTypeOrgSSORequirementEnabled EventType = "org.sso_requirement.enabled"
 	// EventTypeOrgSSORequirementDisabled records it being turned off.
 	EventTypeOrgSSORequirementDisabled EventType = "org.sso_requirement.disabled"
-	// EventTypeOrgSCIMTokenCreated records an owner connecting an identity
-	// provider over SCIM, or replacing its token (spec 2026-12-30-03).
+	// EventTypeOrgSCIMTokenCreated records an owner creating a token for the
+	// identity provider (spec 2026-12-30-03). The first one connects it.
 	EventTypeOrgSCIMTokenCreated EventType = "org.scim.token_created"
+	// EventTypeOrgSCIMTokenRevoked records an owner ending one of these tokens.
+	EventTypeOrgSCIMTokenRevoked EventType = "org.scim.token_revoked"
 	// EventTypeOrgSCIMDisconnected records the end of that connection.
 	EventTypeOrgSCIMDisconnected EventType = "org.scim.disconnected"
 	// EventTypeOrgAuditRetentionChanged records an owner changing the org's

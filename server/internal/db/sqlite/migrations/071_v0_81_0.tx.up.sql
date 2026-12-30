@@ -1,7 +1,7 @@
 -- v0.81.0 — sqlite migration.
 --
 --   SECTION: agent-boots   agent_boots, check_jobs.lease_boot_id / revoked_lease_token (spec 2026-12-30-01)
---   SECTION: scim          scim_connections, scim_users, teams.scim_* (spec 2026-12-30-03)
+--   SECTION: scim          users.service_account_*, user_tokens type scim, scim_users, teams.scim_* (spec 2026-12-30-03)
 
 -- ==========================================================================
 -- SECTION: agent-boots
@@ -27,16 +27,64 @@ alter table check_jobs add column revoked_lease_token text;
 -- ==========================================================================
 -- SECTION: scim
 -- ==========================================================================
--- scim_connections: SCIM connection of an organization: its identity provider
--- creates and removes the members with this token.
-create table if not exists scim_connections (
-  organization_uid text primary key references organizations(uid) on delete cascade, -- Organization the token gives access to
-  token_hash       text not null, -- SHA-256 of the bearer token, in hexadecimal. The token itself is never stored
-  created_by_uid   text references users(uid) on delete set null, -- User who created the current token. NULL when the account was deleted
-  created_at       text not null default (datetime('now')),
-  updated_at       text not null default (datetime('now')),
-  last_used_at     text -- Last request of the identity provider, to the minute. NULL when it never called
+-- A service account is a user nobody signs in as. The identity provider of an
+-- organization has one: its tokens are user_tokens of type scim, and its name is
+-- the author of its changes in the audit log.
+-- service_account_type: what this service account is for: scim (the identity
+-- provider of an organization). NULL for a person, and for the user of an AI
+-- agent (agent_integration_uid).
+alter table users add column service_account_type text;
+-- service_account_organization_uid: organization a service account works for. It
+-- has no membership there. NULL for a person.
+alter table users add column service_account_organization_uid text references organizations(uid) on delete cascade;
+create unique index if not exists users_service_account_idx
+  on users (service_account_organization_uid, service_account_type)
+  where service_account_type is not null and deleted_at is null;
+
+-- Widen the type check of user_tokens to admit the tokens of the identity
+-- provider. SQLite cannot alter a check constraint, so the table is rebuilt.
+-- Nothing references it.
+-- token: the plaintext value a database older than v0.33 still holds when it
+-- reaches this line. The server hashes it and drops the column right after the
+-- migrations (HashPlaintextUserTokens). A newer database lost the column long
+-- ago: the subquery below then finds no such column in user_tokens and reads the
+-- NULL of `missing` instead.
+create table user_tokens_new (
+  uid               text primary key,
+  user_uid          text not null references users(uid) on delete cascade, -- Token owner
+  organization_uid  text references organizations(uid) on delete cascade, -- Organization scope. NULL for global refresh tokens
+  type              text not null check (type in ('pat', 'refresh', 'oauth_refresh', 'scim')), -- Token type: pat, session refresh, rotating OAuth refresh grant (client_id/scope/resource in properties), or scim (token of the identity provider of an organization, valid for its SCIM endpoints only)
+  properties        text, -- Token metadata (e.g., name, scopes, IP restrictions)
+  expires_at        text, -- Expiration timestamp. NULL means never expires
+  last_active_at    text, -- Last time this token was used for authentication
+  created_at        text not null default (datetime('now')),
+  updated_at        text not null default (datetime('now')),
+  deleted_at        text,
+  token_hash        text, -- Lowercase hex SHA-256 of the token value; the value itself is never stored
+  token             text -- Dropped by the server right after the migrations, see above
 );
+
+insert into user_tokens_new (
+  uid, user_uid, organization_uid, type, properties,
+  expires_at, last_active_at, created_at, updated_at, deleted_at, token_hash, token
+)
+select
+  t.uid, t.user_uid, t.organization_uid, t.type, t.properties,
+  t.expires_at, t.last_active_at, t.created_at, t.updated_at, t.deleted_at, t.token_hash,
+  (select token from user_tokens as plain where plain.uid = t.uid)
+from (select null as token) as missing
+cross join (
+  select uid, user_uid, organization_uid, type, properties,
+    expires_at, last_active_at, created_at, updated_at, deleted_at, token_hash
+  from user_tokens
+) as t;
+
+drop table user_tokens;
+alter table user_tokens_new rename to user_tokens;
+
+create index user_tokens_user_uid_idx on user_tokens (user_uid) where deleted_at is null;
+create index user_tokens_expires_at_idx on user_tokens (expires_at) where deleted_at is null and expires_at is not null;
+create unique index user_tokens_token_hash_idx on user_tokens (token_hash) where deleted_at is null;
 
 -- scim_users: person as the identity provider of an organization describes them.
 -- Outlives the membership: a person deactivated or deleted there cannot join the

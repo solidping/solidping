@@ -1,7 +1,7 @@
 -- v0.81.0 — postgres migration.
 --
 --   SECTION: agent-boots   agent_boots, check_jobs.lease_boot_id / revoked_lease_token (spec 2026-12-30-01)
---   SECTION: scim          scim_connections, scim_users, teams.scim_* (spec 2026-12-30-03)
+--   SECTION: scim          users.service_account_*, user_tokens type scim, scim_users, teams.scim_* (spec 2026-12-30-03)
 
 -- ==========================================================================
 -- SECTION: agent-boots
@@ -29,19 +29,21 @@ comment on column check_jobs.revoked_lease_token is 'Token of the last lease fre
 -- ==========================================================================
 -- SECTION: scim
 -- ==========================================================================
-create table if not exists scim_connections (
-  organization_uid uuid        primary key references organizations(uid) on delete cascade,
-  token_hash       text        not null,
-  created_by_uid   uuid        references users(uid) on delete set null,
-  created_at       timestamptz not null default now(),
-  updated_at       timestamptz not null default now(),
-  last_used_at     timestamptz
-);
-comment on table scim_connections is 'SCIM connection of an organization: its identity provider creates and removes the members with this token.';
-comment on column scim_connections.organization_uid is 'Organization the token gives access to. One connection per organization.';
-comment on column scim_connections.token_hash is 'SHA-256 of the bearer token, in hexadecimal. The token itself is shown once and never stored.';
-comment on column scim_connections.created_by_uid is 'User who created the current token. NULL when the account was deleted.';
-comment on column scim_connections.last_used_at is 'Last request of the identity provider, to the minute. NULL when it never called.';
+-- A service account is a user nobody signs in as. The identity provider of an
+-- organization has one: its tokens are user_tokens of type scim, and its name is
+-- the author of its changes in the audit log.
+alter table users add column if not exists service_account_type text;
+alter table users add column if not exists service_account_organization_uid uuid references organizations(uid) on delete cascade;
+create unique index if not exists users_service_account_idx
+  on users (service_account_organization_uid, service_account_type)
+  where service_account_type is not null and deleted_at is null;
+comment on column users.service_account_type is 'What this service account is for: scim (the identity provider of an organization). NULL for a person, and for the user of an AI agent (agent_integration_uid).';
+comment on column users.service_account_organization_uid is 'Organization a service account works for. It has no membership there. NULL for a person.';
+
+alter table user_tokens drop constraint if exists user_tokens_type_check;
+alter table user_tokens add constraint user_tokens_type_check
+  check (type in ('pat', 'refresh', 'oauth_refresh', 'scim'));
+comment on column user_tokens.type is 'Token type: pat (Personal Access Token), refresh (JWT session refresh token), oauth_refresh (rotating OAuth 2.1 refresh grant for the MCP resource; client_id/scope/resource in properties), or scim (token of the identity provider of an organization, valid for its SCIM endpoints only).';
 
 create table if not exists scim_users (
   uid              uuid        primary key default gen_random_uuid(),

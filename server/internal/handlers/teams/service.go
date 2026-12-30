@@ -410,8 +410,7 @@ func (s *Service) AddMember(ctx context.Context, orgSlug, identifier, userUID st
 	}
 
 	if added {
-		audit.Record(ctx, s.db, org.UID, models.EventTypeTeamMembersChanged, auditTarget(team),
-			models.JSONMap{auditKeyAction: "added", keyUserUID: userUID})
+		s.auditMember(ctx, org.UID, team, userUID, "added")
 	}
 
 	return s.fullResponse(ctx, org.UID, team)
@@ -437,10 +436,19 @@ func (s *Service) RemoveMember(ctx context.Context, orgSlug, identifier, userUID
 		return ErrMemberNotInTeam
 	}
 
-	audit.Record(ctx, s.db, org.UID, models.EventTypeTeamMembersChanged, auditTarget(team),
-		models.JSONMap{auditKeyAction: "removed", keyUserUID: userUID})
+	s.auditMember(ctx, org.UID, team, userUID, "removed")
 
 	return nil
+}
+
+// auditMember records who came in the team or left it.
+func (s *Service) auditMember(ctx context.Context, orgUID string, team *models.Team, userUID, action string) {
+	payload := models.JSONMap{auditKeyAction: action, keyUserUID: userUID}
+	if user, err := s.db.GetUser(ctx, userUID); err == nil {
+		payload["email"] = user.Email
+	}
+
+	audit.Record(ctx, s.db, orgUID, models.EventTypeTeamMembersChanged, auditTarget(team), payload)
 }
 
 // SetLink gives the team a right on an entity, or changes the right it has.

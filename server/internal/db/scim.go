@@ -48,46 +48,43 @@ type SCIMUserFilter struct {
 	ExternalID string
 }
 
-// SetSCIMConnectionOn creates the connection of an organization, or replaces
-// its token.
-func SetSCIMConnectionOn(ctx context.Context, idb bun.IDB, conn *models.SCIMConnection) error {
-	_, err := idb.NewInsert().
-		Model(conn).
-		On("CONFLICT (organization_uid) DO UPDATE").
-		Set("token_hash = EXCLUDED.token_hash").
-		Set("created_by_uid = EXCLUDED.created_by_uid").
-		Set("updated_at = EXCLUDED.updated_at").
-		Exec(ctx)
+// GetSCIMAccountOn returns the service account of the identity provider of an
+// organization, sql.ErrNoRows when none is connected.
+func GetSCIMAccountOn(ctx context.Context, idb bun.IDB, orgUID string) (*models.User, error) {
+	user := new(models.User)
 
-	return err
-}
-
-// GetSCIMConnectionOn returns the connection of an organization.
-func GetSCIMConnectionOn(ctx context.Context, idb bun.IDB, orgUID string) (*models.SCIMConnection, error) {
-	conn := new(models.SCIMConnection)
-
-	if err := idb.NewSelect().Model(conn).Where("organization_uid = ?", orgUID).Scan(ctx); err != nil {
+	if err := idb.NewSelect().
+		Model(user).
+		Where("service_account_organization_uid = ?", orgUID).
+		Where("service_account_type = ?", models.ServiceAccountSCIM).
+		Where("deleted_at IS NULL").
+		Scan(ctx); err != nil {
 		return nil, err
 	}
 
-	return conn, nil
+	return user, nil
 }
 
-// TouchSCIMConnectionOn records the last request of the identity provider.
-func TouchSCIMConnectionOn(ctx context.Context, idb bun.IDB, orgUID string, usedAt time.Time) error {
-	_, err := idb.NewUpdate().
-		Model((*models.SCIMConnection)(nil)).
-		Where("organization_uid = ?", orgUID).
-		Set("last_used_at = ?", usedAt).
-		Exec(ctx)
+// GetServiceAccountOn returns a service account, deleted ones included: the
+// audit log keeps naming the author of a change. A person is sql.ErrNoRows.
+func GetServiceAccountOn(ctx context.Context, idb bun.IDB, uid string) (*models.User, error) {
+	user := new(models.User)
 
-	return err
+	if err := idb.NewSelect().
+		Model(user).
+		Where("uid = ?", uid).
+		Where("(service_account_type IS NOT NULL OR agent_integration_uid IS NOT NULL)").
+		Scan(ctx); err != nil {
+		return nil, err
+	}
+
+	return user, nil
 }
 
-// DeleteSCIMConnectionOn ends a connection. The members and the teams stay, and
-// nothing remembers the identity provider: roles and teams are managed by hand
+// DisconnectSCIMOn deletes the service account of the identity provider and its
+// tokens. The members and the teams stay: roles and teams are managed by hand
 // again, and the people it deactivated can be invited back.
-func DeleteSCIMConnectionOn(ctx context.Context, idb bun.IDB, orgUID string) error {
+func DisconnectSCIMOn(ctx context.Context, idb bun.IDB, orgUID string) error {
 	return idb.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		if _, err := tx.NewUpdate().
 			Model((*models.Team)(nil)).
@@ -116,11 +113,26 @@ func DeleteSCIMConnectionOn(ctx context.Context, idb bun.IDB, orgUID string) err
 			return fmt.Errorf("delete the SCIM users: %w", err)
 		}
 
-		if _, err := tx.NewDelete().
-			Model((*models.SCIMConnection)(nil)).
+		now := time.Now()
+
+		if _, err := tx.NewUpdate().
+			Model((*models.UserToken)(nil)).
 			Where("organization_uid = ?", orgUID).
+			Where("type = ?", models.TokenTypeSCIM).
+			Where("deleted_at IS NULL").
+			Set("deleted_at = ?", now).
 			Exec(ctx); err != nil {
-			return fmt.Errorf("delete the connection: %w", err)
+			return fmt.Errorf("revoke the tokens: %w", err)
+		}
+
+		if _, err := tx.NewUpdate().
+			Model((*models.User)(nil)).
+			Where("service_account_organization_uid = ?", orgUID).
+			Where("service_account_type = ?", models.ServiceAccountSCIM).
+			Where("deleted_at IS NULL").
+			Set("deleted_at = ?", now).
+			Exec(ctx); err != nil {
+			return fmt.Errorf("delete the service account: %w", err)
 		}
 
 		return nil
@@ -221,13 +233,29 @@ func SCIMRolesOfMemberOn(ctx context.Context, idb bun.IDB, orgUID, userUID strin
 }
 
 // RemoveUserFromTeamsOn takes an account out of the teams of an organization,
-// the ones managed over SCIM included.
-func RemoveUserFromTeamsOn(ctx context.Context, idb bun.IDB, orgUID, userUID string) error {
-	_, err := idb.NewDelete().
-		Model((*models.TeamMember)(nil)).
-		Where("organization_uid = ?", orgUID).
-		Where("user_uid = ?", userUID).
-		Exec(ctx)
+// the ones managed over SCIM included, and returns the teams it left.
+func RemoveUserFromTeamsOn(ctx context.Context, idb bun.IDB, orgUID, userUID string) ([]*models.Team, error) {
+	var teams []*models.Team
 
-	return err
+	err := idb.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if err := tx.NewSelect().
+			Model(&teams).
+			Where("organization_uid = ?", orgUID).
+			Where("deleted_at IS NULL").
+			Where("EXISTS (SELECT 1 FROM team_members AS tm WHERE tm.team_uid = team.uid AND tm.user_uid = ?)", userUID).
+			Order("name ASC", "uid ASC").
+			Scan(ctx); err != nil {
+			return fmt.Errorf("list the teams: %w", err)
+		}
+
+		_, err := tx.NewDelete().
+			Model((*models.TeamMember)(nil)).
+			Where("organization_uid = ?", orgUID).
+			Where("user_uid = ?", userUID).
+			Exec(ctx)
+
+		return err
+	})
+
+	return teams, err
 }

@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"time"
 
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -10,24 +9,19 @@ import (
 
 // SCIM (spec 2026-12-30-03): thin wrappers over the shared bodies in package db.
 
-// SetSCIMConnection creates the connection of an organization, or replaces its token.
-func (s *Service) SetSCIMConnection(ctx context.Context, conn *models.SCIMConnection) error {
-	return db.SetSCIMConnectionOn(ctx, s.db, conn)
+// GetSCIMAccount returns the service account of the identity provider, sql.ErrNoRows when none is connected.
+func (s *Service) GetSCIMAccount(ctx context.Context, orgUID string) (*models.User, error) {
+	return db.GetSCIMAccountOn(ctx, s.db, orgUID)
 }
 
-// GetSCIMConnection returns the connection of an organization, sql.ErrNoRows when it has none.
-func (s *Service) GetSCIMConnection(ctx context.Context, orgUID string) (*models.SCIMConnection, error) {
-	return db.GetSCIMConnectionOn(ctx, s.db, orgUID)
+// GetServiceAccount returns a service account, deleted ones included.
+func (s *Service) GetServiceAccount(ctx context.Context, uid string) (*models.User, error) {
+	return db.GetServiceAccountOn(ctx, s.db, uid)
 }
 
-// TouchSCIMConnection records the last request of the identity provider.
-func (s *Service) TouchSCIMConnection(ctx context.Context, orgUID string, usedAt time.Time) error {
-	return db.TouchSCIMConnectionOn(ctx, s.db, orgUID, usedAt)
-}
-
-// DeleteSCIMConnection ends a connection: the members stay, their roles and the teams become managed by hand.
-func (s *Service) DeleteSCIMConnection(ctx context.Context, orgUID string) error {
-	return db.DeleteSCIMConnectionOn(ctx, s.db, orgUID)
+// DisconnectSCIM deletes the service account of the identity provider and its tokens. Members and teams stay.
+func (s *Service) DisconnectSCIM(ctx context.Context, orgUID string) error {
+	return db.DisconnectSCIMOn(ctx, s.db, orgUID)
 }
 
 // SaveSCIMUser inserts a SCIM user, or updates every field of the existing one.
@@ -57,7 +51,7 @@ func (s *Service) SCIMRolesOfMember(ctx context.Context, orgUID, userUID string)
 	return db.SCIMRolesOfMemberOn(ctx, s.db, orgUID, userUID)
 }
 
-// RemoveUserFromTeams takes an account out of the teams of an organization.
-func (s *Service) RemoveUserFromTeams(ctx context.Context, orgUID, userUID string) error {
+// RemoveUserFromTeams takes an account out of the teams of an organization, and returns the teams it left.
+func (s *Service) RemoveUserFromTeams(ctx context.Context, orgUID, userUID string) ([]*models.Team, error) {
 	return db.RemoveUserFromTeamsOn(ctx, s.db, orgUID, userUID)
 }

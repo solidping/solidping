@@ -369,7 +369,7 @@ func (s *Service) writeMembers(
 
 		if added {
 			changed = append(changed, dir.byID[id].UserUID)
-			s.auditMember(ctx, org.UID, team, dir.byID[id].UserUID, "added")
+			s.auditMember(ctx, org.UID, team, dir.byID[id].UserUID, s.accountEmail(ctx, dir.byID[id]), actionAdded)
 		}
 	}
 
@@ -388,16 +388,19 @@ func (s *Service) writeMembers(
 
 		if removed {
 			changed = append(changed, record.UserUID)
-			s.auditMember(ctx, org.UID, team, record.UserUID, "removed")
+			s.auditMember(ctx, org.UID, team, record.UserUID, s.accountEmail(ctx, record), actionRemoved)
 		}
 	}
 
 	return s.SyncRoles(ctx, org, changed)
 }
 
-func (s *Service) auditMember(ctx context.Context, orgUID string, team *models.Team, userUID, action string) {
-	audit.Record(ctx, s.db, orgUID, models.EventTypeTeamMembersChanged, teamTarget(team),
-		models.JSONMap{"action": action, "userUid": userUID, auditKeySource: auditSource})
+func (s *Service) auditMember(
+	ctx context.Context, orgUID string, team *models.Team, userUID, email, action string,
+) {
+	audit.Record(ctx, s.db, orgUID, models.EventTypeTeamMembersChanged, teamTarget(team), models.JSONMap{
+		"action": action, "userUid": userUID, auditKeyEmail: email, auditKeySource: auditSource,
+	})
 }
 
 // DeleteGroup deletes the team and the role it gave.

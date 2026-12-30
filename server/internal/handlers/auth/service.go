@@ -977,7 +977,7 @@ func (s *Service) Login(
 func (s *Service) checkLoginCredentials(
 	ctx context.Context, orgSlug, identifier, password string, user *models.User, byUsername bool,
 ) (*models.User, string, error) {
-	if err := refuseAgentAccount(user); err != nil {
+	if err := refuseServiceAccount(user); err != nil {
 		s.spendPasswordHash(ctx, password)
 
 		return nil, "", err
@@ -1061,7 +1061,7 @@ func (s *Service) completeLogin(
 	method string,
 	authContext Context,
 ) (*LoginResponse, error) {
-	if err := refuseAgentAccount(user); err != nil {
+	if err := refuseServiceAccount(user); err != nil {
 		return nil, err
 	}
 
@@ -2564,7 +2564,7 @@ func (s *Service) SwitchOrg(
 		return nil, err
 	}
 
-	if err = refuseAgentAccount(user); err != nil {
+	if err = refuseServiceAccount(user); err != nil {
 		return nil, err
 	}
 
@@ -2837,7 +2837,7 @@ func (s *Service) GenerateTokensForOAuth(
 	role, method string,
 	authContext Context,
 ) (*OAuthLoginResponse, error) {
-	if err := refuseAgentAccount(user); err != nil {
+	if err := refuseServiceAccount(user); err != nil {
 		return nil, err
 	}
 
@@ -3436,9 +3436,9 @@ func (s *Service) RequestPasswordReset(
 	}
 
 	// Look up user by email — return success even if not found (anti-enumeration).
-	// An AI agent has no password to recover.
+	// A service account has no password to recover.
 	user, _ := s.db.GetUserByEmail(ctx, req.Email)
-	if user == nil || user.IsAgent() {
+	if user == nil || user.IsServiceAccount() {
 		return successMsg, nil
 	}
 
@@ -4801,7 +4801,7 @@ func (s *Service) AcceptInvite(ctx context.Context, req AcceptInviteRequest, cal
 		return nil, err
 	}
 
-	if err = refuseAgentAccount(user); err != nil {
+	if err = refuseServiceAccount(user); err != nil {
 		return nil, err
 	}
 
@@ -6035,7 +6035,7 @@ func (s *Service) completeLoginAfter2FA(
 	signIn sessionSignIn,
 	authContext Context,
 ) (*LoginResponse, error) {
-	if err := refuseAgentAccount(user); err != nil {
+	if err := refuseServiceAccount(user); err != nil {
 		return nil, err
 	}
 

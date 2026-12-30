@@ -44,12 +44,49 @@ func newSCIMEnv(t *testing.T) *scimEnv {
 	env.owner = env.newMember("owner@acme.com", models.MemberRoleOwner)
 	env.ownerToken = mintTestToken(t, env.server, env.owner.UID, env.org.Slug, string(models.MemberRoleOwner), false)
 
-	status, out := env.call(http.MethodPost, "/scim/token", env.ownerToken, ``)
-	require.Equal(t, http.StatusCreated, status, out)
-	env.token, _ = out["token"].(string)
-	require.True(t, strings.HasPrefix(env.token, "scim_"))
+	env.token, _ = env.newToken(`{"name":"Okta"}`)
 
 	return env
+}
+
+// newToken creates a token for the identity provider, and returns it with its uid.
+func (e *scimEnv) newToken(body string) (string, string) {
+	e.t.Helper()
+
+	status, out := e.call(http.MethodPost, "/scim/tokens", e.ownerToken, body)
+	require.Equal(e.t, http.StatusCreated, status, out)
+
+	token, _ := out["token"].(string)
+	uid, _ := out["uid"].(string)
+	require.True(e.t, strings.HasPrefix(token, "scim_"))
+
+	return token, uid
+}
+
+// auditRow is a row of the audit log.
+type auditRow struct {
+	EventType      string         `json:"eventType"`
+	ActorType      string         `json:"actorType"`
+	ActorName      string         `json:"actorName"`
+	TargetUserName string         `json:"targetUserName"`
+	Payload        map[string]any `json:"payload"`
+}
+
+// audit returns the events of a type, newest first.
+func (e *scimEnv) audit(eventType models.EventType) []auditRow {
+	e.t.Helper()
+
+	status, out := e.call(http.MethodGet, "/events?eventType="+string(eventType), e.ownerToken, ``)
+	require.Equal(e.t, http.StatusOK, status, out)
+
+	raw, err := json.Marshal(out["data"])
+	require.NoError(e.t, err)
+
+	var rows []auditRow
+
+	require.NoError(e.t, json.Unmarshal(raw, &rows))
+
+	return rows
 }
 
 func (e *scimEnv) newMember(email string, role models.MemberRole) *models.User {
@@ -376,14 +413,14 @@ func TestSCIMConnection(t *testing.T) {
 
 	admin := env.adminToken()
 	for _, token := range []string{admin, env.userToken, env.viewerToken} {
-		status, _ := env.call(http.MethodPost, "/scim/token", token, ``)
+		status, _ := env.call(http.MethodPost, "/scim/tokens", token, `{"name":"Mine"}`)
 		r.Equal(http.StatusForbidden, status, "owners only")
 	}
 
 	orgUID := env.org.UID
 	r.NoError(env.server.dbService.CreateUserToken(ctx,
 		models.NewUserToken(env.owner.UID, &orgUID, "pat_owner", models.TokenTypePAT)))
-	status, _ := env.call(http.MethodPost, "/scim/token", "pat_owner", ``)
+	status, _ := env.call(http.MethodPost, "/scim/tokens", "pat_owner", `{"name":"Mine"}`)
 	r.Equal(http.StatusForbidden, status, "an API token cannot create a stronger one")
 
 	alice := env.provision("alice@acme.com")
@@ -398,8 +435,12 @@ func TestSCIMConnection(t *testing.T) {
 	r.Equal(true, out["enabled"])
 	r.EqualValues(1, out["users"])
 	r.EqualValues(1, out["groups"])
-	r.NotEmpty(out["lastUsedAt"])
-	r.NotContains(out, "token")
+	tokens, _ := out["tokens"].([]any)
+	r.Len(tokens, 1)
+	token, _ := tokens[0].(map[string]any)
+	r.Equal("Okta", token["name"])
+	r.NotEmpty(token["lastUsedAt"])
+	r.NotContains(token, "token", "its value is shown once")
 
 	// The SCIM token opens nothing else, and only its own organization.
 	status, _ = env.call(http.MethodGet, "/checks", env.token, ``)
@@ -411,15 +452,6 @@ func TestSCIMConnection(t *testing.T) {
 	env.org = other
 	env.mustSCIM(http.StatusUnauthorized, http.MethodGet, "/Users", ``)
 	env.org = mine
-
-	// Rotation ends the previous token.
-	previous := env.token
-	status, out = env.call(http.MethodPost, "/scim/token", env.ownerToken, ``)
-	r.Equal(http.StatusCreated, status)
-	env.mustSCIM(http.StatusUnauthorized, http.MethodGet, "/Users", ``)
-	env.token, _ = out["token"].(string)
-	r.NotEqual(previous, env.token)
-	env.mustSCIM(http.StatusOK, http.MethodGet, "/Users", ``)
 
 	// Disconnecting keeps everybody, and gives the management back.
 	status, _ = env.call(http.MethodDelete, "/scim", env.ownerToken, ``)
@@ -436,6 +468,216 @@ func TestSCIMConnection(t *testing.T) {
 
 	status, _ = env.call(http.MethodDelete, "/scim", env.ownerToken, ``)
 	r.Equal(http.StatusNotFound, status)
+
+	// Connecting again starts from nothing: the old token stays dead.
+	previous := env.token
+	env.token, _ = env.newToken(`{"name":"Entra"}`)
+	env.mustSCIM(http.StatusOK, http.MethodGet, "/Users", ``)
+	env.token = previous
+	env.mustSCIM(http.StatusUnauthorized, http.MethodGet, "/Users", ``)
+}
+
+// TestSCIMTokens: a token is replaced without a cut, expires, and is revoked
+// alone.
+func TestSCIMTokens(t *testing.T) {
+	t.Parallel()
+
+	env := newSCIMEnv(t)
+	r := require.New(t)
+	ctx := context.Background()
+
+	first := env.token
+	works := func(token string) bool {
+		env.token = token
+		status, _ := env.scim(http.MethodGet, "/Users", ``)
+
+		return status == http.StatusOK
+	}
+
+	for _, body := range []string{
+		``, `{}`, `{"name":"  "}`, `{"name":"` + strings.Repeat("a", 101) + `"}`,
+		`{"name":"Okta","expiresAt":"2020-01-01T00:00:00Z"}`, `{"name":"Okta","expiresAt":"tomorrow"}`,
+	} {
+		status, out := env.call(http.MethodPost, "/scim/tokens", env.ownerToken, body)
+		r.Equal(http.StatusBadRequest, status, body)
+		r.Equal("VALIDATION_ERROR", out["code"], body)
+	}
+
+	in30Days := time.Now().Add(30 * 24 * time.Hour).UTC().Format(time.RFC3339)
+	second, secondUID := env.newToken(`{"name":" Okta 2027 ","expiresAt":"` + in30Days + `"}`)
+	r.True(works(first), "the previous token works until it is revoked")
+	r.True(works(second))
+
+	status, out := env.call(http.MethodGet, "/scim", env.ownerToken, ``)
+	r.Equal(http.StatusOK, status)
+
+	tokens, _ := out["tokens"].([]any)
+	r.Len(tokens, 2)
+	newest, _ := tokens[0].(map[string]any)
+	oldest, _ := tokens[1].(map[string]any)
+	r.Equal("Okta 2027", newest["name"])
+	r.Equal(in30Days, newest["expiresAt"])
+	r.NotContains(oldest, "expiresAt")
+
+	// Revoking one leaves the other alone.
+	firstUID, _ := oldest["uid"].(string)
+	revoke := func(uid, token string) int {
+		revokeStatus, _ := env.call(http.MethodDelete, "/scim/tokens/"+uid, token, ``)
+
+		return revokeStatus
+	}
+
+	r.Equal(http.StatusForbidden, revoke(firstUID, env.adminToken()), "owners only")
+	r.True(works(first))
+	r.Equal(http.StatusNoContent, revoke(firstUID, env.ownerToken))
+	r.False(works(first))
+	r.True(works(second))
+	r.Equal(http.StatusNotFound, revoke(firstUID, env.ownerToken))
+
+	// Another token of the organization is not one of the identity provider.
+	pat := models.NewUserToken(env.owner.UID, &env.org.UID, "pat_owner", models.TokenTypePAT)
+	r.NoError(env.server.dbService.CreateUserToken(ctx, pat))
+	r.Equal(http.StatusNotFound, revoke(pat.UID, env.ownerToken))
+
+	// An expired token is refused, and still listed: it says why.
+	past := time.Now().Add(-time.Minute)
+	_, err := env.server.dbService.DB().NewUpdate().Model((*models.UserToken)(nil)).
+		Set("expires_at = ?", past).Where("uid = ?", secondUID).Exec(ctx)
+	r.NoError(err)
+	r.False(works(second))
+
+	_, out = env.call(http.MethodGet, "/scim", env.ownerToken, ``)
+	r.Len(out["tokens"], 1)
+
+	// Without any token left, the teams are still the identity provider's.
+	r.Equal(http.StatusNoContent, revoke(secondUID, env.ownerToken))
+	_, out = env.call(http.MethodGet, "/scim", env.ownerToken, ``)
+	r.Equal(true, out["enabled"])
+	r.Equal([]any{}, out["tokens"])
+
+	created := env.audit(models.EventTypeOrgSCIMTokenCreated)
+	r.Len(created, 2)
+	r.Equal("Okta 2027", created[0].Payload["target_name"])
+	r.Equal("user", created[0].ActorType)
+	r.Equal(second[:len("scim_")+8], created[0].Payload["token_prefix"])
+
+	revoked := env.audit(models.EventTypeOrgSCIMTokenRevoked)
+	r.Len(revoked, 2)
+	r.Equal("Okta", revoked[1].Payload["target_name"])
+}
+
+// TestSCIMAuditLog: the changes of the identity provider carry its name, and a
+// team event says who came in or left.
+func TestSCIMAuditLog(t *testing.T) {
+	t.Parallel()
+
+	env := newSCIMEnv(t)
+	r := require.New(t)
+
+	const provider = "Identity provider (SCIM)"
+
+	created := env.mustSCIM(http.StatusCreated, http.MethodPost, "/Users", scimAliceBody)
+	alice, _ := created["id"].(string)
+	env.mustSCIM(http.StatusCreated, http.MethodPost, "/Groups",
+		`{"displayName":"Ops","members":[{"value":"`+alice+`"}]}`)
+
+	// A team made by hand, where an admin put Alice.
+	handMade := env.mustCreate("/teams", env.ownerToken, `{"name":"Platform"}`)
+	member := env.member("alice@acme.com")
+	status, out := env.call(http.MethodPut, "/teams/"+handMade+"/members/"+member.UserUID, env.ownerToken, ``)
+	r.Less(status, http.StatusMultipleChoices, out)
+
+	added := env.audit(models.EventTypeTeamMembersChanged)
+	r.Len(added, 2)
+	r.Equal("user", added[0].ActorType, "the owner")
+	r.Equal("service", added[1].ActorType)
+	r.Equal(provider, added[1].ActorName)
+
+	for _, row := range added {
+		r.Equal("added", row.Payload["action"])
+		r.Equal("alice@acme.com", row.Payload["email"])
+		r.Equal("Alice Martin", row.TargetUserName)
+	}
+
+	// Deactivated, she leaves both teams, and the log says so.
+	env.mustSCIM(http.StatusOK, http.MethodPatch, "/Users/"+alice, oktaDeactivate)
+
+	rows := env.audit(models.EventTypeTeamMembersChanged)
+	r.Len(rows, 4)
+
+	left := make([]string, 0, 2)
+
+	for _, row := range rows[:2] {
+		r.Equal("removed", row.Payload["action"])
+		r.Equal("alice@acme.com", row.Payload["email"])
+		r.Equal(provider, row.ActorName)
+
+		name, _ := row.Payload["target_name"].(string)
+		left = append(left, name)
+	}
+
+	r.ElementsMatch([]string{"Ops", "Platform"}, left)
+
+	joined := env.audit(models.EventTypeMemberJoined)
+	r.NotEmpty(joined)
+	r.Equal(provider, joined[0].ActorName)
+	r.Equal("service", joined[0].ActorType)
+
+	// The name stays in the log once the identity provider is disconnected.
+	status, _ = env.call(http.MethodDelete, "/scim", env.ownerToken, ``)
+	r.Equal(http.StatusNoContent, status)
+	r.Equal(provider, env.audit(models.EventTypeTeamMembersChanged)[0].ActorName)
+}
+
+// TestSCIMAccountIsNotAPerson: the service account of the identity provider is
+// in no list, takes no seat, and nobody can page it, invite it or sign it in.
+func TestSCIMAccountIsNotAPerson(t *testing.T) {
+	t.Parallel()
+
+	env := newSCIMEnv(t)
+	r := require.New(t)
+	ctx := context.Background()
+
+	account, err := env.server.dbService.GetSCIMAccount(ctx, env.org.UID)
+	r.NoError(err)
+
+	members, err := env.server.dbService.ListMembersByOrg(ctx, env.org.UID)
+	r.NoError(err)
+
+	for _, member := range members {
+		r.NotEqual(account.UID, member.UserUID)
+	}
+
+	status, out := env.call(http.MethodPost, "/members", env.ownerToken,
+		`{"email":"`+account.Email+`","role":"admin"}`)
+	r.Equal(http.StatusNotFound, status, out)
+
+	// Nobody pages it. The owner is the positive control.
+	policy := func(userUID string) (int, map[string]any) {
+		return env.call(http.MethodPost, "/escalation-policies", env.ownerToken, `{"name":"Night","steps":[`+
+			`{"targets":[{"type":"all_admins"},{"type":"user","targetUid":"`+userUID+`"}]}]}`)
+	}
+	schedule := func(userUID string) (int, map[string]any) {
+		return env.call(http.MethodPost, "/on-call-schedules", env.ownerToken, `{"name":"Primary",`+
+			`"timezone":"UTC","rotationType":"daily","handoffTime":"09:00","startAt":"2026-12-01T00:00:00Z",`+
+			`"userUids":["`+userUID+`"]}`)
+	}
+
+	for _, create := range []func(string) (int, map[string]any){policy, schedule} {
+		status, out = create(account.UID)
+		r.Equal(http.StatusBadRequest, status, out)
+		status, out = create(env.owner.UID)
+		r.Equal(http.StatusCreated, status, out)
+	}
+
+	// Its token opens no session, and a session forged for it opens nothing.
+	forged := mintTestToken(t, env.server, account.UID, env.org.Slug, string(models.MemberRoleOwner), false)
+	for _, path := range []string{"/checks", "/scim", "/members"} {
+		status, _ = env.call(http.MethodGet, path, forged, ``)
+		r.GreaterOrEqual(status, http.StatusUnauthorized, path)
+		status, _ = env.call(http.MethodGet, path, env.token, ``)
+		r.Equal(http.StatusUnauthorized, status, path)
+	}
 }
 
 // TestSCIMRefusesSessions: the protocol is not another door for the members.
@@ -471,7 +713,7 @@ func TestSCIMIsSelfHostedOnly(t *testing.T) {
 	env := newSCIMEnv(t)
 	env.server.config.Deployment.Mode = config.DeploymentModeSaaS
 
-	status, out := env.call(http.MethodPost, "/scim/token", env.ownerToken, ``)
+	status, out := env.call(http.MethodPost, "/scim/tokens", env.ownerToken, `{"name":"Okta"}`)
 	require.Equal(t, http.StatusForbidden, status)
 	require.Equal(t, "SCIM_UNAVAILABLE", out["code"])
 

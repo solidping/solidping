@@ -1396,14 +1396,16 @@ type Service interface {
 
 	// SCIM provisioning (spec 2026-12-30-03).
 
-	// SetSCIMConnection creates the connection of an organization, or replaces its token.
-	SetSCIMConnection(ctx context.Context, conn *models.SCIMConnection) error
-	// GetSCIMConnection returns the connection of an organization, sql.ErrNoRows when it has none.
-	GetSCIMConnection(ctx context.Context, orgUID string) (*models.SCIMConnection, error)
-	// TouchSCIMConnection records the last request of the identity provider.
-	TouchSCIMConnection(ctx context.Context, orgUID string, usedAt time.Time) error
-	// DeleteSCIMConnection ends a connection: the members stay, their roles and the teams become managed by hand.
-	DeleteSCIMConnection(ctx context.Context, orgUID string) error
+	// GetSCIMAccount returns the service account of the identity provider of an
+	// organization, sql.ErrNoRows when none is connected.
+	GetSCIMAccount(ctx context.Context, orgUID string) (*models.User, error)
+	// GetServiceAccount returns a service account, deleted ones included:
+	// the audit log keeps naming the author of a change. A person is
+	// sql.ErrNoRows.
+	GetServiceAccount(ctx context.Context, uid string) (*models.User, error)
+	// DisconnectSCIM deletes the service account of the identity provider and
+	// its tokens. The members stay, their roles and the teams become managed by hand.
+	DisconnectSCIM(ctx context.Context, orgUID string) error
 	// SaveSCIMUser inserts a SCIM user, or updates every field of the existing one.
 	SaveSCIMUser(ctx context.Context, user *models.SCIMUser) error
 	// GetSCIMUser returns a SCIM user that was not deleted.
@@ -1414,8 +1416,9 @@ type Service interface {
 	ListSCIMUsers(ctx context.Context, orgUID string, filter SCIMUserFilter) ([]*models.SCIMUser, error)
 	// SCIMRolesOfMember lists the roles given by the SCIM teams of an account.
 	SCIMRolesOfMember(ctx context.Context, orgUID, userUID string) ([]models.MemberRole, error)
-	// RemoveUserFromTeams takes an account out of the teams of an organization.
-	RemoveUserFromTeams(ctx context.Context, orgUID, userUID string) error
+	// RemoveUserFromTeams takes an account out of the teams of an organization,
+	// and returns the teams it left.
+	RemoveUserFromTeams(ctx context.Context, orgUID, userUID string) ([]*models.Team, error)
 
 	// Teams (spec 2026-12-08-03): named lists of organization members, linked
 	// to entities with a view or edit right that only adds to the org role.

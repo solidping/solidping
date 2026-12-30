@@ -9180,6 +9180,15 @@ type CreateSLORequest struct {
 	Timezone  *string  `json:"timezone,omitempty"`
 }
 
+// CreateScimTokenRequest defines model for CreateScimTokenRequest.
+type CreateScimTokenRequest struct {
+	// ExpiresAt When the token stops working. Never when absent.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+
+	// Name Tells the tokens apart, for example by identity provider or by year.
+	Name string `json:"name"`
+}
+
 // CreateSeverityRequest defines model for CreateSeverityRequest.
 type CreateSeverityRequest struct {
 	Channels    *[]string `json:"channels,omitempty"`
@@ -9360,6 +9369,20 @@ type CreateTokenResponse struct {
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 	Name      *string    `json:"name,omitempty"`
 	Token     *string    `json:"token,omitempty"`
+}
+
+// CreatedScimToken The new token with its value, returned once.
+type CreatedScimToken struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// ExpiresAt When the token stops working. Absent when it never expires.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+
+	// LastUsedAt The last request made with the token, to the minute.
+	LastUsedAt *time.Time         `json:"lastUsedAt,omitempty"`
+	Name       string             `json:"name"`
+	Token      string             `json:"token"`
+	Uid        openapi_types.UUID `json:"uid"`
 }
 
 // CursorPagination defines model for CursorPagination.
@@ -10023,7 +10046,7 @@ type Event struct {
 	// SourceIp Client address the action came from. Returned to org admins and owners only, and absent entirely when `audit.capture_ip` is off.
 	SourceIp *string `json:"sourceIp,omitempty"`
 
-	// TargetUserName On an `auth.login_failed` row, the display name of the org member whose account was tried. Admin/owner only; absent when the typed email (`payload.email`) matches no member. Non-admin members only receive the `auth.login_failed` rows against their own account. On a `member.*` row, the display name of the member the event is about (`payload.target_uid`), for every reader; absent when that user has no name or no longer exists.
+	// TargetUserName On an `auth.login_failed` row, the display name of the org member whose account was tried. Admin/owner only; absent when the typed email (`payload.email`) matches no member. Non-admin members only receive the `auth.login_failed` rows against their own account. On a `member.*` row, the display name of the member the event is about (`payload.target_uid`), for every reader; absent when that user has no name or no longer exists. On a `team.members_changed` row, the display name of the person who came in the team or left it (`payload.userUid`).
 	TargetUserName *string             `json:"targetUserName,omitempty"`
 	Uid            *openapi_types.UUID `json:"uid,omitempty"`
 
@@ -13263,40 +13286,30 @@ type ScimConnection struct {
 	BaseUrl   string     `json:"baseUrl"`
 	CreatedAt *time.Time `json:"createdAt,omitempty"`
 
-	// Enabled True when the organization has a SCIM token.
+	// Enabled True from the first token until the disconnection, also when every token was revoked.
 	Enabled bool `json:"enabled"`
 
 	// Groups The teams the identity provider manages.
 	Groups int `json:"groups"`
 
-	// LastUsedAt The last request of the identity provider, to the minute.
-	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+	// Tokens The tokens that were not revoked, newest first, the expired ones included.
+	Tokens []ScimToken `json:"tokens"`
 
 	// Users The people the identity provider gives access to.
 	Users int `json:"users"`
 }
 
-// ScimToken The connection with its new token, returned once.
+// ScimToken defines model for ScimToken.
 type ScimToken struct {
-	// Available False on the hosted service, where SCIM cannot be used.
-	Available bool `json:"available"`
+	CreatedAt time.Time `json:"createdAt"`
 
-	// BaseUrl The address to give to the identity provider.
-	BaseUrl   string     `json:"baseUrl"`
-	CreatedAt *time.Time `json:"createdAt,omitempty"`
+	// ExpiresAt When the token stops working. Absent when it never expires.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 
-	// Enabled True when the organization has a SCIM token.
-	Enabled bool `json:"enabled"`
-
-	// Groups The teams the identity provider manages.
-	Groups int `json:"groups"`
-
-	// LastUsedAt The last request of the identity provider, to the minute.
-	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
-	Token      string     `json:"token"`
-
-	// Users The people the identity provider gives access to.
-	Users int `json:"users"`
+	// LastUsedAt The last request made with the token, to the minute.
+	LastUsedAt *time.Time         `json:"lastUsedAt,omitempty"`
+	Name       string             `json:"name"`
+	Uid        openapi_types.UUID `json:"uid"`
 }
 
 // SetCheckChannelsRequest defines model for SetCheckChannelsRequest.
@@ -16995,6 +17008,9 @@ type UpdateReportScheduleJSONRequestBody = UpdateReportScheduleRequest
 
 // TestReportScheduleJSONRequestBody defines body for TestReportSchedule for application/json ContentType.
 type TestReportScheduleJSONRequestBody TestReportScheduleJSONBody
+
+// CreateScimTokenJSONRequestBody defines body for CreateScimToken for application/json ContentType.
+type CreateScimTokenJSONRequestBody = CreateScimTokenRequest
 
 // UpdateOrgSettingsJSONRequestBody defines body for UpdateOrgSettings for application/json ContentType.
 type UpdateOrgSettingsJSONRequestBody = UpdateOrgSettingsRequest
@@ -21208,7 +21224,7 @@ type ClientInterface interface {
 
 	// DeleteScimConnection Disconnect SCIM
 	//
-	// Revokes the SCIM token. The members and the teams stay, and are managed by hand again. Owner only.
+	// Revokes every SCIM token. The members and the teams stay, and are managed by hand again. Owner only.
 	//
 	// Corresponds with DELETE /api/v1/orgs/{org}/scim (the `DeleteScimConnection` operationId).
 	DeleteScimConnection(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -21220,12 +21236,30 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/orgs/{org}/scim (the `GetScimConnection` operationId).
 	GetScimConnection(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateScimToken Create the SCIM token
+	// CreateScimTokenWithBody Create a SCIM token
 	//
-	// Connects an identity provider, or replaces its token: the previous one stops working at once. The token is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+	// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
 	//
-	// Corresponds with POST /api/v1/orgs/{org}/scim/token (the `CreateScimToken` operationId).
-	CreateScimToken(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/scim/tokens (the `CreateScimToken` operationId).
+	CreateScimTokenWithBody(ctx context.Context, org OrgPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateScimToken Create a SCIM token
+	//
+	// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/scim/tokens (the `CreateScimToken` operationId).
+	CreateScimToken(ctx context.Context, org OrgPath, body CreateScimTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevokeScimToken Revoke a SCIM token
+	//
+	// The token stops working at once. The identity provider stays connected, even without any token left. Owner only.
+	//
+	// Corresponds with DELETE /api/v1/orgs/{org}/scim/tokens/{tokenUid} (the `RevokeScimToken` operationId).
+	RevokeScimToken(ctx context.Context, org OrgPath, tokenUid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSealingRecipients List what a browser-sealed secret for private regions must be sealed to
 	//
@@ -29854,7 +29888,7 @@ func (c *Client) ListOrgResults(ctx context.Context, org OrgPath, params *ListOr
 
 // DeleteScimConnection Disconnect SCIM
 //
-// Revokes the SCIM token. The members and the teams stay, and are managed by hand again. Owner only.
+// Revokes every SCIM token. The members and the teams stay, and are managed by hand again. Owner only.
 //
 // Corresponds with DELETE /api/v1/orgs/{org}/scim (the `DeleteScimConnection` operationId).
 func (c *Client) DeleteScimConnection(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -29886,13 +29920,51 @@ func (c *Client) GetScimConnection(ctx context.Context, org OrgPath, reqEditors 
 	return c.Client.Do(req)
 }
 
-// CreateScimToken Create the SCIM token
+// CreateScimTokenWithBody Create a SCIM token
 //
-// Connects an identity provider, or replaces its token: the previous one stops working at once. The token is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
 //
-// Corresponds with POST /api/v1/orgs/{org}/scim/token (the `CreateScimToken` operationId).
-func (c *Client) CreateScimToken(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateScimTokenRequest(c.Server, org)
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/orgs/{org}/scim/tokens (the `CreateScimToken` operationId).
+func (c *Client) CreateScimTokenWithBody(ctx context.Context, org OrgPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateScimTokenRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateScimToken Create a SCIM token
+//
+// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/orgs/{org}/scim/tokens (the `CreateScimToken` operationId).
+func (c *Client) CreateScimToken(ctx context.Context, org OrgPath, body CreateScimTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateScimTokenRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevokeScimToken Revoke a SCIM token
+//
+// The token stops working at once. The identity provider stays connected, even without any token left. Owner only.
+//
+// Corresponds with DELETE /api/v1/orgs/{org}/scim/tokens/{tokenUid} (the `RevokeScimToken` operationId).
+func (c *Client) RevokeScimToken(ctx context.Context, org OrgPath, tokenUid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevokeScimTokenRequest(c.Server, org, tokenUid)
 	if err != nil {
 		return nil, err
 	}
@@ -48335,8 +48407,19 @@ func NewGetScimConnectionRequest(server string, org OrgPath) (*http.Request, err
 	return req, nil
 }
 
-// NewCreateScimTokenRequest constructs an http.Request for the CreateScimToken method
-func NewCreateScimTokenRequest(server string, org OrgPath) (*http.Request, error) {
+// NewCreateScimTokenRequest calls the generic CreateScimToken builder with application/json body
+func NewCreateScimTokenRequest(server string, org OrgPath, body CreateScimTokenJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateScimTokenRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCreateScimTokenRequestWithBody constructs an http.Request for the CreateScimToken method, with any body, and a specified content type
+func NewCreateScimTokenRequestWithBody(server string, org OrgPath, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -48351,7 +48434,7 @@ func NewCreateScimTokenRequest(server string, org OrgPath) (*http.Request, error
 		return nil, err
 	}
 
-	operationPath := "/api/v1/orgs/" + pathParam0 + "/scim/token"
+	operationPath := "/api/v1/orgs/" + pathParam0 + "/scim/tokens"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -48361,7 +48444,50 @@ func NewCreateScimTokenRequest(server string, org OrgPath) (*http.Request, error
 		return nil, err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRevokeScimTokenRequest constructs an http.Request for the RevokeScimToken method
+func NewRevokeScimTokenRequest(server string, org OrgPath, tokenUid openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "tokenUid", tokenUid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/orgs/" + pathParam0 + "/scim/tokens/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -58362,7 +58488,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteScimConnectionWithResponse Disconnect SCIM
 	//
-	// Revokes the SCIM token. The members and the teams stay, and are managed by hand again. Owner only.
+	// Revokes every SCIM token. The members and the teams stay, and are managed by hand again. Owner only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -58378,14 +58504,32 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/orgs/{org}/scim (the `GetScimConnection` operationId).
 	GetScimConnectionWithResponse(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*GetScimConnectionResult, error)
 
-	// CreateScimTokenWithResponse Create the SCIM token
+	// CreateScimTokenWithBodyWithResponse Create a SCIM token
 	//
-	// Connects an identity provider, or replaces its token: the previous one stops working at once. The token is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+	// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/scim/tokens (the `CreateScimToken` operationId).
+	CreateScimTokenWithBodyWithResponse(ctx context.Context, org OrgPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateScimTokenResult, error)
+
+	// CreateScimTokenWithResponse Create a SCIM token
+	//
+	// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/scim/tokens (the `CreateScimToken` operationId).
+	CreateScimTokenWithResponse(ctx context.Context, org OrgPath, body CreateScimTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateScimTokenResult, error)
+
+	// RevokeScimTokenWithResponse Revoke a SCIM token
+	//
+	// The token stops working at once. The identity provider stays connected, even without any token left. Owner only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /api/v1/orgs/{org}/scim/token (the `CreateScimToken` operationId).
-	CreateScimTokenWithResponse(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*CreateScimTokenResult, error)
+	// Corresponds with DELETE /api/v1/orgs/{org}/scim/tokens/{tokenUid} (the `RevokeScimToken` operationId).
+	RevokeScimTokenWithResponse(ctx context.Context, org OrgPath, tokenUid openapi_types.UUID, reqEditors ...RequestEditorFn) (*RevokeScimTokenResult, error)
 
 	// ListSealingRecipientsWithResponse List what a browser-sealed secret for private regions must be sealed to
 	//
@@ -77658,7 +77802,9 @@ type CreateScimTokenResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *ScimToken
+	JSON201 *CreatedScimToken
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ValidationError
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -77668,8 +77814,13 @@ type CreateScimTokenResult struct {
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r CreateScimTokenResult) GetJSON201() *ScimToken {
+func (r CreateScimTokenResult) GetJSON201() *CreatedScimToken {
 	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateScimTokenResult) GetJSON400() *ValidationError {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -77710,6 +77861,61 @@ func (r CreateScimTokenResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateScimTokenResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RevokeScimTokenResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RevokeScimTokenResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RevokeScimTokenResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RevokeScimTokenResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r RevokeScimTokenResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevokeScimTokenResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevokeScimTokenResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevokeScimTokenResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -91309,7 +91515,7 @@ func (c *ClientWithResponses) ListOrgResultsWithResponse(ctx context.Context, or
 
 // DeleteScimConnectionWithResponse Disconnect SCIM
 //
-// Revokes the SCIM token. The members and the teams stay, and are managed by hand again. Owner only.
+// Revokes every SCIM token. The members and the teams stay, and are managed by hand again. Owner only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -91337,19 +91543,49 @@ func (c *ClientWithResponses) GetScimConnectionWithResponse(ctx context.Context,
 	return ParseGetScimConnectionResult(rsp)
 }
 
-// CreateScimTokenWithResponse Create the SCIM token
+// CreateScimTokenWithBodyWithResponse Create a SCIM token
 //
-// Connects an identity provider, or replaces its token: the previous one stops working at once. The token is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
 //
-// Returns a wrapper object for the known response body format(s).
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /api/v1/orgs/{org}/scim/token (the `CreateScimToken` operationId).
-func (c *ClientWithResponses) CreateScimTokenWithResponse(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*CreateScimTokenResult, error) {
-	rsp, err := c.CreateScimToken(ctx, org, reqEditors...)
+// Corresponds with POST /api/v1/orgs/{org}/scim/tokens (the `CreateScimToken` operationId).
+func (c *ClientWithResponses) CreateScimTokenWithBodyWithResponse(ctx context.Context, org OrgPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateScimTokenResult, error) {
+	rsp, err := c.CreateScimTokenWithBody(ctx, org, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseCreateScimTokenResult(rsp)
+}
+
+// CreateScimTokenWithResponse Create a SCIM token
+//
+// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/orgs/{org}/scim/tokens (the `CreateScimToken` operationId).
+func (c *ClientWithResponses) CreateScimTokenWithResponse(ctx context.Context, org OrgPath, body CreateScimTokenJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateScimTokenResult, error) {
+	rsp, err := c.CreateScimToken(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateScimTokenResult(rsp)
+}
+
+// RevokeScimTokenWithResponse Revoke a SCIM token
+//
+// The token stops working at once. The identity provider stays connected, even without any token left. Owner only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/orgs/{org}/scim/tokens/{tokenUid} (the `RevokeScimToken` operationId).
+func (c *ClientWithResponses) RevokeScimTokenWithResponse(ctx context.Context, org OrgPath, tokenUid openapi_types.UUID, reqEditors ...RequestEditorFn) (*RevokeScimTokenResult, error) {
+	rsp, err := c.RevokeScimToken(ctx, org, tokenUid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevokeScimTokenResult(rsp)
 }
 
 // ListSealingRecipientsWithResponse List what a browser-sealed secret for private regions must be sealed to
@@ -107220,11 +107456,61 @@ func ParseCreateScimTokenResult(rsp *http.Response) (*CreateScimTokenResult, err
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest ScimToken
+		var dest CreatedScimToken
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRevokeScimTokenResult parses an HTTP response from a RevokeScimTokenWithResponse call
+func ParseRevokeScimTokenResult(rsp *http.Response) (*RevokeScimTokenResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevokeScimTokenResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized

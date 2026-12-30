@@ -10,12 +10,13 @@ import (
 // The settings are owner only: the token creates members and gives them their
 // role. The protocol routes stand outside orgGroup on purpose. Their caller is
 // the identity provider of the organization, not a member: its credential is
-// the SCIM token, checked against the organization of the path by RequireToken,
+// a SCIM token, checked against the organization of the path by RequireToken,
 // which gives access to nothing else. They answer a renamed organization
 // themselves, since identity providers do not follow a redirect on a write.
 func (s *Server) registerSCIMRoutes(api, owner *httpx.Group, handler *scim.Handler) {
 	owner.GET("/scim", handler.Status)
-	owner.POST("/scim/token", handler.CreateToken)
+	owner.POST("/scim/tokens", handler.CreateToken)
+	owner.DELETE("/scim/tokens/:tokenUid", handler.RevokeToken)
 	owner.DELETE("/scim", handler.Disconnect)
 
 	protocol := api.NewGroup("/orgs/:org/scim/v2").Use(handler.RequireToken)
