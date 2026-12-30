@@ -160,6 +160,20 @@ func describePostgres(err error) *StructuralError {
 	return &StructuralError{Backend: BackendPostgres, Code: state, Reason: reason, err: err}
 }
 
+// PostgreSQL SQLSTATEs of a transaction that lost a lock conflict.
+const (
+	pgDeadlockDetected = "40P01" // canceled to break a deadlock
+	pgLockNotAvailable = "55P03" // lock_timeout expired, or NOWAIT
+)
+
+// IsLockConflict reports whether err is a PostgreSQL deadlock or lock timeout.
+// The transaction was rolled back and can be run again as is.
+func IsLockConflict(err error) bool {
+	state := sqlState(err)
+
+	return state == pgDeadlockDetected || state == pgLockNotAvailable
+}
+
 // sqlState extracts the five-character SQLSTATE from whichever PostgreSQL
 // driver produced err, or "" when err is not a PostgreSQL server error.
 func sqlState(err error) string {

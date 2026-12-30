@@ -110,6 +110,8 @@ func TestClassifyPostgresTransient(t *testing.T) {
 			r.Equal(dbfault.ClassTransient, dbfault.Classify(err))
 			r.False(dbfault.IsStructural(err))
 			r.Nil(dbfault.Describe(err))
+			r.Equal(tc.state == "40P01" || tc.state == "55P03",
+				dbfault.IsLockConflict(fmt.Errorf("wrapped: %w", err)))
 		})
 	}
 }

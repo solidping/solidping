@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lib/pq"
+	"github.com/lib/pq/pqerror"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/require"
 
@@ -157,6 +159,39 @@ func TestClaimTimeoutIsWarnAndCounted(t *testing.T) {
 	r.Contains(logs.String(), "Claim timed out")
 	r.Contains(logs.String(), "elapsed=")
 	r.GreaterOrEqual(testutil.ToFloat64(prommetrics.ClaimJobsResult.WithLabelValues("timeout"))-before, 1.0)
+}
+
+// TestClaimLockConflictIsWarn: a claim canceled by a deadlock or a lock timeout
+// is retried, so it is a WARN. Any other database error stays an ERROR.
+func TestClaimLockConflictIsWarn(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		state       pqerror.Code
+		warn, fault int
+	}{
+		{state: "40P01", warn: 1},
+		{state: "55P03", warn: 1},
+		{state: "23505", fault: 1},
+	}
+
+	for _, tc := range cases {
+		t.Run(string(tc.state), func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			claimErr := fmt.Errorf("failed to claim jobs: %w", &pq.Error{Code: tc.state, Message: "boom"})
+			worker := newCheckWorker(&config.Config{}, newClaimFailBackend(claimErr))
+			worker.setWorker(models.NewWorker("w", "W"))
+			worker.availableRunners.Store(1)
+
+			logs := &bytes.Buffer{}
+			_, err := worker.fetchAndDistributeJobs(context.Background(), slog.New(slog.NewTextHandler(logs, nil)))
+			r.ErrorIs(err, claimErr)
+			r.Equal(tc.warn, countLevel(logs.String(), "WARN"))
+			r.Equal(tc.fault, countLevel(logs.String(), "ERROR"))
+		})
+	}
 }
 
 func TestIsClaimTimeout(t *testing.T) {

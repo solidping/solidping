@@ -214,3 +214,5 @@ then `kubectl logs <pod> --previous`. The pod restarts, which also clears the ba
   {outcome="timeout"}`) is the Postgres driver's read deadline on that link (`i/o
   timeout`, 10 s by default). The fetcher retries after 5 s. If it keeps firing, raise
   `read_timeout` in the region's `SP_DB_URL` DSN (e.g. `?read_timeout=30s`).
+- `Claim lost a lock conflict: retrying after back-off` is a deadlock or lock timeout on a claim,
+  expected once or twice while a rollout migrates. The fetcher retries after 5 s.

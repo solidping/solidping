@@ -1253,6 +1253,11 @@ func (r *CheckWorker) logClaimError(ctx context.Context, logger *slog.Logger, er
 		// (`read_timeout` in the Postgres DSN, default 10s).
 		logger.WarnContext(ctx, "Claim timed out: retrying after back-off",
 			"error", err, "elapsed", elapsed.String(), "retry_in", claimRetryDelay.String())
+	case dbfault.IsLockConflict(err):
+		// Another transaction won the locks, typically the migration of a newer
+		// version during a rollout. The claim was rolled back whole.
+		logger.WarnContext(ctx, "Claim lost a lock conflict: retrying after back-off",
+			"error", err, "elapsed", elapsed.String(), "retry_in", claimRetryDelay.String())
 	default:
 		logger.ErrorContext(ctx, "Failed to claim jobs", "error", err)
 	}
