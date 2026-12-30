@@ -646,7 +646,7 @@ déroulante par défaut et être replanifié sur n'importe quel nœud librement.
 
 #### Deux processus avec la même identité {#shared-identity}
 
-Since v0.81, la page Localisations privées affiche un badge **Identité partagée** sur un agent quand
+Depuis la v0.81, la page Localisations privées affiche un badge **Identité partagée** sur un agent quand
 deux processus en cours d'exécution utilisent ses clés, et la page de l'agent indique quoi faire.
 La cause est en général un volume de données copié, un second conteneur démarré avec les mêmes
 `SP_AGENT_KEYS`, ou deux répliques qui lisent le même Secret de clés.
