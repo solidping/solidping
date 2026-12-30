@@ -433,7 +433,7 @@ func TestAccountMail_EveryLocale(t *testing.T) {
 			},
 			i18n.LangSpanish: {
 				"Alice ha dejado Acme pero sigue de guardia",
-				"Calendario de guardias: Production",
+				"Calendario de guardias: Production", //nolint:misspell // Spanish
 			},
 			i18n.LangItalian: {
 				"Alice ha lasciato Acme ma è ancora reperibile",

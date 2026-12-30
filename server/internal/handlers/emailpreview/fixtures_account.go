@@ -13,6 +13,12 @@ import (
 // keyResetURL is the template key of a link to set a new password.
 const keyResetURL = "ResetURL"
 
+// fixtureUserEmail is the address of the person the previews are about.
+const fixtureUserEmail = "alice@acme.com"
+
+// fixtureShortOrgName is the organization of the mails that name it in a sentence.
+const fixtureShortOrgName = "Acme"
+
 // fixtureChangedAt is when the security notices say the password or address
 // changed: a time, like the one production passes, so the preview shows the
 // reader's date format. This year's, so the preview never shows a year.
@@ -45,7 +51,7 @@ func welcomeFixture(_ i18n.Locale) map[string]any {
 func passwordResetFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
 		keyResetURL: fixtureDashboardURL + "/reset-password?token=preview-token",
-		"SSOOrgs":   "Acme",
+		"SSOOrgs":   fixtureShortOrgName,
 	}
 }
 
@@ -69,7 +75,7 @@ func passwordChangedFixture(_ i18n.Locale) map[string]any {
 func emailChangedFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
 		"ChangedAt": fixtureChangedAt(),
-		"OldEmail":  "alice@acme.com",
+		"OldEmail":  fixtureUserEmail,
 		"NewEmail":  "alice@acme.org",
 	}
 }
@@ -108,17 +114,17 @@ func totpDisabledFixture(_ i18n.Locale) map[string]any {
 
 func twoFactorRequiredFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
-		"OrgName":      "Acme",
+		keyOrgName:     fixtureShortOrgName,
 		keySecurityURL: fixtureDashboardURL + "/orgs/acme/account/security?enroll=required",
 	}
 }
 
 func scimMemberRemovedFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
-		"OrgName":     "Acme",
+		keyOrgName:    fixtureShortOrgName,
 		"Refused":     false,
 		"PersonName":  "Alice",
-		"PersonEmail": "alice@acme.com",
+		"PersonEmail": fixtureUserEmail,
 		"Schedules":   []string{"Production"},
 		"Policies":    []string{"Critical"},
 		"ActionURL":   fixtureDashboardURL + "/orgs/acme/on-call",
@@ -154,7 +160,7 @@ func contactAddedFixture(_ i18n.Locale) map[string]any {
 func contactVerifyCodeFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
 		"Code":         "482913",
-		"AccountEmail": "alice@acme.com",
+		"AccountEmail": fixtureUserEmail,
 		keyOrgName:     fixtureOrgName,
 	}
 }

@@ -4759,6 +4759,16 @@ func (s *Service) GetInviteInfo(ctx context.Context, token string) (*InviteInfoR
 	}, nil
 }
 
+// checkInviteeNotRemoved refuses an invitation to an account that the identity
+// provider took out of the organization. A new invitee (nil user) has none.
+func (s *Service) checkInviteeNotRemoved(ctx context.Context, user *models.User, orgUID string) error {
+	if user == nil {
+		return nil
+	}
+
+	return db.CheckNotDeprovisioned(ctx, s.db, orgUID, user.UID)
+}
+
 // AcceptInvite accepts an invitation and creates/authenticates the user.
 //
 // callerUID is the UID of the authenticated caller, or "" for an anonymous
@@ -4804,10 +4814,8 @@ func (s *Service) AcceptInvite(ctx context.Context, req AcceptInviteRequest, cal
 		}
 	}
 
-	if user != nil {
-		if err = db.CheckNotDeprovisioned(ctx, s.db, matchedOrg.UID, user.UID); err != nil {
-			return nil, err
-		}
+	if err = s.checkInviteeNotRemoved(ctx, user, matchedOrg.UID); err != nil {
+		return nil, err
 	}
 
 	alreadyMember, err := s.checkInviteSeat(ctx, user, matchedOrg.UID)
