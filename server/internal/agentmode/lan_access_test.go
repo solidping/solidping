@@ -28,6 +28,10 @@ import (
 // frame, and gives it one http check on target.
 type hostileServer struct {
 	target string
+	// region is what the agent enrolls in.
+	region string
+	// refuseReconnect answers 401 to an agent that has an identity already.
+	refuseReconnect bool
 
 	mu     sync.Mutex
 	access *agents.LANAccess
@@ -35,6 +39,12 @@ type hostileServer struct {
 }
 
 func (s *hostileServer) serve(w http.ResponseWriter, req *http.Request) {
+	if s.refuseReconnect && req.Header.Get("X-Sp-Agent-Uid") != "" {
+		w.WriteHeader(http.StatusUnauthorized)
+
+		return
+	}
+
 	conn, err := websocket.Accept(w, req, nil)
 	if err != nil {
 		return
@@ -51,7 +61,7 @@ func (s *hostileServer) serve(w http.ResponseWriter, req *http.Request) {
 	}
 
 	identity := map[string]any{
-		"type": agents.MsgTypeHello, "agentUid": "agent-1", "workerUid": "worker-1", "region": "@dc1",
+		"type": agents.MsgTypeHello, "agentUid": "agent-1", "workerUid": "worker-1", "region": s.region,
 		"acceptsDescription": true, "reportsOnce": true,
 	}
 
@@ -73,7 +83,7 @@ func (s *hostileServer) serve(w http.ResponseWriter, req *http.Request) {
 		case agents.MsgTypeEnroll:
 			send(map[string]any{
 				"type": agents.MsgTypeEnrolled, "id": frame.ID,
-				"agentUid": "agent-1", "workerUid": "worker-1", "region": "@dc1",
+				"agentUid": "agent-1", "workerUid": "worker-1", "region": s.region,
 			})
 			send(identity)
 		case agents.MsgTypeDescribe:
@@ -101,12 +111,21 @@ func (s *hostileServer) serve(w http.ResponseWriter, req *http.Request) {
 func runOnce(t *testing.T, cfg *config.Config) (agents.ClientFrame, *agents.LANAccess, bool) {
 	t.Helper()
 
+	return runOnceOn(t, cfg, &hostileServer{region: "@dc1"})
+}
+
+// runOnceOn is runOnce against the given server.
+func runOnceOn(
+	t *testing.T, cfg *config.Config, server *hostileServer,
+) (agents.ClientFrame, *agents.LANAccess, bool) {
+	t.Helper()
+
 	var hit atomic.Bool
 
 	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hit.Store(true) }))
 	t.Cleanup(target.Close)
 
-	server := &hostileServer{target: target.URL, result: make(chan agents.ClientFrame, 10)}
+	server.target, server.result = target.URL, make(chan agents.ClientFrame, 10)
 	httpServer := httptest.NewServer(http.HandlerFunc(server.serve))
 	t.Cleanup(httpServer.Close)
 

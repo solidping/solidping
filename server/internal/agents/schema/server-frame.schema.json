@@ -11,6 +11,9 @@
         "checkUid": {
           "type": "string"
         },
+        "organizationUid": {
+          "type": "string"
+        },
         "type": {
           "type": "string"
         },

@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/config"
-	"github.com/fclairamb/solidping/server/internal/resultscript"
 )
 
 func TestRunWithoutIdentityNorToken(t *testing.T) {
@@ -85,8 +84,6 @@ func TestRunFailsWhenMasterUnreachable(t *testing.T) {
 	case err := <-done:
 		// The master is unreachable: registration fails and Run reports it.
 		require.ErrorContains(t, err, "failed to register worker")
-		// It serves one organization, which gets every result script slot.
-		require.Equal(t, 4, resultscript.PerOrganization())
 	case <-time.After(30 * time.Second):
 		t.Fatal("Run did not return")
 	}

@@ -466,6 +466,7 @@ fingerprint of the signing key, shown in the dashboard).
     {
       "uid": "a1309e07-5c1b-4b8e-9f6e-2d0c7b9e4f11",
       "checkUid": "2a89004d-f151-46d8-a2cd-d04e231e9a5d",
+      "organizationUid": "5b0f3c1e-7d42-4a7b-9c55-0e6a1f2d8b37",
       "type": "tcp",
       "config": {"host": "10.0.0.5", "port": 5432, "timeout": "10s"},
       "region": "@lab",
@@ -485,6 +486,7 @@ fingerprint of the signing key, shown in the dashboard).
 | `uid` | The job, to quote in `result.jobUid`. |
 | `leaseToken` | Names this claim of the job. Send it back in `result.leaseToken`. Since v0.78. |
 | `checkUid` | The check it belongs to. |
+| `organizationUid` | The organization of the check. A worker that serves several organizations uses it to share its capacity between them. Since v0.81. |
 | `type` | The check type. See [Check types](#check-types-config-and-results). |
 | `config` | The public part of the check's config. |
 | `configSealed` | The secret part, sealed to the worker. See [Sealed secrets](#sealed-secrets). |

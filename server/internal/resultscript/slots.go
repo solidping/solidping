@@ -26,10 +26,16 @@ const (
 //nolint:gochecknoglobals // Process-wide limit.
 var slots = newSlotPool(maxConcurrent, maxPerOrg, maxWaitingPerOrg)
 
-// DedicateToOneOrganization lifts the limits per organization, for a process
-// that only ever serves one: a private location's agent. It keeps every slot.
-func DedicateToOneOrganization() {
-	slots.dedicate()
+// SetOneOrganization lifts the limits per organization when this process only
+// serves one, as the agent of a private location does, and puts them back when
+// it does not. A process shares its slots until told otherwise: the server, its
+// workers and a system agent all run the checks of every organization.
+func SetOneOrganization(only bool) {
+	if only {
+		slots.setLimits(maxConcurrent, math.MaxInt)
+	} else {
+		slots.setLimits(maxPerOrg, maxWaitingPerOrg)
+	}
 }
 
 // PerOrganization is how many scripts of one organization run at once in this
@@ -46,7 +52,6 @@ func PerOrganization() int {
 type slotPool struct {
 	mu         sync.Mutex
 	free       int
-	total      int
 	perOrg     int
 	maxWaiting int
 	// running counts the slots each organization holds, and waiting holds its
@@ -65,17 +70,19 @@ type slotWaiter struct {
 
 func newSlotPool(total, perOrg, maxWaiting int) *slotPool {
 	return &slotPool{
-		free: total, total: total, perOrg: perOrg, maxWaiting: maxWaiting,
+		free: total, perOrg: perOrg, maxWaiting: maxWaiting,
 		running: map[string]int{}, waiting: map[string][]*slotWaiter{},
 	}
 }
 
-func (p *slotPool) dedicate() {
+// setLimits changes the limits per organization. What already runs or waits
+// goes on.
+func (p *slotPool) setLimits(perOrg, maxWaiting int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	p.perOrg = p.total
-	p.maxWaiting = math.MaxInt
+	p.perOrg = perOrg
+	p.maxWaiting = maxWaiting
 	p.serve()
 }
 

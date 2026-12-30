@@ -3,6 +3,7 @@ package resultscript
 import (
 	"context"
 	"errors"
+	"math"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -239,14 +240,14 @@ func TestSlotPoolTurns(t *testing.T) {
 	}
 
 	r.Equal([]string{"a", "a", "b", "c", "a", "b", "a"}, served)
-	requireIdle(t, pool)
+	requireIdle(t, pool, 1)
 }
 
-func requireIdle(t *testing.T, pool *slotPool) {
+func requireIdle(t *testing.T, pool *slotPool, total int) {
 	t.Helper()
 
 	r := require.New(t)
-	r.Equal(pool.total, pool.free)
+	r.Equal(total, pool.free)
 	r.Empty(pool.running)
 	r.Empty(pool.waiting)
 	r.Empty(pool.turns)
@@ -289,12 +290,12 @@ func TestSlotPoolAbandon(t *testing.T) {
 	r.True(isReady(next), "the slot goes to the next one")
 
 	pool.release("c")
-	requireIdle(t, pool)
+	requireIdle(t, pool, 1)
 }
 
 // A process that serves one organization gives it every slot, and refuses none
 // of its results.
-func TestSlotPoolDedicate(t *testing.T) {
+func TestSlotPoolSetLimits(t *testing.T) {
 	t.Parallel()
 
 	r := require.New(t)
@@ -313,7 +314,7 @@ func TestSlotPoolDedicate(t *testing.T) {
 	r.False(ok)
 	r.False(isReady(waiters[2]))
 
-	pool.dedicate()
+	pool.setLimits(4, math.MaxInt)
 	r.True(isReady(waiters[2]), "one that waits starts")
 
 	for range 7 {
@@ -325,9 +326,33 @@ func TestSlotPoolDedicate(t *testing.T) {
 
 	r.True(isReady(waiters[3]))
 	r.False(isReady(waiters[4]))
+
+	// Back to the shared limits: the four that run go on, and no other starts
+	// before the organization is under its two again.
+	pool.setLimits(2, 1)
+
+	_, ok = pool.enqueue("a")
+	r.False(ok)
+
+	pool.release("a")
+	pool.release("a")
+	r.False(isReady(waiters[4]))
+
+	pool.release("a")
+	r.True(isReady(waiters[4]))
+	r.False(isReady(waiters[5]))
 }
 
 //nolint:paralleltest // reads the limit of the process
 func TestPerOrganization(t *testing.T) {
-	require.Equal(t, maxPerOrg, PerOrganization())
+	r := require.New(t)
+	r.Equal(maxPerOrg, PerOrganization())
+
+	t.Cleanup(func() { SetOneOrganization(false) })
+
+	SetOneOrganization(true)
+	r.Equal(maxConcurrent, PerOrganization())
+
+	SetOneOrganization(false)
+	r.Equal(maxPerOrg, PerOrganization())
 }

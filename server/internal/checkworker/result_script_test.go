@@ -10,6 +10,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkmqtt/mqtttest"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/resultscript"
 )
 
 func (e *listenE2E) setConfig(check *models.Check, key string, value any) {
@@ -138,8 +139,21 @@ func TestPassiveEvaluatorWarningBeat(t *testing.T) {
 // each other rather than fill the organization's queue, where those over the
 // limit would be refused.
 //
-//nolint:paralleltest // needs the slots of its organization
+//nolint:paralleltest // changes the limits of the process
 func TestSignalScriptsOfManyListeners(t *testing.T) {
+	t.Cleanup(func() { resultscript.SetOneOrganization(false) })
+
+	for name, oneOrganization := range map[string]bool{"shared process": false, "one organization": true} {
+		t.Run(name, func(t *testing.T) {
+			resultscript.SetOneOrganization(oneOrganization)
+			requireManyListenersJudged(t)
+		})
+	}
+}
+
+func requireManyListenersJudged(t *testing.T) {
+	t.Helper()
+
 	const listeners = 40
 
 	r := require.New(t)
