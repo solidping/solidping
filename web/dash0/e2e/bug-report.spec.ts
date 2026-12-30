@@ -125,6 +125,24 @@ test.describe("Bug report", () => {
     await expect(page.getByTestId("feedback-comment")).toBeVisible({ timeout: CAPTURE_TIMEOUT });
   });
 
+  // #1959: whoever looks for the button learns the shortcut that works on a
+  // scrolled page.
+  test("the button tooltip and the dialog show the shortcut", async ({ authenticatedPage }) => {
+    const page = authenticatedPage;
+    await stubBugReport(page, true);
+    await page.reload();
+
+    await page.getByTestId("feedback-button").hover();
+    const tooltip = page.getByTestId("feedback-tooltip");
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip.getByTestId("feedback-shortcut").first()).toHaveText("Ctrl/CmdShiftB");
+
+    await openFeedback(page);
+    await expect(
+      page.getByTestId("feedback-description").getByTestId("feedback-shortcut"),
+    ).toHaveText("Ctrl/CmdShiftB");
+  });
+
   test("mobile layout (event-triggered): textarea and annotation toolbar visible", async ({
     authenticatedPage,
   }) => {

@@ -1,6 +1,7 @@
 {
   "trigger_title": "Signaler un bug",
   "dialog_title": "Signaler un bug",
+  "shortcut_hint": "Appuyez sur <keys/> n'importe où sur une page pour signaler ce qui est à l'écran.",
   "comment_label": "Que s'est-il passé ?",
   "comment_placeholder": "Décrivez ce qui n'a pas fonctionné…",
   "no_screenshot": "Pas de capture d'écran disponible",

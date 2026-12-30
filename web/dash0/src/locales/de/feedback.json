@@ -1,6 +1,7 @@
 {
   "trigger_title": "Fehler melden",
   "dialog_title": "Fehler melden",
+  "shortcut_hint": "Drücken Sie <keys/> an beliebiger Stelle einer Seite, um zu melden, was gerade zu sehen ist.",
   "comment_label": "Was ist passiert?",
   "comment_placeholder": "Beschreiben Sie, was schiefgegangen ist…",
   "no_screenshot": "Kein Screenshot verfügbar",

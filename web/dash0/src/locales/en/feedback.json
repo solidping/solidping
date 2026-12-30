@@ -1,6 +1,7 @@
 {
   "trigger_title": "Report a bug",
   "dialog_title": "Report a bug",
+  "shortcut_hint": "Press <keys/> anywhere on a page to report what is on screen.",
   "comment_label": "What happened?",
   "comment_placeholder": "Describe what went wrong…",
   "no_screenshot": "No screenshot available",

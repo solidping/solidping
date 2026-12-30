@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import {
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AnnotationCanvas, renderAnnotations } from "./AnnotationCanvas";
 import { AnnotationToolbar, type AnnotationTool } from "./AnnotationToolbar";
+import { ShortcutKeys } from "./ShortcutKeys";
 import { ANNOTATION_COLORS, type Annotation } from "./types";
 import type { SubmitPayload } from "./useFeedback";
 
@@ -130,8 +131,12 @@ export function FeedbackDialog({
       >
         <DialogHeader>
           <DialogTitle>{t("dialog_title")}</DialogTitle>
-          <DialogDescription className="hidden sm:block">
-            {isCapturing ? t("capturing") : ""}
+          <DialogDescription className="hidden sm:block" data-testid="feedback-description">
+            {isCapturing ? (
+              t("capturing")
+            ) : (
+              <Trans i18nKey="feedback:shortcut_hint" components={{ keys: <ShortcutKeys /> }} />
+            )}
           </DialogDescription>
         </DialogHeader>
 
