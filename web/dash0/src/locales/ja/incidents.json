@@ -123,6 +123,7 @@
       "latestRelapse": "直近の再発",
       "status": "ステータス",
       "region": "リージョン",
+      "agent": "エージェント",
       "duration": "継続時間",
       "time": "時刻",
       "copyCurl": "cURL としてコピー",

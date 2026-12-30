@@ -332,6 +332,12 @@ function ResultDetailPage() {
               </code>
             </div>
           )}
+          {data.agent && (
+            <div data-testid="result-detail-agent">
+              <span className="text-muted-foreground">{t("checks:resultDetail.agent")}: </span>
+              <code className="font-mono">{data.agent.name}</code>
+            </div>
+          )}
           {data.durationMs !== undefined && (
             <div>
               <span className="text-muted-foreground">{t("checks:resultDetail.duration")}: </span>

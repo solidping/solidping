@@ -202,3 +202,12 @@ func TestListResultsDef_AnnotationsAndOutputSchema(t *testing.T) {
 	r.Contains(effectiveProps, "periodType")
 	r.Contains(effectiveProps, propPeriodStartAfter)
 }
+
+func TestBuildListResultsOptions_AgentFilterImpliesRaw(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	opts := buildListResultsOptions(map[string]any{"agentUid": "a,b"}, time.Now())
+	r.Equal([]string{"a", "b"}, opts.AgentUIDs)
+	r.Equal([]string{periodTypeRaw}, opts.PeriodTypes)
+}
