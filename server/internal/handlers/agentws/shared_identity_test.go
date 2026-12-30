@@ -476,16 +476,44 @@ func TestSharedIdentityUpgrade(t *testing.T) {
 	})
 }
 
+// releaseAfter holds the release of a silent process until gate is closed.
+type releaseAfter struct {
+	checkjobsvc.Service
+
+	gate <-chan struct{}
+}
+
+func (s *releaseAfter) ReleaseSilentBootLeases(
+	ctx context.Context, boot *checkjobsvc.BootConnection, outcome *checkjobsvc.BootOutcome,
+) (int, error) {
+	select {
+	case <-s.gate:
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
+
+	return s.Service.ReleaseSilentBootLeases(ctx, boot, outcome)
+}
+
 // TestBootTrackingFailuresKeepTheConnection: the agent works without the
 // tracking of its processes.
 func TestBootTrackingFailuresKeepTheConnection(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 	logs := &lockedBuffer{}
+	// The release of the silent process runs a sign-of-life timeout after the
+	// second process connects: hold it until the table is gone, however slow
+	// the test is.
+	dropped := make(chan struct{})
 	e := newEnvConfigured(t, nil, func(h *agentws.Handler) {
 		h.SetSignOfLifeTimeout(300 * time.Millisecond)
 		h.SetSharedOverlap(0)
 		h.SetLogger(slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+		h.WrapServices(func(
+			svc checkjobsvc.Service, inner notifier.EventNotifier,
+		) (checkjobsvc.Service, notifier.EventNotifier) {
+			return &releaseAfter{Service: svc, gate: dropped}, inner
+		})
 	})
 	e.createCheck("web", []string{testRegion})
 
@@ -494,6 +522,7 @@ func TestBootTrackingFailuresKeepTheConnection(t *testing.T) {
 
 	_, err := e.dbSvc.DB().NewDropTable().Model((*models.AgentBoot)(nil)).Exec(t.Context())
 	r.NoError(err)
+	close(dropped)
 
 	r.Len(two.claim(), 1)
 	r.Contains(logs.String(), "could not check for a shared agent identity")
