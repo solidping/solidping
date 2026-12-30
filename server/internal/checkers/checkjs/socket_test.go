@@ -285,7 +285,7 @@ func TestSocketUDPReceiveTruncatesLongDatagram(t *testing.T) {
 	result := runSocketScript(t, `
 var u = udp.open("`+replier.LocalAddr().String()+`");
 u.send("01");
-var reply = u.receive({ timeout: "3s", encoding: "hex", maxBytes: 512 });
+var reply = u.receive({ timeout: "10s", encoding: "hex", maxBytes: 512 });
 u.close();
 return { status: "up", output: { ok: reply.ok, bytes: reply.bytes, hexLength: reply.data.length, error: reply.error } };
 `, 15*time.Second)

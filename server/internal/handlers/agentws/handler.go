@@ -189,6 +189,8 @@ type Handler struct {
 	sharedOverlap     time.Duration
 	// refusals throttles the "agent connection refused" WARN (refusals.go).
 	refusals refusalLog
+	// bootLimit limits the new processes of each agent (boot_limit.go).
+	bootLimit *bootLimiter
 	// autoUpgrade, upgradeCheckInterval and upgradeTimeout drive the rolling
 	// agent upgrade (upgrade.go, spec 2026-11-22-04).
 	autoUpgrade          bool
@@ -261,6 +263,7 @@ func NewHandler(
 		legacyWarn:   agentcrypto.NewDeprecationThrottle(agentcrypto.DefaultDeprecationLogInterval),
 		rejectWarn:   agentcrypto.NewDeprecationThrottle(agentcrypto.DefaultDeprecationLogInterval),
 		refusals:     newRefusalLog(),
+		bootLimit:    newBootLimiter(time.Now),
 
 		sharedWarn:        agentcrypto.NewDeprecationThrottle(agentcrypto.DefaultDeprecationLogInterval),
 		signOfLifeTimeout: defaultSignOfLifeTimeout,
@@ -701,6 +704,25 @@ func (h *Handler) serveReconnect(
 		})
 	}
 
+	return h.acceptReconnect(ctx, writer, req, agent)
+}
+
+// acceptReconnect upgrades the connection of an authenticated agent and serves
+// it, unless too many processes of this agent started lately.
+func (h *Handler) acceptReconnect(
+	ctx context.Context, writer http.ResponseWriter, req *http.Request, agent *models.Agent,
+) error {
+	bootID := req.Header.Get(agentcrypto.HeaderBootID)
+
+	if retryAfter := h.newBootRetryAfter(ctx, agent.UID, bootID); retryAfter > 0 {
+		writer.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+
+		return h.refuseReconnect(ctx, writer, &refusal{
+			status: http.StatusTooManyRequests, code: base.ErrorCodeRateLimited,
+			reason: refusalTooManyBoots, detail: "Too many new processes of this agent, retry later", agentUID: agent.UID,
+		})
+	}
+
 	live := newLiveness()
 
 	conn, acceptErr := websocket.Accept(writer, req, live.acceptOptions())
@@ -714,7 +736,7 @@ func (h *Handler) serveReconnect(
 	// false: a bare reconnect carries no frame at all, so the version-drift
 	// check has never had a chance to run yet — the first claim on this
 	// connection does it.
-	h.runAgentConnection(ctx, conn, live, agent, &versionReport{bootID: req.Header.Get(agentcrypto.HeaderBootID)})
+	h.runAgentConnection(ctx, conn, live, agent, &versionReport{bootID: bootID})
 
 	return nil
 }

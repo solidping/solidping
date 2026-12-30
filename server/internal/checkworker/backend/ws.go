@@ -42,6 +42,9 @@ var (
 	ErrAuthRefused = errors.New("server refused the agent credentials")
 	// ErrAgentRevoked is a 403 on a signed reconnect: the agent was revoked.
 	ErrAgentRevoked = errors.New("agent was revoked")
+	// ErrTooManyBoots is a 429 on a signed reconnect: too many processes of this
+	// agent started in a short time.
+	ErrTooManyBoots = errors.New("too many new processes of this agent")
 	// ErrEnrollRejected is an error frame answered to the enroll frame: the
 	// server refused the enrollment itself (agent quota, duplicate key...).
 	ErrEnrollRejected     = errors.New("enrollment rejected")
@@ -1410,35 +1413,46 @@ func (b *WSBackend) dial(ctx context.Context, headers http.Header) (*websocket.C
 	}
 
 	if err != nil {
-		status := 0
-		if resp != nil {
-			status = resp.StatusCode
-		}
-
-		// No answer at all (no network, no DNS, the server is down) or a 5xx
-		// (a server-side blip: its database is unreachable, say) is not a
-		// refused identity: report it as a lost connection, which the worker
-		// logs once at WARN and recovers from. The reconnect supervisor logs
-		// every attempt with its error.
-		if resp == nil || status >= http.StatusInternalServerError {
-			return nil, fmt.Errorf("dial %s (status %d): %w: %w", wsPath, status, ErrConnLost, err)
-		}
-
-		if status == http.StatusUnauthorized {
-			return nil, fmt.Errorf("dial %s (status %d): %w: %w", wsPath, status, ErrAuthRefused, err)
-		}
-
-		// Only a signed reconnect names an agent that can be revoked.
-		if status == http.StatusForbidden && headers.Get("X-Sp-Agent-Uid") != "" {
-			return nil, fmt.Errorf("dial %s (status %d): %w: %w", wsPath, status, ErrAgentRevoked, err)
-		}
-
-		return nil, fmt.Errorf("dial %s (status %d): %w", wsPath, status, err)
+		return nil, dialError(resp, headers, err)
 	}
 
 	conn.SetReadLimit(maxFrameBytes)
 
 	return conn, nil
+}
+
+// dialError says what a failed handshake means: a lost connection, or one of the
+// server's refusals. resp is nil when nothing answered.
+func dialError(resp *http.Response, headers http.Header, err error) error {
+	status := 0
+	if resp != nil {
+		status = resp.StatusCode
+	}
+
+	// No answer at all (no network, no DNS, the server is down) or a 5xx
+	// (a server-side blip: its database is unreachable, say) is not a
+	// refused identity: report it as a lost connection, which the worker
+	// logs once at WARN and recovers from. The reconnect supervisor logs
+	// every attempt with its error.
+	if resp == nil || status >= http.StatusInternalServerError {
+		return fmt.Errorf("dial %s (status %d): %w: %w", wsPath, status, ErrConnLost, err)
+	}
+
+	if status == http.StatusUnauthorized {
+		return fmt.Errorf("dial %s (status %d): %w: %w", wsPath, status, ErrAuthRefused, err)
+	}
+
+	// Only a signed reconnect names an agent that can be revoked.
+	if status == http.StatusForbidden && headers.Get("X-Sp-Agent-Uid") != "" {
+		return fmt.Errorf("dial %s (status %d): %w: %w", wsPath, status, ErrAgentRevoked, err)
+	}
+
+	if status == http.StatusTooManyRequests && headers.Get("X-Sp-Agent-Uid") != "" {
+		return fmt.Errorf("dial %s (status %d): %w: %w", wsPath, status,
+			&tooManyBootsError{retryAfter: retryAfterOf(resp)}, err)
+	}
+
+	return fmt.Errorf("dial %s (status %d): %w", wsPath, status, err)
 }
 
 // maxFrameBytes mirrors the server-side inbound cap for symmetric limits.

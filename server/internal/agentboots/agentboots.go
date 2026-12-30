@@ -7,14 +7,17 @@
 package agentboots
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect"
 	"github.com/uptrace/bun/schema"
 
+	"github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
@@ -25,6 +28,13 @@ const (
 	SharedOverlap = 2 * time.Minute
 	// Retention is how long a process is remembered after it was last seen.
 	Retention = 7 * 24 * time.Hour
+	// MaxPerAgent is how many processes are remembered per agent. The agent
+	// chooses its boot IDs, so nothing else bounds them.
+	MaxPerAgent = 20
+	// liveWindow is how long a process with an open connection may stay silent
+	// and still keep its row: regions.MaxLivenessWindow, the longest any agent
+	// can have (package regions imports this one).
+	liveWindow = 5 * agents.MaxMaxIdle
 )
 
 // Now returns an SQL expression for the database's current time. SQLite runs
@@ -39,8 +49,9 @@ func Now(idb bun.IDB) schema.QueryAppender {
 	return bun.SafeQuery("?", time.Now().UTC())
 }
 
-// Connect records that a process connected. An empty connID leaves the stored
-// connection alone.
+// Connect records that a process connected, and forgets the processes of the
+// agent beyond MaxPerAgent. An empty connID leaves the stored connection alone.
+// The caller's transaction makes the two one step.
 func Connect(ctx context.Context, idb bun.IDB, agentUID, bootID, connID string) error {
 	now := Now(idb)
 
@@ -59,7 +70,52 @@ func Connect(ctx context.Context, idb bun.IDB, agentUID, bootID, connID string) 
 		return fmt.Errorf("failed to record the agent process: %w", err)
 	}
 
+	return forgetExcess(ctx, idb, agentUID, bootID)
+}
+
+// forgetExcess deletes the processes of an agent beyond MaxPerAgent, never
+// bootID. It keeps the live ones first, the longest-running before the others: a
+// flood of new processes, even connected ones, cannot push out an established
+// process, whose leases would then be freed as those of a silent one.
+func forgetExcess(ctx context.Context, idb bun.IDB, agentUID, bootID string) error {
+	const live = "conn_id IS NOT NULL AND last_seen_at > ?"
+
+	liveAfter := bun.SafeQuery("?", time.Now().Add(-liveWindow).UTC())
+	if idb.Dialect().Name() == dialect.PG {
+		liveAfter = bun.SafeQuery("clock_timestamp() - ? * interval '1 second'", int(liveWindow.Seconds()))
+	}
+
+	kept := idb.NewSelect().Model((*models.AgentBoot)(nil)).
+		Column("boot_id").
+		Where("agent_uid = ?", agentUID).
+		Where("boot_id <> ?", bootID).
+		OrderExpr("CASE WHEN "+live+" THEN 0 ELSE 1 END", liveAfter).
+		OrderExpr("CASE WHEN "+live+" THEN first_seen_at END", liveAfter).
+		OrderExpr("last_seen_at DESC").
+		Limit(MaxPerAgent - 1)
+
+	if _, err := idb.NewDelete().Model((*models.AgentBoot)(nil)).
+		Where("agent_uid = ?", agentUID).
+		Where("boot_id <> ?", bootID).
+		Where("boot_id NOT IN (?)", kept).
+		Exec(ctx); err != nil {
+		return fmt.Errorf("failed to forget the oldest agent processes: %w", err)
+	}
+
 	return nil
+}
+
+// Known reports whether a process of the agent is already recorded.
+func Known(ctx context.Context, idb bun.IDB, agentUID, bootID string) (bool, error) {
+	known, err := idb.NewSelect().Model((*models.AgentBoot)(nil)).
+		Where("agent_uid = ?", agentUID).
+		Where("boot_id = ?", bootID).
+		Exists(ctx)
+	if err != nil {
+		return false, fmt.Errorf("failed to look up the agent process: %w", err)
+	}
+
+	return known, nil
 }
 
 // Touch records that a process was just heard from.
@@ -90,15 +146,23 @@ func Disconnect(ctx context.Context, idb bun.IDB, agentUID, bootID, connID strin
 	return nil
 }
 
-// List returns the known processes of the given agents, by agent UID.
+// List returns the known processes of the given agents, by agent UID: at most
+// MaxPerAgent each, the ones seen last first.
 func List(ctx context.Context, idb bun.IDB, agentUIDs ...string) (map[string][]models.AgentBoot, error) {
 	if len(agentUIDs) == 0 {
 		return map[string][]models.AgentBoot{}, nil
 	}
 
+	ranked := idb.NewSelect().Model((*models.AgentBoot)(nil)).
+		ColumnExpr("boot.*").
+		ColumnExpr("row_number() OVER (PARTITION BY agent_uid ORDER BY last_seen_at DESC, boot_id) AS seen_rank").
+		Where("agent_uid IN (?)", bun.List(agentUIDs))
+
 	var rows []models.AgentBoot
 	if err := idb.NewSelect().Model(&rows).
-		Where("agent_uid IN (?)", bun.List(agentUIDs)).
+		ModelTableExpr("(?) AS boot", ranked).
+		Where("seen_rank <= ?", MaxPerAgent).
+		OrderExpr("agent_uid, seen_rank").
 		Scan(ctx); err != nil {
 		return nil, fmt.Errorf("failed to list agent processes: %w", err)
 	}
@@ -140,28 +204,33 @@ type Shared struct {
 // the newer one appeared. The state clears by itself once one of the two stops
 // being seen.
 func FindShared(boots []models.AgentBoot, window, overlap time.Duration, now time.Time) *Shared {
-	var found *Shared
-
 	liveAfter := now.Add(-window)
+	live := make([]*models.AgentBoot, 0, len(boots))
 
 	for i := range boots {
-		older := &boots[i]
-		if !older.LastSeenAt.After(liveAfter) {
-			continue
-		}
-
-		for j := range boots {
-			newer := &boots[j]
-			if i == j || !newer.LastSeenAt.After(liveAfter) || newer.FirstSeenAt.Before(older.FirstSeenAt) ||
-				older.LastSeenAt.Before(newer.FirstSeenAt.Add(overlap)) {
-				continue
-			}
-
-			if found == nil || newer.FirstSeenAt.Before(found.Since) {
-				found = &Shared{Since: newer.FirstSeenAt, OlderBootID: older.BootID, NewerBootID: newer.BootID}
-			}
+		if boots[i].LastSeenAt.After(liveAfter) {
+			live = append(live, &boots[i])
 		}
 	}
 
-	return found
+	// First seen first; of those first seen together, the one seen last first.
+	slices.SortStableFunc(live, func(a, b *models.AgentBoot) int {
+		return cmp.Or(a.FirstSeenAt.Compare(b.FirstSeenAt), b.LastSeenAt.Compare(a.LastSeenAt))
+	})
+
+	// older is, of the processes first seen before the current one, the one
+	// seen last: when it does not overlap enough, none does.
+	var older *models.AgentBoot
+
+	for _, newer := range live {
+		if older != nil && !older.LastSeenAt.Before(newer.FirstSeenAt.Add(overlap)) {
+			return &Shared{Since: newer.FirstSeenAt, OlderBootID: older.BootID, NewerBootID: newer.BootID}
+		}
+
+		if older == nil || newer.LastSeenAt.After(older.LastSeenAt) {
+			older = newer
+		}
+	}
+
+	return nil
 }

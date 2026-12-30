@@ -37,8 +37,8 @@ const survivalPingInterval = 2 * time.Second
 
 // answeredPingInterval is the cadence of the test asserting that NO probe ever
 // goes unanswered: every pong must be read within interval/2, so it gets
-// 1.5 s — above the > 1 s goroutine starvation measured under that same load.
-const answeredPingInterval = 3 * time.Second
+// 3 s: a full package run has starved it for more than 1.5 s.
+const answeredPingInterval = 6 * time.Second
 
 // Log lines the keepalive state machine emits (asserted verbatim).
 const (

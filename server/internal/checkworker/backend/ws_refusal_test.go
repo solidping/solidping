@@ -39,6 +39,8 @@ type refusingServer struct {
 	enrolls         []time.Time
 	taskCalls       int
 	open            []*websocket.Conn
+	// retryAfter is the Retry-After of a refusal, "" for none.
+	retryAfter string
 }
 
 func newRefusingServer(t *testing.T) *refusingServer {
@@ -81,6 +83,10 @@ func (s *refusingServer) route(w http.ResponseWriter, req *http.Request) {
 	case enrollErrorFrame:
 		s.refuseEnrollFrame(w, req)
 	default:
+		if s.retryAfter != "" {
+			w.Header().Set("Retry-After", s.retryAfter)
+		}
+
 		w.WriteHeader(status)
 	}
 }
@@ -249,6 +255,11 @@ func TestRefusedAgentSharesOnePace(t *testing.T) {
 		{"revoked", http.StatusForbidden, "", 0, msgRevoked, 0},
 		{"revoked with a token never enrolls", http.StatusForbidden, "spe_token", 0, msgRevoked, 0},
 		{
+			"too many processes, never enrolls", http.StatusTooManyRequests, "spe_token", 0,
+			"the server holds this agent back: too many of its processes started in a short time; " +
+				"find what restarts it, or what else runs with its keys", 0,
+		},
+		{
 			"not accepted, no token", http.StatusUnauthorized, "", 0,
 			"the server does not accept this agent: it was deleted, or its clock is wrong; " +
 				"enroll it with a token, check the clock, or stop it", 0,
@@ -336,6 +347,49 @@ func TestRefusedRequestReturnsAtOnce(t *testing.T) {
 		r.ErrorIs(err, tasks.ErrPaused)
 		r.Zero(srv.taskCallCount())
 	})
+}
+
+// TestTooManyBootsWaitsForRetryAfter: the next dial never comes before the
+// server's Retry-After, nor later than the longest refusal wait because of it.
+func TestTooManyBootsWaitsForRetryAfter(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, retryAfter string
+		minWait, maxWait time.Duration
+	}{
+		{"longer than the first step", "300", 5 * time.Minute, 5 * time.Minute},
+		{"shorter", "20", 48 * time.Second, 72 * time.Second},
+		{"absurd", "999999999999", 10 * time.Minute, 10 * time.Minute},
+		{"negative", "-5", 48 * time.Second, 72 * time.Second},
+		{"not a number", "soon", 48 * time.Second, 72 * time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				r := require.New(t)
+				srv := newRefusingServer(t)
+				srv.retryAfter = tc.retryAfter
+				srv.answer(http.StatusTooManyRequests, 0)
+				ws := srv.agent(t, "", newCapturingHandler())
+
+				_, err := ws.Register(t.Context(), nil)
+				r.ErrorIs(err, backend.ErrTooManyBoots)
+				r.ErrorContains(err, backend.ErrTooManyBoots.Error())
+
+				var refused *backend.RefusedError
+
+				r.ErrorAs(err, &refused)
+				r.Equal(http.StatusTooManyRequests, refused.Status)
+				r.GreaterOrEqual(refused.RetryIn, tc.minWait)
+				r.LessOrEqual(refused.RetryIn, tc.maxWait)
+
+				_, _, err = ws.ClaimJobs(t.Context(), "", nil, 1, 0, 0)
+				r.ErrorAs(err, &refused)
+				r.Len(srv.reconnectTimes(), 1)
+			})
+		})
+	}
 }
 
 // TestRefusalEnds: the next due dial connects without a restart, and a later
