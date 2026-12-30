@@ -54,7 +54,8 @@
     "intro": "Abbiamo ricevuto una richiesta di reimpostazione della password del tuo account SolidPing. Fai clic qui sotto per impostarne una nuova.",
     "introText": "Abbiamo ricevuto una richiesta di reimpostazione della password del tuo account SolidPing. Reimpostala qui:",
     "cta": "Reimposta la password",
-    "expiry": "Questo link di reimpostazione scade tra {expiresIn}. Se non hai richiesto la reimpostazione della password, puoi ignorare questa email senza problemi: la tua password non cambierà."
+    "expiry": "Questo link di reimpostazione scade tra {expiresIn}. Se non hai richiesto la reimpostazione della password, puoi ignorare questa email senza problemi: la tua password non cambierà.",
+    "ssoOrgs": "Una password non dà accesso alle organizzazioni che richiedono il Single Sign-On (SSO): {orgs}. Continua ad accedervi con il loro provider di identità."
   },
   "passwordResetSSO": {
     "preheader": "Accedi con {providers}. Imposta una password qui sotto.",

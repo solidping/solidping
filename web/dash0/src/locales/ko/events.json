@@ -103,6 +103,8 @@
     "org.settings_updated": "조직 설정 업데이트됨",
     "org.two_factor_requirement.enabled": "2단계 인증 필수 요건 활성화됨",
     "org.two_factor_requirement.disabled": "2단계 인증 필수 요건 비활성화됨",
+    "org.sso_requirement.enabled": "Single Sign-On 필수 사용",
+    "org.sso_requirement.disabled": "Single Sign-On 필수 해제",
     "org.access_review.completed": "접근 검토 완료",
     "org.audit_log.exported": "감사 로그 내보내기됨",
     "org.evidence_pack.generated": "증거 자료 패키지 생성됨",

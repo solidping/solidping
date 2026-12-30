@@ -37,6 +37,7 @@ type pendingWorld struct {
 	db      db.Service
 	ctx     context.Context //nolint:containedctx // test fixture
 	handler *Handler
+	started time.Time
 }
 
 func newPendingWorld(t *testing.T) *pendingWorld {
@@ -45,7 +46,7 @@ func newPendingWorld(t *testing.T) *pendingWorld {
 	svc, dbSvc, ctx := setupRegistrationLimitService(t, 0)
 	t.Cleanup(svc.resendWG.Wait)
 
-	return &pendingWorld{svc: svc, db: dbSvc, ctx: ctx, handler: NewHandler(svc, &config.Config{})}
+	return &pendingWorld{svc: svc, db: dbSvc, ctx: ctx, handler: NewHandler(svc, &config.Config{}), started: time.Now()}
 }
 
 func (w *pendingWorld) register(t *testing.T, address, password string) {
@@ -118,7 +119,9 @@ func (w *pendingWorld) endCooldown(t *testing.T, address string) {
 	entry, err := w.db.GetStateEntry(w.ctx, nil, key)
 	require.NoError(t, err)
 	require.NotNil(t, entry, "an email must have been counted")
-	require.WithinDuration(t, time.Now().Add(resendCooldown), *entry.ExpiresAt, 10*time.Second)
+	// The email was counted at some point of this test, however long it has run.
+	require.WithinRange(t, *entry.ExpiresAt,
+		w.started.Add(resendCooldown-time.Second), time.Now().Add(resendCooldown+time.Second))
 
 	_, err = w.db.DeleteStateEntry(w.ctx, nil, key)
 	require.NoError(t, err)

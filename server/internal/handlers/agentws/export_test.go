@@ -73,3 +73,22 @@ func (h *Handler) WrapServices(
 func ShortProcessID(bootID string) string {
 	return shortProcessID(bootID)
 }
+
+// SetBootClock rebuilds the limit of new agent processes on now.
+func (h *Handler) SetBootClock(now func() time.Time) {
+	h.bootLimit = newBootLimiter(now)
+}
+
+// BootLimitLen returns how many agents the limit of new processes tracks.
+func (h *Handler) BootLimitLen() int {
+	h.bootLimit.mu.Lock()
+	defer h.bootLimit.mu.Unlock()
+
+	return len(h.bootLimit.agents)
+}
+
+// The limit of new processes per agent.
+const (
+	NewBootBurst  = newBootBurst
+	NewBootWindow = newBootWindow
+)

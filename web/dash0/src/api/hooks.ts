@@ -6694,6 +6694,12 @@ export interface OrgSettings {
   requireTwoFactorEnforcedByServer?: boolean;
   // Members with no second factor: blocked, or blocked once it is turned on.
   membersWithoutTwoFactor?: number;
+  // Enforced single sign-on (spec 2026-12-30-02): the providers members must
+  // sign in with (empty = any method), those the server has configured, and how
+  // many owners could still sign in while the provider is down.
+  requiredSsoProviders?: string[];
+  availableSsoProviders?: AuthProvider[];
+  ownersWithSsoFallback?: number;
   // Audit log retention (spec 2026-12-16-32): the effective number of days
   // (0 = kept for ever), whether the org raised it, the server window and the
   // highest value an owner may set.
@@ -6763,6 +6769,9 @@ export interface UpdateOrgSettingsRequest {
   // Turns the org-wide two-factor requirement on or off; 409 when the caller
   // has no second factor (on) or the server enforces it (off).
   requireTwoFactor?: boolean;
+  // Replaces the required identity providers; 409 when the caller's own session
+  // was not opened with one of them.
+  requiredSsoProviders?: string[];
   // Owners only: 0 goes back to the server window, otherwise above the window
   // and at most the maximum.
   auditRetentionDays?: number;

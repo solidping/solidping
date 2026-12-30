@@ -202,7 +202,8 @@ func (s *Service) twoFactorGate(
 	return twoFactorGateOpen
 }
 
-// TwoFactorRefusal is the 403 the org's two-factor requirement answers.
+// TwoFactorRefusal is the 403 the org's sign-in requirements answer
+// (two-factor authentication, or single sign-on: see OrgGateForSlug).
 type TwoFactorRefusal struct {
 	Code    base.ErrorCode
 	Message string
@@ -258,11 +259,26 @@ func (c *Claims) sessionProvedSecondFactor() bool {
 		return false
 	}
 
-	if c.IsPAT() || c.IsNarrowCredential() || c.IsImpersonation() {
-		return true
+	return c.isDelegated() || c.MFA
+}
+
+// isDelegated reports whether these claims are not an interactive sign-in: a
+// personal access token, an MCP (OAuth) or evidence token, or an impersonation
+// token.
+func (c *Claims) isDelegated() bool {
+	return c != nil && (c.IsPAT() || c.IsNarrowCredential() || c.IsImpersonation())
+}
+
+// sessionSignIn is the sign-in the org requirements judge these claims on.
+// Missing claims prove nothing.
+func (c *Claims) sessionSignIn() sessionSignIn {
+	if c == nil {
+		return sessionSignIn{}
 	}
 
-	return c.MFA
+	return sessionSignIn{
+		at: c.AuthTime, mfa: c.sessionProvedSecondFactor(), method: c.SignInMethod, delegated: c.isDelegated(),
+	}
 }
 
 // Paths a member blocked by the two-factor requirement may still reach,

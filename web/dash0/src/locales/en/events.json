@@ -103,6 +103,8 @@
     "org.settings_updated": "Organization Settings Updated",
     "org.two_factor_requirement.enabled": "Two-Factor Requirement Enabled",
     "org.two_factor_requirement.disabled": "Two-Factor Requirement Disabled",
+    "org.sso_requirement.enabled": "Single Sign-On Requirement Enabled",
+    "org.sso_requirement.disabled": "Single Sign-On Requirement Disabled",
     "org.access_review.completed": "Access Review Completed",
     "org.audit_log.exported": "Audit Log Exported",
     "org.evidence_pack.generated": "Evidence Pack Generated",

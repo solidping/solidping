@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -31,9 +33,18 @@ const watchItem = `{"uid":"00000000-0000-0000-0000-000000000001","slug":"web","n
 	`"state":"up","enabled":true,"period":"00:01:00","title":"Outage","startedAt":"2026-01-01T00:00:00Z"}`
 
 // runWatchCLI runs `sp <args>` against a fake server (the live socket is a
-// 404, so the watch polls) until timeout, and returns what went to stdout.
+// 404, so the watch polls) for 600ms after its first output, and returns what
+// went to stdout.
 func runWatchCLI(t *testing.T, restStatus int, restBody string, args ...string) (string, error) {
 	t.Helper()
+
+	// The clock starts at the first output, not at the start of the command:
+	// on a loaded machine the first fetch alone can take that long.
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	// A command that prints nothing is stopped some time after its first fetch.
+	var fetched sync.Once
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/events/ws") {
@@ -45,6 +56,8 @@ func runWatchCLI(t *testing.T, restStatus int, restBody string, args ...string) 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(restStatus)
 		_, _ = w.Write([]byte(restBody))
+
+		fetched.Do(func() { time.AfterFunc(5*time.Second, cancel) })
 	}))
 	t.Cleanup(srv.Close)
 
@@ -62,8 +75,34 @@ func runWatchCLI(t *testing.T, restStatus int, restBody string, args ...string) 
 	origOut := os.Stdout
 	os.Stdout = pw
 
-	ctx, cancel := context.WithTimeout(t.Context(), 600*time.Millisecond)
-	defer cancel()
+	var out bytes.Buffer
+
+	copied := make(chan error, 1)
+
+	go func() {
+		buf := make([]byte, 4096)
+
+		var stop *time.Timer
+
+		for {
+			n, readErr := pr.Read(buf)
+			out.Write(buf[:n])
+
+			if n > 0 && stop == nil {
+				stop = time.AfterFunc(600*time.Millisecond, cancel)
+			}
+
+			if readErr != nil {
+				if errors.Is(readErr, io.EOF) {
+					readErr = nil
+				}
+
+				copied <- readErr
+
+				return
+			}
+		}
+	}()
 
 	root := &cli.Command{
 		Name:           "sp",
@@ -74,13 +113,12 @@ func runWatchCLI(t *testing.T, restStatus int, restBody string, args ...string) 
 	runErr := root.Run(ctx, append([]string{"sp"}, args...))
 
 	os.Stdout = origOut
-	require.NoError(t, pw.Close())
 
-	raw, err := io.ReadAll(pr)
-	require.NoError(t, err)
+	require.NoError(t, pw.Close())
+	require.NoError(t, <-copied)
 	require.NoError(t, pr.Close())
 
-	return string(raw), runErr
+	return out.String(), runErr
 }
 
 //nolint:paralleltest // see runWatchCLI

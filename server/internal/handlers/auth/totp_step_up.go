@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strings"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
@@ -22,11 +21,11 @@ import (
 // A credential that is not an interactive session gets nothing: a session
 // token would give it more than it was issued for.
 func (s *Service) raiseEnrollingSession(ctx context.Context, caller *Claims, user *models.User) (string, error) {
-	if caller.IsPAT() || caller.IsNarrowCredential() || caller.IsImpersonation() {
+	if caller.isDelegated() {
 		return "", nil
 	}
 
-	signIn := sessionSignIn{at: caller.AuthTime, mfa: true}
+	signIn := sessionSignIn{at: caller.AuthTime, mfa: true, method: caller.SignInMethod}
 
 	// An org-less session has no refresh row.
 	if caller.RefreshUID == "" {
@@ -42,7 +41,9 @@ func (s *Service) raiseEnrollingSession(ctx context.Context, caller *Claims, use
 		return "", ErrInvalidToken
 	}
 
-	stampSignIn(row, sessionSignIn{at: signedInAtOf(row), mfa: true})
+	raised := signInOf(row)
+	raised.mfa = true
+	stampSignIn(row, raised)
 
 	if err = s.db.UpdateUserToken(ctx, row.UID, models.UserTokenUpdate{Properties: &row.Properties}); err != nil {
 		return "", fmt.Errorf("mark the session: %w", err)
@@ -89,7 +90,7 @@ func (s *Service) StepUp2FA(
 	// The code is not a primary sign-in: the session keeps the time of its own.
 	resp, err := s.completeLoginAfter2FA(ctx, user, orgSlug, role,
 		withSecondFactor(s.firstFactorOf(ctx, caller), SecondFactorTOTP),
-		sessionSignIn{at: caller.AuthTime, mfa: true}, authContext)
+		sessionSignIn{at: caller.AuthTime, mfa: true, method: caller.SignInMethod}, authContext)
 	if err != nil {
 		return nil, err
 	}
@@ -117,14 +118,9 @@ func (s *Service) firstFactorOf(ctx context.Context, caller *Claims) string {
 		return ""
 	}
 
-	createdWith, _ := row.Properties[keyCreatedWith].(map[string]any)
-
-	method, _ := createdWith[keyMethod].(string)
-	if method == "" {
-		return AuthMethodSwitchOrg
+	if method := createdWithMethod(row); method != "" {
+		return method
 	}
 
-	first, _, _ := strings.Cut(method, "+")
-
-	return first
+	return AuthMethodSwitchOrg
 }

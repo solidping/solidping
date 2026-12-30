@@ -103,6 +103,8 @@
     "org.settings_updated": "Paramètres de l'organisation modifiés",
     "org.two_factor_requirement.enabled": "Double authentification exigée",
     "org.two_factor_requirement.disabled": "Double authentification plus exigée",
+    "org.sso_requirement.enabled": "Authentification unique exigée",
+    "org.sso_requirement.disabled": "Authentification unique non exigée",
     "org.access_review.completed": "Revue des accès terminée",
     "org.audit_log.exported": "Journal d'audit exporté",
     "org.evidence_pack.generated": "Dossier de preuves généré",

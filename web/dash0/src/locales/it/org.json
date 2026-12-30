@@ -127,6 +127,14 @@
         "maintenance_window_all": "Finestre di manutenzione"
       }
     },
+    "requireSso": {
+      "title": "Single Sign-On (SSO)",
+      "description": "Richiedi ai membri di accedere con il tuo provider di identità. Le sessioni aperte in altro modo vengono rifiutate subito. I token API esistenti continuano a funzionare.",
+      "label": "Richiedi {{provider}}",
+      "fallback": "Se il provider di identità non funziona, i proprietari possono comunque accedere con una passkey, oppure con una password e un'app di autenticazione.",
+      "noFallback": "Nessun proprietario potrebbe accedere se il provider di identità smettesse di funzionare. Aggiungi una passkey, oppure una password e un'app di autenticazione, all'account di un proprietario.",
+      "actorNotSso": "Accedi prima con questo provider, poi rendilo obbligatorio. Altrimenti perderesti il tuo stesso accesso."
+    },
     "requireTwoFactor": {
       "title": "Autenticazione a due fattori",
       "description": "Richiedi che ogni membro abbia un'app di autenticazione o una chiave d'accesso prima di poter usare questa organizzazione.",

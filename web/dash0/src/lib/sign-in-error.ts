@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 
-import { ApiError } from "@/api/client";
+import { ApiError, NetworkError } from "@/api/client";
 
 /** The sign-up of this address still waits for its email confirmation. */
 export function isEmailNotConfirmed(err: unknown): boolean {
@@ -11,9 +11,11 @@ export function isEmailNotConfirmed(err: unknown): boolean {
  * Turns a refusal of POST /auth/login or POST /auth/resend-confirmation into
  * the text to show. It goes by the error code, since the server's sentences are
  * English only (handleAuthError in server/internal/handlers/auth/handler.go).
- * Any other refusal shows the server's message.
+ * Any other refusal shows the server's message. A request that got no answer
+ * says so: it is the connection, not the password, and trying again is enough.
  */
 export function signInError(t: TFunction<"auth">, err: unknown): string {
+  if (err instanceof NetworkError) return err.message;
   if (!(err instanceof ApiError)) return t("auth:unexpectedError");
 
   switch (err.code) {

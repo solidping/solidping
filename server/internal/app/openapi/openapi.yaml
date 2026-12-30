@@ -17335,6 +17335,15 @@ components:
             TWO_FACTOR_STEP_UP_REQUIRED until the session is replaced through
             POST /auth/2fa/step-up (authenticator code) or POST
             /auth/passkeys/step-up/begin and /finish. Omitted when false.
+        ssoRequired:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuthProvider"
+          description: >
+            The identity providers to sign in with again, when the organization
+            of this session requires single sign-on and refuses the way the
+            session was opened. The organization's endpoints answer 403 with
+            code SSO_REQUIRED. Omitted when the session is accepted.
         preferences:
           $ref: "#/components/schemas/UserPreferences"
 
@@ -27495,6 +27504,29 @@ components:
           description: >-
             How many members have no second factor: those the requirement
             blocks, or would block once turned on.
+        requiredSsoProviders:
+          type: array
+          items:
+            type: string
+            enum: [oidc, saml, ldap]
+          description: >-
+            The identity providers members must sign in with. A session opened
+            any other way gets 403 `SSO_REQUIRED` on the organization's
+            endpoints, except an owner's who signed in with a password and
+            two-factor authentication, or a passkey. API tokens already issued
+            keep working. Empty when any sign-in method is accepted.
+        availableSsoProviders:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuthProvider"
+          description: >-
+            The identity providers configured on this server that
+            `requiredSsoProviders` accepts.
+        ownersWithSsoFallback:
+          type: integer
+          description: >-
+            How many owners could still sign in while the identity provider is
+            down: those with a passkey, or a password and an authenticator app.
         auditRetentionDays:
           type: integer
           description: >-
@@ -27574,6 +27606,19 @@ components:
             who has none. Turning it off is refused with 409
             `TWO_FACTOR_ENFORCED_BY_SERVER` while the server-wide switch
             enforces it. Omit to leave unchanged.
+        requiredSsoProviders:
+          type: array
+          items:
+            type: string
+            enum: [oidc, saml, ldap]
+          description: >-
+            Replaces the list of identity providers members must sign in with.
+            An empty array accepts any sign-in method again; omit to leave
+            unchanged. A provider that is not configured on the server is
+            refused with a `VALIDATION_ERROR`, and a list that does not contain
+            the provider of the caller's own session with 409
+            `SSO_REQUIRED_FOR_ACTOR`. Applies at once to the sessions already
+            open.
         auditRetentionDays:
           type: integer
           description: >-

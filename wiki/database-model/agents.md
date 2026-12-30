@@ -129,8 +129,8 @@ pruned by the next contender.
 ### agent_boots
 Processes seen under each agent's identity (spec 2026-12-30-01): tells a restart
 from two live processes with the same keys. Written by the agent's connection,
-deleted with the agent, pruned by `agent_gc` 7 days after `last_seen_at`. Primary
-key `(agent_uid, boot_id)`.
+deleted with the agent, pruned by `agent_gc` 7 days after `last_seen_at`, at most
+20 rows per agent (spec 2026-12-30-04). Primary key `(agent_uid, boot_id)`.
 
 | Column | Type | Description |
 |--------|------|-------------|

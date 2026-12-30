@@ -461,7 +461,7 @@ func (s *Service) completePendingLogin(
 		}
 
 		if result == nil {
-			result, err = s.pendingSession(ctx, user)
+			result, err = s.pendingSession(ctx, user, method)
 			if err != nil {
 				return nil, err
 			}
@@ -563,9 +563,11 @@ func (s *Service) fallbackMemberOrg(ctx context.Context, userUID string) *models
 // but was not admitted: an access token with an empty org slug and no role,
 // and deliberately no refresh token — the same shape completeLogin produces
 // for a password login by a user with no membership.
-func (s *Service) pendingSession(ctx context.Context, user *models.User) (*ProviderLoginResult, error) {
+func (s *Service) pendingSession(
+	ctx context.Context, user *models.User, method string,
+) (*ProviderLoginResult, error) {
 	//nolint:contextcheck // signers own their context
-	accessToken, err := s.generateAccessToken(user.UID, "", "", "", user.Demo, sessionSignIn{at: time.Now().Unix()})
+	accessToken, err := s.generateAccessToken(user.UID, "", "", "", user.Demo, freshSignIn(method, false))
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate token: %w", err)
 	}

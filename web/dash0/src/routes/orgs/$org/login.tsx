@@ -369,8 +369,8 @@ function LoginPage() {
         return;
       }
 
-      // Already on its way to the two-factor enrolment page.
-      if (result.twoFactorEnrollmentRequired) return;
+      // Already on its way to the single sign-on or two-factor page.
+      if (result.ssoRequired || result.twoFactorEnrollmentRequired) return;
 
       switch (result.loginAction) {
         case "noOrg":

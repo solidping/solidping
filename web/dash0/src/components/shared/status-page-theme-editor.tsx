@@ -4,11 +4,14 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useUpdateStatusPage, type StatusPageTheme } from "@/api/hooks";
 import { ApiError } from "@/api/client";
+import { DemoReadOnlyNote } from "@/components/shared/demo-read-only-note";
 import { Button } from "@/components/ui/button";
 import { ColorField } from "@/components/ui/color-field";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusPageThemeTransfer } from "@/components/shared/status-page-theme-transfer";
+import { useIsDemoSession } from "@/hooks/use-is-demo-session";
+import { isDemoReadOnlyError } from "@/lib/demo";
 import { MAX_THEME_RADIUS, normalizeTheme } from "@/lib/status-page-theme-json";
 import {
   resolveTokens,
@@ -45,6 +48,7 @@ export function StatusPageThemeEditor({
   onModeChange,
 }: Props) {
   const { t } = useTranslation("statusPages");
+  const isDemoSession = useIsDemoSession();
   const update = useUpdateStatusPage(org, statusPageUid);
   const [busy, setBusy] = useState<"save" | "reset" | null>(null);
 
@@ -63,6 +67,8 @@ export function StatusPageThemeEditor({
       onDraftChange(null);
       toast.success(t(kind === "save" ? "appearance.theme.savedToast" : "appearance.theme.resetToast"));
     } catch (err) {
+      // Already toasted by api/client.ts.
+      if (isDemoReadOnlyError(err)) return;
       toast.error(
         err instanceof ApiError && err.status === 422
           ? t("appearance.theme.rejected")
@@ -162,26 +168,31 @@ export function StatusPageThemeEditor({
         />
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          onClick={() => persist(normalizeTheme(theme), "save")}
-          disabled={!dirty || busy !== null}
-          data-testid="theme-save"
-        >
-          {busy === "save" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {t("appearance.theme.save")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => persist(null, "reset")}
-          disabled={busy !== null || (saved === undefined && draft === null)}
-          data-testid="theme-reset"
-        >
-          {t("appearance.theme.resetTheme")}
-        </Button>
-      </div>
+      {/* The demo may try themes in the preview, but the server refuses to save one. */}
+      {isDemoSession ? (
+        <DemoReadOnlyNote testId="theme-save-demo-note" />
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            onClick={() => persist(normalizeTheme(theme), "save")}
+            disabled={!dirty || busy !== null}
+            data-testid="theme-save"
+          >
+            {busy === "save" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {t("appearance.theme.save")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => persist(null, "reset")}
+            disabled={busy !== null || (saved === undefined && draft === null)}
+            data-testid="theme-reset"
+          >
+            {t("appearance.theme.resetTheme")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

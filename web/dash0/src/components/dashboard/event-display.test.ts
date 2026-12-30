@@ -312,6 +312,8 @@ describe("EVENT_TYPE_REGISTRY pins the binding emoji per event type", () => {
     // Org-wide two-factor requirement (spec 2026-12-13-10).
     ["org.two_factor_requirement.enabled", "🛡️"],
     ["org.two_factor_requirement.disabled", "🔕"],
+    ["org.sso_requirement.enabled", "🛡️"],
+    ["org.sso_requirement.disabled", "🔕"],
     ["org.access_review.completed", "✅"],
     ["org.audit_log.exported", "📤"],
     ["org.evidence_pack.generated", "🗂️"],
