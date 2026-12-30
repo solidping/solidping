@@ -160,8 +160,10 @@
     "ping_timeout": "ping 超时",
     "revoked": "已撤销",
     "server_shutdown": "服务器关闭",
+    "replaced": "已被新连接取代",
     "error": "错误"
   },
+  "agentProcess": "进程 {{id}}",
   "relayNoAddress": "无地址",
   "actorTypes": {
     "user": "用户",

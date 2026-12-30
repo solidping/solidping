@@ -27,6 +27,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/prommetrics"
 	"github.com/fclairamb/solidping/server/internal/realtime"
 	"github.com/fclairamb/solidping/server/internal/resultinvert"
+	"github.com/fclairamb/solidping/server/internal/resultscript"
 	"github.com/fclairamb/solidping/server/internal/utils/clock"
 )
 
@@ -102,6 +103,9 @@ type Handler struct {
 	fetchBlob   blobFetcher
 	dnsResolver authResolver
 	authTimeout time.Duration
+
+	// scriptEmails limits the emails of each check with a result script.
+	scriptEmails *resultscript.BeatLimiter
 }
 
 // SetBlobFetcher wires the raw-message download used by the DKIM / DMARC
@@ -148,9 +152,10 @@ func NewHandler(
 	}
 
 	return &Handler{
-		db:          dbService,
-		incidentSvc: incidentSvc,
-		logger:      logger,
+		db:           dbService,
+		incidentSvc:  incidentSvc,
+		logger:       logger,
+		scriptEmails: resultscript.NewBeatLimiter(),
 	}
 }
 
@@ -509,7 +514,7 @@ func (h *Handler) recordResult(
 		CreatedAt:       now,
 	}
 
-	applyResultScript(ctx, check, email, result)
+	h.applyResultScript(ctx, check, email, result)
 
 	// Invert the result here, once, before the save (issue #1732).
 	resultinvert.ApplyInverted(check, result)

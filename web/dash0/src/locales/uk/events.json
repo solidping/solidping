@@ -160,8 +160,10 @@
     "ping_timeout": "тайм-аут пінгу",
     "revoked": "відкликано",
     "server_shutdown": "сервер зупинено",
+    "replaced": "замінено новішим з'єднанням",
     "error": "помилка"
   },
+  "agentProcess": "процес {{id}}",
   "relayNoAddress": "немає адрес",
   "actorTypes": {
     "user": "користувач",

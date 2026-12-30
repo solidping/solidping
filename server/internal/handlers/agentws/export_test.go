@@ -69,6 +69,11 @@ func (h *Handler) WrapServices(
 	h.checkJobSvc, h.events = wrap(h.checkJobSvc, h.events)
 }
 
+// ShortProcessID exposes shortProcessID.
+func ShortProcessID(bootID string) string {
+	return shortProcessID(bootID)
+}
+
 // SetBootClock rebuilds the limit of new agent processes on now.
 func (h *Handler) SetBootClock(now func() time.Time) {
 	h.bootLimit = newBootLimiter(now)

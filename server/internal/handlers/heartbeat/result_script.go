@@ -40,7 +40,7 @@ func (s *Service) applyResultScript(ctx context.Context, check *models.Check, re
 	}
 
 	if err := resultscript.Apply(
-		ctx, script, judged, resultscript.Received{Value: result.Output[outputKeyData]},
+		ctx, check.OrganizationUID, script, judged, resultscript.Received{Value: result.Output[outputKeyData]},
 	); err != nil {
 		return errors.Join(ErrOverloaded, err)
 	}

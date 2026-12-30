@@ -46,6 +46,8 @@ import (
 	"github.com/fclairamb/solidping/server/internal/healthcheck"
 	integrationk8s "github.com/fclairamb/solidping/server/internal/integrations/kubernetes"
 	"github.com/fclairamb/solidping/server/internal/integrations/tunnel"
+	"github.com/fclairamb/solidping/server/internal/regions"
+	"github.com/fclairamb/solidping/server/internal/resultscript"
 	"github.com/fclairamb/solidping/server/internal/rewraptask"
 	"github.com/fclairamb/solidping/server/internal/runtimeenv"
 	"github.com/fclairamb/solidping/server/internal/sysinfo"
@@ -109,7 +111,12 @@ func Run(ctx context.Context, cfg *config.Config) error {
 
 	logSealingFingerprints(ctx, logger, identity, regionIdentities)
 
+	shareResultScripts(identity.Region)
+
 	persist := func(id *backend.Identity) {
+		// Enrolled, for the first time or again with another token: the kind of
+		// agent may have changed. This runs before its first claim.
+		shareResultScripts(id.Region)
 		persistIdentity(ctx, cfg, id, fromEnv, logger, os.Stdout)
 	}
 
@@ -153,6 +160,15 @@ func Run(ctx context.Context, cfg *config.Config) error {
 	worker.EnableTasks(wsBackend.TaskClient(), agentTaskSlots)
 
 	return runUntilUpgrade(ctx, logger, worker, wsBackend, upgrader)
+}
+
+// shareResultScripts sets the result script limits for the agent's region. The
+// agent of a private location only runs the checks of its own organization, so
+// it needs no limit per organization. A system agent serves a shared region for
+// every organization and keeps them, and so does an agent whose region is not
+// known yet.
+func shareResultScripts(region string) {
+	resultscript.SetOneOrganization(regions.IsPrivateRegion(region))
 }
 
 // agentName is the display name sent at enrollment.

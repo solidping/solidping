@@ -116,6 +116,13 @@ navigateur, ni secret : un script de résultat ne fait que calculer.
 - 16 Ko de script, 1 seconde par exécution, 16 Ko de sortie et de métriques renvoyées.
 - Un contrôle de battement avec un script de résultat accepte un battement par seconde en moyenne,
   avec des rafales de 30. Un battement au-delà reçoit un `429` et n'est pas enregistré.
+- Un contrôle par e-mail avec un script de résultat a la même limite. Un e-mail au-delà est
+  enregistré comme une erreur qui l'indique, et son script ne s'exécute pas.
+- Une organisation exécute au plus 2 scripts de résultat à la fois par processus serveur, et
+  20 résultats de plus peuvent attendre leur tour jusqu'à 10 secondes. Un battement au-delà
+  reçoit un `503`, n'est pas enregistré et peut être renvoyé. Tout autre résultat est
+  enregistré comme une erreur. Un agent d'emplacement privé exécute 4 scripts à la fois,
+  sans limite sur le nombre de résultats en attente.
 - Un contrôle d'écoute MQTT exécute son script une fois par exécution de son contrôle de broker, sur
   le dernier message.
 - Les contrôles JavaScript, les plugins et les contrôles crawl n'ont pas de script de résultat.

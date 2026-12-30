@@ -108,13 +108,19 @@ test.describe("Events page names the agent", () => {
           target_name: AGENT_NAME,
           region: AGENT_REGION,
           connection_id: "aaaa1111",
+          process_id: "6a1f0c2e",
           reason: "ping_timeout",
         },
         "evt-agent-old-disconnected",
       ),
       agentEvent(
         "agent.connected",
-        { target_name: AGENT_NAME, region: AGENT_REGION, connection_id: "bbbb2222" },
+        {
+          target_name: AGENT_NAME,
+          region: AGENT_REGION,
+          connection_id: "bbbb2222",
+          process_id: "6a1f0c2e",
+        },
         "evt-agent-new-connected",
       ),
     ]);
@@ -123,10 +129,10 @@ test.describe("Events page names the agent", () => {
 
     await expect(
       page.getByRole("row", { name: /Agent Disconnected/ }).getByTestId("event-detail"),
-    ).toHaveText(`${AGENT_NAME} · ${AGENT_REGION} · #aaaa1111 · ping timeout`);
+    ).toHaveText(`${AGENT_NAME} · ${AGENT_REGION} · process 6a1f0c2e · #aaaa1111 · ping timeout`);
     await expect(
       page.getByRole("row", { name: /Agent Connected/ }).getByTestId("event-detail"),
-    ).toHaveText(`${AGENT_NAME} · ${AGENT_REGION} · #bbbb2222`);
+    ).toHaveText(`${AGENT_NAME} · ${AGENT_REGION} · process 6a1f0c2e · #bbbb2222`);
   });
 
   test("a region-only disconnect falls back to the region in the Related chip", async ({

@@ -2,8 +2,9 @@ package checkworker
 
 import (
 	"context"
-	"sync"
 	"time"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -24,7 +25,7 @@ const signalScriptsBudget = 15 * time.Second
 func applyResultScripts(
 	job *models.CheckJob, result *checkerdef.Result, payload *checkerdef.PayloadSink, share *checkerdef.BrokerShare,
 ) {
-	resultscript.ApplyOrFail(context.Background(),
+	resultscript.ApplyOrFail(context.Background(), job.OrganizationUID,
 		checkerdef.ResultScriptFromConfig(job.Config), result, resultscript.Received{Sink: payload})
 
 	if share == nil {
@@ -48,23 +49,31 @@ func applyResultScripts(
 
 	signals := share.Signals()
 
-	var group sync.WaitGroup
+	// No more at once than the organization may run: the others would only fill
+	// its queue, and those over it would be refused.
+	var group errgroup.Group
+
+	group.SetLimit(resultscript.PerOrganization())
 
 	for i := range signals {
 		if script := scripts[signals[i].CheckUID]; script != "" {
-			group.Go(func() { applySignalScript(ctx, script, &signals[i]) })
+			group.Go(func() error {
+				applySignalScript(ctx, job.OrganizationUID, script, &signals[i])
+
+				return nil
+			})
 		}
 	}
 
-	group.Wait()
+	_ = group.Wait() // applySignalScript records its own failures
 }
 
-func applySignalScript(ctx context.Context, script string, signal *checkerdef.BrokerSignal) {
+func applySignalScript(ctx context.Context, orgUID, script string, signal *checkerdef.BrokerSignal) {
 	sink := &checkerdef.PayloadSink{}
 	sink.Set(signal.Payload)
 
 	result := &checkerdef.Result{Status: signal.Status, Output: signal.Output}
-	resultscript.ApplyOrFail(ctx, script, result, resultscript.Received{Sink: sink})
+	resultscript.ApplyOrFail(ctx, orgUID, script, result, resultscript.Received{Sink: sink})
 
 	signal.Status, signal.Output, signal.Metrics = result.Status, result.Output, result.Metrics
 	signal.Payload = nil
