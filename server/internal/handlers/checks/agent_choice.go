@@ -12,14 +12,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/checkagent"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
-	"github.com/fclairamb/solidping/server/internal/checkworker/checkjobsvc"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/regions"
-	"github.com/fclairamb/solidping/server/internal/sealing"
 )
 
 // The one agent a check of a private location runs on (spec 2026-12-28-01).
@@ -322,19 +319,15 @@ func (s *Service) attachAgents(ctx context.Context, orgUID string, responses ...
 	}
 }
 
-// agentCapabilities is what an agent last reported it can do, nil when it
-// never reported anything; described says it comes from its description.
+// agentCapabilities is checkagent.Capabilities for the advisory surfaces: a
+// failed lookup reads as never reported.
 func (s *Service) agentCapabilities(ctx context.Context, agent *models.Agent) ([]string, bool) {
-	if agent.Description != nil {
-		return agent.Description.CapabilitySet(), true
-	}
-
-	worker, err := s.db.GetWorkerBySlug(ctx, agents.WorkerSlug(agent.UID))
+	capabilities, described, err := checkagent.Capabilities(ctx, s.db, agent)
 	if err != nil {
 		return nil, false
 	}
 
-	return worker.Capabilities, false
+	return capabilities, described
 }
 
 // agentSubject is what the warnings on agentUid read.
@@ -380,21 +373,10 @@ func (s *Service) agentWarnings(ctx context.Context, subject *agentSubject) []ba
 
 	var warnings []base.ValidationErrorField
 
-	switch {
-	case capabilities == nil:
-	case !checkjobsvc.AgentRuns(subject.checkType, capabilities, described):
-		warnings = append(warnings, agentWarning(CodeAgentCannotRunType, fmt.Sprintf(
-			"agent %q does not support the %s check type: the check will not run there", agent.Name, subject.checkType)))
-	case checkerdef.CheckType(subject.checkType) == checkerdef.CheckTypeICMP &&
-		checkjobsvc.NoICMPFromCapabilities(capabilities):
-		warnings = append(warnings, agentWarning(CodeAgentNoICMP, fmt.Sprintf(
-			"agent %q cannot send ICMP pings: the check will not run there", agent.Name)))
-	}
-
-	if !sealing.AgentOpens(agent, capabilities, subject.sealed) {
-		warnings = append(warnings, agentWarning(CodeAgentCannotReadSecrets, fmt.Sprintf(
-			"agent %q cannot read this check's secrets yet: the check will not run until they are shared with it "+
-				"or entered again", agent.Name)))
+	for _, reason := range checkagent.CapabilityReasons(agent, &checkagent.Subject{
+		CheckType: subject.checkType, Capabilities: capabilities, Described: described, Sealed: subject.sealed,
+	}) {
+		warnings = append(warnings, capabilityWarning(reason, agent.Name, subject.checkType))
 	}
 
 	monitors, err := s.privateLocationMonitors(ctx, subject.orgUID)
@@ -412,6 +394,22 @@ func (s *Service) checkAgentWarnings(ctx context.Context, check *models.Check) [
 		orgUID: check.OrganizationUID, checkType: check.Type, config: check.Config,
 		regions: check.Regions, agentUID: check.AgentUID, sealed: check.ConfigSealed,
 	})
+}
+
+// capabilityWarning words a reason of checkagent.CapabilityReasons.
+func capabilityWarning(reason checkagent.Reason, name, checkType string) base.ValidationErrorField {
+	switch reason {
+	case checkagent.ReasonCannotRunType:
+		return agentWarning(CodeAgentCannotRunType, fmt.Sprintf(
+			"agent %q does not support the %s check type: the check will not run there", name, checkType))
+	case checkagent.ReasonNoICMP:
+		return agentWarning(CodeAgentNoICMP, fmt.Sprintf(
+			"agent %q cannot send ICMP pings: the check will not run there", name))
+	default:
+		return agentWarning(CodeAgentCannotReadSecrets, fmt.Sprintf(
+			"agent %q cannot read this check's secrets yet: the check will not run until they are shared with it "+
+				"or entered again", name))
+	}
 }
 
 func agentWarning(code, message string) base.ValidationErrorField {

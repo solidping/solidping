@@ -215,6 +215,19 @@ func countFor(anomalies []Anomaly, detector string) int {
 	return total
 }
 
+// countForSubject is countFor narrowed to one subject of the detector.
+func countForSubject(anomalies []Anomaly, detector, subject string) int {
+	total := 0
+
+	for i := range anomalies {
+		if anomalies[i].Detector == detector && anomalies[i].Subject == subject {
+			total += anomalies[i].Count
+		}
+	}
+
+	return total
+}
+
 // roundDuration renders a duration at a granularity a human reads at a glance.
 func roundDuration(d time.Duration) time.Duration {
 	if d >= time.Hour {
