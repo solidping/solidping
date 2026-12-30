@@ -29,7 +29,7 @@ Found by reading the code at `8fe6de741`, not reproduced on a running server.
 
 ## Why a spec
 
-- A product decision the report does not settle: what the operator still sees (see Open questions).
+- A product decision the report does not settle: what the operator still sees (see Resolved open questions).
 - More than 4 source files: both SQL dialects, a rule shared by two packages, the watchdog, its log, the dashboard and every locale.
 
 ## Proposal
@@ -73,11 +73,9 @@ Add to `server/internal/checkagent` a pure function that returns why the chosen 
 - `wiki/features/platform-watchdog.md`, section `stale-checks`: the second subject, its severity, and what it leaves out of `unexplained`.
 - `web/docs/docs/features/incidents.md`, "No data": a chosen agent that is offline or cannot run the check is a cause, and the check page says so.
 
-## Open questions
+## Resolved open questions
 
-1. **What does the operator still see of these checks?**
-   - **Recommended: an `info` anomaly.** It stays in the log and the metrics with its cause, and the digest leaves it out at the default `minSeverity` (`warning`). The operator of a hosted instance cannot fix a customer's setting. Trade-off: on a self-hosted instance the operator is often also the owner of the check, and gets no email. The check page and the location's monitor, which goes Down for an offline chosen agent, still tell them.
-   - Alternative: a `warning` with the right cause. Nothing is missed, but a badly configured check mails the operator every day until its owner changes it.
+1. **What does the operator still see of these checks?** (autopilot: recommended answer) Report them as an `info` anomaly, as in section 2 of the Proposal. It stays in the log and the metrics with its cause, and the digest leaves it out at the default `minSeverity` (`warning`): the operator of a hosted instance cannot fix a customer's setting. Do not use a `warning`, which would mail the operator every day until the owner of the check changes it.
 
 ## Out of scope
 
