@@ -537,6 +537,11 @@
       "actions": "Aktionen",
       "cancel": "Token abbrechen"
     },
+    "sharedIdentity": {
+      "title": "Geteilte Identität",
+      "body": "Zwei Prozesse verwenden die Identität dieses Agenten. Stoppen Sie einen davon oder registrieren Sie ihn separat, damit er eigene Schlüssel erhält.",
+      "docs": "So beheben Sie das"
+    },
     "sealingHybrid": {
       "keyUpdateNeeded": "Schlüssel erneuern",
       "keyUpdateNeededHint": "Der Versiegelungsschlüssel dieses Agents ist nicht Post-Quanten-sicher und seine Schlüssel sind schreibgeschützt. Führen Sie den Befehl unten dort aus, wo der Agent läuft, verteilen Sie die neuen Schlüssel und starten Sie ihn neu:",

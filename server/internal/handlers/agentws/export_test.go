@@ -5,6 +5,8 @@ import (
 	"time"
 
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
+	"github.com/fclairamb/solidping/server/internal/checkworker/checkjobsvc"
+	"github.com/fclairamb/solidping/server/internal/notifier"
 )
 
 // SetLogger swaps the handler's logger so external tests can assert on what
@@ -42,4 +44,27 @@ func (h *Handler) SetRotationTTL(ttl time.Duration) {
 // kind; until then a test ranks keys itself).
 func (h *Handler) SetKeyStrength(strength func(recipient string) (int, error)) {
 	h.keyStrength = strength
+}
+
+// SetSignOfLifeTimeout overrides how long a new agent process waits for a sign
+// of life of the others.
+func (h *Handler) SetSignOfLifeTimeout(d time.Duration) {
+	h.signOfLifeTimeout = d
+}
+
+// SetSharedOverlap overrides how long two processes must be seen side by side
+// before the identity counts as shared.
+func (h *Handler) SetSharedOverlap(d time.Duration) {
+	h.sharedOverlap = d
+}
+
+// EventAgentProbe is the event that asks for a sign of life.
+const EventAgentProbe = eventAgentProbe
+
+// WrapServices swaps the check job service and the notifier for what wrap
+// returns, so a test can intercept their calls.
+func (h *Handler) WrapServices(
+	wrap func(checkjobsvc.Service, notifier.EventNotifier) (checkjobsvc.Service, notifier.EventNotifier),
+) {
+	h.checkJobSvc, h.events = wrap(h.checkJobSvc, h.events)
 }

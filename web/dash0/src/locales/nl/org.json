@@ -537,6 +537,11 @@
       "actions": "Acties",
       "cancel": "Token annuleren"
     },
+    "sharedIdentity": {
+      "title": "Gedeelde identiteit",
+      "body": "Twee processen gebruiken de identiteit van deze agent. Stop er een, of registreer die apart zodat hij eigen sleutels krijgt.",
+      "docs": "Zo los je het op"
+    },
     "sealingHybrid": {
       "keyUpdateNeeded": "Sleutel bijwerken nodig",
       "keyUpdateNeededHint": "De verzegelingssleutel van deze agent is niet post-kwantum en zijn sleutels zijn alleen-lezen. Voer het commando hieronder uit waar de agent draait, zet de nieuwe sleutels neer en herstart hem:",

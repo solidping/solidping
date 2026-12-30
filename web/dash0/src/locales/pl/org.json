@@ -551,6 +551,11 @@
       "actions": "Działania",
       "cancel": "Anuluj token"
     },
+    "sharedIdentity": {
+      "title": "Współdzielona tożsamość",
+      "body": "Dwa procesy używają tożsamości tego agenta. Zatrzymaj jeden z nich lub zarejestruj go osobno, aby otrzymał własne klucze.",
+      "docs": "Jak to naprawić"
+    },
     "sealingHybrid": {
       "keyUpdateNeeded": "Potrzebna aktualizacja klucza",
       "keyUpdateNeededHint": "Klucz pieczętujący tego agenta nie jest postkwantowy, a jego klucze są tylko do odczytu. Uruchom poniższą komendę tam, gdzie działa agent, wdróż nowe klucze i uruchom go ponownie:",

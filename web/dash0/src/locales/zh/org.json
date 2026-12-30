@@ -530,6 +530,11 @@
       "actions": "操作",
       "cancel": "取消令牌"
     },
+    "sharedIdentity": {
+      "title": "身份被共用",
+      "body": "有两个进程在使用此代理的身份。请停止其中一个，或单独注册它，使其拥有自己的密钥。",
+      "docs": "如何解决"
+    },
     "sealingHybrid": {
       "keyUpdateNeeded": "需要更新密钥",
       "keyUpdateNeededHint": "该代理的封装密钥不是抗量子的，且其密钥为只读。请在代理运行处执行以下命令，部署新密钥并重启代理：",

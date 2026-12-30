@@ -62,6 +62,8 @@ type liveness struct {
 	// observed nudges the loop (capacity 1, non-blocking send) so a stale
 	// connection flips back to live as soon as anything is observed.
 	observed chan struct{}
+	// waiters are closed by the next observation (next).
+	waiters []chan struct{}
 }
 
 func newLiveness() *liveness {
@@ -93,12 +95,29 @@ func (l *liveness) observe(kind string) {
 	l.seq++
 	l.lastKind = kind
 	l.lastAt = time.Now()
+
+	for _, waiter := range l.waiters {
+		close(waiter)
+	}
+
+	l.waiters = nil
 	l.mu.Unlock()
 
 	select {
 	case l.observed <- struct{}{}:
 	default:
 	}
+}
+
+// next returns a channel closed by the next observation.
+func (l *liveness) next() <-chan struct{} {
+	waiter := make(chan struct{})
+
+	l.mu.Lock()
+	l.waiters = append(l.waiters, waiter)
+	l.mu.Unlock()
+
+	return waiter
 }
 
 func (l *liveness) handoffStarted() {
@@ -350,7 +369,7 @@ func (h *Handler) handleProbe(ctx context.Context, conn *websocket.Conn, state *
 		keep.probeAnswered()
 
 		if !probe.skipped {
-			_ = h.dbService.UpdateAgentLastSeen(ctx, state.agent.UID, time.Now())
+			h.touchAgent(ctx, state)
 		}
 	case errors.Is(probeErr, net.ErrClosed):
 		// The socket is gone; the reader reports it with the real reason.

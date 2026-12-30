@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/agentboots"
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/app/services"
 	"github.com/fclairamb/solidping/server/internal/db"
@@ -171,8 +172,23 @@ func TestAgentGCPrunesNoncesAndReschedules(t *testing.T) {
 	r.NoError(dbSvc.CheckAndStoreAgentNonce(
 		t.Context(), agent.UID, "new", time.Now(), 10*time.Minute))
 
+	// One process gone for longer than the retention and one just seen.
+	for _, bootID := range []string{"old", "new"} {
+		r.NoError(agentboots.Connect(t.Context(), dbSvc.DB(), agent.UID, bootID, ""))
+	}
+
+	_, err := dbSvc.DB().NewUpdate().Model((*models.AgentBoot)(nil)).
+		Set("last_seen_at = ?", time.Now().Add(-agentboots.Retention-time.Hour).UTC()).
+		Where("boot_id = ?", "old").Exec(t.Context())
+	r.NoError(err)
+
 	run := &jobtypes.AgentGCJobRun{}
 	r.NoError(run.Run(t.Context(), jctx))
+
+	boots, err := agentboots.List(t.Context(), dbSvc.DB(), agent.UID)
+	r.NoError(err)
+	r.Len(boots[agent.UID], 1)
+	r.Equal("new", boots[agent.UID][0].BootID)
 
 	remaining, err := dbSvc.DB().NewSelect().Model((*models.AgentNonce)(nil)).Count(t.Context())
 	r.NoError(err)

@@ -37,6 +37,7 @@ import (
 	"github.com/coder/websocket/wsjson"
 	"github.com/google/uuid"
 
+	"github.com/fclairamb/solidping/server/internal/agentboots"
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/audit"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
@@ -179,6 +180,13 @@ type Handler struct {
 	// and reason per interval (never keyed on agent-supplied values). A rejected result is otherwise invisible
 	// server-side: the check simply stops reporting and later goes stale.
 	rejectWarn *agentcrypto.DeprecationThrottle
+	// sharedWarn throttles the "two processes use the identity" WARN to one
+	// line per agent per interval, signOfLifeTimeout bounds the wait for another
+	// process's sign of life, and sharedOverlap is agentboots.SharedOverlap
+	// (boots.go). Fields so tests can tune them.
+	sharedWarn        *agentcrypto.DeprecationThrottle
+	signOfLifeTimeout time.Duration
+	sharedOverlap     time.Duration
 	// refusals throttles the "agent connection refused" WARN (refusals.go).
 	refusals refusalLog
 	// autoUpgrade, upgradeCheckInterval and upgradeTimeout drive the rolling
@@ -253,6 +261,10 @@ func NewHandler(
 		legacyWarn:   agentcrypto.NewDeprecationThrottle(agentcrypto.DefaultDeprecationLogInterval),
 		rejectWarn:   agentcrypto.NewDeprecationThrottle(agentcrypto.DefaultDeprecationLogInterval),
 		refusals:     newRefusalLog(),
+
+		sharedWarn:        agentcrypto.NewDeprecationThrottle(agentcrypto.DefaultDeprecationLogInterval),
+		signOfLifeTimeout: defaultSignOfLifeTimeout,
+		sharedOverlap:     agentboots.SharedOverlap,
 
 		autoUpgrade:          cfg == nil || cfg.Agents.AutoUpgrade(),
 		upgradeCheckInterval: defaultUpgradeCheckInterval,
@@ -373,8 +385,7 @@ func (h *Handler) serveEnrollment(
 	// version to compare — an agent that omitted it (or predates the field)
 	// leaves the drift check for the first claim to perform, same as a bare
 	// reconnect.
-	// The enroll path already recorded the boot ID (awaitEnroll).
-	h.runAgentConnection(ctx, conn, live, agent, &enrollReport, "")
+	h.runAgentConnection(ctx, conn, live, agent, &enrollReport)
 
 	return nil
 }
@@ -458,7 +469,10 @@ func (h *Handler) awaitEnroll(
 
 	// A fresh enrollment holds no leases yet; this stores the boot ID so the
 	// next process of this agent is recognized as a new one.
-	h.releaseOnNewBoot(ctx, agent, workerUID, frame.BootID)
+	// runAgentConnection records the connection itself.
+	h.registerBoot(ctx, &checkjobsvc.BootConnection{
+		AgentUID: agent.UID, WorkerUID: workerUID, BootID: frame.BootID,
+	})
 
 	if err := wsjson.Write(ctx, conn, agentcrypto.ServerFrame{
 		Type:        agentcrypto.MsgTypeEnrolled,
@@ -700,7 +714,7 @@ func (h *Handler) serveReconnect(
 	// false: a bare reconnect carries no frame at all, so the version-drift
 	// check has never had a chance to run yet — the first claim on this
 	// connection does it.
-	h.runAgentConnection(ctx, conn, live, agent, &versionReport{}, req.Header.Get(agentcrypto.HeaderBootID))
+	h.runAgentConnection(ctx, conn, live, agent, &versionReport{bootID: req.Header.Get(agentcrypto.HeaderBootID)})
 
 	return nil
 }
@@ -738,29 +752,6 @@ func (h *Handler) verifyReconnectSignature(
 		return nil
 	default:
 		return agentcrypto.ErrBadSignature
-	}
-}
-
-// releaseOnNewBoot frees the leases a previous process of this agent left
-// behind, when bootID shows the agent restarted (spec 2026-11-14-03). A
-// reconnect from the same process keeps its in-flight leases. A failure only
-// costs the wait for lease expiry, so the connection goes on.
-func (h *Handler) releaseOnNewBoot(ctx context.Context, agent *models.Agent, workerUID, bootID string) {
-	if bootID == "" {
-		return
-	}
-
-	released, err := h.checkJobSvc.ReleaseLeasesOnNewBoot(ctx, workerUID, bootID)
-	if err != nil {
-		h.logger.WarnContext(ctx, "failed to release the leases of a previous agent process",
-			"error", err, "agent", agent.UID)
-
-		return
-	}
-
-	if released > 0 {
-		h.logger.InfoContext(ctx, "released the leases of a previous agent process",
-			"agent", agent.UID, "worker", workerUID, "released", released)
 	}
 }
 
@@ -813,13 +804,16 @@ type versionReport struct {
 	// runtime is the agent's runtime report (spec 2026-12-01-05); its
 	// Runtime is "" when the frame carried none.
 	runtime runtimeReport
+	// bootID is the agent's process, as sent on enroll or on the reconnect
+	// request. Claim frames do not carry it.
+	bootID string
 }
 
 // versionReportOf reads the version fields of an enroll or claim frame.
 func versionReportOf(frame *agentcrypto.ClientFrame) versionReport {
 	return versionReport{
 		version: frame.Version, pinned: frame.VersionPinned(), legacy: frame.PredatesAutoUpgrade(),
-		runtime: runtimeReportOf(frame),
+		runtime: runtimeReportOf(frame), bootID: frame.BootID,
 	}
 }
 
@@ -829,6 +823,13 @@ func versionReportOf(frame *agentcrypto.ClientFrame) versionReport {
 type connState struct {
 	agent     *models.Agent
 	workerUID string
+	// bootID is the agent's process, and bootFirstSeenAt when it first
+	// connected, on the database's clock. Empty and zero when it sends no
+	// (usable) boot ID.
+	bootID          string
+	bootFirstSeenAt time.Time
+	// sharedCheckedAt throttles the shared identity check (boots.go).
+	sharedCheckedAt time.Time
 	// egressWrittenAt throttles the workers-row refresh driven by claim frames
 	// (see recordAgentEgress). Zero means "never written on this connection".
 	egressWrittenAt time.Time
@@ -1113,11 +1114,10 @@ func newConnState(agent *models.Agent, workerUID, enrolledVersion string, live *
 // wrote it, and a reconnect has nothing new to report — so it can never
 // clobber what the enroll frame (or a subsequent claim) already stored.
 //
-// bootID is the reconnecting agent's process ID (agents.HeaderBootID), empty
-// on the enroll path, which already recorded it (spec 2026-11-14-03).
+// enrollReport.bootID is the agent's process ID on both paths (spec
+// 2026-11-14-03), empty for an agent too old to send one.
 func (h *Handler) runAgentConnection(
 	ctx context.Context, conn *websocket.Conn, live *liveness, agent *models.Agent, enrollReport *versionReport,
-	bootID string,
 ) {
 	if !h.beginConnection() {
 		_ = conn.Close(websocket.StatusGoingAway, "server shutting down")
@@ -1134,11 +1134,36 @@ func (h *Handler) runAgentConnection(
 		return
 	}
 
+	// One ID per connection, carried by both its agent.connected and its
+	// agent.disconnected events, so the events page can tell which
+	// connection closed when an agent reconnects before its previous
+	// connection's teardown is recorded.
+	connID := newConnectionID()
+
+	bootID := enrollReport.bootID
+	if !checkjobsvc.ValidBootID(bootID) {
+		bootID = ""
+	}
+
+	// Asks whether this process is still alive when another one connects under
+	// the same identity (boots.go). Subscribed before registerBoot: once the
+	// connection is recorded, a probe that finds no subscriber is lost, and a
+	// live process would lose its leases. Requests wait in the channel's buffer
+	// until serveAgent answers them.
+	probeRequests := h.events.Listen(eventAgentProbe)
+	defer h.events.Unlisten(eventAgentProbe, probeRequests)
+
 	// Before the hello frame: the agent claims as soon as it sees it, and a
 	// restarted agent must find its predecessor's jobs claimable.
-	h.releaseOnNewBoot(ctx, agent, workerUID, bootID)
+	boot := &checkjobsvc.BootConnection{
+		AgentUID: agent.UID, WorkerUID: workerUID, BootID: bootID, ConnID: connID,
+	}
+	outcome := h.registerBoot(ctx, boot)
+
+	defer h.closeBoot(ctx, boot)
 
 	state := newConnState(agent, workerUID, enrollReport.version, live)
+	state.bootID, state.bootFirstSeenAt = bootID, outcome.FirstSeenAt
 
 	// The worker row carries the agent's parameters too (liveness of the
 	// row): a row recreated since the agent set them starts without them.
@@ -1148,6 +1173,17 @@ func (h *Handler) runAgentConnection(
 	// 2026-11-22-04); a reconnect reports its version on the first claim.
 	h.noteAgentVersion(ctx, state, enrollReport)
 	h.maybeNotifyOutdated(ctx, state, enrollReport)
+
+	h.serveAgent(ctx, conn, live, state, &bootSession{conn: boot, outcome: outcome, probeRequests: probeRequests})
+}
+
+// serveAgent announces an identified agent's connection with the hello frame and
+// serves its frames until the connection ends.
+func (h *Handler) serveAgent(
+	ctx context.Context, conn *websocket.Conn, live *liveness, state *connState,
+	boot *bootSession,
+) {
+	agent, workerUID, connID := state.agent, state.workerUID, boot.conn.ConnID
 
 	// Publish the connection so the incident pipeline can reach this agent, and
 	// retire it on the way out. The registration is identity-checked on removal
@@ -1181,12 +1217,6 @@ func (h *Handler) runAgentConnection(
 
 	_ = h.dbService.UpdateAgentConnected(ctx, agent.UID, h.serverURL(), time.Now())
 
-	// One ID per connection, carried by both its agent.connected and its
-	// agent.disconnected events, so the events page can tell which
-	// connection closed when an agent reconnects before its previous
-	// connection's teardown is recorded.
-	connID := newConnectionID()
-
 	h.recordConnectionEvent(ctx, agent, connID, models.EventTypeAgentConnected, "")
 
 	loopCtx, cancel := context.WithCancel(ctx)
@@ -1196,6 +1226,8 @@ func (h *Handler) runAgentConnection(
 	defer h.cancelOnClose(cancel)()
 
 	go h.forwardTaskSignals(loopCtx, agent, taskSignals, outbound)
+	go h.answerProbeRequests(loopCtx, conn, live, boot.conn, boot.probeRequests)
+	go h.releaseSilentBoots(loopCtx, boot.conn, boot.outcome, outbound)
 
 	// Buffered: see framesBufferSize — the reader must never park behind a
 	// busy loop, because Read is where liveness is observed.
@@ -1544,6 +1576,7 @@ func claimScope(
 	// A plugin-type job only goes to an agent that reports the type among
 	// its capabilities (spec 2026-10-17-05 §17).
 	scope := agentClaimScope(state.agent)
+	scope.BootID = state.bootID
 	scope.Described = state.agent.Description != nil
 	scope.PluginTypes = checkjobsvc.PluginTypesFromCapabilities(state.caps)
 	scope.CheckTypes = checkjobsvc.CheckTypesFromCapabilities(state.caps)
@@ -1661,7 +1694,7 @@ func (h *Handler) handleClaim(
 		dispatched = append(dispatched, wireJob)
 	}
 
-	_ = h.dbService.UpdateAgentLastSeen(ctx, state.agent.UID, time.Now())
+	h.touchAgent(ctx, state)
 	_ = wsjson.Write(ctx, conn, agentcrypto.ServerFrame{
 		Type: agentcrypto.MsgTypeJobs, ID: frame.ID, Jobs: dispatched,
 		RetryInMs: retryInMs(nextIn),
@@ -2178,7 +2211,7 @@ func (h *Handler) handleResult(
 		return
 	}
 
-	_ = h.dbService.UpdateAgentLastSeen(ctx, state.agent.UID, time.Now())
+	h.touchAgent(ctx, state)
 	_ = wsjson.Write(ctx, conn, agentcrypto.ServerFrame{
 		Type: agentcrypto.MsgTypeAck, ID: frame.ID, NextScheduledAt: &resp.NextScheduledAt,
 	})

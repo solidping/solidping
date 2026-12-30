@@ -104,7 +104,7 @@ func SupersedeReplacedSystemAgents(
 
 // RetireAgentWorkerRows soft-deletes the workers rows belonging to
 // retired/purged/superseded agents, so their leases and result attribution stop
-// lingering.
+// lingering, and deletes the processes recorded for them (agent_boots).
 //
 // The rows are resolved through the same deterministic slug the WS handler
 // registers them under (agentcrypto.WorkerSlug), so a row that was adopted by
@@ -127,6 +127,14 @@ func RetireAgentWorkerRows(ctx context.Context, idb bun.IDB, agentUIDs []string,
 		Where("deleted_at IS NULL").
 		Exec(ctx); err != nil {
 		return fmt.Errorf("failed to retire agent worker rows: %w", err)
+	}
+
+	// The agent rows are only soft-deleted, so the foreign key does not cascade.
+	if _, err := idb.NewDelete().
+		Model((*models.AgentBoot)(nil)).
+		Where("agent_uid IN (?)", bun.List(agentUIDs)).
+		Exec(ctx); err != nil {
+		return fmt.Errorf("failed to delete the agents' processes: %w", err)
 	}
 
 	return nil

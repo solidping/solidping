@@ -17,6 +17,7 @@ import (
 
 	"github.com/uptrace/bun"
 
+	"github.com/fclairamb/solidping/server/internal/agentboots"
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/audit"
 	"github.com/fclairamb/solidping/server/internal/checkagent"
@@ -851,6 +852,10 @@ type AgentResponse struct {
 	// 2026-12-28-01). A deleted agent stays listed, with the status
 	// `deleted`, as long as it has some: they can then be moved.
 	DedicatedChecks int `json:"dedicatedChecks"`
+	// IdentitySharedSince is set while two live processes use the identity of
+	// this agent (spec 2026-12-30-01): when the second one was first seen. Null
+	// otherwise, and again once one of the two is gone.
+	IdentitySharedSince *time.Time `json:"identitySharedSince"`
 }
 
 // ListAgentsResponse wraps the agent list.
@@ -882,6 +887,12 @@ func (s *Service) ListAgents(ctx context.Context, orgSlug string) (*ListAgentsRe
 
 	caps := capsByAgent(rows, workerCaps)
 	now := s.now()
+
+	sharedSince, err := s.identitySharedSince(ctx, rows, now)
+	if err != nil {
+		return nil, err
+	}
+
 	data := make([]AgentResponse, 0, len(rows))
 
 	windows, err := sealing.RegionWindows(ctx, s.db, org.UID)
@@ -890,16 +901,7 @@ func (s *Service) ListAgents(ctx context.Context, orgSlug string) (*ListAgentsRe
 	}
 
 	for _, row := range rows {
-		recipientFP := ""
-		if row.SealingPublicKey != "" {
-			recipientFP = credentials.RecipientFingerprint(row.SealingPublicKey)
-		}
-
-		previousFP := ""
-		if row.PreviousSealingPublicKey != nil {
-			previousFP = credentials.RecipientFingerprint(*row.PreviousSealingPublicKey)
-		}
-
+		recipientFP, previousFP := sealingFingerprints(row)
 		followsServer := row.FollowsServerVersion()
 
 		data = append(data, AgentResponse{
@@ -933,12 +935,28 @@ func (s *Service) ListAgents(ctx context.Context, orgSlug string) (*ListAgentsRe
 			MaxIdleSeconds:               row.MaxIdleSeconds(),
 			OfflineAfterSeconds:          offlineAfterSeconds(row.MaxIdleSeconds()),
 			DedicatedChecks:              dedicated[row.UID],
+			IdentitySharedSince:          sharedSince[row.UID],
 		})
 
 		hybridKeyState(&data[len(data)-1], row, windows)
 	}
 
 	return &ListAgentsResponse{Data: data}, nil
+}
+
+// sealingFingerprints returns the fingerprints of the agent's sealing key and of
+// the one it replaced, empty when it has none.
+func sealingFingerprints(row *models.Agent) (string, string) {
+	current, previous := "", ""
+	if row.SealingPublicKey != "" {
+		current = credentials.RecipientFingerprint(row.SealingPublicKey)
+	}
+
+	if row.PreviousSealingPublicKey != nil {
+		previous = credentials.RecipientFingerprint(*row.PreviousSealingPublicKey)
+	}
+
+	return current, previous
 }
 
 // listedStatus is the stored status of an agent, or deleted.
@@ -1125,6 +1143,34 @@ func (s *Service) upgradeTargets(ctx context.Context) (map[string]string, error)
 	return targets, nil
 }
 
+// identitySharedSince maps each agent whose identity two live processes share
+// to when the second one was first seen.
+func (s *Service) identitySharedSince(
+	ctx context.Context, rows []*models.Agent, now time.Time,
+) (map[string]*time.Time, error) {
+	uids := make([]string, 0, len(rows))
+	for _, row := range rows {
+		uids = append(uids, row.UID)
+	}
+
+	boots, err := agentboots.List(ctx, s.db.DB(), uids...)
+	if err != nil {
+		return nil, err
+	}
+
+	since := make(map[string]*time.Time)
+
+	for _, row := range rows {
+		shared := agentboots.FindShared(
+			boots[row.UID], regions.LivenessWindow(row.MaxIdleSeconds()), agentboots.SharedOverlap, now)
+		if shared != nil {
+			since[row.UID] = &shared.Since
+		}
+	}
+
+	return since, nil
+}
+
 // ListAllAgents returns every non-deleted agent across all organizations, both
 // org and system kind, for the fleet-wide superadmin view. Org agents carry
 // their owning org's slug; system agents carry a nil org.
@@ -1145,6 +1191,11 @@ func (s *Service) ListAllAgents(ctx context.Context) (*ListAgentsResponse, error
 	}
 
 	versions, err := s.agentVersions(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
+
+	sharedSince, err := s.identitySharedSince(ctx, rows, s.now())
 	if err != nil {
 		return nil, err
 	}
@@ -1184,6 +1235,7 @@ func (s *Service) ListAllAgents(ctx context.Context) (*ListAgentsResponse, error
 			UpgradeIgnored:      versions[row.UID].upgradeIgnored,
 			MaxIdleSeconds:      row.MaxIdleSeconds(),
 			OfflineAfterSeconds: offlineAfterSeconds(row.MaxIdleSeconds()),
+			IdentitySharedSince: sharedSince[row.UID],
 		})
 	}
 

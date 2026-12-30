@@ -537,6 +537,11 @@
       "actions": "Actions",
       "cancel": "Annuler le jeton"
     },
+    "sharedIdentity": {
+      "title": "Identité partagée",
+      "body": "Deux processus utilisent l'identité de cet agent. Arrêtez l'un d'eux, ou enrôlez-le séparément pour qu'il ait ses propres clés.",
+      "docs": "Comment corriger"
+    },
     "sealingHybrid": {
       "keyUpdateNeeded": "Clé à mettre à jour",
       "keyUpdateNeededHint": "La clé de chiffrement de cet agent n'est pas post-quantique et ses clés sont en lecture seule. Lancez la commande ci-dessous là où tourne l'agent, déployez les nouvelles clés et redémarrez-le :",

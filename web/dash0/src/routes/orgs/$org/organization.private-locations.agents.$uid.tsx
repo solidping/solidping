@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { QueryErrorView } from "@/components/shared/error-views";
 import { AgentLanAccess, LanAccessWarning } from "@/components/shared/agent-lan-access";
 import { AgentChecksCard } from "@/components/shared/agent-checks";
+import { AgentSharedIdentityAlert } from "@/components/shared/agent-shared-identity";
 import { AgentRotateKeyAction } from "@/components/shared/agent-rotate-key";
 
 // Agent edit page: the name is display only (the agent's SP_AGENT_NAME is
@@ -153,6 +154,7 @@ function AgentEditForm({ org, agent }: { org: string; agent: AgentInfo }) {
       data-testid="agent-edit-form"
     >
       <BackButton org={org} />
+      <AgentSharedIdentityAlert agent={agent} />
       <LanAccessWarning agents={[agent]} data-testid="lan-access-warning" />
       <Card>
         <CardHeader>

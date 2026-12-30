@@ -125,3 +125,17 @@ pruned by the next contender.
 **Indexes**:
 - Index on (region_key)
 
+
+### agent_boots
+Processes seen under each agent's identity (spec 2026-12-30-01): tells a restart
+from two live processes with the same keys. Written by the agent's connection,
+deleted with the agent, pruned by `agent_gc` 7 days after `last_seen_at`. Primary
+key `(agent_uid, boot_id)`.
+
+| Column | Type | Description |
+|--------|------|-------------|
+| agent_uid | uuid | FK to agents, cascade |
+| boot_id | text | Random ID the agent process sends on enroll and reconnect |
+| first_seen_at | timestamptz | First connection of the process, on the database's clock |
+| last_seen_at | timestamptz | Last time it was heard from, on the database's clock |
+| conn_id | text | Its open connection, NULL when none. Not proof of life: it survives a crash |
