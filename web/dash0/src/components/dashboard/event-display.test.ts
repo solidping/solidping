@@ -9,6 +9,7 @@ import {
   EVENT_TYPE_REGISTRY,
   getEscalatedDetail,
   getEventAgentConnectionId,
+  getEventAgentProcessId,
   getEventAgentName,
   getEventAgentRegion,
   getEventRelayChange,
@@ -481,6 +482,15 @@ describe("agent identity getters read the payload, and nothing else", () => {
       }),
     ).toBe("3f9a0c1e");
     expect(getEventAgentConnectionId(fullPayload)).toBeUndefined();
+  });
+
+  it("reads the process ID that tells a reconnection from a second agent", () => {
+    expect(
+      getEventAgentProcessId({
+        payload: { ...fullPayload.payload, process_id: "6a1f0c2e" },
+      }),
+    ).toBe("6a1f0c2e");
+    expect(getEventAgentProcessId(fullPayload)).toBeUndefined();
   });
 
   it("drops an unknown reason rather than returning a raw machine code", () => {

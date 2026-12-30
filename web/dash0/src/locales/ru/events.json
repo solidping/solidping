@@ -161,6 +161,7 @@
     "replaced": "заменено новым соединением",
     "error": "ошибка"
   },
+  "agentProcess": "процесс {{id}}",
   "relayNoAddress": "нет адресов",
   "actorTypes": {
     "user": "пользователь",

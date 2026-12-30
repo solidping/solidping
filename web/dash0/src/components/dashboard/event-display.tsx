@@ -652,6 +652,18 @@ export function getEventAgentConnectionId(event: {
   return typeof id === "string" && id.length > 0 ? id : undefined;
 }
 
+// getEventAgentProcessId returns the short ID of the agent process an
+// agent.connected / agent.disconnected event is about
+// (models.AgentEventPayloadProcessID = "process_id"): the same value is the
+// same process reconnecting, another one is a restart or a second process with
+// the same keys. Undefined for older rows and agents that send no boot ID.
+export function getEventAgentProcessId(event: {
+  payload?: Record<string, unknown>;
+}): string | undefined {
+  const id = event.payload?.process_id;
+  return typeof id === "string" && id.length > 0 ? id : undefined;
+}
+
 // getEventRegionName returns the SolidPing region a region.offline /
 // region.recovered event is about: the human name (`regionName`) the sweep
 // recorded, falling back to the region slug (`region`) for rows without it.

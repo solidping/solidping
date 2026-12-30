@@ -161,6 +161,7 @@
     "replaced": "새 연결로 대체됨",
     "error": "오류"
   },
+  "agentProcess": "프로세스 {{id}}",
   "relayNoAddress": "주소 없음",
   "actorTypes": {
     "user": "사용자",

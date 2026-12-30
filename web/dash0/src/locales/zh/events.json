@@ -161,6 +161,7 @@
     "replaced": "已被新连接取代",
     "error": "错误"
   },
+  "agentProcess": "进程 {{id}}",
   "relayNoAddress": "无地址",
   "actorTypes": {
     "user": "用户",

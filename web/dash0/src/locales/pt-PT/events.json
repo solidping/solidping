@@ -167,6 +167,7 @@
     "replaced": "substituída por uma ligação mais recente",
     "error": "erro"
   },
+  "agentProcess": "processo {{id}}",
   "relayNoAddress": "nenhum endereço",
   "actorTypes": {
     "user": "utilizador",

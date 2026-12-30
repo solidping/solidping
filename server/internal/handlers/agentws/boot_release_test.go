@@ -11,6 +11,7 @@ import (
 
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/handlers/agentws"
 )
 
 // reconnectBoot dials a signed reconnect carrying bootID (none when empty)
@@ -158,4 +159,27 @@ func TestReconnectReplacesTheConnectionOfTheSameProcess(t *testing.T) {
 	}
 
 	r.Len(e.agentEvents(models.EventTypeAgentDisconnected), 1)
+	r.Equal("boot-1", disconnected[0].Payload[models.AgentEventPayloadProcessID])
+
+	// The connect events tell the reconnection (same process) from the copy.
+	r.Eventually(func() bool {
+		processes := map[any]int{}
+		for _, event := range e.agentEvents(models.EventTypeAgentConnected) {
+			processes[event.Payload[models.AgentEventPayloadProcessID]]++
+		}
+
+		return processes["boot-1"] == 2 && processes["boot-2"] == 1
+	}, 5*time.Second, 20*time.Millisecond)
+}
+
+func TestShortProcessID(t *testing.T) {
+	t.Parallel()
+
+	for bootID, want := range map[string]string{
+		"6a1f0c2e-1111-4222-8333-444455556666": "6a1f0c2e",
+		"boot-1":                               "boot-1",
+		"ééééééééé":                            "éééééééé",
+	} {
+		require.Equal(t, want, agentws.ShortProcessID(bootID))
+	}
 }

@@ -161,6 +161,7 @@
     "replaced": "zastąpione nowszym połączeniem",
     "error": "błąd"
   },
+  "agentProcess": "proces {{id}}",
   "relayNoAddress": "brak adresu",
   "actorTypes": {
     "user": "użytkownik",

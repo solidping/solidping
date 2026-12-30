@@ -716,6 +716,9 @@ party that can restart it:
   reconnect still names the connection it closed. `replaced` means the same agent
   process (same boot ID) opened another connection on this replica, so the one it
   left behind was closed (`processConns` in `boots.go`).
+  `process_id` is the start of the boot ID (shown as `process <id>`): the same value
+  on a new connection is a reconnection, another one a restart or a second process
+  with the same keys. Agents that send no boot ID have none.
 
 ---
 

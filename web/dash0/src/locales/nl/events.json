@@ -161,6 +161,7 @@
     "replaced": "vervangen door een nieuwere verbinding",
     "error": "fout"
   },
+  "agentProcess": "proces {{id}}",
   "relayNoAddress": "geen adres",
   "actorTypes": {
     "user": "gebruiker",

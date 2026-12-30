@@ -68,3 +68,8 @@ func (h *Handler) WrapServices(
 ) {
 	h.checkJobSvc, h.events = wrap(h.checkJobSvc, h.events)
 }
+
+// ShortProcessID exposes shortProcessID.
+func ShortProcessID(bootID string) string {
+	return shortProcessID(bootID)
+}

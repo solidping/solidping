@@ -477,6 +477,11 @@ const (
 	// AgentEventPayloadConnectionID identifies one connection: its
 	// agent.connected and agent.disconnected events carry the same value.
 	AgentEventPayloadConnectionID = "connection_id"
+	// AgentEventPayloadProcessID is the start of the agent's boot ID. A new
+	// connection with the same value is the same process reconnecting, another
+	// value is a restart or a second process with the same keys. Missing when
+	// the agent sends no boot ID.
+	AgentEventPayloadProcessID = "process_id"
 	// AgentEventPayloadBefore and AgentEventPayloadAfter are the two lists of
 	// agent.relay_changed.
 	AgentEventPayloadBefore = "before"

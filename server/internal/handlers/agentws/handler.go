@@ -1192,7 +1192,7 @@ func (h *Handler) serveAgent(
 	ctx context.Context, conn *websocket.Conn, live *liveness, state *connState,
 	boot *bootSession,
 ) {
-	agent, workerUID, connID := state.agent, state.workerUID, boot.conn.ConnID
+	agent, workerUID := state.agent, state.workerUID
 
 	// Publish the connection so the incident pipeline can reach this agent, and
 	// retire it on the way out. The registration is identity-checked on removal
@@ -1229,7 +1229,7 @@ func (h *Handler) serveAgent(
 
 	_ = h.dbService.UpdateAgentConnected(ctx, agent.UID, h.serverURL(), time.Now())
 
-	h.recordConnectionEvent(ctx, agent, connID, models.EventTypeAgentConnected, "")
+	h.recordConnectionEvent(ctx, agent, boot.conn, models.EventTypeAgentConnected, "")
 
 	loopCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -1270,7 +1270,7 @@ func (h *Handler) serveAgent(
 		replaced: replaced,
 	})
 
-	h.finishConnection(ctx, agent, connID, reason)
+	h.finishConnection(ctx, agent, boot.conn, reason)
 }
 
 // newConnectionID returns a short random ID for one agent connection: 8 hex
@@ -1283,20 +1283,31 @@ func newConnectionID() string {
 // connectionIDLen is the length of newConnectionID's IDs.
 const connectionIDLen = 8
 
+// shortProcessID is the start of an agent's boot ID: enough to tell on the
+// events page whether two connections come from the same process. The agent
+// chooses the boot ID, so it is cut by characters, not bytes.
+func shortProcessID(bootID string) string {
+	chars := []rune(bootID)
+
+	return string(chars[:min(len(chars), connectionIDLen)])
+}
+
 // finishConnection records why an agent connection ended.
-func (h *Handler) finishConnection(ctx context.Context, agent *models.Agent, connID, reason string) {
+func (h *Handler) finishConnection(
+	ctx context.Context, agent *models.Agent, boot *checkjobsvc.BootConnection, reason string,
+) {
 	prommetrics.RecordAgentWSClosed(reason)
 
 	if reason == models.AgentDisconnectReasonServerShutdown {
 		// The process is going away: nothing would wait for a detached write,
 		// and the connection path is ending anyway, so record synchronously
 		// (still bounded by connectionEventTimeout).
-		h.writeConnectionEvent(ctx, agent, connID, models.EventTypeAgentDisconnected, reason)
+		h.writeConnectionEvent(ctx, agent, boot, models.EventTypeAgentDisconnected, reason)
 
 		return
 	}
 
-	h.recordConnectionEvent(ctx, agent, connID, models.EventTypeAgentDisconnected, reason)
+	h.recordConnectionEvent(ctx, agent, boot, models.EventTypeAgentDisconnected, reason)
 }
 
 // readFrames is the connection's reader: it decodes client frames and hands
@@ -1334,7 +1345,8 @@ func readFrames(
 // connection path. System agents serve shared cloud regions and have no org
 // to record into.
 func (h *Handler) recordConnectionEvent(
-	ctx context.Context, agent *models.Agent, connID string, eventType models.EventType, reason string,
+	ctx context.Context, agent *models.Agent, boot *checkjobsvc.BootConnection,
+	eventType models.EventType, reason string,
 ) {
 	if agent.IsSystem() || agent.OrgUID() == "" {
 		return
@@ -1346,7 +1358,7 @@ func (h *Handler) recordConnectionEvent(
 	go func() {
 		defer h.eventsWG.Done()
 
-		h.writeConnectionEvent(ctx, agent, connID, eventType, reason)
+		h.writeConnectionEvent(ctx, agent, boot, eventType, reason)
 	}()
 }
 
@@ -1354,15 +1366,20 @@ func (h *Handler) recordConnectionEvent(
 // bounded by connectionEventTimeout on a context that survives ctx's
 // cancellation.
 func (h *Handler) writeConnectionEvent(
-	ctx context.Context, agent *models.Agent, connID string, eventType models.EventType, reason string,
+	ctx context.Context, agent *models.Agent, boot *checkjobsvc.BootConnection,
+	eventType models.EventType, reason string,
 ) {
 	if agent.IsSystem() || agent.OrgUID() == "" {
 		return
 	}
 
 	payload := models.JSONMap{models.AgentEventPayloadRegion: agent.Region}
-	if connID != "" {
-		payload[models.AgentEventPayloadConnectionID] = connID
+	if boot.ConnID != "" {
+		payload[models.AgentEventPayloadConnectionID] = boot.ConnID
+	}
+
+	if boot.BootID != "" {
+		payload[models.AgentEventPayloadProcessID] = shortProcessID(boot.BootID)
 	}
 
 	if reason != "" {
