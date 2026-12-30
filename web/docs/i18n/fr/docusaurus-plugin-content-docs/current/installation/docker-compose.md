@@ -274,6 +274,11 @@ Remarques :
   Chrome, pour qu'une page rendue dans une région se rende dans toutes.
 - **Ne publiez pas le port 9222.** Un endpoint CDP joignable est une télécommande de
   navigateur ; gardez-le sur le réseau compose uniquement.
+- **Avec la v0.80 et les versions antérieures**, SolidPing n'annonce aucun Chrome headless avec
+  `ws://browser:9222` : Chrome refuse une requête adressée à un nom de conteneur. Mettez à jour, ou donnez
+  au service `browser` l'alias réseau `browser.localhost` et utilisez `ws://browser.localhost:9222`. Ne
+  placez pas devant Chrome un proxy qui réécrit l'en-tête `Host` : cette vérification le protège des pages
+  qu'il charge.
 - **Sous une [politique de sortie](/configuration/egress-policy#browser-checks) en
   mode strict**, un service `browser` séparé ne peut pas joindre le proxy de sortie
   de SolidPing, donc une page peut encore envoyer des requêtes vers des adresses

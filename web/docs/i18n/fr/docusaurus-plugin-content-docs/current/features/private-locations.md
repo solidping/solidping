@@ -202,8 +202,48 @@ Bon à savoir :
   [Scanner le réseau de la localisation](#scan-the-locations-network).
 - **Le réglage filtre les contrôles, pas l'agent.** Sa connexion à son serveur et ses requêtes DNS ne
   sont jamais filtrées, où que soient le serveur et le résolveur DNS.
+- **`public` comprend vos propres adresses publiques.** Un agent qui dispose d'IPv6 peut atteindre les
+  appareils qui ont une adresse IPv6 publique par cette adresse. Voir
+  [Donner IPv6 à un agent Docker](#docker-ipv6).
 - **Sans `public`**, les contrôles qui interrogent un service public échouent aussi : `domain`
   (serveurs RDAP et WHOIS) et `reputation`.
+
+### Donner IPv6 à un agent Docker {#docker-ipv6}
+
+Les réseaux Docker ne portent qu'IPv4 si vous ne demandez pas IPv6, même quand la machine
+en dispose. Un agent installé avec les commandes ci-dessus affiche alors **Pas d'IPv6** dans le tableau
+de bord, et ses contrôles limités à IPv6 échouent.
+
+:::warning Ce qu'IPv6 ouvre
+Sur la plupart des réseaux domestiques et de bureau, chaque appareil a aussi une adresse IPv6
+**publique**. `SP_AGENT_ALLOWED_NETWORKS=public` autorise toutes les adresses publiques : avec IPv6, un
+contrôle peut donc atteindre ces appareils par cette adresse, de l'intérieur, sans passer par le pare-feu
+du routeur. Lister ou non `192.168.1.0/24` n'y change rien.
+
+N'activez IPv6 que si vous faites confiance à toutes les personnes qui peuvent modifier les contrôles de
+cette localisation, ou bloquez votre propre préfixe IPv6 pour le réseau de l'agent dans le pare-feu de la
+machine. Il en va de même pour un agent qui tourne sans Docker sur une machine avec IPv6.
+:::
+
+Il faut Docker Engine 27 ou une version ultérieure et une machine Linux dont l'IPv6 fonctionne. Avec
+Docker Compose, ajoutez ceci à la fin de `docker-compose.yml`, puis lancez `docker compose up -d` :
+
+```yaml
+networks:
+  default:
+    enable_ipv6: true
+```
+
+Avec `docker run`, créez un réseau et ajoutez `--network solidping-agent` à la commande :
+
+```bash
+docker network create --ipv6 solidping-agent
+```
+
+Docker donne au conteneur une adresse IPv6 privée et la masque derrière celle de la machine : rien ne peut
+se connecter à l'agent depuis l'extérieur, comme en IPv4. Gardez-le ainsi : l'agent n'a besoin ni de port
+publié, ni de `--network host`, ni du mode de passerelle `routed`. Le tableau de bord affiche **IPv6** en
+quelques minutes.
 
 ### Sur une machine Linux sans Docker {#linux-without-docker}
 

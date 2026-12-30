@@ -540,9 +540,12 @@ reports whatever its host can do, so this is a host/network job:
 - The host needs a **default IPv6 route**, not just an address. The probe is a
   route lookup towards an off-link documentation address (`2001:db8::1`), so a
   link-local-only or loopback-only stack reports `false`.
-- **Docker**: IPv6 is off by default. Enable it on the daemon
-  (`"ipv6": true` plus a `fixed-cidr-v6`, or an IPv6-enabled user-defined
-  network), or run the agent with `--network host` on a v6-capable host.
+- **Docker**: IPv6 is off by default. Use an IPv6-enabled user-defined network
+  (`enable_ipv6: true` in Compose, Docker 27+, documented in
+  `private-locations.md#docker-ipv6`), or enable it on the daemon (`"ipv6": true`
+  plus a `fixed-cidr-v6`). The install snippets do not enable it on purpose: network
+  creation fails on a host without IPv6, and LAN devices often have public IPv6
+  addresses, which `SP_AGENT_ALLOWED_NETWORKS=public` allows. Or run the agent with `--network host` on a v6-capable host.
 - **Kubernetes**: the pod needs a dual-stack (or v6) pod CIDR; `hostNetwork:
   true` is the shortcut when the node has v6 and the cluster does not.
 - **Cloud VPS**: most images ship v4-only unless you explicitly attach the
