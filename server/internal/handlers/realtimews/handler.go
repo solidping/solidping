@@ -132,7 +132,7 @@ func (h *Handler) Serve(writer http.ResponseWriter, req *http.Request) error {
 	// same predicates as RequireAuth (the passkey step-up of spec 2026-12-20-02
 	// included). Pre-upgrade, like the rotation gate, so an explicit-auth
 	// client reads the 403 and its code.
-	if refusal := h.authService.TwoFactorGateForSlug(ctx, user, claims, orgSlug); refusal != nil {
+	if refusal := h.authService.OrgGateForSlug(ctx, user, claims, orgSlug); refusal != nil {
 		return h.WriteError(writer, http.StatusForbidden, refusal.Code, refusal.Message)
 	}
 

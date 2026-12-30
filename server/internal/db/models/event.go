@@ -379,6 +379,12 @@ const (
 	EventTypeOrgTwoFactorRequirementEnabled EventType = "org.two_factor_requirement.enabled"
 	// EventTypeOrgTwoFactorRequirementDisabled records it being turned off.
 	EventTypeOrgTwoFactorRequirementDisabled EventType = "org.two_factor_requirement.disabled"
+	// EventTypeOrgSSORequirementEnabled records an admin requiring single
+	// sign-on, or changing the required providers (spec 2026-12-30-02).
+	// Payload: actorUid, providers and previousProviders (comma-separated).
+	EventTypeOrgSSORequirementEnabled EventType = "org.sso_requirement.enabled"
+	// EventTypeOrgSSORequirementDisabled records it being turned off.
+	EventTypeOrgSSORequirementDisabled EventType = "org.sso_requirement.disabled"
 	// EventTypeOrgAuditRetentionChanged records an owner changing the org's
 	// audit retention (spec 2026-12-16-32). Payload: from_days, to_days (the
 	// effective retention before and after) and source (organization or

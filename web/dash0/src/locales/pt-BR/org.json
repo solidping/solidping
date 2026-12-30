@@ -127,6 +127,14 @@
         "maintenance_window_all": "Janelas de manutenção"
       }
     },
+    "requireSso": {
+      "title": "Logon único (SSO)",
+      "description": "Exija que os membros entrem com o seu provedor de identidade. Sessões abertas de outra forma são recusadas na hora. Os tokens de API existentes continuam funcionando.",
+      "label": "Exigir {{provider}}",
+      "fallback": "Se o provedor de identidade estiver fora do ar, os proprietários ainda podem entrar com uma chave de acesso ou com senha e aplicativo autenticador.",
+      "noFallback": "Nenhum proprietário conseguiria entrar se o provedor de identidade saísse do ar. Adicione uma chave de acesso, ou uma senha e um aplicativo autenticador, à conta de um proprietário.",
+      "actorNotSso": "Entre primeiro com este provedor e depois passe a exigi-lo. Caso contrário, você perderia o próprio acesso."
+    },
     "requireTwoFactor": {
       "title": "Autenticação de dois fatores",
       "description": "Exige que cada membro tenha um aplicativo autenticador ou uma chave de acesso antes de poder usar esta organização.",

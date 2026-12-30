@@ -382,6 +382,55 @@ test.describe("Federated login handoff", () => {
       }
     });
 
+    // Spec 2026-12-30-02: once the org requires the provider, a password session
+    // is stopped, and the screen it lands on leads back in. It lives here
+    // because the server trusts one fake identity provider, on one port.
+    test("an org that requires single sign-on sends a password session to the provider", async ({
+      page,
+    }) => {
+      const stamp = uniqueStamp();
+      const member = await seedMemberOfOwnOrg(page, stamp);
+      identity = { sub: `e2e-required-${stamp}`, email: member.email };
+      const settings = `${DASH_BASE}/orgs/${member.slug}/organization/settings`;
+      const passwordSignIn = async () => {
+        await page.goto(`${DASH_BASE}/orgs/${member.slug}/login`);
+        await page.getByTestId("login-email").fill(member.email);
+        await page.getByTestId("login-password").fill("Strong-Pass-123!");
+        await page.getByTestId("login-submit").click();
+      };
+
+      // From a password session the switch is refused: it would lock its author out.
+      await passwordSignIn();
+      await expect(page.getByTestId("app-sidebar")).toBeVisible({ timeout: 15000 });
+      await page.goto(settings);
+      const required = page.getByTestId("require-sso-switch-oidc");
+      await expect(page.getByTestId("require-sso-no-fallback")).toBeVisible({ timeout: 15000 });
+      await required.click();
+      await expect(page.getByTestId("require-sso-error")).toBeVisible();
+      await expect(required).not.toBeChecked();
+
+      // From a session opened with the provider it is accepted.
+      await page.goto(
+        `${API_BASE}/api/v1/auth/oidc/login?org=${member.slug}&redirect_uri=${encodeURIComponent(settings)}`,
+      );
+      await page.waitForURL(new RegExp(`${escapeRegExp(settings)}$`), { timeout: 20000 });
+      await required.click();
+      await expect(page.getByTestId("require-sso-saved")).toBeVisible();
+      await expect(required).toBeChecked();
+
+      // A password sign-in now stops at the screen that offers the provider.
+      await page.evaluate(() => localStorage.clear());
+      await passwordSignIn();
+      await expect(page.getByTestId("sso-required")).toBeVisible({ timeout: 20000 });
+      await expect(page).toHaveURL(new RegExp(`/sso-required\\?org=${member.slug}`));
+
+      // Opening the org anyway comes back to it, and the provider then lets in.
+      await page.goto(`${DASH_BASE}/orgs/${member.slug}/checks`);
+      await page.getByTestId("sso-required-oidc").click({ timeout: 20000 });
+      await page.waitForURL(new RegExp(`/orgs/${member.slug}/checks`), { timeout: 20000 });
+      await expect(page.getByTestId("app-sidebar")).toBeVisible({ timeout: 15000 });
+    });
+
     // Spec 2026-12-22-01. Any app can start this login with a challenge of its
     // own, so the page asks before an app receives anything.
     test.describe("started by a mobile app", () => {

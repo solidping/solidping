@@ -894,6 +894,23 @@ auth:
 
 Each organization then behaves as if its setting were on, the switch is shown locked in the settings, and turning it off answers `409 TWO_FACTOR_ENFORCED_BY_SERVER`.
 
+### Requiring single sign-on
+
+*Since v0.81*, an owner or admin can require every member of an organization to sign in with your identity provider: **Organization → Settings → Single sign-on**. The card shows one switch per provider among [OIDC](#openid-connect-oidc), SAML and [LDAP](#ldap--active-directory), and only when the server has one configured. With several switched on, members can use any of them.
+
+- Turn it on from a session opened with that provider (otherwise `409 SSO_REQUIRED_FOR_ACTOR`): it proves that the provider works, and you cannot lock yourself out.
+- It applies at once, including to the sessions already open. A session opened another way (password, passkey, GitHub, Google...) gets `403` with code `SSO_REQUIRED` on that organization, and the dashboard offers to sign in again with the provider. Refreshing the session or switching organization does not change how it was opened.
+- It is per organization: the same member keeps their access to their other organizations.
+- Turning it on or off is recorded in the organization's audit log (`org.sso_requirement.enabled` / `.disabled`).
+
+**When the identity provider is down**, owners (and super admins) can still sign in with a passkey, or with a password and an authenticator app. A password alone is not enough, and admins and other members have to wait. The settings page warns you when no owner has either: set one up before you need it. The password half only works while [local login](#turning-local-login-off) is on.
+
+**API tokens** that already exist keep working, and so do the OAuth (MCP) grants. Creating a new one, approving a device or authorizing an application needs a single sign-on session (`403 SSO_REQUIRED_FOR_TOKEN`), so a token cannot create another one. Revoke the tokens you do not want to keep from **Organization → Tokens**.
+
+Single sign-on does not replace SolidPing's own second factor: an organization that also [requires two-factor authentication](#requiring-two-factor-authentication) asks for both. Google and Microsoft cannot be required yet, because signing in with them does not prove that the account belongs to your company.
+
+Over the API, `requiredSsoProviders` in `PATCH /api/v1/orgs/{org}/settings` takes a list among `oidc`, `saml` and `ldap`; an empty list accepts any sign-in method again.
+
 ## Configuration File
 
 ```yaml

@@ -127,6 +127,14 @@
         "maintenance_window_all": "Wartungsfenster"
       }
     },
+    "requireSso": {
+      "title": "Single Sign-On (SSO)",
+      "description": "Mitglieder müssen sich über Ihren Identitätsanbieter anmelden. Anders geöffnete Sitzungen werden sofort abgelehnt. Bereits vorhandene API-Tokens funktionieren weiter.",
+      "label": "{{provider}} verlangen",
+      "fallback": "Wenn der Identitätsanbieter ausfällt, können sich Inhaber weiterhin mit einem Passkey oder mit Passwort und Authenticator-App anmelden.",
+      "noFallback": "Bei einem Ausfall des Identitätsanbieters könnte sich kein Inhaber anmelden. Fügen Sie einem Inhaberkonto einen Passkey oder ein Passwort und eine Authenticator-App hinzu.",
+      "actorNotSso": "Melden Sie sich zuerst mit diesem Anbieter an und verlangen Sie ihn dann. Sonst würden Sie sich selbst aussperren."
+    },
     "requireTwoFactor": {
       "title": "Zwei-Faktor-Authentifizierung",
       "description": "Jedes Mitglied muss eine Authenticator-App oder einen Passkey haben, um diese Organisation zu nutzen.",

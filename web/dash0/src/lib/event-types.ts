@@ -104,6 +104,8 @@ export const ALL_EVENT_TYPES = [
   "org.settings_updated",
   "org.two_factor_requirement.enabled",
   "org.two_factor_requirement.disabled",
+  "org.sso_requirement.enabled",
+  "org.sso_requirement.disabled",
   "org.access_review.completed",
   "org.audit_log.exported",
   "org.evidence_pack.generated",

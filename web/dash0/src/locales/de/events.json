@@ -103,6 +103,8 @@
     "org.settings_updated": "Organisationseinstellungen geändert",
     "org.two_factor_requirement.enabled": "Zwei-Faktor-Pflicht aktiviert",
     "org.two_factor_requirement.disabled": "Zwei-Faktor-Pflicht deaktiviert",
+    "org.sso_requirement.enabled": "Single-Sign-On-Pflicht aktiviert",
+    "org.sso_requirement.disabled": "Single-Sign-On-Pflicht deaktiviert",
     "org.access_review.completed": "Zugriffsprüfung abgeschlossen",
     "org.audit_log.exported": "Audit-Protokoll exportiert",
     "org.evidence_pack.generated": "Nachweispaket erstellt",

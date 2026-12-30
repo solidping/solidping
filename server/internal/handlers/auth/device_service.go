@@ -361,6 +361,23 @@ func devicePATExpiresAt(days *int) (*time.Time, error) {
 	return &expiresAt, nil
 }
 
+// deviceConsentOrg loads the org the consent page grants access to, and refuses
+// it when the org requires a single sign-on session the user does not have.
+func (s *Service) deviceConsentOrg(
+	ctx context.Context, claims *Claims, orgSlug string,
+) (*models.Organization, error) {
+	org, err := s.db.GetOrganizationBySlug(ctx, orgSlug)
+	if err != nil {
+		return nil, ErrOrganizationNotFound
+	}
+
+	if err = s.RequireSSOSessionForToken(ctx, claims, orgSlug); err != nil {
+		return nil, err
+	}
+
+	return org, nil
+}
+
 // DecideDeviceConsent records the decision of the consent page, with every
 // choice the user made there. See RespondToDeviceConsentWithRedirect for what
 // it returns.
@@ -403,9 +420,9 @@ func (s *Service) DecideDeviceConsent(
 		orgSlug = claims.OrgSlug
 	}
 
-	org, err := s.db.GetOrganizationBySlug(ctx, orgSlug)
+	org, err := s.deviceConsentOrg(ctx, claims, orgSlug)
 	if err != nil {
-		return "", ErrOrganizationNotFound
+		return "", err
 	}
 
 	var code, codeHash string

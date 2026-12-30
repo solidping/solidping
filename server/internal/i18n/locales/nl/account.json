@@ -54,7 +54,8 @@
     "intro": "We hebben een verzoek ontvangen om je SolidPing-wachtwoord opnieuw in te stellen. Klik hieronder om een nieuw wachtwoord te kiezen.",
     "introText": "We hebben een verzoek ontvangen om je SolidPing-wachtwoord opnieuw in te stellen. Doe dat hier:",
     "cta": "Wachtwoord opnieuw instellen",
-    "expiry": "Deze link verloopt over {expiresIn}. Heb je hier niet om gevraagd? Dan kun je deze e-mail gerust negeren. Je wachtwoord verandert niet."
+    "expiry": "Deze link verloopt over {expiresIn}. Heb je hier niet om gevraagd? Dan kun je deze e-mail gerust negeren. Je wachtwoord verandert niet.",
+    "ssoOrgs": "Een wachtwoord geeft geen toegang tot organisaties die single sign-on (SSO) vereisen: {orgs}. Blijf daar inloggen met hun identiteitsprovider."
   },
   "passwordResetSSO": {
     "preheader": "Je logt in met {providers}. Stel hieronder een wachtwoord in.",

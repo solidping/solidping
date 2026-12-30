@@ -54,7 +54,8 @@
     "intro": "Otrzymaliśmy prośbę o zresetowanie hasła do SolidPing. Kliknij poniżej, aby ustawić nowe.",
     "introText": "Otrzymaliśmy prośbę o zresetowanie hasła do SolidPing. Zresetuj je tutaj:",
     "cta": "Zresetuj hasło",
-    "expiry": "Ten link resetujący wygasa za {expiresIn}. Jeśli nie prosiłeś o reset hasła, możesz zignorować tę wiadomość. Twoje hasło się nie zmieni."
+    "expiry": "Ten link resetujący wygasa za {expiresIn}. Jeśli nie prosiłeś o reset hasła, możesz zignorować tę wiadomość. Twoje hasło się nie zmieni.",
+    "ssoOrgs": "Hasło nie daje dostępu do organizacji, które wymagają logowania jednokrotnego (SSO): {orgs}. Nadal loguj się do nich przez ich dostawcę tożsamości."
   },
   "passwordResetSSO": {
     "preheader": "Logujesz się przez {providers}. Ustaw hasło poniżej.",

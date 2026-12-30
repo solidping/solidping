@@ -125,6 +125,14 @@
         "maintenance_window_all": "유지보수 기간"
       }
     },
+    "requireSso": {
+      "title": "Single Sign-On(SSO)",
+      "description": "구성원이 ID 공급자로 로그인하도록 요구합니다. 다른 방법으로 연 세션은 즉시 거부됩니다. 기존 API 토큰은 계속 작동합니다.",
+      "label": "{{provider}} 필수",
+      "fallback": "ID 공급자가 중단되어도 소유자는 패스키 또는 비밀번호와 인증 앱으로 로그인할 수 있습니다.",
+      "noFallback": "ID 공급자가 중단되면 로그인할 수 있는 소유자가 없습니다. 소유자 계정에 패스키 또는 비밀번호와 인증 앱을 추가하세요.",
+      "actorNotSso": "먼저 이 공급자로 로그인한 다음 필수로 설정하세요. 그러지 않으면 본인의 접근이 차단됩니다."
+    },
     "requireTwoFactor": {
       "title": "2단계 인증",
       "description": "이 조직을 사용하려면 모든 멤버가 인증 앱 또는 패스키를 등록해야 합니다.",

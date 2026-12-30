@@ -234,6 +234,14 @@ Prove a TOTP code on a session that did not (403 `TWO_FACTOR_STEP_UP_REQUIRED`
 on an organization that requires 2FA). Answers a new session and signs the
 current one out. Shares the attempt budget of `/2fa/verify`. Auth: required
 
+### Enforced single sign-on
+An organization with `requiredSsoProviders` (org settings) answers 403
+`SSO_REQUIRED` to a session opened any other way. Login-shaped responses and
+`GET /auth/me` then carry `user.ssoRequired`, the providers to sign in with.
+Owners keep a fallback: a password with a TOTP code, or a passkey. Creating an API
+token, approving a device or an OAuth grant for such an organization needs an
+accepted session (403 `SSO_REQUIRED_FOR_TOKEN`); issued tokens keep working.
+
 ### DELETE /api/v1/auth/2fa
 Disable 2FA for the current user. Auth: required
 

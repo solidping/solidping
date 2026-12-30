@@ -103,6 +103,8 @@
     "org.settings_updated": "Настройки организации обновлены",
     "org.two_factor_requirement.enabled": "Включено требование двухфакторной аутентификации",
     "org.two_factor_requirement.disabled": "Отключено требование двухфакторной аутентификации",
+    "org.sso_requirement.enabled": "Требование единого входа включено",
+    "org.sso_requirement.disabled": "Требование единого входа отключено",
     "org.access_review.completed": "Проверка доступа завершена",
     "org.audit_log.exported": "Журнал аудита экспортирован",
     "org.evidence_pack.generated": "Сформирован пакет доказательств",

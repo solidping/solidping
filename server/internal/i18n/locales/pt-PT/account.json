@@ -54,7 +54,8 @@
     "intro": "Foi recebido um pedido para repor a sua palavra-passe do SolidPing. Clique abaixo para definir uma nova.",
     "introText": "Foi recebido um pedido para repor a sua palavra-passe do SolidPing. Reponha-a aqui:",
     "cta": "Repor palavra-passe",
-    "expiry": "Este link de reposição expira em {expiresIn}. Se não pediu uma reposição de palavra-passe, pode ignorar este e-mail com segurança. A sua palavra-passe não será alterada."
+    "expiry": "Este link de reposição expira em {expiresIn}. Se não pediu uma reposição de palavra-passe, pode ignorar este e-mail com segurança. A sua palavra-passe não será alterada.",
+    "ssoOrgs": "Uma palavra-passe não dá acesso às organizações que exigem início de sessão único (SSO): {orgs}. Continue a iniciar sessão nelas com o respetivo fornecedor de identidade."
   },
   "passwordResetSSO": {
     "preheader": "Inicia sessão no SolidPing com {providers}. Defina uma palavra-passe abaixo.",

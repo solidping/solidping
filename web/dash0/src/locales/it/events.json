@@ -103,6 +103,8 @@
     "org.settings_updated": "Impostazioni dell'organizzazione aggiornate",
     "org.two_factor_requirement.enabled": "Obbligo di autenticazione a due fattori abilitato",
     "org.two_factor_requirement.disabled": "Obbligo di autenticazione a due fattori disabilitato",
+    "org.sso_requirement.enabled": "Obbligo di Single Sign-On attivato",
+    "org.sso_requirement.disabled": "Obbligo di Single Sign-On disattivato",
     "org.access_review.completed": "Verifica degli accessi completata",
     "org.audit_log.exported": "Registro di audit esportato",
     "org.evidence_pack.generated": "Pacchetto di evidence generato",

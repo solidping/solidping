@@ -45,6 +45,7 @@ func welcomeFixture(_ i18n.Locale) map[string]any {
 func passwordResetFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
 		keyResetURL: fixtureDashboardURL + "/reset-password?token=preview-token",
+		"SSOOrgs":   "Acme",
 	}
 }
 

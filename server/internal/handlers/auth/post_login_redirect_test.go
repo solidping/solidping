@@ -296,7 +296,7 @@ func TestPendingHandoffRefusesForeignReturnTo(t *testing.T) {
 			svc, dbSvc, ctx := setupAuthTestService(t)
 			user := joinTestUser(ctx, t, dbSvc, "outsider-"+nextFixture()+"@elsewhere.example")
 
-			pending, err := svc.pendingSession(ctx, user)
+			pending, err := svc.pendingSession(ctx, user, signupMethodOIDC)
 			r.NoError(err)
 
 			rec := httptest.NewRecorder()
@@ -412,7 +412,7 @@ func TestExchangeHandoffDropsForeignReturnTo(t *testing.T) {
 	svc, dbSvc, ctx := setupAuthTestService(t)
 	user := joinTestUser(ctx, t, dbSvc, "sealed-"+nextFixture()+"@acme.com")
 
-	pending, err := svc.pendingSession(ctx, user)
+	pending, err := svc.pendingSession(ctx, user, signupMethodOIDC)
 	r.NoError(err)
 
 	for returnTo, want := range map[string]string{

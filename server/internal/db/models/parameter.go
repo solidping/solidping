@@ -69,6 +69,11 @@ const ParamKeyTracerouteEnabled = "diagnostics.traceroute.enabled"
 // same name (config.AuthConfig.RequireTwoFactor) forces it on for every org.
 const ParamKeyAuthRequireTwoFactor = "auth.require_two_factor"
 
+// ParamKeyAuthRequiredSSOProviders is the ORG-scoped, comma-separated list of
+// the sign-in providers ("oidc", "saml", "ldap") the members of the organization
+// must sign in with (spec 2026-12-30-02). Absent means any method.
+const ParamKeyAuthRequiredSSOProviders = "auth.required_sso_providers"
+
 // ParamKeyIncidentReminderInterval is the ORG-scoped default reminder interval,
 // in seconds, for every check whose own `reminder_interval_seconds` is NULL
 // (spec 2026-10-12-16). Absent means 0, which is off: nobody gets new noise
