@@ -10,6 +10,20 @@ misconfigurations:
     statement: >-
       Root on purpose, inside a single-tenant Firecracker VM: Fly machines have
       no unprivileged ICMP sockets (see deploy/fly/README.md, "ICMP checks").
+  - id: DS-0002
+    paths:
+      - .oss-scanner/Dockerfile
+    statement: >-
+      Never shipped: the build environment of the OSS Scanner, which uses it as
+      root, without network.
+  - id: DS-0031
+    paths:
+      - Dockerfile
+      - Dockerfile.chrome
+    statement: >-
+      Matches on the variable names. SP_ENCRYPTION_MASTER_KEY_FILE is a path and
+      SP_ENCRYPTION_GENERATE_KEY a boolean: the key itself is generated in /data
+      on first start and is never in the image.
   - id: KSV-0119
     paths:
       - deploy/helm/solidping/templates/deployment.yaml
@@ -24,3 +38,24 @@ vulnerabilities:
       @faker-js/faker 5.5.3 is pinned by postman-collection (docusaurus OpenAPI
       plugin). Build-time only, fed our own openapi.yaml, never shipped. The
       fix is faker 10, an API rewrite an override cannot force.
+  - id: CVE-2026-145164
+    paths:
+      - web/docs/bun.lock
+    statement: >-
+      domutils, pulled in by docusaurus (cheerio, hast-util-raw, renderkid), which
+      parses our own pages when the site is built. Never shipped to a browser.
+      The fix is a new major that these packages do not accept yet.
+  - id: CVE-2026-145165
+    paths:
+      - web/docs/bun.lock
+    statement: >-
+      domutils, pulled in by docusaurus (cheerio, hast-util-raw, renderkid), which
+      parses our own pages when the site is built. Never shipped to a browser.
+      The fix is a new major that these packages do not accept yet.
+  - id: CVE-2026-133245
+    paths:
+      - web/docs/bun.lock
+    statement: >-
+      parse5, pulled in by hast-util-raw and cheerio. It parses only our own
+      pages, at build and in the docs site's API reference, never a visitor's
+      input. The fix is parse5 8, a major that hast-util-raw 9 does not accept.

@@ -137,6 +137,12 @@ jobs:
             type=raw,value=${{ needs.version.outputs.short }}-chrome,enable=${{ needs.version.outputs.is_latest }}
             type=raw,value=latest-chrome,enable=${{ needs.version.outputs.is_latest }}
 
+      # Dockerfile.chrome runs apt-get in its final stage, emulated for arm64.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4.4.0
+        with:
+          platforms: arm64
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4.4.1
 
@@ -165,13 +171,14 @@ jobs:
       - name: Image size
         run: docker image inspect sp-chrome-smoke --format 'size {{.Size}} bytes'
 
+      # On a PR: build both platforms, push nothing (the smoke test above only
+      # covers amd64).
       - name: Build and push
-        if: github.event_name != 'pull_request'
         uses: docker/build-push-action@v7.4.0
         with:
           context: .
           file: Dockerfile.chrome
-          push: true
+          push: ${{ github.event_name != 'pull_request' }}
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
