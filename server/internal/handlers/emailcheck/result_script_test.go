@@ -63,7 +63,11 @@ func TestEmailResultScriptRateLimit(t *testing.T) {
 	r.Equal(int(checkerdef.StatusWarning), *under.Status, "output: %v", under.Output)
 	r.Equal("judged", under.Output["message"])
 
-	for until := time.Now().Add(time.Hour); f.h.scriptEmails.Allow(f.check.UID, until); {
+	// Not by sending: under the race detector an email takes longer than the
+	// second that gives one back.
+	until := time.Now().Add(time.Hour)
+	for allowed := true; allowed; {
+		allowed = f.h.scriptEmails.Allow(f.check.UID, until)
 	}
 
 	over := f.deliver(t, recipient, "<over@x>")
