@@ -27,6 +27,7 @@ import (
 // service-level test can't reach.
 type heartbeatHandlerSetup struct {
 	dbSvc  *sqlite.Service
+	svc    *heartbeat.Service
 	router *httpx.Router
 	org    *models.Organization
 	check  *models.Check
@@ -57,7 +58,7 @@ func newHeartbeatHandlerSetup(t *testing.T) *heartbeatHandlerSetup {
 	router.GET("/api/v1/heartbeat/:org/:identifier", handler.ReceiveHeartbeat)
 	router.POST("/api/v1/heartbeat/:org/:identifier", handler.ReceiveHeartbeat)
 
-	return &heartbeatHandlerSetup{dbSvc: dbSvc, router: router, org: org, check: check}
+	return &heartbeatHandlerSetup{dbSvc: dbSvc, svc: svc, router: router, org: org, check: check}
 }
 
 func (s *heartbeatHandlerSetup) url() string {

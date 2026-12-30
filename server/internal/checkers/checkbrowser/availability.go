@@ -176,6 +176,13 @@ func probeCDP(ctx context.Context, cdpURL string) error {
 		return err
 	}
 
+	// Chrome answers 500 to a Host that is neither an IP nor localhost (its
+	// defense against DNS rebinding), so the service name of a sidecar, as in
+	// ws://browser:9222, would always read as "no browser". chromedp avoids it
+	// by resolving the name to an IP. Only the header changes: the dialed
+	// address and the TLS server name still come from the URL.
+	req.Host = "localhost"
+
 	// cdpTransport rather than http.DefaultClient: no check probe runs on
 	// http.DefaultTransport (spec 2026-09-28-04). Not the guarded client: the
 	// CDP endpoint is the worker's own browser, typically on a private address
