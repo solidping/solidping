@@ -36,6 +36,15 @@ const (
 	sharedChecksPerOverlap = 4
 )
 
+// bootSession is the process side of one agent connection.
+type bootSession struct {
+	conn    *checkjobsvc.BootConnection
+	outcome *checkjobsvc.BootOutcome
+	// probeRequests carries the eventAgentProbe payloads since before the
+	// connection was recorded.
+	probeRequests <-chan string
+}
+
 // registerBoot records the connection of an agent process and frees the leases
 // of the process it replaces, when it is known to be gone. A failure only
 // costs the wait for lease expiry, so the connection goes on.

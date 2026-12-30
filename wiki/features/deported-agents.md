@@ -218,7 +218,9 @@ server records every process of an agent in `agent_boots` (`agentboots`, spec
   replica pings its connections of that agent, and after 5 seconds only the
   leases of the processes that stayed silent are freed, followed by a
   `jobs-available`. The hello and the claims of the new process do not wait. If it
-  disconnects meanwhile, the leases expire normally.
+  disconnects meanwhile, the leases expire normally. A connection subscribes to
+  `agent.probe` before it is recorded, so a probe can never find it recorded but
+  not listening.
 
 `last_seen_at` and `first_seen_at` are on the database's clock, so replicas
 compare. A lease freed this way leaves its token in

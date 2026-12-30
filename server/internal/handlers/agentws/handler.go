@@ -1145,6 +1145,14 @@ func (h *Handler) runAgentConnection(
 		bootID = ""
 	}
 
+	// Asks whether this process is still alive when another one connects under
+	// the same identity (boots.go). Subscribed before registerBoot: once the
+	// connection is recorded, a probe that finds no subscriber is lost, and a
+	// live process would lose its leases. Requests wait in the channel's buffer
+	// until serveAgent answers them.
+	probeRequests := h.events.Listen(eventAgentProbe)
+	defer h.events.Unlisten(eventAgentProbe, probeRequests)
+
 	// Before the hello frame: the agent claims as soon as it sees it, and a
 	// restarted agent must find its predecessor's jobs claimable.
 	boot := &checkjobsvc.BootConnection{
@@ -1166,16 +1174,16 @@ func (h *Handler) runAgentConnection(
 	h.noteAgentVersion(ctx, state, enrollReport)
 	h.maybeNotifyOutdated(ctx, state, enrollReport)
 
-	h.serveAgent(ctx, conn, live, state, boot, outcome)
+	h.serveAgent(ctx, conn, live, state, &bootSession{conn: boot, outcome: outcome, probeRequests: probeRequests})
 }
 
 // serveAgent announces an identified agent's connection with the hello frame and
 // serves its frames until the connection ends.
 func (h *Handler) serveAgent(
 	ctx context.Context, conn *websocket.Conn, live *liveness, state *connState,
-	boot *checkjobsvc.BootConnection, outcome *checkjobsvc.BootOutcome,
+	boot *bootSession,
 ) {
-	agent, workerUID, connID := state.agent, state.workerUID, boot.ConnID
+	agent, workerUID, connID := state.agent, state.workerUID, boot.conn.ConnID
 
 	// Publish the connection so the incident pipeline can reach this agent, and
 	// retire it on the way out. The registration is identity-checked on removal
@@ -1195,11 +1203,6 @@ func (h *Handler) serveAgent(
 	// costs nothing while the loop below is not yet draining.
 	hints := h.events.Listen("check.created")
 	defer h.events.Unlisten("check.created", hints)
-
-	// Asks whether this process is still alive when another one connects under
-	// the same identity (boots.go).
-	probeRequests := h.events.Listen(eventAgentProbe)
-	defer h.events.Unlisten(eventAgentProbe, probeRequests)
 
 	// Same reason for the worker-task signals (task_signal.go).
 	taskSignals, unsubscribeTasks := h.subscribeTaskSignals(agent)
@@ -1223,8 +1226,8 @@ func (h *Handler) serveAgent(
 	defer h.cancelOnClose(cancel)()
 
 	go h.forwardTaskSignals(loopCtx, agent, taskSignals, outbound)
-	go h.answerProbeRequests(loopCtx, conn, live, boot, probeRequests)
-	go h.releaseSilentBoots(loopCtx, boot, outcome, outbound)
+	go h.answerProbeRequests(loopCtx, conn, live, boot.conn, boot.probeRequests)
+	go h.releaseSilentBoots(loopCtx, boot.conn, boot.outcome, outbound)
 
 	// Buffered: see framesBufferSize — the reader must never park behind a
 	// busy loop, because Read is where liveness is observed.

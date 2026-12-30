@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -251,6 +252,117 @@ func TestSilentConnectionLosesItsLeases(t *testing.T) {
 	r.Contains(logs.String(), "its lease was released when another process of the same agent connected")
 	r.NotContains(logs.String(), "arrived after its lease expired")
 	r.Equal("boot-2", *e.jobFor(check.UID).LeaseBootID, "the new process keeps its lease")
+}
+
+// probeCountingNotifier counts the open agent.probe subscriptions.
+type probeCountingNotifier struct {
+	notifier.EventNotifier
+
+	open atomic.Int32
+}
+
+func (n *probeCountingNotifier) Listen(eventType string) <-chan string {
+	if eventType == agentws.EventAgentProbe {
+		n.open.Add(1)
+	}
+
+	return n.EventNotifier.Listen(eventType)
+}
+
+func (n *probeCountingNotifier) Unlisten(eventType string, target <-chan string) {
+	if eventType == agentws.EventAgentProbe {
+		n.open.Add(-1)
+	}
+
+	n.EventNotifier.Unlisten(eventType, target)
+}
+
+// probeOnRegister connects the process rival right after a connection of
+// another one is recorded, before that connection goes any further, and asks
+// for a sign of life as the rival's replica would.
+type probeOnRegister struct {
+	checkjobsvc.Service
+
+	events notifier.EventNotifier
+	rival  atomic.Pointer[checkjobsvc.BootConnection]
+	// outcome receives what the rival's connection found.
+	outcome chan *checkjobsvc.BootOutcome
+}
+
+func (s *probeOnRegister) ReleaseLeasesOnNewBoot(
+	ctx context.Context, conn *checkjobsvc.BootConnection,
+) (*checkjobsvc.BootOutcome, error) {
+	own, err := s.Service.ReleaseLeasesOnNewBoot(ctx, conn)
+
+	rival := s.rival.Swap(nil)
+	if err != nil || rival == nil {
+		return own, err
+	}
+
+	found, err := s.Service.ReleaseLeasesOnNewBoot(ctx, rival)
+	if err != nil {
+		return nil, err
+	}
+
+	s.outcome <- found
+
+	return own, s.events.Notify(ctx, agentws.EventAgentProbe, rival.AgentUID)
+}
+
+// TestProbeRightAfterRegistrationIsAnswered: a process that is still connecting
+// when it is asked for a sign of life gives one, and keeps its leases. Its
+// subscription ends with the connection.
+func TestProbeRightAfterRegistrationIsAnswered(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	events := &probeCountingNotifier{}
+	jobs := &probeOnRegister{events: events, outcome: make(chan *checkjobsvc.BootOutcome, 1)}
+	e := newEnvConfigured(t, nil, func(h *agentws.Handler) {
+		h.WrapServices(func(
+			svc checkjobsvc.Service, inner notifier.EventNotifier,
+		) (checkjobsvc.Service, notifier.EventNotifier) {
+			jobs.Service, events.EventNotifier = svc, inner
+
+			return jobs, events
+		})
+	})
+	drainOnCleanup(t, e)
+
+	check := e.createCheck("web", []string{testRegion})
+	conn, keys, enrolled := e.enrollBoot(e.mintToken(), "dc1-agent", &websocket.DialOptions{}, "boot-1")
+	proc := startProcess(t, conn)
+	r.Len(proc.claim(), 1)
+
+	// A network blip. The old connection must be gone: only the new one may
+	// answer.
+	proc.close()
+	r.Eventually(func() bool {
+		return e.boot(enrolled.AgentUID, "boot-1").ConnID == nil && events.open.Load() == 0
+	}, 5*time.Second, 10*time.Millisecond)
+
+	rival := &checkjobsvc.BootConnection{
+		AgentUID: enrolled.AgentUID, WorkerUID: enrolled.WorkerUID, BootID: "boot-2", ConnID: "rival",
+	}
+	jobs.rival.Store(rival)
+
+	// It says nothing by itself, it only answers pings.
+	proc = startProcess(t, e.reconnectBoot(keys, enrolled.AgentUID, "n1", "boot-1"))
+
+	outcome := <-jobs.outcome
+	r.Equal([]string{"boot-1"}, outcome.Unproven)
+	r.Eventually(func() bool {
+		return e.boot(enrolled.AgentUID, "boot-1").LastSeenAt.After(outcome.FirstSeenAt)
+	}, 5*time.Second, 10*time.Millisecond, "the sign of life was never given")
+
+	released, err := jobs.ReleaseSilentBootLeases(t.Context(), rival, outcome)
+	r.NoError(err)
+	r.Zero(released)
+	r.Equal("boot-1", *e.jobFor(check.UID).LeaseBootID, "a live process keeps its lease")
+
+	proc.close()
+	r.Eventually(func() bool { return events.open.Load() == 0 }, 5*time.Second, 10*time.Millisecond,
+		"the subscription outlived the connection")
 }
 
 // TestNewProcessLeavingDuringTheWait: nobody frees the leases then, they expire.
