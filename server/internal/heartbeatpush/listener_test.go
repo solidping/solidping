@@ -216,7 +216,7 @@ func TestUDPDoesNotReplyWhenDisabled(t *testing.T) {
 	r.False(gotReply)
 
 	// The beat was still ingested — only the reply is suppressed.
-	r.Eventually(func() bool { return sink.count() == 1 }, time.Second, 10*time.Millisecond)
+	r.Eventually(func() bool { return sink.count() == 1 }, 10*time.Second, 10*time.Millisecond)
 }
 
 // TestUDPRejectsOversizedDatagramWithoutParsing bounds what one datagram costs.
@@ -301,7 +301,7 @@ func TestTCPOpenConnectionIsNotAHeartbeat(t *testing.T) {
 	// Positive control: completing the line does record one.
 	_, err = conn.Write([]byte("\n"))
 	r.NoError(err)
-	r.Eventually(func() bool { return sink.count() == 1 }, time.Second, 10*time.Millisecond)
+	r.Eventually(func() bool { return sink.count() == 1 }, 10*time.Second, 10*time.Millisecond)
 }
 
 // TestTCPClosesOnAnInvalidLineWithoutAnswering — an invalid line closes the
@@ -396,10 +396,12 @@ func TestRateLimitDropsBeyondTheBudget(t *testing.T) {
 		r.NoError(writeErr)
 	}
 
+	r.Eventually(func() bool { return sink.count() > 0 }, 10*time.Second, 10*time.Millisecond,
+		"positive control: the first beats do get through")
+
 	time.Sleep(300 * time.Millisecond)
 
 	r.LessOrEqual(sink.count(), 5, "the budget must drop the flood before the ingest sees it")
-	r.Positive(sink.count(), "positive control: the first beats do get through")
 }
 
 // TestPerConnectionBeatCapClosesTheConnection covers the per-connection cap

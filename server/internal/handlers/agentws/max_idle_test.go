@@ -213,14 +213,29 @@ func TestSkippedProbeLeavesLastSeenAlone(t *testing.T) {
 
 	// Refused frames: heard from, but neither a claim nor a result, and the
 	// ping schedule stays as it is. Every wake over two windows is a skip.
+	//
+	// The client does not read meanwhile, so it answers no ping. On a loaded
+	// machine a gap between two frames can exceed the window; the ping the
+	// server then sends must not be answered, or it would move last_seen_at
+	// for a reason this test is not about.
 	for until := time.Now().Add(2*window + window/2); time.Now().Before(until); {
-		setParameter(t, conn, "refused", "nope", `1`)
+		r.NoError(wsjson.Write(t.Context(), conn, agentcrypto.ClientFrame{
+			Type: agentcrypto.MsgTypeSetParameter, ID: "refused", Name: "nope", Value: json.RawMessage(`1`),
+		}))
 		time.Sleep(window / 8)
 	}
 
 	r.Equal(seen, e.agentLastSeen(enrolled.AgentUID), "a skipped probe must not refresh last_seen_at")
 
-	_ = conn.CloseRead(t.Context()) // answers the pings
+	// Reading answers the pings. Not CloseRead: it closes the connection on the
+	// data frames still unread, the answers to the refused frames.
+	go func() {
+		for {
+			if _, _, err := conn.Read(t.Context()); err != nil {
+				return
+			}
+		}
+	}()
 
 	r.Eventually(func() bool { return e.agentLastSeen(enrolled.AgentUID).After(seen) },
 		10*time.Second, 20*time.Millisecond, "an answered probe refreshes last_seen_at")

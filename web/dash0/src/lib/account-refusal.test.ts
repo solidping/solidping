@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TFunction } from "i18next";
 import i18n, { loadLanguage } from "@/i18n";
-import { ApiError, type ApiErrorField } from "@/api/client";
+import { ApiError, NetworkError, type ApiErrorField } from "@/api/client";
 import { accountRefusal } from "@/lib/account-refusal";
 
 const refuse = (code: string, title: string, status: number, fields?: ApiErrorField[]) =>
@@ -50,7 +50,13 @@ describe("accountRefusal", () => {
     expect(refuse("CONFLICT", "Already done", 409)).toEqual({ message: "Already done" });
   });
 
-  it("says an unexpected error happened when there is no API answer", () => {
+  it("says the connection failed when the request got no answer", () => {
+    expect(accountRefusal(i18n.t as TFunction<"auth">, new NetworkError())).toEqual({
+      message: "La connexion réseau a échoué",
+    });
+  });
+
+  it("says an unexpected error happened for anything else", () => {
     expect(accountRefusal(i18n.t as TFunction<"auth">, new TypeError("boom"))).toEqual({
       message: i18n.t("auth:unexpectedError"),
     });
