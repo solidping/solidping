@@ -1,0 +1,44 @@
+name: OSS scanner image
+
+# Builds .oss-scanner/Dockerfile, the environment in which Anthropic's OSS Scanner
+# (https://github.com/anthropics/oss-scanner) looks for vulnerabilities in main,
+# then uses it the way the scanner does: as root, without network.
+# Not a required status: a failure stops the scans, not SolidPing.
+on:
+  pull_request:
+    paths:
+      - ".oss-scanner/**"
+      - ".github/workflows/oss-scanner.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oss-scanner-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    # The scanner gives the build 45 minutes, on 16 CPUs.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: docker build --progress=plain -f .oss-scanner/Dockerfile -t oss-scanner .
+
+      - name: Serve and test without network
+        run: |
+          docker run --rm -i --init --network none oss-scanner bash -euo pipefail <<'SCRIPT'
+          SP_RUNMODE=test SP_DB_TYPE=sqlite SP_DB_DIR=$(mktemp -d) solidping serve >/tmp/server.log 2>&1 &
+          curl -sf --retry 30 --retry-delay 1 --retry-connrefused localhost:4000/api/mgmt/version ||
+            { cat /tmp/server.log; exit 1; }
+          cd /src/server
+          go test -short -count=1 ./internal/egress/... ./internal/checkers/checkhttp/...
+          su tester -c 'PATH=/usr/local/go/bin:$PATH GOMODCACHE=/go/pkg/mod SP_TEST_REQUIRE_POSTGRES=1 go test -count=1 ./internal/oauth/'
+          chromium --version
+          SCRIPT
