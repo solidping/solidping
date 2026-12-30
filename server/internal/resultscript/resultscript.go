@@ -26,14 +26,8 @@ import (
 )
 
 const (
-	// maxConcurrent caps the result scripts a process runs at once: each one
-	// is a process of its own.
-	maxConcurrent = 4
-	// slotWait is how long a result waits for its turn.
-	slotWait = 10 * time.Second
-
-	// Beats a check with a result script accepts: one per second on average,
-	// with room for a burst.
+	// Beats or emails a check with a result script accepts: one per second on
+	// average, with room for a burst.
 	beatsPerSecond = 1
 	beatsBurst     = 30
 	// limiterIdle is when the limiter of a silent check is forgotten.
@@ -63,10 +57,9 @@ var (
 	// ErrTooManyBeats is returned when a check with a result script receives
 	// more beats than it may run scripts for.
 	ErrTooManyBeats = errors.New("too many heartbeats for a check with a result script (limit: 1 per second)")
+	// ErrTooManyEmails is the same for a check that receives emails.
+	ErrTooManyEmails = errors.New("too many emails for a check with a result script (limit: 1 per second)")
 )
-
-//nolint:gochecknoglobals // Process-wide limit.
-var slots = make(chan struct{}, maxConcurrent)
 
 // Received is what a check received, for the script's `body` and `value`.
 type Received struct {
@@ -79,12 +72,15 @@ type Received struct {
 // Apply runs script on result and folds its verdict in. A no-op without a
 // script or on a result that already failed. The only error is ErrBusy (or
 // the end of ctx while waiting), with result untouched.
-func Apply(ctx context.Context, script string, result *checkerdef.Result, received Received) error {
+//
+// orgUID is the organization of the check: the slots are shared fairly between
+// organizations.
+func Apply(ctx context.Context, orgUID, script string, result *checkerdef.Result, received Received) error {
 	if script == "" || result == nil || !judged(result.Status) {
 		return nil
 	}
 
-	release, err := acquire(ctx)
+	release, err := slots.acquire(ctx, orgUID, slotWait)
 	if err != nil {
 		return err
 	}
@@ -98,13 +94,20 @@ func Apply(ctx context.Context, script string, result *checkerdef.Result, receiv
 
 // ApplyOrFail is Apply for a caller that has to record something: a result
 // whose script got no turn becomes an error, never an unjudged up.
-func ApplyOrFail(ctx context.Context, script string, result *checkerdef.Result, received Received) {
-	if err := Apply(ctx, script, result, received); err != nil {
-		fold(result, &checkerdef.Result{
-			Status: checkerdef.StatusError,
-			Output: map[string]any{checkerdef.OutputKeyError: "the result script did not run: " + ErrBusy.Error()},
-		})
+func ApplyOrFail(
+	ctx context.Context, orgUID, script string, result *checkerdef.Result, received Received,
+) {
+	if err := Apply(ctx, orgUID, script, result, received); err != nil {
+		Fail(result, ErrBusy)
 	}
+}
+
+// Fail makes an error of a result whose script did not run, and says why.
+func Fail(result *checkerdef.Result, why error) {
+	fold(result, &checkerdef.Result{
+		Status: checkerdef.StatusError,
+		Output: map[string]any{checkerdef.OutputKeyError: "the result script did not run: " + why.Error()},
+	})
 }
 
 // Store writes a judged result back into the row of a passive check. The reason
@@ -137,20 +140,6 @@ func Missing(config map[string]any, status checkerdef.Status, output map[string]
 	_, ran := output[checkerdef.OutputKeyResultScript]
 
 	return !ran
-}
-
-func acquire(ctx context.Context) (func(), error) {
-	timer := time.NewTimer(slotWait)
-	defer timer.Stop()
-
-	select {
-	case slots <- struct{}{}:
-		return func() { <-slots }, nil
-	case <-timer.C:
-		return nil, ErrBusy
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
 }
 
 func buildInput(result *checkerdef.Result, received Received) *checkjs.ResultScriptInput {
@@ -250,8 +239,8 @@ func reason(verdict *checkerdef.Result) string {
 	}
 }
 
-// BeatLimiter caps how often each check may run its script on inbound beats:
-// whoever holds a heartbeat token decides how many arrive.
+// BeatLimiter caps how often each check may run its script on inbound beats
+// or emails: whoever holds the check's token decides how many arrive.
 type BeatLimiter struct {
 	mu     sync.Mutex
 	checks map[string]*beatBucket
@@ -267,7 +256,7 @@ func NewBeatLimiter() *BeatLimiter {
 	return &BeatLimiter{checks: map[string]*beatBucket{}}
 }
 
-// Allow reports whether the check may take one more beat now.
+// Allow reports whether the check may take one more beat, or email, now.
 func (l *BeatLimiter) Allow(checkUID string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()

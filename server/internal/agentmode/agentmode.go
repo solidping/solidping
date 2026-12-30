@@ -46,6 +46,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/healthcheck"
 	integrationk8s "github.com/fclairamb/solidping/server/internal/integrations/kubernetes"
 	"github.com/fclairamb/solidping/server/internal/integrations/tunnel"
+	"github.com/fclairamb/solidping/server/internal/resultscript"
 	"github.com/fclairamb/solidping/server/internal/rewraptask"
 	"github.com/fclairamb/solidping/server/internal/runtimeenv"
 	"github.com/fclairamb/solidping/server/internal/sysinfo"
@@ -144,6 +145,9 @@ func Run(ctx context.Context, cfg *config.Config) error {
 	setUpRewrap(ctx, cfg, logger, wsBackend)
 
 	healthcheck.StartLoopback(ctx, logger, cfg.Server.Listen, wsBackend.Connected)
+
+	// An agent only runs the checks of its own organization.
+	resultscript.DedicateToOneOrganization()
 
 	worker := checkworker.NewAgentCheckWorker(cfg, wsBackend)
 	wsBackend.SetEgressGuard(worker.EgressGuard())

@@ -1,6 +1,7 @@
 package checkworker
 
 import (
+	"strconv"
 	"testing"
 	"time"
 
@@ -130,5 +131,38 @@ func TestPassiveEvaluatorWarningBeat(t *testing.T) {
 			r.Equal(int(tt.want), *rows[0].Status, "output: %v", rows[0].Output)
 			r.Equal(tt.message, rows[0].Output[outputKeyMessage])
 		})
+	}
+}
+
+// Many checks listening through one broker check are all judged: they wait for
+// each other rather than fill the organization's queue, where those over the
+// limit would be refused.
+//
+//nolint:paralleltest // needs the slots of its organization
+func TestSignalScriptsOfManyListeners(t *testing.T) {
+	const listeners = 40
+
+	r := require.New(t)
+	job := &models.CheckJob{OrganizationUID: "org-many-listeners"}
+	share := &checkerdef.BrokerShare{}
+	signals := make([]checkerdef.BrokerSignal, 0, listeners)
+
+	for i := range listeners {
+		uid := "listener-" + strconv.Itoa(i)
+		share.Listeners = append(share.Listeners, checkerdef.BrokerListener{
+			CheckUID: uid,
+			Config:   map[string]any{checkerdef.ResultScriptConfigKey: `return {status: "warning", metrics: {v: value}};`},
+		})
+		signals = append(signals, checkerdef.BrokerSignal{
+			CheckUID: uid, Status: checkerdef.StatusUp, Payload: []byte(strconv.Itoa(i)),
+		})
+	}
+
+	share.SetSignals(signals)
+	applyResultScripts(job, &checkerdef.Result{Status: checkerdef.StatusUp}, nil, share)
+
+	for i, signal := range share.Signals() {
+		r.Equal(checkerdef.StatusWarning, signal.Status, "output: %v", signal.Output)
+		r.EqualValues(i, signal.Metrics["v"])
 	}
 }
