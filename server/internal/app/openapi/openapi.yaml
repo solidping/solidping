@@ -26612,6 +26612,13 @@ components:
         revokedAt:
           type: string
           format: date-time
+        identitySharedSince:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            Set while two live processes use the identity of this agent (the same keys): when the
+            second one was first seen. Null once one of the two is gone.
 
     AgentDescription:
       type: object
