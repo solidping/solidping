@@ -160,8 +160,10 @@
     "ping_timeout": "ping timeout",
     "revoked": "revoked",
     "server_shutdown": "server shutdown",
+    "replaced": "replaced by a newer connection",
     "error": "error"
   },
+  "agentProcess": "process {{id}}",
   "relayNoAddress": "no address",
   "actorTypes": {
     "user": "user",

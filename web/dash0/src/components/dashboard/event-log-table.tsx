@@ -8,6 +8,7 @@ import {
   getEventActorName,
   getEventAgentName,
   getEventAgentConnectionId,
+  getEventAgentProcessId,
   getEventAgentRegion,
   getEventRelayChange,
   getEventRegionName,
@@ -57,9 +58,10 @@ function isAgentConnectionEvent(eventType?: string): boolean {
 // - org.activation.*: a translated description, or — for
 //   first_notification_configured specifically — the channel name linked to
 //   its integration page.
-// - agent.connected / agent.disconnected: `name · region · #connection`, plus
+// - agent.connected / agent.disconnected: `name · region · process · #connection`, plus
 //   the translated disconnect reason on a disconnect (the connection ID pairs
-//   a disconnect with its connect) — the three questions a
+//   a disconnect with its connect, the process ID tells a reconnection from a
+//   restart or a second agent with the same keys) — the three questions a
 //   reader has about an agent row (which agent, which private location, why
 //   it dropped), answered from the payload the backend already records.
 //
@@ -79,9 +81,11 @@ function getEventDetail(
         ? getEventDisconnectReason(event)
         : undefined;
     const connectionId = getEventAgentConnectionId(event);
+    const processId = getEventAgentProcessId(event);
     const parts = [
       getEventAgentName(event),
       getEventAgentRegion(event),
+      processId ? t("agentProcess", { id: processId }) : undefined,
       connectionId ? `#${connectionId}` : undefined,
       reason ? t(`disconnectReasons.${reason}`) : undefined,
     ].filter(Boolean);

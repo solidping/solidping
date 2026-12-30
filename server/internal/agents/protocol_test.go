@@ -41,6 +41,9 @@ func TestToAgentJobNeverShipsConfigPrivate(t *testing.T) {
 	r.Contains(string(raw), sealed, "the region-sealed envelope is shipped verbatim")
 	// The wire shape has no field that could carry the symmetric envelope.
 	r.NotContains(string(raw), "configPrivate")
+
+	// The organization crosses: a system agent shares its slots between them.
+	r.Equal("org-1", wire.ToCheckJob().OrganizationUID)
 }
 
 // TestAgentJobTunnelRoundTripsAndHidesPrivate proves the tunnel block survives

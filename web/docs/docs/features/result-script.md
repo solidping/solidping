@@ -116,6 +116,13 @@ browser and no secret: a result script only computes.
 - 16 KB of script, 1 second per run, 16 KB of returned output and metrics.
 - A heartbeat check with a result script accepts one beat per second on average,
   with bursts of 30. A beat over that gets a `429` and is not recorded.
+- An email check with a result script has the same limit. An email over it is
+  recorded as an error that says so, and its script does not run.
+- An organization runs at most 2 result scripts at once per server process, and
+  20 more results can wait up to 10 seconds for their turn. A heartbeat over that
+  gets a `503`, is not recorded and can be sent again. Any other result is
+  recorded as an error. An agent of a private location runs 4 scripts at once,
+  with no limit on how many wait.
 - An MQTT listening check runs its script once per run of its broker check, on
   the last message.
 - JavaScript checks, plugins and crawl checks have no result script.

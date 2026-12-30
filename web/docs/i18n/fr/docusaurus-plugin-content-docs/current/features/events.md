@@ -43,8 +43,13 @@ peut apparaître ici.
 
 Les lignes d'agents de localisation privée (`agent.connected` / `agent.disconnected`) nomment
 l'agent sous le libellé — son nom et sa localisation privée, plus la raison de sa déconnexion
-(`ping timeout`, `revoked`, `server shutdown` ou `error`) en cas de déconnexion — et la colonne
+(`ping timeout`, `revoked`, `server shutdown`, `replaced by a newer connection` ou `error`) en cas de déconnexion — et la colonne
 **Related** lie l'agent à **Organization → Private locations**.
+
+Ces lignes montrent aussi deux identifiants courts. `#44aee2cc` est la connexion : ses lignes de
+connexion et de déconnexion portent le même. `process 6a1f0c2e` est le programme agent en cours
+d'exécution : le même identifiant sur une nouvelle connexion veut dire que l'agent s'est reconnecté,
+un autre qu'il a redémarré, ou qu'un second agent tourne avec les mêmes clés.
 
 Depuis la v0.79, une ligne `agent.relay_changed` enregistre une modification des
 [adresses vers lesquelles un petit appareil relaie](./private-locations.md#relay) : l'agent, sa
