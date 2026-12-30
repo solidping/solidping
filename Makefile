@@ -452,7 +452,7 @@ test-cover: ## Backend coverage profile + total (COVER_FULL=1 for the Postgres l
 #         silent skip into a failure (internal/testsupport).
 test-postgres: ## Run the backend tests against Postgres (non-short, ~13 min)
 	@echo "Running backend tests against embedded PostgreSQL (this takes ~13 minutes)..."
-	@cd $(BACK_DIR) && SP_TEST_REQUIRE_POSTGRES=1 go test -count=1 -p 4 -v ./...
+	@cd $(BACK_DIR) && SP_TEST_REQUIRE_POSTGRES=1 go test -count=1 -p 4 -v -timeout 20m ./...
 	@echo "Postgres test layer complete"
 
 test-slow: ## Run the slowtests layer (live network + Docker; nightly in CI)

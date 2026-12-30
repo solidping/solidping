@@ -241,11 +241,13 @@ jobs:
         run: ../scripts/embed-placeholders.sh
 
       # -p 4, like backend-postgres in ci.yml (see the comment there for why
-      # concurrent embedded-postgres instances are safe now).
+      # concurrent embedded-postgres instances are safe now), and the same
+      # -timeout: the db/postgres package alone took 259 to 444s in December
+      # 2026, and passed go test's 10m default on a slow runner on 2026-12-30.
       - name: Run the Postgres test layer
         run: |
           set -o pipefail
-          SP_TEST_REQUIRE_POSTGRES=1 go test -count=1 -p 4 -v ./... 2>&1 \
+          SP_TEST_REQUIRE_POSTGRES=1 go test -count=1 -p 4 -v -timeout 20m ./... 2>&1 \
             | tee "$RUNNER_TEMP/postgres-tests.log"
 
       - name: Assert the Postgres layer really ran

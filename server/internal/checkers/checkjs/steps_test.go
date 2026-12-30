@@ -154,11 +154,10 @@ func TestStepFailureSurvivesTheStepCap(t *testing.T) {
 func TestStepInterruptedByTheRunDeadline(t *testing.T) {
 	t.Parallel()
 
-	res, err := (&JSChecker{}).Execute(context.Background(), &JSConfig{
-		Script:  `step("spin", function () { while (true) {} }); return { status: "up" };`,
-		Timeout: 300 * time.Millisecond,
-	})
-	require.NoError(t, err)
+	// The timeout covers the start of the script process, over a second under
+	// the race detector: the step must have begun when it ends. The loop always
+	// runs until then.
+	res := runStepScript(t, `step("spin", function () { while (true) {} }); return { status: "up" };`)
 
 	assert.NotEqual(t, checkerdef.StatusUp, res.Status)
 	assert.Equal(t, "failed", stepsOf(t, res)[0]["status"])
