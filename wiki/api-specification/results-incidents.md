@@ -13,6 +13,10 @@ Query parameters:
 - `checkType` - comma-separated check types
 - `status` - comma-separated: `up`, `down`, `unknown`
 - `region` - comma-separated regions
+- `agentUid` - comma-separated private location agents: only the raw results they
+  ran (rollups have no agent). Needs `checkUid` (else `400 VALIDATION_ERROR`,
+  `results.worker_uid` has no index). A uid that is not an agent of the
+  organization matches nothing.
 - `periodType` - comma-separated period types
 - `periodStartAfter` - RFC3339 timestamp, filters on `period_start >= value`
 - `periodEndBefore` - RFC3339 timestamp. **Despite the name it filters on
@@ -20,7 +24,10 @@ Query parameters:
   starts inside the window and ends outside it IS returned. That is deliberate
   and charting depends on it: a partially visible bucket should still be drawn.
   For raw rows the distinction is immaterial (their period is a single probe).
-- `with` - comma-separated optional fields
+- `with` - comma-separated optional fields. `agent` adds `agent: {uid, name}` on
+  a raw row of a private region run by an agent of the organization (revoked and
+  deleted agents included, current name). Never for cloud workers or system
+  agents. The result detail endpoint always returns it.
 - `cursor` - pagination cursor
 - `limit` - page size (default 100, max 1000). Also accepts `?size=` as a deprecated alias.
 
@@ -114,6 +121,10 @@ ignoring `limit`/`cursor` — not the org-wide incident count.
 
 ### GET /api/v1/orgs/:org/incidents/:uid
 Get a single incident. Auth: required
+
+`details.first_result` and `details.last_failure` carry `agentUid` and
+`agentName` when a private location agent ran that result. The name is the one at
+the time the incident opened or reopened. Older incidents have neither.
 
 Query parameters:
 - `with` - comma-separated: `check`, `members` (`members` also adds `checkGroupSlug`)

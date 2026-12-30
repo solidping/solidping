@@ -1236,6 +1236,14 @@ function FailureSnapshotBlock({
           </div>
           <div>{snapshot.region || "-"}</div>
         </div>
+        {snapshot.agentName && (
+          <div data-testid="failure-snapshot-agent">
+            <div className="text-xs text-muted-foreground">
+              {t("detail.failureDetails.agent")}
+            </div>
+            <div className="break-words">{snapshot.agentName}</div>
+          </div>
+        )}
         <div>
           <div className="text-xs text-muted-foreground">
             {t("detail.failureDetails.duration")}

@@ -123,6 +123,7 @@
       "latestRelapse": "最近一次反复",
       "status": "状态",
       "region": "区域",
+      "agent": "代理",
       "duration": "持续时间",
       "time": "时间",
       "copyCurl": "复制为 cURL",

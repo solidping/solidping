@@ -105,7 +105,9 @@ func (s *Service) listFromArchive(
 		merged = merged[:opts.Size]
 	}
 
-	return s.archiveListResponse(ctx, orgUID, opts, filter, merged, hasMore), true, nil
+	resp, err := s.archiveListResponse(ctx, orgUID, opts, filter, merged, hasMore)
+
+	return resp, true, err
 }
 
 // windowSummary is what the rollup rows of a window tell the archive read.
@@ -262,8 +264,13 @@ func (s *Service) mergedWindowRows(
 	return merged, nil
 }
 
-// matchesFilter applies the region and status filters to an archive row.
+// matchesFilter applies the region, status and agent filters to an archive row.
 func matchesFilter(res *models.Result, filter *models.ListResultsFilter) bool {
+	if filter.AgentUIDs != nil && (res.PeriodType != models.PeriodTypeRaw ||
+		res.WorkerUID == nil || !slices.Contains(filter.AgentUIDs, *res.WorkerUID)) {
+		return false
+	}
+
 	if len(filter.Regions) > 0 && (res.Region == nil || !slices.Contains(filter.Regions, *res.Region)) {
 		return false
 	}
@@ -292,7 +299,7 @@ func afterCursor(res *models.Result, filter *models.ListResultsFilter) bool {
 func (s *Service) archiveListResponse(
 	ctx context.Context, orgUID string, opts *ListResultsOptions, filter *models.ListResultsFilter,
 	page []*models.Result, hasMore bool,
-) *ListResultsResponse {
+) (*ListResultsResponse, error) {
 	if s.needsCheckInfo(opts.With) {
 		if check, err := s.db.GetCheckByUidOrSlug(ctx, orgUID, filter.CheckUIDs[0]); err == nil && check != nil {
 			for _, res := range page {
@@ -304,6 +311,10 @@ func (s *Service) archiveListResponse(
 	responses := make([]ResultResponse, len(page))
 	for i, res := range page {
 		responses[i] = s.convertResultToResponse(res, opts.With)
+	}
+
+	if err := s.attachAgents(ctx, orgUID, page, responses, opts.With); err != nil {
+		return nil, err
 	}
 
 	var nextCursor string
@@ -321,25 +332,26 @@ func (s *Service) archiveListResponse(
 			Clamped:          false,
 			Source:           sourceArchive,
 		},
-	}
+	}, nil
 }
 
 // archivedResult looks the result UID up in the archive. It returns nil on a
 // miss or a storage error (logged), so the caller falls through to the rollup
-// fallback: the archive is a hint, never a reason to fail the request.
+// fallback: the archive is a hint, never a reason to fail the request. A
+// database error while naming the agent is one, like any other.
 func (s *Service) archivedResult(
 	ctx context.Context, orgUID, checkUID, resultUID string, regionScope []string,
-) *GetResultResponse {
+) (*GetResultResponse, error) {
 	row, rows, err := s.archive.Find(ctx, orgUID, checkUID, resultUID)
 	if err != nil {
 		slog.WarnContext(ctx, "Failed to read the result archive",
 			"check_uid", checkUID, "result_uid", resultUID, "error", err)
 
-		return nil
+		return nil, nil //nolint:nilnil // a miss falls through to the rollups
 	}
 
 	if row == nil {
-		return nil
+		return nil, nil //nolint:nilnil // a miss falls through to the rollups
 	}
 
 	res, err := row.Result(orgUID)
@@ -347,10 +359,15 @@ func (s *Service) archivedResult(
 		slog.WarnContext(ctx, "Failed to decode an archived result",
 			"check_uid", checkUID, "result_uid", resultUID, "error", err)
 
-		return nil
+		return nil, nil //nolint:nilnil // a miss falls through to the rollups
 	}
 
-	resp := &GetResultResponse{ResultResponse: s.convertResultToResponse(res, allWithFields())}
+	converted, err := s.convertOne(ctx, orgUID, res, allWithFields())
+	if err != nil {
+		return nil, err
+	}
+
+	resp := &GetResultResponse{ResultResponse: converted}
 
 	// Neighbors: the rows of the files read, in the region scope, around the row.
 	for i := range rows {
@@ -366,7 +383,7 @@ func (s *Service) archivedResult(
 		}
 	}
 
-	return resp
+	return resp, nil
 }
 
 func compareRows(a, b *archive.Row) int {

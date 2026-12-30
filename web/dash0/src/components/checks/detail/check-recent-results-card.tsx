@@ -1,9 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { X } from "lucide-react";
 import type { OrgResult, RegionDefinition } from "@/api/hooks";
 import { ARCHIVE_MAX_RESULTS, type ArchiveHint } from "@/lib/chart-window";
 import { formatResultTime } from "@/lib/check-detail-format";
 import { regionDisplayLabel } from "@/lib/region-label";
+import { resultAgentName, showResultAgent } from "@/lib/result-agent";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge, badgeVariants } from "@/components/ui/badge";
@@ -45,6 +47,8 @@ export function CheckRecentResultsCard({
   effectiveRegion,
   regions,
   onRegionChange,
+  agent,
+  onAgentChange,
   archiveHint,
   showArchived,
   archivedProbeEmpty,
@@ -61,6 +65,9 @@ export function CheckRecentResultsCard({
   effectiveRegion: string | undefined;
   regions: RegionDefinition[] | undefined;
   onRegionChange: (region: string | undefined) => void;
+  /** Uid of the private location agent the table is filtered on. */
+  agent: string | undefined;
+  onAgentChange: (agent: string | undefined) => void;
   archiveHint: ArchiveHint | null;
   showArchived: boolean;
   archivedProbeEmpty: boolean;
@@ -91,6 +98,21 @@ export function CheckRecentResultsCard({
           >
             {t("checks:detail.results.filterFailures")}
           </Button>
+          {agent && (
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => onAgentChange(undefined)}
+              className="gap-1 px-2 text-xs"
+              aria-label={t("checks:detail.results.clearAgent")}
+              data-testid="results-agent-chip"
+            >
+              {t("checks:detail.results.agentFilter", {
+                name: resultAgentName(agent, regions, tableRows),
+              })}
+              <X className="h-3 w-3" />
+            </Button>
+          )}
           {observedRegions.length > 1 && (
             <div
               className="flex flex-wrap items-center gap-1"
@@ -234,30 +256,55 @@ export function CheckRecentResultsCard({
                       {result.region
                         ? (() => {
                             const slug = result.region;
+                            const ranBy =
+                              result.agent &&
+                              (agent ||
+                                showResultAgent(slug, regions, tableRows))
+                                ? result.agent
+                                : undefined;
+                            // A real <button> styled with badgeVariants (not
+                            // <Badge>, which renders a plain <div> with no
+                            // asChild/Slot support) — keeps the Badge look
+                            // while being a genuine interactive element, with
+                            // a hover/focus affordance signaling it's clickable.
                             return (
-                              // A real <button> styled with badgeVariants (not
-                              // <Badge>, which renders a plain <div> with no
-                              // asChild/Slot support) — keeps the Badge look
-                              // while being a genuine interactive element, with
-                              // a hover/focus affordance signaling it's clickable.
-                              <button
-                                type="button"
-                                className={cn(
-                                  badgeVariants({ variant: "outline" }),
-                                  "cursor-pointer transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              <div className="flex flex-wrap items-center gap-1">
+                                <button
+                                  type="button"
+                                  className={cn(
+                                    badgeVariants({ variant: "outline" }),
+                                    "cursor-pointer transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                  )}
+                                  data-testid={`result-region-badge-${result.uid}`}
+                                  data-region={slug}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setRegion(slug);
+                                  }}
+                                >
+                                  {regionDisplayLabel(
+                                    regions,
+                                    slug,
+                                  )}
+                                </button>
+                                {ranBy && (
+                                  <button
+                                    type="button"
+                                    className={cn(
+                                      badgeVariants({ variant: "secondary" }),
+                                      "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                    )}
+                                    data-testid={`result-agent-badge-${result.uid}`}
+                                    data-agent={ranBy.uid}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onAgentChange(ranBy.uid);
+                                    }}
+                                  >
+                                    {ranBy.name}
+                                  </button>
                                 )}
-                                data-testid={`result-region-badge-${result.uid}`}
-                                data-region={slug}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setRegion(slug);
-                                }}
-                              >
-                                {regionDisplayLabel(
-                                  regions,
-                                  slug,
-                                )}
-                              </button>
+                              </div>
                             );
                           })()
                         : "-"}

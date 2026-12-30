@@ -39,6 +39,8 @@ const (
 	snapshotKeyDuration    = "duration"
 	snapshotKeyPeriodStart = "periodStart"
 	snapshotKeyOutput      = "output"
+	snapshotKeyAgentUID    = "agentUid"
+	snapshotKeyAgentName   = "agentName"
 )
 
 // maxFailureSnapshotBytes bounds the marshaled size of a first_result /
@@ -173,6 +175,19 @@ func resultSnapshot(result *models.Result) models.JSONMap {
 		snapshotKeyPeriodStart: result.PeriodStart,
 		snapshotKeyOutput:      cappedOutput(result.Output),
 	}
+}
+
+// addSnapshotAgent copies the agent that ran the result into the snapshot held
+// under key. The name is copied, not referenced: the snapshot must survive the
+// agent. A nil agent leaves the two keys out.
+func addSnapshotAgent(details models.JSONMap, key string, agent *models.Agent) {
+	snapshot, ok := details[key].(models.JSONMap)
+	if !ok || agent == nil {
+		return
+	}
+
+	snapshot[snapshotKeyAgentUID] = agent.UID
+	snapshot[snapshotKeyAgentName] = agent.Name
 }
 
 // cappedOutput returns a copy of output bounded to maxFailureSnapshotBytes

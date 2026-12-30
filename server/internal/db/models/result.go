@@ -420,6 +420,10 @@ type ListResultsFilter struct {
 	Regions         []string // Optional: filter by multiple regions
 	PeriodTypes     []string // Optional: filter by multiple period_types ('raw', 'hour', 'day', 'month')
 	Statuses        []int    // Optional: filter by multiple status integers (inclusion)
+	// AgentUIDs keeps the raw rows run by one of these agents (worker_uid).
+	// Nil means no filter; a non-nil empty slice matches nothing. worker_uid
+	// has no index: callers must also narrow by CheckUIDs.
+	AgentUIDs []string
 	// ExcludeStatuses drops rows whose status is in this set (NULL status is
 	// never excluded). Used by aggregation work-discovery to skip buckets whose
 	// only rows are lifecycle markers (created/running), which would otherwise

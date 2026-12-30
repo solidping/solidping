@@ -87,6 +87,8 @@ interface CheckDetailSearch {
   // either simply falls back to "All regions" since validateSearch ignores
   // unrecognized keys.
   region?: string;
+  /** Recent Results only: the rows of one private location agent. */
+  agent?: string;
   graphFrom?: number;
   graphTo?: number;
   graphSelected?: string;
@@ -121,6 +123,10 @@ export const Route = createFileRoute("/orgs/$org/checks/$checkUid/")({
         ? true
         : undefined,
     region: typeof search.region === "string" ? search.region : undefined,
+    agent:
+      typeof search.agent === "string" && search.agent !== ""
+        ? search.agent
+        : undefined,
     // Drag-to-zoom X (time) window, epoch-ms. Maps onto the results endpoint's
     // periodStartAfter/periodEndBefore so a shared link fetches just this
     // window. Coerced to a finite number; anything else → undefined (full
@@ -164,6 +170,7 @@ function CheckDetailPage() {
     graphPeriod,
     graphFull,
     region,
+    agent,
     graphFrom,
     graphTo,
     graphSelected,
@@ -324,7 +331,7 @@ function CheckDetailPage() {
       periodEndBefore: graphZoom
         ? new Date(graphZoom.to).toISOString()
         : undefined,
-      with: "durationMs,region,failureReason",
+      with: "durationMs,region,failureReason,agent",
       pageSize: 1000,
       maxResults: ARCHIVE_MAX_RESULTS,
       enabled: showArchived,
@@ -345,10 +352,11 @@ function CheckDetailPage() {
       archivedAll?.filter(
         (r) =>
           (!effectiveRegion || r.region === effectiveRegion) &&
+          (!agent || r.agent?.uid === agent) &&
           (resultStatus !== "down" ||
             ["down", "timeout", "error"].includes(r.status ?? "")),
       ),
-    [archivedAll, effectiveRegion, resultStatus],
+    [archivedAll, effectiveRegion, agent, resultStatus],
   );
   const archivedProbeEmpty =
     showArchived &&
@@ -389,8 +397,18 @@ function CheckDetailPage() {
       search: (prev) => ({
         ...prev,
         region: nextRegion,
+        agent: undefined,
         graphSelected: undefined,
       }),
+      replace: true,
+      resetScroll: false,
+    });
+  };
+
+  const setAgent = (nextAgent: string | undefined) => {
+    navigate({
+      to: ".",
+      search: (prev) => ({ ...prev, agent: nextAgent }),
       replace: true,
       resetScroll: false,
     });
@@ -462,10 +480,11 @@ function CheckDetailPage() {
     checkUid,
     size: 10,
     region: effectiveRegion,
+    agentUid: agent,
     status: resultStatus,
     with: isPassiveCheck
-      ? "durationMs,region,output,failureReason"
-      : "durationMs,region,failureReason",
+      ? "durationMs,region,output,failureReason,agent"
+      : "durationMs,region,failureReason,agent",
     refetchInterval,
   });
 
@@ -806,6 +825,8 @@ function CheckDetailPage() {
         effectiveRegion={effectiveRegion}
         regions={regionsData?.regions}
         onRegionChange={setRegion}
+        agent={agent}
+        onAgentChange={setAgent}
         archiveHint={archiveHint}
         showArchived={showArchived}
         archivedProbeEmpty={archivedProbeEmpty}

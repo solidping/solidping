@@ -59,6 +59,14 @@ func (h *Handler) ListResults(writer http.ResponseWriter, req *http.Request) err
 		opts.Regions = strings.Split(regionParam, ",")
 	}
 
+	// agentUid - comma-separated agent UIDs
+	agentUIDs, agentsErr := checkfilter.Split(query.Get("agentUid"))
+	if agentsErr != nil {
+		return h.WriteError(
+			writer, http.StatusBadRequest, base.ErrorCodeValidationError, agentsErr.Error())
+	}
+	opts.AgentUIDs = agentUIDs
+
 	// periodType - comma-separated period types
 	if periodTypeParam := query.Get("periodType"); periodTypeParam != "" {
 		opts.PeriodTypes = strings.Split(periodTypeParam, ",")
@@ -131,7 +139,7 @@ func (h *Handler) handleListError(writer http.ResponseWriter, request *http.Requ
 	case errors.Is(err, ErrInvalidCursor):
 		return h.WriteErrorErr(
 			writer, request, http.StatusBadRequest, base.ErrorCodeValidationError, "Invalid cursor", err)
-	case errors.Is(err, ErrWindowTooLong):
+	case errors.Is(err, ErrAgentFilterNeedsCheck), errors.Is(err, ErrWindowTooLong):
 		return h.WriteErrorErr(
 			writer, request, http.StatusBadRequest, base.ErrorCodeValidationError, err.Error(), err)
 	case errors.As(err, &tooMany):

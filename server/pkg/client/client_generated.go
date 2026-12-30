@@ -10253,6 +10253,12 @@ type FileResponse struct {
 
 // GetOrgResultResponse Single-result detail response. Extends OrgResult with all optional `with` fields always populated, plus fallback and neighbor UIDs.
 type GetOrgResultResponse struct {
+	// Agent The private location agent that ran the result (with=agent, and always on the detail). Only on raw rows of a private region run by an agent of the organization; absent otherwise. The name is the agent's current one.
+	Agent *struct {
+		Name string             `json:"name"`
+		Uid  openapi_types.UUID `json:"uid"`
+	} `json:"agent,omitempty"`
+
 	// Archived Rollup rows only (hour, day, month), a base field omitted when unknown. `true`: detail of this bucket was archived, so a raw list of its window can be read back; `false`: the bucket was compacted with archiving off. Absent on raw rows and on rows compacted before the field existed. A hint: a `true` row whose file was deleted simply has no detail.
 	Archived *bool `json:"archived,omitempty"`
 
@@ -10473,7 +10479,7 @@ type IncidentDetail struct {
 	CheckUid    *openapi_types.UUID `json:"checkUid,omitempty"`
 	Description *string             `json:"description,omitempty"`
 
-	// Details Snapshot of the failing result captured at incident open/reopen: `failure_reason` (string), `first_result` (object — resultUid/status/region/duration/periodStart/output), and, after a relapse, `last_failure` (same shape as `first_result`).
+	// Details Snapshot of the failing result captured at incident open/reopen: `failure_reason` (string), `first_result` (object — resultUid/status/region/duration/periodStart/output, plus agentUid/agentName when a private location agent ran it, the name being the one at that time), and, after a relapse, `last_failure` (same shape as `first_result`).
 	//
 	// `failureResponse` (object) is present only for HTTP checks with `capture_failure_response` enabled that failed AFTER receiving a response: what the probe saw at the incident's current onset — `url`, `statusLine`, `statusCode`, `headers` (sensitive values replaced with `[redacted]`; request headers are never captured), `body` (16 KiB cap, with `truncated` and the original `contentLength`), `contentType`, `bodyBytes`, `bodySha256`, `binary` (true when only metadata was kept), `capturedAt`, `remoteAddr` and `region`. It is overwritten on reopen, and dropped when the new onset has no capture. **This block is operator-only — it is never serialized onto a status page or a subscriber payload.**
 	Details      *map[string]any `json:"details,omitempty"`
@@ -11996,6 +12002,12 @@ type OrgResponse struct {
 
 // OrgResult defines model for OrgResult.
 type OrgResult struct {
+	// Agent The private location agent that ran the result (with=agent, and always on the detail). Only on raw rows of a private region run by an agent of the organization; absent otherwise. The name is the agent's current one.
+	Agent *struct {
+		Name string             `json:"name"`
+		Uid  openapi_types.UUID `json:"uid"`
+	} `json:"agent,omitempty"`
+
 	// Archived Rollup rows only (hour, day, month), a base field omitted when unknown. `true`: detail of this bucket was archived, so a raw list of its window can be read back; `false`: the bucket was compacted with archiving off. Absent on raw rows and on rows compacted before the field existed. A hint: a `true` row whose file was deleted simply has no detail.
 	Archived *bool `json:"archived,omitempty"`
 
@@ -16271,6 +16283,9 @@ type ListOrgResultsParams struct {
 	// Region Filter by region (comma-separated for multiple)
 	Region *string `form:"region,omitempty" json:"region,omitempty"`
 
+	// AgentUid Only the raw results run by these private location agents (comma-separated UIDs). Rollup rows have no agent and are left out. Requires `checkUid`, else 400 `VALIDATION_ERROR`. At most 100 entries. A UID that is not an agent of the organization matches nothing.
+	AgentUid *string `form:"agentUid,omitempty" json:"agentUid,omitempty"`
+
 	// PeriodType Filter by period type (comma-separated for multiple). Both useful indexes on `results` are partial and split on `period_type = 'raw'`, so a single request naming raw AND a rollup tier is served by neither and sequentially scans the table — ask for one side per request. A raw-only request is additionally clamped server-side to the raw-retention band (see the `window` object on the response); rows older than that were deleted by the aggregation job. When the result archive is enabled and exactly one check is requested, a raw request whose `periodStartAfter` is older than the band is served from the archive instead of being clamped (`window.source` is `archive`). It is limited to a 31 day span (400 `VALIDATION_ERROR`) and 10,000 results (400 `TOO_MANY_RESULTS`), counted from the rollup rows of the window.
 	PeriodType *string `form:"periodType,omitempty" json:"periodType,omitempty"`
 
@@ -16290,7 +16305,7 @@ type ListOrgResultsParams struct {
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Size *int `form:"size,omitempty" json:"size,omitempty"`
 
-	// With Comma-separated optional fields to include. durationAvgMs and durationP95Ms and durationP50Ms are populated on aggregated rollup rows (hour/day/month) from the stored duration_avg/duration_p95/ duration_p50 columns; all are absent on raw rows, which don't store them. durationP50Ms is also absent on rollups that predate the column. failureReason is a one-line cause of a failed raw result (derived from the output error, else its message, else "HTTP <status_code>", else the status); absent on rollups and non-failing rows.
+	// With Comma-separated optional fields to include. durationAvgMs and durationP95Ms and durationP50Ms are populated on aggregated rollup rows (hour/day/month) from the stored duration_avg/duration_p95/ duration_p50 columns; all are absent on raw rows, which don't store them. durationP50Ms is also absent on rollups that predate the column. failureReason is a one-line cause of a failed raw result (derived from the output error, else its message, else "HTTP <status_code>", else the status); absent on rollups and non-failing rows. agent names the private location agent that ran a raw result; absent for cloud regions and rollups.
 	With *string `form:"with,omitempty" json:"with,omitempty"`
 }
 
@@ -47956,6 +47971,18 @@ func NewListOrgResultsRequest(server string, org OrgPath, params *ListOrgResults
 		if params.Region != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "region", *params.Region, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AgentUid != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "agentUid", *params.AgentUid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {

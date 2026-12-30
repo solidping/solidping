@@ -3626,6 +3626,17 @@ func applyResultsFilter(query *bun.SelectQuery, filter *models.ListResultsFilter
 	// Filter by multiple period types
 	query = applyPeriodTypeFilter(query, filter.PeriodTypes)
 
+	// Filter by agent: raw rows only, a rollup has no worker.
+	if filter.AgentUIDs != nil {
+		if len(filter.AgentUIDs) == 0 {
+			query = query.Where("1 = 0")
+		} else {
+			query = query.Where("result.worker_uid IN (?)", bun.List(filter.AgentUIDs))
+		}
+
+		query = query.Where("result.period_type = ?", models.PeriodTypeRaw)
+	}
+
 	// Filter by multiple statuses
 	if len(filter.Statuses) > 0 {
 		query = query.Where("result.status IN (?)", bun.List(filter.Statuses))
