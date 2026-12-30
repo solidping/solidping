@@ -465,3 +465,33 @@ func TestPlatformWatchdogDigestEmailFollowsTheRecipientsLanguage(t *testing.T) {
 	r.Contains(payload, `"locale":"fr"`)
 	r.NotContains(payload, "1 problem")
 }
+
+// A stale check its chosen agent explains is logged at INFO, and the digest
+// leaves it out at the default minSeverity: the operator cannot fix it.
+func TestPlatformWatchdogLogsChosenAgentAtInfo(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	env := newWatchdogEnv(t)
+
+	gone := uuid.NewString()
+	check := models.NewCheck(env.org.UID, "nas", "ssh")
+	check.AgentUID = &gone
+	r.NoError(env.db.CreateCheck(t.Context(), check))
+
+	stored, err := env.db.GetCheck(t.Context(), env.org.UID, check.UID)
+	r.NoError(err)
+	changed, err := env.db.MarkCheckStale(t.Context(), check.UID, stored.Status, time.Now().Add(time.Hour), time.Now())
+	r.NoError(err)
+	r.True(changed)
+
+	recipient := env.addRecipient(t, "alice@acme.com", true)
+	env.configure(t, map[string]any{"enabled": true, "recipients": []string{recipient}})
+
+	r.NoError(env.runWatchdog(t))
+
+	logs := env.logs.String()
+	r.Contains(logs, `level=INFO msg="Platform watchdog anomaly" fingerprint=stale-checks:chosen-agent`)
+	r.NotContains(logs, `level=WARN msg="Platform watchdog anomaly"`)
+	r.Empty(env.emailJobs(t))
+}

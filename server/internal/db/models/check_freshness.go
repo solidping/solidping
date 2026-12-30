@@ -61,6 +61,12 @@ type StaleCheckPlacement struct {
 	Region           string     `bun:"region"`
 	LastResultAt     *time.Time `bun:"last_result_at"`
 	CreatedAt        time.Time  `bun:"created_at"`
+	// AgentUID, CheckType and ConfigSealed are read from the check, not the
+	// job, which may not exist: what the watchdog needs to tell whether the
+	// agent chosen for the check can run it.
+	AgentUID     *string `bun:"agent_uid"`
+	CheckType    string  `bun:"check_type"`
+	ConfigSealed *string `bun:"config_sealed"`
 }
 
 // realResultStatuses are the result statuses that count as a real reading of

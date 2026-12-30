@@ -2,6 +2,7 @@ import { AlertTriangle } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ChangeRunsOnButton } from "@/components/checks/change-runs-on-button";
 import { Button } from "@/components/ui/button";
 import { agentWarningKey, type AgentFinding } from "@/lib/check-agent";
 
@@ -23,6 +24,8 @@ export function AgentWarnings({
   warnings,
   canManageLocations,
   relay,
+  editCheckUid,
+  stale,
 }: {
   org: string;
   agentName: string;
@@ -31,12 +34,19 @@ export function AgentWarnings({
   canManageLocations: boolean;
   /** Set when the location relays this check type: the way out of `cannotRun`. */
   relay?: RelayOffer;
+  /** Set on a check page, for whoever can edit the check: the way to its form. */
+  editCheckUid?: string;
+  /** The check already reads "No data": say so, rather than what will happen. */
+  stale?: boolean;
 }) {
   const { t } = useTranslation("checks");
 
   return warnings.map((warning) => {
     const key = agentWarningKey(warning.code);
     const relayed = key === "cannotRun" ? relay : undefined;
+    // Running elsewhere is the way out of these three.
+    const movable = key === "cannotRun" || key === "noIcmp" || key === "secrets";
+    const text = stale && (key === "cannotRun" || key === "noIcmp") ? (`${key}Stale` as const) : key;
 
     return (
       <Alert
@@ -49,8 +59,8 @@ export function AgentWarnings({
           <span className="block">
             {relayed
               ? t("agentChoice.warnings.cannotRunRelay", { agent: agentName, location: relayed.location })
-              : key
-                ? t(`agentChoice.warnings.${key}`, { agent: agentName })
+              : text
+                ? t(`agentChoice.warnings.${text}`, { agent: agentName })
                 : warning.message}
           </span>
           {key === "notMonitored" && canManageLocations && (
@@ -62,6 +72,9 @@ export function AgentWarnings({
             >
               {t("agentChoice.restoreMonitor")}
             </Link>
+          )}
+          {movable && editCheckUid && (
+            <ChangeRunsOnButton org={org} checkUid={editCheckUid} testId={`check-agent-change-${key}`} />
           )}
           {relayed && (
             <Button

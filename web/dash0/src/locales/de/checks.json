@@ -2584,8 +2584,10 @@
     "warnings": {
       "suggested": "Dieser Check betrachtet die eigene Maschine des Agenten. Wählen Sie den Agenten, auf dem er läuft.",
       "cannotRun": "{{agent}} unterstützt diesen Check-Typ nicht: Der Check wird dort nicht ausgeführt.",
+      "cannotRunStale": "{{agent}} kann diesen Check-Typ nicht ausführen, daher hat der Check keine Daten.",
       "cannotRunRelay": "{{agent}} kann diesen Check-Typ nicht selbst ausführen, daher läuft der Check nicht. {{location}} kann ihn weiterleiten: Die Server von SolidPing führen den Check aus, und ein Agent von {{location}} öffnet die Verbindung.",
       "noIcmp": "{{agent}} kann keine ICMP-Pings senden: Der Check wird dort nicht ausgeführt.",
+      "noIcmpStale": "{{agent}} kann keine ICMP-Pings senden, daher hat der Check keine Daten.",
       "secrets": "{{agent}} kann die Geheimnisse dieses Checks noch nicht lesen. Der Check läuft erst, wenn sie mit ihm geteilt oder erneut eingegeben werden.",
       "notMonitored": "Niemand wird benachrichtigt, wenn {{agent}} offline geht: Der Monitor seines Standorts ist ausgeschaltet."
     },
@@ -2598,6 +2600,7 @@
     },
     "runsOn": "Läuft auf {{agent}}",
     "openAgent": "Agent öffnen",
+    "changeRunsOn": "Ausführungsort ändern",
     "away": {
       "offline": "{{agent}} ist offline",
       "revoked": "{{agent}} wurde widerrufen",

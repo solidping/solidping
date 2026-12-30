@@ -143,7 +143,8 @@ type Report struct {
 	StrandedJobs int
 	// StaleIncidents is the count of frozen active incidents.
 	StaleIncidents int
-	// StaleChecks is the count of stale checks whose region is not dark.
+	// StaleChecks is the count of unexplained stale checks: region not dark,
+	// and no chosen agent that fails to run them.
 	StaleChecks int
 }
 
@@ -283,7 +284,7 @@ func (s *Service) Evaluate(ctx context.Context, cfg *Config) *Report {
 
 	report.StrandedJobs = countFor(report.Anomalies, DetectorDarkRegion)
 	report.StaleIncidents = countFor(report.Anomalies, DetectorStaleIncidents)
-	report.StaleChecks = countFor(report.Anomalies, DetectorStaleChecks)
+	report.StaleChecks = countForSubject(report.Anomalies, DetectorStaleChecks, SubjectStaleChecks)
 
 	return report
 }

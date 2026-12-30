@@ -329,6 +329,20 @@ for (const viewport of [
       await expectRelayed(world, uid);
     });
 
+    test("the page of a check whose agent cannot run it leads to the form and its relay", async ({ page }) => {
+      const world = await newWorld(page);
+      const { uid } = await openSshCheckOn("board", page, world);
+
+      await page.goto(`orgs/${world.slug}/checks/${uid}`);
+      await expect(page.getByTestId("check-agent-warning-cannotRun")).toContainText("board");
+      await expectNoHorizontalScroll(page);
+      await page.getByTestId("check-agent-change-cannotRun").click();
+
+      await expect(page).toHaveURL(new RegExp(`/checks/${uid}/edit$`));
+      await expect(page.getByTestId("check-agent-use-relay")).toBeVisible();
+      await expectNoHorizontalScroll(page);
+    });
+
     test("choosing an agent that cannot run the check goes through its location", async ({ page }) => {
       const world = await newWorld(page);
       const { uid, board } = await openSshCheckOn("nas", page, world);

@@ -3,6 +3,7 @@ import { WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Check } from "@/api/hooks";
 import { AgentWarnings } from "@/components/checks/agent-warnings";
+import { ChangeRunsOnButton } from "@/components/checks/change-runs-on-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { isAgentFinding } from "@/lib/check-agent";
@@ -17,6 +18,8 @@ export function CheckAgentNotice({ org, check, isAdmin }: { org: string; check: 
   const warnings = (check.regionWarnings ?? []).filter(isAgentFinding);
   const name = agent ? agent.name || agent.uid.slice(0, 8) : "";
   const away = agent !== undefined && agent.status !== "online";
+  // Absent on responses that do not depend on the caller: treat as true.
+  const editCheckUid = check.canEdit !== false ? check.uid : undefined;
 
   return (
     <>
@@ -34,11 +37,14 @@ export function CheckAgentNotice({ org, check, isAdmin }: { org: string; check: 
           <AlertTitle>{t(`agentChoice.away.${agent.status}`, { agent: name })}</AlertTitle>
           <AlertDescription className="space-y-1">
             <span className="block">{t("agentChoice.away.body")}</span>
+            {editCheckUid && (
+              <ChangeRunsOnButton org={org} checkUid={editCheckUid} testId="check-agent-change-away" />
+            )}
             {isAdmin && (
               <Link
                 to="/orgs/$org/organization/private-locations/agents/$uid"
                 params={{ org, uid: agent.uid }}
-                className="underline"
+                className="block w-fit underline"
                 data-testid="check-agent-link"
               >
                 {t("agentChoice.openAgent")}
@@ -47,7 +53,14 @@ export function CheckAgentNotice({ org, check, isAdmin }: { org: string; check: 
           </AlertDescription>
         </Alert>
       )}
-      <AgentWarnings org={org} agentName={name} warnings={warnings} canManageLocations={isAdmin} />
+      <AgentWarnings
+        org={org}
+        agentName={name}
+        warnings={warnings}
+        canManageLocations={isAdmin}
+        editCheckUid={editCheckUid}
+        stale={check.status === "stale"}
+      />
     </>
   );
 }
