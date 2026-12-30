@@ -23,28 +23,17 @@ func runResultsAgentFilter(t *testing.T, fix *fixture) {
 	check := models.NewCheck(fix.org.UID, "results-agent-filter", "http")
 	must.NoError(svc.CreateCheck(ctx, check))
 
-	workerA := models.NewWorker("agent-filter-a", "a")
-	workerB := models.NewWorker("agent-filter-b", "b")
-
-	workers := []*models.Worker{workerA, workerB}
-	for i, worker := range workers {
-		registered, err := svc.RegisterOrUpdateWorker(ctx, worker)
-		must.NoError(err)
-
-		workers[i] = registered
-	}
-
-	uidA, uidB := workers[0].UID, workers[1].UID
+	uidA, uidB := filterWorker(t, fix, "agent-filter-a"), filterWorker(t, fix, "agent-filter-b")
 	base := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
 
-	add := func(at time.Time, periodType string, workerUID *string) string {
+	add := func(start time.Time, periodType string, workerUID *string) string {
 		status := int(models.ResultStatusUp)
 		result := &models.Result{
 			UID: uuid.Must(uuid.NewV7()).String(), OrganizationUID: fix.org.UID, CheckUID: check.UID,
-			PeriodType: periodType, PeriodStart: at, Status: &status, WorkerUID: workerUID, CreatedAt: at,
+			PeriodType: periodType, PeriodStart: start, Status: &status, WorkerUID: workerUID, CreatedAt: start,
 		}
 		if periodType != models.PeriodTypeRaw {
-			end := at.Add(time.Hour)
+			end := start.Add(time.Hour)
 			result.PeriodEnd = &end
 		}
 
@@ -90,4 +79,13 @@ func runResultsAgentFilter(t *testing.T, fix *fixture) {
 		cursorTime := base.Add(2 * time.Minute)
 		f.CursorTimestamp, f.CursorUID = &cursorTime, &newA
 	}))
+}
+
+func filterWorker(t *testing.T, fix *fixture, slug string) string {
+	t.Helper()
+
+	worker, err := fix.svc.RegisterOrUpdateWorker(t.Context(), models.NewWorker(slug, slug))
+	require.NoError(t, err)
+
+	return worker.UID
 }

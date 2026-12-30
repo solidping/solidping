@@ -2,6 +2,7 @@ package results
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -176,8 +177,10 @@ func TestListResults_AgentFilter(t *testing.T) {
 	env.addRunBy(t, base.Add(5*time.Second), "@home", foreign.UID, raw)
 
 	filtered := func(agentUIDs ...string) []string {
-		uids := []string{}
-		for uid := range env.list(t, &ListResultsOptions{Checks: []string{env.check.UID}, AgentUIDs: agentUIDs}) {
+		found := env.list(t, &ListResultsOptions{Checks: []string{env.check.UID}, AgentUIDs: agentUIDs})
+
+		uids := make([]string, 0, len(found))
+		for uid := range found {
 			uids = append(uids, uid)
 		}
 
@@ -327,4 +330,25 @@ func TestListResults_AgentLookupFailureOnDatabaseRows(t *testing.T) {
 
 	_, err = svc.GetResult(t.Context(), env.org.Slug, env.check.UID, uid, nil)
 	r.Error(err)
+}
+
+var errNeighbors = errors.New("neighbors down")
+
+type noNeighborsDB struct{ db.Service }
+
+func (noNeighborsDB) GetResultNeighbors(
+	context.Context, string, string, string, []string, time.Time, string,
+) (string, string, error) {
+	return "", "", errNeighbors
+}
+
+func TestGetResult_NeighborFailureFailsTheRequest(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	env := newArchiveEnv(t)
+	uid := env.addRunBy(t, hoursAgo(1), "@home", uuid.NewString(), models.PeriodTypeRaw)
+
+	_, err := NewService(noNeighborsDB{env.db}, nil).GetResult(t.Context(), env.org.Slug, env.check.UID, uid, nil)
+	r.ErrorIs(err, errNeighbors)
 }

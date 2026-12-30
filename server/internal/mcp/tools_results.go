@@ -215,6 +215,19 @@ func (h *Handler) toolListResults(ctx context.Context, orgSlug string, args map[
 // buildListResultsOptions parses MCP args into ListResultsOptions and
 // applies the periodType / periodStartAfter defaults. `now` is injected so
 // tests can pin time.
+// defaultPeriodTypes applies the periodType default. Only raw rows have an
+// agent, so an agent filter defaults to raw: hour would match nothing.
+func defaultPeriodTypes(requested string, byAgent bool) []string {
+	switch {
+	case requested != "":
+		return strings.Split(requested, ",")
+	case byAgent:
+		return []string{periodTypeRaw}
+	default:
+		return []string{periodTypeHour}
+	}
+}
+
 func buildListResultsOptions(args map[string]any, now time.Time) *results.ListResultsOptions {
 	opts := &results.ListResultsOptions{
 		Cursor: getStringArg(args, propCursor),
@@ -243,15 +256,7 @@ func buildListResultsOptions(args map[string]any, now time.Time) *results.ListRe
 		opts.AgentUIDs = strings.Split(v, ",")
 	}
 
-	// PeriodType default
-	if v := getStringArg(args, propPeriodType); v != "" {
-		opts.PeriodTypes = strings.Split(v, ",")
-	} else if len(opts.AgentUIDs) > 0 {
-		// Only raw rows have an agent: the hour default would match nothing.
-		opts.PeriodTypes = []string{periodTypeRaw}
-	} else {
-		opts.PeriodTypes = []string{periodTypeHour}
-	}
+	opts.PeriodTypes = defaultPeriodTypes(getStringArg(args, propPeriodType), len(opts.AgentUIDs) > 0)
 
 	// Time-range defaults
 	if v := getStringArg(args, propPeriodStartAfter); v != "" {

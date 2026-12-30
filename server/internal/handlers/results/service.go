@@ -710,21 +710,9 @@ func (s *Service) GetResult(
 
 	withAll := allWithFields()
 
-	if direct, getErr := s.db.GetResult(ctx, resultUID); getErr == nil && direct != nil {
-		if direct.OrganizationUID == org.UID && direct.CheckUID == check.UID {
-			resp, convErr := s.convertOne(ctx, org.UID, direct, withAll)
-			if convErr != nil {
-				return nil, convErr
-			}
-
-			prevUID, nextUID, neighborErr := s.db.GetResultNeighbors(
-				ctx, org.UID, check.UID, resp.PeriodType, regionScope, resp.PeriodStart, resp.UID)
-			if neighborErr != nil {
-				return nil, neighborErr
-			}
-
-			return &GetResultResponse{ResultResponse: resp, PreviousUID: prevUID, NextUID: nextUID}, nil
-		}
+	direct, getErr := s.db.GetResult(ctx, resultUID)
+	if getErr == nil && direct != nil && direct.OrganizationUID == org.UID && direct.CheckUID == check.UID {
+		return s.directResult(ctx, org.UID, check.UID, direct, regionScope)
 	}
 
 	// UUIDv7 timestamps the row was created with; matches PeriodStart for raw
@@ -780,6 +768,24 @@ func (s *Service) GetResult(
 	}
 
 	return nil, ErrResultNotFound
+}
+
+// directResult builds the response of a result row found by its UID.
+func (s *Service) directResult(
+	ctx context.Context, orgUID, checkUID string, row *models.Result, regionScope []string,
+) (*GetResultResponse, error) {
+	resp, err := s.convertOne(ctx, orgUID, row, allWithFields())
+	if err != nil {
+		return nil, err
+	}
+
+	prevUID, nextUID, err := s.db.GetResultNeighbors(
+		ctx, orgUID, checkUID, resp.PeriodType, regionScope, resp.PeriodStart, resp.UID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &GetResultResponse{ResultResponse: resp, PreviousUID: prevUID, NextUID: nextUID}, nil
 }
 
 // findCoveringAggregation returns the aggregation row of `level` that covers
