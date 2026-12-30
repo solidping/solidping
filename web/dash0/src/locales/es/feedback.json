@@ -1,6 +1,7 @@
 {
   "trigger_title": "Reportar un error",
   "dialog_title": "Reportar un error",
+  "shortcut_hint": "Pulse <keys/> en cualquier punto de una página para informar de lo que se ve en pantalla.",
   "comment_label": "¿Qué pasó?",
   "comment_placeholder": "Describa qué salió mal…",
   "no_screenshot": "No hay captura disponible",

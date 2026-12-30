@@ -1,6 +1,7 @@
 {
   "trigger_title": "버그 신고",
   "dialog_title": "버그 신고",
+  "shortcut_hint": "페이지 어디에서나 <keys/>를 누르면 현재 화면의 내용을 신고할 수 있습니다.",
   "comment_label": "무슨 일이 있었나요?",
   "comment_placeholder": "문제가 된 상황을 설명해 주세요…",
   "no_screenshot": "사용 가능한 스크린샷이 없습니다",

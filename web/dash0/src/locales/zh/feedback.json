@@ -1,6 +1,7 @@
 {
   "trigger_title": "报告问题",
   "dialog_title": "报告问题",
+  "shortcut_hint": "在页面任意位置按 <keys/>，即可报告当前屏幕上的内容。",
   "comment_label": "发生了什么？",
   "comment_placeholder": "描述一下出了什么问题…",
   "no_screenshot": "没有可用的截图",

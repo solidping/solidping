@@ -79,11 +79,11 @@ export function useFeedback({ enabled, org }: UseFeedbackOptions): UseFeedbackRe
           // Any other image that still fails to load is skipped, never fatal.
           onImageErrorHandler: () => undefined,
           // A canvas that could not be swapped (tainted) is skipped, it
-          // would not serialize anyway.
+          // would not serialize anyway. So is the bug button's own tooltip.
           // Content that is off screen is left out too (viewportFilter).
           filter: (node) =>
             inViewport(node) &&
-            !(node instanceof HTMLCanvasElement && node.dataset.feedbackSkip === "1"),
+            !(node instanceof HTMLElement && node.dataset.feedbackSkip === "1"),
           pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
           width: window.innerWidth,
           height: window.innerHeight,
