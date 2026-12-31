@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useRegions, useResult } from "@/api/hooks";
 import { regionDisplayLabel } from "@/lib/region-label";
+import { useOpenResultState } from "@/lib/check-view";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,7 @@ export function PinnedResultBox({
 }: PinnedResultBoxProps) {
   const { t } = useTranslation("checks");
   const dateLocale = useDateFnsLocale();
+  const openResultState = useOpenResultState();
   const { data, isLoading, error } = useResult(org, checkUid, resultUid);
   // react-query dedupes with the parent chart's own useRegions(org) call.
   const { data: regionsData } = useRegions(org);
@@ -171,6 +173,7 @@ export function PinnedResultBox({
             to="/orgs/$org/checks/$checkUid/results/$resultUid"
             params={{ org, checkUid, resultUid }}
             search={{ region: undefined }}
+            state={openResultState}
           >
             {t("detail.resultBox.moreDetails")}
           </Link>

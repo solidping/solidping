@@ -39,11 +39,14 @@ export function PermissionDenied({ org }: { org: string }) {
 export function NotFound({
   resource,
   backTo,
+  backSearch,
   backLabel,
   org,
 }: {
   resource: string;
   backTo: string;
+  /** Search params of the back link, when `backTo` takes some. */
+  backSearch?: object;
   backLabel: string;
   org: string;
 }) {
@@ -62,7 +65,7 @@ export function NotFound({
           <p className="text-muted-foreground mb-4">
             {t("notFoundDescription", { resource: resource.toLowerCase() })}
           </p>
-          <Link to={backTo} params={{ org }}>
+          <Link to={backTo} params={{ org }} search={backSearch}>
             <Button variant="outline">{backLabel}</Button>
           </Link>
         </CardContent>
@@ -127,6 +130,7 @@ export function QueryErrorView({
   org,
   resource,
   backTo,
+  backSearch,
   backLabel,
   onRetry,
 }: {
@@ -134,6 +138,7 @@ export function QueryErrorView({
   org: string;
   resource?: string;
   backTo?: string;
+  backSearch?: object;
   backLabel?: string;
   onRetry?: () => void;
 }) {
@@ -148,6 +153,7 @@ export function QueryErrorView({
         <NotFound
           resource={resource}
           backTo={backTo}
+          backSearch={backSearch}
           backLabel={backLabel || t("backTo", { resource })}
           org={org}
         />
