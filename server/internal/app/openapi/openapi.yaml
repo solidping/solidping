@@ -14920,8 +14920,8 @@ paths:
         Creates a token for the identity provider. The first one connects it.
         The others keep working until they are revoked, so that a token can be
         replaced without a cut. The value is returned once. Needs the session of
-        an owner, an API token is refused. Self-hosted servers only: the hosted
-        service answers 403 SCIM_UNAVAILABLE.
+        an owner, an API token is refused. On the hosted service, answers 403
+        SCIM_UNAVAILABLE until the organization verifies a domain.
       operationId: createScimToken
       security:
         - bearerAuth: []
@@ -27780,7 +27780,10 @@ components:
       properties:
         available:
           type: boolean
-          description: False on the hosted service, where SCIM cannot be used.
+          description: >-
+            False on the hosted service until the organization verifies a
+            domain. A connection that lost its last domain can still remove
+            people, but adds nobody.
         enabled:
           type: boolean
           description: >-

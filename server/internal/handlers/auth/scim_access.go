@@ -36,11 +36,17 @@ func (s *Service) deprovisioned(ctx context.Context, orgUID, userUID string) (bo
 	return false, err
 }
 
+// ErrOutsideDomains refuses to give access to somebody the organization proved
+// nothing about, on a server it shares with others.
+var ErrOutsideDomains = errors.New("the address is outside the verified domains of the organization")
+
 // ProvisionAccount returns the account of an address the identity provider of
-// an organization sent, creating it when there is none. An existing account is
-// only linked when its address is verified: anybody can type an address they do
-// not own, and the link gives access to the organization.
-func (s *Service) ProvisionAccount(ctx context.Context, address, name string) (*models.User, error) {
+// an organization sent, creating it when there is none.
+//
+// The provider decides for the domains the organization proved, on any server.
+// For the others, a self-hosted server trusts it, and the hosted service only
+// lets it manage the people who agreed to join (see joinedBefore).
+func (s *Service) ProvisionAccount(ctx context.Context, orgUID, address, name string) (*models.User, error) {
 	address, err := normalizeEmail(address)
 	if err != nil {
 		return nil, err
@@ -51,20 +57,35 @@ func (s *Service) ProvisionAccount(ctx context.Context, address, name string) (*
 		return nil, fmt.Errorf("failed to get user by email: %w", err)
 	}
 
-	if user != nil && err == nil {
-		if agentErr := refuseServiceAccount(user); agentErr != nil {
-			return nil, agentErr
+	if err != nil {
+		user = nil
+	}
+
+	own, err := s.provedDomain(ctx, orgUID, address)
+	if err != nil {
+		return nil, err
+	}
+
+	// First, and the same answer whether the account exists or not.
+	if !own && s.fullCfg.Deployment.Mode == config.DeploymentModeSaaS {
+		joined, joinedErr := s.joinedBefore(ctx, orgUID, user)
+		if joinedErr != nil {
+			return nil, joinedErr
 		}
 
-		if user.Demo {
-			return nil, ErrServiceAccount
+		if !joined {
+			return nil, ErrOutsideDomains
 		}
+	}
 
-		if !emailAdmits(user) {
-			return nil, ErrEmailNotVerified
+	if user != nil {
+		return user, s.linkProvisioned(ctx, user, own)
+	}
+
+	if !own {
+		if err = RefuseManagedAddress(ctx, s.db, address); err != nil {
+			return nil, err
 		}
-
-		return user, nil
 	}
 
 	user = models.NewUser(address)
@@ -73,39 +94,107 @@ func (s *Service) ProvisionAccount(ctx context.Context, address, name string) (*
 	verifiedAt := user.CreatedAt
 	user.EmailVerifiedAt = &verifiedAt
 
-	if err := createUserAndCapture(ctx, s.db, user, signupMethodSCIM); err != nil {
+	if err = createUserAndCapture(ctx, s.db, user, signupMethodSCIM); err != nil {
 		return nil, fmt.Errorf("failed to create user: %w", err)
 	}
 
 	return user, nil
 }
 
+// provedDomain reports whether the organization proved the domain of the address.
+func (s *Service) provedDomain(ctx context.Context, orgUID, address string) (bool, error) {
+	name := MailDomain(address)
+	if name == "" {
+		return false, nil
+	}
+
+	domain, err := s.db.GetVerifiedOrgDomain(ctx, name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("failed to read who proved the domain: %w", err)
+	}
+
+	return domain.OrganizationUID == orgUID, nil
+}
+
+// joinedBefore reports whether the person is a member of the organization, or
+// was one until its identity provider removed them: only the provider can let
+// those back in, an invitation cannot (see db.CheckNotDeprovisioned).
+func (s *Service) joinedBefore(ctx context.Context, orgUID string, user *models.User) (bool, error) {
+	if user == nil {
+		return false, nil
+	}
+
+	_, err := s.db.GetMemberByUserAndOrg(ctx, user.UID, orgUID)
+	if err == nil {
+		return true, nil
+	}
+
+	if !errors.Is(err, sql.ErrNoRows) {
+		return false, fmt.Errorf("failed to get the member: %w", err)
+	}
+
+	_, err = s.db.GetSCIMUserByAccount(ctx, orgUID, user.UID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+
+	return err == nil, err
+}
+
+// linkProvisioned checks that an identity provider can manage this account in
+// its organization. Anybody can type an address they do not own, and the link
+// gives access: an address that was never verified is refused, unless the
+// organization proved the domain. Its account is then emptied of every way in
+// first, as a sign-in with the provider does (see TakeOverUnverified).
+func (s *Service) linkProvisioned(ctx context.Context, user *models.User, own bool) error {
+	if err := refuseServiceAccount(user); err != nil {
+		return err
+	}
+
+	if user.Demo {
+		return ErrServiceAccount
+	}
+
+	if emailAdmits(user) {
+		return nil
+	}
+
+	// An organization never takes over the account that runs the server.
+	if !own || user.SuperAdmin {
+		return ErrEmailNotVerified
+	}
+
+	slog.InfoContext(ctx, "SCIM: an account of the domain never verified its address, its ways in are dropped",
+		"userUID", user.UID)
+
+	return s.TakeOverUnverified(ctx, user)
+}
+
 // RevokeOrgTokens deletes every token of the account on one organization: API
-// tokens, sessions and OAuth grants. When that organization manages the account,
-// the sessions on the other organizations end too: whoever leaves the company
-// may not keep one open. The API tokens of the other organizations stay. The API
-// tokens leave the cache at once, so access ends with the call.
+// tokens, sessions and OAuth grants. On the other organizations, it ends the
+// sessions that the identity provider of this one opened, and all of them when
+// this one manages the account: whoever leaves the company may not keep one
+// open. The API tokens of the other organizations stay. The API tokens leave
+// the cache at once, so access ends with the call.
 func (s *Service) RevokeOrgTokens(ctx context.Context, orgUID, userUID string) error {
 	tokens, err := s.db.ListUserTokens(ctx, userUID)
 	if err != nil {
 		return fmt.Errorf("failed to list tokens: %w", err)
 	}
 
-	user, err := s.db.GetUser(ctx, userUID)
-	if err != nil {
-		return fmt.Errorf("failed to load the user: %w", err)
-	}
-
-	managed, err := s.managedBy(ctx, user)
+	endsHere, err := s.sessionsEndedBy(ctx, orgUID, userUID)
 	if err != nil {
 		return err
 	}
 
-	allSessions := managed != nil && managed.OrganizationUID == orgUID
-
 	for _, token := range tokens {
 		onOrg := token.OrganizationUID != nil && *token.OrganizationUID == orgUID
-		if !onOrg && (!allSessions || token.Type != models.TokenTypeRefresh) {
+
+		if !onOrg && (token.Type != models.TokenTypeRefresh || !endsHere(token)) {
 			continue
 		}
 
@@ -115,6 +204,41 @@ func (s *Service) RevokeOrgTokens(ctx context.Context, orgUID, userUID string) e
 	}
 
 	return nil
+}
+
+// sessionsEndedBy tells which sessions of the account end, on every
+// organization, when the identity provider of orgUID removes the person: all of
+// them when this organization manages the account, otherwise those that its
+// connection opened.
+func (s *Service) sessionsEndedBy(
+	ctx context.Context, orgUID, userUID string,
+) (func(session *models.UserToken) bool, error) {
+	user, err := s.db.GetUser(ctx, userUID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load the user: %w", err)
+	}
+
+	managed, err := s.managedBy(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+
+	if managed != nil && managed.OrganizationUID == orgUID {
+		return func(*models.UserToken) bool { return true }, nil
+	}
+
+	connection, err := s.db.GetSSOConnection(ctx, orgUID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return func(*models.UserToken) bool { return false }, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the identity provider: %w", err)
+	}
+
+	return func(session *models.UserToken) bool {
+		return methodConnection(signInOf(session).method) == connection.UID
+	}, nil
 }
 
 // SCIMNotice is an email to the people in charge of an organization about

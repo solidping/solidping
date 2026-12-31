@@ -12,7 +12,7 @@ description: Let your team sign in to SolidPing with Okta, Microsoft Entra ID, G
 
 **Which setup do I need?** On the hosted service, or on a server shared by several companies, connect the provider to your **organization**: this page. On a self-hosted server used by one company, a super admin can also set one provider for the **whole server** in **Server settings → Identity provider**. The form and the test are the same, without a domain to prove. See [the server's provider](#the-provider-of-the-whole-server).
 
-**What happens when somebody leaves?** They cannot sign in with the provider anymore as soon as you disable them there. A session that is already open ends after 7 days at most, or after the session length of your organization when you set one. Their API tokens keep working: remove them from **Organization → Members** to end both. On a self-hosted server, [SCIM](./scim.md) does it for you, at once.
+**What happens when somebody leaves?** They cannot sign in with the provider anymore as soon as you disable them there. A session that is already open ends after 7 days at most, or after the session length of your organization when you set one. Their API tokens keep working: remove them from **Organization → Members** to end both. [SCIM](./scim.md) does it for you, at once.
 
 **What if the provider is down?** The other sign-in methods of an account keep working, unless you [require single sign-on](./authentication.md#requiring-single-sign-on). In that case, owners can still get in with a passkey, or with a password and an authenticator app. Set one of them up on an owner's account before you turn the requirement on.
 

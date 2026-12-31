@@ -143,6 +143,8 @@
       "copyOnce": "Kopieer dit token nu naar uw identiteitsprovider. Het wordt niet meer getoond.",
       "counts": "Beheerde leden: {{users}}. Beheerde teams: {{groups}}.",
       "noToken": "Er is geen token meer: uw identiteitsprovider kan niets bijwerken. Maak er een aan.",
+      "needsDomain": "Verifieer eerst een domein, boven aan deze pagina. Uw identiteitsprovider beheert daarna de mensen met een adres op dat domein.",
+      "domainLost": "Geen enkel domein van uw organisatie is nog geverifieerd. Uw identiteitsprovider kan nog wel mensen verwijderen, maar niemand toevoegen. Verifieer een domein, boven aan deze pagina.",
       "disconnect": "Loskoppelen",
       "disconnectTitle": "Identiteitsprovider loskoppelen?",
       "disconnectDescription": "Leden en teams blijven bestaan en u beheert ze weer handmatig. Wie door de provider is verwijderd, kan weer worden toegelaten.",

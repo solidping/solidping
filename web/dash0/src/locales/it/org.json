@@ -143,6 +143,8 @@
       "copyOnce": "Copia ora questo token nel tuo provider di identità. Non verrà più mostrato.",
       "counts": "Membri gestiti: {{users}}. Team gestiti: {{groups}}.",
       "noToken": "Nessun token rimasto: il tuo provider di identità non può aggiornare nulla. Creane uno.",
+      "needsDomain": "Verifica prima un dominio, in cima a questa pagina. Il tuo provider di identità gestirà poi le persone che hanno un indirizzo su quel dominio.",
+      "domainLost": "Nessun dominio della tua organizzazione è più verificato. Il tuo provider di identità può ancora rimuovere persone, ma non aggiungerne. Verifica un dominio, in cima a questa pagina.",
       "disconnect": "Disconnetti",
       "disconnectTitle": "Disconnettere il provider di identità?",
       "disconnectDescription": "Membri e team restano e torni a gestirli a mano. Le persone che aveva rimosso possono essere riammesse.",

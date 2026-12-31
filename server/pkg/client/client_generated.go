@@ -13921,7 +13921,7 @@ type SchedulingReviewResponse struct {
 
 // ScimConnection defines model for ScimConnection.
 type ScimConnection struct {
-	// Available False on the hosted service, where SCIM cannot be used.
+	// Available False on the hosted service until the organization verifies a domain. A connection that lost its last domain can still remove people, but adds nobody.
 	Available bool `json:"available"`
 
 	// BaseUrl The address to give to the identity provider.
@@ -22310,7 +22310,7 @@ type ClientInterface interface {
 
 	// CreateScimTokenWithBody Create a SCIM token
 	//
-	// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+	// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. On the hosted service, answers 403 SCIM_UNAVAILABLE until the organization verifies a domain.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -22319,7 +22319,7 @@ type ClientInterface interface {
 
 	// CreateScimToken Create a SCIM token
 	//
-	// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+	// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. On the hosted service, answers 403 SCIM_UNAVAILABLE until the organization verifies a domain.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -31641,7 +31641,7 @@ func (c *Client) GetScimConnection(ctx context.Context, org OrgPath, reqEditors 
 
 // CreateScimTokenWithBody Create a SCIM token
 //
-// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. On the hosted service, answers 403 SCIM_UNAVAILABLE until the organization verifies a domain.
 //
 // Takes any type of body and a specified content type.
 //
@@ -31660,7 +31660,7 @@ func (c *Client) CreateScimTokenWithBody(ctx context.Context, org OrgPath, conte
 
 // CreateScimToken Create a SCIM token
 //
-// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. On the hosted service, answers 403 SCIM_UNAVAILABLE until the organization verifies a domain.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -62131,7 +62131,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateScimTokenWithBodyWithResponse Create a SCIM token
 	//
-	// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+	// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. On the hosted service, answers 403 SCIM_UNAVAILABLE until the organization verifies a domain.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -62140,7 +62140,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateScimTokenWithResponse Create a SCIM token
 	//
-	// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+	// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. On the hosted service, answers 403 SCIM_UNAVAILABLE until the organization verifies a domain.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -97859,7 +97859,7 @@ func (c *ClientWithResponses) GetScimConnectionWithResponse(ctx context.Context,
 
 // CreateScimTokenWithBodyWithResponse Create a SCIM token
 //
-// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. On the hosted service, answers 403 SCIM_UNAVAILABLE until the organization verifies a domain.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -97874,7 +97874,7 @@ func (c *ClientWithResponses) CreateScimTokenWithBodyWithResponse(ctx context.Co
 
 // CreateScimTokenWithResponse Create a SCIM token
 //
-// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. Self-hosted servers only: the hosted service answers 403 SCIM_UNAVAILABLE.
+// Creates a token for the identity provider. The first one connects it. The others keep working until they are revoked, so that a token can be replaced without a cut. The value is returned once. Needs the session of an owner, an API token is refused. On the hosted service, answers 403 SCIM_UNAVAILABLE until the organization verifies a domain.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

@@ -12400,7 +12400,7 @@ export function useRevokeEventFeed(org: string) {
 
 /** The identity provider that manages the members and the teams of the org. */
 export interface ScimConnection {
-  /** False on the hosted service, where SCIM cannot be used. */
+  /** False on the hosted service until the organization verifies a domain. */
   available: boolean;
   enabled: boolean;
   baseUrl: string;

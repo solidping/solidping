@@ -190,9 +190,9 @@ const (
 	// ErrorCodeTeamManagedBySCIM is the 409 answered when the name or the
 	// members of a team are changed here while the identity provider manages them.
 	ErrorCodeTeamManagedBySCIM ErrorCode = "TEAM_MANAGED_BY_SCIM"
-	// ErrorCodeSCIMUnavailable is the 403 answered on a server where SCIM cannot
-	// be used: the hosted service, whose identity provider is not the
-	// organization's own.
+	// ErrorCodeSCIMUnavailable is the 403 answered on the hosted service to an
+	// organization without a verified domain: its identity provider would decide
+	// for people the organization proved nothing about.
 	ErrorCodeSCIMUnavailable ErrorCode = "SCIM_UNAVAILABLE"
 	// ErrorCodeDomainHeld is the 409 answered when another organization still
 	// proves the mail domain that this one tries to verify.

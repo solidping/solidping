@@ -508,8 +508,8 @@ func TestSSOManagedOtherDomains(t *testing.T) {
 	}
 }
 
-// Somebody SCIM removes loses their sessions on every organization, not the API
-// tokens of the others.
+// Somebody SCIM removes loses the sessions of the provider on every organization,
+// not the API tokens of the others, nor a session they opened in another way.
 func TestSSOManagedAccountRemovedOverSCIM(t *testing.T) {
 	t.Parallel()
 
@@ -518,6 +518,9 @@ func TestSSOManagedAccountRemovedOverSCIM(t *testing.T) {
 		env := newManagedEnv(t)
 
 		apiToken := env.hobbyToken()
+		status, out := env.logIn("bob@acme.com", managedPassword, "hobby")
+		r.Equal(http.StatusOK, status, out)
+		own, _ := out["refreshToken"].(string)
 
 		if managed {
 			env.manage(true)
@@ -526,19 +529,22 @@ func TestSSOManagedAccountRemovedOverSCIM(t *testing.T) {
 		record := env.provision("bob@acme.com")
 		session := env.open("bob-1", "bob@acme.com")
 		token, _ := session["accessToken"].(string)
-		status, out := env.request(http.MethodPost, authPath+"/switch-org", token, map[string]string{"org": "hobby"})
+		status, out = env.request(http.MethodPost, authPath+"/switch-org", token, map[string]string{"org": "hobby"})
 		r.Equal(http.StatusOK, status, out)
 		refresh, _ := out["refreshToken"].(string)
 		r.NotEmpty(refresh, out)
 
 		env.mustSCIM(http.StatusNoContent, http.MethodDelete, "/Users/"+record, ``)
 
+		status, out = env.request(http.MethodPost, authPath+"/refresh", "", map[string]string{"refreshToken": refresh})
+		r.Equal(http.StatusUnauthorized, status, out)
+
 		want := http.StatusOK
 		if managed {
 			want = http.StatusUnauthorized
 		}
 
-		status, out = env.request(http.MethodPost, authPath+"/refresh", "", map[string]string{"refreshToken": refresh})
+		status, out = env.request(http.MethodPost, authPath+"/refresh", "", map[string]string{"refreshToken": own})
 		r.Equal(want, status, out)
 
 		status, _ = env.request(http.MethodGet, "/api/v1/orgs/hobby/checks", apiToken, nil)

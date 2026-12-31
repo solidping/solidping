@@ -192,9 +192,10 @@ The row without an organization, edited by a super admin in the server settings.
   - The email cannot be changed by the person, and no account can take an address of the domain by an email change.
   - Existing API tokens keep working, as in the requirement of an organization. Creating one needs an accepted
     session.
-- When SCIM removes or deactivates somebody, their sessions end on every organization. Today `RevokeOrgTokens` only
-  ends those of the organization that asks, so a session opened with the connection on another one would live on.
-  The API tokens of the other organizations stay.
+- When SCIM removes or deactivates somebody, the sessions of the connection end on every organization, and all their
+  sessions when the organization manages the account. Before, `RevokeOrgTokens` only ended those of the organization
+  that asks, so a session opened with the connection on another one lived on. The API tokens of the other
+  organizations stay.
 - Without SCIM, disabling somebody in the provider only blocks their next sign-in, and a session has no maximum length
   by default. So a session opened with the connection ends after the session length of its organization, 7 days
   when none is set, on every organization. The browser then goes through the provider again, without a
@@ -206,12 +207,16 @@ The row without an organization, edited by a super admin in the server settings.
 
 ### 6. SCIM on the hosted service
 
-- `available` becomes: self-hosted, or the organization has a verified domain.
+- `available` becomes: self-hosted, or the organization has a verified domain. It decides who can create a token, not
+  what a token does: an organization that lost its last domain must still be able to take access away.
 - `ProvisionAccount` takes the organization. On the hosted service it accepts an address of its verified domains, or
-  somebody who is already a member through an invitation. Today it links any verified account and creates one,
+  somebody who is already a member through an invitation, or who was until SCIM removed them (an invitation cannot let
+  those back in). Today it links any verified account and creates one,
   marked verified, for any address: right on a server that belongs to one company, an open door on a shared one.
+- Everywhere, it creates no account on a domain that another organization manages.
 - On a verified domain, an account whose email is not verified is cleaned then linked, as at sign-in, instead of
-  the 409 of today. The rule must be the same on both sides: whichever comes first links the account.
+  the 409 of today. The rule must be the same on both sides: whichever comes first links the account. A super
+  admin keeps the 409: an organization never takes over the account that runs the server.
 
 ### 7. The rest
 
@@ -287,8 +292,8 @@ Until step 3, an account outside the domains is refused by the connection.
 - [ ] An account created on the domain without a verified email loses its password and tokens when linked.
 - [ ] Somebody SCIM removed cannot come back through the connection, and their open sessions end on their other
       organizations too.
-- [ ] On the hosted service, SCIM refuses an address outside the verified domains that is not a member, and refuses
-      everything to an organization without a verified domain.
+- [ ] On the hosted service, SCIM refuses an address outside the verified domains that never joined, and no token can
+      be created without a verified domain. An organization that lost its last one can still remove people.
 - [ ] Turning the switch on sends one email to each concerned account, and turning it off lets them sign in with their
       old password again.
 - [ ] Turning the switch on neither counts, notifies nor blocks a service account.

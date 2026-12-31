@@ -124,7 +124,13 @@ export function useOrgDomains(org: string, enabled = true) {
 
 export function useOrgDomainMutations(org: string) {
   const queryClient = useQueryClient();
-  const onSuccess = () => queryClient.invalidateQueries({ queryKey: domainsKey(org) });
+  // On the hosted service, a verified domain opens the provisioning (SCIM).
+  const refreshScim = () => void queryClient.invalidateQueries({ queryKey: ["scim", org] });
+  const onSuccess = () => {
+    refreshScim();
+
+    return queryClient.invalidateQueries({ queryKey: domainsKey(org) });
+  };
   const url = `/api/v1/orgs/${org}/domains`;
 
   return {
@@ -140,6 +146,7 @@ export function useOrgDomainMutations(org: string) {
         queryClient.setQueryData<{ data: OrgDomain[] }>(domainsKey(org), (list) =>
           list && { data: list.data.map((domain) => (domain.uid === checked.uid ? checked : domain)) },
         );
+        refreshScim();
       },
     }),
     remove: useMutation({

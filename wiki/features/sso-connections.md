@@ -100,6 +100,21 @@ its verified domains, and for nobody else without the holder's word.
   that organization only.
 - An account that another organization manages is refused (`MANAGED_ELSEWHERE`).
 
+## Provisioning (SCIM)
+
+The identity provider of an organization also decides who has access, over SCIM
+(`internal/handlers/scim`, `ProvisionAccount`).
+
+- **On the hosted service, it decides for the verified domains only.** Another address must
+  belong to a member, or to somebody SCIM removed before. The refusal is the same whether
+  the account exists or not. A self-hosted server trusts it for any address.
+- **Creating a token needs a verified domain, using one does not**: an organization that
+  lost its last domain must still be able to take access away.
+- **An account that never verified its address** is emptied, then linked, on a domain of the
+  organization (`TakeOverUnverified`, as at sign-in), except a super admin. Elsewhere it is refused.
+- **A removal ends the sessions the connection opened** on every organization, and every
+  session when the organization manages the account (`RevokeOrgTokens`).
+
 ## The connection of the server
 
 `sso/server.go`. `SP_OIDC_*` and the configuration file win field by field; the

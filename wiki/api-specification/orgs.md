@@ -454,8 +454,13 @@ requester can re-submit only after the cooldown
 
 ## SCIM provisioning (spec 2026-12-30-03)
 
-Self-hosted only (403 `SCIM_UNAVAILABLE` on the hosted service). User guide:
-`web/docs/docs/configuration/scim.md`.
+User guide: `web/docs/docs/configuration/scim.md`.
+
+On the hosted service, creating a token needs a verified domain (403
+`SCIM_UNAVAILABLE`), and the identity provider only adds the addresses of the
+verified domains and the people who joined before (`ProvisionAccount`, 403 with the
+address in `detail`). Losing the last domain does not disconnect it: it must still be
+able to take access away.
 
 ### GET /api/v1/orgs/:org/scim
 The connection: `available`, `enabled`, `baseUrl`, `createdAt`, `users`, `groups` and

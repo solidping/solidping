@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -48,7 +49,7 @@ const (
 
 // Accounts is what provisioning needs from the auth service.
 type Accounts interface {
-	ProvisionAccount(ctx context.Context, address, name string) (*models.User, error)
+	ProvisionAccount(ctx context.Context, orgUID, address, name string) (*models.User, error)
 	CheckMembershipSlot(ctx context.Context, orgUID string) error
 	RevokeOrgTokens(ctx context.Context, orgUID, userUID string) error
 	NotifySCIM(ctx context.Context, org *models.Organization, notice *auth.SCIMNotice)
@@ -73,7 +74,9 @@ func NewService(dbService db.Service, accounts Accounts, cfg *config.Config) *Se
 
 // StatusResponse describes the connection of an organization.
 type StatusResponse struct {
-	// Available is false on the hosted service.
+	// Available is false on the hosted service, until the organization proves a
+	// domain. A connection that exists goes on without: people can be removed,
+	// nobody new is added.
 	Available bool `json:"available"`
 	// Enabled is true from the first token until Disconnect, also when every
 	// token was revoked: the teams stay managed by the identity provider.
@@ -113,8 +116,22 @@ type TokenResponse struct {
 	Token string `json:"token"`
 }
 
-func (s *Service) available() bool {
-	return s.cfg.Deployment.Mode != config.DeploymentModeSaaS
+// available reports whether the organization can connect an identity provider.
+// On the hosted service, the provider only decides for the domains the
+// organization proved, so it needs one.
+func (s *Service) available(ctx context.Context, orgUID string) (bool, error) {
+	if s.cfg.Deployment.Mode != config.DeploymentModeSaaS {
+		return true, nil
+	}
+
+	domains, err := s.db.ListOrgDomains(ctx, orgUID)
+	if err != nil {
+		return false, fmt.Errorf("list the domains: %w", err)
+	}
+
+	return slices.ContainsFunc(domains, func(domain *models.OrgDomain) bool {
+		return domain.VerifiedAt != nil
+	}), nil
 }
 
 func (s *Service) baseURL(org *models.Organization) string {
@@ -149,7 +166,12 @@ func (s *Service) Status(ctx context.Context, orgSlug string) (*StatusResponse, 
 }
 
 func (s *Service) status(ctx context.Context, org *models.Organization) (*StatusResponse, error) {
-	resp := &StatusResponse{Available: s.available(), BaseURL: s.baseURL(org), Tokens: []TokenInfo{}}
+	available, err := s.available(ctx, org.UID)
+	if err != nil {
+		return nil, err
+	}
+
+	resp := &StatusResponse{Available: available, BaseURL: s.baseURL(org), Tokens: []TokenInfo{}}
 
 	account, err := s.db.GetSCIMAccount(ctx, org.UID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -225,13 +247,18 @@ func (r *CreateTokenRequest) validate(now time.Time) error {
 func (s *Service) CreateToken(
 	ctx context.Context, orgSlug, actorUID string, req CreateTokenRequest,
 ) (*TokenResponse, error) {
-	if !s.available() {
-		return nil, ErrUnavailable
-	}
-
 	org, err := s.org(ctx, orgSlug)
 	if err != nil {
 		return nil, err
+	}
+
+	available, err := s.available(ctx, org.UID)
+	if err != nil {
+		return nil, err
+	}
+
+	if !available {
+		return nil, ErrUnavailable
 	}
 
 	if err = req.validate(time.Now()); err != nil {
@@ -379,10 +406,13 @@ func orgTarget(org *models.Organization) audit.Target {
 // and the service account that is the author of its changes.
 // Every failure is the same error: an answer that tells an unknown organization
 // from a wrong token would name the organizations of the server.
+//
+// The domains are not checked here: an organization that lost its last one must
+// still be able to take access away. ProvisionAccount adds nobody new.
 func (s *Service) Authenticate(
 	ctx context.Context, orgSlug, value string,
 ) (*models.Organization, *models.User, error) {
-	if value == "" || !s.available() {
+	if value == "" {
 		return nil, nil, ErrUnauthorized
 	}
 
