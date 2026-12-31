@@ -854,7 +854,7 @@ func (h *Handler) RequestPasswordReset(writer http.ResponseWriter, req *http.Req
 		})
 	}
 
-	h.proxyWarning.Check(req, h.svc.fullCfg.Server.RateLimiting.TrustedProxies)
+	h.proxyWarning.Check(req.Context(), req, h.svc.fullCfg.Server.RateLimiting.TrustedProxies)
 
 	resp, err := h.svc.RequestPasswordReset(req.Context(), resetReq, h.trustedClientIP(req))
 	if err != nil {

@@ -1214,7 +1214,7 @@ func (h *Handler) unlock(writer http.ResponseWriter, req *http.Request, slug str
 
 	// The attempt limit is keyed on this address: never one the caller can pick.
 	trustedProxies := h.TrustedProxies()
-	h.proxyWarning.Check(req, trustedProxies)
+	h.proxyWarning.Check(req.Context(), req, trustedProxies)
 	clientIP := base.ExtractTrustedClientIP(req, trustedProxies)
 
 	result, err := h.svc.Unlock(req.Context(), orgSlug, slug, clientIP, body.Password)

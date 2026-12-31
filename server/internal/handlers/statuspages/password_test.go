@@ -541,6 +541,7 @@ func TestUnlockWarnsAboutAnUndeclaredProxy(t *testing.T) {
 	var logs bytes.Buffer
 
 	world := newUnlockWorld(t, 0)
+	r.Same(base.ProcessProxyWarning(), world.handler.proxyWarning, "one warning per process, whatever the limit")
 	world.handler.proxyWarning = base.NewUndeclaredProxyWarning(slog.New(slog.NewTextHandler(&logs, nil)))
 
 	world.unlock(t.Context(), "192.0.2.10:5555", "", "wrong")

@@ -35,25 +35,17 @@ func TestUndeclaredProxyWarning(t *testing.T) {
 
 	warning := base.NewUndeclaredProxyWarning(slog.New(slog.NewTextHandler(&logs, nil)))
 
-	warning.Check(requestWithXFF(t, ""), 0)
+	warning.Check(t.Context(), requestWithXFF(t, ""), 0)
 	r.Empty(logs.String(), "a direct request says nothing about a proxy")
 
-	warning.Check(requestWithXFF(t, forwardedAddr), 1)
+	warning.Check(t.Context(), requestWithXFF(t, forwardedAddr), 1)
 	r.Empty(logs.String(), "the proxy is declared")
 
-	warning.Check(requestWithXFF(t, forwardedAddr), 0)
-	warning.Check(requestWithXFF(t, forwardedAddr), 0)
+	warning.Check(t.Context(), requestWithXFF(t, forwardedAddr), 0)
+	warning.Check(t.Context(), requestWithXFF(t, forwardedAddr), 0)
 	r.Equal(1, strings.Count(logs.String(), "level=WARN"), "one warning, not one per request")
 	r.Contains(logs.String(), "SP_SERVER_RATE_LIMITING_TRUSTED_PROXIES")
 	r.NotContains(logs.String(), forwardedAddr, "the header is written by the caller")
-}
-
-// TestProcessProxyWarningIsShared: "once per process" holds across handlers
-// because they all get the same warning.
-func TestProcessProxyWarningIsShared(t *testing.T) {
-	t.Parallel()
-
-	require.Same(t, base.ProcessProxyWarning(), base.ProcessProxyWarning())
 }
 
 // TestUndeclaredProxyWarningDefaultLogger swaps slog.Default(), hence no
@@ -68,7 +60,7 @@ func TestUndeclaredProxyWarningDefaultLogger(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
-	base.NewUndeclaredProxyWarning(nil).Check(requestWithXFF(t, forwardedAddr), 0)
+	base.NewUndeclaredProxyWarning(nil).Check(t.Context(), requestWithXFF(t, forwardedAddr), 0)
 	require.Contains(t, logs.String(), "SP_SERVER_RATE_LIMITING_TRUSTED_PROXIES")
 }
 

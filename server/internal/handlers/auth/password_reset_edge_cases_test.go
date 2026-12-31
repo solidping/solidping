@@ -395,6 +395,7 @@ func TestPasswordResetWarnsAboutAnUndeclaredProxy(t *testing.T) {
 
 	w := newResetWorld(t)
 	handler := NewHandler(w.svc, w.svc.fullCfg)
+	r.Same(base.ProcessProxyWarning(), handler.proxyWarning, "one warning per process, whatever the limit")
 	handler.proxyWarning = base.NewUndeclaredProxyWarning(slog.New(slog.NewTextHandler(&logs, nil)))
 
 	postResetRequest(w.ctx, t, handler, "192.0.2.10:5555", "")

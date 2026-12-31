@@ -1,6 +1,7 @@
 package base
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -31,7 +32,7 @@ func ProcessProxyWarning() *UndeclaredProxyWarning {
 
 // Check logs the warning when req carries X-Forwarded-For and trustedProxies
 // declares no proxy. The header's content is left out: anyone can write it.
-func (w *UndeclaredProxyWarning) Check(req *http.Request, trustedProxies int) {
+func (w *UndeclaredProxyWarning) Check(ctx context.Context, req *http.Request, trustedProxies int) {
 	if trustedProxies > 0 || req.Header.Get("X-Forwarded-For") == "" {
 		return
 	}
@@ -42,7 +43,7 @@ func (w *UndeclaredProxyWarning) Check(req *http.Request, trustedProxies int) {
 			logger = slog.Default()
 		}
 
-		logger.WarnContext(req.Context(),
+		logger.WarnContext(ctx,
 			"A request with X-Forwarded-For reached a per-IP attempt limit, but no trusted proxy is declared: "+
 				"the header is ignored. If this server is behind a reverse proxy, every visitor shares the "+
 				"proxy's address and its budget until the setting gives the number of proxies",

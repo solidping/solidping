@@ -216,8 +216,8 @@ func newUnlockRateLimiter() *unlockRateLimiter {
 }
 
 // take reserves one attempt of the window budget and reports whether there was
-// one left. giveBack returns that attempt; it is never nil.
-func (l *unlockRateLimiter) take(clientIP, pageUID string) (giveBack func(), allowed bool) {
+// one left. The returned function, never nil, gives that attempt back.
+func (l *unlockRateLimiter) take(clientIP, pageUID string) (func(), bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
