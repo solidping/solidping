@@ -5,7 +5,7 @@ effort: xhigh
 
 # Give each organization its own identity provider, and let it manage the accounts of its domain
 
-**Status:** backlog, direction agreed on 2026-12-31. Move it to `specs/todos/` to start.
+**Status:** in progress (solidping/solidping#1970), direction agreed on 2026-12-31.
 Follows `specs/done/2026/12/2026-12-30-02-org-enforced-sso.md` and
 `specs/done/2026/12/2026-12-30-03-scim-provisioning.md`. SCIM is on self-hosted servers only
 (`scim.Service.available`): this spec is what lets it open on the hosted service (solidping/solidping#1912).
@@ -92,10 +92,9 @@ their own single sign-on and two-factor requirements.
   size limit: the issuer is an address chosen by a customer. The provider cache is per connection.
 - One callback per connection, `/api/v1/auth/sso/{connectionUid}/callback`, so that the answer of one provider
   can never be read as the answer of another. The state carries the connection. PKCE and a nonce.
-- `user_providers` gets a nullable `connection_uid`: unique on `(connection_uid, provider_id)` when it is set,
-  on `(provider_type, provider_id)` otherwise. The rows have their own type, `org_oidc`, so that the server-wide
-  lookup (`GetUserProviderByProviderID` with `oidc`) can never find one. The check on the type means rebuilding the
-  table in SQLite, as migration 004 did for `ldap`.
+- The links between accounts and people of the provider have their own table, `org_sso_identities`, unique on
+  `(connection_uid, subject)`. `user_providers` does not change: a server-wide lookup can never find one of these links,
+  and the previous version of the server keeps working during a rollout.
 - The email is trusted because its domain is verified, not because the provider says so. Entra ID sends no
   `email_verified`: accept its absence, refuse an explicit `false`.
 - That trust only holds for an issuer that belongs to the organization. `https://accounts.google.com` serves everybody:
@@ -198,8 +197,8 @@ their own single sign-on and two-factor requirements.
   another provider. Every write goes in `impersonationForbiddenRoutes`.
 - Audit: domain verified, lost, managed or released; connection created, tested, changed or deleted; account linked,
   released or given a new address.
-- The code that lists the provider types one by one must learn `org_oidc`, first of all the access review
-  (`accessreview/service.go`), which auditors read.
+- The code that lists how an account signs in from `user_providers` must read the new links too: the access review,
+  which auditors read, the account export, and the emails about the sign-in methods.
 - Docs: one section per provider (Okta, Entra ID, Google Workspace, Keycloak) with the menus to open and the values to
   paste, and three answers at the top: which setup do I need (server-wide provider for a self-hosted server of one
   company, connection otherwise), what happens when somebody leaves (with and without SCIM), how to get back in when
