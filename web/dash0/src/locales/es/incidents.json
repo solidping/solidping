@@ -253,7 +253,8 @@
   "rollup": {
     "causedByActive": "Agrupado bajo el incidente <strong>{{parent}}</strong> — las notificaciones están suprimidas mientras la causa raíz esté abierta.",
     "parentLoading": "el incidente de causa raíz",
-    "causedByPast": "Este incidente estuvo agrupado bajo {{parent}} hasta {{resolvedAt}}. Entonces se enviaron las notificaciones.",
+    "causedByPast": "Este incidente estuvo agrupado bajo <strong>{{parent}}</strong> hasta {{resolvedAt}}. Entonces se enviaron las notificaciones.",
+    "causedByDegraded": "Esta comprobación estaba degradada antes de caer. <cause>Ver el incidente de degradación</cause>.",
     "blastRadiusTitle": "Alcance ({{count}} afectados)",
     "blastRadiusFooter": "Se enviarán notificaciones para cualquier hijo que siga caído cuando este incidente se resuelva.",
     "blastRadiusEmpty": "Ningún incidente hijo está actualmente agrupado bajo este.",

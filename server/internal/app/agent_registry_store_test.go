@@ -83,6 +83,11 @@ func TestLocalAgentImageStoreDiskAndListing(t *testing.T) {
 	_, ok = any(&agentImageStore{}).(agentregistry.Lister)
 	r.True(ok, "the S3 store can list too")
 
+	shared, ok := store.(agentregistry.SharedStore)
+	r.True(ok)
+	r.False(shared.Shared(), "one server per local directory")
+	r.True((&agentImageStore{}).Shared(), "S3 is shared between servers")
+
 	if _, _, unsupported := diskSpace("."); unsupported != nil {
 		return
 	}

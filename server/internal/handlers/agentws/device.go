@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -237,10 +238,30 @@ func (h *Handler) enrollDevice(
 	)
 }
 
+// describedAtEnrollment is the description to store for a device that enrolls:
+// what it says now, except for the relay. Only the describe frame says that. A
+// device enrolls again at each start without mentioning it, and what it said on
+// its last connection holds until the next one: its checks wait for it instead
+// of failing, and a change of the list is recorded once, against that one.
+func describedAtEnrollment(stored *models.AgentDescription, enroll *EnrollDeviceRequest) *models.AgentDescription {
+	description := enroll.AgentDescription
+	description.Relay = stored.RelayOrNil()
+	description.Capabilities = slices.DeleteFunc(slices.Clone(description.Capabilities), func(name string) bool {
+		return name == models.CapabilityRelay
+	})
+
+	if stored.Relays() {
+		description.Capabilities = append(description.Capabilities, models.CapabilityRelay)
+	}
+
+	return &description
+}
+
 // recordDevice stores what an enrolled device says about itself. It says it at
 // each start: a new firmware may do more.
 func (h *Handler) recordDevice(ctx context.Context, agent *models.Agent, enroll *EnrollDeviceRequest) error {
-	if err := db.SetAgentDescription(ctx, h.dbService.DB(), agent, &enroll.AgentDescription); err != nil {
+	description := describedAtEnrollment(agent.Description, enroll)
+	if err := db.SetAgentDescription(ctx, h.dbService.DB(), agent, description); err != nil {
 		return err
 	}
 

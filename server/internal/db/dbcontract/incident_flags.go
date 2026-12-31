@@ -97,3 +97,41 @@ func runOpenIncidentFlags(t *testing.T, fix *fixture) {
 	must.NoError(err)
 	must.Empty(empty)
 }
+
+// runOpenIncidentFlagsAfterDegraded: an outage that followed a degraded
+// incident of its own check points at it as provenance. The outage is a root
+// one, so it is open and not rolled up.
+func runOpenIncidentFlagsAfterDegraded(t *testing.T, fix *fixture) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+
+	check := models.NewCheck(fix.org.UID, "flags-escalated", "http")
+	must.NoError(svc.CreateCheck(ctx, check))
+
+	degraded := models.NewIncident(fix.org.UID, check.UID, time.Now(), "degraded")
+	degraded.Kind = models.IncidentKindDegraded
+	must.NoError(svc.CreateIncident(ctx, degraded))
+
+	resolvedState := models.IncidentStateResolved
+	must.NoError(svc.UpdateIncident(ctx, degraded.UID, &models.IncidentUpdate{State: &resolvedState}))
+
+	outage := models.NewIncident(fix.org.UID, check.UID, time.Now(), "outage after degraded")
+	outage.CausedByIncidentUID = &degraded.UID
+	must.NoError(svc.CreateIncident(ctx, outage))
+
+	got, err := svc.ListOpenIncidentFlagsByCheckUIDs(ctx, fix.org.UID, []string{check.UID})
+	must.NoError(err)
+	must.True(got[check.UID].Open)
+	must.False(got[check.UID].RolledUp, "a degraded incident of the same check is not a rollup parent")
+
+	// Rolled up for real, it is flagged whatever it pointed at before.
+	suppressed := true
+	must.NoError(svc.UpdateIncident(ctx, outage.UID, &models.IncidentUpdate{PagingSuppressed: &suppressed}))
+
+	got, err = svc.ListOpenIncidentFlagsByCheckUIDs(ctx, fix.org.UID, []string{check.UID})
+	must.NoError(err)
+	must.True(got[check.UID].RolledUp)
+}

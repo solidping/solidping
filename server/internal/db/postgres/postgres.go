@@ -2163,7 +2163,9 @@ func (s *Service) GetChecksByUIDs(
 // ListOpenIncidentFlagsByCheckUIDs returns the per-check open-incident
 // overlay (spec 2026-12-06-01) in one query: every active, non-deleted
 // incident on the given checks, with RolledUp = the incident is a rollup
-// child (caused_by_incident_uid set) or paging-suppressed. Aggregation
+// child (caused_by_incident_uid set) or paging-suppressed. A cause that is a
+// degraded incident of the same check is provenance, not a rollup (see
+// incidents.EscalateDegradedIncident), and reads as no cause. Aggregation
 // happens in Go rather than GROUP BY + boolean aggregates, so the exact same
 // statement is valid on both dialects.
 func (s *Service) ListOpenIncidentFlagsByCheckUIDs(
@@ -2181,7 +2183,14 @@ func (s *Service) ListOpenIncidentFlagsByCheckUIDs(
 		var chunk []*models.Incident
 		err := s.db.NewSelect().
 			Model(&chunk).
-			Column("check_uid", "caused_by_incident_uid", "paging_suppressed").
+			Column("check_uid", "paging_suppressed").
+			ColumnExpr(`CASE WHEN EXISTS (
+				SELECT 1 FROM incidents AS cause
+				WHERE cause.uid = incident.caused_by_incident_uid
+				AND cause.check_uid = incident.check_uid
+				AND cause.kind = ?
+			) THEN NULL ELSE incident.caused_by_incident_uid END AS caused_by_incident_uid`,
+				models.IncidentKindDegraded).
 			Where("organization_uid = ?", orgUID).
 			Where("check_uid IN (?)", bun.List(batch)).
 			Where("state = ?", models.IncidentStateActive).

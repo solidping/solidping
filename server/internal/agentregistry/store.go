@@ -51,6 +51,14 @@ type StoredFile struct {
 	ModTime time.Time
 }
 
+// SharedStore is implemented by a Store that several servers use at once (S3).
+// The index is then read again before each change, so that a server does not
+// write back a stale copy and lose the versions another one recorded.
+type SharedStore interface {
+	// Shared reports whether other servers may write to the store.
+	Shared() bool
+}
+
 // Lister is implemented by a Store that can list a directory of keys. It lets
 // the registry sweep the blobs its index no longer references (a lost or
 // truncated index, a crash in the middle of a download).
@@ -269,24 +277,44 @@ func (r *Registry) notePull(ctx context.Context) {
 	now := time.Now().UTC()
 
 	r.indexMu.Lock()
-
 	persist := now.Sub(index.LastPulledAt) > pullPersistInterval
 	index.LastPulledAt = now
-
-	var (
-		body []byte
-		err  error
-	)
-
-	if persist {
-		body, err = json.Marshal(index)
-	}
-
 	r.indexMu.Unlock()
 
 	if persist {
-		r.writeIndex(ctx, body, err)
+		r.updateIndex(ctx, func(index *storeIndex) bool {
+			index.LastPulledAt = now
+
+			return true
+		})
 	}
+}
+
+// updateIndex applies change to an up-to-date index and stores the result if
+// change returns true. It reports whether the index was stored. One update
+// runs at a time. When the index cannot be read, nothing is changed: writing
+// an index built from nothing would orphan every blob it listed.
+func (r *Registry) updateIndex(ctx context.Context, change func(index *storeIndex) bool) bool {
+	r.updateMu.Lock()
+	defer r.updateMu.Unlock()
+
+	index, ok := r.freshIndex(ctx)
+	if !ok {
+		return false
+	}
+
+	r.indexMu.Lock()
+
+	if !change(index) {
+		r.indexMu.Unlock()
+
+		return false
+	}
+
+	body, err := json.Marshal(index)
+	r.indexMu.Unlock()
+
+	return r.writeIndex(ctx, body, err)
 }
 
 // writeIndex stores a marshaled index, logging a failure.
@@ -308,7 +336,7 @@ func (r *Registry) writeIndex(ctx context.Context, body []byte, err error) bool 
 // empty; an error means the store could not be read, so what it holds is
 // unknown.
 func (r *Registry) readIndex(ctx context.Context) (*storeIndex, error) {
-	index := &storeIndex{Versions: map[string]*storedVersion{}}
+	index := newStoreIndex()
 
 	body, err := r.readStored(ctx, indexKey)
 	if isNotStored(err) {
@@ -322,51 +350,79 @@ func (r *Registry) readIndex(ctx context.Context) (*storeIndex, error) {
 	if json.Unmarshal(body, index) != nil || index.Versions == nil {
 		r.logger.WarnContext(ctx, "the agent image index is unreadable, starting from an empty one")
 
-		index = &storeIndex{Versions: map[string]*storedVersion{}}
+		index = newStoreIndex()
 	}
 
 	return index, nil
 }
 
-// loadIndex returns the store's index, read once. An index written before
-// LastPulledAt existed, by a server that cached images, gets one inUseTTL of
-// grace from now, persisted so that restarts do not extend it.
+// loadIndex returns the store's index, read once: good enough to serve from.
+// A change goes through updateIndex. When the index cannot be read, the empty
+// one returned is not kept, so the next call reads the store again.
 func (r *Registry) loadIndex(ctx context.Context) *storeIndex {
 	r.indexMu.Lock()
+	index := r.index
+	r.indexMu.Unlock()
 
-	if r.index != nil {
-		defer r.indexMu.Unlock()
+	if index != nil {
+		return index
+	}
 
-		return r.index
+	if index, ok := r.freshIndex(ctx); ok {
+		return index
+	}
+
+	return newStoreIndex()
+}
+
+func newStoreIndex() *storeIndex {
+	return &storeIndex{Versions: map[string]*storedVersion{}}
+}
+
+// shared reports whether other servers may write to the store.
+func (r *Registry) shared() bool {
+	store, ok := r.store.(SharedStore)
+
+	return ok && store.Shared()
+}
+
+// freshIndex returns the index, read again from a shared store, or false when
+// it cannot be read. An index written before LastPulledAt existed, by a server
+// that cached images, gets one inUseTTL of grace from now, persisted so that
+// restarts do not extend it.
+func (r *Registry) freshIndex(ctx context.Context) (*storeIndex, bool) {
+	r.indexMu.Lock()
+	defer r.indexMu.Unlock()
+
+	if r.index != nil && !r.shared() {
+		return r.index, true
 	}
 
 	index, err := r.readIndex(ctx)
 	if err != nil {
-		r.warnFailure(ctx, "could not read the agent image index, starting from an empty one", err)
+		r.warnFailure(ctx, "could not read the agent image index", err)
 
-		index = &storeIndex{Versions: map[string]*storedVersion{}}
+		return nil, false
 	}
 
-	r.index = index
+	if r.index == nil {
+		r.index = index
+	} else {
+		// Callers hold the pointer: replace what it points to.
+		if r.index.LastPulledAt.After(index.LastPulledAt) {
+			index.LastPulledAt = r.index.LastPulledAt
+		}
 
-	var (
-		legacy  = len(index.Versions) > 0 && index.LastPulledAt.IsZero()
-		payload []byte
-		jsonErr error
-	)
-
-	if legacy {
-		index.LastPulledAt = time.Now().UTC()
-		payload, jsonErr = json.Marshal(index)
+		*r.index = *index
 	}
 
-	r.indexMu.Unlock()
-
-	if legacy {
+	if len(index.Versions) > 0 && index.LastPulledAt.IsZero() {
+		r.index.LastPulledAt = time.Now().UTC()
+		payload, jsonErr := json.Marshal(r.index)
 		r.writeIndex(ctx, payload, jsonErr)
 	}
 
-	return index
+	return r.index, true
 }
 
 // blobSize returns the size of a blob some stored version references.
@@ -391,32 +447,29 @@ func (r *Registry) blobSize(ctx context.Context, digest string) (int64, bool) {
 func (r *Registry) recordVersion(
 	ctx context.Context, version string, manifests []string, blobs map[string]int64,
 ) {
-	index := r.loadIndex(ctx)
+	var dropped map[string]*storedVersion
 
-	r.indexMu.Lock()
+	stored := r.updateIndex(ctx, func(index *storeIndex) bool {
+		entry, ok := index.Versions[version]
+		if ok && slices.Equal(entry.Manifests, manifests) && maps.Equal(entry.Blobs, blobs) {
+			return false
+		}
 
-	entry, ok := index.Versions[version]
-	if ok && slices.Equal(entry.Manifests, manifests) && maps.Equal(entry.Blobs, blobs) {
-		r.indexMu.Unlock()
+		if !ok {
+			entry = &storedVersion{AddedAt: time.Now().UTC()}
+			index.Versions[version] = entry
+		}
 
-		return
-	}
+		entry.Manifests = manifests
+		entry.Blobs = blobs
 
-	if !ok {
-		entry = &storedVersion{AddedAt: time.Now().UTC()}
-		index.Versions[version] = entry
-	}
+		dropped = r.pruneLocked(index, version, r.currentVersion())
 
-	entry.Manifests = manifests
-	entry.Blobs = blobs
+		return true
+	})
 
-	dropped := r.pruneLocked(index, version, r.currentVersion())
-
-	body, err := json.Marshal(index)
-	r.indexMu.Unlock()
-
-	if r.writeIndex(ctx, body, err) {
-		r.deleteDropped(ctx, index, dropped)
+	if stored {
+		r.deleteDropped(ctx, r.loadIndex(ctx), dropped)
 	}
 }
 
@@ -600,29 +653,30 @@ func (r *Registry) roomFor(ctx context.Context, what string, need int64) bool {
 // dropUnused empties the store once the image is no longer in use: every
 // version, the blobs, and the files the index lost track of.
 func (r *Registry) dropUnused(ctx context.Context) {
-	index := r.loadIndex(ctx)
+	var (
+		dropped map[string]*storedVersion
+		since   time.Time
+	)
 
-	r.indexMu.Lock()
+	stored := r.updateIndex(ctx, func(index *storeIndex) bool {
+		// Another server of a shared store may have served a pull since.
+		if len(index.Versions) == 0 || time.Since(index.LastPulledAt) < inUseTTL {
+			return false
+		}
 
-	if len(index.Versions) == 0 {
-		r.indexMu.Unlock()
+		dropped = index.Versions
+		since = index.LastPulledAt
+		index.Versions = map[string]*storedVersion{}
 
-		return
-	}
-
-	dropped := index.Versions
-	index.Versions = map[string]*storedVersion{}
-	body, err := json.Marshal(index)
-
-	r.indexMu.Unlock()
-
-	if !r.writeIndex(ctx, body, err) {
+		return true
+	})
+	if !stored {
 		return
 	}
 
 	r.logger.InfoContext(ctx, "no agent pulled the image for a while, emptying the agent image cache",
-		"since", index.LastPulledAt, "versions", len(dropped))
-	r.deleteDropped(ctx, index, dropped)
+		"since", since, "versions", len(dropped))
+	r.deleteDropped(ctx, r.loadIndex(ctx), dropped)
 	r.sweepOrphans(ctx)
 }
 
@@ -733,20 +787,17 @@ func (r *Registry) touchVersion(ctx context.Context, version string) bool {
 
 	persist := now.Sub(entry.AddedAt) > touchPersistInterval
 	entry.AddedAt = now
-
-	var (
-		body []byte
-		err  error
-	)
-
-	if persist {
-		body, err = json.Marshal(index)
-	}
-
 	r.indexMu.Unlock()
 
 	if persist {
-		r.writeIndex(ctx, body, err)
+		r.updateIndex(ctx, func(index *storeIndex) bool {
+			entry, ok := index.Versions[version]
+			if ok {
+				entry.AddedAt = now
+			}
+
+			return ok
+		})
 	}
 
 	return true

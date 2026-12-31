@@ -71,6 +71,9 @@ func newAgentImageStore(cfg *config.FileStorageConfig) agentregistry.Store {
 	return &agentImageStore{backend: backend}
 }
 
+// Shared is true on S3, where every replica uses the same files.
+func (s *agentImageStore) Shared() bool { return true }
+
 // localAgentImageStore is the cache on the local directory. It also reports
 // the volume's free space, which the registry keeps a margin of so the cache
 // never fills the disk the database lives on (issue #1573).
@@ -79,6 +82,8 @@ type localAgentImageStore struct {
 
 	dir string
 }
+
+func (s *localAgentImageStore) Shared() bool { return false }
 
 func (s *localAgentImageStore) FreeSpace(context.Context) (uint64, uint64, error) {
 	root := s.dir
