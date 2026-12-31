@@ -111,6 +111,28 @@ export function groupDescendants<G extends TreeGroupLike>(groups: readonly G[], 
   return out;
 }
 
+/**
+ * How many checks a selection of groups and single checks covers. A group
+ * brings the checks of its sub-groups, and a check reached twice (a group and
+ * its sub-group both picked, or a check picked along with its group) counts
+ * once.
+ */
+export function coveredCheckCount<G extends TreeGroupLike & { checkCount: number }>(
+  groups: readonly G[],
+  groupUids: readonly string[],
+  checks: readonly { checkGroupUid?: string | null }[],
+): number {
+  const covered = new Set<string>();
+  for (const uid of groupUids) {
+    covered.add(uid);
+    for (const sub of groupDescendants(groups, uid)) covered.add(sub);
+  }
+  let count = 0;
+  for (const g of groups) if (covered.has(g.uid)) count += g.checkCount;
+  for (const c of checks) if (!c.checkGroupUid || !covered.has(c.checkGroupUid)) count += 1;
+  return count;
+}
+
 /** Levels in a group's subtree: 1 for a group without sub-groups. */
 export function groupHeight<G extends TreeGroupLike>(groups: readonly G[], uid: string): number {
   const children = groupChildren(groups);

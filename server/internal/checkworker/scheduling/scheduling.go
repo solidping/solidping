@@ -283,6 +283,9 @@ func (p Params) EffectiveCheckTimeout() time.Duration {
 	return DefaultExecutionTimeout
 }
 
+// executionTimeoutStep is the precision of a timeout derived from the cost.
+const executionTimeoutStep = 100 * time.Millisecond
+
 // ExecutionTimeout returns the per-check execution ceiling. With the cost-aware
 // timeout enabled (CostTimeoutFactor > 0) it is clamp(factor × cost,
 // floor, EffectiveCheckTimeout); otherwise the flat EffectiveCheckTimeout. A
@@ -298,7 +301,10 @@ func (p Params) ExecutionTimeout(costEWMAMs float64) time.Duration {
 		return ceiling
 	}
 
-	want := time.Duration(p.CostTimeoutFactor * costEWMAMs * float64(time.Millisecond))
+	// Rounded because checkers quote it in their failure text: "no reply within
+	// 6.2s", not "6.213703701s".
+	want := time.Duration(p.CostTimeoutFactor * costEWMAMs * float64(time.Millisecond)).
+		Round(executionTimeoutStep)
 
 	floor := p.CostTimeoutFloor
 	if floor <= 0 {

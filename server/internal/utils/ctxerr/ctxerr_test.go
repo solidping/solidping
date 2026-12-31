@@ -1,10 +1,12 @@
 package ctxerr_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -47,4 +49,22 @@ func TestCallerCanceled(t *testing.T) {
 			require.Equal(t, tt.want, ctxerr.CallerCanceled(tt.ctx, tt.err))
 		})
 	}
+}
+
+func TestLogFailure(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+
+	var buf bytes.Buffer
+
+	logger := slog.New(slog.NewTextHandler(&buf, nil))
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	ctxerr.LogFailure(canceled, logger, slog.LevelWarn, "Failed to load", context.Canceled)
+	r.Empty(buf.String())
+
+	ctxerr.LogFailure(canceled, logger, slog.LevelWarn, "Failed to load", errDatabase, "pageUid", "acme-page")
+	r.Contains(buf.String(), `level=WARN msg="Failed to load" error="database unavailable" pageUid=acme-page`)
 }

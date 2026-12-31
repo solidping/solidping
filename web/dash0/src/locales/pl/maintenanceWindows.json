@@ -11,6 +11,8 @@
   "checksCount_few": "{{count}} kontrole",
   "checksCount_many": "{{count}} kontroli",
   "checksCount_other": "{{count}} kontroli",
+  "coverage": "Łącznie: {{checks}}",
+  "coverageWithGroups": "Łącznie: {{checks}}, wraz z podgrupami",
   "table": {
     "title": "Tytuł",
     "schedule": "Harmonogram",
@@ -37,7 +39,7 @@
     "detailsTitle": "Szczegóły",
     "scheduleTitle": "Harmonogram",
     "affectedTitle": "Dotknięte kontrole",
-    "affectedDescription": "Incydenty dla tych kontroli i grup są wstrzymywane, gdy okno jest aktywne.",
+    "affectedDescription": "Incydenty dla tych kontroli i grup są wstrzymywane, gdy okno jest aktywne. Grupa obejmuje swoje podgrupy.",
     "title": "Tytuł",
     "titlePlaceholder": "Tygodniowa kopia zapasowa bazy danych",
     "description": "Opis",

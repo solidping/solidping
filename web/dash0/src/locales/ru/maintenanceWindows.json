@@ -11,6 +11,8 @@
   "checksCount_few": "{{count}} проверки",
   "checksCount_many": "{{count}} проверок",
   "checksCount_other": "{{count}} проверки",
+  "coverage": "Всего: {{checks}}",
+  "coverageWithGroups": "Всего: {{checks}}, включая подгруппы",
   "table": {
     "title": "Название",
     "schedule": "Расписание",
@@ -37,7 +39,7 @@
     "detailsTitle": "Подробности",
     "scheduleTitle": "Расписание",
     "affectedTitle": "Затрагиваемые проверки",
-    "affectedDescription": "Инциденты для этих проверок и групп приостанавливаются, пока окно активно.",
+    "affectedDescription": "Инциденты для этих проверок и групп приостанавливаются, пока окно активно. Группа включает свои подгруппы.",
     "title": "Название",
     "titlePlaceholder": "Еженедельный бэкап БД",
     "description": "Описание",

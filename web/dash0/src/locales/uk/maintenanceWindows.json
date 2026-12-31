@@ -11,6 +11,8 @@
   "checksCount_few": "{{count}} перевірки",
   "checksCount_many": "{{count}} перевірок",
   "checksCount_other": "{{count}} перевірки",
+  "coverage": "Усього: {{checks}}",
+  "coverageWithGroups": "Усього: {{checks}}, включно з підгрупами",
   "table": {
     "title": "Назва",
     "schedule": "Розклад",
@@ -37,7 +39,7 @@
     "detailsTitle": "Подробиці",
     "scheduleTitle": "Розклад",
     "affectedTitle": "Задіяні перевірки",
-    "affectedDescription": "Інциденти для цих перевірок і груп пригнічуються, поки вікно активне.",
+    "affectedDescription": "Інциденти для цих перевірок і груп пригнічуються, поки вікно активне. Група охоплює свої підгрупи.",
     "title": "Назва",
     "titlePlaceholder": "Щотижневе резервне копіювання БД",
     "description": "Опис",

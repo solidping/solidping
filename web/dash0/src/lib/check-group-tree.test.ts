@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   allowedParents,
+  coveredCheckCount,
   flattenGroupTree,
   groupAncestors,
   groupDescendants,
@@ -88,5 +89,27 @@ describe("allowedParents", () => {
   it("keeps a moved subtree within three levels", () => {
     // platform is three levels tall: it can only stay at the top level.
     expect(allowedParents(groups, "platform")).toEqual([]);
+  });
+});
+
+describe("coveredCheckCount", () => {
+  const counted = groups.map((g, i) => ({ ...g, checkCount: 10 ** i }));
+  // card 1, billing 10, search 100, platform 1000, payments 10000
+
+  it("counts the checks of the sub-groups, at any depth", () => {
+    expect(coveredCheckCount(counted, ["platform"], [])).toBe(11101);
+    expect(coveredCheckCount(counted, ["payments"], [])).toBe(10001);
+    expect(coveredCheckCount(counted, ["billing"], [])).toBe(10);
+  });
+
+  it("counts a check reached twice once", () => {
+    expect(coveredCheckCount(counted, ["platform", "card"], [])).toBe(11101);
+    expect(
+      coveredCheckCount(counted, ["payments"], [
+        { checkGroupUid: "card" },
+        { checkGroupUid: "billing" },
+        {},
+      ]),
+    ).toBe(10003);
   });
 });
