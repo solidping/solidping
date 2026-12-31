@@ -9,6 +9,8 @@
   "edit": "Editar",
   "checksCount_one": "{{count}} monitor",
   "checksCount_other": "{{count}} monitores",
+  "coverage": "Total: {{checks}}",
+  "coverageWithGroups": "Total: {{checks}}, subgrupos incluídos",
   "table": {
     "title": "Título",
     "schedule": "Agendamento",
@@ -35,7 +37,7 @@
     "detailsTitle": "Detalhes",
     "scheduleTitle": "Agendamento",
     "affectedTitle": "Monitores afetados",
-    "affectedDescription": "Incidentes desses monitores e grupos serão silenciados enquanto a janela estiver ativa.",
+    "affectedDescription": "Incidentes desses monitores e grupos serão silenciados enquanto a janela estiver ativa. Um grupo inclui os seus subgrupos.",
     "title": "Título",
     "titlePlaceholder": "Backup semanal do banco de dados",
     "description": "Descrição",

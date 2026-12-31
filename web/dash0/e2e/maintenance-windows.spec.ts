@@ -158,6 +158,64 @@ test.describe("Maintenance windows", () => {
     });
   });
 
+  test("a parent group is shown as covering its sub-groups", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+    const suffix = Date.now().toString().slice(-9);
+    const token = await page.evaluate(() => localStorage.getItem("solidping_session_token"));
+    const post = async (path: string, data: Record<string, unknown>): Promise<string> => {
+      const res = await page.request.post(`/api/v1/orgs/test/${path}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        data,
+      });
+      expect(res.ok(), await res.text()).toBeTruthy();
+      return (await res.json()).uid;
+    };
+
+    // Platform (no check of its own) > API (one check).
+    const parentName = `Platform ${suffix}`;
+    const parentUid = await post("check-groups", { name: parentName, slug: `platform-${suffix}` });
+    const childUid = await post("check-groups", {
+      name: "API",
+      slug: `api-${suffix}`,
+      parentUid,
+    });
+    await post("checks", {
+      name: `mw-e2e-api-${suffix}`,
+      slug: `mw-e2e-api-${suffix}`,
+      type: "http",
+      config: { url: "https://1.1.1.1" },
+      period: "60s",
+      checkGroupUid: childUid,
+    });
+
+    await page.reload();
+    await gotoList(page);
+    await page.getByTestId("mw-new-button").click();
+    await page.waitForURL(/\/maintenance-windows\/new/);
+    const title = `e2e group coverage ${suffix}`;
+    await page.getByTestId("mw-title-input").fill(title);
+    await fillSchedule(page, "2030-01-01T02:00", "2030-01-01T04:00");
+    await expect(page.getByTestId("mw-coverage")).toHaveCount(0);
+
+    await page.getByTestId("mw-groups-select").getByRole("button").first().click();
+    await expect(page.getByTestId(`mw-groups-select-option-${childUid}`)).toContainText(
+      `${parentName} / API`,
+    );
+    await page.getByTestId(`mw-groups-select-option-${parentUid}`).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("mw-coverage")).toHaveText(
+      "Total: 1 check, sub-groups included",
+    );
+
+    await page.getByTestId("mw-submit-button").click();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(page.getByTestId("mw-detail-coverage")).toHaveText(
+      "Total: 1 check, sub-groups included",
+    );
+  });
+
   test("choosing Weekly reveals chips + time + duration + first-day inputs", async ({
     authenticatedPage,
   }) => {

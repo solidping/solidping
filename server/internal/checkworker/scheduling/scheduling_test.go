@@ -142,6 +142,12 @@ func TestExecutionTimeout(t *testing.T) {
 			want:       3 * time.Second,
 		},
 		{
+			name:       "a derived timeout is rounded to 100ms, checkers quote it to users",
+			params:     scheduling.Params{CostTimeoutFactor: 3, CostTimeoutFloor: 2 * time.Second},
+			costEWMAMs: 2071.234567, // 3 × cost = 6.213703701s
+			want:       6200 * time.Millisecond,
+		},
+		{
 			name:       "very fast check is clamped up to the floor",
 			params:     scheduling.Params{CostTimeoutFactor: 3, CostTimeoutFloor: 2 * time.Second},
 			costEWMAMs: 100, // 3 × 100ms = 300ms < floor

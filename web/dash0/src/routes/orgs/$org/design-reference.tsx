@@ -7461,7 +7461,7 @@ function CheckMultiPickerSection() {
     <Section
       id="check-multi-picker"
       title="Check multi-picker"
-      description="Multi-select for checks or check groups, parameterized by kind. Selected items render as removable Badge chips. Used by the maintenance-window form (which needs multiple checks and multiple groups). Mirrors the single-value CheckPicker."
+      description="Multi-select for checks or check groups, parameterized by kind. Selected items render as removable Badge chips. Used by the maintenance-window form (which needs multiple checks and multiple groups). Groups are listed as a tree, a sub-group reading as its path. Mirrors the single-value CheckPicker and CheckGroupPicker."
     >
       <p className="text-xs text-muted-foreground">
         import {"{ CheckMultiPicker }"} from

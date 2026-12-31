@@ -9,6 +9,8 @@
   "edit": "Bearbeiten",
   "checksCount_one": "{{count}} Check",
   "checksCount_other": "{{count}} Checks",
+  "coverage": "Insgesamt: {{checks}}",
+  "coverageWithGroups": "Insgesamt: {{checks}}, einschließlich Untergruppen",
   "table": {
     "title": "Titel",
     "schedule": "Zeitplan",
@@ -35,7 +37,7 @@
     "detailsTitle": "Details",
     "scheduleTitle": "Zeitplan",
     "affectedTitle": "Betroffene Checks",
-    "affectedDescription": "Vorfälle für diese Checks und Gruppen werden unterdrückt, während das Fenster aktiv ist.",
+    "affectedDescription": "Vorfälle für diese Checks und Gruppen werden unterdrückt, während das Fenster aktiv ist. Eine Gruppe umfasst auch ihre Untergruppen.",
     "title": "Titel",
     "titlePlaceholder": "Wöchentliches DB-Backup",
     "description": "Beschreibung",
