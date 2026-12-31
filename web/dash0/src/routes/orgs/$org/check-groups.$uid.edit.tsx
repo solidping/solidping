@@ -6,6 +6,7 @@ import { ArrowLeft, Loader2, Lock, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   useCheckGroup,
+  useCheckGroups,
   useDeleteCheckGroup,
   useUpdateCheckGroup,
   type CheckGroup,
@@ -218,6 +219,7 @@ function CheckGroupEditForm({
   // field never auto-derives from `name` edits.
   const [slug, setSlug] = useState(group.slug);
   const [parentUid, setParentUid] = useState(group.parentUid ?? "");
+  const { data: checkGroups } = useCheckGroups(org);
   const [slugServerError, setSlugServerError] = useState<string | undefined>(
     undefined,
   );
@@ -391,6 +393,8 @@ function CheckGroupEditForm({
             variant="group"
             value={escalationPolicyUid}
             onChange={setEscalationPolicyUid}
+            parentGroupUid={parentUid}
+            checkGroups={checkGroups}
           />
         </CardContent>
       </Card>

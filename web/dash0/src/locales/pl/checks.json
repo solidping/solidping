@@ -1271,6 +1271,7 @@
     "nothing": "nic",
     "silentSuffixParen": "(cicho)",
     "silentSuffixDash": "- cicho",
+    "inherit": "Dziedzicz",
     "inheritCurrently": "Dziedzicz - obecnie: {{name}}",
     "policy": "Polityka eskalacji",
     "policies": "Polityki",
