@@ -18,7 +18,8 @@ const (
 )
 
 // setSignedInCookie writes the marker, or removes it when maxAge is negative.
-// Only the public cloud reads it, so no other host sets it.
+// Only the public cloud reads it, so no other host sets it. It is always Secure:
+// that host is served over HTTPS only.
 func setSignedInCookie(writer http.ResponseWriter, req *http.Request, value string, maxAge int) {
 	if !httpx.IsCloudHost(req) {
 		return
@@ -30,7 +31,7 @@ func setSignedInCookie(writer http.ResponseWriter, req *http.Request, value stri
 		Path:     "/",
 		MaxAge:   maxAge,
 		HttpOnly: true,
-		Secure:   httpx.IsTLS(req),
+		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
 	})
 }

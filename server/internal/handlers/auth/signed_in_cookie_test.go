@@ -17,7 +17,6 @@ func TestSignedInCookieFollowsTheSession(t *testing.T) {
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/login", http.NoBody)
 	req.Host = "solidping.io"
-	req.Header.Set("X-Forwarded-Proto", "https")
 
 	marker := func(rec *httptest.ResponseRecorder) *http.Cookie {
 		cookies := (&http.Response{Header: rec.Header()}).Cookies()
