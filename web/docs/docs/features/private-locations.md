@@ -182,9 +182,18 @@ with a release, so an agent keeps its behavior until you upgrade it.
 Good to know:
 
 - **Agents of one location share its checks.** Give them the same value:
-  otherwise a check fails each time it runs on an agent that may not reach its
-  target. The location page warns when they differ, and the install commands start
-  with what the online agents of the location reach.
+  otherwise a check can fail when it runs on an agent that may not reach its
+  target. The install commands start with what the online agents of the location
+  reach. When the agents differ, the location page names the ones to change and
+  gives the line to put on them. Since v0.81, the last step of the wizard does too,
+  and the list of locations shows a **Different network access** badge.
+- **A refused run goes to another agent** (since v0.81). When an agent refuses a
+  target because of this setting, the run is not counted as a failure: another
+  online agent of the location that reaches more takes it, and keeps the check for
+  the next runs. The run fails as before when no such agent is online, when that
+  agent refuses it too, when the check has a chosen agent (**Run on**), or when it
+  looks at the agent's own machine. Such a check has no spare agent, so the
+  warnings stay until the agents have the same access.
 - **A tunnel reaches further.** With an [SSH or SOCKS5 tunnel](./tunnels.md),
   only the connection to the bastion or proxy is checked. Allowing a bastion
   allows everything it can reach.
