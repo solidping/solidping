@@ -5672,6 +5672,10 @@ func (s *Service) Setup2FA(ctx context.Context, userUID string, req Setup2FARequ
 		return nil, ErrTwoFAAlreadyEnabled
 	}
 
+	if err = s.requireSSOForFactor(ctx, user, callerClaims(ctx)); err != nil {
+		return nil, err
+	}
+
 	if err = s.reauthenticateForFactor(ctx, user, req.CurrentPassword); err != nil {
 		return nil, err
 	}
@@ -5741,6 +5745,11 @@ func (s *Service) Confirm2FA(
 
 	if user.TOTPSecret == nil || *user.TOTPSecret == "" {
 		return nil, ErrTwoFANotEnabled
+	}
+
+	// Again: the requirement may have been turned on since Setup2FA.
+	if err = s.requireSSOForFactor(ctx, user, caller); err != nil {
+		return nil, err
 	}
 
 	secret, err := s.openTOTPSecret(ctx, *user.TOTPSecret)

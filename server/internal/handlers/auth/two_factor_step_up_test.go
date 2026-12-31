@@ -85,6 +85,8 @@ func newStepUpWorld(t *testing.T) *stepUpWorld {
 	group.GET("/orgs/:org/checks", ok)
 	group.POST("/auth/passkeys/step-up/begin", pkHandler.StepUpBegin)
 	group.POST("/auth/passkeys/step-up/finish", pkHandler.StepUpFinish)
+	group.POST("/auth/passkeys/register/begin", pkHandler.RegisterBegin)
+	group.POST("/auth/passkeys/register/finish", pkHandler.RegisterFinish)
 	group.POST("/auth/2fa/setup", handler.Setup2FA)
 	group.POST("/auth/2fa/confirm", handler.Confirm2FA)
 	group.POST("/auth/2fa/step-up", handler.StepUp2FA)

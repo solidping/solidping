@@ -238,7 +238,11 @@ current one out. Shares the attempt budget of `/2fa/verify`. Auth: required
 An organization with `requiredSsoProviders` (org settings) answers 403
 `SSO_REQUIRED` to a session opened any other way. Login-shaped responses and
 `GET /auth/me` then carry `user.ssoRequired`, the providers to sign in with.
-Owners keep a fallback: a password with a TOTP code, or a passkey. Creating an API
+Owners keep a fallback: a password with a TOTP code, or a passkey. That second
+factor is added from an accepted session only: `/2fa/setup`, `/2fa/confirm` and
+`/passkeys/register/*` answer 403 `SSO_REQUIRED` (with the `orgSlug` to sign in
+to) to an owner, or a super admin, whose session one of these organizations
+refuses. Creating an API
 token, approving a device or an OAuth grant for such an organization needs an
 accepted session (403 `SSO_REQUIRED_FOR_TOKEN`); issued tokens keep working.
 

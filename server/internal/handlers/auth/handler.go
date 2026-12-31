@@ -1751,6 +1751,10 @@ func (h *Handler) Disable2FA(writer http.ResponseWriter, req *http.Request) erro
 
 // handle2FAError handles errors from 2FA endpoints.
 func (h *Handler) handle2FAError(writer http.ResponseWriter, request *http.Request, err error) error {
+	if handled, writeErr := writeSSOEnrollmentError(&h.HandlerBase, writer, err); handled {
+		return writeErr
+	}
+
 	switch {
 	case errors.Is(err, ErrTOTPSecretUnreadable):
 		// A sealed seed the server cannot open: a server-side fault (missing

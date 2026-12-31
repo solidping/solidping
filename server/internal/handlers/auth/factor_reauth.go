@@ -99,6 +99,13 @@ func freshSignIn(method string, mfa bool) sessionSignIn {
 	return sessionSignIn{at: time.Now().Unix(), mfa: mfa, method: method}
 }
 
+// callerClaims are the claims of the request, nil when there are none.
+func callerClaims(ctx context.Context) *Claims {
+	claims, _ := ctx.Value(base.ContextKeyClaims).(*Claims)
+
+	return claims
+}
+
 // callerSignIn is the sign-in carried by the request's session, zero when
 // there is none.
 func callerSignIn(ctx context.Context) sessionSignIn {
