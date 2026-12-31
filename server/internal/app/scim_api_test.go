@@ -91,7 +91,7 @@ func (e *scimEnv) audit(eventType models.EventType) []auditRow {
 
 func (e *scimEnv) newMember(email string, role models.MemberRole) *models.User {
 	e.t.Helper()
-	ctx := context.Background()
+	ctx := e.t.Context()
 
 	user := models.NewUser(email)
 	now := time.Now()

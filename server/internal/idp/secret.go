@@ -19,12 +19,19 @@ var ErrSecretUnreadable = errors.New("the client secret of the identity provider
 // master key they are wrapped in clear, like every other credential.
 type Secrets struct {
 	Org    credentials.Service
-	System *credentials.SystemSealer
+	System SystemSealer
+}
+
+// SystemSealer seals under the key of the system.
+type SystemSealer interface {
+	Enabled() bool
+	Seal(ctx context.Context, plaintext map[string]any) (string, error)
+	Open(ctx context.Context, envelope string) (map[string]any, error)
 }
 
 func (s Secrets) enabled(orgUID string) bool {
 	if orgUID == "" {
-		return s.System.Enabled()
+		return s.System != nil && s.System.Enabled()
 	}
 
 	return s.Org != nil && s.Org.Enabled()

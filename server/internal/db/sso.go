@@ -318,3 +318,83 @@ func DeleteSSORefusalOn(ctx context.Context, idb bun.IDB, uid string) error {
 
 	return err
 }
+
+// ReleasedUserEmail is the address an account keeps once somebody else has its
+// former one: unique, on a reserved TLD (RFC 2606), so it never receives mail.
+func ReleasedUserEmail(userUID string) string {
+	return "former-" + userUID + "@former.invalid"
+}
+
+// ResetUserAccessOn drops every way into an account whose address was never
+// proved, then marks the address verified: whoever proved it now is the only
+// one left with access. The memberships stay.
+func ResetUserAccessOn(ctx context.Context, idb bun.IDB, userUID string, now time.Time) error {
+	return idb.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		// The other contacts (phone, Telegram, another address) are not known to
+		// be theirs either, and one of them can sign in.
+		if _, err := tx.NewDelete().
+			Model((*models.UserContact)(nil)).
+			Where("user_uid = ?", userUID).
+			Where("NOT (type = ? AND lower(value) = (SELECT lower(email) FROM users WHERE uid = ?))",
+				models.UserContactTypeEmail, userUID).
+			ForceDelete().
+			Exec(ctx); err != nil {
+			return fmt.Errorf("delete user contacts: %w", err)
+		}
+
+		for _, model := range []any{
+			(*models.UserProvider)(nil), (*models.SSOIdentity)(nil),
+			(*models.UserPasskey)(nil), (*models.UserToken)(nil),
+		} {
+			if _, err := tx.NewDelete().Model(model).Where("user_uid = ?", userUID).Exec(ctx); err != nil {
+				return fmt.Errorf("delete %T: %w", model, err)
+			}
+		}
+
+		_, err := tx.NewUpdate().
+			Model((*models.User)(nil)).
+			Where("uid = ?", userUID).
+			Set("password_hash = NULL").
+			Set("totp_secret = NULL").
+			Set("totp_enabled = ?", false).
+			Set("totp_recovery_codes = NULL").
+			Set("must_change_password = ?", false).
+			Set("email_verified_at = ?", now).
+			Set("updated_at = ?", now).
+			Exec(ctx)
+		if err != nil {
+			return fmt.Errorf("reset the account: %w", err)
+		}
+
+		return nil
+	})
+}
+
+// ReleaseUserAddressOn takes its address from an account, for the person who has
+// it now. The former owner is no longer paged there either.
+func ReleaseUserAddressOn(ctx context.Context, idb bun.IDB, userUID string, now time.Time) error {
+	return idb.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if _, err := tx.NewDelete().
+			Model((*models.UserContact)(nil)).
+			Where("user_uid = ?", userUID).
+			Where("type = ? AND lower(value) = (SELECT lower(email) FROM users WHERE uid = ?)",
+				models.UserContactTypeEmail, userUID).
+			ForceDelete().
+			Exec(ctx); err != nil {
+			return fmt.Errorf("delete user contacts: %w", err)
+		}
+
+		_, err := tx.NewUpdate().
+			Model((*models.User)(nil)).
+			Where("uid = ?", userUID).
+			Set("email = ?", ReleasedUserEmail(userUID)).
+			Set("email_verified_at = NULL").
+			Set("updated_at = ?", now).
+			Exec(ctx)
+		if err != nil {
+			return fmt.Errorf("release the address: %w", err)
+		}
+
+		return nil
+	})
+}

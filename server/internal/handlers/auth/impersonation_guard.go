@@ -34,6 +34,11 @@ const (
 	ImpersonationPatternOrgDomains       = "/api/v1/orgs/{org}/domains"
 	ImpersonationPatternOrgDomain        = "/api/v1/orgs/{org}/domains/{domainUid}"
 	ImpersonationPatternOrgDomainCheck   = "/api/v1/orgs/{org}/domains/{domainUid}/check"
+	ImpersonationPatternIdentityProvider = "/api/v1/orgs/{org}/identity-provider"
+	ImpersonationPatternIDPDraft         = "/api/v1/orgs/{org}/identity-provider/draft"
+	ImpersonationPatternIDPTest          = "/api/v1/orgs/{org}/identity-provider/test"
+	ImpersonationPatternIDPActivate      = "/api/v1/orgs/{org}/identity-provider/activate"
+	ImpersonationPatternIDPRefusal       = "/api/v1/orgs/{org}/identity-provider/refusals/{refusalUid}/resolve"
 	ImpersonationPatternImpersonate      = "/api/v1/system/users/{uid}/impersonate"
 	ImpersonationPatternDiscordLink      = "/api/v1/orgs/{org}/users/me/discord/link-start"
 	ImpersonationPatternDiscordConnect   = "/api/v1/orgs/{org}/users/me/discord/connect"
@@ -74,6 +79,14 @@ var impersonationForbiddenRoutes = []demoAllowedRoute{
 	{http.MethodPost, ImpersonationPatternOrgDomains},
 	{http.MethodPost, ImpersonationPatternOrgDomainCheck},
 	{http.MethodDelete, ImpersonationPatternOrgDomain},
+	{http.MethodPost, ImpersonationPatternIdentityProvider},
+	{http.MethodPatch, ImpersonationPatternIdentityProvider},
+	{http.MethodDelete, ImpersonationPatternIdentityProvider},
+	{http.MethodPut, ImpersonationPatternIDPDraft},
+	{http.MethodDelete, ImpersonationPatternIDPDraft},
+	{http.MethodPost, ImpersonationPatternIDPTest},
+	{http.MethodPost, ImpersonationPatternIDPActivate},
+	{http.MethodPost, ImpersonationPatternIDPRefusal},
 	// Accepting an invitation creates a membership for the target (the admin
 	// joining an org as them) and mints a session (spec 2026-10-16-06).
 	{http.MethodPost, ImpersonationPathAcceptInvite},

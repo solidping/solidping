@@ -201,6 +201,7 @@ func orgConnectionLinks(t *testing.T, fix *fixture, connection *models.SSOConnec
 
 	orgIdentities(t, fix, connection, second)
 	orgRefusals(t, fix, connection)
+	userAccess(t, fix, second)
 
 	must.NoError(svc.DeleteSSOConnection(ctx, connection.UID))
 
@@ -274,4 +275,70 @@ func orgRefusals(t *testing.T, fix *fixture, connection *models.SSOConnection) {
 	must.Nil(refusals[0].Email)
 
 	must.NoError(svc.DeleteSSORefusal(ctx, refusals[0].UID))
+}
+
+func userAccess(t *testing.T, fix *fixture, connection *models.SSOConnection) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+
+	squatted := models.NewUser("Sso-Squatted@acme.com")
+	hash := "hash"
+	squatted.PasswordHash, squatted.TOTPEnabled = &hash, true
+	must.NoError(svc.CreateUser(ctx, squatted))
+
+	add := func(kind, value string) {
+		must.NoError(svc.UpsertUserContact(ctx, models.NewUserContact(squatted.UID, fix.org.UID, kind, value, value)))
+	}
+	add(models.UserContactTypeEmail, "sso-squatted@acme.com")
+	add(models.UserContactTypeEmail, "somebody@else.com")
+
+	must.NoError(svc.CreateUserProvider(ctx, models.NewUserProvider(squatted.UID, models.ProviderTypeGitHub, "sso-gh")))
+	must.NoError(svc.SaveSSOIdentity(ctx, models.NewSSOIdentity(connection.UID, squatted.UID, "sub-9", squatted.Email)))
+	must.NoError(svc.CreateUserToken(ctx,
+		models.NewUserToken(squatted.UID, &fix.org.UID, "pat_sso_squatted", models.TokenTypePAT)))
+
+	must.NoError(svc.ResetUserAccess(ctx, squatted.UID, time.Now()))
+
+	user, err := svc.GetUser(ctx, squatted.UID)
+	must.NoError(err)
+	must.Nil(user.PasswordHash)
+	must.False(user.TOTPEnabled)
+	must.NotNil(user.EmailVerifiedAt)
+
+	must.Equal(1, pagedBy(t, svc, "sso-squatted@acme.com"), "their own address stays")
+	must.Zero(pagedBy(t, svc, "somebody@else.com"))
+
+	providers, err := svc.ListUserProvidersByUser(ctx, squatted.UID)
+	must.NoError(err)
+	must.Empty(providers)
+
+	links, err := svc.ListSSOIdentitiesByUser(ctx, squatted.UID)
+	must.NoError(err)
+	must.Empty(links)
+
+	tokens, err := svc.ListUserTokens(ctx, squatted.UID)
+	must.NoError(err)
+	must.Empty(tokens)
+
+	must.NoError(svc.ReleaseUserAddress(ctx, squatted.UID, time.Now()))
+
+	user, err = svc.GetUser(ctx, squatted.UID)
+	must.NoError(err)
+	must.Equal(db.ReleasedUserEmail(squatted.UID), user.Email)
+	must.Nil(user.EmailVerifiedAt)
+
+	must.Zero(pagedBy(t, svc, "sso-squatted@acme.com"))
+}
+
+// pagedBy counts the accounts an address pages.
+func pagedBy(t *testing.T, svc db.Service, address string) int {
+	t.Helper()
+
+	contacts, err := svc.ListUserContactsByTypeValue(t.Context(), models.UserContactTypeEmail, address)
+	require.NoError(t, err)
+
+	return len(contacts)
 }

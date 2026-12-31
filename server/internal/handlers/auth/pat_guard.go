@@ -120,6 +120,17 @@ var patForbiddenRoutes = []demoAllowedRoute{
 	// The SCIM token creates members and gives them their role: its holder can
 	// make themselves an admin of the organization.
 	{http.MethodPost, ImpersonationPatternSCIMToken},
+	// Whoever writes the identity provider of an organization signs in to the
+	// accounts of its domains: a stolen token could plug another one. It can
+	// still read it, and manage the domains.
+	{http.MethodPost, ImpersonationPatternIdentityProvider},
+	{http.MethodPatch, ImpersonationPatternIdentityProvider},
+	{http.MethodDelete, ImpersonationPatternIdentityProvider},
+	{http.MethodPut, ImpersonationPatternIDPDraft},
+	{http.MethodDelete, ImpersonationPatternIDPDraft},
+	{http.MethodPost, ImpersonationPatternIDPTest},
+	{http.MethodPost, ImpersonationPatternIDPActivate},
+	{http.MethodPost, ImpersonationPatternIDPRefusal},
 	// Impersonation mints a token acting as someone else.
 	{http.MethodPost, ImpersonationPatternImpersonate},
 	// Deleting the account erases every credential of the owner: a token

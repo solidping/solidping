@@ -1198,12 +1198,17 @@ func (s *Service) startSession(
 		return ErrPATForbidden
 	}
 
+	if refreshToken.ExpiresAt != nil {
+		expiresAt := s.capConnectionSession(ctx, signInOf(refreshToken), *refreshToken.ExpiresAt)
+		refreshToken.ExpiresAt = &expiresAt
+	}
+
 	if err := s.db.CreateUserToken(ctx, refreshToken); err != nil {
 		return err
 	}
 
 	s.enforceSessionCap(ctx, actor.UID)
-	s.recordLoginSucceeded(ctx, actor, org, role, method, authContext)
+	s.recordLoginSucceeded(ctx, actor, org, role, shownMethod(method), authContext)
 
 	return nil
 }
@@ -1737,7 +1742,7 @@ func (s *Service) slideSessionExpiry(ctx context.Context, token *models.UserToke
 		orgUID = *token.OrganizationUID
 	}
 
-	newExpiresAt := s.refreshTokenExpiry(ctx, orgUID, token.CreatedAt, now)
+	newExpiresAt := s.capConnectionSession(ctx, signInOf(token), s.refreshTokenExpiry(ctx, orgUID, token.CreatedAt, now))
 	update := models.UserTokenUpdate{LastActiveAt: &now, ExpiresAt: &newExpiresAt}
 
 	if updateErr := s.db.UpdateUserToken(ctx, token.UID, update); updateErr != nil {
@@ -2867,7 +2872,7 @@ func (s *Service) GenerateTokensForOAuth(
 		createdWith = map[string]any{}
 	}
 
-	createdWith[keyMethod] = method
+	createdWith[keyMethod] = shownMethod(method)
 	refreshToken.Properties = models.JSONMap{keyCreatedWith: createdWith}
 
 	// A federated sign-in proves no second factor of SolidPing's own: a TOTP

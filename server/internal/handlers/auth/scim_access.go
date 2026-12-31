@@ -94,13 +94,8 @@ func (s *Service) RevokeOrgTokens(ctx context.Context, orgUID, userUID string) e
 			continue
 		}
 
-		if _, err := s.db.DeleteUserToken(ctx, token.UID); err != nil {
-			return fmt.Errorf("failed to delete token: %w", err)
-		}
-
-		if token.Type == models.TokenTypePAT {
-			s.evictPAT(token.TokenHash)
-			s.broadcastPATRevoked(ctx, token.TokenHash)
+		if err := s.dropToken(ctx, token); err != nil {
+			return err
 		}
 	}
 

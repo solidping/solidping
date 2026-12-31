@@ -132,6 +132,7 @@ password
 ldap
 passkey
 oidc
+org_oidc
 saml
 github
 gitlab

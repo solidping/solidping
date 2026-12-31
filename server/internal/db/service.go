@@ -1469,6 +1469,13 @@ type Service interface {
 	ListSSORefusals(ctx context.Context, connectionUID string) ([]*models.SSORefusal, error)
 	// DeleteSSORefusal deletes a refusal that was dealt with.
 	DeleteSSORefusal(ctx context.Context, uid string) error
+	// ResetUserAccess drops every way into an account whose address was never
+	// proved (password, second factors, links, contacts, tokens), then marks the
+	// address verified.
+	ResetUserAccess(ctx context.Context, userUID string, now time.Time) error
+	// ReleaseUserAddress takes its address from an account, for the person who has
+	// it now.
+	ReleaseUserAddress(ctx context.Context, userUID string, now time.Time) error
 
 	// Teams (spec 2026-12-08-03): named lists of organization members, linked
 	// to entities with a view or edit right that only adds to the org role.

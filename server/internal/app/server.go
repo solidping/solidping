@@ -1200,7 +1200,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	orgTeams.DELETE("/:team/links/:entityType/:entityUid", teamsHandler.RemoveLink)
 
 	s.registerSCIMRoutes(api, orgOwnerGroup, scim.NewHandler(scimService, s.config))
-	s.registerSSOConnectionRoutes(orgOwnerGroup)
+	s.registerSSOConnectionRoutes(api, orgOwnerGroup)
 
 	// Org membership requests (protected, admin-only checked in handler)
 	orgMembershipRequests := orgGroup("/orgs/:org/membership-requests")
@@ -1217,6 +1217,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	// Auth providers endpoint (public)
 	providersHandler := auth.NewProvidersHandler(s.config, passkeyService.Enabled)
 	providersHandler.SetLocalLoginResolver(s.authService.LocalLoginEnabled)
+	providersHandler.SetConnectionResolver(s.sso)
 	api.GET("/auth/providers", providersHandler.ListProviders)
 
 	// Public, unauthenticated config blob the SPA reads at boot (spec

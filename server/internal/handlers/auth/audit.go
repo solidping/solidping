@@ -216,6 +216,7 @@ func authMethods() []string {
 		// Federated connectors — the same constants the signup analytics use,
 		// so a connector cannot be labeled one way here and another there.
 		signupMethodOIDC,
+		AuthMethodOrgOIDC,
 		signupMethodSAML,
 		signupMethodGitHub,
 		signupMethodGitLab,

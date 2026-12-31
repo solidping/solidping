@@ -50,7 +50,7 @@ func (h *Handler) GetDomain(writer http.ResponseWriter, req *http.Request) error
 func (h *Handler) AddDomain(writer http.ResponseWriter, req *http.Request) error {
 	var body AddDomainRequest
 	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
-		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, "Invalid JSON body")
+		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, messageInvalidJSON)
 	}
 
 	domain, err := h.svc.AddDomain(req.Context(), httpx.Param(req, paramOrg), body.Domain)
@@ -67,14 +67,8 @@ func (h *Handler) CheckDomain(writer http.ResponseWriter, req *http.Request) err
 
 // RemoveDomain serves DELETE /orgs/:org/domains/:domainUid.
 func (h *Handler) RemoveDomain(writer http.ResponseWriter, req *http.Request) error {
-	err := h.svc.RemoveDomain(req.Context(), httpx.Param(req, paramOrg), httpx.Param(req, paramDomainUID))
-	if err != nil {
-		return h.fail(writer, req, err)
-	}
-
-	writer.WriteHeader(http.StatusNoContent)
-
-	return nil
+	return h.done(writer, req,
+		h.svc.RemoveDomain(req.Context(), httpx.Param(req, paramOrg), httpx.Param(req, paramDomainUID)))
 }
 
 func (h *Handler) answer(writer http.ResponseWriter, req *http.Request, status int, data any, err error) error {
@@ -86,6 +80,10 @@ func (h *Handler) answer(writer http.ResponseWriter, req *http.Request, status i
 }
 
 func (h *Handler) fail(writer http.ResponseWriter, req *http.Request, err error) error {
+	if known, answered := h.failConnection(writer, req, err); known {
+		return answered
+	}
+
 	switch {
 	case errors.Is(err, ErrOrganizationNotFound):
 		return h.WriteErrorErr(writer, req, http.StatusNotFound,

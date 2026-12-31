@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"time"
 
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -120,4 +121,15 @@ func (s *Service) ListSSORefusals(ctx context.Context, connectionUID string) ([]
 // DeleteSSORefusal deletes a refusal that was dealt with.
 func (s *Service) DeleteSSORefusal(ctx context.Context, uid string) error {
 	return db.DeleteSSORefusalOn(ctx, s.db, uid)
+}
+
+// ResetUserAccess drops every way into an account whose address was never
+// proved. See db.ResetUserAccessOn.
+func (s *Service) ResetUserAccess(ctx context.Context, userUID string, now time.Time) error {
+	return db.ResetUserAccessOn(ctx, s.db, userUID, now)
+}
+
+// ReleaseUserAddress takes its address from an account. See db.ReleaseUserAddressOn.
+func (s *Service) ReleaseUserAddress(ctx context.Context, userUID string, now time.Time) error {
+	return db.ReleaseUserAddressOn(ctx, s.db, userUID, now)
 }

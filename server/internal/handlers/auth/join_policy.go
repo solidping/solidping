@@ -135,6 +135,10 @@ type loginOptions struct {
 	// member of those groups, whom syncGroupRoles makes owner, so a random
 	// IdP user signing in first cannot take the instance over.
 	skipBootstrap bool
+
+	// connection is set by a sign-in with the connection of the organization
+	// (WithConnection).
+	connection *orgConnection
 }
 
 // WithoutOrgBootstrap disables the "first member of an empty org becomes its
@@ -194,6 +198,8 @@ func resolveLoginOptions(opts []LoginOption) loginOptions {
 //     whoever brings an org into existence owns it.
 //  3. Pending invite for the email → joins with the invited role, invite consumed.
 //     Only for a verified email (see emailAdmits).
+//     Then a sign-in with the connection of this very org: joins with the role
+//     of the connection, or goes to rule 6 (see joinByConnection).
 //  4. Slack workspace attestation for the workspace THIS org is linked to →
 //     joins as user (see slackWorkspaceAdmits).
 //  5. Email matches registration.email_pattern → joins as user. Only for a
@@ -257,6 +263,10 @@ func (s *Service) JoinOrgViaLogin(
 		return created, false, nil
 	}
 
+	if connection := resolveLoginOptions(opts).connection; connection != nil {
+		return s.joinOrAskByConnection(ctx, org, user, connection)
+	}
+
 	// Rule 4: the identity provider attested that this user belongs to the
 	// external workspace this very org is linked to.
 	if s.slackWorkspaceAdmits(ctx, org, resolveLoginOptions(opts).slackTeamID) {
@@ -284,7 +294,31 @@ func (s *Service) JoinOrgViaLogin(
 		return created, false, createErr
 	}
 
-	// Rule 6: not admitted. Fall back to the membership-request flow.
+	pending, reqErr := s.requestMembership(ctx, org, user)
+
+	return nil, pending, reqErr
+}
+
+// joinOrAskByConnection admits somebody the connection of the organization
+// signed in, or asks an admin.
+func (s *Service) joinOrAskByConnection(
+	ctx context.Context, org *models.Organization, user *models.User, connection *orgConnection,
+) (*models.OrganizationMember, bool, error) {
+	created, err := s.joinByConnection(ctx, org.UID, user, connection)
+	if created != nil || err != nil {
+		return created, false, err
+	}
+
+	pending, err := s.requestMembership(ctx, org, user)
+
+	return nil, pending, err
+}
+
+// requestMembership is rule 6 of JoinOrgViaLogin: not admitted, so an admin is
+// asked. It returns true: the person waits.
+func (s *Service) requestMembership(
+	ctx context.Context, org *models.Organization, user *models.User,
+) (bool, error) {
 	slog.InfoContext(ctx, "federated login did not qualify for org membership",
 		"orgUID", org.UID, "userUID", user.UID)
 
@@ -297,14 +331,14 @@ func (s *Service) JoinOrgViaLogin(
 		slog.InfoContext(ctx, "skipping the join request: the org does not admit sign-ins",
 			"orgUID", org.UID, "userUID", user.UID, "orgSlug", org.Slug, "carveOut", reason)
 
-		return nil, true, nil
+		return true, nil
 	}
 
 	if reqErr := s.ensureMembershipRequestForLogin(ctx, org, user.UID); reqErr != nil {
-		return nil, false, reqErr
+		return false, reqErr
 	}
 
-	return nil, true, nil
+	return true, nil
 }
 
 // Reasons an org never accepts membership requests (see
