@@ -27,6 +27,8 @@ SP_AUTH_REGISTRATION_EMAIL_PATTERN=@(yourcompany|partner)\.com$
 
 A sign-up creates the account only once the link in the confirmation email is opened. The link works for 3 days.
 
+- In the browser that signed up, opening the link is enough. In another browser or on another device, the page asks for the password chosen at sign-up. Someone else may have signed up with your address: without that password, no account is created.
+- After 5 wrong passwords the sign-up accepts no more. Sign up again to get a new link.
 - Signing in before that answers `403 EMAIL_NOT_CONFIRMED`, and the sign-in page offers to send the email again. So does the page shown after signing up.
 - "Send it again" mails an address at most once a minute and 5 times in 24 hours. The links already sent keep working.
 - Signing up mails an address at most 5 times in 24 hours, whether or not it has an account and whatever the per-IP limit below. Past that, the sign-up page answers as usual but no email leaves. "Send it again" has its own count, so it still works.
