@@ -8,6 +8,8 @@
   "backToList": "メンテナンスウィンドウ一覧に戻る",
   "edit": "編集",
   "checksCount_other": "{{count}} 件のチェック",
+  "coverage": "合計：{{checks}}",
+  "coverageWithGroups": "合計：{{checks}}（サブグループを含む）",
   "table": {
     "title": "タイトル",
     "schedule": "スケジュール",
@@ -34,7 +36,7 @@
     "detailsTitle": "詳細",
     "scheduleTitle": "スケジュール",
     "affectedTitle": "影響を受けるチェック",
-    "affectedDescription": "ウィンドウが有効な間、これらのチェックとグループのインシデントは抑制されます。",
+    "affectedDescription": "ウィンドウが有効な間、これらのチェックとグループのインシデントは抑制されます。グループにはサブグループも含まれます。",
     "title": "タイトル",
     "titlePlaceholder": "毎週の DB バックアップ",
     "description": "説明",

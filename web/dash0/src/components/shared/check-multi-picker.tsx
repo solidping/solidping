@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { flattenGroupTree, groupPath } from "@/lib/check-group-tree";
 import { cn } from "@/lib/utils";
 
 const SEARCH_DEBOUNCE_MS = 150;
@@ -29,7 +30,8 @@ export interface CheckMultiPickerProps {
 // A multi-select for checks or check groups, rendering the current selection as
 // removable Badge chips. Mirrors the single-value CheckPicker (Popover + search
 // list) but accumulates UIDs. Used by the maintenance-window form, which needs
-// to associate multiple checks AND multiple groups.
+// to associate multiple checks AND multiple groups. Groups follow the tree and
+// read as their path ("Platform / Payments"), like CheckGroupPicker.
 export function CheckMultiPicker({
   org,
   kind,
@@ -66,15 +68,26 @@ export function CheckMultiPicker({
         .filter((c) => c.uid && !excludeUids?.has(c.uid))
         .map((c) => ({
           uid: c.uid,
+          prefix: "",
           label: c.name || c.slug || c.uid,
           secondary: c.name && c.slug ? c.slug : undefined,
         }));
     }
-    const q = debouncedQuery.toLowerCase();
-    return groups
-      .filter((g) => !excludeUids?.has(g.uid))
-      .filter((g) => !q || g.name.toLowerCase().includes(q) || g.slug.toLowerCase().includes(q))
-      .map((g) => ({ uid: g.uid, label: g.name, secondary: g.slug }));
+    const q = debouncedQuery.trim().toLowerCase();
+    return flattenGroupTree(groups)
+      .filter(({ group: g }) => !excludeUids?.has(g.uid))
+      .map(({ group: g }) => ({ group: g, path: groupPath(groups, g.uid) }))
+      .filter(
+        ({ group: g, path }) =>
+          !q || path.toLowerCase().includes(q) || g.slug.toLowerCase().includes(q),
+      )
+      .map(({ group: g, path }) => ({
+        uid: g.uid,
+        // The muted "Platform / " in front of a sub-group's own name.
+        prefix: path.slice(0, path.length - g.name.length),
+        label: g.name,
+        secondary: g.slug,
+      }));
   }, [kind, checkMatches, groups, debouncedQuery, excludeUids]);
 
   // Selected checks that the current search page doesn't cover (an edit form
@@ -223,7 +236,10 @@ export function CheckMultiPicker({
                       <Check
                         className={cn("h-3.5 w-3.5 shrink-0", selected ? "opacity-100" : "opacity-0")}
                       />
-                      <span className="truncate font-medium">{o.label}</span>
+                      <span className="truncate">
+                        {o.prefix && <span className="text-muted-foreground">{o.prefix}</span>}
+                        <span className="font-medium">{o.label}</span>
+                      </span>
                       {o.secondary && (
                         <span className="truncate text-xs text-muted-foreground">
                           {o.secondary}
@@ -242,7 +258,12 @@ export function CheckMultiPicker({
         <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
           {value.map((uid) => (
             <Badge key={uid} variant="secondary" className="gap-1 pr-1">
-              <span className="truncate max-w-[12rem]">{labelForChip(uid)}</span>
+              <span
+                className="truncate max-w-[12rem]"
+                title={kind === "groups" ? groupPath(groups, uid) || undefined : undefined}
+              >
+                {labelForChip(uid)}
+              </span>
               <button
                 type="button"
                 onClick={() => remove(uid)}

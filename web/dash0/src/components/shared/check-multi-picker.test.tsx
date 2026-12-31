@@ -183,3 +183,32 @@ describe("CheckMultiPicker excludeUids", () => {
     expect(screen.queryByTestId("picker-option-skip-1")).toBeNull();
   });
 });
+
+describe("CheckMultiPicker groups", () => {
+  it("lists the groups as a tree, each sub-group with its path", () => {
+    mockChecks([]);
+    mockByUids([]);
+    vi.mocked(hooks.useCheckGroups).mockReturnValue({
+      data: [
+        { uid: "g-api", name: "API", slug: "api", sortOrder: 0, parentUid: "g-platform" },
+        { uid: "g-billing", name: "Billing", slug: "billing", sortOrder: 0 },
+        { uid: "g-platform", name: "Platform", slug: "platform", sortOrder: 1 },
+      ],
+    } as never);
+
+    render(
+      <CheckMultiPicker
+        org="acme"
+        kind="groups"
+        value={["g-api"]}
+        onChange={() => {}}
+        data-testid="picker"
+      />,
+    );
+    fireEvent.click(screen.getAllByRole("button")[0]);
+
+    const options = screen.getAllByTestId(/^picker-option-/).map((o) => o.textContent);
+    expect(options).toEqual(["Billingbilling", "Platformplatform", "Platform / APIapi"]);
+    expect(screen.getByTitle("Platform / API").textContent).toBe("API");
+  });
+});

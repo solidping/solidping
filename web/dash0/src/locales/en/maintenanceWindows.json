@@ -9,6 +9,8 @@
   "edit": "Edit",
   "checksCount_one": "{{count}} check",
   "checksCount_other": "{{count}} checks",
+  "coverage": "Total: {{checks}}",
+  "coverageWithGroups": "Total: {{checks}}, sub-groups included",
   "table": {
     "title": "Title",
     "schedule": "Schedule",
@@ -35,7 +37,7 @@
     "detailsTitle": "Details",
     "scheduleTitle": "Schedule",
     "affectedTitle": "Affected checks",
-    "affectedDescription": "Incidents for these checks and groups are suppressed while the window is active.",
+    "affectedDescription": "Incidents for these checks and groups are suppressed while the window is active. A group includes its sub-groups.",
     "title": "Title",
     "titlePlaceholder": "Weekly DB backup",
     "description": "Description",

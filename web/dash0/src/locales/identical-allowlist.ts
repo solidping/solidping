@@ -834,6 +834,7 @@ export const DASH0_IDENTICAL_ALLOWLIST: IdenticalAllowlist = {
   "incidents:communicate.check.label": ["nl"], // "Check"
   "incidents:communicate.check.down": ["nl"], // "Down"
   "integrations:form.twilioAuthToken": ["nl"], // "Auth token"
+  "maintenanceWindows:coverage": ["es", "pt-BR", "pt-PT"], // "Total: {{checks}}"
   "maintenanceWindows:checksCount_one": ["nl"], // "{{count}} check"
   "maintenanceWindows:checksCount_other": ["nl"], // "{{count}} checks"
   "maintenanceWindows:checksLabel_one": ["nl"], // "check"
