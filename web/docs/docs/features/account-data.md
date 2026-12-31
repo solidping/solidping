@@ -40,6 +40,11 @@ export them from the organization.
   history of each organization (incidents you acknowledged, for example) stays
   consistent.
 
+An organization whose identity provider manages its members over
+[SCIM](../configuration/scim.md) keeps its own record of you, with your name as
+the identity provider sent it and your email address, so that somebody it removed
+cannot come back with a new account.
+
 If you are the only owner of an organization, the deletion is refused and names
 the organization: delete it or make someone else owner first.
 

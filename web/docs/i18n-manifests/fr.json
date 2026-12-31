@@ -55,8 +55,8 @@
       "translatedHash": "sha256:85c861d6458b0768fb845d44c8718b2a35df03d73e0c2f2be86491cd5f0a57a1"
     },
     "configuration/scim.md": {
-      "sourceHash": "sha256:dbe357461e89980764ae1a63dcb42edad709e4e18d8dd99c33bf8344040a05a6",
-      "translatedHash": "sha256:952be96b35b251b2899746369828105c7c66116352649793841fac56efdf3079"
+      "sourceHash": "sha256:0141e1afffa8d78eee6cb1130a413c6146ca45e42c4068fa078b05191e30998c",
+      "translatedHash": "sha256:84e8d659e4b3d66a4e24d369ada3da0c492feefbee831046a463a3932aedd95d"
     },
     "configuration/security-headers.md": {
       "sourceHash": "sha256:1ceef7d9719336ba5fa64fce397bfd9ac4d9855311875bd22ca94bec355910d1",
@@ -91,8 +91,8 @@
       "translatedHash": "sha256:c5aa9dfc05dcfee7b5bb5d9ca4955a022c7bcd7e628636899221b591b79a8345"
     },
     "features/account-data.md": {
-      "sourceHash": "sha256:53821db0b25ed91c0bb43cb48ddea3421f3a40de9af6085e33ba92791b5eb24a",
-      "translatedHash": "sha256:11b2a627d036d2ec20f1ba8c9596630c7df837079c1d2a783e4382ece0ae592e"
+      "sourceHash": "sha256:240e0c47a29a83c1494dd8a58578880757320bcbfa7ea29f48861e4292a3cb3b",
+      "translatedHash": "sha256:6b40512d005dc4e40670382afa8d02ce80f80eff1d3960295d9cc359d69f58a2"
     },
     "features/ai-agent-a2a.md": {
       "sourceHash": "sha256:877f377059eb7f97759b0a65e716e3ac9968e99549aa27e163990ed193a483a3",

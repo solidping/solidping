@@ -41,6 +41,11 @@ non à la personne : exportez-les depuis l'organisation.
   comme placeholder anonyme afin que l'historique de chaque organisation (les
   incidents que vous avez accusés réception, par exemple) reste cohérent.
 
+Une organisation dont le fournisseur d'identité gère les membres par
+[SCIM](../configuration/scim.md) garde sa propre fiche à votre sujet, avec votre
+nom tel que le fournisseur d'identité l'a envoyé et votre adresse e-mail, pour
+qu'une personne qu'il a retirée ne puisse pas revenir avec un nouveau compte.
+
 Si vous êtes le seul propriétaire d'une organisation, la suppression est
 refusée et nomme l'organisation : supprimez-la ou désignez d'abord quelqu'un
 d'autre comme propriétaire.
