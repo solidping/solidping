@@ -56,7 +56,7 @@ their own single sign-on and two-factor requirements.
 
 ### 1. Verified domains
 
-- `org_domains`: domain, token, `verified_at`, `last_checked_at`, failures, `managed_from`.
+- `org_domains`: domain, token, `verified_at`, `last_checked_at`, failures, `managed_at`.
 - Proof: a TXT record on `_solidping-challenge.acme.com` holding the token. A new lookup:
   `internal/domainverify` only knows CNAME.
 - The page shows the record as separate fields to copy: type, name (full, and relative to the zone), value. The value
@@ -150,13 +150,12 @@ their own single sign-on and two-factor requirements.
   service accounts and demo users are not concerned: not counted, not notified, not refused.
 - The list says which members have already signed in with the connection. The others are who would be blocked: a person
   not assigned in the provider, or a shared address such as `ops@acme.com`.
-- It applies 14 days later. Each person gets an email with the date and the way to move what is theirs to another
-  address: change the email of the account, or make a second account owner of a personal organization. An email
-  change asks for the password, so the email tells people who only sign in with a provider to set one first, with
-  a password reset. It names the organization and a contact, and the owner reads it before it leaves: an unexpected
-  email about passwords looks like phishing. It applies at once when no concerned account belongs to another
-  organization.
-- From that date, for every account of the domain:
+- It applies at once. There is no notice period: it would need reminders, a rule for the accounts created meanwhile, and
+  a way to move to another address before the deadline, to protect something the switch does not destroy. Nothing is
+  deleted, passwords are kept, and turning it off gives everybody their usual methods back.
+- Each concerned account gets one email when it is turned on: which organization manages the domain, that they now sign
+  in with its provider, and who to contact. A person who is refused reads the same on the sign-in page.
+- From then on, for every account of the domain:
   - A session opened another way is refused, everywhere, including the ones already open
     (403 `SSO_REQUIRED`, with the address of the connection).
   - Password, provider and passkey sign-in, sign-up, password reset and invitations with a password are refused, and
@@ -174,7 +173,6 @@ their own single sign-on and two-factor requirements.
 - Provider down: the owners of the organization that manages the domain sign in with a passkey, or a password plus an
   authenticator app. The settings warn when no owner can. When all of them are locked out, a super admin turns the
   switch off, on the hosted service after a new TXT record proves who is asking.
-- Turning it off gives the usual methods back; passwords were kept.
 - The connection cannot be deleted while it manages a domain. Deleting the organization releases its domains.
 
 ### 6. SCIM on the hosted service
@@ -259,6 +257,8 @@ Until step 3, an account outside the domains is refused by the connection.
       organizations too.
 - [ ] On the hosted service, SCIM refuses an address outside the verified domains that is not a member, and refuses
       everything to an organization without a verified domain.
+- [ ] Turning the switch on sends one email to each concerned account, and turning it off lets them sign in with their
+      old password again.
 - [ ] Turning the switch on neither counts, notifies nor blocks a service account.
 - [ ] Without SCIM, the session of somebody disabled in the provider ends within the session length.
 - [ ] Provider down: an owner with a passkey gets in, a member does not.
@@ -275,9 +275,9 @@ Until step 3, an account outside the domains is refused by the connection.
 - Exceptions to a managed domain, for shared addresses or a wall screen? Recommended: none. The list of members who never
   used the connection shows them beforehand, a kiosk or API token covers most of them, and an exception is a
   password that outlives the person who knew it.
-- 14 days of notice: right length, or chosen by the owner? Recommended: fixed.
 - A company with several organizations: only the one holding the domain can require the connection. Letting the
   others accept it can wait for a request.
-- The person who leaves loses what they kept under their work address. The notice covers those who were there before.
-  Later ones get no personal organization by themselves (`ensurePersonalOrg` only creates one for somebody without any),
-  but can still create an organization by hand. Recommended: refuse it to a managed account.
+- Somebody with an organization of their own under their work address loses it when they leave, or at once if the provider
+  does not know them. Recommended: a super admin moves the account to another address on request, as today. New
+  accounts get no personal organization by themselves (`ensurePersonalOrg` only creates one for somebody without any), but
+  can still create an organization by hand: refuse it to a managed account.
