@@ -8,6 +8,8 @@
   "backToList": "返回维护窗口列表",
   "edit": "编辑",
   "checksCount_other": "{{count}} 个监控项",
+  "coverage": "共 {{checks}}",
+  "coverageWithGroups": "共 {{checks}}（包含子分组）",
   "table": {
     "title": "标题",
     "schedule": "计划",
@@ -34,7 +36,7 @@
     "detailsTitle": "详情",
     "scheduleTitle": "计划",
     "affectedTitle": "受影响的监控项",
-    "affectedDescription": "窗口生效期间，这些监控项和监控分组的故障告警会暂停。",
+    "affectedDescription": "窗口生效期间，这些监控项和监控分组的故障告警会暂停。分组包含其子分组。",
     "title": "标题",
     "titlePlaceholder": "每周数据库备份",
     "description": "描述",

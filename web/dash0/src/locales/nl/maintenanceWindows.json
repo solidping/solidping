@@ -9,6 +9,8 @@
   "edit": "Bewerken",
   "checksCount_one": "{{count}} check",
   "checksCount_other": "{{count}} checks",
+  "coverage": "Totaal: {{checks}}",
+  "coverageWithGroups": "Totaal: {{checks}}, inclusief subgroepen",
   "table": {
     "title": "Titel",
     "schedule": "Planning",
@@ -35,7 +37,7 @@
     "detailsTitle": "Details",
     "scheduleTitle": "Planning",
     "affectedTitle": "Getroffen checks",
-    "affectedDescription": "Incidenten voor deze checks en groepen worden onderdrukt zolang het venster actief is.",
+    "affectedDescription": "Incidenten voor deze checks en groepen worden onderdrukt zolang het venster actief is. Een groep omvat ook de subgroepen.",
     "title": "Titel",
     "titlePlaceholder": "Wekelijkse back-up van de database",
     "description": "Beschrijving",

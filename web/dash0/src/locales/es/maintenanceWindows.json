@@ -9,6 +9,8 @@
   "edit": "Editar",
   "checksCount_one": "{{count}} comprobación",
   "checksCount_other": "{{count}} comprobaciones",
+  "coverage": "Total: {{checks}}",
+  "coverageWithGroups": "Total: {{checks}}, subgrupos incluidos",
   "table": {
     "title": "Título",
     "schedule": "Programación",
@@ -35,7 +37,7 @@
     "detailsTitle": "Detalles",
     "scheduleTitle": "Programación",
     "affectedTitle": "Comprobaciones afectadas",
-    "affectedDescription": "Los incidentes de estas comprobaciones y grupos se suprimen mientras la ventana está activa.",
+    "affectedDescription": "Los incidentes de estas comprobaciones y grupos se suprimen mientras la ventana está activa. Un grupo incluye sus subgrupos.",
     "title": "Título",
     "titlePlaceholder": "Copia de seguridad semanal de la BD",
     "description": "Descripción",

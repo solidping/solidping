@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CheckMultiPicker } from "@/components/shared/check-multi-picker";
+import { MaintenanceCoverage } from "@/components/shared/maintenance-coverage";
 import { MaintenanceScheduleSummary } from "@/components/shared/maintenance-schedule-summary";
 import { TimezoneCombobox } from "@/components/shared/timezone-combobox";
 import {
@@ -905,6 +906,12 @@ export function MaintenanceWindowForm({
               data-testid="mw-groups-select"
             />
           </div>
+          <MaintenanceCoverage
+            org={org}
+            checkUids={checkUids}
+            checkGroupUids={checkGroupUids}
+            data-testid="mw-coverage"
+          />
         </CardContent>
       </Card>
 

@@ -8,6 +8,8 @@
   "backToList": "유지보수 기간 목록으로",
   "edit": "편집",
   "checksCount_other": "{{count}}개의 체크",
+  "coverage": "합계: {{checks}}",
+  "coverageWithGroups": "합계: {{checks}} (하위 그룹 포함)",
   "table": {
     "title": "제목",
     "schedule": "일정",
@@ -34,7 +36,7 @@
     "detailsTitle": "세부 정보",
     "scheduleTitle": "일정",
     "affectedTitle": "영향을 받는 체크",
-    "affectedDescription": "기간이 활성화되어 있는 동안 이 체크와 그룹의 인시던트는 일시 중지됩니다.",
+    "affectedDescription": "기간이 활성화되어 있는 동안 이 체크와 그룹의 인시던트는 일시 중지됩니다. 그룹에는 하위 그룹도 포함됩니다.",
     "title": "제목",
     "titlePlaceholder": "주간 DB 백업",
     "description": "설명",

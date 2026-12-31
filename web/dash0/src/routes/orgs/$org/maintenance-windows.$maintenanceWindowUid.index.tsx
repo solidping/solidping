@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { QueryErrorView } from "@/components/shared/error-views";
+import { MaintenanceCoverage } from "@/components/shared/maintenance-coverage";
 import { MaintenanceScheduleSummary } from "@/components/shared/maintenance-schedule-summary";
 import { ApiError } from "@/api/client";
 import {
@@ -429,6 +430,12 @@ function MaintenanceWindowDetailPage() {
       <Card>
         <CardHeader>
           <CardTitle>{t("maintenanceWindows:detail.affectedChecks")}</CardTitle>
+          <MaintenanceCoverage
+            org={org}
+            checkUids={affectedChecks.map((a) => a.checkUid!)}
+            checkGroupUids={affectedGroups.map((a) => a.checkGroupUid!)}
+            data-testid="mw-detail-coverage"
+          />
         </CardHeader>
         <CardContent>
           {affectedChecks.length === 0 && affectedGroups.length === 0 ? (

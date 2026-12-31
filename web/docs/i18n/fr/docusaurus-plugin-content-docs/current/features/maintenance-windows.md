@@ -75,7 +75,7 @@ lecture seule, calculés par le serveur :
 Une fenêtre de maintenance peut s'appliquer à :
 
 - **Des contrôles précis** — seuls les contrôles listés sont supprimés
-- **Des groupes de contrôles** — chaque contrôle du groupe est supprimé
+- **Des groupes de contrôles** — chaque contrôle du groupe et de ses sous-groupes est supprimé
 - **Toute l'organisation** — quand aucun contrôle ni groupe n'est attaché, tous
   les contrôles sont supprimés
 

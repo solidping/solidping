@@ -63,7 +63,7 @@ Every maintenance window returned by the API also carries two read-only, server-
 A maintenance window can apply to:
 
 - **Specific checks** — only the listed checks are suppressed
-- **Check groups** — every check in the group is suppressed
+- **Check groups** — every check in the group and its sub-groups is suppressed
 - **The whole organization** — when no checks or groups are attached, all checks are suppressed
 
 ## Publishing on status pages

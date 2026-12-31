@@ -9,6 +9,8 @@
   "edit": "Modifier",
   "checksCount_one": "{{count}} contrôle",
   "checksCount_other": "{{count}} contrôles",
+  "coverage": "Total : {{checks}}",
+  "coverageWithGroups": "Total : {{checks}}, sous-groupes compris",
   "table": {
     "title": "Titre",
     "schedule": "Planification",
@@ -35,7 +37,7 @@
     "detailsTitle": "Détails",
     "scheduleTitle": "Planification",
     "affectedTitle": "Contrôles concernés",
-    "affectedDescription": "Les incidents de ces contrôles et groupes sont supprimés lorsque la fenêtre est active.",
+    "affectedDescription": "Les incidents de ces contrôles et groupes sont supprimés lorsque la fenêtre est active. Un groupe inclut ses sous-groupes.",
     "title": "Titre",
     "titlePlaceholder": "Sauvegarde hebdomadaire de la base",
     "description": "Description",
