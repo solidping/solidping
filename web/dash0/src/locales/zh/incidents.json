@@ -253,7 +253,8 @@
   "rollup": {
     "causedByActive": "已归并到 <strong>{{parent}}</strong> 故障下，根因故障未解决期间会暂停告警通知。",
     "parentLoading": "根因故障",
-    "causedByPast": "这个故障在 {{resolvedAt}} 之前归并在 {{parent}} 下。当时已触发告警通知。",
+    "causedByPast": "这个故障在 {{resolvedAt}} 之前归并在 <strong>{{parent}}</strong> 下。当时已触发告警通知。",
+    "causedByDegraded": "该监控项在发生故障之前处于降级状态。<cause>查看降级故障</cause>。",
     "blastRadiusTitle": "影响范围（{{count}} 个受影响）",
     "blastRadiusFooter": "这个故障解决时，任何仍处于故障状态的子故障都会触发告警通知。",
     "blastRadiusEmpty": "当前没有归并到这个故障下的子故障。",

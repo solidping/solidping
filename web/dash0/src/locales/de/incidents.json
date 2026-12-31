@@ -253,7 +253,8 @@
   "rollup": {
     "causedByActive": "Zusammengefasst unter dem Vorfall <strong>{{parent}}</strong> — Benachrichtigungen sind unterdrückt, während die Ursache offen ist.",
     "parentLoading": "der Ursachen-Vorfall",
-    "causedByPast": "Dieser Vorfall war bis {{resolvedAt}} unter {{parent}} zusammengefasst. Die Benachrichtigung erfolgte dann.",
+    "causedByPast": "Dieser Vorfall war bis {{resolvedAt}} unter <strong>{{parent}}</strong> zusammengefasst. Die Benachrichtigung erfolgte dann.",
+    "causedByDegraded": "Dieser Check war beeinträchtigt, bevor er ausfiel. <cause>Beeinträchtigungs-Vorfall ansehen</cause>.",
     "blastRadiusTitle": "Auswirkung ({{count}} betroffen)",
     "blastRadiusFooter": "Benachrichtigungen werden für jedes Kind ausgelöst, das beim Auflösen dieses Vorfalls noch ausgefallen ist.",
     "blastRadiusEmpty": "Aktuell sind keine Kind-Vorfälle unter diesem zusammengefasst.",
