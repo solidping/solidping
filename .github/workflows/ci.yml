@@ -1714,6 +1714,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # Both for the signed build provenance.
+      id-token: write
+      attestations: write
 
     outputs:
       image-tag: ${{ steps.version.outputs.image_tag }}
@@ -1768,6 +1771,7 @@ jobs:
               mirrors = ["mirror.gcr.io"]
 
       - name: Build and push Docker image
+        id: push
         uses: docker/build-push-action@v7.4.0
         with:
           context: .
@@ -1779,6 +1783,23 @@ jobs:
             VERSION=${{ steps.version.outputs.VERSION }}
             COMMIT=${{ steps.version.outputs.GIT_HASH }}
             GIT_TIME=${{ steps.version.outputs.GIT_TIME }}
+
+      # Signed build provenance: GitHub signs, with this workflow's identity (no
+      # key to store), that this run built this digest. Every tag and mirror of the
+      # image shares the digest. How users check it: web/docs/docs/installation/docker.md.
+      # Never blocks the release: a signing outage only leaves this image without it.
+      - name: Attest the build provenance
+        id: attest
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/attest@v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+
+      - name: Warn when the provenance is missing
+        if: steps.attest.outcome == 'failure'
+        run: echo "::warning::the image was published without signed build provenance, see the step above"
 
       # Docker Hub mirror: most self-hosting catalogues and many users look for
       # the image on Docker Hub first. Copies the multi-arch manifest that was
@@ -1847,6 +1868,9 @@ jobs:
     permissions:
       contents: write
       packages: write
+      # Both for the signed build provenance.
+      id-token: write
+      attestations: write
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -2043,6 +2067,7 @@ jobs:
               mirrors = ["mirror.gcr.io"]
 
       - name: Build and push the sp image
+        id: push
         uses: docker/build-push-action@v7.4.0
         with:
           context: .
@@ -2055,6 +2080,23 @@ jobs:
             VERSION=${{ steps.version.outputs.VERSION }}
             COMMIT=${{ steps.version.outputs.GIT_HASH }}
             GIT_TIME=${{ steps.version.outputs.GIT_TIME }}
+
+      # Signed build provenance: GitHub signs, with this workflow's identity (no
+      # key to store), that this run built this digest. Every tag and mirror of the
+      # image shares the digest. How users check it: web/docs/docs/installation/docker.md.
+      # Never blocks the release: a signing outage only leaves this image without it.
+      - name: Attest the build provenance
+        id: attest
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/attest@v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/sp
+          subject-digest: ${{ steps.push.outputs.digest }}
+
+      - name: Warn when the provenance is missing
+        if: steps.attest.outcome == 'failure'
+        run: echo "::warning::the image was published without signed build provenance, see the step above"
 
       # Keeps ghcr.io/fclairamb/solidping/sp receiving every tag once the repository
       # belongs to the solidping organization (packages do not follow a transfer).

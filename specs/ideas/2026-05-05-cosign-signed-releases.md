@@ -71,4 +71,5 @@ Not a P0. Not pure ceremony either. Park here until a trigger hits.
 
 ## Status
 
-idea — not scheduled
+partly done — a user asked (#1979), so the release images carry signed build provenance (`actions/attest`, checked with `gh attestation verify`).
+Not done: a cosign signature or a copy of the provenance in the registry (for admission controllers), and SBOMs.
