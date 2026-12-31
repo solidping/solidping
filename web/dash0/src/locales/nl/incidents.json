@@ -253,7 +253,8 @@
   "rollup": {
     "causedByActive": "Samengevoegd onder het incident <strong>{{parent}}</strong>: er worden geen oproepen verstuurd zolang de hoofdoorzaak open is.",
     "parentLoading": "het incident met de hoofdoorzaak",
-    "causedByPast": "Dit incident was tot {{resolvedAt}} samengevoegd onder {{parent}}. Daarna zijn er oproepen verstuurd.",
+    "causedByPast": "Dit incident was tot {{resolvedAt}} samengevoegd onder <strong>{{parent}}</strong>. Daarna zijn er oproepen verstuurd.",
+    "causedByDegraded": "Deze check werkte verminderd voordat hij uitviel. <cause>Bekijk het incident van het type verminderd</cause>.",
     "blastRadiusTitle": "Reikwijdte ({{count}} getroffen)",
     "blastRadiusFooter": "Voor elk onderliggend incident dat nog down is als dit incident wordt opgelost, worden er oproepen verstuurd.",
     "blastRadiusEmpty": "Er zijn nu geen onderliggende incidenten onder dit incident samengevoegd.",

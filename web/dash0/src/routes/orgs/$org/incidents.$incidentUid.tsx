@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   ExternalLink,
+  Info,
   Loader2,
   MessageSquare,
   RefreshCw,
@@ -56,6 +57,7 @@ import { SnoozeDialog } from "@/components/incidents/snooze-dialog";
 import { IncidentCovers } from "@/components/incidents/incident-covers";
 import { useAuth } from "@/contexts/AuthContext";
 import { lastKnownCheckName, liveCheckUid } from "@/lib/incident-check";
+import { isDegradedPrecursor } from "@/lib/incident-kind";
 import { isInFuture } from "@/lib/incident-communication";
 import { ResolveIncidentDialog } from "@/components/incidents/resolve-incident-dialog";
 import { IncidentCommunicateBlock } from "@/components/incidents/incident-communicate-block";
@@ -1139,7 +1141,10 @@ function CausedByBanner({
   incident: IncidentDetail;
 }) {
   const { t } = useTranslation("incidents");
-  const { data: parent } = useIncident(org, incident.causedByIncidentUid ?? "");
+  const { data: parent, isLoading } = useIncident(
+    org,
+    incident.causedByIncidentUid ?? "",
+  );
 
   if (!incident.causedByIncidentUid) return null;
 
@@ -1170,16 +1175,65 @@ function CausedByBanner({
     );
   }
 
+  // Only the cause itself tells a past rollup from a degraded episode of the
+  // same check, so wait for it rather than flash the wrong sentence.
+  if (isLoading) return null;
+
+  if (isDegradedPrecursor(parent, incident)) {
+    return (
+      <Alert variant="warning" data-testid="incident-caused-by-degraded">
+        <Info className="h-4 w-4" />
+        <AlertDescription>
+          <p>
+            <Trans
+              t={t}
+              i18nKey="rollup.causedByDegraded"
+              components={{
+                cause: (
+                  <Link
+                    to="/orgs/$org/incidents/$incidentUid"
+                    params={{ org, incidentUid: incident.causedByIncidentUid }}
+                    className="font-semibold underline"
+                    data-testid="incident-caused-by-link"
+                  />
+                ),
+              }}
+            />
+          </p>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
   return (
-    <Alert className="border-green-500/50 bg-green-500/10 text-green-900 dark:text-green-100">
+    <Alert
+      className="border-green-500/50 bg-green-500/10 text-green-900 dark:text-green-100"
+      data-testid="incident-caused-by-past"
+    >
       <CheckCircle className="h-4 w-4" />
       <AlertDescription>
-        {t("rollup.causedByPast", {
-          parent: parentName,
-          resolvedAt: parent?.resolvedAt
-            ? new Date(parent.resolvedAt).toLocaleString()
-            : "",
-        })}
+        <p>
+          <Trans
+            t={t}
+            i18nKey="rollup.causedByPast"
+            values={{
+              parent: parentName,
+              resolvedAt: parent?.resolvedAt
+                ? new Date(parent.resolvedAt).toLocaleString()
+                : "",
+            }}
+            components={{
+              strong: (
+                <Link
+                  to="/orgs/$org/incidents/$incidentUid"
+                  params={{ org, incidentUid: incident.causedByIncidentUid }}
+                  className="font-semibold underline"
+                  data-testid="incident-caused-by-link"
+                />
+              ),
+            }}
+          />
+        </p>
       </AlertDescription>
     </Alert>
   );
@@ -1588,7 +1642,9 @@ function BlastRadiusCard({
     refetchInterval: incident.state === "active" ? 30_000 : undefined,
   });
 
-  const items = children?.data ?? [];
+  const items = (children?.data ?? []).filter(
+    (child) => !isDegradedPrecursor(incident, child),
+  );
   if (items.length === 0) return null;
 
   return (

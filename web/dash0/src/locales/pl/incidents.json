@@ -253,7 +253,8 @@
   "rollup": {
     "causedByActive": "Połączony z incydentem <strong>{{parent}}</strong> - powiadamianie jest wstrzymane, dopóki przyczyna źródłowa jest otwarta.",
     "parentLoading": "incydent będący przyczyną źródłową",
-    "causedByPast": "Ten incydent był połączony z {{parent}} do {{resolvedAt}}. Powiadamianie wtedy zadziałało.",
+    "causedByPast": "Ten incydent był połączony z <strong>{{parent}}</strong> do {{resolvedAt}}. Powiadamianie wtedy zadziałało.",
+    "causedByDegraded": "Ta kontrola miała ograniczoną wydajność, zanim nastąpiła awaria. <cause>Zobacz incydent ograniczonej wydajności</cause>.",
     "blastRadiusTitle": "Zakres wpływu (dotknięte: {{count}})",
     "blastRadiusFooter": "Powiadamianie zadziała dla każdego incydentu podrzędnego, który nadal będzie niedostępny, gdy ten incydent zostanie rozwiązany.",
     "blastRadiusEmpty": "Brak incydentów podrzędnych obecnie połączonych z tym incydentem.",

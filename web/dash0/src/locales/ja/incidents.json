@@ -253,7 +253,8 @@
   "rollup": {
     "causedByActive": "<strong>{{parent}}</strong> インシデントに集約されています。根本原因がオープンの間はページングは抑制されます。",
     "parentLoading": "根本原因のインシデント",
-    "causedByPast": "このインシデントは {{resolvedAt}} まで {{parent}} に集約されていました。当時はページングが発火していました。",
+    "causedByPast": "このインシデントは {{resolvedAt}} まで <strong>{{parent}}</strong> に集約されていました。当時はページングが発火していました。",
+    "causedByDegraded": "このチェックは、ダウンする前に性能が低下していました。<cause>性能低下のインシデントを見る</cause>。",
     "blastRadiusTitle": "影響範囲（{{count}} 件が影響）",
     "blastRadiusFooter": "このインシデントの解決時にまだダウンしている子インシデントがあれば、ページングが発火します。",
     "blastRadiusEmpty": "このインシデントに集約されている子インシデントは現在ありません。",

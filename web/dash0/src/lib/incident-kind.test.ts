@@ -6,6 +6,7 @@ import {
   incidentKindTextClass,
   incidentRowClass,
   incidentStateLabel,
+  isDegradedPrecursor,
 } from "./incident-kind";
 
 describe("incidentKindOf", () => {
@@ -20,6 +21,22 @@ describe("incidentKindOf", () => {
     expect(incidentKindOf(null)).toBe("check");
     expect(incidentKindOf("")).toBe("check");
     expect(incidentKindOf("maintenance")).toBe("check");
+  });
+});
+
+describe("isDegradedPrecursor", () => {
+  const outage = { checkUid: "check-1" };
+
+  it("is true for a degraded incident of the same check", () => {
+    expect(isDegradedPrecursor({ kind: "degraded", checkUid: "check-1" }, outage)).toBe(true);
+  });
+
+  it("is false for any other cause", () => {
+    expect(isDegradedPrecursor(undefined, outage)).toBe(false);
+    expect(isDegradedPrecursor({ kind: "check", checkUid: "check-1" }, outage)).toBe(false);
+    expect(isDegradedPrecursor({ kind: "degraded", checkUid: "check-2" }, outage)).toBe(false);
+    // A declared incident can have no check at all.
+    expect(isDegradedPrecursor({ kind: "degraded" }, {})).toBe(false);
   });
 });
 
