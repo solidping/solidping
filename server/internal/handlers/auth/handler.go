@@ -86,7 +86,8 @@ func logOAuthTokenExchangeFailure(req *http.Request, provider string, err error)
 // Handler provides HTTP handlers for authentication endpoints.
 type Handler struct {
 	base.HandlerBase
-	svc *Service
+	svc          *Service
+	proxyWarning *base.UndeclaredProxyWarning
 }
 
 // LoginRequest represents a login request body.
@@ -118,8 +119,9 @@ type LogoutRequest struct {
 // NewHandler creates a new authentication handler.
 func NewHandler(service *Service, cfg *config.Config) *Handler {
 	return &Handler{
-		HandlerBase: base.NewHandlerBase(cfg),
-		svc:         service,
+		HandlerBase:  base.NewHandlerBase(cfg),
+		svc:          service,
+		proxyWarning: base.ProcessProxyWarning(),
 	}
 }
 
@@ -852,7 +854,9 @@ func (h *Handler) RequestPasswordReset(writer http.ResponseWriter, req *http.Req
 		})
 	}
 
-	resp, err := h.svc.RequestPasswordReset(req.Context(), resetReq, base.ExtractRemoteAddr(req))
+	h.proxyWarning.Check(req, h.svc.fullCfg.Server.RateLimiting.TrustedProxies)
+
+	resp, err := h.svc.RequestPasswordReset(req.Context(), resetReq, h.trustedClientIP(req))
 	if err != nil {
 		if errors.Is(err, ErrRateLimited) {
 			return h.WriteError(writer, http.StatusTooManyRequests, base.ErrorCodeRateLimited,

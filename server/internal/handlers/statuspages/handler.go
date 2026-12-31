@@ -157,14 +157,16 @@ const maintenanceDaysMsg = "maintenanceUpcomingDays and maintenancePastDays must
 // Handler provides HTTP handlers for status page management endpoints.
 type Handler struct {
 	base.HandlerBase
-	svc *Service
+	svc          *Service
+	proxyWarning *base.UndeclaredProxyWarning
 }
 
 // NewHandler creates a new status pages handler.
 func NewHandler(service *Service, cfg *config.Config) *Handler {
 	return &Handler{
-		HandlerBase: base.NewHandlerBase(cfg),
-		svc:         service,
+		HandlerBase:  base.NewHandlerBase(cfg),
+		svc:          service,
+		proxyWarning: base.ProcessProxyWarning(),
 	}
 }
 
@@ -1210,7 +1212,12 @@ func (h *Handler) unlock(writer http.ResponseWriter, req *http.Request, slug str
 		})
 	}
 
-	result, err := h.svc.Unlock(req.Context(), orgSlug, slug, base.ExtractRemoteAddr(req), body.Password)
+	// The attempt limit is keyed on this address: never one the caller can pick.
+	trustedProxies := h.TrustedProxies()
+	h.proxyWarning.Check(req, trustedProxies)
+	clientIP := base.ExtractTrustedClientIP(req, trustedProxies)
+
+	result, err := h.svc.Unlock(req.Context(), orgSlug, slug, clientIP, body.Password)
 	if err != nil {
 		return h.handleUnlockError(writer, req, err)
 	}

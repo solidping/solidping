@@ -3437,9 +3437,9 @@ type ResetPasswordResponse struct {
 // Always returns success to the caller (anti-enumeration); the only error
 // path the handler must surface is ErrRateLimited so it can map to 429.
 //
-// remoteAddr is the request's client IP (best-effort — passed through from
-// the handler). Used solely for the per-IP rate limit; an empty string
-// disables that check.
+// remoteAddr is the request's client IP, resolved by the handler with the
+// trusted-proxy rules (never a raw forwarding header). Used solely for the
+// per-IP rate limit; an empty string disables that check.
 func (s *Service) RequestPasswordReset(
 	ctx context.Context, req RequestPasswordResetRequest, remoteAddr string,
 ) (*RequestPasswordResetResponse, error) {

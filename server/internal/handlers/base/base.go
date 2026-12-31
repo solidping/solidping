@@ -255,6 +255,16 @@ func NewHandlerBase(cfg *config.Config) HandlerBase {
 	return HandlerBase{cfg: cfg}
 }
 
+// TrustedProxies returns the number of trusted reverse-proxy hops, read live
+// from the configuration. 0, trust no forwarding header, without one.
+func (h *HandlerBase) TrustedProxies() int {
+	if h.cfg == nil {
+		return 0
+	}
+
+	return h.cfg.Server.RateLimiting.TrustedProxies
+}
+
 // ErrorResponse represents a standard error response.
 type ErrorResponse struct {
 	Title         string `json:"title"`
@@ -432,10 +442,11 @@ func (h *HandlerBase) log() *slog.Logger {
 // metadata). It follows X-Forwarded-For -> X-Real-IP -> RemoteAddr, trusting
 // proxy headers unconditionally.
 //
-// This is NOT suitable for security-sensitive decisions (e.g. rate limiting)
-// since any client can spoof these headers unless a trusted proxy strips or
-// overwrites them first. See the
-// proxy-trust-gated variant, ExtractTrustedClientIP.
+// This is NOT suitable for anything that counts or refuses requests (rate
+// limits, attempt budgets): any client can spoof these headers unless a trusted
+// proxy strips or overwrites them first, and the RemoteAddr fallback keeps its
+// port, so every connection looks like a new address. Use
+// ExtractTrustedClientIP there.
 func ExtractRemoteAddr(req *http.Request) string {
 	// Try X-Forwarded-For header first (common in reverse proxy setups)
 	if xff := req.Header.Get("X-Forwarded-For"); xff != "" {

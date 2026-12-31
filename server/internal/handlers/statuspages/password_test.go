@@ -1,9 +1,14 @@
 package statuspages
 
 import (
+	"bytes"
 	"context"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,6 +18,8 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
+	"github.com/fclairamb/solidping/server/internal/handlers/base"
+	"github.com/fclairamb/solidping/server/internal/httpx"
 	"github.com/fclairamb/solidping/server/internal/statuspagelock"
 )
 
@@ -369,3 +376,177 @@ func TestPasswordPageWithNoHashIsNotServable(t *testing.T) {
 }
 
 func strPointer(s string) *string { return &s }
+
+// unlockWorld drives the public unlock route of one protected page.
+type unlockWorld struct {
+	handler *Handler
+	router  http.Handler
+}
+
+func newUnlockWorld(t *testing.T, trustedProxies int) *unlockWorld {
+	t.Helper()
+
+	ctx, _, svc, _ := passwordSetup(t)
+	createProtectedPage(ctx, t, svc)
+
+	cfg := &config.Config{}
+	cfg.Server.RateLimiting.TrustedProxies = trustedProxies
+
+	handler := NewHandler(svc, cfg)
+	router := httpx.New()
+	router.POST("/status-pages/:org/:slug/unlock", handler.Unlock)
+
+	return &unlockWorld{handler: handler, router: router}
+}
+
+// unlock posts password from the peer remoteAddr and returns the status code.
+func (w *unlockWorld) unlock(ctx context.Context, remoteAddr, forwardedFor, password string) int {
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost,
+		"/status-pages/acme/"+testPublicSlug+"/unlock", strings.NewReader(`{"password":"`+password+`"}`))
+	req.RemoteAddr = remoteAddr
+
+	if forwardedFor != "" {
+		req.Header.Set("X-Forwarded-For", forwardedFor)
+	}
+
+	rec := httptest.NewRecorder()
+	w.router.ServeHTTP(rec, req)
+
+	return rec.Code
+}
+
+// TestUnlockLimitCannotBeDodged pins spec 2026-12-31-07: nothing the caller
+// picks (a forwarding header, a source port) buys a fresh budget.
+func TestUnlockLimitCannotBeDodged(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		request func(i int) (remoteAddr, forwardedFor string)
+	}{
+		{"a different X-Forwarded-For each time", func(i int) (string, string) {
+			return "192.0.2.10:5555", fmt.Sprintf("203.0.113.%d", i)
+		}},
+		{"a different source port each time", func(i int) (string, string) {
+			return fmt.Sprintf("192.0.2.10:%d", 5000+i), ""
+		}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			world := newUnlockWorld(t, 0)
+
+			for i := range unlockAttemptsPerWindow {
+				remoteAddr, forwardedFor := tc.request(i)
+				r.Equal(http.StatusUnauthorized, world.unlock(t.Context(), remoteAddr, forwardedFor, "wrong"))
+			}
+
+			remoteAddr, forwardedFor := tc.request(unlockAttemptsPerWindow)
+			r.Equal(http.StatusTooManyRequests, world.unlock(t.Context(), remoteAddr, forwardedFor, "wrong"))
+			r.Equal(http.StatusTooManyRequests, world.unlock(t.Context(), remoteAddr, forwardedFor, testPagePassword),
+				"past the budget the password is not even checked")
+		})
+	}
+}
+
+// TestRightPasswordsDoNotUseTheUnlockBudget: a page read by many people behind
+// one address must not lock itself.
+func TestRightPasswordsDoNotUseTheUnlockBudget(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	const peer = "192.0.2.10:5555"
+
+	world := newUnlockWorld(t, 0)
+
+	for range unlockAttemptsPerWindow + 2 {
+		r.Equal(http.StatusNoContent, world.unlock(t.Context(), peer, "", testPagePassword))
+	}
+
+	// The whole budget is left for wrong ones, and its last attempt still opens
+	// the page without refilling it.
+	for range unlockAttemptsPerWindow - 1 {
+		r.Equal(http.StatusUnauthorized, world.unlock(t.Context(), peer, "", "wrong"))
+	}
+
+	r.Equal(http.StatusNoContent, world.unlock(t.Context(), peer, "", testPagePassword))
+	r.Equal(http.StatusUnauthorized, world.unlock(t.Context(), peer, "", "wrong"))
+	r.Equal(http.StatusTooManyRequests, world.unlock(t.Context(), peer, "", "wrong"))
+}
+
+// TestParallelUnlocksShareTheBudget: the slot is taken before the hash, so a
+// burst never gets more verifications than the limit.
+func TestParallelUnlocksShareTheBudget(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	const extra = 15
+
+	world := newUnlockWorld(t, 0)
+	codes := make([]int, unlockAttemptsPerWindow+extra)
+	start := make(chan struct{})
+
+	var group sync.WaitGroup
+
+	for i := range codes {
+		group.Go(func() {
+			<-start
+
+			codes[i] = world.unlock(t.Context(), "192.0.2.10:5555", "", "wrong")
+		})
+	}
+
+	close(start)
+	group.Wait()
+
+	counts := map[int]int{}
+	for _, code := range codes {
+		counts[code]++
+	}
+
+	r.Equal(map[int]int{
+		http.StatusUnauthorized:    unlockAttemptsPerWindow,
+		http.StatusTooManyRequests: extra,
+	}, counts)
+}
+
+// TestUnlockLimitBehindADeclaredProxy is the positive control: with the proxy
+// declared, its clients have separate budgets.
+func TestUnlockLimitBehindADeclaredProxy(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	const proxy = "192.0.2.10:5555"
+
+	world := newUnlockWorld(t, 1)
+
+	for range unlockAttemptsPerWindow {
+		r.Equal(http.StatusUnauthorized, world.unlock(t.Context(), proxy, "203.0.113.1", "wrong"))
+	}
+
+	r.Equal(http.StatusTooManyRequests, world.unlock(t.Context(), proxy, "203.0.113.1", "wrong"))
+	r.Equal(http.StatusUnauthorized, world.unlock(t.Context(), proxy, "203.0.113.2", "wrong"))
+	r.Equal(http.StatusTooManyRequests, world.unlock(t.Context(), proxy, "203.0.113.2, 203.0.113.1", "wrong"),
+		"what the client wrote left of the proxy's entry is ignored")
+}
+
+// TestUnlockWarnsAboutAnUndeclaredProxy checks the route reports it.
+func TestUnlockWarnsAboutAnUndeclaredProxy(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	var logs bytes.Buffer
+
+	world := newUnlockWorld(t, 0)
+	world.handler.proxyWarning = base.NewUndeclaredProxyWarning(slog.New(slog.NewTextHandler(&logs, nil)))
+
+	world.unlock(t.Context(), "192.0.2.10:5555", "", "wrong")
+	r.Empty(logs.String())
+
+	world.unlock(t.Context(), "192.0.2.10:5555", "203.0.113.1", "wrong")
+	world.unlock(t.Context(), "192.0.2.10:5555", "203.0.113.2", "wrong")
+	r.Equal(1, strings.Count(logs.String(), "SP_SERVER_RATE_LIMITING_TRUSTED_PROXIES"))
+}
