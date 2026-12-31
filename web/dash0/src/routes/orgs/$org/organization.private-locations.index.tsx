@@ -23,7 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { LanAccessWarning } from "@/components/shared/agent-lan-access";
+import { LanAccessMismatchBadge, LanAccessWarning } from "@/components/shared/agent-lan-access";
 import { KeepChecksOffer, MoveAgentChecks, offersToKeepChecks } from "@/components/shared/agent-checks";
 import { AgentRotateKeyAction } from "@/components/shared/agent-rotate-key";
 import { AgentSealingState } from "@/components/shared/agent-sealing-state";
@@ -168,8 +168,9 @@ const LOCATION_STATE_VARIANT: Record<PrivateLocationState, "success" | "warning"
   empty: "secondary",
 };
 
-function LocationStateBadge({ region }: { region: PrivateRegion }) {
+function LocationStateBadge({ org, region }: { org: string; region: PrivateRegion }) {
   const { t } = useTranslation(["org"]);
+  const { data: agents } = useAgents(org);
   const state: PrivateLocationState = region.state ?? (region.agentCount > 0 ? "online" : "empty");
   const online = region.onlineAgentCount ?? region.agentCount;
 
@@ -181,7 +182,7 @@ function LocationStateBadge({ region }: { region: PrivateRegion }) {
   }[state];
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Badge variant={LOCATION_STATE_VARIANT[state]} data-testid={`private-region-state-${region.slug}`} data-state={state}>
         {label}
       </Badge>
@@ -191,6 +192,11 @@ function LocationStateBadge({ region }: { region: PrivateRegion }) {
           total: region.agentCount,
         })}
       </span>
+      <LanAccessMismatchBadge
+        org={org}
+        slug={region.slug}
+        agents={(agents ?? []).filter((agent) => agent.region === region.region)}
+      />
     </div>
   );
 }
@@ -377,7 +383,7 @@ function RegionsCard({ org }: { org: string }) {
                       <code className="rounded bg-muted px-1.5 py-0.5 text-xs">{region.region}</code>
                     </TableCell>
                     <TableCell>
-                      <LocationStateBadge region={region} />
+                      <LocationStateBadge org={org} region={region} />
                     </TableCell>
                     <TableCell>
                       <LivenessMonitorCell org={org} region={region} />

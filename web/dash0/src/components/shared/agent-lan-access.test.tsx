@@ -50,8 +50,21 @@ describe("the warnings", () => {
     expect(screen.queryByTestId("lan-access-mismatch")).toBeNull();
   });
 
-  it("says when agents differ", () => {
-    render(<LanAccessMismatch agents={[agent("a", { mode: "list", networks: ["public"] }), agent("b", null)]} />);
-    expect(screen.getByTestId("lan-access-mismatch")).toBeTruthy();
+  it("names the agents that differ, with the exact line for them", () => {
+    render(
+      <LanAccessMismatch
+        agents={[
+          agent("office", { mode: "list", networks: ["192.168.1.0/24", "public"] }),
+          agent("cloud", { mode: "list", networks: ["public"] }),
+          agent("lab", { mode: "list", networks: ["10.0.0.0/8", "public"] }),
+          agent("full", { mode: "list", networks: ["public", "10.0.0.0/8", "192.168.1.0/24"] }),
+        ]}
+      />,
+    );
+    expect(screen.getByTestId("lan-access-mismatch-agents").textContent).toBe("Agents to change: office, cloud, lab");
+    expect(screen.getByTestId("lan-access-mismatch-setting").querySelector("code")?.textContent).toBe(
+      "SP_AGENT_ALLOWED_NETWORKS=public,10.0.0.0/8,192.168.1.0/24",
+    );
+    expect(screen.getByTestId("lan-access-mismatch").textContent).toContain('"Run on"');
   });
 });

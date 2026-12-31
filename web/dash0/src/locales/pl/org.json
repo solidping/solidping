@@ -487,7 +487,8 @@
         "retry": "Wygeneruj nowy token",
         "waitingTitle": "4. Czekanie na połączenie agenta",
         "waitingDescription": "To zaktualizuje się automatycznie, gdy agent się zarejestruje - nie trzeba odświeżać.",
-        "devicePress": "Jeśli urządzenie czeka dłużej niż 10 minut, naciśnij raz jego przycisk: połączy się od razu."
+        "devicePress": "Jeśli urządzenie czeka dłużej niż 10 minut, naciśnij raz jego przycisk: połączy się od razu.",
+        "checkingNetworks": "Sprawdzanie, do jakich sieci ma dostęp…"
       },
       "setupDevice": {
         "title": "Skonfiguruj płytkę",
@@ -720,7 +721,10 @@
       "agents": "Agenci: {{names}}",
       "setting": "Ustawienie do dodania na agencie, aby zachować obecne działanie:",
       "mismatchTitle": "Agenci w tej lokalizacji mają różny dostęp",
-      "mismatch": "Współdzielą jej checki, więc check kończy się niepowodzeniem za każdym razem, gdy działa na agencie, który nie może dotrzeć do jego celu. Nadaj wszystkim to samo SP_AGENT_ALLOWED_NETWORKS."
+      "mismatch": "Współdzielą jej checki. Check może się nie powieść na poniższych agentach, gdy nie mogą one dotrzeć do jego celu. Ustaw tę wartość na każdym z nich, a potem uruchom go ponownie: SolidPing nie może jej zmienić za Ciebie.",
+      "mismatchAgents": "Agenci do zmiany: {{names}}",
+      "mismatchRunOn": "Albo pozostaw checki swojej sieci lokalnej na jednym agencie, używając opcji „{{runOn}}” w ustawieniach każdego checka.",
+      "mismatchBadge": "Różny dostęp do sieci"
     }
   },
   "accessRedirect": {
