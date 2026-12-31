@@ -903,7 +903,7 @@ Each organization then behaves as if its setting were on, the switch is shown lo
 - It is per organization: the same member keeps their access to their other organizations.
 - Turning it on or off is recorded in the organization's audit log (`org.sso_requirement.enabled` / `.disabled`).
 
-**When the identity provider is down**, owners (and super admins) can still sign in with a passkey, or with a password and an authenticator app. A password alone is not enough, and admins and other members have to wait. The settings page warns you when no owner has either: set one up before you need it. The password half only works while [local login](#turning-local-login-off) is on.
+**When the identity provider is down**, owners (and super admins) can still sign in with a passkey, or with a password and an authenticator app. A password alone is not enough, and admins and other members have to wait. The settings page warns you when no owner has either: set one up before you need it. An owner must set it up from a single sign-on session: a session opened with the password alone cannot add an authenticator app or a passkey (`403 SSO_REQUIRED`). The password half only works while [local login](#turning-local-login-off) is on.
 
 **API tokens** that already exist keep working, and so do the OAuth (MCP) grants. Creating a new one, approving a device or authorizing an application needs a single sign-on session (`403 SSO_REQUIRED_FOR_TOKEN`), so a token cannot create another one. Revoke the tokens you do not want to keep from **Organization → Tokens**.
 
