@@ -75,8 +75,7 @@ func (s *Service) incidentGroupUID(ctx context.Context, incident *models.Inciden
 func (s *Service) groupMemberCheckUIDs(ctx context.Context, orgUID, groupUID string) []string {
 	checks, _, err := s.db.ListChecks(ctx, orgUID, &models.ListChecksFilter{CheckGroupUID: &groupUID})
 	if err != nil {
-		s.logger.WarnContext(ctx, "group consolidation: failed to list group members",
-			"checkGroupUid", groupUID, "error", err)
+		s.logLoadFailure(ctx, "group consolidation: failed to list group members", err, "checkGroupUid", groupUID)
 
 		return nil
 	}
@@ -129,8 +128,7 @@ func (s *Service) siblingIncidentsAmong(
 
 	incidents, _, err := s.db.ListIncidents(ctx, filter)
 	if err != nil {
-		s.logger.WarnContext(ctx, "consolidation: failed to list sibling incidents",
-			"incidentUid", incident.UID, "error", err)
+		s.logLoadFailure(ctx, "consolidation: failed to list sibling incidents", err, "incidentUid", incident.UID)
 
 		return nil
 	}

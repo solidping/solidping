@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 )
 
 // CallerCanceled reports whether err is only the echo of ctx having been
@@ -23,4 +24,15 @@ func CallerCanceled(ctx context.Context, err error) bool {
 	}
 
 	return errors.Is(err, context.Canceled) || errors.Is(err, sql.ErrTxDone)
+}
+
+// LogFailure logs the failure of a best-effort step, one that degrades the
+// response rather than failing it, unless the failure is only the echo of the
+// caller having gone away (see CallerCanceled).
+func LogFailure(ctx context.Context, logger *slog.Logger, level slog.Level, msg string, err error, args ...any) {
+	if CallerCanceled(ctx, err) {
+		return
+	}
+
+	logger.Log(ctx, level, msg, append([]any{"error", err}, args...)...)
 }
