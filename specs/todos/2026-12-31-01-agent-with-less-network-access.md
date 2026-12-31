@@ -62,8 +62,6 @@ A warning badge in the "Agents" cell of the location, "Different network access"
 
 ### 5. A refused run goes to another agent
 
-Only if open question 1 is answered as recommended.
-
 When a result of an organization's agent carries `egress_denied: true`, `handleResult` tries to hand the run over before it saves anything. It does so when all of these are true:
 
 - the lease of the result is still the job's;
@@ -90,9 +88,9 @@ The warnings of sections 2 to 4 stay while the settings differ: the location wor
 - `web/docs/docs/features/private-locations.md`, "Agents of one location share its checks": where the warning shows, and what happens to a refused run, with the version that brings it. Update the translation in `web/docs/i18n/`.
 - `wiki/features/deported-agents.md`, "Local networks".
 
-## Open questions
+## Resolved open questions
 
-1. **Should a run refused by the agent's own network setting go to another online agent of the location, rather than count as a failure of the target?** Recommended: yes, as in section 5. The refusal says nothing about the target, the server knows it from the marker, and an agent that may reach it is online. Trade-off: the location silently depends on fewer agents than it shows, which is why the warnings stay, and the claim path gets one more rule. The alternative is to ship sections 1 to 4 only: a user who misses the warning still gets false failures, and "Run on" is the manual way out.
+1. **Hand a run refused by the agent's own network setting over to another online agent of the location, rather than count it as a failure of the target.** (autopilot: recommended answer) Implement section 5 in full, along with sections 1 to 4 and 6. The refusal says nothing about the target, the server knows it from the marker, and an agent that may reach it is online. The location then depends on fewer agents than it shows, so keep the warnings of sections 2 to 4 for as long as the settings differ.
 
 ## To verify
 
