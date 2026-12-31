@@ -16,6 +16,7 @@ import (
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/agentws"
+	"github.com/fclairamb/solidping/server/internal/integrations/relaytunnel"
 	"github.com/fclairamb/solidping/server/internal/relay"
 	"github.com/fclairamb/solidping/server/internal/relay/relaytest"
 	"github.com/fclairamb/solidping/server/internal/signingkeys"
@@ -96,6 +97,18 @@ func (e *relayEnv) dialRemote() (*relay.Remote, error) {
 	}
 
 	return remote, err
+}
+
+// relayChanges are the recorded changes of what the agents relay to.
+func (e *relayEnv) relayChanges() []*models.Event {
+	e.t.Helper()
+
+	var changes []*models.Event
+
+	require.NoError(e.t, e.dbSvc.DB().NewSelect().Model(&changes).
+		Where("event_type = ?", models.EventTypeAgentRelayChanged).Order("created_at").Scan(e.t.Context()))
+
+	return changes
 }
 
 func TestRelayThroughAnAgent(t *testing.T) {
@@ -198,13 +211,98 @@ func TestRelayListChanges(t *testing.T) {
 	r.Nil(e.hub.Get(e.org.UID, e.agent))
 	r.ErrorIs(mux.Err(), relay.ErrOffline)
 
-	var changes []*models.Event
-
-	r.NoError(e.dbSvc.DB().NewSelect().Model(&changes).
-		Where("event_type = ?", models.EventTypeAgentRelayChanged).Order("created_at").Scan(t.Context()))
+	changes := e.relayChanges()
 	r.Len(changes, 3)
 	r.Equal([]any{"10.0.0.1:22"}, changes[1].Payload[models.AgentEventPayloadBefore])
 	r.Equal([]any{"10.0.0.0/24:22", "nas.lan"}, changes[1].Payload[models.AgentEventPayloadAfter])
+}
+
+// A board enrolls again at each start, before it connects and describes itself.
+// Until then it still relays what it last described: a check through it finds it
+// offline, which defers the run, instead of failing.
+func TestRelayListOutlivesARestart(t *testing.T) {
+	t.Parallel()
+
+	const address = "10.0.0.1:22"
+
+	for _, test := range []struct {
+		name string
+		// enrollCapabilities and enrollRelay are what the restarted board says
+		// about the relay when it enrolls.
+		enrollCapabilities []string
+		enrollRelay        *models.AgentRelay
+		// describes is its list on the connection that follows.
+		describes []string
+		changes   int
+	}{
+		{name: "same list", describes: []string{address}, changes: 1},
+		{name: "changed list", describes: []string{"10.0.0.0/24:22"}, changes: 2},
+		{name: "removed list", changes: 2},
+		{
+			name:               "changed list, already in the enrollment",
+			enrollCapabilities: []string{models.CapabilityRelay},
+			enrollRelay:        &models.AgentRelay{Allow: []string{"10.0.0.0/24:22"}},
+			describes:          []string{"10.0.0.0/24:22"}, changes: 2,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+			e := newRelayEnv(t)
+			board := e.newDevice()
+			board.approve(time.Now().Add(time.Hour))
+
+			dial := func() error {
+				_, err := relaytunnel.Dial(t.Context(), &relaytunnel.Router{
+					Agents: e.dbSvc, Hub: e.hub, Tickets: e.tickets,
+				}, relaytunnel.Location{OrgUID: e.org.UID, Region: testRegion})
+
+				return err
+			}
+
+			status, enrolled := board.enroll()
+			r.Equal(http.StatusOK, status)
+			r.ErrorIs(dial(), relaytunnel.ErrNoRelay, "it never described a relay")
+
+			e.conn, e.agent = board.connect(enrolled.AgentUID), enrolled.AgentUID
+			e.describe(address)
+			r.NoError(dial())
+			r.Len(e.relayChanges(), 1)
+
+			r.NoError(e.conn.CloseNow())
+			r.Eventually(func() bool { return e.hub.Get(e.org.UID, e.agent) == nil }, 5*time.Second, 5*time.Millisecond)
+
+			board.description.Capabilities = append(board.description.Capabilities, test.enrollCapabilities...)
+			board.description.Relay = test.enrollRelay
+			board.description.CheckTypes = []string{"tcp", "http"}
+
+			status, _ = board.enroll()
+			r.Equal(http.StatusOK, status)
+
+			agent, err := e.dbSvc.GetAgent(t.Context(), e.agent)
+			r.NoError(err)
+			r.Equal([]string{"tcp", "http"}, agent.Description.CheckTypes, "the rest of the description is the new one")
+			r.Equal([]string{models.CapabilityIPv4, models.CapabilityRelay}, agent.Description.Capabilities)
+			r.Equal([]string{address}, agent.Description.Relay.Addresses())
+			r.ErrorIs(dial(), relay.ErrOffline)
+
+			e.conn = board.connect(e.agent)
+			e.describe(test.describes...)
+
+			agent, err = e.dbSvc.GetAgent(t.Context(), e.agent)
+			r.NoError(err)
+			r.Equal(len(test.describes) > 0, agent.Description.Relays())
+
+			changes := e.relayChanges()
+			r.Len(changes, test.changes)
+
+			if test.changes > 1 {
+				r.Equal([]any{address}, changes[1].Payload[models.AgentEventPayloadBefore])
+				r.Len(changes[1].Payload[models.AgentEventPayloadAfter], len(test.describes))
+			}
+		})
+	}
 }
 
 // An agent that announced no relay may not send binary messages.

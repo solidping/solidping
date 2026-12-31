@@ -56,7 +56,9 @@ replaces the agent of the key. An invalid, expired or used one is ignored: the
 answer is what it would be without it.
 
 The description (`models.AgentDescription`) is stored in `agents.description` at
-every approved call, with the version, as for a `describe` frame. The device then
+every approved call, with the version, as for a `describe` frame. The relay is the
+exception: only `describe` sets or clears it, so a board that restarts keeps its
+list until it is connected again. The device then
 connects to `/agent/ws` with signed headers. `GET /agents` returns it as
 `description`, `null` for an agent that never sent one.
 
