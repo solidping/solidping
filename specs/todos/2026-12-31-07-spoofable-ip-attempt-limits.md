@@ -41,5 +41,5 @@ Without any proxy header the function also returns `RemoteAddr` with its port, s
 ## To verify
 - Other security decisions still using `ExtractRemoteAddr` (`grep -rn ExtractRemoteAddr server/internal`). Convert those that count or refuse something, and list the others in the PR.
 
-## Open questions
-1. Behind an undeclared proxy, wrong passwords typed by a few visitors can block the unlock form for everyone for 5 minutes. Accept it? **Recommended: yes**, with the warning in the log: the alternative is to trust a header that anyone can write.
+## Resolved open questions
+1. Behind an undeclared proxy, accept that wrong passwords typed by a few visitors can block the unlock form for everyone for 5 minutes, and log the warning that names the setting. Never trust a header that anyone can write. (autopilot: recommended answer)

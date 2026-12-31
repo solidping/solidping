@@ -44,5 +44,5 @@ In `server/internal/handlers/auth/pending_registration_test.go`:
 - That the resent email (`ResendConfirmation`) keeps the nonce of the pending entry.
 - That a client which is not a browser (SDK, tests) can confirm with the password alone.
 
-## Open questions
-1. Should the confirmation from another device ask for the password chosen at sign-up, or let the reader choose a new one? **Recommended: ask for the one chosen at sign-up.** Letting the reader choose a new one is simpler for them, but it gives an account to whoever opens a forwarded link, and hides from the owner that somebody else used their address.
+## Resolved open questions
+1. Confirmation from another device or browser asks for the password chosen at sign-up. Never let the reader choose a new one there: that would give an account to whoever opens a forwarded link, and hide from the owner that somebody else used their address. (autopilot: recommended answer)
