@@ -26,6 +26,8 @@ An **owner** opens **Organization → Identity provider**, enters the domain of 
 |---|---|---|
 | `TXT` | `_solidping-challenge.acme.com` | `solidping-domain-verification=...` |
 
+![A domain waiting for its DNS record, with the type, the name and the value to copy](/img/features/identity-provider-domain.webp)
+
 The value never changes, so you can send it to the person who manages your DNS and come back later. Then select **Check now**: the page says whether the record is missing, right, or holds another value.
 
 - Leave the record in place. It is checked every day. After three days without it, the owners get an email. After fourteen days, the domain is not verified anymore and nobody signs in through it.
@@ -89,6 +91,8 @@ Choose **Other (OpenID Connect)** and enter the **issuer**: the address that ser
 ## 3. Test, then use it
 
 **Save and test** sends you to your provider, and back to the page. It shows what the provider sent and what a real sign-in would do for you: create an account, open the existing one, or refuse it and why. The test changes nothing: no account, no link, no session.
+
+![A test sign-in that succeeded, before the connection is put in use](/img/features/identity-provider-test.webp)
 
 When it succeeds, select **Put in use**. Later changes work the same way: people keep signing in with the current settings until the new ones pass a test and you put them in use. A wrong secret can never lock your team out.
 
