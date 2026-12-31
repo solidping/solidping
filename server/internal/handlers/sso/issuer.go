@@ -40,7 +40,10 @@ type issuerProblem struct {
 	code, message string
 }
 
-func checkIssuer(client *idp.Client, issuer string) *issuerProblem {
+// checkIssuer refuses the addresses that cannot be the provider of an
+// organization, or of the server (shared: it can be one everybody uses, since
+// it only signs in the addresses it verified).
+func checkIssuer(client *idp.Client, issuer string, shared bool) *issuerProblem {
 	parsed, err := url.Parse(issuer)
 	if err != nil || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" ||
 		len(issuer) > maxIssuerLen {
@@ -49,6 +52,10 @@ func checkIssuer(client *idp.Client, issuer string) *issuerProblem {
 
 	if !client.AllowsIssuer(parsed) {
 		return &issuerProblem{"ISSUER_NOT_HTTPS", "the address must start with https://"}
+	}
+
+	if shared {
+		return nil
 	}
 
 	host := strings.ToLower(parsed.Hostname())

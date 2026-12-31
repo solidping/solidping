@@ -1450,6 +1450,10 @@ type Service interface {
 	ListActiveSSOConnections(ctx context.Context) ([]*models.SSOConnection, error)
 	// SaveSSOConnection inserts a connection, or updates every field that can change.
 	SaveSSOConnection(ctx context.Context, connection *models.SSOConnection) error
+	// EnsureServerSSOConnection returns the connection of the server, which is
+	// candidate when there was none: the accounts already linked to the provider
+	// of the server are then linked to it.
+	EnsureServerSSOConnection(ctx context.Context, candidate *models.SSOConnection) (*models.SSOConnection, error)
 	// DeleteSSOConnection deletes a connection, its links and its refusals.
 	DeleteSSOConnection(ctx context.Context, uid string) error
 	// GetSSOIdentity returns the link of a person of the provider.

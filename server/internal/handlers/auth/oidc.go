@@ -1,11 +1,13 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
+	"github.com/fclairamb/solidping/server/internal/idp"
 )
 
 // OIDCOAuthHandler handles generic OpenID Connect authentication endpoints.
@@ -41,7 +43,7 @@ func (h *OIDCOAuthHandler) Login(writer http.ResponseWriter, req *http.Request) 
 	// the login link, so the state nonce says nothing about this value.
 	redirectURI := sanitizePostLoginRedirect(req.Context(), req.URL.Query().Get("redirect_uri"), orgSlug)
 
-	oauth2Cfg, err := h.svc.oauth2Config(req.Context())
+	authURL, err := h.svc.startLogin(req.Context(), redirectURI, orgSlug)
 	if err != nil {
 		if errors.Is(err, ErrOIDCNotConfigured) {
 			return h.WriteError(writer, http.StatusNotFound, base.ErrorCodeNotFound, "OIDC provider is not configured")
@@ -49,14 +51,6 @@ func (h *OIDCOAuthHandler) Login(writer http.ResponseWriter, req *http.Request) 
 
 		return h.WriteInternalError(writer, req, err)
 	}
-
-	// Generate and store state with org slug
-	state, err := h.svc.GenerateOAuthState(req.Context(), redirectURI, orgSlug)
-	if err != nil {
-		return h.WriteInternalError(writer, req, err)
-	}
-
-	authURL := oauth2Cfg.AuthCodeURL(state)
 
 	http.Redirect(writer, req, authURL, http.StatusFound)
 
@@ -70,7 +64,7 @@ func (h *OIDCOAuthHandler) Callback(writer http.ResponseWriter, req *http.Reques
 	stateParam := req.URL.Query().Get("state")
 
 	if isUnusableCallback(req) {
-		return redirectUnusableCallback(writer, req, "oidc", h.svc.ValidateOAuthState)
+		return redirectUnusableCallback(writer, req, "oidc", h.endedState(req))
 	}
 
 	// Validate state and get redirect URI + org slug
@@ -84,7 +78,7 @@ func (h *OIDCOAuthHandler) Callback(writer http.ResponseWriter, req *http.Reques
 	returnTo := sanitizePostLoginRedirect(req.Context(), oauthState.RedirectURI, oauthState.OrgSlug)
 
 	// Process OAuth callback
-	result, err := h.svc.HandleCallback(req.Context(), code, oauthState.OrgSlug)
+	result, err := h.svc.HandleCallback(req.Context(), code, oauthState)
 	if err != nil {
 		return h.handleOAuthError(writer, req, returnTo, err)
 	}
@@ -92,6 +86,24 @@ func (h *OIDCOAuthHandler) Callback(writer http.ResponseWriter, req *http.Reques
 	// Hand the session to the dashboard through a single-use code: the
 	// tokens never appear in the redirect URL (spec 2026-09-25-12).
 	return finishProviderCallback(writer, req, h.svc.db, "oidc", returnTo, result)
+}
+
+// endedState validates the state of a callback that signs nobody in. When it is
+// ours, the error of the provider goes to whoever manages the connection.
+func (h *OIDCOAuthHandler) endedState(req *http.Request) func(context.Context, string) (*OAuthState, error) {
+	return func(ctx context.Context, stateParam string) (*OAuthState, error) {
+		state, err := h.svc.ValidateOAuthState(ctx, stateParam)
+		if err != nil {
+			return nil, err
+		}
+
+		query := req.URL.Query()
+		if failure := idp.CallbackError(query); failure != nil && !idp.Canceled(query) {
+			h.svc.recordProviderError(ctx, failure)
+		}
+
+		return state, nil
+	}
 }
 
 // redirectWithError redirects with error parameters. The destination goes

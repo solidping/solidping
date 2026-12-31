@@ -75,6 +75,14 @@ func (s *Service) SaveSSOConnection(ctx context.Context, connection *models.SSOC
 	return db.SaveSSOConnectionOn(ctx, s.db, connection)
 }
 
+// EnsureServerSSOConnection returns the connection of the server, which is
+// candidate when there was none. See db.EnsureServerSSOConnectionOn.
+func (s *Service) EnsureServerSSOConnection(
+	ctx context.Context, candidate *models.SSOConnection,
+) (*models.SSOConnection, error) {
+	return db.EnsureServerSSOConnectionOn(ctx, s.db, candidate)
+}
+
 // DeleteSSOConnection deletes a connection, its links and its refusals.
 func (s *Service) DeleteSSOConnection(ctx context.Context, uid string) error {
 	return db.DeleteSSOConnectionOn(ctx, s.db, uid)

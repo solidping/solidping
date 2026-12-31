@@ -43,15 +43,38 @@ func TestSetParameterRefusesLocalLoginOffWithoutSSO(t *testing.T) {
 	// Saved through the same service, the provider is live at once (spec
 	// 2026-11-25-02): no restart between the two saves.
 	for k, v := range map[systemconfig.ParameterKey]any{
-		systemconfig.KeyOIDCIssuerURL:    "https://idp.acme.com",
-		systemconfig.KeyOIDCClientID:     "id",
-		systemconfig.KeyOIDCClientSecret: "s",
-		systemconfig.KeyOIDCEnabled:      true,
+		systemconfig.KeyGitHubClientID:     "id",
+		systemconfig.KeyGitHubClientSecret: "s",
+		systemconfig.KeyGitHubEnabled:      true,
 	} {
-		_, err = svc.SetParameter(ctx, string(k), v, k == systemconfig.KeyOIDCClientSecret)
+		_, err = svc.SetParameter(ctx, string(k), v, k == systemconfig.KeyGitHubClientSecret)
 		r.NoError(err)
 	}
 
 	_, err = svc.SetParameter(ctx, key, false, false)
 	r.NoError(err, "allowed once an SSO provider is enabled")
+}
+
+// The OpenID Connect provider is a connection (spec 2026-12-31-01): a parameter
+// nothing reads is refused, and an old one can still be deleted.
+func TestSetParameterRefusesTheOIDCProvider(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	ctx := t.Context()
+
+	dbSvc, err := sqlite.New(ctx, sqlite.Config{InMemory: true})
+	r.NoError(err)
+	r.NoError(dbSvc.Initialize(ctx))
+	t.Cleanup(func() { _ = dbSvc.Close() })
+
+	svc := NewService(dbSvc)
+	svc.SetAppConfig(&config.Config{})
+
+	key := string(systemconfig.KeyOIDCIssuerURL)
+	_, err = svc.SetParameter(ctx, key, "https://idp.acme.com", false)
+	r.ErrorIs(err, ErrInvalidParameter)
+	r.ErrorContains(err, "/api/v1/system/identity-provider")
+
+	r.NoError(dbSvc.SetSystemParameter(ctx, key, "https://idp.acme.com", false))
+	r.NoError(svc.DeleteParameter(ctx, key))
 }

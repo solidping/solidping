@@ -22,11 +22,31 @@ type Handler struct {
 	base.HandlerBase
 
 	svc *Service
+	// server serves the connection of the server.
+	server bool
 }
 
 // NewHandler constructs a Handler.
 func NewHandler(svc *Service, cfg *config.Config) *Handler {
 	return &Handler{HandlerBase: base.NewHandlerBase(cfg), svc: svc}
+}
+
+// ForServer returns the same handlers for the connection of the server.
+func (h *Handler) ForServer() *Handler {
+	return &Handler{HandlerBase: h.HandlerBase, svc: h.svc, server: true}
+}
+
+// scope is the organization whose connection is served, or the server.
+func (h *Handler) scope(req *http.Request) string {
+	if h.server {
+		return serverScope
+	}
+
+	if slug := httpx.Param(req, paramOrg); slug != serverScope {
+		return slug
+	}
+
+	return ""
 }
 
 // ListDomains serves GET /orgs/:org/domains.

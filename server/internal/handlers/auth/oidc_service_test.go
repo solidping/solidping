@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 
@@ -27,6 +28,8 @@ const (
 	fakeIDPClientID     = "test-client-id"
 	fakeIDPClientSecret = "test-client-secret"
 	fakeIDPKeyID        = "test-key-1"
+
+	oidcClaimEmailVerified = "email_verified"
 )
 
 // errSSOQuotaTest is a static sentinel used by TestOIDCHandleCallback_EnforcesMaxSSOUsers
@@ -45,6 +48,12 @@ type fakeOIDCIdP struct {
 	// nextIDToken is served as the "id_token" field of the next /token
 	// response. Set per (sub)test before invoking the flow under test.
 	nextIDToken string
+
+	// tokenDown makes the token endpoint drop the connection.
+	tokenDown bool
+
+	// lastToken is the form of the last request to the token endpoint.
+	lastToken url.Values
 
 	// userInfo, when set, is served by /userinfo; nil answers 404.
 	userInfo map[string]any
@@ -94,7 +103,14 @@ func newFakeOIDCIdP(t *testing.T) *fakeOIDCIdP {
 		w.Header().Set("Content-Type", "application/json")
 		assert.NoError(t, json.NewEncoder(w).Encode(set))
 	})
-	mux.HandleFunc("/token", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/token", func(w http.ResponseWriter, req *http.Request) {
+		if idp.tokenDown {
+			panic(http.ErrAbortHandler)
+		}
+
+		assert.NoError(t, req.ParseForm())
+		idp.lastToken = req.PostForm
+
 		w.Header().Set("Content-Type", "application/json")
 		assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
 			"access_token": "fake-access-token",
@@ -238,6 +254,25 @@ func setupOIDCTestOrg(ctx context.Context, t *testing.T, svc *OIDCOAuthService) 
 	return org
 }
 
+// finishOIDC runs the callback of a sign-in to org. The state is the one an
+// older version stored: no nonce and no PKCE verifier.
+func finishOIDC(ctx context.Context, svc *OIDCOAuthService, org *models.Organization) (*OIDCOAuthResult, error) {
+	return svc.HandleCallback(ctx, "fake-code", &OAuthState{OrgSlug: org.Slug})
+}
+
+// linkedAccount returns the account a person of the provider is linked to.
+func linkedAccount(ctx context.Context, t *testing.T, svc *OIDCOAuthService, subject string) string {
+	t.Helper()
+
+	connection, err := svc.db.GetSSOConnection(ctx, "")
+	require.NoError(t, err)
+
+	identity, err := svc.db.GetSSOIdentity(ctx, connection.UID, subject)
+	require.NoError(t, err)
+
+	return identity.UserUID
+}
+
 func TestOIDCHandleCallback_HappyPath(t *testing.T) {
 	t.Parallel()
 
@@ -247,22 +282,19 @@ func TestOIDCHandleCallback_HappyPath(t *testing.T) {
 
 	idp.nextIDToken = idp.issueIDToken(t, nil)
 
-	result, err := svc.HandleCallback(ctx, "fake-code", org.Slug)
+	result, err := finishOIDC(ctx, svc, org)
 	require.NoError(t, err)
 	assert.NotEmpty(t, result.AccessToken)
 	assert.NotEmpty(t, result.RefreshToken)
 	assert.Equal(t, org.Slug, result.OrgSlug)
 
-	// A User + UserProvider(ProviderTypeOIDC) must have been created.
+	// An account, linked to the person of the provider, must have been created.
 	user, err := svc.db.GetUserByEmail(ctx, "test@example.com")
 	require.NoError(t, err)
 	require.NotNil(t, user)
 	assert.Equal(t, "Test User", user.Name)
 
-	provider, err := svc.db.GetUserProviderByProviderID(ctx, models.ProviderTypeOIDC, "oidc-user-123")
-	require.NoError(t, err)
-	require.NotNil(t, provider)
-	assert.Equal(t, user.UID, provider.UserUID)
+	assert.Equal(t, user.UID, linkedAccount(ctx, t, svc, "oidc-user-123"))
 
 	// A session (org membership) must exist too.
 	member, err := svc.db.GetMemberByUserAndOrg(ctx, user.UID, org.UID)
@@ -278,11 +310,11 @@ func TestOIDCHandleCallback_ExistingUserLogsInAgain(t *testing.T) {
 	org := setupOIDCTestOrg(ctx, t, svc)
 
 	idp.nextIDToken = idp.issueIDToken(t, nil)
-	first, err := svc.HandleCallback(ctx, "fake-code-1", org.Slug)
+	first, err := finishOIDC(ctx, svc, org)
 	require.NoError(t, err)
 
 	idp.nextIDToken = idp.issueIDToken(t, nil)
-	second, err := svc.HandleCallback(ctx, "fake-code-2", org.Slug)
+	second, err := finishOIDC(ctx, svc, org)
 	require.NoError(t, err)
 
 	assert.Equal(t, first.UserUID, second.UserUID)
@@ -346,7 +378,7 @@ func TestOIDCHandleCallback_RejectsInvalidTokens(t *testing.T) {
 
 			idp.nextIDToken = tc.token(t, idp)
 
-			_, err := svc.HandleCallback(ctx, "fake-code", org.Slug)
+			_, err := finishOIDC(ctx, svc, org)
 			require.Error(t, err)
 			assert.ErrorIs(t, err, ErrOIDCTokenInvalid)
 		})
@@ -362,7 +394,7 @@ func TestOIDCHandleCallback_EnforcesMaxSSOUsers(t *testing.T) {
 
 	idp.nextIDToken = idp.issueIDToken(t, nil)
 
-	_, err := svc.HandleCallback(ctx, "fake-code", org.Slug)
+	_, err := finishOIDC(ctx, svc, org)
 	require.Error(t, err)
 	require.ErrorIs(t, err, errSSOQuotaTest)
 
@@ -465,7 +497,7 @@ func TestOIDCHandleCallback_UnverifiedEmailDoesNotAutoLink(t *testing.T) {
 				tc.mutateClaims(c)
 			})
 
-			result, err := svc.HandleCallback(ctx, "fake-code", org.Slug)
+			result, err := finishOIDC(ctx, svc, org)
 			require.Error(t, err)
 			require.ErrorIs(t, err, tc.wantErrIs)
 			assert.Nil(t, result)
@@ -510,13 +542,11 @@ func TestOIDCHandleCallback_VerifiedEmailStillLinksToExistingUser(t *testing.T) 
 		c[oidcClaimEmailVerified] = true
 	})
 
-	result, err := svc.HandleCallback(ctx, "fake-code", org.Slug)
+	result, err := finishOIDC(ctx, svc, org)
 	require.NoError(t, err)
 	assert.Equal(t, existing.UID, result.UserUID)
 
-	provider, err := svc.db.GetUserProviderByProviderID(ctx, models.ProviderTypeOIDC, "oidc-user-123")
-	require.NoError(t, err)
-	assert.Equal(t, existing.UID, provider.UserUID)
+	assert.Equal(t, existing.UID, linkedAccount(ctx, t, svc, "oidc-user-123"))
 
 	member, err := svc.db.GetMemberByUserAndOrg(ctx, existing.UID, org.UID)
 	require.NoError(t, err)
@@ -544,7 +574,7 @@ func TestOIDCHandleCallback_AsksForTOTP(t *testing.T) {
 	callback := func() *OIDCOAuthResult {
 		idp.nextIDToken = idp.issueIDToken(t, func(c jwt.MapClaims) { c[keyEmail] = email })
 
-		result, err := svc.HandleCallback(ctx, "fake-code", org.Slug)
+		result, err := finishOIDC(ctx, svc, org)
 		r.NoError(err)
 		r.True(result.Requires2FA, "a TOTP user must be challenged on SSO sign-in")
 		r.NotEmpty(result.TempToken)
@@ -694,7 +724,7 @@ func TestOIDCHandleCallback_EmailClaimsFromUserInfo(t *testing.T) {
 			idp.userInfo = tc.userInfo
 			idp.nextIDToken = idp.issueIDToken(t, tc.mutate)
 
-			result, err := svc.HandleCallback(ctx, "fake-code", org.Slug)
+			result, err := finishOIDC(ctx, svc, org)
 			if tc.wantErr {
 				require.ErrorIs(t, err, ErrEmailNotVerified)
 				assert.Nil(t, result)

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/config"
@@ -71,7 +70,7 @@ func (s *Service) begin(ctx context.Context, provider *idp.Provider, started *fl
 	request := idp.NewFlow()
 	started.Nonce, started.Verifier = request.Nonce, request.Verifier
 
-	target, err := s.Providers.AuthorizeURL(ctx, provider, request, loginHint)
+	target, err := s.client(started.OrgSlug == serverScope).AuthorizeURL(ctx, provider, request, loginHint)
 	if err != nil {
 		return "", err
 	}
@@ -104,26 +103,12 @@ var errCanceled = errors.New("the sign-in was canceled")
 func (s *Service) finishAtProvider(
 	ctx context.Context, connection *models.SSOConnection, started *flow, query url.Values,
 ) (*idp.Person, error) {
-	if code := query.Get("error"); code != "" {
-		detail := query.Get("error_description")
+	if idp.Canceled(query) && started.TestUID == "" {
+		return nil, errCanceled
+	}
 
-		// Okta and Entra ID also deny those who were not given the application,
-		// and say so.
-		if code == codeAccessDenied && detail == "" && started.TestUID == "" {
-			return nil, errCanceled
-		}
-
-		if detail != "" {
-			detail = code + ": " + detail
-		} else {
-			detail = code
-		}
-
-		if len(detail) > maxProviderDetail {
-			detail = strings.ToValidUTF8(detail[:maxProviderDetail], "")
-		}
-
-		return nil, &idp.Error{Reason: idp.ReasonProviderError, Detail: detail}
+	if failure := idp.CallbackError(query); failure != nil {
+		return nil, failure
 	}
 
 	provider, err := s.provider(ctx, connection, started.Draft)
@@ -135,7 +120,7 @@ func (s *Service) finishAtProvider(
 		return nil, &idp.Error{Reason: ReasonSettingsChanged}
 	}
 
-	return s.Providers.Finish(ctx, provider,
+	return s.client(connection.OrgUID() == "").Finish(ctx, provider,
 		&idp.Flow{State: query.Get("state"), Nonce: started.Nonce, Verifier: started.Verifier}, query.Get("code"))
 }
 
@@ -172,6 +157,9 @@ type TestResponse struct {
 	// Membership is what it would do in the organization: member, joins or request.
 	Membership membershipAction  `json:"membership,omitempty"`
 	Role       models.MemberRole `json:"role,omitempty"`
+	// Roles are what the groups of the person give, for the server only:
+	// super_admin, org_admin.
+	Roles []string `json:"roles,omitempty"`
 	// Claims are the claims received.
 	Claims map[string]any `json:"claims,omitempty"`
 }
@@ -192,8 +180,9 @@ func settingsPage(orgSlug string) string {
 }
 
 // StartTest starts a test sign-in with the draft, or with the settings in use
-// when nothing is being prepared.
-func (s *Service) StartTest(ctx context.Context, orgSlug string) (*StartTestResponse, error) {
+// when nothing is being prepared. returnTo is the page that shows the result,
+// "" for the settings of the organization.
+func (s *Service) StartTest(ctx context.Context, orgSlug, returnTo string) (*StartTestResponse, error) {
 	org, err := s.org(ctx, orgSlug)
 	if err != nil {
 		return nil, err
@@ -209,8 +198,12 @@ func (s *Service) StartTest(ctx context.Context, orgSlug string) (*StartTestResp
 	}
 
 	draft := connection.DraftSettings != nil
-	if !draft && !connection.Active() {
+	if !draft && s.liveSettings(connection) == nil {
 		return nil, ErrNoDraft
+	}
+
+	if returnTo == "" {
+		returnTo = settingsPage(org.Slug)
 	}
 
 	provider, err := s.provider(ctx, connection, draft)
@@ -224,7 +217,7 @@ func (s *Service) StartTest(ctx context.Context, orgSlug string) (*StartTestResp
 	}
 	started := &flow{
 		ConnectionUID: connection.UID, OrgSlug: org.Slug, TestUID: test.Response.UID, Draft: draft,
-		ReturnTo: settingsPage(org.Slug) + "?test=" + test.Response.UID,
+		ReturnTo: returnTo + "?test=" + test.Response.UID,
 	}
 
 	if draft {
@@ -320,15 +313,20 @@ func (s *Service) testResult(
 
 	result.Email, result.Name, result.Claims = person.Email, person.Name, person.Claims
 
-	settings := connection.Settings
+	settings := s.liveSettings(connection)
 	if started.Draft {
 		settings = connection.DraftSettings
 	}
 
-	decided, refused, err := s.decide(ctx, org, connection, settings, person)
+	decide := s.decide
+	if isServer(org) {
+		decide = s.decideForServer
+	}
+
+	decided, refused, err := decide(ctx, org, connection, settings, person)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to work out a test sign-in", "orgUID", org.UID, "error", err)
-		result.Reason = ReasonInternal
+		result.Reason = idp.ReasonInternal
 
 		return result
 	}
@@ -345,6 +343,13 @@ func (s *Service) testResult(
 	}
 
 	result.Status, result.Account, result.Cleaned = TestPassed, decided.action(), decided.unverified
+
+	if isServer(org) {
+		result.Roles = auth.GroupRoles(serverConfig(settings), person.Groups)
+
+		return result
+	}
+
 	result.Membership, result.Role = s.membership(ctx, org, connection, decided.user)
 
 	return result

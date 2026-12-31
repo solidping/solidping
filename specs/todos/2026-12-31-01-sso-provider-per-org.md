@@ -120,12 +120,16 @@ The row without an organization, edited by a super admin in the server settings.
 
 - The callback stays `/api/v1/auth/oidc/callback` and the login `/api/v1/auth/oidc/login`: nothing to change at the
   provider.
-- `SP_OIDC_*` and the configuration file still win: the connection is then shown read-only, with where it comes from.
-  A row is kept for it all the same, so that links and refused sign-ins have something to refer to.
-- The system parameters `auth.oidc.*` are copied into the row once, at startup, already active. They stay in place for
-  the previous version of the server during the rollout, and a later release deletes them.
-- The links of `user_providers` (`oidc`, `sub`) are read when `sso_identities` has none for the `sub`, then copied. Nobody
-  signs in twice nor loses their account.
+- `SP_OIDC_*` still wins, field by field: the API names the fields it decides (`environment`), and the dashboard shows
+  them read-only. A provider set up outside the dashboard alone gets a row at its first sign-in, so that links and
+  refused sign-ins have something to refer to, and cannot be deleted there.
+- The system parameters `auth.oidc.*` are copied into the row once, at startup, already active (or as a draft when they
+  could not sign anybody in). They stay in place for the previous version of the server during the rollout, and go with
+  the first change made in the new settings. Writing one is refused, with the address of the new settings.
+- The links of `user_providers` (`oidc`, `sub`) are copied when the row is created, and no longer read. Whoever signed in
+  on an old instance in between is linked again by their verified address.
+- A draft of the server is tested like the others. The test comes back to the same callback, before the provider is in
+  use: a provider only knows one address.
 
 ### 3. Signing in
 

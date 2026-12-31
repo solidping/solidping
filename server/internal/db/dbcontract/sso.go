@@ -63,6 +63,8 @@ func serverConnection(t *testing.T, fix *fixture) {
 
 	must.NoError(svc.DeleteSSOConnection(ctx, connection.UID))
 
+	serverLinks(t, fix)
+
 	admin := models.NewUser("sso-admin@acme.com")
 	must.NoError(svc.CreateUser(ctx, admin))
 
@@ -72,6 +74,61 @@ func serverConnection(t *testing.T, fix *fixture) {
 	admins, err := svc.ListSuperAdmins(ctx)
 	must.NoError(err)
 	must.True(slices.ContainsFunc(admins, func(user *models.User) bool { return user.UID == admin.UID }))
+}
+
+// serverLinks pins what becomes of the accounts linked to the provider of the
+// server before it had a connection.
+func serverLinks(t *testing.T, fix *fixture) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+	start := time.Now().Add(-time.Hour)
+
+	link := func(address, subject string, kind models.ProviderType, minutes int) *models.User {
+		user, err := svc.GetUserByEmail(ctx, address)
+		if err != nil {
+			user = models.NewUser(address)
+			must.NoError(svc.CreateUser(ctx, user))
+		}
+
+		provider := models.NewUserProvider(user.UID, kind, subject)
+		provider.CreatedAt = start.Add(time.Duration(minutes) * time.Minute)
+		must.NoError(svc.CreateUserProvider(ctx, provider))
+
+		return user
+	}
+
+	carol := link("sso-carol@acme.com", "carol-old", models.ProviderTypeOIDC, 1)
+	link("sso-carol@acme.com", "carol-new", models.ProviderTypeOIDC, 2)
+	link("sso-dave@acme.com", "dave", models.ProviderTypeGitHub, 3)
+	gone := link("sso-gone@acme.com", "gone", models.ProviderTypeOIDC, 4)
+	must.NoError(svc.DeleteUser(ctx, gone.UID))
+
+	connection, err := svc.EnsureServerSSOConnection(ctx, models.NewSSOConnection("", "Keycloak"))
+	must.NoError(err)
+	must.Empty(connection.OrgUID())
+
+	identities, err := svc.ListSSOIdentities(ctx, connection.UID)
+	must.NoError(err)
+	must.Len(identities, 1, "one link per account, none for a deleted account nor another provider")
+	must.Equal(carol.UID, identities[0].UserUID)
+	must.Equal("carol-new", identities[0].Subject)
+	must.Equal(carol.Email, identities[0].Email)
+
+	link("sso-erin@acme.com", "erin", models.ProviderTypeOIDC, 5)
+
+	again, err := svc.EnsureServerSSOConnection(ctx, models.NewSSOConnection("", "Other"))
+	must.NoError(err)
+	must.Equal(connection.UID, again.UID)
+	must.Equal("Keycloak", again.Name)
+
+	identities, err = svc.ListSSOIdentities(ctx, connection.UID)
+	must.NoError(err)
+	must.Len(identities, 1, "the links are only copied once")
+
+	must.NoError(svc.DeleteSSOConnection(ctx, connection.UID))
 }
 
 func orgDomains(t *testing.T, fix *fixture, org, other *models.Organization) {

@@ -14417,6 +14417,282 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationError"
 
+  /api/v1/system/identity-provider:
+    get:
+      tags: [System]
+      summary: Get the identity provider of the server
+      description: >
+        The OpenID Connect provider people sign in with, what is being prepared, and the
+        address to give to the provider. The client secret is never returned. 404 when
+        there is none. Since v0.81. Super admin only.
+      operationId: getIdentityProviderOfServer
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Identity provider
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [System]
+      summary: Start an identity provider of the server
+      description: >
+        Creates an identity provider nobody can sign in with yet. It comes before the
+        settings, because the provider asks for the redirect URI first. Super admin only.
+      operationId: createIdentityProviderOfServer
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIdentityProviderRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    patch:
+      tags: [System]
+      summary: Update the identity provider of the server
+      description: >
+        Changes what needs no test sign-in. Super admin only.
+      operationId: updateIdentityProviderOfServer
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateIdentityProviderRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [System]
+      summary: Delete the identity provider of the server
+      description: >
+        The accounts stay, and sign in with their other methods. 409 when `SP_OIDC_*` or
+        the configuration file sets it up: remove it there. Super admin only.
+      operationId: deleteIdentityProviderOfServer
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/system/identity-provider/draft:
+    put:
+      tags: [System]
+      summary: Prepare new settings of the server
+      description: >
+        Nobody signs in with them before `activate`, which needs a successful test
+        sign-in. The issuer is asked for its endpoints at once, so a typo answers 422 on
+        `issuer`. Super admin only.
+      operationId: saveIdentityProviderDraftOfServer
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdentityProviderDraftRequest"
+      responses:
+        "200":
+          description: Draft saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [System]
+      summary: Forget the new settings of the server
+      description: >
+        The settings in use stay. Super admin only.
+      operationId: dropIdentityProviderDraftOfServer
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Draft dropped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/system/identity-provider/activate:
+    post:
+      tags: [System]
+      summary: Put the new settings in use of the server
+      description: >
+        409 when they have not passed a test sign-in. Another issuer or client ID drops
+        the links between the accounts and the people of the provider: they are linked
+        again, by address, at the next sign-in. Super admin only.
+      operationId: activateIdentityProviderOfServer
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: In use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/system/identity-provider/test:
+    post:
+      tags: [System]
+      summary: Start a test sign-in of the server
+      description: >
+        Signs somebody in with the settings being prepared, or with the ones in use when
+        nothing is. It never creates, links nor signs in an account. Open `url` in a
+        browser, then read the result. Super admin only.
+      operationId: startIdentityProviderTestOfServer
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: org
+          in: query
+          required: false
+          description: Slug of the organization whose dashboard shows the result.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Where to sign in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProviderTestStart"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/system/identity-provider/test/{testUid}:
+    get:
+      tags: [System]
+      summary: Get the result of a test sign-in of the server
+      description: >
+        Kept 15 minutes. Super admin only.
+      operationId: getIdentityProviderTestOfServer
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: testUid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProviderTest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/system/identity-provider/refusals:
+    get:
+      tags: [System]
+      summary: List the refused sign-ins of the server
+      description: >
+        The last 20 sign-ins with this provider that were refused, newest first. The
+        person only saw the reference. Super admin only.
+      operationId: listIdentityProviderRefusalsOfServer
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Refused sign-ins
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProviderRefusalListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/orgs/{org}/scim:
     get:
       tags: [Organizations]
@@ -26944,6 +27220,22 @@ components:
           type: string
           format: date
           description: When the client secret expires. An email reminds it.
+        avatarClaim:
+          type: string
+          description: Claim that carries the picture. `picture` when absent. Server only.
+        groupsClaim:
+          type: string
+          description: Claim that lists the groups. `groups` when absent. Server only.
+        superAdminGroups:
+          type: string
+          description: >-
+            Groups whose members are super admins, separated by commas. Server
+            only.
+        orgAdminGroups:
+          type: string
+          description: >-
+            Groups whose members are admins of the organization they sign in to,
+            separated by commas. Server only.
 
     IdentityProvider:
       type: object
@@ -26974,6 +27266,13 @@ components:
               type: string
               format: date-time
               description: Absent until a test sign-in succeeds.
+        environment:
+          type: array
+          items:
+            type: string
+          description: >-
+            The settings that an environment variable of the server decides:
+            they cannot be changed here. Server only.
         joinRole:
           type: string
           enum: [user, viewer]
@@ -27083,6 +27382,12 @@ components:
           description: What it would do in the organization.
         role:
           type: string
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [super_admin, org_admin]
+          description: What the groups of the person would give. Server only.
         claims:
           type: object
           additionalProperties: true

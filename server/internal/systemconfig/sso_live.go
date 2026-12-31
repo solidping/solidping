@@ -26,8 +26,10 @@ func IsSSOParameterKey(key string) bool {
 }
 
 // ResolveSSOConfig rebuilds the SSO provider configs with the same precedence
-// as Service.Initialize: env > DB > base (the startup config). It works on a
-// scratch config, so the running one is never mutated in place.
+// as Service.Initialize: env > DB > base (the startup config). The generic OIDC
+// provider comes from the connection of the server when there is one
+// (oidc_connection.go). It works on a scratch config, so the running one is
+// never mutated in place.
 func ResolveSSOConfig(
 	ctx context.Context, store SystemParameterLister, base *config.SSOConfig,
 ) (*config.SSOConfig, error) {
@@ -36,15 +38,14 @@ func ResolveSSOConfig(
 		return nil, fmt.Errorf("failed to load system parameters: %w", err)
 	}
 
-	paramMap := make(map[string]any, len(params))
-	for _, p := range params {
-		if val, ok := p.Value["value"]; ok {
-			paramMap[p.Key] = val
-		}
-	}
+	paramMap := parameterValues(params)
 
 	tmp := &config.Config{}
 	tmp.ApplySSO(base)
+
+	if err = overlayServerConnection(ctx, store, paramMap, &tmp.OIDC); err != nil {
+		return nil, err
+	}
 
 	known := getKnownParameters()
 	for i := range known {

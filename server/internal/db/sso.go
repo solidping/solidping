@@ -197,6 +197,43 @@ func SaveSSOConnectionOn(ctx context.Context, idb bun.IDB, connection *models.SS
 	return err
 }
 
+// EnsureServerSSOConnectionOn returns the connection of the server, which is
+// candidate when there was none. The accounts that signed in with the provider
+// of the server before it had a connection (user_providers) are then linked to
+// it: the last link of each account wins, since a person has one per connection.
+func EnsureServerSSOConnectionOn(
+	ctx context.Context, idb bun.IDB, candidate *models.SSOConnection,
+) (*models.SSOConnection, error) {
+	err := idb.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		inserted, err := tx.NewInsert().Model(candidate).On("CONFLICT DO NOTHING").Exec(ctx)
+		if err != nil {
+			return fmt.Errorf("insert the connection: %w", err)
+		}
+
+		if count, countErr := inserted.RowsAffected(); countErr != nil || count == 0 {
+			return countErr
+		}
+
+		_, err = tx.NewRaw("INSERT INTO sso_identities "+
+			"(uid, connection_uid, user_uid, subject, email, last_sign_in_at, created_at, updated_at) "+
+			"SELECT p.uid, ?, p.user_uid, p.provider_id, u.email, p.updated_at, p.created_at, p.updated_at "+
+			"FROM user_providers AS p JOIN users AS u ON u.uid = p.user_uid "+
+			"WHERE p.provider_type = ? AND u.deleted_at IS NULL "+
+			"ORDER BY p.created_at DESC, p.uid DESC "+
+			"ON CONFLICT DO NOTHING", candidate.UID, models.ProviderTypeOIDC).Exec(ctx)
+		if err != nil {
+			return fmt.Errorf("copy the links: %w", err)
+		}
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return GetSSOConnectionOn(ctx, idb, "")
+}
+
 // DeleteSSOConnectionOn deletes a connection, its links and its refusals.
 func DeleteSSOConnectionOn(ctx context.Context, idb bun.IDB, uid string) error {
 	_, err := idb.NewDelete().Model((*models.SSOConnection)(nil)).Where("uid = ?", uid).Exec(ctx)

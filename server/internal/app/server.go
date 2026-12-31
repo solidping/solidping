@@ -1200,7 +1200,8 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	orgTeams.DELETE("/:team/links/:entityType/:entityUid", teamsHandler.RemoveLink)
 
 	s.registerSCIMRoutes(api, orgOwnerGroup, scim.NewHandler(scimService, s.config))
-	s.registerSSOConnectionRoutes(api, orgOwnerGroup)
+	s.registerSSOConnectionRoutes(api, orgOwnerGroup, api.NewGroup("/system").
+		Use(authMiddleware.RequireAuth, authMiddleware.RequireSuperAdmin))
 
 	// Org membership requests (protected, admin-only checked in handler)
 	orgMembershipRequests := orgGroup("/orgs/:org/membership-requests")
@@ -4958,6 +4959,10 @@ func (s *Server) InitializeWebPush(ctx context.Context) {
 // It applies system parameters from the database to the config and makes sure
 // the signing key rings have an active key.
 func (s *Server) InitializeSystemConfig(ctx context.Context, cfg *config.Config) error {
+	if err := systemconfig.AdoptOIDCParameters(ctx, s.dbService, cfg); err != nil {
+		return err
+	}
+
 	sysConfigSvc := systemconfig.NewService(s.dbService, cfg)
 
 	if err := sysConfigSvc.Initialize(ctx); err != nil {

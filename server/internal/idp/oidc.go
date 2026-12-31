@@ -509,6 +509,29 @@ func readGroups(value any) []string {
 	return groups
 }
 
+const errorAccessDenied = "access_denied"
+
+// CallbackError returns the error a provider sent the person back with, nil
+// when there is none.
+func CallbackError(query url.Values) *Error {
+	detail := query.Get("error")
+	if detail == "" {
+		return nil
+	}
+
+	if description := query.Get("error_description"); description != "" {
+		detail += ": " + description
+	}
+
+	return &Error{Reason: ReasonProviderError, Detail: clip(detail)}
+}
+
+// Canceled reports whether somebody changed their mind at the provider. Okta
+// and Entra ID also deny those who were not given the application, and say so.
+func Canceled(query url.Values) bool {
+	return query.Get("error") == errorAccessDenied && query.Get("error_description") == ""
+}
+
 // AsError returns the failure of the provider in err, or a generic one.
 func AsError(err error) *Error {
 	var failure *Error

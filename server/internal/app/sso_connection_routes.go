@@ -12,12 +12,14 @@ import (
 //
 // The sign-in itself is public. Each connection has its own callback: a code
 // issued for one can never be replayed on another.
-func (s *Server) registerSSOConnectionRoutes(api, owner *httpx.Group) {
+// The provider of the server is served the same way to the super admins. Its
+// sign-in stays at /auth/oidc (mountSSORoutes).
+func (s *Server) registerSSOConnectionRoutes(api, owner, superAdmin *httpx.Group) {
 	s.sso = sso.NewService(&sso.Options{
 		DB: s.dbService, Jobs: s.services.Jobs, Config: s.config, Auth: s.authService,
 		Resolver:  idp.NewResolver(s.services.EgressGuard),
 		Secrets:   idp.Secrets{Org: s.services.Credentials, System: s.sysParams.Sealer()},
-		Providers: idp.NewClient(s.services.EgressGuard),
+		Providers: idp.NewClient(s.services.EgressGuard), ServerProviders: idp.NewServerClient(),
 	})
 	handler := sso.NewHandler(s.sso, s.config)
 
@@ -27,20 +29,25 @@ func (s *Server) registerSSOConnectionRoutes(api, owner *httpx.Group) {
 	owner.POST("/domains/:domainUid/check", handler.CheckDomain)
 	owner.DELETE("/domains/:domainUid", handler.RemoveDomain)
 
-	owner.GET("/identity-provider", handler.GetConnection)
-	owner.POST("/identity-provider", handler.CreateConnection)
-	owner.PATCH("/identity-provider", handler.UpdateConnection)
-	owner.DELETE("/identity-provider", handler.DeleteConnection)
-	owner.PUT("/identity-provider/draft", handler.SaveDraft)
-	owner.DELETE("/identity-provider/draft", handler.DropDraft)
-	owner.POST("/identity-provider/activate", handler.Activate)
-	owner.POST("/identity-provider/test", handler.StartTest)
-	owner.GET("/identity-provider/test/:testUid", handler.GetTest)
-	owner.GET("/identity-provider/refusals", handler.ListRefusals)
+	registerIdentityProvider(owner, handler)
+	registerIdentityProvider(superAdmin, handler.ForServer())
 	owner.POST("/identity-provider/refusals/:refusalUid/resolve", handler.ResolveRefusal)
 
 	public := api.NewGroup("/auth/sso")
 	public.POST("/lookup", handler.Lookup)
 	public.GET("/:uid/login", handler.Login)
 	public.GET("/:uid/callback", handler.Callback)
+}
+
+func registerIdentityProvider(group *httpx.Group, handler *sso.Handler) {
+	group.GET("/identity-provider", handler.GetConnection)
+	group.POST("/identity-provider", handler.CreateConnection)
+	group.PATCH("/identity-provider", handler.UpdateConnection)
+	group.DELETE("/identity-provider", handler.DeleteConnection)
+	group.PUT("/identity-provider/draft", handler.SaveDraft)
+	group.DELETE("/identity-provider/draft", handler.DropDraft)
+	group.POST("/identity-provider/activate", handler.Activate)
+	group.POST("/identity-provider/test", handler.StartTest)
+	group.GET("/identity-provider/test/:testUid", handler.GetTest)
+	group.GET("/identity-provider/refusals", handler.ListRefusals)
 }

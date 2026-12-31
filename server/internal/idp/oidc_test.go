@@ -3,6 +3,7 @@ package idp_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 
@@ -98,6 +99,22 @@ func TestSignInAtAProvider(t *testing.T) {
 				Subject: "alice-1", Email: "alice@acme.com", Name: "Alice", Groups: []string{"dev", "ops"},
 			},
 		},
+		"a groups claim of another name": {
+			claims: map[string]any{
+				"sub": "alice-1", "email": "alice@acme.com", "name": "Alice",
+				"groups": "ignored", "roles": []any{"ops", 42, " ", true, " admins "},
+			},
+			settings: models.SSOSettings{GroupsClaim: "roles"},
+			want: idp.Person{
+				Subject: "alice-1", Email: "alice@acme.com", Name: "Alice", Groups: []string{"ops", "admins"},
+			},
+		},
+		"groups that are no list": {
+			claims: map[string]any{
+				"sub": "alice-1", "email": "alice@acme.com", "name": "Alice", "groups": map[string]any{"ops": true},
+			},
+			want: idp.Person{Subject: "alice-1", Email: "alice@acme.com", Name: "Alice"},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -109,6 +126,7 @@ func TestSignInAtAProvider(t *testing.T) {
 
 			provider := acme(server)
 			provider.Settings.EmailClaim, provider.Settings.NameClaim = test.settings.EmailClaim, test.settings.NameClaim
+			provider.Settings.GroupsClaim = test.settings.GroupsClaim
 			provider.NeedsVerifiedEmail, provider.NeedsGroups = test.needsVerified, test.needsGroups
 
 			person, err := signIn(t, idp.NewClient(egress.New(true)), server, provider)
@@ -193,6 +211,79 @@ func TestACodeIsTiedToItsSignIn(t *testing.T) {
 	// The code of one sign-in, with the state of another.
 	_, err = client.Finish(t.Context(), provider, idp.NewFlow(), server.Visit(target).Query().Get("code"))
 	r.Equal(idp.ReasonCodeRefused, idp.AsError(err).Reason)
+}
+
+func TestScopesAlwaysIncludeOpenID(t *testing.T) {
+	t.Parallel()
+
+	server := idptest.New(t)
+	client := idp.NewClient(egress.New(true))
+
+	for configured, want := range map[string]string{
+		"":                "openid email profile",
+		"email groups":    "openid email groups",
+		"groups openid":   "groups openid",
+		"  openid\temail": "openid email",
+	} {
+		provider := acme(server)
+		provider.Settings.Scopes = configured
+
+		target, err := client.AuthorizeURL(t.Context(), provider, idp.NewFlow(), "")
+		require.NoError(t, err)
+
+		asked, err := url.Parse(target)
+		require.NoError(t, err)
+		require.Equal(t, want, asked.Query().Get("scope"), "configured %q", configured)
+	}
+}
+
+// TestIssuerTrailingSlash covers the providers that name themselves with a
+// trailing slash (Authentik) when the administrator typed none, and the
+// reverse. ID tokens are still checked against the advertised form (#1046).
+func TestIssuerTrailingSlash(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		advertised, typed bool
+		inToken           string
+		refused           bool
+	}{
+		"the provider adds it":                 {advertised: true},
+		"the administrator adds it":            {typed: true},
+		"a token without the advertised one":   {advertised: true, inToken: "without", refused: true},
+		"a token with the administrator's one": {typed: true, inToken: "with", refused: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			server := idptest.New(t)
+			server.SignInAs(aliceClaims())
+
+			if test.advertised {
+				server.AddSlash()
+			}
+
+			provider := acme(server)
+			if test.typed {
+				provider.Settings.Issuer += "/"
+			}
+
+			if test.inToken != "" {
+				server.Edit(func(claims jwt.MapClaims) {
+					claims["iss"] = map[string]string{"with": server.Issuer() + "/", "without": server.Issuer()}[test.inToken]
+				})
+			}
+
+			_, err := signIn(t, idp.NewClient(egress.New(true)), server, provider)
+			if test.refused {
+				require.Equal(t, idp.ReasonTokenInvalid, idp.AsError(err).Reason)
+
+				return
+			}
+
+			require.NoError(t, err)
+		})
+	}
 }
 
 func TestDiscoveryRefusals(t *testing.T) {

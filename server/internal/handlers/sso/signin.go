@@ -2,7 +2,6 @@ package sso
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -21,10 +20,6 @@ import (
 
 // Why somebody the provider signed in is refused here.
 const (
-	// ReasonEmailMissing: the provider sends no address.
-	ReasonEmailMissing idp.Reason = "EMAIL_MISSING"
-	// ReasonEmailNotVerified: it says that the address is not verified.
-	ReasonEmailNotVerified idp.Reason = "EMAIL_NOT_VERIFIED"
 	// ReasonEmailOutside: the address is not on a verified domain.
 	ReasonEmailOutside idp.Reason = "EMAIL_OUTSIDE_DOMAINS"
 	// ReasonHostedDomain: a Google account outside the Workspace of the organization.
@@ -40,8 +35,6 @@ const (
 	ReasonNoSeat idp.Reason = "NO_SEAT"
 	// ReasonSettingsChanged: the draft changed during its test.
 	ReasonSettingsChanged idp.Reason = "SETTINGS_CHANGED"
-	// ReasonInternal: the server failed, and its log says why.
-	ReasonInternal idp.Reason = "INTERNAL"
 )
 
 // refusal is a sign-in refused on what the provider said.
@@ -166,14 +159,14 @@ func (s *Service) checkPerson(
 ) (*refusal, error) {
 	address, err := auth.NormalizeEmail(person.Email)
 	if err != nil {
-		return &refusal{Reason: ReasonEmailMissing, Detail: person.Email}, nil //nolint:nilerr // that is the reason
+		return &refusal{Reason: idp.ReasonEmailMissing, Detail: person.Email}, nil //nolint:nilerr // that is the reason
 	}
 
 	person.Email = address
 
 	// Entra ID never says it, and the domain is verified: only a no is a no.
 	if person.EmailCheck == idp.EmailUnverified {
-		return &refusal{Reason: ReasonEmailNotVerified}, nil
+		return &refusal{Reason: idp.ReasonEmailNotVerified}, nil
 	}
 
 	own, err := s.onOwnDomain(ctx, org.UID, person.Email)
@@ -306,7 +299,7 @@ func (s *Service) findByAddress(
 
 	decided.user, decided.unverified = user, user.EmailVerifiedAt == nil
 
-	return nil, nil
+	return nil, nil //nolint:nilnil // nothing to refuse
 }
 
 // protected refuses the accounts no organization can sign in to, whatever their
@@ -404,7 +397,7 @@ func (s *Service) signIn(
 
 	decided, refused, err := s.decide(ctx, org, connection, connection.Settings, person)
 	if err != nil {
-		return nil, s.refuse(ctx, connection, ReasonInternal, "", person.Email, err)
+		return nil, s.refuse(ctx, connection, idp.ReasonInternal, "", person.Email, err)
 	}
 
 	if refused != nil {
@@ -413,12 +406,12 @@ func (s *Service) signIn(
 
 	user, err := s.apply(ctx, org, connection, person, decided)
 	if err != nil {
-		return nil, s.refuse(ctx, connection, ReasonInternal, "", person.Email, err)
+		return nil, s.refuse(ctx, connection, idp.ReasonInternal, "", person.Email, err)
 	}
 
 	login, err := s.Auth.CompleteOrgLogin(ctx, org, user, auth.WithConnection(connection))
 	if err != nil {
-		return nil, s.refuse(ctx, connection, ReasonInternal, "", person.Email, err)
+		return nil, s.refuse(ctx, connection, idp.ReasonInternal, "", person.Email, err)
 	}
 
 	if login.Pending && connection.JoinMode == models.SSOJoinAuto {
@@ -428,38 +421,13 @@ func (s *Service) signIn(
 	return login.Outcome(org.Slug, user.UID), nil
 }
 
-const (
-	referenceAlphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
-	referenceLen      = 8
-)
-
-func newReference() string {
-	raw := make([]byte, referenceLen)
-	_, _ = rand.Read(raw) // crypto/rand.Read never fails
-
-	for i := range raw {
-		raw[i] = referenceAlphabet[int(raw[i])%len(referenceAlphabet)]
-	}
-
-	return string(raw[:referenceLen/2]) + "-" + string(raw[referenceLen/2:])
-}
-
 // refuse records a refused sign-in for whoever manages the connection.
 func (s *Service) refuse(
 	ctx context.Context, connection *models.SSOConnection, reason idp.Reason, detail, address string, cause error,
 ) *SignInError {
-	refused := &SignInError{Reason: reason, Reference: newReference()}
+	refused := idp.Refusal{Reason: reason, Detail: detail, Email: address, Cause: cause}
 
-	slog.WarnContext(ctx, "Single sign-on refused", "connectionUID", connection.UID,
-		"orgUID", connection.OrgUID(), "reason", string(reason), "detail", detail,
-		"reference", refused.Reference, "error", cause)
-
-	record := models.NewSSORefusal(connection.UID, refused.Reference, string(reason), address, detail)
-	if err := s.DB.AddSSORefusal(ctx, record); err != nil {
-		slog.WarnContext(ctx, "Failed to record a refused sign-in", "connectionUID", connection.UID, "error", err)
-	}
-
-	return refused
+	return &SignInError{Reason: reason, Reference: refused.Record(ctx, s.DB, connection)}
 }
 
 // RefusalResponse is a refused sign-in.

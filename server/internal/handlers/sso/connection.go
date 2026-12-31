@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
 	"github.com/fclairamb/solidping/server/internal/idp"
+	"github.com/fclairamb/solidping/server/internal/systemconfig"
 )
 
 var (
@@ -28,6 +30,9 @@ var (
 	// ErrConnectionRequired refuses to delete what the members must sign in with.
 	ErrConnectionRequired = errors.New("the members must sign in with this identity provider: " +
 		"stop requiring it first")
+	// ErrSetByEnvironment refuses to delete what would still be there.
+	ErrSetByEnvironment = errors.New("this identity provider is set by SP_OIDC_* or the configuration file: " +
+		"remove it there")
 )
 
 const (
@@ -37,6 +42,7 @@ const (
 	maxClientLen = 1000
 	maxScopesLen = 500
 	maxSecretLen = 4000
+	maxGroupsLen = 4000
 
 	fieldName          = "name"
 	fieldIssuer        = "issuer"
@@ -77,11 +83,15 @@ type ConnectionResponse struct {
 	// Settings are the ones in use, absent before the first activation.
 	Settings *models.SSOSettings `json:"settings,omitempty"`
 	Draft    *DraftResponse      `json:"draft,omitempty"`
-	JoinRole models.MemberRole   `json:"joinRole"`
-	JoinMode models.SSOJoinMode  `json:"joinMode"`
-	// RedirectURI and LoginURI are the addresses to give to the provider.
+	// JoinRole and JoinMode are absent for the server.
+	JoinRole models.MemberRole  `json:"joinRole,omitempty"`
+	JoinMode models.SSOJoinMode `json:"joinMode,omitempty"`
+	// RedirectURI and LoginURI are the addresses to give to the provider. The
+	// server has no LoginURI: a tile cannot say which organization to open.
 	RedirectURI string `json:"redirectUri"`
-	LoginURI    string `json:"loginUri"`
+	LoginURI    string `json:"loginUri,omitempty"`
+	// Environment names what SP_OIDC_* decides, for the server only.
+	Environment []string `json:"environment,omitempty"`
 	// LinkedAccounts counts the accounts that have signed in with it.
 	LinkedAccounts int       `json:"linkedAccounts"`
 	CreatedAt      time.Time `json:"createdAt"`
@@ -121,6 +131,10 @@ func (s *Service) connectionResponse(
 		RedirectURI:    s.callbackURL(connection.UID),
 		LoginURI:       s.Config.Server.BaseURL + auth.ConnectionLoginPath(connection.UID),
 		LinkedAccounts: len(identities), CreatedAt: connection.CreatedAt, UpdatedAt: connection.UpdatedAt,
+	}
+
+	if connection.OrgUID() == "" {
+		s.describeServer(connection, resp)
 	}
 
 	if connection.DraftSettings != nil {
@@ -184,7 +198,15 @@ func (s *Service) CreateConnection(
 	}
 
 	connection := models.NewSSOConnection(org.UID, name)
-	if err = s.DB.SaveSSOConnection(ctx, connection); err != nil {
+
+	if isServer(org) {
+		// The accounts linked before the provider was a connection come with it.
+		connection, err = s.DB.EnsureServerSSOConnection(ctx, connection)
+	} else {
+		err = s.DB.SaveSSOConnection(ctx, connection)
+	}
+
+	if err != nil {
 		return nil, fmt.Errorf("save the connection: %w", err)
 	}
 
@@ -221,12 +243,23 @@ func (s *Service) change(
 		return nil, fmt.Errorf("save the connection: %w", err)
 	}
 
+	if isServer(org) {
+		s.refreshServer(ctx)
+	}
+
 	return s.connectionResponse(ctx, connection)
 }
 
 // SaveDraft prepares new settings, which nobody signs in with before a test.
 func (s *Service) SaveDraft(ctx context.Context, orgSlug string, req *DraftRequest) (*ConnectionResponse, error) {
-	settings, err := s.checkSettings(&req.Settings)
+	server := orgSlug == serverScope
+
+	sent := &req.Settings
+	if server {
+		sent = withEnvironment(sent)
+	}
+
+	settings, err := s.checkSettings(sent, server)
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +274,7 @@ func (s *Service) SaveDraft(ctx context.Context, orgSlug string, req *DraftReque
 	}
 
 	// Read now rather than at the first sign-in: a typo shows next to its field.
-	if _, err = s.Providers.Discover(ctx, settings.Issuer, true); err != nil {
+	if _, err = s.client(server).Discover(ctx, settings.Issuer, true); err != nil {
 		failure := idp.AsError(err)
 
 		return nil, &FieldError{fieldIssuer, string(failure.Reason), issuerMessage(failure)}
@@ -258,6 +291,8 @@ func (s *Service) SaveDraft(ctx context.Context, orgSlug string, req *DraftReque
 			connection.DraftClientSecret = &sealed
 		case connection.DraftClientSecret != nil && sameApplication(connection.DraftSettings, settings):
 		case connection.ClientSecret != nil && sameApplication(connection.Settings, settings):
+			connection.DraftClientSecret = nil
+		case server && s.hasOutsideSecret(settings):
 			connection.DraftClientSecret = nil
 		default:
 			// Never sent to another application than its own.
@@ -281,7 +316,7 @@ func (s *Service) DropDraft(ctx context.Context, orgSlug string) (*ConnectionRes
 
 // Activate puts the tested draft in use.
 func (s *Service) Activate(ctx context.Context, orgSlug string) (*ConnectionResponse, error) {
-	return s.change(ctx, orgSlug, func(org *models.Organization, connection *models.SSOConnection) error {
+	activated, err := s.change(ctx, orgSlug, func(org *models.Organization, connection *models.SSOConnection) error {
 		if connection.DraftSettings == nil {
 			return ErrNoDraft
 		}
@@ -292,18 +327,20 @@ func (s *Service) Activate(ctx context.Context, orgSlug string) (*ConnectionResp
 
 		// A sub belongs to one issuer, and in Entra ID to one application. The
 		// accounts are linked again by address at their next sign-in.
-		dropLinks := connection.Settings != nil && !sameApplication(connection.Settings, connection.DraftSettings)
+		live := s.liveSettings(connection)
+
+		dropLinks := live != nil && !sameApplication(live, connection.DraftSettings)
 		if dropLinks {
 			if err := s.DB.DeleteSSOIdentities(ctx, connection.UID, ""); err != nil {
 				return fmt.Errorf("drop the links: %w", err)
 			}
 		}
 
-		connection.Settings = connection.DraftSettings
-
-		if connection.DraftClientSecret != nil {
+		if connection.DraftClientSecret != nil || !sameApplication(connection.Settings, connection.DraftSettings) {
 			connection.ClientSecret = connection.DraftClientSecret
 		}
+
+		connection.Settings = connection.DraftSettings
 
 		connection.DraftSettings, connection.DraftClientSecret, connection.DraftTestedAt = nil, nil, nil
 		connection.SecretRemindedAt = nil
@@ -316,12 +353,23 @@ func (s *Service) Activate(ctx context.Context, orgSlug string) (*ConnectionResp
 
 		return nil
 	})
+	if err == nil && orgSlug == serverScope {
+		s.dropParameters(ctx)
+	}
+
+	return activated, err
 }
 
 // UpdateConnection changes what needs no test.
 func (s *Service) UpdateConnection(
 	ctx context.Context, orgSlug string, req *UpdateConnectionRequest,
 ) (*ConnectionResponse, error) {
+	if orgSlug == serverScope {
+		if err := checkServerUpdate(req); err != nil {
+			return nil, err
+		}
+	}
+
 	return s.change(ctx, orgSlug, func(org *models.Organization, connection *models.SSOConnection) error {
 		changed, err := applyUpdate(connection, req)
 		if err != nil {
@@ -411,13 +459,8 @@ func (s *Service) DeleteConnection(ctx context.Context, orgSlug string) error {
 		return ErrNoConnection
 	}
 
-	required, err := s.Auth.RequiresOrgConnection(ctx, org.UID)
-	if err != nil {
+	if err = s.checkDeletion(ctx, org); err != nil {
 		return err
-	}
-
-	if required {
-		return ErrConnectionRequired
 	}
 
 	if err = s.DB.DeleteSSOConnection(ctx, connection.UID); err != nil {
@@ -427,6 +470,33 @@ func (s *Service) DeleteConnection(ctx context.Context, orgSlug string) error {
 	s.inUse.Store(nil)
 	s.audit(ctx, org.UID, models.EventTypeSSOConnectionDeleted, connection, models.JSONMap{fieldName: connection.Name})
 
+	if isServer(org) {
+		s.dropParameters(ctx)
+		s.refreshServer(ctx)
+	}
+
+	return nil
+}
+
+func (s *Service) checkDeletion(ctx context.Context, org *models.Organization) error {
+	if isServer(org) {
+		outside := systemconfig.OIDCOutsideConnection(s.Config)
+		if outside.Configured() {
+			return ErrSetByEnvironment
+		}
+
+		return nil
+	}
+
+	required, err := s.Auth.RequiresOrgConnection(ctx, org.UID)
+	if err != nil {
+		return err
+	}
+
+	if required {
+		return ErrConnectionRequired
+	}
+
 	return nil
 }
 
@@ -434,17 +504,31 @@ func (s *Service) audit(
 	ctx context.Context, orgUID string, eventType models.EventType, connection *models.SSOConnection,
 	payload models.JSONMap,
 ) {
+	// The events belong to an organization, and the server has none.
+	if orgUID == "" {
+		slog.InfoContext(ctx, "Identity provider of the server", "event", eventType, "details", payload)
+
+		return
+	}
+
 	audit.Record(ctx, s.DB, orgUID, eventType,
 		audit.Target{Type: auditTargetConnection, UID: connection.UID, Name: connection.Name}, payload)
 }
 
-// checkSettings cleans the settings an organization sends.
-func (s *Service) checkSettings(sent *models.SSOSettings) (*models.SSOSettings, error) {
+// checkSettings cleans the settings of an organization, or of the server.
+func (s *Service) checkSettings(sent *models.SSOSettings, server bool) (*models.SSOSettings, error) {
 	settings := &models.SSOSettings{
 		Preset: strings.TrimSpace(sent.Preset), Issuer: strings.TrimSpace(sent.Issuer),
 		ClientID: strings.TrimSpace(sent.ClientID), Scopes: strings.Join(strings.Fields(sent.Scopes), " "),
 		EmailClaim: strings.TrimSpace(sent.EmailClaim), NameClaim: strings.TrimSpace(sent.NameClaim),
 		SecretExpiresOn: strings.TrimSpace(sent.SecretExpiresOn),
+	}
+
+	// What an organization has no use for is dropped, like any unknown field.
+	if server {
+		settings.AvatarClaim, settings.GroupsClaim = strings.TrimSpace(sent.AvatarClaim), strings.TrimSpace(sent.GroupsClaim)
+		settings.SuperAdminGroups = strings.TrimSpace(sent.SuperAdminGroups)
+		settings.OrgAdminGroups = strings.TrimSpace(sent.OrgAdminGroups)
 	}
 
 	switch settings.Preset {
@@ -455,7 +539,7 @@ func (s *Service) checkSettings(sent *models.SSOSettings) (*models.SSOSettings, 
 		return nil, &FieldError{fieldPreset, "INVALID_PRESET", "must be okta, entra, google, keycloak or other"}
 	}
 
-	if problem := checkIssuer(s.Providers, settings.Issuer); problem != nil {
+	if problem := checkIssuer(s.client(server), settings.Issuer, server); problem != nil {
 		return nil, &FieldError{fieldIssuer, problem.code, problem.message}
 	}
 
@@ -479,6 +563,10 @@ func checkLengths(settings *models.SSOSettings) error {
 		{fieldScopes, settings.Scopes, maxScopesLen},
 		{"emailClaim", settings.EmailClaim, maxClaimLen},
 		{"nameClaim", settings.NameClaim, maxClaimLen},
+		{"avatarClaim", settings.AvatarClaim, maxClaimLen},
+		{"groupsClaim", settings.GroupsClaim, maxClaimLen},
+		{"superAdminGroups", settings.SuperAdminGroups, maxGroupsLen},
+		{"orgAdminGroups", settings.OrgAdminGroups, maxGroupsLen},
 	}
 
 	for i := range fields {
@@ -520,8 +608,8 @@ func issuerMessage(failure *idp.Error) string {
 		message = "this address is on a private network, which the server does not call"
 	case idp.ReasonIssuerMismatch:
 		return "the provider at this address says that its issuer is " + failure.Detail
-	case idp.ReasonIssuerInvalid, idp.ReasonSecretRefused, idp.ReasonCodeRefused,
-		idp.ReasonTokenInvalid, idp.ReasonProviderError:
+	case idp.ReasonIssuerInvalid, idp.ReasonSecretRefused, idp.ReasonCodeRefused, idp.ReasonTokenInvalid,
+		idp.ReasonProviderError, idp.ReasonEmailMissing, idp.ReasonEmailNotVerified, idp.ReasonInternal:
 	}
 
 	if failure.Detail != "" {

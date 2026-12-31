@@ -2850,6 +2850,24 @@ func (e IdentityProviderTestMembership) Valid() bool {
 	}
 }
 
+// Defines values for IdentityProviderTestRoles.
+const (
+	IdentityProviderTestRolesOrgAdmin   IdentityProviderTestRoles = "org_admin"
+	IdentityProviderTestRolesSuperAdmin IdentityProviderTestRoles = "super_admin"
+)
+
+// Valid indicates whether the value is a known member of the IdentityProviderTestRoles enum.
+func (e IdentityProviderTestRoles) Valid() bool {
+	switch e {
+	case IdentityProviderTestRolesOrgAdmin:
+		return true
+	case IdentityProviderTestRolesSuperAdmin:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IdentityProviderTestStatus.
 const (
 	IdentityProviderTestStatusFailed  IdentityProviderTestStatus = "failed"
@@ -10730,6 +10748,9 @@ type IdentityProvider struct {
 		TestedAt *time.Time `json:"testedAt,omitempty"`
 	} `json:"draft,omitempty"`
 
+	// Environment The settings that an environment variable of the server decides: they cannot be changed here. Server only.
+	Environment *[]string `json:"environment,omitempty"`
+
 	// JoinMode `approval` asks an admin instead of letting them join at once.
 	JoinMode *IdentityProviderJoinMode `json:"joinMode,omitempty"`
 
@@ -10788,10 +10809,15 @@ type IdentityProviderRefusalListResponse struct {
 
 // IdentityProviderSettings defines model for IdentityProviderSettings.
 type IdentityProviderSettings struct {
-	ClientId string `json:"clientId"`
+	// AvatarClaim Claim that carries the picture. `picture` when absent. Server only.
+	AvatarClaim *string `json:"avatarClaim,omitempty"`
+	ClientId    string  `json:"clientId"`
 
 	// EmailClaim Claim that carries the address. `email` when absent.
 	EmailClaim *string `json:"emailClaim,omitempty"`
+
+	// GroupsClaim Claim that lists the groups. `groups` when absent. Server only.
+	GroupsClaim *string `json:"groupsClaim,omitempty"`
 
 	// Issuer Address of the OpenID Connect issuer, without the `/.well-known` part.
 	//
@@ -10801,6 +10827,9 @@ type IdentityProviderSettings struct {
 	// NameClaim Claim that carries the name. `name` when absent.
 	NameClaim *string `json:"nameClaim,omitempty"`
 
+	// OrgAdminGroups Groups whose members are admins of the organization they sign in to, separated by commas. Server only.
+	OrgAdminGroups *string `json:"orgAdminGroups,omitempty"`
+
 	// Preset Which instructions the dashboard shows. `other` when absent.
 	Preset *IdentityProviderSettingsPreset `json:"preset,omitempty"`
 
@@ -10809,6 +10838,9 @@ type IdentityProviderSettings struct {
 
 	// SecretExpiresOn When the client secret expires. An email reminds it.
 	SecretExpiresOn *openapi_types.Date `json:"secretExpiresOn,omitempty"`
+
+	// SuperAdminGroups Groups whose members are super admins, separated by commas. Server only.
+	SuperAdminGroups *string `json:"superAdminGroups,omitempty"`
 }
 
 // IdentityProviderSettingsPreset Which instructions the dashboard shows. `other` when absent.
@@ -10837,10 +10869,13 @@ type IdentityProviderTest struct {
 	Name       *string                         `json:"name,omitempty"`
 
 	// Reason Why the sign-in would be refused, as a code. A test can pass with a reason: the settings are right, and this account is refused.
-	Reason *string                    `json:"reason,omitempty"`
-	Role   *string                    `json:"role,omitempty"`
-	Status IdentityProviderTestStatus `json:"status"`
-	Uid    string                     `json:"uid"`
+	Reason *string `json:"reason,omitempty"`
+	Role   *string `json:"role,omitempty"`
+
+	// Roles What the groups of the person would give. Server only.
+	Roles  *[]IdentityProviderTestRoles `json:"roles,omitempty"`
+	Status IdentityProviderTestStatus   `json:"status"`
+	Uid    string                       `json:"uid"`
 }
 
 // IdentityProviderTestAccount What the sign-in would do with the account.
@@ -10848,6 +10883,9 @@ type IdentityProviderTestAccount string
 
 // IdentityProviderTestMembership What it would do in the organization.
 type IdentityProviderTestMembership string
+
+// IdentityProviderTestRoles defines model for IdentityProviderTest.Roles.
+type IdentityProviderTestRoles string
 
 // IdentityProviderTestStatus defines model for IdentityProviderTest.Status.
 type IdentityProviderTestStatus string
@@ -17180,6 +17218,12 @@ type GetAdminEntitlementsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// StartIdentityProviderTestOfServerParams defines parameters for StartIdentityProviderTestOfServer.
+type StartIdentityProviderTestOfServerParams struct {
+	// Org Slug of the organization whose dashboard shows the result.
+	Org *string `form:"org,omitempty" json:"org,omitempty"`
+}
+
 // ListSystemJobsParams defines parameters for ListSystemJobs.
 type ListSystemJobsParams struct {
 	// Status Filter by job status
@@ -17667,6 +17711,15 @@ type CreateSupportMessageJSONRequestBody = CreateSupportMessageRequest
 
 // SetAdminEntitlementsJSONRequestBody defines body for SetAdminEntitlements for application/json ContentType.
 type SetAdminEntitlementsJSONRequestBody = SetEntitlementsRequest
+
+// UpdateIdentityProviderOfServerJSONRequestBody defines body for UpdateIdentityProviderOfServer for application/json ContentType.
+type UpdateIdentityProviderOfServerJSONRequestBody = UpdateIdentityProviderRequest
+
+// CreateIdentityProviderOfServerJSONRequestBody defines body for CreateIdentityProviderOfServer for application/json ContentType.
+type CreateIdentityProviderOfServerJSONRequestBody = CreateIdentityProviderRequest
+
+// SaveIdentityProviderDraftOfServerJSONRequestBody defines body for SaveIdentityProviderDraftOfServer for application/json ContentType.
+type SaveIdentityProviderDraftOfServerJSONRequestBody = IdentityProviderDraftRequest
 
 // SetSystemParameterJSONRequestBody defines body for SetSystemParameter for application/json ContentType.
 type SetSystemParameterJSONRequestBody = SetSystemParameterRequest
@@ -23118,6 +23171,109 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /api/v1/system/entitlements/{org} (the `SetAdminEntitlements` operationId).
 	SetAdminEntitlements(ctx context.Context, org OrgPath, body SetAdminEntitlementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteIdentityProviderOfServer Delete the identity provider of the server
+	//
+	// The accounts stay, and sign in with their other methods. 409 when `SP_OIDC_*` or the configuration file sets it up: remove it there. Super admin only.
+	//
+	// Corresponds with DELETE /api/v1/system/identity-provider (the `DeleteIdentityProviderOfServer` operationId).
+	DeleteIdentityProviderOfServer(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetIdentityProviderOfServer Get the identity provider of the server
+	//
+	// The OpenID Connect provider people sign in with, what is being prepared, and the address to give to the provider. The client secret is never returned. 404 when there is none. Since v0.81. Super admin only.
+	//
+	// Corresponds with GET /api/v1/system/identity-provider (the `GetIdentityProviderOfServer` operationId).
+	GetIdentityProviderOfServer(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateIdentityProviderOfServerWithBody Update the identity provider of the server
+	//
+	// Changes what needs no test sign-in. Super admin only.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v1/system/identity-provider (the `UpdateIdentityProviderOfServer` operationId).
+	UpdateIdentityProviderOfServerWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateIdentityProviderOfServer Update the identity provider of the server
+	//
+	// Changes what needs no test sign-in. Super admin only.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/v1/system/identity-provider (the `UpdateIdentityProviderOfServer` operationId).
+	UpdateIdentityProviderOfServer(ctx context.Context, body UpdateIdentityProviderOfServerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateIdentityProviderOfServerWithBody Start an identity provider of the server
+	//
+	// Creates an identity provider nobody can sign in with yet. It comes before the settings, because the provider asks for the redirect URI first. Super admin only.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/system/identity-provider (the `CreateIdentityProviderOfServer` operationId).
+	CreateIdentityProviderOfServerWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateIdentityProviderOfServer Start an identity provider of the server
+	//
+	// Creates an identity provider nobody can sign in with yet. It comes before the settings, because the provider asks for the redirect URI first. Super admin only.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/system/identity-provider (the `CreateIdentityProviderOfServer` operationId).
+	CreateIdentityProviderOfServer(ctx context.Context, body CreateIdentityProviderOfServerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ActivateIdentityProviderOfServer Put the new settings in use of the server
+	//
+	// 409 when they have not passed a test sign-in. Another issuer or client ID drops the links between the accounts and the people of the provider: they are linked again, by address, at the next sign-in. Super admin only.
+	//
+	// Corresponds with POST /api/v1/system/identity-provider/activate (the `ActivateIdentityProviderOfServer` operationId).
+	ActivateIdentityProviderOfServer(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DropIdentityProviderDraftOfServer Forget the new settings of the server
+	//
+	// The settings in use stay. Super admin only.
+	//
+	// Corresponds with DELETE /api/v1/system/identity-provider/draft (the `DropIdentityProviderDraftOfServer` operationId).
+	DropIdentityProviderDraftOfServer(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SaveIdentityProviderDraftOfServerWithBody Prepare new settings of the server
+	//
+	// Nobody signs in with them before `activate`, which needs a successful test sign-in. The issuer is asked for its endpoints at once, so a typo answers 422 on `issuer`. Super admin only.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/system/identity-provider/draft (the `SaveIdentityProviderDraftOfServer` operationId).
+	SaveIdentityProviderDraftOfServerWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SaveIdentityProviderDraftOfServer Prepare new settings of the server
+	//
+	// Nobody signs in with them before `activate`, which needs a successful test sign-in. The issuer is asked for its endpoints at once, so a typo answers 422 on `issuer`. Super admin only.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/system/identity-provider/draft (the `SaveIdentityProviderDraftOfServer` operationId).
+	SaveIdentityProviderDraftOfServer(ctx context.Context, body SaveIdentityProviderDraftOfServerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListIdentityProviderRefusalsOfServer List the refused sign-ins of the server
+	//
+	// The last 20 sign-ins with this provider that were refused, newest first. The person only saw the reference. Super admin only.
+	//
+	// Corresponds with GET /api/v1/system/identity-provider/refusals (the `ListIdentityProviderRefusalsOfServer` operationId).
+	ListIdentityProviderRefusalsOfServer(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartIdentityProviderTestOfServer Start a test sign-in of the server
+	//
+	// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in a browser, then read the result. Super admin only.
+	//
+	// Corresponds with POST /api/v1/system/identity-provider/test (the `StartIdentityProviderTestOfServer` operationId).
+	StartIdentityProviderTestOfServer(ctx context.Context, params *StartIdentityProviderTestOfServerParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetIdentityProviderTestOfServer Get the result of a test sign-in of the server
+	//
+	// Kept 15 minutes. Super admin only.
+	//
+	// Corresponds with GET /api/v1/system/identity-provider/test/{testUid} (the `GetIdentityProviderTestOfServer` operationId).
+	GetIdentityProviderTestOfServer(ctx context.Context, testUid string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSystemJobs List background jobs (all orgs)
 	//
@@ -33672,6 +33828,239 @@ func (c *Client) SetAdminEntitlementsWithBody(ctx context.Context, org OrgPath, 
 // Corresponds with PUT /api/v1/system/entitlements/{org} (the `SetAdminEntitlements` operationId).
 func (c *Client) SetAdminEntitlements(ctx context.Context, org OrgPath, body SetAdminEntitlementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetAdminEntitlementsRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteIdentityProviderOfServer Delete the identity provider of the server
+//
+// The accounts stay, and sign in with their other methods. 409 when `SP_OIDC_*` or the configuration file sets it up: remove it there. Super admin only.
+//
+// Corresponds with DELETE /api/v1/system/identity-provider (the `DeleteIdentityProviderOfServer` operationId).
+func (c *Client) DeleteIdentityProviderOfServer(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteIdentityProviderOfServerRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetIdentityProviderOfServer Get the identity provider of the server
+//
+// The OpenID Connect provider people sign in with, what is being prepared, and the address to give to the provider. The client secret is never returned. 404 when there is none. Since v0.81. Super admin only.
+//
+// Corresponds with GET /api/v1/system/identity-provider (the `GetIdentityProviderOfServer` operationId).
+func (c *Client) GetIdentityProviderOfServer(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetIdentityProviderOfServerRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateIdentityProviderOfServerWithBody Update the identity provider of the server
+//
+// Changes what needs no test sign-in. Super admin only.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v1/system/identity-provider (the `UpdateIdentityProviderOfServer` operationId).
+func (c *Client) UpdateIdentityProviderOfServerWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateIdentityProviderOfServerRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateIdentityProviderOfServer Update the identity provider of the server
+//
+// Changes what needs no test sign-in. Super admin only.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/v1/system/identity-provider (the `UpdateIdentityProviderOfServer` operationId).
+func (c *Client) UpdateIdentityProviderOfServer(ctx context.Context, body UpdateIdentityProviderOfServerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateIdentityProviderOfServerRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateIdentityProviderOfServerWithBody Start an identity provider of the server
+//
+// Creates an identity provider nobody can sign in with yet. It comes before the settings, because the provider asks for the redirect URI first. Super admin only.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/system/identity-provider (the `CreateIdentityProviderOfServer` operationId).
+func (c *Client) CreateIdentityProviderOfServerWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateIdentityProviderOfServerRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateIdentityProviderOfServer Start an identity provider of the server
+//
+// Creates an identity provider nobody can sign in with yet. It comes before the settings, because the provider asks for the redirect URI first. Super admin only.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/system/identity-provider (the `CreateIdentityProviderOfServer` operationId).
+func (c *Client) CreateIdentityProviderOfServer(ctx context.Context, body CreateIdentityProviderOfServerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateIdentityProviderOfServerRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ActivateIdentityProviderOfServer Put the new settings in use of the server
+//
+// 409 when they have not passed a test sign-in. Another issuer or client ID drops the links between the accounts and the people of the provider: they are linked again, by address, at the next sign-in. Super admin only.
+//
+// Corresponds with POST /api/v1/system/identity-provider/activate (the `ActivateIdentityProviderOfServer` operationId).
+func (c *Client) ActivateIdentityProviderOfServer(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewActivateIdentityProviderOfServerRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DropIdentityProviderDraftOfServer Forget the new settings of the server
+//
+// The settings in use stay. Super admin only.
+//
+// Corresponds with DELETE /api/v1/system/identity-provider/draft (the `DropIdentityProviderDraftOfServer` operationId).
+func (c *Client) DropIdentityProviderDraftOfServer(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDropIdentityProviderDraftOfServerRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SaveIdentityProviderDraftOfServerWithBody Prepare new settings of the server
+//
+// Nobody signs in with them before `activate`, which needs a successful test sign-in. The issuer is asked for its endpoints at once, so a typo answers 422 on `issuer`. Super admin only.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/system/identity-provider/draft (the `SaveIdentityProviderDraftOfServer` operationId).
+func (c *Client) SaveIdentityProviderDraftOfServerWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveIdentityProviderDraftOfServerRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SaveIdentityProviderDraftOfServer Prepare new settings of the server
+//
+// Nobody signs in with them before `activate`, which needs a successful test sign-in. The issuer is asked for its endpoints at once, so a typo answers 422 on `issuer`. Super admin only.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/system/identity-provider/draft (the `SaveIdentityProviderDraftOfServer` operationId).
+func (c *Client) SaveIdentityProviderDraftOfServer(ctx context.Context, body SaveIdentityProviderDraftOfServerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveIdentityProviderDraftOfServerRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListIdentityProviderRefusalsOfServer List the refused sign-ins of the server
+//
+// The last 20 sign-ins with this provider that were refused, newest first. The person only saw the reference. Super admin only.
+//
+// Corresponds with GET /api/v1/system/identity-provider/refusals (the `ListIdentityProviderRefusalsOfServer` operationId).
+func (c *Client) ListIdentityProviderRefusalsOfServer(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListIdentityProviderRefusalsOfServerRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartIdentityProviderTestOfServer Start a test sign-in of the server
+//
+// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in a browser, then read the result. Super admin only.
+//
+// Corresponds with POST /api/v1/system/identity-provider/test (the `StartIdentityProviderTestOfServer` operationId).
+func (c *Client) StartIdentityProviderTestOfServer(ctx context.Context, params *StartIdentityProviderTestOfServerParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartIdentityProviderTestOfServerRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetIdentityProviderTestOfServer Get the result of a test sign-in of the server
+//
+// Kept 15 minutes. Super admin only.
+//
+// Corresponds with GET /api/v1/system/identity-provider/test/{testUid} (the `GetIdentityProviderTestOfServer` operationId).
+func (c *Client) GetIdentityProviderTestOfServer(ctx context.Context, testUid string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetIdentityProviderTestOfServerRequest(c.Server, testUid)
 	if err != nil {
 		return nil, err
 	}
@@ -55944,6 +56333,349 @@ func NewSetAdminEntitlementsRequestWithBody(server string, org OrgPath, contentT
 	return req, nil
 }
 
+// NewDeleteIdentityProviderOfServerRequest constructs an http.Request for the DeleteIdentityProviderOfServer method
+func NewDeleteIdentityProviderOfServerRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/system/identity-provider"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetIdentityProviderOfServerRequest constructs an http.Request for the GetIdentityProviderOfServer method
+func NewGetIdentityProviderOfServerRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/system/identity-provider"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateIdentityProviderOfServerRequest calls the generic UpdateIdentityProviderOfServer builder with application/json body
+func NewUpdateIdentityProviderOfServerRequest(server string, body UpdateIdentityProviderOfServerJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateIdentityProviderOfServerRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewUpdateIdentityProviderOfServerRequestWithBody constructs an http.Request for the UpdateIdentityProviderOfServer method, with any body, and a specified content type
+func NewUpdateIdentityProviderOfServerRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/system/identity-provider"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCreateIdentityProviderOfServerRequest calls the generic CreateIdentityProviderOfServer builder with application/json body
+func NewCreateIdentityProviderOfServerRequest(server string, body CreateIdentityProviderOfServerJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateIdentityProviderOfServerRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateIdentityProviderOfServerRequestWithBody constructs an http.Request for the CreateIdentityProviderOfServer method, with any body, and a specified content type
+func NewCreateIdentityProviderOfServerRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/system/identity-provider"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewActivateIdentityProviderOfServerRequest constructs an http.Request for the ActivateIdentityProviderOfServer method
+func NewActivateIdentityProviderOfServerRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/system/identity-provider/activate"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDropIdentityProviderDraftOfServerRequest constructs an http.Request for the DropIdentityProviderDraftOfServer method
+func NewDropIdentityProviderDraftOfServerRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/system/identity-provider/draft"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSaveIdentityProviderDraftOfServerRequest calls the generic SaveIdentityProviderDraftOfServer builder with application/json body
+func NewSaveIdentityProviderDraftOfServerRequest(server string, body SaveIdentityProviderDraftOfServerJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSaveIdentityProviderDraftOfServerRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSaveIdentityProviderDraftOfServerRequestWithBody constructs an http.Request for the SaveIdentityProviderDraftOfServer method, with any body, and a specified content type
+func NewSaveIdentityProviderDraftOfServerRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/system/identity-provider/draft"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListIdentityProviderRefusalsOfServerRequest constructs an http.Request for the ListIdentityProviderRefusalsOfServer method
+func NewListIdentityProviderRefusalsOfServerRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/system/identity-provider/refusals"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartIdentityProviderTestOfServerRequest constructs an http.Request for the StartIdentityProviderTestOfServer method
+func NewStartIdentityProviderTestOfServerRequest(server string, params *StartIdentityProviderTestOfServerParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/system/identity-provider/test"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Org != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "org", *params.Org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetIdentityProviderTestOfServerRequest constructs an http.Request for the GetIdentityProviderTestOfServer method
+func NewGetIdentityProviderTestOfServerRequest(server string, testUid string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "testUid", testUid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/system/identity-provider/test/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListSystemJobsRequest constructs an http.Request for the ListSystemJobs method
 func NewListSystemJobsRequest(server string, params *ListSystemJobsParams) (*http.Request, error) {
 	var err error
@@ -62103,6 +62835,123 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /api/v1/system/entitlements/{org} (the `SetAdminEntitlements` operationId).
 	SetAdminEntitlementsWithResponse(ctx context.Context, org OrgPath, body SetAdminEntitlementsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetAdminEntitlementsResult, error)
+
+	// DeleteIdentityProviderOfServerWithResponse Delete the identity provider of the server
+	//
+	// The accounts stay, and sign in with their other methods. 409 when `SP_OIDC_*` or the configuration file sets it up: remove it there. Super admin only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/system/identity-provider (the `DeleteIdentityProviderOfServer` operationId).
+	DeleteIdentityProviderOfServerWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteIdentityProviderOfServerResult, error)
+
+	// GetIdentityProviderOfServerWithResponse Get the identity provider of the server
+	//
+	// The OpenID Connect provider people sign in with, what is being prepared, and the address to give to the provider. The client secret is never returned. 404 when there is none. Since v0.81. Super admin only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/system/identity-provider (the `GetIdentityProviderOfServer` operationId).
+	GetIdentityProviderOfServerWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetIdentityProviderOfServerResult, error)
+
+	// UpdateIdentityProviderOfServerWithBodyWithResponse Update the identity provider of the server
+	//
+	// Changes what needs no test sign-in. Super admin only.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/system/identity-provider (the `UpdateIdentityProviderOfServer` operationId).
+	UpdateIdentityProviderOfServerWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateIdentityProviderOfServerResult, error)
+
+	// UpdateIdentityProviderOfServerWithResponse Update the identity provider of the server
+	//
+	// Changes what needs no test sign-in. Super admin only.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/system/identity-provider (the `UpdateIdentityProviderOfServer` operationId).
+	UpdateIdentityProviderOfServerWithResponse(ctx context.Context, body UpdateIdentityProviderOfServerJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateIdentityProviderOfServerResult, error)
+
+	// CreateIdentityProviderOfServerWithBodyWithResponse Start an identity provider of the server
+	//
+	// Creates an identity provider nobody can sign in with yet. It comes before the settings, because the provider asks for the redirect URI first. Super admin only.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/system/identity-provider (the `CreateIdentityProviderOfServer` operationId).
+	CreateIdentityProviderOfServerWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateIdentityProviderOfServerResult, error)
+
+	// CreateIdentityProviderOfServerWithResponse Start an identity provider of the server
+	//
+	// Creates an identity provider nobody can sign in with yet. It comes before the settings, because the provider asks for the redirect URI first. Super admin only.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/system/identity-provider (the `CreateIdentityProviderOfServer` operationId).
+	CreateIdentityProviderOfServerWithResponse(ctx context.Context, body CreateIdentityProviderOfServerJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateIdentityProviderOfServerResult, error)
+
+	// ActivateIdentityProviderOfServerWithResponse Put the new settings in use of the server
+	//
+	// 409 when they have not passed a test sign-in. Another issuer or client ID drops the links between the accounts and the people of the provider: they are linked again, by address, at the next sign-in. Super admin only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/system/identity-provider/activate (the `ActivateIdentityProviderOfServer` operationId).
+	ActivateIdentityProviderOfServerWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ActivateIdentityProviderOfServerResult, error)
+
+	// DropIdentityProviderDraftOfServerWithResponse Forget the new settings of the server
+	//
+	// The settings in use stay. Super admin only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/system/identity-provider/draft (the `DropIdentityProviderDraftOfServer` operationId).
+	DropIdentityProviderDraftOfServerWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DropIdentityProviderDraftOfServerResult, error)
+
+	// SaveIdentityProviderDraftOfServerWithBodyWithResponse Prepare new settings of the server
+	//
+	// Nobody signs in with them before `activate`, which needs a successful test sign-in. The issuer is asked for its endpoints at once, so a typo answers 422 on `issuer`. Super admin only.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/system/identity-provider/draft (the `SaveIdentityProviderDraftOfServer` operationId).
+	SaveIdentityProviderDraftOfServerWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveIdentityProviderDraftOfServerResult, error)
+
+	// SaveIdentityProviderDraftOfServerWithResponse Prepare new settings of the server
+	//
+	// Nobody signs in with them before `activate`, which needs a successful test sign-in. The issuer is asked for its endpoints at once, so a typo answers 422 on `issuer`. Super admin only.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/system/identity-provider/draft (the `SaveIdentityProviderDraftOfServer` operationId).
+	SaveIdentityProviderDraftOfServerWithResponse(ctx context.Context, body SaveIdentityProviderDraftOfServerJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveIdentityProviderDraftOfServerResult, error)
+
+	// ListIdentityProviderRefusalsOfServerWithResponse List the refused sign-ins of the server
+	//
+	// The last 20 sign-ins with this provider that were refused, newest first. The person only saw the reference. Super admin only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/system/identity-provider/refusals (the `ListIdentityProviderRefusalsOfServer` operationId).
+	ListIdentityProviderRefusalsOfServerWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListIdentityProviderRefusalsOfServerResult, error)
+
+	// StartIdentityProviderTestOfServerWithResponse Start a test sign-in of the server
+	//
+	// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in a browser, then read the result. Super admin only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/system/identity-provider/test (the `StartIdentityProviderTestOfServer` operationId).
+	StartIdentityProviderTestOfServerWithResponse(ctx context.Context, params *StartIdentityProviderTestOfServerParams, reqEditors ...RequestEditorFn) (*StartIdentityProviderTestOfServerResult, error)
+
+	// GetIdentityProviderTestOfServerWithResponse Get the result of a test sign-in of the server
+	//
+	// Kept 15 minutes. Super admin only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/system/identity-provider/test/{testUid} (the `GetIdentityProviderTestOfServer` operationId).
+	GetIdentityProviderTestOfServerWithResponse(ctx context.Context, testUid string, reqEditors ...RequestEditorFn) (*GetIdentityProviderTestOfServerResult, error)
 
 	// ListSystemJobsWithResponse List background jobs (all orgs)
 	//
@@ -87570,6 +88419,675 @@ func (r SetAdminEntitlementsResult) ContentType() string {
 	return ""
 }
 
+type DeleteIdentityProviderOfServerResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteIdentityProviderOfServerResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteIdentityProviderOfServerResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteIdentityProviderOfServerResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeleteIdentityProviderOfServerResult) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteIdentityProviderOfServerResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteIdentityProviderOfServerResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteIdentityProviderOfServerResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteIdentityProviderOfServerResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetIdentityProviderOfServerResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityProvider
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetIdentityProviderOfServerResult) GetJSON200() *IdentityProvider {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetIdentityProviderOfServerResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetIdentityProviderOfServerResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetIdentityProviderOfServerResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetIdentityProviderOfServerResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetIdentityProviderOfServerResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetIdentityProviderOfServerResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetIdentityProviderOfServerResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateIdentityProviderOfServerResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityProvider
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateIdentityProviderOfServerResult) GetJSON200() *IdentityProvider {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateIdentityProviderOfServerResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateIdentityProviderOfServerResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateIdentityProviderOfServerResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r UpdateIdentityProviderOfServerResult) GetJSON422() *ValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateIdentityProviderOfServerResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateIdentityProviderOfServerResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateIdentityProviderOfServerResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateIdentityProviderOfServerResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateIdentityProviderOfServerResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *IdentityProvider
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ValidationError
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateIdentityProviderOfServerResult) GetJSON201() *IdentityProvider {
+	return r.JSON201
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateIdentityProviderOfServerResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateIdentityProviderOfServerResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateIdentityProviderOfServerResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateIdentityProviderOfServerResult) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CreateIdentityProviderOfServerResult) GetJSON422() *ValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateIdentityProviderOfServerResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateIdentityProviderOfServerResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateIdentityProviderOfServerResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateIdentityProviderOfServerResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ActivateIdentityProviderOfServerResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityProvider
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ActivateIdentityProviderOfServerResult) GetJSON200() *IdentityProvider {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ActivateIdentityProviderOfServerResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ActivateIdentityProviderOfServerResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ActivateIdentityProviderOfServerResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ActivateIdentityProviderOfServerResult) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r ActivateIdentityProviderOfServerResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ActivateIdentityProviderOfServerResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ActivateIdentityProviderOfServerResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ActivateIdentityProviderOfServerResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DropIdentityProviderDraftOfServerResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityProvider
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DropIdentityProviderDraftOfServerResult) GetJSON200() *IdentityProvider {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DropIdentityProviderDraftOfServerResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DropIdentityProviderDraftOfServerResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DropIdentityProviderDraftOfServerResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DropIdentityProviderDraftOfServerResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DropIdentityProviderDraftOfServerResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DropIdentityProviderDraftOfServerResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DropIdentityProviderDraftOfServerResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SaveIdentityProviderDraftOfServerResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityProvider
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SaveIdentityProviderDraftOfServerResult) GetJSON200() *IdentityProvider {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SaveIdentityProviderDraftOfServerResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SaveIdentityProviderDraftOfServerResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SaveIdentityProviderDraftOfServerResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r SaveIdentityProviderDraftOfServerResult) GetJSON422() *ValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r SaveIdentityProviderDraftOfServerResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SaveIdentityProviderDraftOfServerResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SaveIdentityProviderDraftOfServerResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SaveIdentityProviderDraftOfServerResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListIdentityProviderRefusalsOfServerResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityProviderRefusalListResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListIdentityProviderRefusalsOfServerResult) GetJSON200() *IdentityProviderRefusalListResponse {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListIdentityProviderRefusalsOfServerResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListIdentityProviderRefusalsOfServerResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListIdentityProviderRefusalsOfServerResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListIdentityProviderRefusalsOfServerResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListIdentityProviderRefusalsOfServerResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListIdentityProviderRefusalsOfServerResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListIdentityProviderRefusalsOfServerResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartIdentityProviderTestOfServerResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityProviderTestStart
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r StartIdentityProviderTestOfServerResult) GetJSON200() *IdentityProviderTestStart {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartIdentityProviderTestOfServerResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r StartIdentityProviderTestOfServerResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartIdentityProviderTestOfServerResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartIdentityProviderTestOfServerResult) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r StartIdentityProviderTestOfServerResult) GetJSON422() *ValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r StartIdentityProviderTestOfServerResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartIdentityProviderTestOfServerResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartIdentityProviderTestOfServerResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartIdentityProviderTestOfServerResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetIdentityProviderTestOfServerResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityProviderTest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetIdentityProviderTestOfServerResult) GetJSON200() *IdentityProviderTest {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetIdentityProviderTestOfServerResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetIdentityProviderTestOfServerResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetIdentityProviderTestOfServerResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetIdentityProviderTestOfServerResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetIdentityProviderTestOfServerResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetIdentityProviderTestOfServerResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetIdentityProviderTestOfServerResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListSystemJobsResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -97545,6 +99063,201 @@ func (c *ClientWithResponses) SetAdminEntitlementsWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseSetAdminEntitlementsResult(rsp)
+}
+
+// DeleteIdentityProviderOfServerWithResponse Delete the identity provider of the server
+//
+// The accounts stay, and sign in with their other methods. 409 when `SP_OIDC_*` or the configuration file sets it up: remove it there. Super admin only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/system/identity-provider (the `DeleteIdentityProviderOfServer` operationId).
+func (c *ClientWithResponses) DeleteIdentityProviderOfServerWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteIdentityProviderOfServerResult, error) {
+	rsp, err := c.DeleteIdentityProviderOfServer(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteIdentityProviderOfServerResult(rsp)
+}
+
+// GetIdentityProviderOfServerWithResponse Get the identity provider of the server
+//
+// The OpenID Connect provider people sign in with, what is being prepared, and the address to give to the provider. The client secret is never returned. 404 when there is none. Since v0.81. Super admin only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/system/identity-provider (the `GetIdentityProviderOfServer` operationId).
+func (c *ClientWithResponses) GetIdentityProviderOfServerWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetIdentityProviderOfServerResult, error) {
+	rsp, err := c.GetIdentityProviderOfServer(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetIdentityProviderOfServerResult(rsp)
+}
+
+// UpdateIdentityProviderOfServerWithBodyWithResponse Update the identity provider of the server
+//
+// Changes what needs no test sign-in. Super admin only.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/system/identity-provider (the `UpdateIdentityProviderOfServer` operationId).
+func (c *ClientWithResponses) UpdateIdentityProviderOfServerWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateIdentityProviderOfServerResult, error) {
+	rsp, err := c.UpdateIdentityProviderOfServerWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateIdentityProviderOfServerResult(rsp)
+}
+
+// UpdateIdentityProviderOfServerWithResponse Update the identity provider of the server
+//
+// Changes what needs no test sign-in. Super admin only.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/system/identity-provider (the `UpdateIdentityProviderOfServer` operationId).
+func (c *ClientWithResponses) UpdateIdentityProviderOfServerWithResponse(ctx context.Context, body UpdateIdentityProviderOfServerJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateIdentityProviderOfServerResult, error) {
+	rsp, err := c.UpdateIdentityProviderOfServer(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateIdentityProviderOfServerResult(rsp)
+}
+
+// CreateIdentityProviderOfServerWithBodyWithResponse Start an identity provider of the server
+//
+// Creates an identity provider nobody can sign in with yet. It comes before the settings, because the provider asks for the redirect URI first. Super admin only.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/system/identity-provider (the `CreateIdentityProviderOfServer` operationId).
+func (c *ClientWithResponses) CreateIdentityProviderOfServerWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateIdentityProviderOfServerResult, error) {
+	rsp, err := c.CreateIdentityProviderOfServerWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateIdentityProviderOfServerResult(rsp)
+}
+
+// CreateIdentityProviderOfServerWithResponse Start an identity provider of the server
+//
+// Creates an identity provider nobody can sign in with yet. It comes before the settings, because the provider asks for the redirect URI first. Super admin only.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/system/identity-provider (the `CreateIdentityProviderOfServer` operationId).
+func (c *ClientWithResponses) CreateIdentityProviderOfServerWithResponse(ctx context.Context, body CreateIdentityProviderOfServerJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateIdentityProviderOfServerResult, error) {
+	rsp, err := c.CreateIdentityProviderOfServer(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateIdentityProviderOfServerResult(rsp)
+}
+
+// ActivateIdentityProviderOfServerWithResponse Put the new settings in use of the server
+//
+// 409 when they have not passed a test sign-in. Another issuer or client ID drops the links between the accounts and the people of the provider: they are linked again, by address, at the next sign-in. Super admin only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/system/identity-provider/activate (the `ActivateIdentityProviderOfServer` operationId).
+func (c *ClientWithResponses) ActivateIdentityProviderOfServerWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ActivateIdentityProviderOfServerResult, error) {
+	rsp, err := c.ActivateIdentityProviderOfServer(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseActivateIdentityProviderOfServerResult(rsp)
+}
+
+// DropIdentityProviderDraftOfServerWithResponse Forget the new settings of the server
+//
+// The settings in use stay. Super admin only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/system/identity-provider/draft (the `DropIdentityProviderDraftOfServer` operationId).
+func (c *ClientWithResponses) DropIdentityProviderDraftOfServerWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DropIdentityProviderDraftOfServerResult, error) {
+	rsp, err := c.DropIdentityProviderDraftOfServer(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDropIdentityProviderDraftOfServerResult(rsp)
+}
+
+// SaveIdentityProviderDraftOfServerWithBodyWithResponse Prepare new settings of the server
+//
+// Nobody signs in with them before `activate`, which needs a successful test sign-in. The issuer is asked for its endpoints at once, so a typo answers 422 on `issuer`. Super admin only.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/system/identity-provider/draft (the `SaveIdentityProviderDraftOfServer` operationId).
+func (c *ClientWithResponses) SaveIdentityProviderDraftOfServerWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveIdentityProviderDraftOfServerResult, error) {
+	rsp, err := c.SaveIdentityProviderDraftOfServerWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSaveIdentityProviderDraftOfServerResult(rsp)
+}
+
+// SaveIdentityProviderDraftOfServerWithResponse Prepare new settings of the server
+//
+// Nobody signs in with them before `activate`, which needs a successful test sign-in. The issuer is asked for its endpoints at once, so a typo answers 422 on `issuer`. Super admin only.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/system/identity-provider/draft (the `SaveIdentityProviderDraftOfServer` operationId).
+func (c *ClientWithResponses) SaveIdentityProviderDraftOfServerWithResponse(ctx context.Context, body SaveIdentityProviderDraftOfServerJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveIdentityProviderDraftOfServerResult, error) {
+	rsp, err := c.SaveIdentityProviderDraftOfServer(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSaveIdentityProviderDraftOfServerResult(rsp)
+}
+
+// ListIdentityProviderRefusalsOfServerWithResponse List the refused sign-ins of the server
+//
+// The last 20 sign-ins with this provider that were refused, newest first. The person only saw the reference. Super admin only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/system/identity-provider/refusals (the `ListIdentityProviderRefusalsOfServer` operationId).
+func (c *ClientWithResponses) ListIdentityProviderRefusalsOfServerWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListIdentityProviderRefusalsOfServerResult, error) {
+	rsp, err := c.ListIdentityProviderRefusalsOfServer(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListIdentityProviderRefusalsOfServerResult(rsp)
+}
+
+// StartIdentityProviderTestOfServerWithResponse Start a test sign-in of the server
+//
+// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in a browser, then read the result. Super admin only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/system/identity-provider/test (the `StartIdentityProviderTestOfServer` operationId).
+func (c *ClientWithResponses) StartIdentityProviderTestOfServerWithResponse(ctx context.Context, params *StartIdentityProviderTestOfServerParams, reqEditors ...RequestEditorFn) (*StartIdentityProviderTestOfServerResult, error) {
+	rsp, err := c.StartIdentityProviderTestOfServer(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartIdentityProviderTestOfServerResult(rsp)
+}
+
+// GetIdentityProviderTestOfServerWithResponse Get the result of a test sign-in of the server
+//
+// Kept 15 minutes. Super admin only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/system/identity-provider/test/{testUid} (the `GetIdentityProviderTestOfServer` operationId).
+func (c *ClientWithResponses) GetIdentityProviderTestOfServerWithResponse(ctx context.Context, testUid string, reqEditors ...RequestEditorFn) (*GetIdentityProviderTestOfServerResult, error) {
+	rsp, err := c.GetIdentityProviderTestOfServer(ctx, testUid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetIdentityProviderTestOfServerResult(rsp)
 }
 
 // ListSystemJobsWithResponse List background jobs (all orgs)
@@ -116920,6 +118633,528 @@ func ParseSetAdminEntitlementsResult(rsp *http.Response) (*SetAdminEntitlementsR
 			return nil, err
 		}
 		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteIdentityProviderOfServerResult parses an HTTP response from a DeleteIdentityProviderOfServerWithResponse call
+func ParseDeleteIdentityProviderOfServerResult(rsp *http.Response) (*DeleteIdentityProviderOfServerResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteIdentityProviderOfServerResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetIdentityProviderOfServerResult parses an HTTP response from a GetIdentityProviderOfServerWithResponse call
+func ParseGetIdentityProviderOfServerResult(rsp *http.Response) (*GetIdentityProviderOfServerResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetIdentityProviderOfServerResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityProvider
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateIdentityProviderOfServerResult parses an HTTP response from a UpdateIdentityProviderOfServerWithResponse call
+func ParseUpdateIdentityProviderOfServerResult(rsp *http.Response) (*UpdateIdentityProviderOfServerResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateIdentityProviderOfServerResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityProvider
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateIdentityProviderOfServerResult parses an HTTP response from a CreateIdentityProviderOfServerWithResponse call
+func ParseCreateIdentityProviderOfServerResult(rsp *http.Response) (*CreateIdentityProviderOfServerResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateIdentityProviderOfServerResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest IdentityProvider
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseActivateIdentityProviderOfServerResult parses an HTTP response from a ActivateIdentityProviderOfServerWithResponse call
+func ParseActivateIdentityProviderOfServerResult(rsp *http.Response) (*ActivateIdentityProviderOfServerResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ActivateIdentityProviderOfServerResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityProvider
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDropIdentityProviderDraftOfServerResult parses an HTTP response from a DropIdentityProviderDraftOfServerWithResponse call
+func ParseDropIdentityProviderDraftOfServerResult(rsp *http.Response) (*DropIdentityProviderDraftOfServerResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DropIdentityProviderDraftOfServerResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityProvider
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSaveIdentityProviderDraftOfServerResult parses an HTTP response from a SaveIdentityProviderDraftOfServerWithResponse call
+func ParseSaveIdentityProviderDraftOfServerResult(rsp *http.Response) (*SaveIdentityProviderDraftOfServerResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SaveIdentityProviderDraftOfServerResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityProvider
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListIdentityProviderRefusalsOfServerResult parses an HTTP response from a ListIdentityProviderRefusalsOfServerWithResponse call
+func ParseListIdentityProviderRefusalsOfServerResult(rsp *http.Response) (*ListIdentityProviderRefusalsOfServerResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListIdentityProviderRefusalsOfServerResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityProviderRefusalListResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartIdentityProviderTestOfServerResult parses an HTTP response from a StartIdentityProviderTestOfServerWithResponse call
+func ParseStartIdentityProviderTestOfServerResult(rsp *http.Response) (*StartIdentityProviderTestOfServerResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartIdentityProviderTestOfServerResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityProviderTestStart
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetIdentityProviderTestOfServerResult parses an HTTP response from a GetIdentityProviderTestOfServerWithResponse call
+func ParseGetIdentityProviderTestOfServerResult(rsp *http.Response) (*GetIdentityProviderTestOfServerResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetIdentityProviderTestOfServerResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityProviderTest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

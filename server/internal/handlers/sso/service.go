@@ -36,6 +36,8 @@ type Options struct {
 	Secrets  idp.Secrets
 	// Providers talks to the providers of the organizations.
 	Providers *idp.Client
+	// ServerProviders talks to the one of the server.
+	ServerProviders *idp.Client
 }
 
 // Service manages the connections and signs people in.
@@ -65,6 +67,10 @@ func (s *Service) lock(orgUID string) func() {
 }
 
 func (s *Service) org(ctx context.Context, slug string) (*models.Organization, error) {
+	if slug == serverScope {
+		return &models.Organization{Slug: serverScope}, nil
+	}
+
 	org, err := s.DB.GetOrganizationBySlug(ctx, slug)
 	if err != nil || org == nil {
 		return nil, ErrOrganizationNotFound
@@ -80,6 +86,12 @@ func (s *Service) notifier() *idp.Notifier {
 // connection reads the connection of an organization, nil when it has none.
 func (s *Service) connection(ctx context.Context, orgUID string) (*models.SSOConnection, error) {
 	connection, err := s.DB.GetSSOConnection(ctx, orgUID)
+
+	// The environment can set the provider of the server up on its own.
+	if errors.Is(err, sql.ErrNoRows) && orgUID == "" && s.serverActive() {
+		connection, err = auth.ServerConnection(ctx, s.DB, s.Config)
+	}
+
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil //nolint:nilnil // no connection is a normal answer
 	}
@@ -100,6 +112,10 @@ func (s *Service) callbackURL(connectionUID string) string {
 func (s *Service) provider(
 	ctx context.Context, connection *models.SSOConnection, draft bool,
 ) (*idp.Provider, error) {
+	if connection.OrgUID() == "" {
+		return s.serverProvider(ctx, connection, draft)
+	}
+
 	settings, sealed := connection.Settings, connection.ClientSecret
 
 	if draft {

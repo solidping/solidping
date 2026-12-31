@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/authhandoff"
+	"github.com/fclairamb/solidping/server/internal/idp"
 )
 
 // TestOIDCCallback_SetsAccessTokenCookie is the regression test for the SSO
@@ -22,15 +23,15 @@ func TestOIDCCallback_SetsAccessTokenCookie(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 
-	idp := newFakeOIDCIdP(t)
-	svc, ctx := setupOIDCTestService(t, idp, nil)
+	fake := newFakeOIDCIdP(t)
+	svc, ctx := setupOIDCTestService(t, fake, nil)
 	org := setupOIDCTestOrg(ctx, t, svc)
 	handler := NewOIDCOAuthHandler(svc, svc.cfg)
 
-	state, err := svc.GenerateOAuthState(ctx, "/d/orgs/"+org.Slug, org.Slug)
-	r.NoError(err)
+	state := "fake-state"
+	r.NoError(svc.storeOAuthState(ctx, &idp.Flow{State: state}, "/d/orgs/"+org.Slug, org.Slug))
 
-	idp.nextIDToken = idp.issueIDToken(t, nil)
+	fake.nextIDToken = fake.issueIDToken(t, nil)
 
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet,
 		"/api/v1/auth/oidc/callback?code=fake-code&state="+url.QueryEscape(state), nil)
@@ -76,8 +77,7 @@ func TestOIDCCallback_ErrorRedirectSetsNoCookie(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 
-	idp := newFakeOIDCIdP(t)
-	svc, ctx := setupOIDCTestService(t, idp, nil)
+	svc, ctx := setupOIDCTestService(t, newFakeOIDCIdP(t), nil)
 	handler := NewOIDCOAuthHandler(svc, svc.cfg)
 
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet,

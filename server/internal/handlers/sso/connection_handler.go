@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/httpx"
@@ -20,19 +21,18 @@ const (
 	paramRefusalUID    = "refusalUid"
 
 	// Codes of the sign-in page (web/dash0 lib/oauth-error.ts).
-	codeRefused       = "SSO_REFUSED"
-	codeNotAvailable  = "SSO_NOT_AVAILABLE"
-	descNotAvailable  = "Single sign-on is not available for this organization"
-	codeAccessDenied  = "access_denied"
-	descAccessDenied  = "Sign-in was canceled"
-	maxProviderDetail = 500
+	codeRefused      = "SSO_REFUSED"
+	codeNotAvailable = "SSO_NOT_AVAILABLE"
+	descNotAvailable = "Single sign-on is not available for this organization"
+	codeAccessDenied = "access_denied"
+	descAccessDenied = "Sign-in was canceled"
 
 	messageInvalidJSON = "Invalid JSON body"
 )
 
 // GetConnection serves GET /orgs/:org/identity-provider.
 func (h *Handler) GetConnection(writer http.ResponseWriter, req *http.Request) error {
-	connection, err := h.svc.GetConnection(req.Context(), httpx.Param(req, paramOrg))
+	connection, err := h.svc.GetConnection(req.Context(), h.scope(req))
 
 	return h.answer(writer, req, http.StatusOK, connection, err)
 }
@@ -44,7 +44,7 @@ func (h *Handler) CreateConnection(writer http.ResponseWriter, req *http.Request
 		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, messageInvalidJSON)
 	}
 
-	connection, err := h.svc.CreateConnection(req.Context(), httpx.Param(req, paramOrg), body)
+	connection, err := h.svc.CreateConnection(req.Context(), h.scope(req), body)
 
 	return h.answer(writer, req, http.StatusCreated, connection, err)
 }
@@ -56,14 +56,14 @@ func (h *Handler) UpdateConnection(writer http.ResponseWriter, req *http.Request
 		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, messageInvalidJSON)
 	}
 
-	connection, err := h.svc.UpdateConnection(req.Context(), httpx.Param(req, paramOrg), &body)
+	connection, err := h.svc.UpdateConnection(req.Context(), h.scope(req), &body)
 
 	return h.answer(writer, req, http.StatusOK, connection, err)
 }
 
 // DeleteConnection serves DELETE /orgs/:org/identity-provider.
 func (h *Handler) DeleteConnection(writer http.ResponseWriter, req *http.Request) error {
-	return h.done(writer, req, h.svc.DeleteConnection(req.Context(), httpx.Param(req, paramOrg)))
+	return h.done(writer, req, h.svc.DeleteConnection(req.Context(), h.scope(req)))
 }
 
 // SaveDraft serves PUT /orgs/:org/identity-provider/draft.
@@ -73,42 +73,48 @@ func (h *Handler) SaveDraft(writer http.ResponseWriter, req *http.Request) error
 		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, messageInvalidJSON)
 	}
 
-	connection, err := h.svc.SaveDraft(req.Context(), httpx.Param(req, paramOrg), &body)
+	connection, err := h.svc.SaveDraft(req.Context(), h.scope(req), &body)
 
 	return h.answer(writer, req, http.StatusOK, connection, err)
 }
 
 // DropDraft serves DELETE /orgs/:org/identity-provider/draft.
 func (h *Handler) DropDraft(writer http.ResponseWriter, req *http.Request) error {
-	connection, err := h.svc.DropDraft(req.Context(), httpx.Param(req, paramOrg))
+	connection, err := h.svc.DropDraft(req.Context(), h.scope(req))
 
 	return h.answer(writer, req, http.StatusOK, connection, err)
 }
 
 // Activate serves POST /orgs/:org/identity-provider/activate.
 func (h *Handler) Activate(writer http.ResponseWriter, req *http.Request) error {
-	connection, err := h.svc.Activate(req.Context(), httpx.Param(req, paramOrg))
+	connection, err := h.svc.Activate(req.Context(), h.scope(req))
 
 	return h.answer(writer, req, http.StatusOK, connection, err)
 }
 
 // StartTest serves POST /orgs/:org/identity-provider/test.
 func (h *Handler) StartTest(writer http.ResponseWriter, req *http.Request) error {
-	test, err := h.svc.StartTest(req.Context(), httpx.Param(req, paramOrg))
+	returnTo := ""
+	if h.server {
+		// The settings of the server are shown inside an organization.
+		returnTo = serverSettingsPage(req.URL.Query().Get("org"))
+	}
+
+	test, err := h.svc.StartTest(req.Context(), h.scope(req), returnTo)
 
 	return h.answer(writer, req, http.StatusOK, test, err)
 }
 
 // GetTest serves GET /orgs/:org/identity-provider/test/:testUid.
 func (h *Handler) GetTest(writer http.ResponseWriter, req *http.Request) error {
-	test, err := h.svc.GetTest(req.Context(), httpx.Param(req, paramOrg), httpx.Param(req, paramTestUID))
+	test, err := h.svc.GetTest(req.Context(), h.scope(req), httpx.Param(req, paramTestUID))
 
 	return h.answer(writer, req, http.StatusOK, test, err)
 }
 
 // ListRefusals serves GET /orgs/:org/identity-provider/refusals.
 func (h *Handler) ListRefusals(writer http.ResponseWriter, req *http.Request) error {
-	refusals, err := h.svc.ListRefusals(req.Context(), httpx.Param(req, paramOrg))
+	refusals, err := h.svc.ListRefusals(req.Context(), h.scope(req))
 
 	return h.answer(writer, req, http.StatusOK, map[string]any{"data": refusals}, err)
 }
@@ -121,7 +127,7 @@ func (h *Handler) ResolveRefusal(writer http.ResponseWriter, req *http.Request) 
 	}
 
 	return h.done(writer, req, h.svc.ResolveRefusal(
-		req.Context(), httpx.Param(req, paramOrg), httpx.Param(req, paramRefusalUID), body))
+		req.Context(), h.scope(req), httpx.Param(req, paramRefusalUID), body))
 }
 
 func (h *Handler) done(writer http.ResponseWriter, req *http.Request, err error) error {
@@ -151,7 +157,7 @@ func (h *Handler) failConnection(writer http.ResponseWriter, req *http.Request, 
 	case errors.Is(err, ErrNoConnection), errors.Is(err, ErrTestNotFound), errors.Is(err, ErrRefusalNotFound):
 		return true, h.WriteErrorErr(writer, req, http.StatusNotFound, base.ErrorCodeNotFound, err.Error(), err)
 	case errors.Is(err, ErrConnectionExists), errors.Is(err, ErrNotTested), errors.Is(err, ErrNoDraft),
-		errors.Is(err, ErrConnectionRequired):
+		errors.Is(err, ErrConnectionRequired), errors.Is(err, ErrSetByEnvironment):
 		return true, h.WriteErrorErr(writer, req, http.StatusConflict, base.ErrorCodeConflict, err.Error(), err)
 	}
 
@@ -205,6 +211,26 @@ func (h *Handler) Login(writer http.ResponseWriter, req *http.Request) error {
 	http.Redirect(writer, req, target, http.StatusFound)
 
 	return nil
+}
+
+// ServerCallback serves GET /auth/oidc/callback for the test sign-ins of the
+// provider of the server, and leaves the others to next. A provider has one
+// redirect URI for both, which must answer before it is put in use.
+func (h *Handler) ServerCallback(next httpx.HandlerFunc) httpx.HandlerFunc {
+	return func(writer http.ResponseWriter, req *http.Request) error {
+		ctx, query := req.Context(), req.URL.Query()
+
+		connection, started, err := h.svc.serverTest(ctx, query.Get("state"))
+		if err != nil {
+			return next(writer, req)
+		}
+
+		person, err := h.svc.finishAtProvider(ctx, connection, started, query)
+		h.svc.finishTest(ctx, &models.Organization{Slug: serverScope}, connection, started, person, err)
+		http.Redirect(writer, req, started.ReturnTo, http.StatusFound)
+
+		return nil
+	}
 }
 
 // Callback serves GET /auth/sso/:uid/callback.

@@ -42,6 +42,7 @@ type Provider struct {
 	userInfo map[string]any
 	edit     func(claims jwt.MapClaims)
 	secret   string
+	slash    bool
 	codes    map[string]url.Values
 }
 
@@ -69,6 +70,24 @@ func New(tb testing.TB) *Provider {
 
 // Issuer is the address of the provider.
 func (p *Provider) Issuer() string { return p.server.URL }
+
+// AddSlash makes the provider name itself with a trailing slash, like Authentik.
+func (p *Provider) AddSlash() {
+	p.mutex.Lock()
+	defer p.mutex.Unlock()
+
+	p.slash = true
+}
+
+// name is the issuer in the discovery document and in the ID tokens. The mutex
+// is held.
+func (p *Provider) name() string {
+	if p.slash {
+		return p.server.URL + "/"
+	}
+
+	return p.server.URL
+}
 
 // SignInAs sets the claims of the person signed in at the provider.
 func (p *Provider) SignInAs(claims map[string]any) {
@@ -124,8 +143,11 @@ func (p *Provider) Visit(authorizeURL string) *url.URL {
 }
 
 func (p *Provider) discovery(writer http.ResponseWriter, _ *http.Request) {
+	p.mutex.Lock()
+	defer p.mutex.Unlock()
+
 	answer(writer, http.StatusOK, map[string]any{
-		"issuer":                                p.server.URL,
+		"issuer":                                p.name(),
 		"authorization_endpoint":                p.server.URL + "/authorize",
 		"token_endpoint":                        p.server.URL + "/token",
 		"jwks_uri":                              p.server.URL + "/jwks",
@@ -194,7 +216,7 @@ func (p *Provider) token(writer http.ResponseWriter, req *http.Request) {
 	}
 
 	claims := jwt.MapClaims{
-		"iss": p.server.URL, "aud": ClientID, "nonce": asked.Get("nonce"),
+		"iss": p.name(), "aud": ClientID, "nonce": asked.Get("nonce"),
 		"iat": time.Now().Unix(), "exp": time.Now().Add(time.Hour).Unix(),
 	}
 	maps.Copy(claims, p.person)
