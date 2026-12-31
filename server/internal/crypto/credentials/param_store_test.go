@@ -166,3 +166,21 @@ func TestWrappedDEKFailedOnTheLegacyReader(t *testing.T) {
 	r.NoError(err)
 	r.Equal(dek, unwrapped)
 }
+
+// A failed read of the key row is told apart from a row that is unusable.
+func TestLoadDEKMarksAFailedRead(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	store := ParamStore{Load: func(context.Context, string, string) (json.RawMessage, bool, error) {
+		return nil, false, io.ErrUnexpectedEOF
+	}}
+
+	_, _, err := store.LoadDEK(t.Context(), "org-1")
+	r.ErrorIs(err, ErrDEKUnread)
+	r.ErrorIs(err, io.ErrUnexpectedEOF)
+
+	_, _, err = staticParamStore([]byte(`{"other":1}`)).LoadDEK(t.Context(), "org-1")
+	r.ErrorIs(err, ErrDEKParamShape)
+	r.NotErrorIs(err, ErrDEKUnread)
+}

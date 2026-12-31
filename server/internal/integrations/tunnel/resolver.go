@@ -128,9 +128,9 @@ func LoadChain(
 	var loadErr error
 
 	uids, err := WalkChain(tunnelCheckUID, nil, func(uid string) (string, error) {
-		check, getErr := loader.GetCheck(ctx, orgUID, uid)
-		if getErr != nil || check == nil {
-			loadErr = &sshtunnel.Error{Op: opLoad, Err: fmt.Errorf("%w: %s", sshtunnel.ErrCheckNotFound, uid)}
+		check, getErr := sshtunnel.LoadCheck(ctx, loader, orgUID, uid)
+		if getErr != nil {
+			loadErr = getErr
 
 			return "", loadErr
 		}

@@ -2,9 +2,12 @@ package checkworker
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
 	"net"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -264,7 +267,7 @@ func (l *tunnelCheckLoader) GetCheck(_ context.Context, orgUID, checkUID string)
 	}, nil
 }
 
-var errNoSuchCheck = errors.New("no such check")
+var errNoSuchCheck = fmt.Errorf("no such check: %w", sql.ErrNoRows)
 
 // TestExecuteJob_UnresolvableTunnelReferenceIsATunnelFailure closes the loop on
 // spec 2026-09-11-03's audit item 5, end to end through the real executeJob.
@@ -439,4 +442,57 @@ func TestExecuteJob_SingleTunnelOutputUnchanged(t *testing.T) {
 	setup := result.Metrics[checkerdef.MetricKeyTunnelSetupMs]
 	require.Equal(t, map[string]any{"probe_ms": 1.0, checkerdef.MetricKeyTunnelSetupMs: setup},
 		map[string]any(result.Metrics))
+}
+
+// unreadLoader fails every read like a database outage would.
+type unreadLoader struct{}
+
+var errDatabaseDown = errors.New("connection refused")
+
+func (unreadLoader) GetCheck(context.Context, string, string) (*models.Check, error) {
+	return nil, errDatabaseDown
+}
+
+// A tunnel check that cannot be read says nothing about the target: no result,
+// and the check runs again soon. One that does not exist is a tunnel failure.
+//
+//nolint:paralleltest // Test uses shared database state
+func TestExecuteJob_UnreadTunnelCheckGivesNoResult(t *testing.T) {
+	const ttype = checkerdef.CheckType("test-tunnel-unread")
+
+	for _, unread := range []bool{true, false} {
+		r := require.New(t)
+		runner, dbSvc, ctx := setupTestRunner(t)
+		checker := &dialerObservingChecker{checkType: ttype, status: checkerdef.StatusUp}
+		runner.getChecker, runner.parseConfig = stubResolvers(ttype, checker)
+
+		resolver := tunnel.NewResolver(chainLoader{}, nil, nil)
+		if unread {
+			resolver = tunnel.NewResolver(unreadLoader{}, nil, nil)
+		}
+
+		ctx = tunnel.WithResolver(ctx, resolver)
+		job := setupTunnelJob(t, runner, dbSvc, ctx, ttype, models.JSONMap{
+			checkerdef.TunnelCheckUIDConfigKey: tunnelSSHCheckUID,
+		})
+
+		r.NoError(runner.executeJob(ctx, runner.logger, job))
+		r.False(checker.sawDialer)
+
+		released := new(models.CheckJob)
+		r.NoError(dbSvc.DB().NewSelect().Model(released).Where("uid = ?", job.UID).Scan(ctx))
+		r.Nil(released.LeaseWorkerUID)
+
+		if unread {
+			r.Zero(resultCount(t, dbSvc, job))
+			r.NotNil(released.ScheduledAt)
+			r.WithinRange(*released.ScheduledAt, time.Now(), time.Now().Add(noResultRetryDelay))
+		} else {
+			result := lastResultForJob(t, dbSvc, ctx, job)
+			r.Equal(true, result.Output[checkerdef.OutputKeyTunnelFailed])
+			r.Contains(result.Output[checkerdef.OutputKeyError], "not found in this organization")
+		}
+
+		r.NoError(dbSvc.Close())
+	}
 }

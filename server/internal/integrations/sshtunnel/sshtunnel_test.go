@@ -2,7 +2,9 @@ package sshtunnel_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"testing"
@@ -92,7 +94,7 @@ func TestLoadConfigRejections(t *testing.T) {
 	}{
 		{
 			name:    "check missing",
-			loader:  &stubLoader{err: errBoom},
+			loader:  &stubLoader{err: sql.ErrNoRows},
 			wantErr: sshtunnel.ErrCheckNotFound,
 		},
 		{
@@ -104,7 +106,7 @@ func TestLoadConfigRejections(t *testing.T) {
 			// A cross-org uid is indistinguishable from a missing one: the
 			// lookup is org-scoped, so another org's check is simply invisible.
 			name:    "wrong org",
-			loader:  &stubLoader{err: errBoom},
+			loader:  &stubLoader{err: sql.ErrNoRows},
 			wantErr: sshtunnel.ErrCheckNotFound,
 		},
 		{
@@ -185,6 +187,42 @@ func TestLoadConfigDecryptsPrivateConfig(t *testing.T) {
 	r.NoError(err)
 	r.Equal("from-vault", cfg.Password)
 	r.Equal("bastion.example", cfg.Host)
+}
+
+// A failed database read, of the check or of the key of its credentials, is
+// neither a missing check nor unusable credentials.
+func TestLoadConfigKeepsAFailedRead(t *testing.T) {
+	t.Parallel()
+
+	envelope := `{"v":1,"alg":"AES-256-GCM","nonce":"x","ct":"y"}`
+	sealed := sshCheck(map[string]any{"host": "h", "username": "u", "expected_fingerprint": "SHA256:abc"})
+	sealed.ConfigPrivate = &envelope
+
+	tests := []struct {
+		name   string
+		loader *stubLoader
+		creds  *stubCreds
+	}{
+		{"check", &stubLoader{err: errBoom}, &stubCreds{}},
+		{
+			"credentials key", &stubLoader{check: sealed},
+			&stubCreds{enabled: true, err: fmt.Errorf("%w: %w", credentials.ErrDEKUnread, errBoom)},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			_, err := sshtunnel.LoadConfig(t.Context(), tt.loader, tt.creds, nil, testOrgUID, testCheckUID)
+			r.ErrorIs(err, sshtunnel.ErrCheckUnread)
+			r.ErrorIs(err, errBoom)
+			r.NotErrorIs(err, sshtunnel.ErrCheckNotFound)
+			r.NotErrorIs(err, sshtunnel.ErrSecretsUnavailable)
+			r.True(sshtunnel.IsTunnelError(err))
+		})
+	}
 }
 
 func TestLoadConfigDecryptFailures(t *testing.T) {

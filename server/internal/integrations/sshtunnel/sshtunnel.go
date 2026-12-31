@@ -19,6 +19,7 @@ package sshtunnel
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -60,6 +61,10 @@ var (
 	// (or was deleted). Cross-org references land here too: the lookup is
 	// org-scoped, so another org's check is simply invisible.
 	ErrCheckNotFound = errors.New("ssh tunnel: referenced check not found in this organization")
+	// ErrCheckUnread means the referenced check, or the key of its credentials,
+	// could not be read from our own database. It says nothing about the check,
+	// the bastion or the target: the run gives no result and is tried again.
+	ErrCheckUnread = errors.New("ssh tunnel: referenced check could not be read")
 	// ErrNotSSHCheck means the referenced check exists but is not type `ssh`.
 	ErrNotSSHCheck = errors.New("ssh tunnel: referenced check is not an ssh check")
 	// ErrNoFingerprint means the SSH check has no `expected_fingerprint`.
@@ -220,6 +225,21 @@ func NewResolver(loader CheckLoader, creds Decryptor, allowEnv secretref.EnvAllo
 	}
 }
 
+// LoadCheck loads a check referenced as a tunnel: ErrCheckNotFound when the
+// organization has no such check, ErrCheckUnread when the lookup itself failed.
+func LoadCheck(ctx context.Context, loader CheckLoader, orgUID, checkUID string) (*models.Check, error) {
+	check, err := loader.GetCheck(ctx, orgUID, checkUID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, wrapErr("load", fmt.Errorf("%w: %s: %w", ErrCheckUnread, checkUID, err))
+	}
+
+	if err != nil || check == nil {
+		return nil, wrapErr("load", fmt.Errorf("%w: %s", ErrCheckNotFound, checkUID))
+	}
+
+	return check, nil
+}
+
 // LoadConfig loads the referenced SSH check and validates every rule that makes
 // it usable as a tunnel, returning its decrypted config. Split out of the dial
 // so the rules can be unit-tested without a network.
@@ -227,9 +247,9 @@ func LoadConfig(
 	ctx context.Context, loader CheckLoader, creds Decryptor, allowEnv secretref.EnvAllowFunc,
 	orgUID, tunnelCheckUID string,
 ) (*checkssh.SSHConfig, error) {
-	check, err := loader.GetCheck(ctx, orgUID, tunnelCheckUID)
-	if err != nil || check == nil {
-		return nil, wrapErr("load", fmt.Errorf("%w: %s", ErrCheckNotFound, tunnelCheckUID))
+	check, err := LoadCheck(ctx, loader, orgUID, tunnelCheckUID)
+	if err != nil {
+		return nil, err
 	}
 
 	if check.Type != string(checkerdef.CheckTypeSSH) {
@@ -312,6 +332,10 @@ func EffectiveConfig(ctx context.Context, creds Decryptor, check *models.Check) 
 	}
 
 	private, err := creds.DecryptForOrg(ctx, check.OrganizationUID, *check.ConfigPrivate)
+	if errors.Is(err, credentials.ErrDEKUnread) {
+		return nil, wrapErr("credentials", fmt.Errorf("%w: %s: %w", ErrCheckUnread, check.UID, err))
+	}
+
 	if err != nil {
 		return nil, wrapErr("credentials", fmt.Errorf("%w: %w", ErrSecretsUnavailable, err))
 	}

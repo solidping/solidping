@@ -49,6 +49,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/handlers/incidents"
 	"github.com/fclairamb/solidping/server/internal/handlers/statussubscribers"
 	"github.com/fclairamb/solidping/server/internal/handlers/tracediag"
+	"github.com/fclairamb/solidping/server/internal/integrations/sshtunnel"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobtypes"
 	"github.com/fclairamb/solidping/server/internal/listingtask"
 	"github.com/fclairamb/solidping/server/internal/memlimit"
@@ -1872,7 +1873,14 @@ func (r *CheckWorker) executeJob(
 		logger.InfoContext(ctx, "The private location of the check is offline; no result",
 			"check_uid", checkJob.CheckUID)
 
-		return r.deferOffline(ctx, checkJob)
+		return r.deferWithoutResult(ctx, checkJob)
+	}
+
+	if errors.Is(outcome.tunnelErr, sshtunnel.ErrCheckUnread) {
+		logger.WarnContext(ctx, "The tunnel check could not be read; no result",
+			"check_uid", checkJob.CheckUID, "error", outcome.tunnelErr)
+
+		return r.deferWithoutResult(ctx, checkJob)
 	}
 
 	if outcome.tunnelErr != nil {
