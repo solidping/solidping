@@ -111,6 +111,8 @@
     "org.domain.verified": "Домен подтверждён",
     "org.domain.lost": "Домен больше не подтверждён",
     "org.domain.removed": "Домен удалён",
+    "org.domain.managed": "Включено управление записями домена",
+    "org.domain.unmanaged": "Отключено управление записями домена",
     "org.sso_connection.tested": "Поставщик удостоверений проверен",
     "org.sso_connection.activated": "Поставщик удостоверений включён",
     "org.sso_connection.updated": "Поставщик удостоверений изменён",

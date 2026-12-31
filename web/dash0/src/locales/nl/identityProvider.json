@@ -24,7 +24,23 @@
     },
     "failing": "Het DNS-record is er niet meer. Zet het terug vóór {{date}}. Daarna kan niemand op dit domein nog inloggen met je identiteitsprovider.",
     "removeTitle": "{{domain}} verwijderen?",
-    "removeDescription": "Mensen op dit domein kunnen niet meer inloggen met je identiteitsprovider. Hun accounts blijven bestaan."
+    "removeDescription": "Mensen op dit domein kunnen niet meer inloggen met je identiteitsprovider. Hun accounts blijven bestaan.",
+    "managed": {
+      "label": "De accounts van dit domein beheren",
+      "off": "Ze kunnen dan alleen nog inloggen met {{provider}}, in elke organisatie.",
+      "on": "Ze loggen alleen in met {{provider}}, sinds {{date}}.",
+      "needsConnection": "Neem eerst een identiteitsprovider in gebruik.",
+      "startTitle": "De accounts van {{domain}} beheren?",
+      "startDescription": "Ze loggen dan alleen nog in met {{provider}}, in elke organisatie, en sessies die op een andere manier zijn geopend werken meteen niet meer. Er wordt niets verwijderd. Iedereen om wie het gaat krijgt een e-mail.",
+      "start": "Deze accounts beheren",
+      "members": "Betrokken leden: {{total}}",
+      "never": "Nog nooit mee ingelogd",
+      "neverWarning": "Sommige leden hebben nog nooit ingelogd met {{provider}}. Controleer of ze dat kunnen, anders worden ze buitengesloten.",
+      "others": "Accounts die geen lid zijn van deze organisatie: {{total}}",
+      "stopTitle": "De accounts van {{domain}} niet meer beheren?",
+      "stopDescription": "Ze kunnen weer inloggen met een wachtwoord, een passkey of een andere provider.",
+      "stop": "Niet meer beheren"
+    }
   },
   "connection": {
     "title": "Verbinding",
@@ -58,6 +74,8 @@
     "activated": "De identiteitsprovider is in gebruik",
     "discard": "Verwerpen",
     "linkedAccounts": "Gekoppelde accounts: {{total}}",
+    "twoFactor": "Onze provider vraagt om een tweede factor",
+    "twoFactorHelp": "Wie ermee inlogt, voldoet dan aan de tweestapsverificatie die deze organisatie verplicht.",
     "deleteTitle": "Deze verbinding verwijderen?",
     "deleteDescription": "Niemand kan nog inloggen met deze identiteitsprovider. De accounts blijven bestaan, met hun andere inlogmethoden."
   },
@@ -150,6 +168,8 @@
     "DOMAIN_EXISTS": "Dit domein staat al in de lijst.",
     "DOMAIN_HELD": "Een andere organisatie heeft dit domein geverifieerd. Je kunt het overnemen zodra haar DNS-record weg is en het jouwe er staat.",
     "CONNECTION_REQUIRED": "De leden moeten inloggen met deze identiteitsprovider. Hef die verplichting eerst op.",
+    "SSO_REQUIRED_FOR_ACTOR": "Log eerst in met je identiteitsprovider. Anders sluit je jezelf buiten.",
+    "DOMAIN_MANAGED": "De accounts van een domein worden beheerd. Stop daar eerst mee.",
     "REQUIRED": "Vul dit veld in.",
     "INVALID_ISSUER": "Vul een adres in zoals https://sso.acme.com.",
     "ISSUER_NOT_HTTPS": "Het adres moet beginnen met https://.",

@@ -20,6 +20,7 @@ import {
   apiFetchResponse,
   getToken,
   type AIGenerationFailed,
+  type SSOProvider,
 } from "./client";
 
 /**
@@ -6623,6 +6624,8 @@ export interface InviteInfo {
   orgSlug: string;
   email: string;
   role: string;
+  /** What the invited person signs in with instead of picking a password. */
+  provider?: SSOProvider;
 }
 
 export function useInviteInfo(token: string) {

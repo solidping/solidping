@@ -111,6 +111,8 @@
     "org.domain.verified": "Домен підтверджено",
     "org.domain.lost": "Домен більше не підтверджено",
     "org.domain.removed": "Домен видалено",
+    "org.domain.managed": "Увімкнено керування записами домену",
+    "org.domain.unmanaged": "Вимкнено керування записами домену",
     "org.sso_connection.tested": "Постачальника ідентифікації перевірено",
     "org.sso_connection.activated": "Постачальника ідентифікації ввімкнено",
     "org.sso_connection.updated": "Постачальника ідентифікації змінено",

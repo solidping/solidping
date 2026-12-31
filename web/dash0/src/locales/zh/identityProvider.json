@@ -24,7 +24,23 @@
     },
     "failing": "DNS 记录已不存在。请在 {{date}} 之前恢复它。此后，该域名下的任何人都无法使用你的身份提供商登录。",
     "removeTitle": "移除 {{domain}}？",
-    "removeDescription": "此域名下的人将无法再使用你的身份提供商登录。他们的账户会保留。"
+    "removeDescription": "此域名下的人将无法再使用你的身份提供商登录。他们的账户会保留。",
+    "managed": {
+      "label": "管理此域名的账户",
+      "off": "开启后，它们在所有组织中都只能使用 {{provider}} 登录。",
+      "on": "自 {{date}} 起，它们只能使用 {{provider}} 登录。",
+      "needsConnection": "请先启用身份提供商。",
+      "startTitle": "管理 {{domain}} 的账户？",
+      "startDescription": "它们在所有组织中都将只能使用 {{provider}} 登录，以其他方式打开的会话会立即失效。不会删除任何内容。所有相关人员都会收到邮件。",
+      "start": "管理这些账户",
+      "members": "涉及的成员：{{total}}",
+      "never": "从未用其登录",
+      "neverWarning": "有成员从未使用 {{provider}} 登录。请确认他们可以登录，否则他们将无法访问。",
+      "others": "不属于此组织的账户：{{total}}",
+      "stopTitle": "停止管理 {{domain}} 的账户？",
+      "stopDescription": "他们可以重新使用密码、通行密钥或其他提供商登录。",
+      "stop": "停止管理"
+    }
   },
   "connection": {
     "title": "连接",
@@ -58,6 +74,8 @@
     "activated": "身份提供商已启用",
     "discard": "放弃",
     "linkedAccounts": "已关联账户：{{total}}",
+    "twoFactor": "我们的提供商会要求第二重验证",
+    "twoFactorHelp": "使用它登录的人即满足此组织的双重验证要求。",
     "deleteTitle": "删除此连接？",
     "deleteDescription": "任何人都无法再使用此身份提供商登录。账户及其他登录方式会保留。"
   },
@@ -150,6 +168,8 @@
     "DOMAIN_EXISTS": "此域名已在列表中。",
     "DOMAIN_HELD": "另一个组织已验证此域名。当其 DNS 记录消失且你的记录就位后，你就可以接管它。",
     "CONNECTION_REQUIRED": "成员必须使用此身份提供商登录。请先取消该要求。",
+    "SSO_REQUIRED_FOR_ACTOR": "请先使用你的身份提供商登录，否则你会失去自己的访问权限。",
+    "DOMAIN_MANAGED": "有域名的账户正在被管理。请先停止管理。",
     "REQUIRED": "请填写此字段。",
     "INVALID_ISSUER": "请输入类似 https://sso.acme.com 的地址。",
     "ISSUER_NOT_HTTPS": "地址必须以 https:// 开头。",

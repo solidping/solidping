@@ -24,6 +24,7 @@ import {
   TWO_FACTOR_ENROLL_REQUIRED,
   TWO_FACTOR_STEP_UP,
   setLoggingOut,
+  type SSOProvider,
 } from "@/api/client";
 import { refreshAccessToken, refreshWithOutcome, shouldRefreshNow } from "@/lib/token-refresh";
 import { identifyAnalytics, resetAnalytics } from "@/lib/analytics";
@@ -76,14 +77,18 @@ interface User {
   preferences?: UserPreferences;
   // See SessionUser.ssoRequired. Read by the single sign-on screen.
   ssoRequired?: SSOProvider[];
+  // Such an account can neither change its email nor create an organization.
+  managedBy?: ManagedBy;
 }
 
-/** An identity provider an org can require. */
-export interface SSOProvider {
-  name: string;
-  type: string;
-  /** See AuthProvider.loginUrl. */
-  loginUrl?: string;
+/** The organization that manages the account, through its mail domain (spec 2026-12-31-01). */
+export interface ManagedBy {
+  domain: string;
+  organization: string;
+  /** The name of its identity provider. */
+  provider: string;
+  /** This session was opened another way: it opens nothing, in any organization. */
+  refused?: boolean;
 }
 
 export interface ImpersonationInfo {
@@ -172,6 +177,8 @@ export interface DeletedOrgSession {
     twoFactorStepUpRequired?: boolean;
     // See SessionUser.ssoRequired.
     ssoRequired?: SSOProvider[];
+    // See User.managedBy.
+    managedBy?: ManagedBy;
   };
   organization?: SessionOrganization;
   organizations?: OrganizationSummary[];
@@ -306,6 +313,8 @@ interface AuthResponse {
     twoFactorStepUpRequired?: boolean;
     // See SessionUser.ssoRequired.
     ssoRequired?: SSOProvider[];
+    // See User.managedBy.
+    managedBy?: ManagedBy;
   };
   organization?: SessionOrganization;
   organizations?: OrganizationSummary[];
@@ -344,6 +353,8 @@ interface MeResponse {
     twoFactorStepUpRequired?: boolean;
     // See SessionUser.ssoRequired.
     ssoRequired?: SSOProvider[];
+    // See User.managedBy.
+    managedBy?: ManagedBy;
   };
   // Optional — a zero-org session (a user who belongs to no organization yet)
   // gets a 200 from /auth/me with no organization. Mirrors the sibling
@@ -391,6 +402,8 @@ interface SessionUser {
   // The identity providers to sign in with again, when the org of this session
   // requires single sign-on and refuses how it was opened (spec 2026-12-30-02).
   ssoRequired?: SSOProvider[];
+  // See User.managedBy.
+  managedBy?: ManagedBy;
 }
 
 /**
@@ -440,6 +453,7 @@ function toUser(user: SessionUser, impersonation?: ImpersonationInfo | null): Us
     mustChangePassword: Boolean(user.mustChangePassword),
     preferences: user.preferences,
     ssoRequired: user.ssoRequired,
+    managedBy: user.managedBy,
   };
 }
 

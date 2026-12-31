@@ -321,6 +321,8 @@ describe("EVENT_TYPE_REGISTRY pins the binding emoji per event type", () => {
     ["org.domain.verified", "🌐"],
     ["org.domain.lost", "🌐"],
     ["org.domain.removed", "🌐"],
+    ["org.domain.managed", "🛡️"],
+    ["org.domain.unmanaged", "🔕"],
     ["org.sso_connection.tested", "🧪"],
     ["org.sso_connection.activated", "🔐"],
     ["org.sso_connection.updated", "🔐"],

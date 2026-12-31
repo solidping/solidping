@@ -18497,6 +18497,12 @@ components:
             provider:
               type: string
               description: Name of the identity provider.
+            refused:
+              type: boolean
+              description: >
+                True when the session was not opened with that provider: every
+                other request answers 403 `SSO_REQUIRED`, in every organization.
+                Omitted otherwise.
         preferences:
           $ref: "#/components/schemas/UserPreferences"
 

@@ -408,6 +408,10 @@
       "invalid": "Inserisci un indirizzo email valido."
     }
   },
+  "managed": {
+    "email": "{{organization}} gestisce gli account di {{domain}}. Il tuo indirizzo email viene da {{provider}}.",
+    "security": "{{organization}} gestisce gli account di {{domain}}: accedi con {{provider}}. Una password o una passkey apre solo l'account di un proprietario, ad esempio se {{provider}} non funziona."
+  },
   "emailLanguage": {
     "title": "Lingua delle email",
     "subtitle": "La lingua delle email che SolidPing ti invia. È anche la lingua di questo cruscotto.",

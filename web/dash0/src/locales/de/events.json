@@ -111,6 +111,8 @@
     "org.domain.verified": "Domain verifiziert",
     "org.domain.lost": "Domain nicht mehr verifiziert",
     "org.domain.removed": "Domain entfernt",
+    "org.domain.managed": "Konten einer Domain verwaltet",
+    "org.domain.unmanaged": "Konten einer Domain nicht mehr verwaltet",
     "org.sso_connection.tested": "Identitätsanbieter getestet",
     "org.sso_connection.activated": "Identitätsanbieter aktiviert",
     "org.sso_connection.updated": "Identitätsanbieter geändert",

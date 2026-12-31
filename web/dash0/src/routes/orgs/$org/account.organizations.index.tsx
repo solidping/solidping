@@ -23,7 +23,7 @@ function OrganizationsIndexPage() {
   const { t } = useTranslation("account");
   const { org } = Route.useParams();
   const navigate = useNavigate();
-  const { organizations, switchOrg } = useAuth();
+  const { organizations, switchOrg, user } = useAuth();
   const [switchingSlug, setSwitchingSlug] = useState<string | null>(null);
   const [switchingSettingsSlug, setSwitchingSettingsSlug] = useState<
     string | null
@@ -89,14 +89,17 @@ function OrganizationsIndexPage() {
             {t("organizations.subtitle")}
           </p>
         </div>
-        <Button asChild data-testid="new-organization-button">
-          <Link to="/orgs/$org/account/organizations/new" params={{ org }}>
-            <Plus className="mr-2 h-4 w-4" />
-            <span className="hidden sm:inline">
-              {t("organizations.newOrganization")}
-            </span>
-          </Link>
-        </Button>
+        {/* The organization that manages the account does not let it create one. */}
+        {!user?.managedBy && (
+          <Button asChild data-testid="new-organization-button">
+            <Link to="/orgs/$org/account/organizations/new" params={{ org }}>
+              <Plus className="mr-2 h-4 w-4" />
+              <span className="hidden sm:inline">
+                {t("organizations.newOrganization")}
+              </span>
+            </Link>
+          </Button>
+        )}
       </div>
 
       <div className="space-y-3">

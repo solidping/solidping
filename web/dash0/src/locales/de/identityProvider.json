@@ -24,7 +24,23 @@
     },
     "failing": "Der DNS-Eintrag ist nicht mehr vorhanden. Stellen Sie ihn vor dem {{date}} wieder her. Danach kann sich niemand auf dieser Domain mehr über Ihren Identitätsanbieter anmelden.",
     "removeTitle": "{{domain}} entfernen?",
-    "removeDescription": "Personen auf dieser Domain können sich nicht mehr über Ihren Identitätsanbieter anmelden. Ihre Konten bleiben bestehen."
+    "removeDescription": "Personen auf dieser Domain können sich nicht mehr über Ihren Identitätsanbieter anmelden. Ihre Konten bleiben bestehen.",
+    "managed": {
+      "label": "Konten dieser Domain verwalten",
+      "off": "Sie können sich dann nur noch mit {{provider}} anmelden, in jeder Organisation.",
+      "on": "Sie melden sich seit dem {{date}} nur noch mit {{provider}} an.",
+      "needsConnection": "Nehmen Sie zuerst einen Identitätsanbieter in Betrieb.",
+      "startTitle": "Konten von {{domain}} verwalten?",
+      "startDescription": "Sie melden sich dann nur noch mit {{provider}} an, in jeder Organisation, und anders geöffnete Sitzungen funktionieren sofort nicht mehr. Es wird nichts gelöscht. Alle Betroffenen erhalten eine E-Mail.",
+      "start": "Diese Konten verwalten",
+      "members": "Betroffene Mitglieder: {{total}}",
+      "never": "Noch nie damit angemeldet",
+      "neverWarning": "Einige Mitglieder haben sich noch nie mit {{provider}} angemeldet. Prüfen Sie, ob sie es können, sonst werden sie ausgesperrt.",
+      "others": "Konten, die nicht Mitglied dieser Organisation sind: {{total}}",
+      "stopTitle": "Konten von {{domain}} nicht mehr verwalten?",
+      "stopDescription": "Sie können sich wieder mit einem Passwort, einem Passkey oder einem anderen Anbieter anmelden.",
+      "stop": "Nicht mehr verwalten"
+    }
   },
   "connection": {
     "title": "Verbindung",
@@ -58,6 +74,8 @@
     "activated": "Der Identitätsanbieter ist in Betrieb",
     "discard": "Verwerfen",
     "linkedAccounts": "Verknüpfte Konten: {{total}}",
+    "twoFactor": "Unser Anbieter verlangt einen zweiten Faktor",
+    "twoFactorHelp": "Wer sich damit anmeldet, erfüllt dann die Zwei-Faktor-Pflicht dieser Organisation.",
     "deleteTitle": "Diese Verbindung löschen?",
     "deleteDescription": "Niemand kann sich mehr mit diesem Identitätsanbieter anmelden. Die Konten bleiben bestehen, mit ihren anderen Anmeldemethoden."
   },
@@ -150,6 +168,8 @@
     "DOMAIN_EXISTS": "Diese Domain steht bereits in der Liste.",
     "DOMAIN_HELD": "Eine andere Organisation hat diese Domain verifiziert. Sie können sie übernehmen, sobald deren DNS-Eintrag weg und Ihrer vorhanden ist.",
     "CONNECTION_REQUIRED": "Die Mitglieder müssen sich mit diesem Identitätsanbieter anmelden. Heben Sie diese Pflicht zuerst auf.",
+    "SSO_REQUIRED_FOR_ACTOR": "Melden Sie sich zuerst mit Ihrem Identitätsanbieter an. Sonst würden Sie sich selbst aussperren.",
+    "DOMAIN_MANAGED": "Die Konten einer Domain werden verwaltet. Beenden Sie das zuerst.",
     "REQUIRED": "Füllen Sie dieses Feld aus.",
     "INVALID_ISSUER": "Geben Sie eine Adresse wie https://sso.acme.com ein.",
     "ISSUER_NOT_HTTPS": "Die Adresse muss mit https:// beginnen.",

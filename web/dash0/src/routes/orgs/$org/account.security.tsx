@@ -46,7 +46,7 @@ import {
   TWO_FACTOR_STEP_UP,
 } from "@/api/client";
 import { classifyPasskeyError } from "@/lib/passkey-error";
-import { useAuth } from "@/contexts/AuthContext";
+import { useAuth, type ManagedBy } from "@/contexts/AuthContext";
 import { useProviders } from "@/api/hooks";
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -74,7 +74,11 @@ interface MeSecurity {
   totpEnabled: boolean;
   passkeyCount: number;
   hasPassword: boolean;
-  user?: { twoFactorEnrollmentRequired?: boolean; twoFactorStepUpRequired?: boolean };
+  user?: {
+    twoFactorEnrollmentRequired?: boolean;
+    twoFactorStepUpRequired?: boolean;
+    managedBy?: ManagedBy;
+  };
   organization?: { slug: string; name?: string };
 }
 
@@ -555,6 +559,13 @@ function SecurityPage() {
 
   return (
     <div className="space-y-6">
+      {me.user?.managedBy && (
+        <Alert data-testid="security-managed">
+          <ShieldCheck className="h-4 w-4" />
+          <AlertDescription>{t("account:managed.security", { ...me.user.managedBy })}</AlertDescription>
+        </Alert>
+      )}
+
       {me.user?.twoFactorEnrollmentRequired && (
         <TwoFactorRequiredBanner orgName={me.organization?.name || org} />
       )}

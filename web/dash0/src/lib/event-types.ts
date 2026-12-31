@@ -112,6 +112,8 @@ export const ALL_EVENT_TYPES = [
   "org.domain.verified",
   "org.domain.lost",
   "org.domain.removed",
+  "org.domain.managed",
+  "org.domain.unmanaged",
   "org.sso_connection.tested",
   "org.sso_connection.activated",
   "org.sso_connection.updated",

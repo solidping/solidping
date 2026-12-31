@@ -111,6 +111,8 @@
     "org.domain.verified": "域名已验证",
     "org.domain.lost": "域名不再有效验证",
     "org.domain.removed": "域名已移除",
+    "org.domain.managed": "已开始管理域名的账户",
+    "org.domain.unmanaged": "已停止管理域名的账户",
     "org.sso_connection.tested": "身份提供商已测试",
     "org.sso_connection.activated": "身份提供商已启用",
     "org.sso_connection.updated": "身份提供商已更改",

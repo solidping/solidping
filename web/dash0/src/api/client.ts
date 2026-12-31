@@ -261,6 +261,14 @@ function quotaExceededMessage(error: {
   });
 }
 
+/** An identity provider to sign in with. */
+export interface SSOProvider {
+  name: string;
+  type: string;
+  /** The provider of an organization has its own address, which names the org. */
+  loginUrl?: string;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -269,7 +277,9 @@ export class ApiError extends Error {
     public status?: number,
     public retryAfter?: number,
     /** Field-level errors from a VALIDATION_ERROR response (e.g. slug conflicts), if any. */
-    public fields?: ApiErrorField[]
+    public fields?: ApiErrorField[],
+    /** The way in of an account its organization holds to its identity provider (SSO_SIGN_IN_REQUIRED). */
+    public provider?: SSOProvider
   ) {
     super(message);
     this.name = "ApiError";
@@ -501,18 +511,21 @@ export const SSO_REQUIRED_CODE = "SSO_REQUIRED";
 
 const SSO_REQUIRED_PATH = "/sso-required";
 
-/** Sends the browser to the single sign-on screen of `org`. Idempotent. */
+/**
+ * Sends the browser to the single sign-on screen of `org`. Idempotent. A
+ * session without an organization goes there too: the one that manages the
+ * account can refuse it (spec 2026-12-31-01).
+ */
 export function redirectToSSORequired(org?: string | null): void {
   const target = `${import.meta.env.VITE_BASE_URL || ""}${SSO_REQUIRED_PATH}`;
   if (window.location.pathname === target) return;
 
   const context = blockedOrgContext(org);
-  if (!context) return;
+  const params = new URLSearchParams(context ? { org: context.slug } : {});
+  if (context?.back) params.set("returnTo", context.back);
 
-  const params = new URLSearchParams({ org: context.slug });
-  if (context.back) params.set("returnTo", context.back);
-
-  window.location.href = `${target}?${params.toString()}`;
+  const query = params.toString();
+  window.location.href = query ? `${target}?${query}` : target;
 }
 
 /**
@@ -810,7 +823,8 @@ export async function handleResponse<T>(
       error.detail,
       response.status,
       undefined,
-      error.fields
+      error.fields,
+      error.provider
     );
   }
 

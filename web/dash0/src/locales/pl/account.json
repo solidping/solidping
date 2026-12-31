@@ -412,6 +412,10 @@
       "invalid": "Wpisz prawidłowy adres e-mail."
     }
   },
+  "managed": {
+    "email": "{{organization}} zarządza kontami w domenie {{domain}}. Twój adres e-mail pochodzi z {{provider}}.",
+    "security": "{{organization}} zarządza kontami w domenie {{domain}}: logujesz się przez {{provider}}. Hasło lub klucz dostępu (passkey) otwiera tylko konto właściciela, na przykład gdy {{provider}} nie działa."
+  },
   "emailLanguage": {
     "title": "Język e-maili",
     "subtitle": "Język e-maili wysyłanych Ci przez SolidPing. To także język tego pulpitu.",

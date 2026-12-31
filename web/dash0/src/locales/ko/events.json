@@ -111,6 +111,8 @@
     "org.domain.verified": "도메인 확인됨",
     "org.domain.lost": "도메인 확인 해제됨",
     "org.domain.removed": "도메인 삭제됨",
+    "org.domain.managed": "도메인 계정 관리 시작",
+    "org.domain.unmanaged": "도메인 계정 관리 중지",
     "org.sso_connection.tested": "ID 공급자 테스트됨",
     "org.sso_connection.activated": "ID 공급자 활성화됨",
     "org.sso_connection.updated": "ID 공급자 변경됨",

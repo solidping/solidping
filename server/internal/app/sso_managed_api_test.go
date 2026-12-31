@@ -327,6 +327,8 @@ func TestSSOManagedAccountOpenSessions(t *testing.T) {
 	r.Equal(http.StatusOK, status, out)
 	user, _ := out["user"].(map[string]any)
 	r.Equal([]any{map[string]any{"name": "Acme SSO", "type": "org", "loginUrl": env.login}}, user["ssoRequired"])
+	managedBy, _ := user["managedBy"].(map[string]any)
+	r.Equal(true, managedBy["refused"])
 
 	status, _ = env.request(http.MethodGet, "/api/v1/orgs/hobby/checks", apiToken, nil)
 	r.Equal(http.StatusOK, status)

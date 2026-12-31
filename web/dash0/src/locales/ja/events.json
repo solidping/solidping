@@ -111,6 +111,8 @@
     "org.domain.verified": "ドメインを確認",
     "org.domain.lost": "ドメインの確認が無効に",
     "org.domain.removed": "ドメインを削除",
+    "org.domain.managed": "ドメインのアカウント管理を開始",
+    "org.domain.unmanaged": "ドメインのアカウント管理を終了",
     "org.sso_connection.tested": "ID プロバイダーをテスト",
     "org.sso_connection.activated": "ID プロバイダーを有効化",
     "org.sso_connection.updated": "ID プロバイダーを変更",

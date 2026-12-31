@@ -374,7 +374,11 @@ function EmailCard() {
           </Alert>
         )}
 
-        {readOnly ? null : !hasPassword ? (
+        {readOnly ? null : user?.managedBy ? (
+          <p className="text-sm text-muted-foreground" data-testid="profile-email-managed">
+            {t("managed.email", { ...user.managedBy })}
+          </p>
+        ) : !hasPassword ? (
           <p className="text-sm text-muted-foreground" data-testid="profile-email-sso">
             {t("email.ssoOnly")}
           </p>

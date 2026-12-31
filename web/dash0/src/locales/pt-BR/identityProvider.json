@@ -24,7 +24,23 @@
     },
     "failing": "O registro DNS não está mais lá. Recoloque-o antes de {{date}}. Depois disso, ninguém deste domínio poderá entrar com o seu provedor de identidade.",
     "removeTitle": "Remover {{domain}}?",
-    "removeDescription": "Pessoas deste domínio não poderão mais entrar com o seu provedor de identidade. As contas delas permanecem."
+    "removeDescription": "Pessoas deste domínio não poderão mais entrar com o seu provedor de identidade. As contas delas permanecem.",
+    "managed": {
+      "label": "Gerenciar as contas deste domínio",
+      "off": "Elas só poderão entrar com {{provider}}, em todas as organizações.",
+      "on": "Elas só entram com {{provider}}, desde {{date}}.",
+      "needsConnection": "Primeiro coloque um provedor de identidade em uso.",
+      "startTitle": "Gerenciar as contas de {{domain}}?",
+      "startDescription": "Elas só entrarão com {{provider}}, em todas as organizações, e as sessões abertas de outra forma param de funcionar na hora. Nada é excluído. Cada pessoa afetada recebe um e-mail.",
+      "start": "Gerenciar estas contas",
+      "members": "Membros afetados: {{total}}",
+      "never": "Nunca entrou com ele",
+      "neverWarning": "Alguns membros nunca entraram com {{provider}}. Verifique se eles conseguem, senão ficarão sem acesso.",
+      "others": "Contas que não são membros desta organização: {{total}}",
+      "stopTitle": "Parar de gerenciar as contas de {{domain}}?",
+      "stopDescription": "Elas poderão voltar a entrar com senha, chave de acesso ou outro provedor.",
+      "stop": "Parar de gerenciar"
+    }
   },
   "connection": {
     "title": "Conexão",
@@ -58,6 +74,8 @@
     "activated": "O provedor de identidade está em uso",
     "discard": "Descartar",
     "linkedAccounts": "Contas vinculadas: {{total}}",
+    "twoFactor": "Nosso provedor pede um segundo fator",
+    "twoFactorHelp": "Quem entra com ele passa a cumprir a exigência de dois fatores desta organização.",
     "deleteTitle": "Excluir esta conexão?",
     "deleteDescription": "Ninguém poderá mais entrar com este provedor de identidade. As contas permanecem, com os outros métodos de login."
   },
@@ -150,6 +168,8 @@
     "DOMAIN_EXISTS": "Este domínio já está na lista.",
     "DOMAIN_HELD": "Outra organização verificou este domínio. Você poderá assumi-lo quando o registro DNS dela sumir e o seu estiver no lugar.",
     "CONNECTION_REQUIRED": "Os membros precisam entrar com este provedor de identidade. Remova essa exigência primeiro.",
+    "SSO_REQUIRED_FOR_ACTOR": "Entre primeiro com o seu provedor de identidade. Caso contrário, você perderia o próprio acesso.",
+    "DOMAIN_MANAGED": "As contas de um domínio são gerenciadas. Pare de gerenciá-las primeiro.",
     "REQUIRED": "Preencha este campo.",
     "INVALID_ISSUER": "Informe um endereço como https://sso.acme.com.",
     "ISSUER_NOT_HTTPS": "O endereço deve começar com https://.",

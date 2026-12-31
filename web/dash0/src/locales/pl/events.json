@@ -111,6 +111,8 @@
     "org.domain.verified": "Zweryfikowano domenę",
     "org.domain.lost": "Domena nie jest już zweryfikowana",
     "org.domain.removed": "Usunięto domenę",
+    "org.domain.managed": "Włączono zarządzanie kontami domeny",
+    "org.domain.unmanaged": "Wyłączono zarządzanie kontami domeny",
     "org.sso_connection.tested": "Przetestowano dostawcę tożsamości",
     "org.sso_connection.activated": "Aktywowano dostawcę tożsamości",
     "org.sso_connection.updated": "Zmieniono dostawcę tożsamości",

@@ -48,6 +48,33 @@ organization is the one of the server.
 - **`POST /auth/sso/lookup` answers from the domain**, never from the account:
   it must not tell whether somebody has one.
 
+## Managed domains
+
+`org_domains.managed_at`, code in `auth/sso_managed.go`. An account whose address
+is on a managed domain is only accepted with a session of the connection that
+manages it (`org_oidc:<uid>`).
+
+- **The check runs where a session is used**, `ManagedGate` in `RequireAuth`, in the
+  live updates socket and in the MCP consent page. Only `GET /auth/me` and
+  the sign-out are open. Checking in each connector would miss one.
+- **Opening a session is refused too** (`SSO_SIGN_IN_REQUIRED`), so that the person
+  is told where to go. The answer comes after the password was checked, and
+  a password reset says it by email: neither tells whether an account exists.
+- **Super admins, service accounts and demo users are exempt** (`ManagedExempt`):
+  not counted, not told, not refused.
+- **The way back in** is for the owners of the organization that manages the domain:
+  a passkey, or a password with a TOTP code (`MayManageAccounts`, `ownerFallback`).
+- **Turning it on needs a session of the connection**, so that nobody locks
+  everybody out with a provider that does not work. API tokens and
+  impersonated sessions can never do it.
+- **A managed domain needs its connection**: neither can be removed before the switch
+  is off. The daily job releases a domain without its record, which ends it too.
+- API tokens keep working. A session of the connection lasts 7 days, or the
+  session length of its organization (`capConnectionSession`).
+
+`providerTwoFactor` on a connection makes its sessions meet the two-factor
+requirement of its own organization, and of no other.
+
 ## The connection of the server
 
 `sso/server.go`. `SP_OIDC_*` and the configuration file win field by field; the
@@ -56,7 +83,8 @@ the `oidc` rows of `user_providers` are copied once into the new tables. A
 provider described only by the environment gets its row at its first use.
 
 The login and callback stay `/api/v1/auth/oidc/{login,callback}`, and the session
-method stays `oidc`. A connection of an organization gives the method `org_oidc`.
+method stays `oidc`. A connection of an organization gives the method
+`org_oidc:<uid>`, shown as `org_oidc`.
 
 ## Daily job
 

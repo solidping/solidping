@@ -67,6 +67,39 @@ test.describe("Identity provider of an organization", () => {
     await idp.close();
   });
 
+  /** Verifies the domain and connects the provider: over the API, the pages are covered first. */
+  async function connect(page: Page, acme: Acme) {
+    const token = await page.evaluate(() => localStorage.getItem("solidping_session_token"));
+    const call = async (method: string, path: string, data?: object) => {
+      const answer = await page.request.fetch(`${API_BASE}/api/v1/orgs/${acme.slug}${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}` },
+        ...(data && { data }),
+      });
+      expect(answer.ok(), `${method} ${path}: ${await answer.text()}`).toBe(true);
+      return answer.status() === 204 ? undefined : await answer.json();
+    };
+    const domain = await call("POST", "/domains", { domain: acme.domain });
+    await page.request.put(`${API_BASE}/api/v1/test/dns-txt`, {
+      data: { name: domain.record.name, values: [domain.record.value] },
+    });
+    await call("POST", `/domains/${domain.uid}/check`);
+    await call("POST", "/identity-provider", { name: "Acme SSO" });
+    await call("PUT", "/identity-provider/draft", {
+      settings: { issuer: idp.issuer, clientId: CLIENT_ID, preset: "other" },
+      clientSecret: "acme-secret",
+    });
+
+    person = { sub: "alice", email: acme.owner, name: "Alice" };
+    await page.goto(`orgs/${acme.slug}/organization/identity-provider`);
+    await page.getByTestId("connection-test").click();
+    await expect(page.getByTestId("test-result")).toHaveAttribute("data-status", "passed", {
+      timeout: 20000,
+    });
+    await page.getByTestId("connection-activate").click();
+    await expect(page.getByTestId("connection-status")).toHaveText("In use");
+  }
+
   test("an owner proves the domain, connects the provider, and the team signs in", async ({
     page,
     browser,
@@ -168,36 +201,7 @@ test.describe("Identity provider of an organization", () => {
     const acme = await seedOrg(page);
     await passwordSignIn(page, acme);
 
-    // Prepared over the API: the pages are covered above.
-    const token = await page.evaluate(() => localStorage.getItem("solidping_session_token"));
-    const call = async (method: string, path: string, data?: object) => {
-      const answer = await page.request.fetch(`${API_BASE}/api/v1/orgs/${acme.slug}${path}`, {
-        method,
-        headers: { Authorization: `Bearer ${token}` },
-        ...(data && { data }),
-      });
-      expect(answer.ok(), `${method} ${path}: ${await answer.text()}`).toBe(true);
-      return answer.status() === 204 ? undefined : await answer.json();
-    };
-    const domain = await call("POST", "/domains", { domain: acme.domain });
-    await page.request.put(`${API_BASE}/api/v1/test/dns-txt`, {
-      data: { name: domain.record.name, values: [domain.record.value] },
-    });
-    await call("POST", `/domains/${domain.uid}/check`);
-    await call("POST", "/identity-provider", { name: "Acme SSO" });
-    await call("PUT", "/identity-provider/draft", {
-      settings: { issuer: idp.issuer, clientId: CLIENT_ID, preset: "other" },
-      clientSecret: "acme-secret",
-    });
-
-    person = { sub: "alice", email: acme.owner, name: "Alice" };
-    await page.goto(`orgs/${acme.slug}/organization/identity-provider`);
-    await page.getByTestId("connection-test").click();
-    await expect(page.getByTestId("test-result")).toHaveAttribute("data-status", "passed", {
-      timeout: 20000,
-    });
-    await page.getByTestId("connection-activate").click();
-    await expect(page.getByTestId("connection-status")).toHaveText("In use");
+    await connect(page, acme);
 
     const visit = (landed: (visitor: Page) => Promise<void>) =>
       signedOut(browser, async (visitor) => {
@@ -222,5 +226,89 @@ test.describe("Identity provider of an organization", () => {
     await page.getByTestId("refusal-same_person").click();
     await expect(page.getByTestId("refusal-dialog")).toHaveCount(0);
     await visit(letIn);
+  });
+
+  test("an owner manages the accounts of the domain: only the provider opens them", async ({
+    page,
+    browser,
+  }) => {
+    const acme = await seedOrg(page);
+    const bob = { sub: "bob", email: `bob@${acme.domain}`, name: "Bob" };
+    const seeded = await page.request.post(`${API_BASE}/api/v1/test/users`, {
+      data: { email: bob.email, password: PASSWORD, name: "Bob" },
+    });
+    expect(seeded.status()).toBe(201);
+    await passwordSignIn(page, acme);
+    await connect(page, acme);
+
+    // The switch says who it concerns, and refuses to lock its owner out.
+    const domain = page.getByTestId(`domain-row-${acme.domain}`);
+    await domain.getByTestId("domain-managed").click();
+    const dialog = page.getByTestId("domain-manage-dialog");
+    await expect(dialog.getByTestId("domain-manage-members")).toContainText(acme.owner);
+    await expect(dialog.getByTestId("domain-manage-never")).toHaveCount(1);
+    await expect(dialog.getByTestId("domain-manage-others")).toContainText("1");
+    await expect(dialog.getByTestId("domain-manage-warning")).toHaveCount(2);
+    await dialog.getByTestId("domain-manage-dialog-confirm").click();
+    await expect(dialog.getByTestId("domain-manage-problem")).toContainText("Sign in with your identity provider");
+    await dialog.getByTestId("domain-manage-dialog-cancel").click();
+    await expect(domain.getByTestId("domain-managed")).not.toBeChecked();
+
+    // Bob has a session of their own, opened with a password.
+    const bobs = await browser.newContext();
+    const visitor = await bobs.newPage();
+    const typePassword = async () => {
+      await visitor.getByTestId("login-email").fill(bob.email);
+      await visitor.getByTestId("login-password").fill(PASSWORD);
+      await visitor.getByTestId("login-submit").click();
+    };
+    await visitor.goto("orgs/test/login");
+    await typePassword();
+    await visitor.waitForURL(/\/no-org/, { timeout: 15000 });
+
+    // Alice signs in with the provider, then turns it on.
+    await signedOut(browser, async (owner) => {
+      person = { sub: "alice", email: acme.owner, name: "Alice" };
+      await owner.goto(`orgs/${acme.slug}/login`);
+      await owner.getByTestId("login-oauth-org").click();
+      await expect(owner.getByTestId("app-sidebar")).toBeVisible({ timeout: 20000 });
+      await owner.goto(`orgs/${acme.slug}/organization/identity-provider`);
+      const row = owner.getByTestId(`domain-row-${acme.domain}`);
+      await row.getByTestId("domain-managed").click();
+      await expect(owner.getByTestId("domain-manage-never")).toHaveCount(0);
+      await owner.getByTestId("domain-manage-dialog-confirm").click();
+      await expect(owner.getByTestId("domain-manage-dialog")).toHaveCount(0);
+      await expect(row.getByTestId("domain-managed")).toBeChecked();
+
+      // Managed, it cannot be removed.
+      await row.getByTestId("domain-remove").click();
+      await owner.getByTestId("domain-remove-dialog-confirm").click();
+      await expect(owner.locator("[data-sonner-toast]")).toContainText("Stop managing them first");
+    });
+
+    // The session of Bob stops at once, and says where to go.
+    await visitor.reload();
+    await visitor.waitForURL(/\/sso-required/, { timeout: 15000 });
+    await expect(visitor.getByTestId("sso-required-subtitle")).toContainText(acme.domain);
+    await expect(visitor.getByTestId("sso-required-org")).toBeVisible();
+
+    // The password is refused, and the way in offered.
+    await visitor.getByTestId("sso-required-other-way").click();
+    await visitor.waitForURL(/\/login/, { timeout: 15000 });
+    await typePassword();
+    await expect(visitor.getByTestId("provider-sign-in")).toContainText("Acme SSO");
+    await expect(visitor.getByTestId("login-error")).toHaveCount(0);
+    person = bob;
+    await visitor.getByTestId("provider-sign-in-continue").click();
+    await expect(visitor.getByTestId("app-sidebar")).toBeVisible({ timeout: 20000 });
+
+    // The account says who manages it, and can do less.
+    await visitor.goto(`orgs/${acme.slug}/account/profile`);
+    await expect(visitor.getByTestId("profile-email-managed")).toContainText("Acme SSO");
+    await expect(visitor.getByTestId("profile-new-email")).toHaveCount(0);
+    await visitor.goto(`orgs/${acme.slug}/account/organizations`);
+    await expect(visitor.getByTestId(`organization-row-${acme.slug}`)).toBeVisible();
+    await expect(visitor.getByTestId("new-organization-button")).toHaveCount(0);
+    await bobs.close();
   });
 });

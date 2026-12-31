@@ -406,6 +406,10 @@
       "invalid": "请输入有效的邮箱地址。"
     }
   },
+  "managed": {
+    "email": "{{organization}} 管理 {{domain}} 的账户。你的电子邮件地址来自 {{provider}}。",
+    "security": "{{organization}} 管理 {{domain}} 的账户：你使用 {{provider}} 登录。密码或通行密钥只能打开所有者的账户，例如在 {{provider}} 无法使用时。"
+  },
   "emailLanguage": {
     "title": "邮件语言",
     "subtitle": "SolidPing 发送邮件和显示仪表盘时使用的语言",

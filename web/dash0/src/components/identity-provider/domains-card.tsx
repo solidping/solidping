@@ -16,6 +16,7 @@ import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "./confirm-dialog";
 import { Field } from "./field";
+import { ManageDomain } from "./manage-domain";
 import { errorText, fieldProblems, type FieldProblem } from "./messages";
 
 const STATUS_VARIANTS = {
@@ -71,6 +72,7 @@ export function DomainsCard({ org }: { org: string }) {
             {domains.map((domain) => (
               <DomainRow
                 key={domain.uid}
+                org={org}
                 domain={domain}
                 checking={check.isPending && check.variables === domain.uid}
                 onCheck={() =>
@@ -130,11 +132,13 @@ export function DomainsCard({ org }: { org: string }) {
 }
 
 function DomainRow({
+  org,
   domain,
   checking,
   onCheck,
   onRemove,
 }: {
+  org: string;
   domain: OrgDomain;
   checking: boolean;
   onCheck: () => void;
@@ -211,6 +215,8 @@ function DomainRow({
       ) : (
         record
       )}
+
+      {domain.status !== "pending" && <ManageDomain org={org} domain={domain} />}
     </li>
   );
 }

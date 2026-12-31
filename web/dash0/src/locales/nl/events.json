@@ -111,6 +111,8 @@
     "org.domain.verified": "Domein geverifieerd",
     "org.domain.lost": "Domein niet meer geverifieerd",
     "org.domain.removed": "Domein verwijderd",
+    "org.domain.managed": "Accounts van domein beheerd",
+    "org.domain.unmanaged": "Accounts van domein niet meer beheerd",
     "org.sso_connection.tested": "Identiteitsprovider getest",
     "org.sso_connection.activated": "Identiteitsprovider geactiveerd",
     "org.sso_connection.updated": "Identiteitsprovider gewijzigd",

@@ -860,7 +860,7 @@ Users can secure their accounts with **TOTP** two-factor authentication (compati
 - With a [master key](/configuration/security) configured, the TOTP seed itself is **encrypted at rest** with the system data key. Without one it is stored in plaintext, like the other secrets covered by the master key.
 - The code is asked on every sign-in: password, LDAP, and every SSO / OAuth connector (Google, GitHub, GitLab, Microsoft, Discord, Slack, OIDC, SAML, and the Slack app install). After the identity provider sends the user back, the dashboard shows the code step, and no session exists until the code is accepted.
 - Passkeys are the only sign-in that skips it, because a passkey already is a second factor.
-- SolidPing does not rely on the identity provider's own MFA (OIDC `amr`, SAML `AuthnContextClassRef`): a user who enabled 2FA is always asked.
+- SolidPing does not rely on the identity provider's own MFA (OIDC `amr`, SAML `AuthnContextClassRef`): a user who enabled 2FA is always asked, except when the organization [says that its provider asks for a second factor](./identity-provider.md#two-factor-authentication) (since v0.81).
 - Each code works once (RFC 6238 §5.2). After a code is accepted, at sign-in or when turning 2FA on or off, that code and earlier ones are refused like a wrong code, and the refusal counts as a failed attempt. To do a second operation right away, wait for the next code.
 - Turning 2FA on or off sends a notice email to the account's address.
 - Turning 2FA on signs out your other sessions (since v0.81), whether or not an organization requires 2FA: they were opened without the code. The session you turned it on from goes on. Personal access tokens keep working.
@@ -879,7 +879,7 @@ What a member without a second factor sees:
 - Every other endpoint of that organization answers `403` with code `TWO_FACTOR_REQUIRED`, including the MCP server and the live updates socket. What stays reachable: `GET /auth/me`, signing out, TOTP setup, passkey registration, changing the password, and switching to another organization.
 - The block is per organization: the same member keeps full access to their other organizations that do not require it.
 - Personal access tokens and OAuth (MCP) tokens of such a member are refused on that organization too. Agent, heartbeat and status-page tokens are not user credentials and keep working.
-- A sign-in through an identity provider (OIDC, SAML, LDAP, OAuth) still needs a SolidPing second factor: the identity provider's own MFA is not trusted for this yet.
+- A sign-in through an identity provider (OIDC, SAML, LDAP, OAuth) still needs a SolidPing second factor: the identity provider's own MFA is only trusted when the organization connected the provider itself and [says that it asks for one](./identity-provider.md#two-factor-authentication) (since v0.81).
 
 What a member who has a second factor, on a session that did not prove it, sees (since v0.73.0 for passkeys, v0.81 for authenticator apps):
 

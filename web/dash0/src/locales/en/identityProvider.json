@@ -24,7 +24,23 @@
     },
     "failing": "The DNS record is no longer there. Put it back before {{date}}. After that, nobody on this domain can sign in with your identity provider.",
     "removeTitle": "Remove {{domain}}?",
-    "removeDescription": "People on this domain can no longer sign in with your identity provider. Their accounts stay."
+    "removeDescription": "People on this domain can no longer sign in with your identity provider. Their accounts stay.",
+    "managed": {
+      "label": "Manage the accounts of this domain",
+      "off": "They can then sign in with {{provider}} only, in every organization.",
+      "on": "They sign in with {{provider}} only, since {{date}}.",
+      "needsConnection": "Put an identity provider in use first.",
+      "startTitle": "Manage the accounts of {{domain}}?",
+      "startDescription": "They will sign in with {{provider}} only, in every organization, and sessions opened another way stop working at once. Nothing is deleted. Everybody concerned gets an email.",
+      "start": "Manage these accounts",
+      "members": "Members concerned: {{total}}",
+      "never": "Never signed in with it",
+      "neverWarning": "Some members have never signed in with {{provider}}. Check that they can, or they will be locked out.",
+      "others": "Accounts that are not members of this organization: {{total}}",
+      "stopTitle": "Stop managing the accounts of {{domain}}?",
+      "stopDescription": "They can sign in with a password, a passkey or another provider again.",
+      "stop": "Stop managing"
+    }
   },
   "connection": {
     "title": "Connection",
@@ -58,6 +74,8 @@
     "activated": "The identity provider is in use",
     "discard": "Discard",
     "linkedAccounts": "Linked accounts: {{total}}",
+    "twoFactor": "Our provider asks for a second factor",
+    "twoFactorHelp": "People who sign in with it then meet the two-factor requirement of this organization.",
     "deleteTitle": "Delete this connection?",
     "deleteDescription": "Nobody can sign in with this identity provider any more. The accounts stay, with their other sign-in methods."
   },
@@ -150,6 +168,8 @@
     "DOMAIN_EXISTS": "This domain is already in the list.",
     "DOMAIN_HELD": "Another organization has verified this domain. You can take it over once its DNS record is gone and yours is there.",
     "CONNECTION_REQUIRED": "The members must sign in with this identity provider. Stop requiring it first.",
+    "SSO_REQUIRED_FOR_ACTOR": "Sign in with your identity provider first. Otherwise you would lock yourself out.",
+    "DOMAIN_MANAGED": "The accounts of a domain are managed. Stop managing them first.",
     "REQUIRED": "Fill in this field.",
     "INVALID_ISSUER": "Enter an address such as https://sso.acme.com.",
     "ISSUER_NOT_HTTPS": "The address must start with https://.",

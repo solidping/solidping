@@ -15,6 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { isPreset, PRESET_NAMES } from "@/lib/identity-provider";
 import { ConfirmDialog } from "./confirm-dialog";
 import { ConnectionForm } from "./connection-form";
@@ -190,7 +192,7 @@ function Summary({
   onEdit: () => void;
 }) {
   const { t, i18n } = useTranslation(["identityProvider", "common"]);
-  const { activate, dropDraft, remove } = useIdentityProviderMutations(scope);
+  const { activate, dropDraft, remove, update } = useIdentityProviderMutations(scope);
   const [deleting, setDeleting] = useState(false);
   const { draft, active } = connection;
   const settings = draft?.settings ?? connection.settings;
@@ -246,6 +248,28 @@ function Summary({
         <p className="text-sm text-muted-foreground" data-testid="linked-accounts">
           {t("connection.linkedAccounts", { total: connection.linkedAccounts })}
         </p>
+      )}
+
+      {/* Each organization decides it for its own requirement. */}
+      {active && !scope.server && (
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1">
+            <Label htmlFor="provider-two-factor">{t("connection.twoFactor")}</Label>
+            <p id="provider-two-factor-help" className="text-sm text-muted-foreground">
+              {t("connection.twoFactorHelp")}
+            </p>
+          </div>
+          <Switch
+            id="provider-two-factor"
+            aria-describedby="provider-two-factor-help"
+            checked={!!connection.providerTwoFactor}
+            disabled={update.isPending}
+            onCheckedChange={(providerTwoFactor) =>
+              void run(() => update.mutateAsync({ providerTwoFactor }))
+            }
+            data-testid="provider-two-factor"
+          />
+        </div>
       )}
 
       <div className="flex flex-wrap gap-2">

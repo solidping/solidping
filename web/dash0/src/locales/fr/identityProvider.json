@@ -24,7 +24,23 @@
     },
     "failing": "L'enregistrement DNS n'est plus là. Remettez-le avant le {{date}}. Après cette date, plus personne sur ce domaine ne pourra se connecter avec votre fournisseur d'identité.",
     "removeTitle": "Retirer {{domain}} ?",
-    "removeDescription": "Les personnes de ce domaine ne pourront plus se connecter avec votre fournisseur d'identité. Leurs comptes restent."
+    "removeDescription": "Les personnes de ce domaine ne pourront plus se connecter avec votre fournisseur d'identité. Leurs comptes restent.",
+    "managed": {
+      "label": "Gérer les comptes de ce domaine",
+      "off": "Ils ne pourront alors se connecter qu'avec {{provider}}, dans toutes les organisations.",
+      "on": "Ils ne se connectent qu'avec {{provider}}, depuis le {{date}}.",
+      "needsConnection": "Mettez d'abord un fournisseur d'identité en service.",
+      "startTitle": "Gérer les comptes de {{domain}} ?",
+      "startDescription": "Ils ne se connecteront plus qu'avec {{provider}}, dans toutes les organisations, et les sessions ouvertes autrement cessent aussitôt de fonctionner. Rien n'est supprimé. Chaque personne concernée reçoit un e-mail.",
+      "start": "Gérer ces comptes",
+      "members": "Membres concernés : {{total}}",
+      "never": "Jamais connecté avec",
+      "neverWarning": "Certains membres ne se sont jamais connectés avec {{provider}}. Vérifiez qu'ils peuvent le faire, sinon ils perdront leur accès.",
+      "others": "Comptes qui ne sont pas membres de cette organisation : {{total}}",
+      "stopTitle": "Ne plus gérer les comptes de {{domain}} ?",
+      "stopDescription": "Ils pourront de nouveau se connecter avec un mot de passe, une clé d'accès ou un autre fournisseur.",
+      "stop": "Ne plus gérer"
+    }
   },
   "connection": {
     "title": "Connexion au fournisseur",
@@ -58,6 +74,8 @@
     "activated": "Le fournisseur d'identité est en service",
     "discard": "Abandonner",
     "linkedAccounts": "Comptes liés : {{total}}",
+    "twoFactor": "Notre fournisseur demande un second facteur",
+    "twoFactorHelp": "Les personnes qui se connectent avec lui remplissent alors l'exigence de double authentification de cette organisation.",
     "deleteTitle": "Supprimer ce fournisseur ?",
     "deleteDescription": "Plus personne ne pourra se connecter avec ce fournisseur d'identité. Les comptes restent, avec leurs autres méthodes de connexion."
   },
@@ -150,6 +168,8 @@
     "DOMAIN_EXISTS": "Ce domaine est déjà dans la liste.",
     "DOMAIN_HELD": "Une autre organisation a vérifié ce domaine. Vous pourrez le reprendre quand son enregistrement DNS aura disparu et que le vôtre sera en place.",
     "CONNECTION_REQUIRED": "Les membres doivent se connecter avec ce fournisseur d'identité. Retirez d'abord cette obligation.",
+    "SSO_REQUIRED_FOR_ACTOR": "Connectez-vous d'abord avec votre fournisseur d'identité. Sinon, vous perdriez votre propre accès.",
+    "DOMAIN_MANAGED": "Les comptes d'un domaine sont gérés. Cessez d'abord de les gérer.",
     "REQUIRED": "Remplissez ce champ.",
     "INVALID_ISSUER": "Saisissez une adresse comme https://sso.acme.com.",
     "ISSUER_NOT_HTTPS": "L'adresse doit commencer par https://.",

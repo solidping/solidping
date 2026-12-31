@@ -408,6 +408,10 @@
       "invalid": "Voer een geldig e-mailadres in."
     }
   },
+  "managed": {
+    "email": "{{organization}} beheert de accounts van {{domain}}. Je e-mailadres komt van {{provider}}.",
+    "security": "{{organization}} beheert de accounts van {{domain}}: je logt in met {{provider}}. Een wachtwoord of een passkey opent alleen het account van een eigenaar, bijvoorbeeld wanneer {{provider}} niet werkt."
+  },
   "emailLanguage": {
     "title": "Taal van e-mails",
     "subtitle": "De taal van de e-mails die SolidPing je stuurt. Dit is ook de taal van dit dashboard.",

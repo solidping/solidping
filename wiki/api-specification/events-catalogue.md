@@ -202,6 +202,8 @@ The identity provider of an organization (spec 2026-12-31-01).
 - `org.domain.verified`, `org.domain.lost` and `org.domain.removed` carry
   `domain`. `lost` is written by the daily check, or when another organization
   proves the same domain, with a `reason`.
+- `org.domain.managed` and `org.domain.unmanaged` carry `domain`: its accounts
+  sign in with the connection only, or with any method again.
 - `org.sso_connection.tested` carries `ok` and, for a failure, `reason`.
   `activated` puts the tested settings in service, `updated` is a change that
   needs no test (`changed` lists the fields), `deleted` ends the connection.

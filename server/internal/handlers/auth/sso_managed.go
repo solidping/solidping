@@ -456,6 +456,9 @@ type ManagedByInfo struct {
 	Organization string `json:"organization"`
 	// Provider is the name of its identity provider.
 	Provider string `json:"provider"`
+	// Refused is true when the session was not opened with that provider: it
+	// opens nothing, in any organization.
+	Refused bool `json:"refused,omitempty"`
 }
 
 // describeManaged adds to the user info of a session who manages the account,
@@ -478,6 +481,7 @@ func (s *Service) describeManaged(
 	}
 
 	if s.refuseManaged(ctx, user, session) != nil {
+		info.ManagedBy.Refused = true
 		info.SSORequired = []ProviderInfo{managed.Provider}
 	}
 }

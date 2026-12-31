@@ -8,6 +8,7 @@ import { AuthSplitLayout } from "@/components/layout/auth-split-layout";
 import { ProviderIcon } from "@/components/auth/provider-icon";
 import { getToken, safeReturnTo } from "@/api/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { DASH_BASE } from "@/lib/base-path";
 import { startOAuthLogin } from "@/lib/login-destination";
 
 export const Route = createFileRoute("/sso-required")({
@@ -18,18 +19,20 @@ export const Route = createFileRoute("/sso-required")({
   component: SSORequiredPage,
 });
 
-function openLoginForm(org: string, returnTo?: string): void {
+function openLoginForm(org?: string, returnTo?: string): void {
   const basepath = import.meta.env.VITE_BASE_URL || "";
   const query = returnTo ? `?${new URLSearchParams({ returnTo }).toString()}` : "";
-  window.location.href = `${basepath}/orgs/${encodeURIComponent(org)}/login${query}`;
+  const page = org ? `/orgs/${encodeURIComponent(org)}/login` : "/login";
+  window.location.href = `${basepath}${page}${query}`;
 }
 
 /**
  * The screen of a session refused by an org that requires single sign-on (spec
- * 2026-12-30-02). AuthContext routes here on a login response or an /auth/me
+ * 2026-12-30-02), or by the org that manages the account (spec 2026-12-31-01). AuthContext routes here on a login response or an /auth/me
  * restore carrying `ssoRequired`, and `api/client.ts` on a 403 / SSO_REQUIRED.
  *
- * The session stays valid for the user's other orgs, which are linked. LDAP and
+ * In the first case the session stays valid for the user's other orgs, which are
+ * linked. In the second it opens nothing, whatever the org. LDAP and
  * the owners' fallback go through the login form, so they sign out first: the
  * login page sends a signed-in visitor back to the org.
  */
@@ -39,7 +42,9 @@ function SSORequiredPage() {
   const { org, returnTo } = Route.useSearch();
   useDocumentTitle(t("ssoRequired.title"));
 
-  if (!getToken() || !org) {
+  const manager = user?.managedBy?.refused ? user.managedBy : undefined;
+
+  if (!getToken() || (!org && !isLoading && !manager)) {
     return <Navigate to="/login" search={{ returnTo }} />;
   }
 
@@ -50,9 +55,10 @@ function SSORequiredPage() {
 
   // The list describes the org of the session: another org's providers are not
   // known here, and its login page offers them.
-  const providers = sessionOrganization?.slug === org ? (user?.ssoRequired ?? []) : [];
+  const providers =
+    manager || sessionOrganization?.slug === org ? (user?.ssoRequired ?? []) : [];
   const orgName = organizations.find((o) => o.slug === org)?.name || org;
-  const otherOrgs = organizations.filter((o) => o.slug !== org);
+  const otherOrgs = manager ? [] : organizations.filter((o) => o.slug !== org);
 
   return (
     <AuthSplitLayout>
@@ -64,7 +70,14 @@ function SSORequiredPage() {
           <CardTitle className="text-2xl" asChild>
             <h1>{t("ssoRequired.title")}</h1>
           </CardTitle>
-          <CardDescription>{t("ssoRequired.subtitle", { org: orgName })}</CardDescription>
+          <CardDescription data-testid="sso-required-subtitle">
+            {manager
+              ? t("ssoRequired.managed", {
+                  organization: manager.organization,
+                  domain: manager.domain,
+                })
+              : t("ssoRequired.subtitle", { org: orgName })}
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           {isLoading ? (
@@ -81,10 +94,10 @@ function SSORequiredPage() {
                     provider.type === "ldap"
                       ? void toLoginForm()
                       : startOAuthLogin({
-                          org,
+                          org: org ?? "",
                           providerType: provider.type,
                           loginUrl: provider.loginUrl,
-                          returnTo,
+                          returnTo: returnTo ?? (org ? undefined : `${DASH_BASE}/`),
                         })
                   }
                   data-testid={`sso-required-${provider.type}`}

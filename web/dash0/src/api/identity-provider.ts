@@ -23,6 +23,23 @@ export interface OrgDomain {
   lostAt?: string;
   /** What the last check found instead of the expected value. */
   foundValues?: string[];
+  /** Since when its accounts can only sign in with the connection. */
+  managedAt?: string;
+}
+
+/** Who managing the accounts of a domain concerns. */
+export interface OrgDomainAccounts {
+  data: {
+    userUid: string;
+    email: string;
+    name?: string;
+    role: string;
+    /** Last sign-in with the connection, absent when they never did. */
+    signedInAt?: string;
+  }[];
+  /** Accounts of the domain that are not members. */
+  others: number;
+  ownersWithSsoFallback: number;
 }
 
 export interface IdentityProviderSettings {
@@ -53,6 +70,8 @@ export interface IdentityProviderConnection {
   draft?: { settings: IdentityProviderSettings; newSecret: boolean; testedAt?: string };
   joinRole?: JoinRole;
   joinMode?: JoinMode;
+  /** The provider asks for a second factor itself. */
+  providerTwoFactor?: boolean;
   redirectUri: string;
   loginUri?: string;
   /** What the environment of the server decides: name, issuer, clientSecret... */
@@ -127,7 +146,23 @@ export function useOrgDomainMutations(org: string) {
       mutationFn: (uid: string) => apiFetch<void>(`${url}/${uid}`, { method: "DELETE" }),
       onSuccess,
     }),
+    manage: useMutation({
+      mutationFn: ({ uid, managed }: { uid: string; managed: boolean }) =>
+        apiFetch<OrgDomain>(`${url}/${uid}`, { method: "PATCH", body: JSON.stringify({ managed }) }),
+      onSuccess,
+    }),
   };
+}
+
+/** Read just before the domain is managed, so never from the cache. */
+export function useOrgDomainAccounts(org: string, uid: string | undefined) {
+  return useQuery({
+    queryKey: ["org-domain-accounts", org, uid],
+    queryFn: () => apiFetch<OrgDomainAccounts>(`/api/v1/orgs/${org}/domains/${uid}/accounts`),
+    enabled: !!uid,
+    staleTime: 0,
+    gcTime: 0,
+  });
 }
 
 /** The connection, or null when nothing is set up. */
@@ -151,6 +186,7 @@ export interface ConnectionUpdate {
   secretExpiresOn?: string;
   joinRole?: JoinRole;
   joinMode?: JoinMode;
+  providerTwoFactor?: boolean;
 }
 
 export function useIdentityProviderMutations(scope: IdentityProviderScope) {

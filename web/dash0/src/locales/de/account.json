@@ -408,6 +408,10 @@
       "invalid": "Geben Sie eine gültige E-Mail-Adresse ein."
     }
   },
+  "managed": {
+    "email": "{{organization}} verwaltet die Konten von {{domain}}. Ihre E-Mail-Adresse kommt von {{provider}}.",
+    "security": "{{organization}} verwaltet die Konten von {{domain}}: Sie melden sich mit {{provider}} an. Ein Passwort oder ein Passkey öffnet nur das Konto eines Inhabers, zum Beispiel wenn {{provider}} ausfällt."
+  },
   "emailLanguage": {
     "title": "E-Mail-Sprache",
     "subtitle": "Die Sprache der E-Mails, die SolidPing Ihnen sendet. Auch dieses Dashboard wird in dieser Sprache angezeigt.",

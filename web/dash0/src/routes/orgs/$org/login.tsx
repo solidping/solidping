@@ -28,7 +28,7 @@ import {
   Mail,
   PlayCircle,
 } from "lucide-react";
-import { ApiError } from "@/api/client";
+import { ApiError, type SSOProvider } from "@/api/client";
 import { reportSessionMissingOnLoad } from "@/lib/session-diagnostics";
 import { useVersion, useProviders } from "@/api/hooks";
 import {
@@ -70,10 +70,11 @@ import {
   type LoginDestination,
   type LoginNotice,
 } from "@/lib/login-destination";
-import { oauthErrorMessage } from "@/lib/oauth-error";
+import { oauthErrorMessage, requiredProvider, SSO_SIGN_IN_REQUIRED } from "@/lib/oauth-error";
 import { isEmailNotConfirmed, signInError } from "@/lib/sign-in-error";
 import { clearPendingLoginReturn } from "@/lib/pending-login-return";
 import { OAuthProviderButtons } from "@/components/auth/oauth-provider-buttons";
+import { ProviderSignIn } from "@/components/auth/provider-sign-in";
 import { SsoLookup } from "@/components/auth/sso-lookup";
 import { SignupLegalNotice } from "@/components/auth/signup-legal-notice";
 import { ProviderIcon } from "@/components/auth/provider-icon";
@@ -196,6 +197,8 @@ function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   // The address of the last attempt, when its sign-up is not confirmed yet.
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  // Where to sign in instead: an organization manages the account.
+  const [requiredSso, setRequiredSso] = useState<SSOProvider>();
   const [isLoading, setIsLoading] = useState(false);
   const [availableOrgs, setAvailableOrgs] = useState<OrganizationSummary[]>([]);
   const [showOrgPicker, setShowOrgPicker] = useState(false);
@@ -413,9 +416,18 @@ function LoginPage() {
     [navigate, org, returnTo, goToDestination],
   );
 
+  const clearRefusal = useCallback(() => {
+    setError(null);
+    setUnconfirmedEmail(null);
+    setRequiredSso(undefined);
+  }, []);
+
   const reportError = useCallback(
     (err: unknown) => {
-      if (err instanceof ApiError) {
+      const provider = requiredProvider(err);
+      if (provider) {
+        setRequiredSso(provider);
+      } else if (err instanceof ApiError) {
         setError(err.message);
       } else {
         setError(tc("unexpectedError"));
@@ -467,8 +479,7 @@ function LoginPage() {
       return;
     }
 
-    setError(null);
-    setUnconfirmedEmail(null);
+    clearRefusal();
     setIsLoading(true);
 
     try {
@@ -497,6 +508,7 @@ function LoginPage() {
     org,
     login,
     routeResult,
+    clearRefusal,
     reportError,
   ]);
 
@@ -541,8 +553,7 @@ function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setUnconfirmedEmail(null);
+    clearRefusal();
     setIsLoading(true);
 
     const identifier = email.trim();
@@ -553,7 +564,9 @@ function LoginPage() {
       setLastAuthMethod("password");
       routeResult(result);
     } catch (err) {
-      setError(signInError(t, err));
+      const provider = requiredProvider(err);
+      setRequiredSso(provider);
+      if (!provider) setError(signInError(t, err));
       if (isEmailNotConfirmed(err)) setUnconfirmedEmail(identifier);
     } finally {
       setIsLoading(false);
@@ -562,8 +575,7 @@ function LoginPage() {
 
   const handlePasskeyLogin = async () => {
     explicitPasskeyLoginStarted.current = true;
-    setError(null);
-    setUnconfirmedEmail(null);
+    clearRefusal();
     setIsLoading(true);
     try {
       const begin = await beginPasskeyLogin(emailOnly(email));
@@ -726,7 +738,11 @@ function LoginPage() {
             </Alert>
           )}
 
-          {(error || oauthError) && (
+          {requiredSso && (
+            <ProviderSignIn provider={requiredSso} org={org} returnTo={returnTo} ownerHint />
+          )}
+
+          {(error || (oauthError && !requiredSso)) && (
             <Alert
               variant="destructive"
               className="mb-4"
@@ -962,6 +978,7 @@ function LoginPage() {
                   email={emailOnly(email)}
                   returnTo={returnTo}
                   disabled={isLoading}
+                  defaultOpen={oauthErrorCode === SSO_SIGN_IN_REQUIRED}
                 />
               )}
 

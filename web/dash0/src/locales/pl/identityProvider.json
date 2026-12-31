@@ -24,7 +24,23 @@
     },
     "failing": "Rekordu DNS już nie ma. Przywróć go przed {{date}}. Potem nikt z tej domeny nie zaloguje się przez Twojego dostawcę tożsamości.",
     "removeTitle": "Usunąć {{domain}}?",
-    "removeDescription": "Osoby z tej domeny nie będą już mogły logować się przez Twojego dostawcę tożsamości. Ich konta pozostaną."
+    "removeDescription": "Osoby z tej domeny nie będą już mogły logować się przez Twojego dostawcę tożsamości. Ich konta pozostaną.",
+    "managed": {
+      "label": "Zarządzaj kontami w tej domenie",
+      "off": "Będzie można na nie logować się tylko przez {{provider}}, w każdej organizacji.",
+      "on": "Logowanie tylko przez {{provider}}, od {{date}}.",
+      "needsConnection": "Najpierw włącz dostawcę tożsamości.",
+      "startTitle": "Zarządzać kontami w domenie {{domain}}?",
+      "startDescription": "Logowanie będzie możliwe tylko przez {{provider}}, w każdej organizacji, a sesje otwarte w inny sposób od razu przestaną działać. Nic nie zostanie usunięte. Każda z tych osób otrzyma e-mail.",
+      "start": "Zarządzaj tymi kontami",
+      "members": "Członkowie, których to dotyczy: {{total}}",
+      "never": "Brak logowania",
+      "neverWarning": "Niektórzy członkowie nigdy nie logowali się przez {{provider}}. Sprawdź, czy mogą, bo inaczej stracą dostęp.",
+      "others": "Konta spoza tej organizacji: {{total}}",
+      "stopTitle": "Przestać zarządzać kontami w domenie {{domain}}?",
+      "stopDescription": "Znów będzie można logować się hasłem, kluczem dostępu (passkey) lub przez innego dostawcę.",
+      "stop": "Przestań zarządzać"
+    }
   },
   "connection": {
     "title": "Połączenie",
@@ -58,6 +74,8 @@
     "activated": "Dostawca tożsamości jest w użyciu",
     "discard": "Odrzuć",
     "linkedAccounts": "Połączone konta: {{total}}",
+    "twoFactor": "Nasz dostawca wymaga drugiego składnika",
+    "twoFactorHelp": "Osoby logujące się przez niego spełniają wtedy wymóg uwierzytelniania dwuskładnikowego w tej organizacji.",
     "deleteTitle": "Usunąć to połączenie?",
     "deleteDescription": "Nikt nie będzie już mógł zalogować się przez tego dostawcę tożsamości. Konta pozostaną, wraz z innymi metodami logowania."
   },
@@ -150,6 +168,8 @@
     "DOMAIN_EXISTS": "Ta domena jest już na liście.",
     "DOMAIN_HELD": "Inna organizacja zweryfikowała tę domenę. Możesz ją przejąć, gdy jej rekord DNS zniknie, a Twój będzie na miejscu.",
     "CONNECTION_REQUIRED": "Członkowie muszą logować się przez tego dostawcę tożsamości. Najpierw wyłącz ten wymóg.",
+    "SSO_REQUIRED_FOR_ACTOR": "Najpierw zaloguj się przez swojego dostawcę tożsamości. W przeciwnym razie utracisz własny dostęp.",
+    "DOMAIN_MANAGED": "Konta w domenie są zarządzane. Najpierw przestań nimi zarządzać.",
     "REQUIRED": "Wypełnij to pole.",
     "INVALID_ISSUER": "Podaj adres, na przykład https://sso.acme.com.",
     "ISSUER_NOT_HTTPS": "Adres musi zaczynać się od https://.",

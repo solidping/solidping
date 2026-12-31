@@ -242,6 +242,18 @@ Owners keep a fallback: a password with a TOTP code, or a passkey. Creating an A
 token, approving a device or an OAuth grant for such an organization needs an
 accepted session (403 `SSO_REQUIRED_FOR_TOKEN`); issued tokens keep working.
 
+### Managed accounts
+An account on a [managed domain](../features/sso-connections.md#managed-domains) only
+signs in with the connection of the organization that manages it:
+- Opening a session another way, signing up, accepting an invitation and setting a
+  new password answer 403 `SSO_SIGN_IN_REQUIRED`, with `provider {name, type, loginUrl}`.
+  A provider callback goes back to the sign-in page with that code in `error`.
+- A session opened another way gets 403 `SSO_REQUIRED` everywhere but on
+  `GET /auth/me` and the sign-out.
+- Changing the address or creating an organization answers 403 `ACCOUNT_MANAGED`.
+- `GET /auth/me` carries `user.managedBy {domain, organization, provider}`, with
+  `refused: true` when this session is not accepted.
+
 ### DELETE /api/v1/auth/2fa
 Disable 2FA for the current user. Auth: required
 
@@ -390,7 +402,10 @@ Public:
 
 Owners, under `/api/v1/orgs/:org`; super admins have the same
 `identity-provider` routes under `/api/v1/system`, without the domains:
-- `GET|POST /domains`, `GET|DELETE /domains/:uid`, `POST /domains/:uid/check`
+- `GET|POST /domains`, `GET|PATCH|DELETE /domains/:uid`, `POST /domains/:uid/check`.
+  `PATCH {managed}` turns the managed accounts on or off (409
+  `SSO_REQUIRED_FOR_ACTOR` for an owner signed in another way)
+- `GET /domains/:uid/accounts`: who it concerns. Members by name, the others as a count
 - `GET|POST|PATCH|DELETE /identity-provider`
 - `PUT|DELETE /identity-provider/draft`, `POST /identity-provider/activate`
 - `POST /identity-provider/test`, `GET /identity-provider/test/:uid`

@@ -24,7 +24,23 @@
     },
     "failing": "Il record DNS non c'è più. Rimettilo prima del {{date}}. Dopo quella data, nessuno su questo dominio potrà accedere con il tuo provider di identità.",
     "removeTitle": "Rimuovere {{domain}}?",
-    "removeDescription": "Le persone su questo dominio non potranno più accedere con il tuo provider di identità. I loro account restano."
+    "removeDescription": "Le persone su questo dominio non potranno più accedere con il tuo provider di identità. I loro account restano.",
+    "managed": {
+      "label": "Gestisci gli account di questo dominio",
+      "off": "Potranno accedere solo con {{provider}}, in ogni organizzazione.",
+      "on": "Accedono solo con {{provider}}, dal {{date}}.",
+      "needsConnection": "Prima metti in uso un provider di identità.",
+      "startTitle": "Gestire gli account di {{domain}}?",
+      "startDescription": "Accederanno solo con {{provider}}, in ogni organizzazione, e le sessioni aperte in altro modo smettono subito di funzionare. Non viene eliminato nulla. Ogni persona interessata riceve un'email.",
+      "start": "Gestisci questi account",
+      "members": "Membri interessati: {{total}}",
+      "never": "Nessun accesso con esso",
+      "neverWarning": "Alcuni membri non hanno mai fatto l'accesso con {{provider}}. Verifica che possano farlo, altrimenti resteranno esclusi.",
+      "others": "Account che non sono membri di questa organizzazione: {{total}}",
+      "stopTitle": "Non gestire più gli account di {{domain}}?",
+      "stopDescription": "Potranno di nuovo accedere con una password, una passkey o un altro provider.",
+      "stop": "Non gestire più"
+    }
   },
   "connection": {
     "title": "Connessione",
@@ -58,6 +74,8 @@
     "activated": "Il provider di identità è in uso",
     "discard": "Scarta",
     "linkedAccounts": "Account collegati: {{total}}",
+    "twoFactor": "Il nostro provider chiede un secondo fattore",
+    "twoFactorHelp": "Chi accede con esso soddisfa così il requisito dei due fattori di questa organizzazione.",
     "deleteTitle": "Eliminare questa connessione?",
     "deleteDescription": "Nessuno potrà più accedere con questo provider di identità. Gli account restano, con gli altri metodi di accesso."
   },
@@ -150,6 +168,8 @@
     "DOMAIN_EXISTS": "Questo dominio è già nell'elenco.",
     "DOMAIN_HELD": "Un'altra organizzazione ha verificato questo dominio. Potrai prenderlo quando il suo record DNS non ci sarà più e ci sarà il tuo.",
     "CONNECTION_REQUIRED": "I membri devono accedere con questo provider di identità. Prima togli questo obbligo.",
+    "SSO_REQUIRED_FOR_ACTOR": "Accedi prima con il tuo provider di identità. Altrimenti perderesti il tuo stesso accesso.",
+    "DOMAIN_MANAGED": "Gli account di un dominio sono gestiti. Prima smetti di gestirli.",
     "REQUIRED": "Compila questo campo.",
     "INVALID_ISSUER": "Inserisci un indirizzo come https://sso.acme.com.",
     "ISSUER_NOT_HTTPS": "L'indirizzo deve iniziare con https://.",

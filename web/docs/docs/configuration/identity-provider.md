@@ -12,7 +12,7 @@ description: Let your team sign in to SolidPing with Okta, Microsoft Entra ID, G
 
 **Which setup do I need?** On the hosted service, or on a server shared by several companies, connect the provider to your **organization**: this page. On a self-hosted server used by one company, a super admin can also set one provider for the **whole server** in **Server settings → Identity provider**. The form and the test are the same, without a domain to prove. See [the server's provider](#the-provider-of-the-whole-server).
 
-**What happens when somebody leaves?** They cannot sign in with the provider anymore as soon as you disable them there. A session that is already open lasts until it expires, and their API tokens keep working: remove them from **Organization → Members** to end both. On a self-hosted server, [SCIM](./scim.md) does it for you, at once.
+**What happens when somebody leaves?** They cannot sign in with the provider anymore as soon as you disable them there. A session that is already open ends after 7 days at most, or after the session length of your organization when you set one. Their API tokens keep working: remove them from **Organization → Members** to end both. On a self-hosted server, [SCIM](./scim.md) does it for you, at once.
 
 **What if the provider is down?** The other sign-in methods of an account keep working, unless you [require single sign-on](./authentication.md#requiring-single-sign-on). In that case, owners can still get in with a passkey, or with a password and an authenticator app. Set one of them up on an owner's account before you turn the requirement on.
 
@@ -128,6 +128,34 @@ Super admins of the server never sign in with the provider of an organization.
 
 Under **Single sign-on** on the same page, switch your provider on to refuse every other way of signing in to the organization. See [requiring single sign-on](./authentication.md#requiring-single-sign-on).
 
+## Manage the accounts of a domain
+
+Requiring single sign-on protects your organization. A person can still sign in to other organizations with a password. **Manage the accounts of this domain** goes further: every account with an address on the domain signs in with your provider only, wherever it goes in SolidPing.
+
+![The switch on a verified domain, and the accounts it concerns](/img/features/identity-provider-managed.webp)
+
+An owner turns it on under **Domains**, for each verified domain, once the connection is in use. The owner must be signed in with the provider, which proves that it works.
+
+Before you confirm, the page shows who is concerned:
+
+- the members of your organization, and those who **never signed in with the provider**. Check that each of them can: a person who was not assigned to the application, or a shared address such as `ops@acme.com`, will be locked out;
+- how many other accounts use an address of the domain. They are counted, not named.
+
+It applies at once:
+
+- Passwords, passkeys and other providers are refused for these accounts. Sessions opened another way stop working.
+- They cannot create an organization or change their address.
+- Each person gets an email that names your organization and the provider.
+- API tokens keep working. Nothing is deleted: turn the switch off and everybody gets their usual sign-in methods back.
+
+A managed domain cannot be removed, and neither can the connection: stop managing the accounts first.
+
+**If the provider is down**, the owners of your organization can still get in with a passkey, or with a password and an authenticator app. Set one of them up on an owner's account before you turn the switch on.
+
+### Two-factor authentication
+
+When your organization [requires two-factor authentication](./authentication.md#requiring-two-factor-authentication), people who sign in with the provider have to add a second factor in SolidPing too. If the provider already asks for one, turn on **Our provider asks for a second factor**: signing in with it then meets the requirement of your organization. It changes nothing in other organizations.
+
 ## The provider of the whole server
 
 On a self-hosted server, a super admin finds the same form in **Server settings → Identity provider**. The differences:
@@ -140,6 +168,6 @@ A provider that was set up before v0.81 is found there, already in use. Its redi
 
 ## API
 
-`/api/v1/orgs/{org}/domains` and `/api/v1/orgs/{org}/identity-provider` are described in the [API reference](/openapi). An API token of an owner can add and check domains, so that Terraform creates a domain and its DNS record together. It can never change the provider.
+`/api/v1/orgs/{org}/domains` and `/api/v1/orgs/{org}/identity-provider` are described in the [API reference](/openapi). An API token of an owner can add and check domains, so that Terraform creates a domain and its DNS record together. It can never change the provider, or manage the accounts of a domain.
 
-The [audit log](../features/audit-log.md) records each domain proved or lost, each change of the connection, and each account linked.
+The [audit log](../features/audit-log.md) records each domain proved, lost or managed, each change of the connection, and each account linked.

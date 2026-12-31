@@ -406,6 +406,10 @@
       "invalid": "有効なメールアドレスを入力してください。"
     }
   },
+  "managed": {
+    "email": "{{domain}} のアカウントは {{organization}} が管理しています。メールアドレスは {{provider}} のものです。",
+    "security": "{{domain}} のアカウントは {{organization}} が管理しており、{{provider}} でサインインします。パスワードやパスキーで開けるのはオーナーのアカウントだけです（{{provider}} が停止している場合など）。"
+  },
   "emailLanguage": {
     "title": "メールの言語",
     "subtitle": "SolidPing から送信されるメールの言語です。このダッシュボードの言語でもあります。",

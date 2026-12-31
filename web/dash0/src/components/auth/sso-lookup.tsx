@@ -18,15 +18,18 @@ export function SsoLookup({
   email: typed,
   returnTo,
   disabled,
+  defaultOpen = false,
 }: {
   org: string;
   /** What the visitor has already typed in the sign-in form. */
   email?: string;
   returnTo?: string;
   disabled?: boolean;
+  /** Another sign-in has just been refused in favour of this one. */
+  defaultOpen?: boolean;
 }) {
   const { t } = useTranslation(["auth", "common"]);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
