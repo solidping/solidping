@@ -166,7 +166,7 @@ test.describe.serial("Allowed networks of the agents", () => {
         await expect(page.getByTestId("lan-access-mismatch")).toHaveCount(0);
       });
 
-      test("the wizard says nothing more for the same access", async ({ authenticatedPage: page }) => {
+      test("the wizard says nothing more for an older agent next to one that reaches everything", async ({ authenticatedPage: page }) => {
         const first = agent("1", ALL, "0.80.0");
         const setAgents = await waitStep(page, [first]);
         const card = page.getByTestId("wizard-step-success");
@@ -176,6 +176,23 @@ test.describe.serial("Allowed networks of the agents", () => {
         await expect(card).toHaveAttribute("data-access", "same", { timeout: 15_000 });
         await expect(page.getByTestId("wizard-checking-networks")).toHaveCount(0);
         await expect(page.getByTestId("lan-access-mismatch")).toHaveCount(0);
+      });
+
+      test("a second agent that reports the same access from the start gets the plain success", async ({
+        authenticatedPage: page,
+      }) => {
+        const first = agent("1", PUBLIC, "0.80.0");
+        const setAgents = await waitStep(page, [first]);
+        const card = page.getByTestId("wizard-step-success");
+
+        setAgents([first, agent("2", PUBLIC, "0.80.0")]);
+        await expect(card).toBeVisible({ timeout: 15_000 });
+        await expect(card).toHaveAttribute("data-access", "same");
+        await expect(card).toContainText("Agent connected!");
+        await expect(page.getByTestId("wizard-create-check")).toBeVisible();
+        await expect(page.getByTestId("wizard-checking-networks")).toHaveCount(0);
+        await expect(page.getByTestId("lan-access-mismatch")).toHaveCount(0);
+        await noSidewaysScroll(page);
       });
 
       test("an agent that never reports is not waited for", async ({ authenticatedPage: page }) => {
