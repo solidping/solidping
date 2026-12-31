@@ -2,6 +2,9 @@ import { DASH_BASE } from "./base-path";
 import { setLastAuthMethod } from "./last-auth-method";
 import { isMonitorReturnTo } from "./pending-check";
 
+/** Where every provider sign-in starts. */
+const AUTH_API = "/api/v1/auth/";
+
 /**
  * Resolves where a just-authenticated user should land.
  *
@@ -405,9 +408,12 @@ export function buildOAuthLoginUrl({
     ? `${DASH_BASE}/orgs/${org}/login?returnTo=${encodeURIComponent(returnTo)}`
     : stripOAuthErrorParams(returnTo || `${DASH_BASE}/orgs/${org}`);
 
-  if (loginUrl) return `${loginUrl}?redirect_uri=${encodeURIComponent(redirectURI)}`;
+  // Rebuilt on its prefix: whatever the answer says, the browser stays on this API.
+  if (loginUrl?.startsWith(AUTH_API)) {
+    return `${AUTH_API}${loginUrl.slice(AUTH_API.length)}?redirect_uri=${encodeURIComponent(redirectURI)}`;
+  }
 
-  return `/api/v1/auth/${providerType}/login?org=${encodeURIComponent(org)}&redirect_uri=${encodeURIComponent(redirectURI)}`;
+  return `${AUTH_API}${providerType}/login?org=${encodeURIComponent(org)}&redirect_uri=${encodeURIComponent(redirectURI)}`;
 }
 
 /**

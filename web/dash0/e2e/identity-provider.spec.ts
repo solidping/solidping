@@ -138,7 +138,7 @@ test.describe("Identity provider of an organization", () => {
     await expect(domain.getByTestId("domain-check-result")).toContainText("No record found");
 
     const text = await domain.innerText();
-    const name = new RegExp(`\\S+\\.${acme.domain.replace(/\./g, "\\.")}`).exec(text)?.[0];
+    const name = text.split(/\s+/).find((word) => word.endsWith(`.${acme.domain}`));
     const value = /solidping-\S+=\S+/.exec(text)?.[0];
     const published = await page.request.put(`${API_BASE}/api/v1/test/dns-txt`, {
       data: { name, values: [value] },

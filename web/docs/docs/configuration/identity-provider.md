@@ -187,6 +187,6 @@ A provider that was set up before v0.81 is found there, already in use. Its redi
 
 ## API
 
-`/api/v1/orgs/{org}/domains` and `/api/v1/orgs/{org}/identity-provider` are described in the [API reference](/openapi). An API token of an owner can add and check domains, so that Terraform creates a domain and its DNS record together. It can never change the provider, or manage the accounts of a domain.
+`/api/v1/orgs/{org}/domains` and `/api/v1/orgs/{org}/identity-provider` are described in the [API reference](/api). An API token of an owner can add and check domains, so that Terraform creates a domain and its DNS record together. It can never change the provider, or manage the accounts of a domain.
 
 The [audit log](../features/audit-log.md) records each domain proved, lost or managed, each change of the connection, and each account linked.

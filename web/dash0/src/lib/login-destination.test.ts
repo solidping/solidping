@@ -444,6 +444,26 @@ describe("buildOAuthLoginUrl", () => {
     expect(params.get("redirect_uri")).toBe(`${BASE}/orgs/acme`);
   });
 
+  it("starts at the address of an organization's own provider", () => {
+    const url = buildOAuthLoginUrl({
+      org: "acme",
+      providerType: "org",
+      loginUrl: "/api/v1/auth/sso/c0ffee/login",
+    });
+
+    expect(url.startsWith("/api/v1/auth/sso/c0ffee/login?redirect_uri=")).toBe(true);
+    expect(decodeRedirectURI(url)).toBe(`${BASE}/orgs/acme`);
+  });
+
+  it.each(["https://acme.org/login", "//acme.org/login", "javascript:alert(1)"])(
+    "never leaves the API for %s",
+    (loginUrl) => {
+      const url = buildOAuthLoginUrl({ org: "acme", providerType: "org", loginUrl });
+
+      expect(url.startsWith("/api/v1/auth/org/login?")).toBe(true);
+    },
+  );
+
   it("escapes an org slug that would otherwise break out of the query string", () => {
     const url = buildOAuthLoginUrl({ org: "a&b=c", providerType: "google" });
 

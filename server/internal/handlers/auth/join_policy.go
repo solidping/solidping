@@ -1188,22 +1188,28 @@ func redirectOAuthError(writer http.ResponseWriter, req *http.Request, baseURI, 
 // redirectWithOAuthError is redirectOAuthError without its guard, for a
 // destination built here rather than read from a request.
 func redirectWithOAuthError(writer http.ResponseWriter, req *http.Request, baseURI, code, description string) {
-	// A sign-in started by a mobile app reports its failure to the app.
+	destination := &url.URL{Path: dashboardLoginPath}
+
 	if app, ok := parseAppSignIn(baseURI); ok {
-		baseURI = app.redirectURI
+		// A sign-in started by a mobile app reports its failure to the app.
+		if parsed, err := url.Parse(app.redirectURI); err == nil {
+			destination = parsed
+		}
+	} else if parsed, err := url.Parse(baseURI); err == nil {
+		// Without a scheme and a host, whatever was asked: the browser stays on
+		// this server.
+		destination = &url.URL{
+			Path: parsed.Path, RawPath: parsed.RawPath, RawQuery: parsed.RawQuery,
+			Fragment: parsed.Fragment, RawFragment: parsed.RawFragment,
+		}
 	}
 
-	parsedURL, err := url.Parse(baseURI)
-	if err != nil {
-		parsedURL = &url.URL{Path: dashboardLoginPath}
-	}
-
-	query := parsedURL.Query()
+	query := destination.Query()
 	query.Set("error", code)
 	query.Set("error_description", description)
-	parsedURL.RawQuery = query.Encode()
+	destination.RawQuery = query.Encode()
 
-	http.Redirect(writer, req, parsedURL.String(), http.StatusFound)
+	http.Redirect(writer, req, destination.String(), http.StatusFound)
 }
 
 // settleWithoutMembership handles the two sign-ins that end with no membership
