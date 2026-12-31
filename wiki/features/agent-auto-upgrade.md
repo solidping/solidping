@@ -181,9 +181,11 @@ status-page domain (`isCustomHostForbidden`). One repository, `solidping`:
   first load); past it, `warm` empties the cache and downloads nothing. A store
   implementing `SpaceReporter` (the local directory) refuses a download that
   would leave less than max(512 MiB, volume/10) free: one WARN per version,
-  agents get the 307. A `Lister` store is swept at `Run` start and after
-  emptying: `blobs/` files no indexed version references, and temp files older
-  than twice the download timeout, are deleted. localfs writes every file to a
+  agents get the 307. The store (S3 and the local directory) is swept at `Run`
+  start and after emptying: `blobs/` files no indexed version references, and
+  temp files, are deleted once older than twice the download timeout (30 min:
+  another replica may be downloading). The sweep reads `index.json` again and
+  deletes nothing when it cannot be read. localfs writes every file to a
   temp file then renames it, so a full disk never leaves a truncated index.
 - So with ghcr.io completely down, even a server that just restarted, on the
   same file storage, serves `current`, the manifests and every layer of a

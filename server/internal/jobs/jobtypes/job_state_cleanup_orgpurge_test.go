@@ -224,6 +224,12 @@ func (s *failingStorage) DeletePrefix(context.Context, uuid.UUID, filestorage.Gr
 	return 0, nil
 }
 
+func (s *failingStorage) ListPrefix(
+	context.Context, uuid.UUID, filestorage.GroupType, string,
+) ([]filestorage.StoredFile, error) {
+	return nil, nil
+}
+
 // TestSweepDeletedOrganizations_StorageErrorKeepsRows: when a blob cannot be
 // deleted, the org's rows stay so the next run can find the blob again, and
 // that next run purges it.

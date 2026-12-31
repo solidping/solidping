@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -241,6 +242,54 @@ func TestS3FS_DeletePrefix(t *testing.T) {
 	r.Contains(deleteBody.Load(), base+"c1/2026-11-25.vortex")
 
 	_, err = backend.DeletePrefix(t.Context(), orgUID, filestorage.GroupTypeArchives, "../")
+	r.ErrorIs(err, filestorage.ErrInvalidPrefix)
+}
+
+// TestS3FS_ListPrefix: the listing follows every page and returns the fileIDs
+// without the bucket prefix, the org and the group.
+func TestS3FS_ListPrefix(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	base := "data/" + uuid.Nil.String() + "/agent-images/"
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		query := req.URL.Query()
+		if query.Get("prefix") != base+"blobs/" {
+			w.WriteHeader(http.StatusBadRequest)
+
+			return
+		}
+
+		name, more := "abc", `<IsTruncated>true</IsTruncated><NextContinuationToken>page2</NextContinuationToken>`
+		if query.Get("continuation-token") == "page2" {
+			name, more = "abc.ok", `<IsTruncated>false</IsTruncated>`
+		}
+
+		w.Header().Set("Content-Type", "application/xml")
+		_, _ = fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><Name>bucket</Name>%s`+
+			`<Contents><Key>%sblobs/%s</Key><LastModified>2026-12-19T00:51:39.000Z</LastModified></Contents>`+
+			`</ListBucketResult>`, more, base, name)
+	}))
+	t.Cleanup(srv.Close)
+
+	loadOpts, s3Opts := s3fs.BuildClientOptions(&filestorage.Config{
+		S3Region: "us-east-1", S3AccessKey: "key", S3SecretKey: "secret",
+		S3Endpoint: srv.URL, S3UsePathStyle: true,
+	})
+
+	awsCfg, err := awsconfig.LoadDefaultConfig(t.Context(), loadOpts...)
+	r.NoError(err)
+
+	backend := s3fs.New("bucket", "data", s3.NewFromConfig(awsCfg, s3Opts...))
+
+	files, err := backend.ListPrefix(t.Context(), uuid.Nil, filestorage.GroupTypeAgentImages, "blobs/")
+	r.NoError(err)
+
+	at := time.Date(2026, 12, 19, 0, 51, 39, 0, time.UTC)
+	r.Equal([]filestorage.StoredFile{{FileID: "blobs/abc", ModTime: at}, {FileID: "blobs/abc.ok", ModTime: at}}, files)
+
+	_, err = backend.ListPrefix(t.Context(), uuid.Nil, filestorage.GroupTypeAgentImages, "../")
 	r.ErrorIs(err, filestorage.ErrInvalidPrefix)
 }
 
