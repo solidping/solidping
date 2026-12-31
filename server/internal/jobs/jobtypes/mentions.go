@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/escalationtarget"
 	"github.com/fclairamb/solidping/server/internal/identitylink"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
 	"github.com/fclairamb/solidping/server/internal/notifications"
@@ -136,7 +137,7 @@ func resolveStepUsers(
 	ordered := stepsByPosition(steps)
 
 	for _, step := range orderStepsFrom(ordered, stepUID) {
-		if users := stepUsers(ctx, jctx, log, step); len(users) > 0 {
+		if users := stepUsers(ctx, jctx, log, check.OrganizationUID, step); len(users) > 0 {
 			return users
 		}
 	}
@@ -181,7 +182,8 @@ func orderStepsFrom(
 
 // stepUsers resolves one step's targets to the distinct humans it pages.
 func stepUsers(
-	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger, step *models.EscalationPolicyStep,
+	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
+	orgUID string, step *models.EscalationPolicyStep,
 ) []*models.User {
 	targets, err := jctx.DBService.ListEscalationPolicyTargets(ctx, []string{step.UID})
 	if err != nil || len(targets) == 0 {
@@ -194,7 +196,7 @@ func stepUsers(
 	users := make([]*models.User, 0, len(targets))
 
 	for _, target := range targets {
-		user := resolveTargetUser(ctx, jctx, log, target)
+		user := resolveTargetUser(ctx, jctx, log, orgUID, target)
 		if user == nil || seen[user.UID] {
 			continue
 		}
@@ -210,9 +212,15 @@ func stepUsers(
 // target is not a person (a connection or all_admins fan-out) or cannot be
 // resolved right now.
 func resolveTargetUser(
-	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger, target *models.EscalationPolicyTarget,
+	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
+	orgUID string, target *models.EscalationPolicyTarget,
 ) *models.User {
 	if target.TargetUID == nil || *target.TargetUID == "" {
+		return nil
+	}
+
+	// The message must not name somebody the step skips (escalationtarget.Check).
+	if err := escalationtarget.Check(ctx, jctx.DBService, orgUID, target.TargetType, *target.TargetUID); err != nil {
 		return nil
 	}
 
@@ -225,7 +233,7 @@ func resolveTargetUser(
 
 		return user
 	case models.EscalationTargetSchedule:
-		user, err := resolveOnCallUser(ctx, jctx, *target.TargetUID, mentionResolveTime(jctx))
+		user, err := resolveOnCallMember(ctx, jctx, orgUID, *target.TargetUID, mentionResolveTime(jctx))
 		if err != nil || user == nil || user.DeletedAt != nil {
 			if err != nil && log != nil {
 				log.DebugContext(ctx, "mention: on-call schedule did not resolve",

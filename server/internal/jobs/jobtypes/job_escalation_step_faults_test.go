@@ -238,10 +238,8 @@ func TestEscalationStep_AllAdminsListingFails(t *testing.T) {
 
 	r := require.New(t)
 	fixture := newEscalationFixture(t, 0, nil)
-	ctx := t.Context()
 
-	r.NoError(fixture.env.db.CreateOrganizationMember(ctx,
-		models.NewOrganizationMember(fixture.env.org.UID, fixture.user.UID, models.MemberRoleAdmin)))
+	setRole(t, fixture.env, fixture.user, models.MemberRoleAdmin)
 
 	step := fixture.setStep(t, nil,
 		models.NewEscalationPolicyTarget("", models.EscalationTargetAllAdmins, nil, 0))

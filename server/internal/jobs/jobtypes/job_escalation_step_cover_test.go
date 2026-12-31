@@ -39,6 +39,7 @@ func newEscalationFixture(t *testing.T, repeatMax int, repeatAfter *int) *escala
 
 	user := models.NewUser("alice@acme.com")
 	require.NoError(t, env.db.CreateUser(ctx, user))
+	joinOrg(t, env.db, env.org.UID, user, models.MemberRoleUser)
 
 	channel := models.NewIntegration(env.org.UID, models.ConnectionTypeWebhook, "acme hook")
 	channel.Enabled = true
@@ -205,7 +206,7 @@ func TestEscalationStepRunFansOutAndRepeats(t *testing.T) {
 		models.NewEscalationPolicyTarget("", models.EscalationTargetConnection, nil, 1),
 		models.NewEscalationPolicyTarget("", models.EscalationTargetUser, uidPtr(f.user.UID), 2),
 		models.NewEscalationPolicyTarget("", models.EscalationTargetUser, nil, 3),
-		models.NewEscalationPolicyTarget("", models.EscalationTargetSchedule, uidPtr("sched-1"), 4),
+		models.NewEscalationPolicyTarget("", models.EscalationTargetSchedule, uidPtr(seedSchedule(t, f.env.db, f.env.org.UID, "nobody").UID), 4),
 		models.NewEscalationPolicyTarget("", models.EscalationTargetSchedule, nil, 5),
 		models.NewEscalationPolicyTarget("", models.EscalationTargetAllAdmins, nil, 6),
 	)
@@ -218,7 +219,7 @@ func TestEscalationStepRunFansOutAndRepeats(t *testing.T) {
 
 	types := f.eventTypes(t)
 	r.Contains(types, models.EventTypeIncidentEscalated)
-	r.Contains(types, models.EventTypeIncidentEscalationFailed, "the unwired on-call resolver is a soft failure")
+	r.Contains(types, models.EventTypeIncidentEscalationFailed, "an unresolvable schedule is a soft failure")
 
 	// Last cycle: repeat budget is exhausted, nothing more is queued.
 	r.NoError(f.run(step.UID, 2, true))
@@ -228,11 +229,15 @@ func TestEscalationStepRunFansOutAndRepeats(t *testing.T) {
 func TestEscalationStepSeverityFilter(t *testing.T) {
 	t.Parallel()
 
-	targets := func(f *escalationFixture) []*models.EscalationPolicyTarget {
+	targets := func(t *testing.T, f *escalationFixture) []*models.EscalationPolicyTarget {
+		t.Helper()
+
+		schedule := seedSchedule(t, f.env.db, f.env.org.UID, "nobody")
+
 		return []*models.EscalationPolicyTarget{
 			models.NewEscalationPolicyTarget("", models.EscalationTargetConnection, uidPtr(f.channel.UID), 0),
 			models.NewEscalationPolicyTarget("", models.EscalationTargetUser, uidPtr(f.user.UID), 1),
-			models.NewEscalationPolicyTarget("", models.EscalationTargetSchedule, uidPtr("s"), 2),
+			models.NewEscalationPolicyTarget("", models.EscalationTargetSchedule, &schedule.UID, 2),
 			models.NewEscalationPolicyTarget("", models.EscalationTargetAllAdmins, nil, 3),
 		}
 	}
@@ -259,7 +264,7 @@ func TestEscalationStepSeverityFilter(t *testing.T) {
 			sev := models.NewSeverity(f.env.org.UID, "sev-"+tt.channels[0], "Sev", tt.channels, false)
 			r.NoError(f.env.db.CreateSeverity(ctx, sev))
 
-			step := f.setStep(t, &sev.UID, targets(f)...)
+			step := f.setStep(t, &sev.UID, targets(t, f)...)
 			r.NoError(f.run(step.UID, 0, false))
 
 			r.Equal(tt.wantNotifs, f.jobCount(t, jobdef.JobTypeNotification))
@@ -476,8 +481,7 @@ func TestEscalationPageAllAdmins(t *testing.T) {
 			ctx := context.Background()
 
 			f := newEscalationFixture(t, 0, nil)
-			r.NoError(f.env.db.CreateOrganizationMember(ctx,
-				models.NewOrganizationMember(f.env.org.UID, f.user.UID, tt.role)))
+			setRole(t, f.env, f.user, tt.role)
 
 			sent := newRun().pageAllAdmins(ctx, f.env.jctx, slog.Default(), f.env.incident, tt.filter)
 			r.Equal(tt.wantEmails, sent)

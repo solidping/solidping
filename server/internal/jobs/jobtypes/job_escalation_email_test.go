@@ -110,8 +110,15 @@ func (e *escEnv) runStep(t *testing.T, targets ...*models.EscalationPolicyTarget
 func (e *escEnv) user(t *testing.T, address string) *models.User {
 	t.Helper()
 
+	return e.member(t, address, models.MemberRoleUser)
+}
+
+func (e *escEnv) member(t *testing.T, address string, role models.MemberRole) *models.User {
+	t.Helper()
+
 	user := models.NewUser(address)
 	require.NoError(t, e.db.CreateUser(t.Context(), user))
+	joinOrg(t, e.db, e.org.UID, user, role)
 
 	return user
 }
@@ -119,11 +126,7 @@ func (e *escEnv) user(t *testing.T, address string) *models.User {
 func (e *escEnv) admin(t *testing.T) *models.User {
 	t.Helper()
 
-	user := e.user(t, "admin@acme.com")
-	require.NoError(t, e.db.CreateOrganizationMember(t.Context(),
-		models.NewOrganizationMember(e.org.UID, user.UID, models.MemberRoleAdmin)))
-
-	return user
+	return e.member(t, "admin@acme.com", models.MemberRoleAdmin)
 }
 
 // emailRouteTo gives user a confirmed, enabled email route.
@@ -293,7 +296,7 @@ func TestEscalationEmail_QueuedRouteEmailHasNoFallback(t *testing.T) {
 			user := e.user(t, "oncall@acme.com")
 			e.emailRouteTo(t, user, "pager@acme.com")
 
-			uid := "schedule-email-retry-route"
+			uid := seedSchedule(t, e.db, e.org.UID, "email retry route").UID
 			registerOnCall(t, uid, user)
 
 			return models.NewEscalationPolicyTarget("", models.EscalationTargetSchedule, &uid, 0)

@@ -104,14 +104,15 @@ func newMentionFixture(ctx context.Context, t *testing.T, slug string, mentionOn
 	}
 }
 
-// addUser creates a user (not necessarily a member — mention resolution keys
-// off the policy, not membership).
+// addUser creates a member of the fixture organization: a policy only pages, and
+// so only mentions, its members.
 func (f *mentionFixture) addUser(ctx context.Context, t *testing.T, email, name string) *models.User {
 	t.Helper()
 
 	user := models.NewUser(email)
 	user.Name = name
 	require.NoError(t, f.dbSvc.CreateUser(ctx, user))
+	joinOrg(t, f.dbSvc, f.org.UID, user, models.MemberRoleUser)
 
 	return user
 }
@@ -173,7 +174,7 @@ func TestResolveOnCallMentionsUnionsAndOrders(t *testing.T) {
 	fx.mapIdentity(ctx, t, zoe, "U-ZOE", "Zoe")
 	fx.mapIdentity(ctx, t, adam, "U-ADAM", "Adam")
 
-	scheduleUID := "sched-union"
+	scheduleUID := seedSchedule(t, fx.dbSvc, fx.org.UID, "union").UID
 	registerOnCall(t, scheduleUID, zoe)
 
 	fx.attachPolicy(ctx, t, []*models.EscalationPolicyTarget{
@@ -290,7 +291,7 @@ func TestResolveOnCallMentionsSurvivesScheduleFailure(t *testing.T) {
 	registerOnCall(t, "", nil)
 
 	fx.attachPolicy(ctx, t, []*models.EscalationPolicyTarget{
-		scheduleTarget("sched-never-registered"),
+		scheduleTarget(seedSchedule(t, fx.dbSvc, fx.org.UID, "never registered").UID),
 		userTarget(adam.UID, 1),
 	})
 
@@ -439,7 +440,7 @@ func TestResolveOnCallMentionsFollowsFiredStep(t *testing.T) {
 	fx.mapIdentity(ctx, t, adam, "U-ADAM", "Adam")
 	fx.mapIdentity(ctx, t, zoe, "U-ZOE", "Zoe")
 
-	scheduleUID := "sched-firedstep"
+	scheduleUID := seedSchedule(t, fx.dbSvc, fx.org.UID, "firedstep").UID
 	registerOnCall(t, scheduleUID, zoe)
 
 	// step 1 → Adam (a direct user), step 2 → the on-call schedule (Zoe).
@@ -516,7 +517,7 @@ func TestResolveOnCallMentionsFallsBackToFirstHumanStep(t *testing.T) {
 	zoe := fx.addUser(ctx, t, "zoe@acme.test", "Zoe")
 	fx.mapIdentity(ctx, t, zoe, "U-ZOE", "Zoe")
 
-	scheduleUID := "sched-humanfallback"
+	scheduleUID := seedSchedule(t, fx.dbSvc, fx.org.UID, "humanfallback").UID
 	registerOnCall(t, scheduleUID, zoe)
 
 	connUID := fx.conn.UID

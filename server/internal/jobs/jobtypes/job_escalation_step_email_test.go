@@ -118,6 +118,7 @@ func seedEscalationUser(t *testing.T, env *phoneTestEnv, address, locale, timezo
 	user := models.NewUser(address)
 	user.Preferences = &models.UserPreferences{Locale: locale, Timezone: timezone}
 	require.NoError(t, env.db.CreateUser(t.Context(), user))
+	joinOrg(t, env.db, env.org.UID, user, models.MemberRoleUser)
 
 	return user
 }
@@ -267,8 +268,7 @@ func TestEscalationEmail_AdminFallbackSpeaksTheirLanguage(t *testing.T) {
 	env := setupPhoneEnv(t, false, "")
 
 	admin := seedEscalationUser(t, env, "ana@acme.com", "es", "Europe/Madrid")
-	r.NoError(env.db.CreateOrganizationMember(t.Context(),
-		models.NewOrganizationMember(env.org.UID, admin.UID, models.MemberRoleAdmin)))
+	setRole(t, env, admin, models.MemberRoleAdmin)
 
 	r.Equal(1, newRun().pageAllAdmins(t.Context(), env.jctx, slog.Default(), env.incident, nil))
 

@@ -18,6 +18,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/email"
 	"github.com/fclairamb/solidping/server/internal/entitlements"
 	"github.com/fclairamb/solidping/server/internal/escalationcoverage"
+	"github.com/fclairamb/solidping/server/internal/escalationtarget"
 	"github.com/fclairamb/solidping/server/internal/i18n"
 	"github.com/fclairamb/solidping/server/internal/i18n/recipient"
 	"github.com/fclairamb/solidping/server/internal/incidentlinks"
@@ -240,6 +241,14 @@ func (r *EscalationStepJobRun) fanOutWithSeverity(
 	stats := fanOutStats{}
 
 	for _, target := range targets {
+		// First, so that nothing below reads or names a target from elsewhere.
+		if err := r.checkTarget(ctx, jctx, incident.OrganizationUID, target); err != nil {
+			r.skipTarget(ctx, jctx, log, incident, target, err)
+			stats.Skipped++
+
+			continue
+		}
+
 		switch target.TargetType {
 		case models.EscalationTargetConnection:
 			if !r.connectionPassesSeverityFilter(ctx, jctx, log, target, filter) {
@@ -286,6 +295,82 @@ func (r *EscalationStepJobRun) fanOutWithSeverity(
 	}
 
 	return stats
+}
+
+// Reasons a target is skipped before anything is sent, stored as the skip
+// reason of the audit row and the reason of the escalation_failed event.
+const (
+	skipReasonTargetNotInOrg     = "target_not_in_organization"
+	skipReasonOnCallUserNotInOrg = "on_call_user_not_in_organization"
+	skipReasonTargetServiceAcct  = "target_is_service_account"
+	skipReasonTargetLookupFailed = "target_lookup_failed"
+)
+
+// errOnCallUserNotInOrg is returned when a schedule of the organization puts
+// on call somebody the organization may not page (a member who left since).
+var errOnCallUserNotInOrg = errors.New("the person on call is not a member of this organization")
+
+// checkTarget applies the rule of the policy API again when the step fires: it
+// covers the policies stored before the rule and a member who left since. The
+// person a schedule resolves to must pass it too; a schedule that resolves to
+// nobody is left to pageSchedule, which records that failure.
+func (r *EscalationStepJobRun) checkTarget(
+	ctx context.Context, jctx *jobdef.JobContext, orgUID string, target *models.EscalationPolicyTarget,
+) error {
+	uid := ""
+	if target.TargetUID != nil {
+		uid = *target.TargetUID
+	}
+
+	if err := escalationtarget.Check(ctx, jctx.DBService, orgUID, target.TargetType, uid); err != nil {
+		return err
+	}
+
+	if target.TargetType != models.EscalationTargetSchedule {
+		return nil
+	}
+
+	if _, err := resolveOnCallMember(ctx, jctx, orgUID, uid, mentionResolveTime(jctx)); errors.Is(
+		err, errOnCallUserNotInOrg,
+	) {
+		return err
+	}
+
+	return nil
+}
+
+// skipTarget records a target refused by checkTarget: an escalation_failed
+// event and a skipped audit row, neither naming the target.
+func (r *EscalationStepJobRun) skipTarget(
+	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
+	incident *models.Incident, target *models.EscalationPolicyTarget, cause error,
+) {
+	reason, detail := skipReasonTargetLookupFailed, "the target could not be read"
+
+	switch {
+	case errors.Is(cause, escalationtarget.ErrNotInOrganization):
+		reason, detail = skipReasonTargetNotInOrg, escalationtarget.ErrNotInOrganization.Error()
+	case errors.Is(cause, errOnCallUserNotInOrg):
+		reason, detail = skipReasonOnCallUserNotInOrg, errOnCallUserNotInOrg.Error()
+	case errors.Is(cause, escalationtarget.ErrServiceAccount):
+		reason, detail = skipReasonTargetServiceAcct, escalationtarget.ErrServiceAccount.Error()
+	}
+
+	log.WarnContext(ctx, "escalation target skipped",
+		"targetType", string(target.TargetType), "targetUID", target.TargetUID, "reason", reason, "error", cause)
+	r.emitEscalationFailed(ctx, jctx, incident, reason, detail)
+
+	source := models.IncidentNotificationSourceEscalationUser
+
+	switch target.TargetType {
+	case models.EscalationTargetSchedule:
+		source = models.IncidentNotificationSourceEscalationSchedule
+	case models.EscalationTargetConnection:
+		source = models.IncidentNotificationSourceEscalationConnection
+	case models.EscalationTargetUser, models.EscalationTargetAllAdmins:
+	}
+
+	r.auditSkip(ctx, jctx, log, incident, source, reason)
 }
 
 // maxEscalatedTargets caps the targets listed in an incident.escalated payload.
@@ -336,7 +421,7 @@ func (r *EscalationStepJobRun) scheduleTarget(
 		if jctx.Services.Clock != nil {
 			now = jctx.Services.Clock.Now()
 		}
-		if user, err := resolveOnCallUser(ctx, jctx, *uid, now); err == nil && user != nil {
+		if user, err := resolveOnCallMember(ctx, jctx, orgUID, *uid, now); err == nil && user != nil {
 			tgt["on_call_user_uid"] = user.UID
 			tgt["on_call_user_name"] = user.Name
 		}
@@ -1387,23 +1472,15 @@ func (r *EscalationStepJobRun) pageSchedule(
 		resolveNow = jctx.Services.Clock.Now()
 	}
 
-	user, err := resolveOnCallUser(ctx, jctx, *scheduleUID, resolveNow)
+	user, err := resolveOnCallMember(ctx, jctx, incident.OrganizationUID, *scheduleUID, resolveNow)
 	if err != nil {
 		log.WarnContext(ctx, "on-call schedule resolution failed",
 			"scheduleUid", *scheduleUID, "error", err)
 		r.emitEscalationFailed(ctx, jctx, incident, "schedule_resolve_failed", err.Error())
 
 		// Audit: record a skipped row for this schedule target.
-		stepUID := r.config.StepUID
-		repeatIndex := r.config.RepeatIndex
-		n := models.NewSkippedIncidentNotification(
-			incident.OrganizationUID, incident.UID, string(models.EventTypeIncidentEscalated),
-			models.IncidentNotificationSourceEscalationSchedule, "schedule_resolve_failed",
-			&stepUID, &repeatIndex,
-		)
-		if auditErr := jctx.DBService.CreateIncidentNotification(ctx, n); auditErr != nil {
-			log.WarnContext(ctx, "failed to create skipped notification audit row", "error", auditErr)
-		}
+		r.auditSkip(ctx, jctx, log, incident,
+			models.IncidentNotificationSourceEscalationSchedule, "schedule_resolve_failed")
 
 		return 0
 	}
@@ -1484,11 +1561,19 @@ func (r *EscalationStepJobRun) auditAdminsSkip(
 	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
 	incident *models.Incident, reason string,
 ) {
+	r.auditSkip(ctx, jctx, log, incident, models.IncidentNotificationSourceEscalationAllAdmins, reason)
+}
+
+// auditSkip records a skipped audit row for a target that paged nobody.
+func (r *EscalationStepJobRun) auditSkip(
+	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
+	incident *models.Incident, source, reason string,
+) {
 	stepUID := r.config.StepUID
 	repeatIndex := r.config.RepeatIndex
 	n := models.NewSkippedIncidentNotification(
 		incident.OrganizationUID, incident.UID, string(models.EventTypeIncidentEscalated),
-		models.IncidentNotificationSourceEscalationAllAdmins, reason,
+		source, reason,
 		&stepUID, &repeatIndex,
 	)
 	if auditErr := jctx.DBService.CreateIncidentNotification(ctx, n); auditErr != nil {
@@ -1947,6 +2032,29 @@ func resolveOnCallUser(
 	}
 
 	return nil, ErrOnCallResolverNotWired
+}
+
+// resolveOnCallMember is resolveOnCallUser for a schedule already known to be
+// one of orgUID's. It answers errOnCallUserNotInOrg when the person on call is
+// not somebody the organization may page.
+func resolveOnCallMember(
+	ctx context.Context, jctx *jobdef.JobContext, orgUID, scheduleUID string, at time.Time,
+) (*models.User, error) {
+	user, err := resolveOnCallUser(ctx, jctx, scheduleUID, at)
+	if err != nil {
+		return nil, err
+	}
+
+	err = escalationtarget.Check(ctx, jctx.DBService, orgUID, models.EscalationTargetUser, user.UID)
+	if errors.Is(err, escalationtarget.ErrNotInOrganization) || errors.Is(err, escalationtarget.ErrServiceAccount) {
+		return nil, errOnCallUserNotInOrg
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	return user, nil
 }
 
 // OnCallResolverFn is the signature the escalation runtime calls for
