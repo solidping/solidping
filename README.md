@@ -32,7 +32,7 @@ incidents and on-call escalation, in a single Go binary.
   <a href="https://app.slack.com/t/solidping/join/KrZm7v8PkWB">Slack</a>
 </p>
 
-<img src="res/screenshots/dashboard.png" alt="The SolidPing dashboard: all systems operational, check uptime at a glance" width="900">
+<img src="res/screenshots/dashboard.png" alt="The SolidPing dashboard: ten checks of an example company over 24 hours, all green except a short outage of the payments gateway" width="900">
 
 </div>
 
