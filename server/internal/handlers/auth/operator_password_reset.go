@@ -61,7 +61,7 @@ func (s *Service) OperatorResetPassword(ctx context.Context, identifier string) 
 		return nil, ErrDemoAccountNotResettable
 	}
 
-	if err = refuseAgentAccount(user); err != nil {
+	if err = refuseServiceAccount(user); err != nil {
 		return nil, err
 	}
 

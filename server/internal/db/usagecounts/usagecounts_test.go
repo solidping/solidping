@@ -62,9 +62,14 @@ func TestQueryCountsRows(t *testing.T) {
 	require.NoError(t, database.CreateOrganization(t.Context(), org))
 	require.NoError(t, database.CreateChannel(t.Context(),
 		models.NewIntegration(org.UID, models.ConnectionTypeWebhook, "hook")))
+	require.NoError(t, database.CreateUser(t.Context(), models.NewUser("alice@acme.com")))
+	require.NoError(t, database.CreateUser(t.Context(),
+		models.NewServiceAccount(org.UID, models.ServiceAccountSCIM, "Identity provider")))
 
 	counts, err := usagecounts.Query(t.Context(), database.DB())
 	require.NoError(t, err)
+	require.Equal(t, 1, counts.Users, "a service account is not a person")
+	require.Equal(t, 1, counts.UsersByLocale[""])
 	require.Equal(t, 1, counts.Orgs)
 	require.Equal(t, 1, counts.Integrations)
 	require.Equal(t, 1, counts.IntegrationsByType["webhook"])

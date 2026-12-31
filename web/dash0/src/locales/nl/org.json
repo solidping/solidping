@@ -135,6 +135,21 @@
       "noFallback": "Geen enkele eigenaar zou kunnen inloggen als de identiteitsprovider uitvalt. Voeg een passkey, of een wachtwoord en een authenticator-app, toe aan het account van een eigenaar.",
       "actorNotSso": "Log eerst in met deze provider en verplicht hem daarna. Anders sluit je jezelf buiten."
     },
+    "scim": {
+      "title": "Gebruikersbeheer via SCIM",
+      "description": "Laat uw identiteitsprovider leden en teams toevoegen en verwijderen. Wie daar wordt verwijderd, verliest hier meteen de toegang.",
+      "baseUrl": "Adres voor uw identiteitsprovider",
+      "create": "Token aanmaken",
+      "copyOnce": "Kopieer dit token nu naar uw identiteitsprovider. Het wordt niet meer getoond.",
+      "counts": "Beheerde leden: {{users}}. Beheerde teams: {{groups}}.",
+      "noToken": "Er is geen token meer: uw identiteitsprovider kan niets bijwerken. Maak er een aan.",
+      "disconnect": "Loskoppelen",
+      "disconnectTitle": "Identiteitsprovider loskoppelen?",
+      "disconnectDescription": "Leden en teams blijven bestaan en u beheert ze weer handmatig. Wie door de provider is verwijderd, kan weer worden toegelaten.",
+      "disconnected": "Identiteitsprovider losgekoppeld",
+      "failed": "De wijziging kon niet worden opgeslagen",
+      "cancel": "Annuleren"
+    },
     "requireTwoFactor": {
       "title": "Tweestapsverificatie",
       "description": "Verplicht elk lid om een authenticator-app of een passkey te hebben voordat het deze organisatie kan gebruiken.",
@@ -802,6 +817,13 @@
       "description": "{{name}} en de rechten die het geeft, worden verwijderd. De leden houden hun rol.",
       "deleted": "Team verwijderd",
       "failed": "Kan het team niet verwijderen"
+    },
+    "scim": {
+      "badge": "Identiteitsprovider",
+      "hint": "Uw identiteitsprovider beheert de naam en de leden van dit team. Hier kiest u de rol en de rechten die het geeft.",
+      "role": "Rol van de leden",
+      "roleHint": "Wie in meerdere teams zit, krijgt de hoogste rol. Een handmatig gegeven rol wordt nooit verlaagd.",
+      "noRole": "Geen rol"
     }
   },
   "accessReview": {

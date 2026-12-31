@@ -227,5 +227,21 @@
     "title": "La verificación en dos pasos ahora es obligatoria",
     "body": "{org} ahora exige la verificación en dos pasos a todos sus miembros. Hasta que configures una aplicación de autenticación o una llave de acceso, no podrás usar esta organización en SolidPing.",
     "cta": "Configurar la verificación en dos pasos"
+  },
+  "scimMemberRemoved": {
+    "subject": "{person} ha dejado {org} pero sigue de guardia",
+    "preheader": "Sustituya a esta persona para que las alertas lleguen a alguien.",
+    "title": "Una persona retirada por su proveedor de identidad sigue de guardia",
+    "body": "Su proveedor de identidad ha retirado a {person} de {org}. Lo siguiente todavía cuenta con esta persona, así que sus alertas podrían no llegar a nadie:",
+    "schedule": "Calendario de guardias: {name}",
+    "policy": "Política de escalado: {name}",
+    "cta": "Revisar los calendarios de guardias"
+  },
+  "scimRemovalRefused": {
+    "subject": "No se ha podido retirar a {person} de {org}",
+    "preheader": "Es la última persona propietaria o administradora.",
+    "title": "Su proveedor de identidad no ha podido retirar a una persona",
+    "body": "Su proveedor de identidad ha intentado retirar a {person} de {org}. SolidPing lo ha rechazado porque es la última persona propietaria o administradora: nadie podría gestionar ya la organización. Asigne este rol a otra persona y vuelva a retirarla desde su proveedor de identidad.",
+    "cta": "Abrir los miembros"
   }
 }

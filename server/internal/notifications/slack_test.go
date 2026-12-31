@@ -2,6 +2,7 @@ package notifications
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -1596,6 +1597,42 @@ func (m *mockDBService) CreateTeam(_ context.Context, _ *models.Team) error {
 }
 
 func (m *mockDBService) GetTeam(_ context.Context, _, _ string) (*models.Team, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) GetSCIMAccount(_ context.Context, _ string) (*models.User, error) {
+	return nil, sql.ErrNoRows
+}
+
+func (m *mockDBService) GetServiceAccount(_ context.Context, _ string) (*models.User, error) {
+	return nil, sql.ErrNoRows
+}
+
+func (m *mockDBService) DisconnectSCIM(_ context.Context, _ string) error {
+	return nil
+}
+
+func (m *mockDBService) SaveSCIMUser(_ context.Context, _ *models.SCIMUser) error {
+	panic("not implemented")
+}
+
+func (m *mockDBService) GetSCIMUser(_ context.Context, _, _ string) (*models.SCIMUser, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) GetSCIMUserByAccount(_ context.Context, _, _ string) (*models.SCIMUser, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) ListSCIMUsers(_ context.Context, _ string, _ db.SCIMUserFilter) ([]*models.SCIMUser, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) SCIMRolesOfMember(_ context.Context, _, _ string) ([]models.MemberRole, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) RemoveUserFromTeams(_ context.Context, _, _ string) ([]*models.Team, error) {
 	panic("not implemented")
 }
 

@@ -135,6 +135,21 @@
       "noFallback": "Ningún propietario podría iniciar sesión si fallara el proveedor de identidad. Añade una clave de acceso, o una contraseña y una aplicación de autenticación, a la cuenta de un propietario.",
       "actorNotSso": "Inicia sesión primero con este proveedor y después exígelo. De lo contrario, perderías tu propio acceso."
     },
+    "scim": {
+      "title": "Aprovisionamiento de usuarios (SCIM)",
+      "description": "Deje que su proveedor de identidad añada y elimine miembros y equipos. Una persona eliminada allí pierde el acceso aquí de inmediato.",
+      "baseUrl": "Dirección para su proveedor de identidad",
+      "create": "Crear un token",
+      "copyOnce": "Copie este token en su proveedor de identidad ahora. No se volverá a mostrar.",
+      "counts": "Miembros gestionados: {{users}}. Equipos gestionados: {{groups}}.",
+      "noToken": "No queda ningún token: su proveedor de identidad no puede actualizar nada. Cree uno.",
+      "disconnect": "Desconectar",
+      "disconnectTitle": "¿Desconectar su proveedor de identidad?",
+      "disconnectDescription": "Los miembros y los equipos se conservan, y vuelve a gestionarlos a mano. Las personas que había eliminado pueden volver a ser admitidas.",
+      "disconnected": "Proveedor de identidad desconectado",
+      "failed": "No se pudo guardar el cambio",
+      "cancel": "Cancelar"
+    },
     "requireTwoFactor": {
       "title": "Verificación en dos pasos",
       "description": "Exige a cada miembro una aplicación de autenticación o una llave de acceso para usar esta organización.",
@@ -802,6 +817,13 @@
       "description": "Se eliminarán {{name}} y los permisos que otorga. Sus miembros conservan su rol.",
       "deleted": "Equipo eliminado",
       "failed": "No se pudo eliminar el equipo"
+    },
+    "scim": {
+      "badge": "Proveedor de identidad",
+      "hint": "Su proveedor de identidad gestiona el nombre y los miembros de este equipo. Aquí elige el rol y los derechos que otorga.",
+      "role": "Rol de los miembros",
+      "roleHint": "Un miembro de varios equipos recibe el rol más alto. Un rol asignado a mano nunca se rebaja.",
+      "noRole": "Ningún rol"
     }
   },
   "accessReview": {

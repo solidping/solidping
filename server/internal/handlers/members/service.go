@@ -290,6 +290,11 @@ func (s *Service) AddMember(
 		return nil, err
 	}
 
+	// Nobody is behind a service account: it is never a member by hand.
+	if user.IsServiceAccount() {
+		return nil, ErrUserNotFound
+	}
+
 	// Check if already a member
 	existingMember, err := s.db.GetMemberByUserAndOrg(ctx, user.UID, org.UID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -298,6 +303,10 @@ func (s *Service) AddMember(
 
 	if existingMember != nil {
 		return nil, ErrAlreadyMember
+	}
+
+	if err := db.CheckNotDeprovisioned(ctx, s.db, org.UID, user.UID); err != nil {
+		return nil, err
 	}
 
 	// Create membership

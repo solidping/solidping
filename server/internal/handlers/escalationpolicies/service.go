@@ -17,17 +17,17 @@ import (
 
 // Service errors.
 var (
-	ErrPolicyNotFound      = errors.New("escalation policy not found")
-	ErrPolicyInUse         = errors.New("escalation policy is referenced by an open incident")
-	ErrOrgNotFound         = errors.New("organization not found")
-	ErrInvalidTargetType   = errors.New("target type must be one of user|schedule|connection|all_admins")
-	ErrTargetUIDRequired   = errors.New("target UID is required for user/schedule/connection targets")
-	ErrTargetUIDForbidden  = errors.New("target UID must be empty for all_admins targets")
-	ErrRepeatRequiresAfter = errors.New("repeat_after_seconds is required when repeat_max > 0")
-	ErrRepeatMaxNegative   = errors.New("repeat_max must be >= 0")
-	ErrDelayNegative       = errors.New("step delay must be >= 0")
-	ErrDelayTooLarge       = errors.New("step delay must be <= 86400 seconds (24h)")
-	ErrTargetIsAgent       = errors.New("an AI agent cannot be an escalation target")
+	ErrPolicyNotFound         = errors.New("escalation policy not found")
+	ErrPolicyInUse            = errors.New("escalation policy is referenced by an open incident")
+	ErrOrgNotFound            = errors.New("organization not found")
+	ErrInvalidTargetType      = errors.New("target type must be one of user|schedule|connection|all_admins")
+	ErrTargetUIDRequired      = errors.New("target UID is required for user/schedule/connection targets")
+	ErrTargetUIDForbidden     = errors.New("target UID must be empty for all_admins targets")
+	ErrRepeatRequiresAfter    = errors.New("repeat_after_seconds is required when repeat_max > 0")
+	ErrRepeatMaxNegative      = errors.New("repeat_max must be >= 0")
+	ErrDelayNegative          = errors.New("step delay must be >= 0")
+	ErrDelayTooLarge          = errors.New("step delay must be <= 86400 seconds (24h)")
+	ErrTargetIsServiceAccount = errors.New("a service account cannot be an escalation target")
 )
 
 // Service exposes the escalation-policy operations.
@@ -90,7 +90,7 @@ func (s *Service) CreatePolicy(ctx context.Context, input *CreatePolicyInput) (*
 		}
 	}
 
-	if err := s.rejectAgentTargets(ctx, input.Steps); err != nil {
+	if err := s.rejectServiceAccountTargets(ctx, input.Steps); err != nil {
 		return nil, err
 	}
 
@@ -285,7 +285,7 @@ func (s *Service) UpdatePolicy(
 	}
 
 	if input.Steps != nil {
-		if agentErr := s.rejectAgentTargets(ctx, *input.Steps); agentErr != nil {
+		if agentErr := s.rejectServiceAccountTargets(ctx, *input.Steps); agentErr != nil {
 			return nil, agentErr
 		}
 	}
@@ -504,9 +504,9 @@ func validateStep(step *StepInput) error {
 	return nil
 }
 
-// rejectAgentTargets refuses a user target whose user is an AI agent's service
-// account: an agent is no one to page (spec 2026-12-11-12), as on-call rosters do.
-func (s *Service) rejectAgentTargets(ctx context.Context, steps []StepInput) error {
+// rejectServiceAccountTargets refuses a user target whose user is a service account
+// (an AI agent, an identity provider): it is no one to page (spec 2026-12-11-12), as on-call rosters do.
+func (s *Service) rejectServiceAccountTargets(ctx context.Context, steps []StepInput) error {
 	for i := range steps {
 		for j := range steps[i].Targets {
 			target := &steps[i].Targets[j]
@@ -515,8 +515,8 @@ func (s *Service) rejectAgentTargets(ctx context.Context, steps []StepInput) err
 			}
 
 			// An unknown user is not this check's business: it stays accepted as before.
-			if user, err := s.db.GetUser(ctx, target.UID); err == nil && user.IsAgent() {
-				return ErrTargetIsAgent
+			if user, err := s.db.GetUser(ctx, target.UID); err == nil && user.IsServiceAccount() {
+				return ErrTargetIsServiceAccount
 			}
 		}
 	}

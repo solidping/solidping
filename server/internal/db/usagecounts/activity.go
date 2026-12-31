@@ -44,7 +44,7 @@ func queryUsers(ctx context.Context, db *bun.DB, now time.Time, counts *models.U
 
 	if err := db.NewSelect().Model(&users).
 		Column("preferences", "last_active_at", "password_hash").
-		Where("deleted_at IS NULL").
+		Where(peopleClause).
 		Scan(ctx); err != nil {
 		return fmt.Errorf("read users: %w", err)
 	}

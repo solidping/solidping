@@ -105,6 +105,9 @@
     "org.two_factor_requirement.disabled": "Wyłączono wymaganie uwierzytelniania dwuskładnikowego",
     "org.sso_requirement.enabled": "Włączono wymóg logowania jednokrotnego",
     "org.sso_requirement.disabled": "Wyłączono wymóg logowania jednokrotnego",
+    "org.scim.token_created": "Utworzono token SCIM",
+    "org.scim.token_revoked": "Unieważniono token SCIM",
+    "org.scim.disconnected": "Odłączono dostawcę tożsamości",
     "org.access_review.completed": "Ukończono przegląd dostępu",
     "org.audit_log.exported": "Wyeksportowano dziennik audytu",
     "org.evidence_pack.generated": "Wygenerowano pakiet dowodów",
@@ -150,6 +153,10 @@
     "admin": "Administrator",
     "user": "Użytkownik",
     "viewer": "Obserwator"
+  },
+  "teamMember": {
+    "added": "Dodano: {{who}}",
+    "removed": "Usunięto: {{who}}"
   },
   "links": {
     "check": "Kontrola",

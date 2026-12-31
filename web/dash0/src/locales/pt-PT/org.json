@@ -135,6 +135,21 @@
       "noFallback": "Nenhum proprietário conseguiria iniciar sessão se o fornecedor de identidade falhasse. Adicione uma chave de acesso, ou uma palavra-passe e uma aplicação de autenticação, à conta de um proprietário.",
       "actorNotSso": "Inicie sessão primeiro com este fornecedor e só depois o exija. Caso contrário, perderia o seu próprio acesso."
     },
+    "scim": {
+      "title": "Aprovisionamento de utilizadores (SCIM)",
+      "description": "Deixe o seu fornecedor de identidade adicionar e remover membros e equipas. Quem é removido lá perde logo o acesso aqui.",
+      "baseUrl": "Endereço a indicar ao fornecedor de identidade",
+      "create": "Criar um token",
+      "copyOnce": "Copie agora este token para o fornecedor de identidade. Não voltará a ser mostrado.",
+      "counts": "Membros geridos: {{users}}. Equipas geridas: {{groups}}.",
+      "noToken": "Já não há nenhum token: o fornecedor de identidade não consegue atualizar nada. Crie um.",
+      "disconnect": "Desligar",
+      "disconnectTitle": "Desligar o fornecedor de identidade?",
+      "disconnectDescription": "Os membros e as equipas mantêm-se e volta a geri-los manualmente. As pessoas que removeu podem ser novamente admitidas.",
+      "disconnected": "Fornecedor de identidade desligado",
+      "failed": "Não foi possível guardar a alteração",
+      "cancel": "Cancelar"
+    },
     "requireTwoFactor": {
       "title": "Autenticação de dois fatores",
       "description": "Exige que cada membro tenha uma aplicação autenticadora ou uma chave de acesso antes de poder usar esta organização.",
@@ -802,6 +817,13 @@
       "description": "{{name}} e os direitos que concede serão removidos. Os membros mantêm a função que têm.",
       "deleted": "Equipa eliminada",
       "failed": "Não foi possível eliminar a equipa"
+    },
+    "scim": {
+      "badge": "Fornecedor de identidade",
+      "hint": "O seu fornecedor de identidade gere o nome e os membros desta equipa. Aqui escolhe a função e os direitos que ela dá.",
+      "role": "Função dos membros",
+      "roleHint": "Quem está em várias equipas recebe a função mais alta. Uma função atribuída manualmente nunca é reduzida.",
+      "noRole": "Nenhuma função"
     }
   },
   "accessReview": {

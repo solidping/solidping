@@ -135,6 +135,21 @@
       "noFallback": "Nessun proprietario potrebbe accedere se il provider di identità smettesse di funzionare. Aggiungi una passkey, oppure una password e un'app di autenticazione, all'account di un proprietario.",
       "actorNotSso": "Accedi prima con questo provider, poi rendilo obbligatorio. Altrimenti perderesti il tuo stesso accesso."
     },
+    "scim": {
+      "title": "Provisioning degli utenti (SCIM)",
+      "description": "Lascia che il tuo provider di identità aggiunga e rimuova membri e team. Una persona rimossa lì perde subito l'accesso qui.",
+      "baseUrl": "Indirizzo da dare al tuo provider di identità",
+      "create": "Crea un token",
+      "copyOnce": "Copia ora questo token nel tuo provider di identità. Non verrà più mostrato.",
+      "counts": "Membri gestiti: {{users}}. Team gestiti: {{groups}}.",
+      "noToken": "Nessun token rimasto: il tuo provider di identità non può aggiornare nulla. Creane uno.",
+      "disconnect": "Disconnetti",
+      "disconnectTitle": "Disconnettere il provider di identità?",
+      "disconnectDescription": "Membri e team restano e torni a gestirli a mano. Le persone che aveva rimosso possono essere riammesse.",
+      "disconnected": "Provider di identità disconnesso",
+      "failed": "Impossibile salvare la modifica",
+      "cancel": "Annulla"
+    },
     "requireTwoFactor": {
       "title": "Autenticazione a due fattori",
       "description": "Richiedi che ogni membro abbia un'app di autenticazione o una chiave d'accesso prima di poter usare questa organizzazione.",
@@ -802,6 +817,13 @@
       "description": "{{name}} e i diritti che concede verranno rimossi. I suoi membri conservano il loro ruolo.",
       "deleted": "Team eliminato",
       "failed": "Impossibile eliminare il team"
+    },
+    "scim": {
+      "badge": "Provider di identità",
+      "hint": "Il tuo provider di identità gestisce il nome e i membri di questo team. Qui scegli il ruolo e i diritti che assegna.",
+      "role": "Ruolo dei membri",
+      "roleHint": "Chi è in più team riceve il ruolo più alto. Un ruolo assegnato a mano non viene mai abbassato.",
+      "noRole": "Nessun ruolo"
     }
   },
   "accessReview": {

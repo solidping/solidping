@@ -131,3 +131,22 @@ GET /api/v1/system/operator-notifications
 PUT /api/v1/system/operator-notifications
 POST /api/v1/system/operator-notifications/test
 GET /api/v1/system/parameters/email_inbox/public
+# SCIM 2.0 (RFC 7644), called by identity providers with their own token. The protocol describes itself:
+# /ServiceProviderConfig, /ResourceTypes and /Schemas. An SDK has no use for it.
+GET /api/v1/orgs/{org}/scim/v2/ServiceProviderConfig
+GET /api/v1/orgs/{org}/scim/v2/ResourceTypes
+GET /api/v1/orgs/{org}/scim/v2/ResourceTypes/{id}
+GET /api/v1/orgs/{org}/scim/v2/Schemas
+GET /api/v1/orgs/{org}/scim/v2/Schemas/{id}
+GET /api/v1/orgs/{org}/scim/v2/Users
+POST /api/v1/orgs/{org}/scim/v2/Users
+GET /api/v1/orgs/{org}/scim/v2/Users/{id}
+PUT /api/v1/orgs/{org}/scim/v2/Users/{id}
+PATCH /api/v1/orgs/{org}/scim/v2/Users/{id}
+DELETE /api/v1/orgs/{org}/scim/v2/Users/{id}
+GET /api/v1/orgs/{org}/scim/v2/Groups
+POST /api/v1/orgs/{org}/scim/v2/Groups
+GET /api/v1/orgs/{org}/scim/v2/Groups/{id}
+PUT /api/v1/orgs/{org}/scim/v2/Groups/{id}
+PATCH /api/v1/orgs/{org}/scim/v2/Groups/{id}
+DELETE /api/v1/orgs/{org}/scim/v2/Groups/{id}

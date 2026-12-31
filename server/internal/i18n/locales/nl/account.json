@@ -227,5 +227,21 @@
     "title": "Tweestapsverificatie is nu verplicht",
     "body": "{org} vereist nu tweestapsverificatie voor alle leden. Zolang je geen authenticator-app of passkey hebt ingesteld, kun je deze organisatie niet gebruiken op SolidPing.",
     "cta": "Tweestapsverificatie instellen"
+  },
+  "scimMemberRemoved": {
+    "subject": "{person} heeft {org} verlaten maar heeft nog piketdienst",
+    "preheader": "Vervang deze persoon zodat meldingen iemand bereiken.",
+    "title": "Een door uw identiteitsprovider verwijderde persoon heeft nog piketdienst",
+    "body": "Uw identiteitsprovider heeft {person} verwijderd uit {org}. Het volgende rekent nog op deze persoon, dus de meldingen bereiken mogelijk niemand:",
+    "schedule": "Piketrooster: {name}",
+    "policy": "Escalatiebeleid: {name}",
+    "cta": "Piketroosters bekijken"
+  },
+  "scimRemovalRefused": {
+    "subject": "{person} kon niet uit {org} worden verwijderd",
+    "preheader": "Deze persoon is de laatste eigenaar of beheerder.",
+    "title": "Uw identiteitsprovider kon een persoon niet verwijderen",
+    "body": "Uw identiteitsprovider wilde {person} uit {org} verwijderen. SolidPing heeft dit geweigerd, omdat deze persoon de laatste eigenaar of beheerder is: niemand zou de organisatie nog kunnen beheren. Geef deze rol aan iemand anders en verwijder de persoon daarna opnieuw in uw identiteitsprovider.",
+    "cta": "Leden openen"
   }
 }

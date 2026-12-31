@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/httpx"
@@ -209,6 +210,8 @@ func (h *Handler) writeMembershipRequestError(
 			writer, request, http.StatusNotFound,
 			base.ErrorCodeOrganizationNotFound, "Organization not found", err,
 		)
+	case errors.Is(err, db.ErrDeprovisioned):
+		return h.writeDeprovisioned(writer, request, err)
 	case errors.Is(err, ErrAlreadyAMember):
 		return h.WriteErrorErr(
 			writer, request, http.StatusConflict,

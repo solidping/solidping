@@ -11,6 +11,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/analytics"
 	"github.com/fclairamb/solidping/server/internal/config"
+	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/entitlements"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
@@ -1505,6 +1506,11 @@ func (h *Handler) handleRegistrationError(writer http.ResponseWriter, request *h
 }
 
 // handleInvitationError handles errors from invitation endpoints.
+func (h *Handler) writeDeprovisioned(writer http.ResponseWriter, request *http.Request, err error) error {
+	return h.WriteErrorErr(writer, request, http.StatusConflict, base.ErrorCodeMemberDeprovisioned,
+		base.MemberDeprovisionedMessage, err)
+}
+
 func (h *Handler) handleInvitationError(writer http.ResponseWriter, request *http.Request, err error) error {
 	switch {
 	case errors.Is(err, ErrLocalLoginDisabled):
@@ -1513,6 +1519,8 @@ func (h *Handler) handleInvitationError(writer http.ResponseWriter, request *htt
 		return h.WriteValidationError(writer, "Validation error", []base.ValidationErrorField{
 			{Name: keyEmail, Message: msgInvalidEmail},
 		})
+	case errors.Is(err, db.ErrDeprovisioned):
+		return h.writeDeprovisioned(writer, request, err)
 	case errors.Is(err, ErrInvitationNotFound):
 		return h.WriteErrorErr(writer, request, http.StatusNotFound, base.ErrorCodeInvitationNotFound,
 			"Invitation not found", err)

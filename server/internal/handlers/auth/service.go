@@ -977,7 +977,7 @@ func (s *Service) Login(
 func (s *Service) checkLoginCredentials(
 	ctx context.Context, orgSlug, identifier, password string, user *models.User, byUsername bool,
 ) (*models.User, string, error) {
-	if err := refuseAgentAccount(user); err != nil {
+	if err := refuseServiceAccount(user); err != nil {
 		s.spendPasswordHash(ctx, password)
 
 		return nil, "", err
@@ -1061,7 +1061,7 @@ func (s *Service) completeLogin(
 	method string,
 	authContext Context,
 ) (*LoginResponse, error) {
-	if err := refuseAgentAccount(user); err != nil {
+	if err := refuseServiceAccount(user); err != nil {
 		return nil, err
 	}
 
@@ -2564,7 +2564,7 @@ func (s *Service) SwitchOrg(
 		return nil, err
 	}
 
-	if err = refuseAgentAccount(user); err != nil {
+	if err = refuseServiceAccount(user); err != nil {
 		return nil, err
 	}
 
@@ -2837,7 +2837,7 @@ func (s *Service) GenerateTokensForOAuth(
 	role, method string,
 	authContext Context,
 ) (*OAuthLoginResponse, error) {
-	if err := refuseAgentAccount(user); err != nil {
+	if err := refuseServiceAccount(user); err != nil {
 		return nil, err
 	}
 
@@ -3355,6 +3355,14 @@ func (s *Service) autoJoinMatchingOrgs(ctx context.Context, user *models.User) {
 			continue // Already a member
 		}
 
+		// The org's identity provider removed this person: no auto-join.
+		if err := db.CheckNotDeprovisioned(ctx, s.db, *param.OrganizationUID, userUID); err != nil {
+			slog.InfoContext(ctx, "Skipping auto-join, deprovisioned by the identity provider",
+				"orgUID", *param.OrganizationUID, "userUID", userUID, "error", err)
+
+			continue
+		}
+
 		// Skip orgs that are at their MaxUsers cap. Logged at INFO so
 		// operators can see why an auto-join didn't happen.
 		if err := s.CheckMembershipSlot(ctx, *param.OrganizationUID); err != nil {
@@ -3428,9 +3436,9 @@ func (s *Service) RequestPasswordReset(
 	}
 
 	// Look up user by email — return success even if not found (anti-enumeration).
-	// An AI agent has no password to recover.
+	// A service account has no password to recover.
 	user, _ := s.db.GetUserByEmail(ctx, req.Email)
-	if user == nil || user.IsAgent() {
+	if user == nil || user.IsServiceAccount() {
 		return successMsg, nil
 	}
 
@@ -4751,6 +4759,16 @@ func (s *Service) GetInviteInfo(ctx context.Context, token string) (*InviteInfoR
 	}, nil
 }
 
+// checkInviteeNotRemoved refuses an invitation to an account that the identity
+// provider took out of the organization. A new invitee (nil user) has none.
+func (s *Service) checkInviteeNotRemoved(ctx context.Context, user *models.User, orgUID string) error {
+	if user == nil {
+		return nil
+	}
+
+	return db.CheckNotDeprovisioned(ctx, s.db, orgUID, user.UID)
+}
+
 // AcceptInvite accepts an invitation and creates/authenticates the user.
 //
 // callerUID is the UID of the authenticated caller, or "" for an anonymous
@@ -4783,7 +4801,7 @@ func (s *Service) AcceptInvite(ctx context.Context, req AcceptInviteRequest, cal
 		return nil, err
 	}
 
-	if err = refuseAgentAccount(user); err != nil {
+	if err = refuseServiceAccount(user); err != nil {
 		return nil, err
 	}
 
@@ -4794,6 +4812,10 @@ func (s *Service) AcceptInvite(ctx context.Context, req AcceptInviteRequest, cal
 		if err = s.requireLocalLogin(ctx); err != nil {
 			return nil, err
 		}
+	}
+
+	if err = s.checkInviteeNotRemoved(ctx, user, matchedOrg.UID); err != nil {
+		return nil, err
 	}
 
 	alreadyMember, err := s.checkInviteSeat(ctx, user, matchedOrg.UID)
@@ -6013,7 +6035,7 @@ func (s *Service) completeLoginAfter2FA(
 	signIn sessionSignIn,
 	authContext Context,
 ) (*LoginResponse, error) {
-	if err := refuseAgentAccount(user); err != nil {
+	if err := refuseServiceAccount(user); err != nil {
 		return nil, err
 	}
 

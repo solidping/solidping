@@ -8,7 +8,7 @@ automerge: false
 # Let an organization require its members to sign in with its identity provider
 
 Issue: solidping/solidping#1912 (first half; SCIM is the second).
-Split out of `specs/backlog/2026-09-23-03-org-enforced-sso-provider.md`.
+Split out of `specs/done/2026/12/2026-12-30-03-scim-provisioning.md`.
 
 ## Problem
 

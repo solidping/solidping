@@ -43,6 +43,10 @@ Chaque modification est consignée dans le [journal d'audit](./audit-log.md) sou
 
 La suppression d'une équipe retire ses membres et ses droits d'un coup. La suppression d'un groupe de contrôles retire les droits que les équipes avaient sur lui.
 
+## Équipes de votre fournisseur d'identité {#teams-from-your-identity-provider}
+
+*Since v0.81*, un groupe envoyé par votre fournisseur d'identité [par SCIM](../configuration/scim.md) devient une équipe marquée **Fournisseur d'identité**. Son nom et ses membres ne changent que là-bas. Vous choisissez toujours ses droits, et le rôle d'organisation qu'elle donne à ses membres.
+
 ## Dans l'API {#in-the-api}
 
 Les contrôles et les groupes de contrôles portent `canEdit`, qui indique si l'appelant peut les modifier. Le tableau de bord s'en sert pour masquer les boutons d'édition, et une écriture en dehors des équipes de l'appelant renvoie `403 FORBIDDEN`.

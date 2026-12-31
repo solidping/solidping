@@ -155,9 +155,10 @@ func (m *AuthMiddleware) authenticate(req *http.Request) (*http.Request, *authFa
 		}
 	}
 
-	// The user of an AI agent holds scoped tokens only (spec 2026-12-11-12),
+	// A service account holds tokens for its own endpoints only (an AI agent for
+	// MCP, spec 2026-12-11-12, an identity provider for SCIM, spec 2026-12-30-03),
 	// and those never reach REST: any other credential naming it is refused.
-	if user.IsAgent() {
+	if user.IsServiceAccount() {
 		return nil, &authFailure{
 			status: http.StatusUnauthorized, code: base.ErrorCodeInvalidToken,
 			message: auth.MCPCredentialRESTMessage,
@@ -430,8 +431,9 @@ func (m *AuthMiddleware) RequireMCPAuth(next httpx.HandlerFunc) httpx.HandlerFun
 		}
 
 		// The user of an AI agent works with the scoped PATs minted from its
-		// integration only (spec 2026-12-11-12), never a session.
-		if user.IsAgent() && !claims.IsPAT() {
+		// integration only (spec 2026-12-11-12), never a session. Other service
+		// accounts have nothing to do here.
+		if user.IsServiceAccount() && (!user.IsAgent() || !claims.IsPAT()) {
 			return m.writeMCPChallenge(writer, meta, base.ErrorCodeInvalidToken, "Invalid or expired token")
 		}
 

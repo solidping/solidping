@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/config"
+	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/email"
 	"github.com/fclairamb/solidping/server/internal/i18n/recipient"
@@ -55,6 +56,19 @@ type MembershipRequestAdminListResponse struct {
 	Data []MembershipRequestAdminView `json:"data"`
 }
 
+// refuseMembershipRequest says why this user cannot ask to join the organization.
+func (s *Service) refuseMembershipRequest(ctx context.Context, org *models.Organization, userUID string) error {
+	if s.loginJoinRequestSuppressedReason(org) != "" {
+		return ErrOrgNotAcceptingRequests
+	}
+
+	if _, err := s.db.GetMemberByUserAndOrg(ctx, userUID, org.UID); err == nil {
+		return ErrAlreadyAMember
+	}
+
+	return db.CheckNotDeprovisioned(ctx, s.db, org.UID, userUID)
+}
+
 // CreateMembershipRequest opens (or re-opens) a pending request.
 func (s *Service) CreateMembershipRequest(
 	ctx context.Context, userUID string, req MembershipRequestCreateRequest,
@@ -64,12 +78,8 @@ func (s *Service) CreateMembershipRequest(
 		return nil, ErrOrganizationNotFound
 	}
 
-	if s.loginJoinRequestSuppressedReason(org) != "" {
-		return nil, ErrOrgNotAcceptingRequests
-	}
-
-	if _, memberErr := s.db.GetMemberByUserAndOrg(ctx, userUID, org.UID); memberErr == nil {
-		return nil, ErrAlreadyAMember
+	if refusal := s.refuseMembershipRequest(ctx, org, userUID); refusal != nil {
+		return nil, refusal
 	}
 
 	existing, lookupErr := s.db.GetMembershipRequestByOrgAndUser(ctx, org.UID, userUID)
@@ -242,6 +252,10 @@ func (s *Service) ApproveMembershipRequest(
 
 	if request.OrganizationUID != org.UID {
 		return ErrRequestNotFound
+	}
+
+	if err := db.CheckNotDeprovisioned(ctx, s.db, org.UID, request.UserUID); err != nil {
+		return err
 	}
 
 	role := models.MemberRoleUser

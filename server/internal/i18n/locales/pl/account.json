@@ -227,5 +227,21 @@
     "title": "Uwierzytelnianie dwuskładnikowe jest teraz wymagane",
     "body": "{org} wymaga teraz uwierzytelniania dwuskładnikowego dla wszystkich członków. Dopóki nie skonfigurujesz aplikacji uwierzytelniającej lub klucza dostępu (passkey), nie możesz korzystać z tej organizacji w SolidPing.",
     "cta": "Skonfiguruj uwierzytelnianie dwuskładnikowe"
+  },
+  "scimMemberRemoved": {
+    "subject": "{person} nie należy już do {org}, ale nadal ma dyżury",
+    "preheader": "Wyznacz zastępstwo, aby alerty do kogoś docierały.",
+    "title": "Osoba usunięta przez dostawcę tożsamości nadal ma dyżury",
+    "body": "Dostawca tożsamości usunął użytkownika {person} z organizacji {org}. Poniższe elementy nadal na nim polegają, więc ich alerty mogą do nikogo nie dotrzeć:",
+    "schedule": "Grafik dyżurów: {name}",
+    "policy": "Zasada eskalacji: {name}",
+    "cta": "Sprawdź grafiki dyżurów"
+  },
+  "scimRemovalRefused": {
+    "subject": "Nie udało się usunąć użytkownika {person} z {org}",
+    "preheader": "To ostatni właściciel lub administrator.",
+    "title": "Dostawca tożsamości nie mógł usunąć osoby",
+    "body": "Dostawca tożsamości próbował usunąć użytkownika {person} z organizacji {org}. SolidPing odmówił, ponieważ to jej ostatni właściciel lub administrator: nikt nie mógłby już zarządzać organizacją. Nadaj tę rolę komuś innemu, a potem ponownie usuń tę osobę u dostawcy tożsamości.",
+    "cta": "Otwórz listę członków"
   }
 }

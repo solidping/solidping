@@ -105,6 +105,9 @@
     "org.two_factor_requirement.disabled": "Double authentification plus exigée",
     "org.sso_requirement.enabled": "Authentification unique exigée",
     "org.sso_requirement.disabled": "Authentification unique non exigée",
+    "org.scim.token_created": "Jeton SCIM créé",
+    "org.scim.token_revoked": "Jeton SCIM révoqué",
+    "org.scim.disconnected": "Fournisseur d'identité déconnecté",
     "org.access_review.completed": "Revue des accès terminée",
     "org.audit_log.exported": "Journal d'audit exporté",
     "org.evidence_pack.generated": "Dossier de preuves généré",
@@ -150,6 +153,10 @@
     "admin": "Administrateur",
     "user": "Utilisateur",
     "viewer": "Lecteur"
+  },
+  "teamMember": {
+    "added": "Ajout : {{who}}",
+    "removed": "Retrait : {{who}}"
   },
   "links": {
     "check": "Contrôle",

@@ -451,3 +451,35 @@ Reject a request. Auth: required (admin). Body:
 `{"reason":"<optional>"}`. Sends a decision email to the requester. The
 requester can re-submit only after the cooldown
 (`membership_requests.cooldown_days`, default 7).
+
+## SCIM provisioning (spec 2026-12-30-03)
+
+Self-hosted only (403 `SCIM_UNAVAILABLE` on the hosted service). User guide:
+`web/docs/docs/configuration/scim.md`.
+
+### GET /api/v1/orgs/:org/scim
+The connection: `available`, `enabled`, `baseUrl`, `createdAt`, `users`, `groups` and
+`tokens` (`uid`, `name`, `createdAt`, `expiresAt`, `lastUsedAt`, newest first, expired
+ones included). `enabled` stays true once every token is revoked. Auth: owner
+
+### POST /api/v1/orgs/:org/scim/tokens
+Create a token: `name` (required, 100 characters at most) and `expiresAt` (optional,
+in the future). The first one connects the identity provider, the others keep working.
+The answer is the only one that carries `token`. Auth: owner, from a session: a personal
+access token and an impersonated session are refused.
+
+### DELETE /api/v1/orgs/:org/scim/tokens/:tokenUid
+Revoke one token. The identity provider stays connected. Auth: owner
+
+### DELETE /api/v1/orgs/:org/scim
+Disconnect: revokes every token. Members and teams stay, managed by hand. Auth: owner
+
+### /api/v1/orgs/:org/scim/v2/*
+The SCIM 2.0 protocol (RFC 7643, RFC 7644): `Users`, `Groups`,
+`ServiceProviderConfig`, `ResourceTypes`, `Schemas`. Auth: a SCIM token, valid
+here only. Not in `openapi.yaml`: identity providers read the standard, and the
+SDKs have no use for it.
+
+The tokens are `user_tokens` of type `scim`. They belong to the service account of the
+identity provider: a row of `users` with `service_account_type = 'scim'` and no membership,
+created with the first token. It is the author of the changes in the audit log.

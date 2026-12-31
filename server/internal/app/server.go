@@ -117,6 +117,7 @@ import (
 	regionshandler "github.com/fclairamb/solidping/server/internal/handlers/regions"
 	"github.com/fclairamb/solidping/server/internal/handlers/reportschedules"
 	"github.com/fclairamb/solidping/server/internal/handlers/results"
+	"github.com/fclairamb/solidping/server/internal/handlers/scim"
 	"github.com/fclairamb/solidping/server/internal/handlers/severities"
 	"github.com/fclairamb/solidping/server/internal/handlers/sloalerts"
 	"github.com/fclairamb/solidping/server/internal/handlers/slos"
@@ -1181,7 +1182,8 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	// Teams (spec 2026-12-08-03): named lists of members with rights on check
 	// groups. Managing them is admin-only, like the parameters above; what a
 	// team right lets a member do is enforced on the routes of orgTeamGroup.
-	teamsHandler := teams.NewHandler(teams.NewService(s.dbService), s.config)
+	scimService := scim.NewService(s.dbService, s.authService, s.config)
+	teamsHandler := teams.NewHandler(teams.NewService(s.dbService, scimService.SyncRoles), s.config)
 	orgTeams := api.NewGroup("/orgs/:org/teams").
 		Use(orgSlugRedirect.Middleware,
 			authMiddleware.RequireAuth, authMiddleware.RequireOrgAccess, authMiddleware.RequireOrgAdmin)
@@ -1194,6 +1196,8 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	orgTeams.DELETE("/:team/members/:userUid", teamsHandler.RemoveMember)
 	orgTeams.PUT("/:team/links", teamsHandler.SetLink)
 	orgTeams.DELETE("/:team/links/:entityType/:entityUid", teamsHandler.RemoveLink)
+
+	s.registerSCIMRoutes(api, orgOwnerGroup, scim.NewHandler(scimService, s.config))
 
 	// Org membership requests (protected, admin-only checked in handler)
 	orgMembershipRequests := orgGroup("/orgs/:org/membership-requests")
