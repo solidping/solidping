@@ -336,8 +336,10 @@ func TestEscalationStepScheduleNextCycleNoOps(t *testing.T) {
 			t.Parallel()
 
 			run := &EscalationStepJobRun{config: EscalationStepJobConfig{RepeatIndex: tt.index}}
-			require.NoError(t, run.scheduleNextCycle(
-				context.Background(), &jobdef.JobContext{}, slog.Default(), &models.Incident{}, &tt.policy))
+			unqueued, err := run.scheduleNextCycle(
+				context.Background(), &jobdef.JobContext{}, slog.Default(), &models.Incident{}, &tt.policy)
+			require.NoError(t, err)
+			require.Nil(t, unqueued)
 		})
 	}
 }

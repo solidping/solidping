@@ -99,20 +99,22 @@ func TestEscalationStep_StoreFailures(t *testing.T) {
 			emails: 1, notifications: 1, nextCycles: 1,
 		},
 		{
-			// The page went out; a missing repeat is logged, not returned,
-			// or the retry would page everybody a second time.
-			name: "step listing for the next cycle fails: this cycle is not retried",
+			// The page went out: the retry only queues the repeat (see
+			// TestEscalationStep_NextCycleFailure).
+			name: "step listing for the next cycle fails: only the scheduling is retried",
 			fail: func(world *repeatingEscalation) []string {
 				return []string{`FROM "escalation_policy_steps"`, "policy_uid = '" + world.policy.UID + "'"}
 			},
-			emails: 1, notifications: 1, events: 1,
+			wantErr: errNextCycleNotQueued.Error(),
+			emails:  1, notifications: 1, events: 1,
 		},
 		{
-			name: "next cycle insert fails: this cycle is not retried",
+			name: "next cycle insert fails: only the scheduling is retried",
 			fail: func(*repeatingEscalation) []string {
 				return []string{`INSERT INTO "jobs"`, `'escalation_step'`}
 			},
-			emails: 1, notifications: 1, events: 1,
+			wantErr: errNextCycleNotQueued.Error(),
+			emails:  1, notifications: 1, events: 1,
 		},
 	}
 
@@ -138,7 +140,7 @@ func TestEscalationStep_StoreFailures(t *testing.T) {
 				r.NoError(err)
 			} else {
 				r.ErrorContains(err, tt.wantErr)
-				r.True(jobdef.IsRetryable(err), "a failed read is worth a retry")
+				r.True(jobdef.IsRetryable(err), "worth a retry")
 			}
 
 			r.Equal(tt.emails, world.env.emails.sends())

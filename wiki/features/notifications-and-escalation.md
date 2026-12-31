@@ -305,6 +305,11 @@ organization; under a severity, whose filter needs the channel type, it waits
 for the retry too. Each attempt that settles a target adds its own
 `incident.escalated` event.
 
+A next cycle that cannot be queued, or only in part, goes into the same retry
+(`nextCycle` in the job config: the planned start and the steps already queued).
+The retry queues the missing steps at the times first planned and pages nobody
+again. If its retries run out, the job ends `failed` and the escalation stops.
+
 ### Ack/unack/comment reach
 
 Two destination classes, and they are NOT the same set. **Channels** are the

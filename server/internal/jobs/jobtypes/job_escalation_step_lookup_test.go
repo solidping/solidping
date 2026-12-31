@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -434,4 +435,196 @@ func TestEscalationStep_RetryDoesNotTextTwice(t *testing.T) {
 	world.attempt(t)
 	r.Nil(world.job)
 	r.Equal(1, fake.smsCount(), "not texted again as a user")
+}
+
+// addStep appends a step to the policy, so that a cycle takes several inserts,
+// and returns its UID. The step under test keeps its row.
+func (w *lookupWorld) addStep(t *testing.T, position, delaySeconds int) string {
+	t.Helper()
+
+	policyUID, ok := w.job.Config["policyUid"].(string)
+	require.True(t, ok)
+
+	step := models.NewEscalationPolicyStep(policyUID, position, delaySeconds)
+	_, err := w.db.DB().NewInsert().Model(step).Exec(t.Context())
+	require.NoError(t, err)
+
+	return step.UID
+}
+
+// nextCycleTimes returns when each queued step of the next cycle fires, and
+// fails if one is queued twice, including after its first copy has run.
+func (w *lookupWorld) nextCycleTimes(t *testing.T) map[string]time.Time {
+	t.Helper()
+
+	jobs, err := w.jobs.ListForIncident(t.Context(), w.incident.UID, string(jobdef.JobTypeEscalationStep))
+	require.NoError(t, err)
+
+	times := make(map[string]time.Time)
+
+	for _, job := range jobs {
+		if job.Config["repeatIndex"] != float64(1) {
+			continue
+		}
+
+		stepUID, ok := job.Config["stepUid"].(string)
+		require.True(t, ok)
+		require.NotContains(t, times, stepUID, "step queued twice")
+
+		times[stepUID] = job.ScheduledAt
+	}
+
+	return times
+}
+
+// The next cycle cannot be queued, or only in part, with or without a target
+// that cannot be read either. The retry queues what is missing, once and at the
+// time first planned, and pages only who was not paged yet.
+func TestEscalationStep_NextCycleFailure(t *testing.T) {
+	t.Parallel()
+
+	insertOf := func(stepUID string) []string {
+		return []string{`INSERT INTO "jobs"`, `'escalation_step'`, stepUID, `"repeatIndex":1`}
+	}
+
+	tests := []struct {
+		name string
+		// broken names the query of the scheduling that fails.
+		broken func(policyUID, first, second, third string) []string
+		queued int
+	}{
+		{
+			name: "steps not listed",
+			broken: func(policyUID, _, _, _ string) []string {
+				return []string{`FROM "escalation_policy_steps"`, "policy_uid = '" + policyUID + "'"}
+			},
+		},
+		{
+			name:   "nothing queued",
+			broken: func(_, first, _, _ string) []string { return insertOf(first) },
+		},
+		{
+			name:   "partly queued",
+			broken: func(_, _, second, _ string) []string { return insertOf(second) },
+			queued: 1,
+		},
+		{
+			name:   "all but the last queued",
+			broken: func(_, _, _, third string) []string { return insertOf(third) },
+			queued: 2,
+		},
+	}
+
+	for _, tt := range tests {
+		for _, lookupFails := range []bool{true, false} {
+			name := tt.name
+			if lookupFails {
+				name += ", with a failed lookup"
+			}
+
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+
+				r := require.New(t)
+				e := newEscEnv(t)
+				ana := e.user(t, "ana@acme.com")
+				bob := e.user(t, "bob@acme.com")
+				world := newLookupWorld(t, e, nil, userTargetOf(ana), userTargetOf(bob))
+
+				first, ok := world.job.Config["stepUid"].(string)
+				r.True(ok)
+				policyUID, ok := world.job.Config["policyUid"].(string)
+				r.True(ok)
+
+				second, third := world.addStep(t, 1, 120), world.addStep(t, 2, 300)
+
+				scheduling := failQueries(e.db.DB(), tt.broken(policyUID, first, second, third)...)
+
+				lookup := &queryFault{}
+				paged, events := []string{"ana@acme.com", "bob@acme.com"}, 1
+
+				if lookupFails {
+					lookup = failQueries(e.db.DB(), `FROM "organization_members"`, `user_uid = '`+ana.UID+`'`)
+					paged, events = []string{"bob@acme.com"}, 2
+				}
+
+				world.attempt(t)
+				r.NotNil(world.job, "a retry is queued")
+				r.Equal(paged, world.recipients())
+				r.Len(world.nextCycleTimes(t), tt.queued)
+
+				// A queued step that already ran no longer dedupes a new job.
+				_, err := e.db.DB().NewUpdate().Model((*models.Job)(nil)).
+					Set("status = ?", models.JobStatusSuccess).
+					Where("json_extract(config, '$.repeatIndex') = 1").Exec(t.Context())
+				r.NoError(err)
+
+				// Still broken: nothing moves.
+				world.attempt(t)
+				r.NotNil(world.job)
+				r.Equal(paged, world.recipients())
+				r.Len(world.nextCycleTimes(t), tt.queued)
+
+				scheduling.requireFired(t)
+
+				if lookupFails {
+					lookup.requireFired(t)
+
+					paged = []string{"bob@acme.com", "ana@acme.com"}
+				}
+
+				world.attempt(t)
+				r.Nil(world.job, "settled")
+				r.Equal(paged, world.recipients(), "nobody is paged twice")
+				r.Empty(skippedBySource(t, e))
+
+				times := world.nextCycleTimes(t)
+				r.Len(times, 3)
+				r.WithinDuration(times[first].Add(2*time.Minute), times[second], time.Millisecond)
+				r.WithinDuration(times[second].Add(5*time.Minute), times[third], time.Millisecond)
+
+				escalated, _ := eventPayloads(t, e, models.EventTypeIncidentEscalated)
+				r.Len(escalated, events, "queuing the cycle alone adds no event")
+			})
+		}
+	}
+}
+
+// The lookup heals first: its retry pages the target, and the one after that
+// only has the cycle left. The reverse order queues the cycle once as well.
+func TestEscalationStep_LookupAndNextCycleHealApart(t *testing.T) {
+	t.Parallel()
+
+	for _, lookupFirst := range []bool{true, false} {
+		r := require.New(t)
+		e := newEscEnv(t)
+		ana := e.user(t, "ana@acme.com")
+		world := newLookupWorld(t, e, nil, userTargetOf(ana))
+
+		lookup := failQueries(e.db.DB(), `FROM "organization_members"`, `user_uid = '`+ana.UID+`'`)
+		scheduling := failQueries(e.db.DB(), `INSERT INTO "jobs"`, `"repeatIndex":1`)
+
+		world.attempt(t)
+		r.Empty(world.recipients())
+		r.Zero(world.nextCycles(t))
+
+		if lookupFirst {
+			lookup.requireFired(t)
+		} else {
+			scheduling.requireFired(t)
+		}
+
+		world.attempt(t)
+		r.NotNil(world.job)
+		r.Equal(lookupFirst, len(world.recipients()) == 1)
+		r.Equal(!lookupFirst, world.nextCycles(t) == 1)
+
+		lookup.disarm()
+		scheduling.disarm()
+
+		world.attempt(t)
+		r.Nil(world.job)
+		r.Equal([]string{"ana@acme.com"}, world.recipients())
+		r.Equal(1, world.nextCycles(t))
+	}
 }

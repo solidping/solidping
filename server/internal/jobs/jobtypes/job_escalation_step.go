@@ -71,6 +71,19 @@ type EscalationStepJobConfig struct {
 	// SentContacts carries sentPhones to that retry, so a contact reached
 	// through another target of the step is not messaged twice.
 	SentContacts []string `json:"sentContacts,omitempty"`
+	// NextCycle, set on the retry of a last step only, is the next cycle that an
+	// earlier attempt could not queue in full. Without RetryTargets next to it
+	// everybody was settled: the retry queues the cycle and pages nobody.
+	NextCycle *EscalationNextCycle `json:"nextCycle,omitempty"`
+}
+
+// EscalationNextCycle is how far the scheduling of a repeat cycle got.
+type EscalationNextCycle struct {
+	// StartAt is fixed by the first attempt, so that the steps queued by a
+	// retry keep their distance to the ones already queued.
+	StartAt time.Time `json:"startAt"`
+	// QueuedSteps lists the steps already queued, not to be queued again.
+	QueuedSteps []string `json:"queuedSteps,omitempty"`
 }
 
 // EscalationStepJobDefinition is the factory for escalation-step jobs.
@@ -139,7 +152,8 @@ type EscalationStepJobRun struct {
 //
 // A target whose lookup fails does not hold the others back: they are paged,
 // the next cycle is scheduled, and only then does the job ask for a retry,
-// which addresses the missing targets alone (see retryFailedLookups).
+// which addresses the missing targets alone, plus whatever part of the next
+// cycle could not be queued (see retryUnfinished).
 func (r *EscalationStepJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) error {
 	log := jctx.Logger.With(
 		"incidentUid", r.config.IncidentUID,
@@ -181,9 +195,35 @@ func (r *EscalationStepJobRun) Run(ctx context.Context, jctx *jobdef.JobContext)
 		return nil
 	}
 
+	lookupFailed, err := r.pageStep(ctx, jctx, log, incident, policy, step)
+	if err != nil {
+		return err
+	}
+
+	var unqueued *EscalationNextCycle
+
+	if r.config.IsLastStep {
+		if unqueued, err = r.scheduleNextCycle(ctx, jctx, log, incident, policy); err != nil {
+			log.WarnContext(ctx, "failed to schedule next escalation cycle", "error", err)
+		}
+	}
+
+	return r.retryUnfinished(lookupFailed, unqueued)
+}
+
+// pageStep pages the targets this attempt owes and returns the target rows
+// that could not be read. An error means that nobody was paged.
+func (r *EscalationStepJobRun) pageStep(
+	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
+	incident *models.Incident, policy *models.EscalationPolicy, step *models.EscalationPolicyStep,
+) ([]string, error) {
+	if r.config.NextCycle != nil && len(r.config.RetryTargets) == 0 {
+		return nil, nil
+	}
+
 	targets, err := jctx.DBService.ListEscalationPolicyTargets(ctx, []string{step.UID})
 	if err != nil {
-		return retryFailedLoad(fmt.Errorf("list targets: %w", err))
+		return nil, retryFailedLoad(fmt.Errorf("list targets: %w", err))
 	}
 
 	targets = r.targetsOfAttempt(targets)
@@ -203,18 +243,16 @@ func (r *EscalationStepJobRun) Run(ctx context.Context, jctx *jobdef.JobContext)
 		r.emitEscalatedEvent(ctx, jctx, log, incident, policy, step, settled, stats)
 	}
 
-	if r.config.IsLastStep {
-		if err := r.scheduleNextCycle(ctx, jctx, log, incident, policy); err != nil {
-			log.WarnContext(ctx, "failed to schedule next escalation cycle", "error", err)
-		}
-	}
-
-	return r.retryFailedLookups(stats.LookupFailed)
+	return stats.LookupFailed, nil
 }
 
 // errTargetLookupsFailed makes the step job retry the targets it could not
 // read. It never carries the cause, which skipTarget and the logs have.
 var errTargetLookupsFailed = errors.New("some escalation targets could not be read")
+
+// errNextCycleNotQueued makes the step job retry the scheduling of the next
+// cycle. Like errTargetLookupsFailed, it leaves the cause to the logs.
+var errNextCycleNotQueued = errors.New("the next escalation cycle could not be queued")
 
 // retryFailedLoad asks for a retry when what the step needs could not be read:
 // nobody was paged yet. A row that no longer exists does not come back.
@@ -239,16 +277,25 @@ func (r *EscalationStepJobRun) targetsOfAttempt(
 	})
 }
 
-// retryFailedLookups returns the error whose retry addresses the given target
-// rows only, or nil when there are none. The retry is no longer the last step:
-// this attempt already scheduled the next cycle.
-func (r *EscalationStepJobRun) retryFailedLookups(targetUIDs []string) error {
-	if len(targetUIDs) == 0 {
+// retryUnfinished returns the error whose retry addresses only what this
+// attempt could not do: the given target rows, and the steps of the next cycle
+// still to queue. It returns nil when nothing is left. Once the next cycle is
+// queued the retry is no longer the last step, so it is queued once.
+func (r *EscalationStepJobRun) retryUnfinished(targetUIDs []string, unqueued *EscalationNextCycle) error {
+	var cause error
+
+	switch {
+	case len(targetUIDs) > 0:
+		cause = errTargetLookupsFailed
+	case unqueued != nil:
+		cause = errNextCycleNotQueued
+	default:
 		return nil
 	}
 
 	next := r.config
-	next.IsLastStep = false
+	next.IsLastStep = unqueued != nil
+	next.NextCycle = unqueued
 	next.RetryTargets = targetUIDs
 	next.SentContacts = slices.Sorted(maps.Keys(r.sentPhones))
 
@@ -257,7 +304,7 @@ func (r *EscalationStepJobRun) retryFailedLookups(targetUIDs []string) error {
 		return fmt.Errorf("marshal escalation step config: %w", err)
 	}
 
-	return &jobdef.RetryableError{Err: errTargetLookupsFailed, Config: patch}
+	return &jobdef.RetryableError{Err: cause, Config: patch}
 }
 
 // isLastAttempt tells whether the worker would refuse to retry this run.
@@ -1977,33 +2024,43 @@ func (r *EscalationStepJobRun) emitEscalationFailed(
 }
 
 // scheduleNextCycle schedules the next repeat cycle's steps if the
-// policy still has repeats remaining.
+// policy still has repeats remaining, continuing where an earlier attempt
+// stopped. On error it also returns how far it got, for the retry.
 func (r *EscalationStepJobRun) scheduleNextCycle(
 	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
 	incident *models.Incident, policy *models.EscalationPolicy,
-) error {
+) (*EscalationNextCycle, error) {
 	if policy.RepeatMax == 0 || r.config.RepeatIndex >= policy.RepeatMax {
-		return nil
+		return nil, nil //nolint:nilnil // no next cycle, nothing left to queue
 	}
 	if policy.RepeatAfterSeconds == nil {
-		return nil
+		return nil, nil //nolint:nilnil // no next cycle, nothing left to queue
+	}
+
+	cycle := r.config.NextCycle
+	if cycle == nil {
+		scheduleNow := time.Now()
+		if jctx.Services != nil && jctx.Services.Clock != nil {
+			scheduleNow = jctx.Services.Clock.Now()
+		}
+
+		cycle = &EscalationNextCycle{
+			StartAt: scheduleNow.Add(time.Duration(*policy.RepeatAfterSeconds) * time.Second),
+		}
 	}
 
 	steps, err := jctx.DBService.ListEscalationPolicySteps(ctx, policy.UID)
 	if err != nil {
-		return err
+		return cycle, err
 	}
 
-	scheduleNow := time.Now()
-	if jctx.Services != nil && jctx.Services.Clock != nil {
-		scheduleNow = jctx.Services.Clock.Now()
+	if err := queueCycle(
+		ctx, jctx.Services.Jobs, incident, policy, steps, cycle, r.config.RepeatIndex+1, log,
+	); err != nil {
+		return cycle, err
 	}
 
-	startAt := scheduleNow.Add(time.Duration(*policy.RepeatAfterSeconds) * time.Second)
-
-	return ScheduleEscalationCycle(
-		ctx, jctx.Services.Jobs, incident, policy, steps, startAt, r.config.RepeatIndex+1, log,
-	)
+	return nil, nil //nolint:nilnil // fully queued, nothing left to queue
 }
 
 // emitEscalatedEvent records what fired for the incident timeline.
@@ -2056,16 +2113,27 @@ func ScheduleEscalationCycle(
 	steps []*models.EscalationPolicyStep, startAt time.Time, repeatIndex int,
 	log *slog.Logger,
 ) error {
-	if len(steps) == 0 {
-		return nil
-	}
+	return queueCycle(ctx, jobs, incident, policy, steps, &EscalationNextCycle{StartAt: startAt}, repeatIndex, log)
+}
 
-	cumulative := startAt
+// queueCycle queues the steps of a cycle that are not queued yet, and adds
+// each one to cycle.QueuedSteps. It stops at the first that is refused.
+func queueCycle(
+	ctx context.Context, jobs jobsvc.Service,
+	incident *models.Incident, policy *models.EscalationPolicy,
+	steps []*models.EscalationPolicyStep, cycle *EscalationNextCycle, repeatIndex int,
+	log *slog.Logger,
+) error {
+	cumulative := cycle.StartAt
 
 	for i, step := range steps {
 		cumulative = cumulative.Add(time.Duration(step.DelaySeconds) * time.Second)
 		fireAt := cumulative
 		isLast := i == len(steps)-1
+
+		if slices.Contains(cycle.QueuedSteps, step.UID) {
+			continue
+		}
 
 		cfg, err := json.Marshal(EscalationStepJobConfig{
 			IncidentUID: incident.UID,
@@ -2087,6 +2155,8 @@ func ScheduleEscalationCycle(
 
 			return err
 		}
+
+		cycle.QueuedSteps = append(cycle.QueuedSteps, step.UID)
 	}
 
 	return nil
