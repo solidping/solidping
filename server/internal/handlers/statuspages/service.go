@@ -3201,7 +3201,7 @@ func (s *Service) ViewStatusPage(
 		return StatusPageResponse{}, err
 	}
 
-	return memoDo(s.memo, pageViewKey(org.UID, page.UID, opts),
+	return memoDo(ctx, s.memo, pageViewKey(org.UID, page.UID, opts),
 		func() (StatusPageResponse, error) {
 			return s.computeStatusPageView(ctx, org, page, opts)
 		})
@@ -3406,7 +3406,7 @@ func (s *Service) viewStatusPageSummary(
 		return StatusPageSummary{}, err
 	}
 
-	return memoDo(s.memo, summaryKey(org.UID, page.UID, withAvailability),
+	return memoDo(ctx, s.memo, summaryKey(org.UID, page.UID, withAvailability),
 		func() (StatusPageSummary, error) {
 			return s.computeStatusPageSummary(ctx, org, page, withAvailability)
 		})

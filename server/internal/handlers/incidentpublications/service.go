@@ -17,6 +17,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/statuspagekiosk"
 	"github.com/fclairamb/solidping/server/internal/statuspagelock"
 	clockpkg "github.com/fclairamb/solidping/server/internal/utils/clock"
+	"github.com/fclairamb/solidping/server/internal/utils/ctxerr"
 )
 
 // Service errors.
@@ -585,6 +586,10 @@ func (s *Service) ListPublications(
 		item := toResponse(pub)
 		item.Stale = s.isStale(ctx, org.UID, pub)
 		item.Components = s.currentComponents(ctx, pub)
+
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr
+		}
 
 		if opts.StaleOnly && !item.Stale {
 			continue
@@ -1405,6 +1410,10 @@ func (s *Service) ListForIncident(
 		out[idx] = toResponse(pub)
 		out[idx].Stale = s.isStale(ctx, org.UID, pub)
 		out[idx].Components = s.currentComponents(ctx, pub)
+
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr
+		}
 	}
 
 	return out, nil
@@ -1442,6 +1451,12 @@ func (s *Service) UnpublishIncident(
 
 // --- Shared helpers ---
 
+// logLoadFailure logs a failed best-effort read at WARN, and nothing when the
+// caller went away.
+func (s *Service) logLoadFailure(ctx context.Context, msg string, err error, args ...any) {
+	ctxerr.LogFailure(ctx, s.logger, slog.LevelWarn, msg, err, args...)
+}
+
 // loadUpdatesWith loads a publication's updates, with its impacts already
 // read, each update carrying the component changes it made.
 func (s *Service) loadUpdatesWith(
@@ -1453,8 +1468,7 @@ func (s *Service) loadUpdatesWith(
 		Limit:                  200,
 	})
 	if err != nil {
-		s.logger.WarnContext(ctx, "failed to load publication updates",
-			"publicationUid", pub.UID, "error", err)
+		s.logLoadFailure(ctx, "failed to load publication updates", err, "publicationUid", pub.UID)
 
 		return nil
 	}
@@ -1839,6 +1853,13 @@ func (s *Service) ListPublicIncidents(
 		}
 
 		updates := s.loadUpdatesWith(ctx, page.OrganizationUID, pub, impacts)
+
+		// The loaders swallow their errors: without this, an ended request
+		// would go on failing for every remaining publication.
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr
+		}
+
 		for idx := range updates {
 			entry.Updates = append(entry.Updates, PublicIncidentUpdate{
 				UID:          updates[idx].UID,

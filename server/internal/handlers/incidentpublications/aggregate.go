@@ -38,8 +38,8 @@ func (s *Service) aggregatesByPage(ctx context.Context, checkUID string) map[str
 
 	targets, err := s.db.ListStatusPageTargetsForCheck(ctx, checkUID, nil)
 	if err != nil {
-		s.logger.WarnContext(ctx, "aggregate consolidation: failed to resolve covering aggregates",
-			"checkUid", checkUID, "error", err)
+		s.logLoadFailure(ctx, "aggregate consolidation: failed to resolve covering aggregates", err,
+			"checkUid", checkUID)
 
 		return nil
 	}
@@ -71,7 +71,7 @@ func (s *Service) aggregateMemberCheckUIDs(ctx context.Context, resourceUIDs []s
 
 	members, err := s.db.ListStatusPageResourceMembers(ctx, resourceUIDs, false)
 	if err != nil {
-		s.logger.WarnContext(ctx, "aggregate consolidation: failed to list members", "error", err)
+		s.logLoadFailure(ctx, "aggregate consolidation: failed to list members", err)
 
 		return nil
 	}

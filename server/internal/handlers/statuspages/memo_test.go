@@ -762,7 +762,7 @@ func TestPageMemo_SingleflightCollapsesConcurrentMisses(t *testing.T) {
 
 			entered.Add(1)
 
-			results[idx], errs[idx] = memoDo(memo, key, func() (StatusPageResponse, error) {
+			results[idx], errs[idx] = memoDo(t.Context(), memo, key, func() (StatusPageResponse, error) {
 				computations.Add(1)
 
 				// Hold the flight open until every caller is in.
@@ -796,7 +796,7 @@ func TestPageMemo_MissThatOutlivesTheFlightDoesNotRecompute(t *testing.T) {
 	key := pageViewKey("org", "page", AllViewOptions())
 	memo.missed = func() { memo.store(key, StatusPageResponse{UID: "stored meanwhile"}) }
 
-	result, err := memoDo(memo, key, func() (StatusPageResponse, error) {
+	result, err := memoDo(t.Context(), memo, key, func() (StatusPageResponse, error) {
 		r.Fail("the stored answer must be served, not recomputed")
 
 		return StatusPageResponse{}, nil
@@ -820,19 +820,47 @@ func TestPageMemo_ErrorIsNotCachedOrPoisoned(t *testing.T) {
 	key := summaryKey("org", "page", true)
 	boom := context.DeadlineExceeded
 
-	_, err := memoDo(memo, key, func() (StatusPageSummary, error) {
+	_, err := memoDo(t.Context(), memo, key, func() (StatusPageSummary, error) {
 		return StatusPageSummary{}, boom
 	})
 	r.ErrorIs(err, boom)
 	r.Zero(memo.size(), "an erroring computation must store nothing")
 
 	// The next caller computes again, and succeeds.
-	summary, err := memoDo(memo, key, func() (StatusPageSummary, error) {
+	summary, err := memoDo(t.Context(), memo, key, func() (StatusPageSummary, error) {
 		return StatusPageSummary{PageName: "Acme"}, nil
 	})
 	r.NoError(err)
 	r.Equal("Acme", summary.PageName)
 	r.Equal(1, memo.size())
+}
+
+// TestPageMemo_EndedRequestIsNotCached: a visitor who leaves mid-computation
+// makes the best-effort loaders skip their sections (the incident banner
+// included). That degraded view must not be served to the next visitors.
+func TestPageMemo_EndedRequestIsNotCached(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	memo := newPageMemo()
+	key := summaryKey("org-acme", "page-acme", true)
+
+	reqCtx, leave := context.WithCancel(t.Context())
+
+	_, err := memoDo(reqCtx, memo, key, func() (StatusPageSummary, error) {
+		leave()
+
+		return StatusPageSummary{PageName: "degraded"}, nil
+	})
+	r.NoError(err)
+	r.Zero(memo.size(), "a view computed for an ended request is not kept")
+
+	summary, err := memoDo(t.Context(), memo, key, func() (StatusPageSummary, error) {
+		return StatusPageSummary{PageName: "complete"}, nil
+	})
+	r.NoError(err)
+	r.Equal("complete", summary.PageName)
+	r.Equal(1, memo.size(), "positive control: a live request's view is kept")
 }
 
 // --- Test 7: the summary and the badge share one entry ---

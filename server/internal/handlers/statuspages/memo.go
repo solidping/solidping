@@ -42,6 +42,7 @@ package statuspages
 // caller (publicPageURL) are assembled in the handler, outside the memo.
 
 import (
+	"context"
 	"sort"
 	"strconv"
 	"strings"
@@ -289,7 +290,12 @@ func (m *pageMemo) size() int {
 // call returns, so the error reaches everyone who waited on THAT call and the
 // next caller retries from scratch; a failed page render is never cached, not
 // even for an instant.
-func memoDo[T any](memo *pageMemo, key memoKey, compute func() (T, error)) (T, error) {
+//
+// Neither is a view computed for a request that ended meanwhile: its best-effort
+// loaders failed on the ended context, so sections may be missing from it.
+func memoDo[T any](
+	ctx context.Context, memo *pageMemo, key memoKey, compute func() (T, error),
+) (T, error) {
 	if memo == nil {
 		return compute()
 	}
@@ -322,7 +328,9 @@ func memoDo[T any](memo *pageMemo, key memoKey, compute func() (T, error)) (T, e
 			return nil, computeErr
 		}
 
-		memo.store(key, computed)
+		if ctx.Err() == nil {
+			memo.store(key, computed)
+		}
 
 		return computed, nil
 	})

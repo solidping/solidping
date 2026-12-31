@@ -118,7 +118,7 @@ func (s *Service) pageResources(ctx context.Context, orgUID, pageUID string) map
 
 	sections, err := s.db.ListStatusPageSections(ctx, pageUID)
 	if err != nil {
-		s.logger.WarnContext(ctx, "impacts: failed to list page sections", "statusPageUid", pageUID, "error", err)
+		s.logLoadFailure(ctx, "impacts: failed to list page sections", err, "statusPageUid", pageUID)
 
 		return out
 	}
@@ -256,8 +256,7 @@ type impactView struct {
 func (s *Service) loadImpacts(ctx context.Context, pub *models.IncidentPublication) *impactView {
 	rows, err := s.db.ListPublicationImpacts(ctx, pub.OrganizationUID, pub.UID)
 	if err != nil {
-		s.logger.WarnContext(ctx, "impacts: failed to load component impacts",
-			"publicationUid", pub.UID, "error", err)
+		s.logLoadFailure(ctx, "impacts: failed to load component impacts", err, "publicationUid", pub.UID)
 
 		return &impactView{}
 	}
