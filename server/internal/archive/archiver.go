@@ -280,3 +280,41 @@ func DeleteOrganization(ctx context.Context, storage filestorage.FileStorage, or
 
 	return storage.DeletePrefix(ctx, orgUID, filestorage.GroupTypeArchives, "")
 }
+
+// DeleteExpired deletes at most limit archive files of an organization whose
+// day ended before the given time, and returns how many it deleted. A file
+// whose name is not an archive's is left alone.
+func DeleteExpired(
+	ctx context.Context, storage filestorage.FileStorage, orgUIDText string, before time.Time, limit int,
+) (int, error) {
+	orgUID, err := uuid.Parse(orgUIDText)
+	if err != nil {
+		return 0, fmt.Errorf("organization uid: %w", err)
+	}
+
+	files, err := storage.ListPrefix(ctx, orgUID, filestorage.GroupTypeArchives, "")
+	if err != nil {
+		return 0, fmt.Errorf("list archives: %w", err)
+	}
+
+	deleted := 0
+
+	for i := range files {
+		if deleted >= limit {
+			break
+		}
+
+		day, ok := fileDay(files[i].FileID)
+		if !ok || day.AddDate(0, 0, 1).After(before) {
+			continue
+		}
+
+		if err := storage.DeleteFile(ctx, orgUID, filestorage.GroupTypeArchives, files[i].FileID); err != nil {
+			return deleted, fmt.Errorf("delete archive: %w", err)
+		}
+
+		deleted++
+	}
+
+	return deleted, nil
+}

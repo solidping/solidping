@@ -1,6 +1,7 @@
 package archive
 
 import (
+	"strings"
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -27,6 +28,19 @@ func DayFileID(checkUID string, start time.Time) string {
 // <checkUID>/<YYYY-MM-DD>/, in UTC.
 func HourDirPrefix(checkUID string, day time.Time) string {
 	return checkUID + "/" + day.UTC().Format(time.DateOnly) + "/"
+}
+
+// fileDay returns the UTC day an archive file covers, from its fileID, and
+// false when the fileID is neither a day file nor an hour file.
+func fileDay(fileID string) (time.Time, bool) {
+	parts := strings.Split(fileID, "/")
+	if (len(parts) != 2 && len(parts) != 3) || !strings.HasSuffix(fileID, Extension) {
+		return time.Time{}, false
+	}
+
+	day, err := time.Parse(time.DateOnly, strings.TrimSuffix(parts[1], Extension))
+
+	return day, err == nil
 }
 
 // FileID returns the fileID of the archive written when a bucket is compacted

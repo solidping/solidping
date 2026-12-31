@@ -21,8 +21,9 @@ The archive is **off by default**. When it is off, nothing changes.
 | Variable | Config key | Default | Description |
 |---|---|---|---|
 | `SP_ARCHIVE_ENABLED` | `archive.enabled` | `false` | Archive the rows a compaction deletes |
+| `SP_ARCHIVE_RETENTION_DAYS` | `archive.retention_days` | `0` | Days the archive files are kept. `0` keeps them forever: see [Retention](#retention) |
 
-There is no other setting: the archive goes to the backend configured by
+There is no storage setting: the archive goes to the backend configured by
 `SP_FILESTORAGE_*`, local directory or S3 bucket, under the same root or
 prefix as the other blobs.
 
@@ -109,6 +110,21 @@ in the meantime, so watch these metrics:
 | `solidping_archive_rows_total` | `tier` | Rows archived |
 | `solidping_archive_bytes_total` | `tier` | Bytes of archive files written |
 | `solidping_archive_failures_total` | `tier` | Failed archives (compaction kept the rows) |
+
+## Retention
+
+By default the archive files are never deleted, and the archive grows with
+your checks. Set `SP_ARCHIVE_RETENTION_DAYS` to delete the files of the days
+older than that number of days:
+
+```bash
+SP_ARCHIVE_RETENTION_DAYS=365
+```
+
+A cleanup runs every two hours and deletes up to 5,000 files each time, so a
+long history takes a few runs to go. The deletion is final: those individual
+results are lost, and only the summaries remain in the database. The setting
+also applies to existing files when `SP_ARCHIVE_ENABLED` is `false`.
 
 ## Deleting an organization
 
