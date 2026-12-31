@@ -34,8 +34,8 @@ import {
 import { disable2FA, stepUp2FA } from "@/api/twofa";
 import { TOTPSetupDialog } from "@/components/security/TOTPSetupDialog";
 import { TOTPDisableDialog } from "@/components/security/TOTPDisableDialog";
-import { ReauthPasswordDialog, SignInAgainAlert } from "@/components/security/reauth";
-import { isReauthRequired } from "@/components/security/reauth-errors";
+import { ReauthPasswordDialog, SignInAgainAlert, SSOEnrollmentAlert } from "@/components/security/reauth";
+import { isReauthRequired, isSSOEnrollmentRefused } from "@/components/security/reauth-errors";
 import { changePassword } from "@/api/password";
 import {
   ApiError,
@@ -414,6 +414,7 @@ function SecurityPage() {
   const [showDisable, setShowDisable] = useState(false);
   const [showPasskeyReauth, setShowPasskeyReauth] = useState(false);
   const [signInRequired, setSignInRequired] = useState(false);
+  const [ssoRefusal, setSSORefusal] = useState<ApiError | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refreshAll = async () => {
@@ -462,6 +463,7 @@ function SecurityPage() {
     }
     setError(null);
     setSignInRequired(false);
+    setSSORefusal(null);
     if (me?.hasPassword) {
       setShowPasskeyReauth(true);
       return;
@@ -496,6 +498,8 @@ function SecurityPage() {
     } catch (err) {
       if (isReauthRequired(err)) {
         setSignInRequired(true);
+      } else if (isSSOEnrollmentRefused(err)) {
+        setSSORefusal(err);
       } else if (err instanceof ApiError) {
         setError(err.message);
       } else if (err instanceof Error) {
@@ -576,6 +580,8 @@ function SecurityPage() {
       )}
 
       {signInRequired && <SignInAgainAlert />}
+
+      {ssoRefusal && <SSOEnrollmentAlert error={ssoRefusal} />}
 
       {localLogin && <PasswordCard hasPassword={me.hasPassword} onChanged={refreshAll} />}
 

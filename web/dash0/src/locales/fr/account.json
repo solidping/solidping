@@ -74,6 +74,11 @@
       "signInAgainBody": "Par sécurité, reconnectez-vous pour faire cette modification. Votre dernière connexion date de plus de 10 minutes.",
       "signInAgain": "Se reconnecter"
     },
+    "ssoEnrollment": {
+      "body": "{{org}} exige l'authentification unique. Connectez-vous d'abord avec son fournisseur d'identité, puis configurez votre second facteur.",
+      "bodyUnnamed": "Une organisation que vous pouvez gérer exige l'authentification unique. Connectez-vous d'abord avec son fournisseur d'identité, puis configurez votre second facteur.",
+      "signIn": "Se connecter avec le fournisseur d'identité"
+    },
     "enrollRequired": {
       "message": "{{org}} exige la double authentification. Configurez ci-dessous une application d'authentification ou une clé d'accès pour continuer à l'utiliser.",
       "signOut": "Se déconnecter"

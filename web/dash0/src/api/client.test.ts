@@ -245,6 +245,19 @@ describe("handleResponse — forced password rotation", () => {
     expect(there.href).toBe("");
   });
 
+  it("leaves SSO_REQUIRED and its org to a caller that asked for it", async () => {
+    const location = stubWindow(`${DASH_BASE}/orgs/acme/account/security`);
+    const response = new Response(
+      JSON.stringify({ title: "Refused", code: "SSO_REQUIRED", orgSlug: "globex" }),
+      { status: 403, headers: { "Content-Type": "application/json" } },
+    );
+
+    await expect(
+      handleResponse(response, { ...opts, suppressSSORedirect: true }),
+    ).rejects.toMatchObject({ code: "SSO_REQUIRED", orgSlug: "globex" });
+    expect(location.href).toBe("");
+  });
+
   it("does not redirect when already on the rotation screen", async () => {
     const basepath = import.meta.env.VITE_BASE_URL || "";
     const location = stubWindow(`${basepath}/change-password`);

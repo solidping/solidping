@@ -37,12 +37,14 @@ export interface Verify2FAResponse {
 // must come from a sign-in within the last 10 minutes, else the server
 // answers 403 REAUTHENTICATION_REQUIRED. A wrong password answers 401
 // INVALID_CURRENT_PASSWORD, about the body and not the session, hence
-// suppress401Handling.
+// suppress401Handling. 403 SSO_REQUIRED means that an org this account owns
+// refuses the session (spec 2026-12-31-03): the security page explains it.
 export async function setup2FA(currentPassword?: string): Promise<Setup2FAResponse> {
   return apiFetch<Setup2FAResponse>("/api/v1/auth/2fa/setup", {
     method: "POST",
     body: JSON.stringify(currentPassword !== undefined ? { currentPassword } : {}),
     suppress401Handling: true,
+    suppressSSORedirect: true,
   });
 }
 
@@ -55,6 +57,7 @@ export async function confirm2FA(
     method: "POST",
     body: JSON.stringify({ code, setupToken }),
     suppress401Handling: true,
+    suppressSSORedirect: true,
   });
 }
 

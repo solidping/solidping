@@ -18,8 +18,8 @@ import { toast } from "sonner";
 import { setup2FA, confirm2FA } from "@/api/twofa";
 import { ApiError, setSession } from "@/api/client";
 import { RecoveryCodesDialog } from "./RecoveryCodesDialog";
-import { ReauthPasswordForm, SignInAgainAlert } from "./reauth";
-import { isReauthRequired } from "./reauth-errors";
+import { ReauthPasswordForm, SignInAgainAlert, SSOEnrollmentAlert } from "./reauth";
+import { isReauthRequired, isSSOEnrollmentRefused } from "./reauth-errors";
 import { NO_CAPTURE_CLASS } from "@/lib/no-capture";
 import { copyTextOrToast } from "@/lib/clipboard";
 
@@ -43,6 +43,7 @@ export function TOTPSetupDialog({ open, hasPassword, onClose, onComplete }: TOTP
   const [secret, setSecret] = useState("");
   const [setupToken, setSetupToken] = useState("");
   const [signInRequired, setSignInRequired] = useState(false);
+  const [ssoRefusal, setSSORefusal] = useState<ApiError | null>(null);
   const [otpauthUri, setOtpauthUri] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [code, setCode] = useState("");
@@ -78,6 +79,8 @@ export function TOTPSetupDialog({ open, hasPassword, onClose, onComplete }: TOTP
       .catch((err) => {
         if (isReauthRequired(err)) {
           setSignInRequired(true);
+        } else if (isSSOEnrollmentRefused(err)) {
+          setSSORefusal(err);
         } else {
           setError(err instanceof Error ? err.message : "failed");
         }
@@ -115,6 +118,7 @@ export function TOTPSetupDialog({ open, hasPassword, onClose, onComplete }: TOTP
   const onConfirm = async () => {
     setLoading(true);
     setError(null);
+    setSSORefusal(null);
     try {
       const resp = await confirm2FA(code, setupToken);
       // This session just proved the code; the others were signed out.
@@ -134,6 +138,9 @@ export function TOTPSetupDialog({ open, hasPassword, onClose, onComplete }: TOTP
         setError(t("account:security.totp.setupExpired"));
         if (!hasPassword) setAttempt((n) => n + 1);
         return;
+      } else if (isSSOEnrollmentRefused(err)) {
+        // The requirement was turned on since the setup started.
+        setSSORefusal(err);
       } else if (err instanceof ApiError) {
         setError(err.message);
       } else {
@@ -192,6 +199,7 @@ export function TOTPSetupDialog({ open, hasPassword, onClose, onComplete }: TOTP
         )}
 
         {step === "setup" && signInRequired && <SignInAgainAlert />}
+        {step === "setup" && ssoRefusal && <SSOEnrollmentAlert error={ssoRefusal} />}
 
         {step === "setup" && (error || setupFailed) && (
           <Alert variant="destructive">

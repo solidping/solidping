@@ -74,6 +74,11 @@
       "signInAgainBody": "Melden Sie sich zu Ihrer Sicherheit erneut an, um diese Änderung vorzunehmen. Ihre letzte Anmeldung liegt mehr als 10 Minuten zurück.",
       "signInAgain": "Erneut anmelden"
     },
+    "ssoEnrollment": {
+      "body": "{{org}} verlangt Single Sign-On. Melden Sie sich zuerst über den Identitätsanbieter an und richten Sie dann Ihren zweiten Faktor ein.",
+      "bodyUnnamed": "Eine Organisation, die Sie verwalten können, verlangt Single Sign-On. Melden Sie sich zuerst über deren Identitätsanbieter an und richten Sie dann Ihren zweiten Faktor ein.",
+      "signIn": "Über den Identitätsanbieter anmelden"
+    },
     "enrollRequired": {
       "message": "{{org}} verlangt die Zwei-Faktor-Authentifizierung. Richten Sie unten eine Authenticator-App oder einen Passkey ein, um sie weiter zu nutzen.",
       "signOut": "Abmelden"

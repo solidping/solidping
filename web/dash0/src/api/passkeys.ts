@@ -59,6 +59,7 @@ export async function beginPasskeyRegistration(
     method: "POST",
     body: JSON.stringify(currentPassword !== undefined ? { currentPassword } : {}),
     suppress401Handling: true,
+    suppressSSORedirect: true,
   });
 }
 
@@ -70,6 +71,7 @@ export async function finishPasskeyRegistration(
   return apiFetch<RegisterFinishResponse>("/api/v1/auth/passkeys/register/finish", {
     method: "POST",
     body: JSON.stringify({ session, credential, name }),
+    suppressSSORedirect: true,
   });
 }
 
