@@ -5,7 +5,7 @@ effort: xhigh
 
 # Give each organization its own identity provider, and let it manage the accounts of its domain
 
-**Status:** in progress (solidping/solidping#1970), direction agreed on 2026-12-31.
+**Status:** done (solidping/solidping#1970), except the run against real tenants. Direction agreed on 2026-12-31.
 Follows `specs/done/2026/12/2026-12-30-02-org-enforced-sso.md` and
 `specs/done/2026/12/2026-12-30-03-scim-provisioning.md`. SCIM is on self-hosted servers only
 (`scim.Service.available`): this spec is what lets it open on the hosted service (solidping/solidping#1912).
@@ -270,38 +270,38 @@ Until step 3, an account outside the domains is refused by the connection.
 
 ## Acceptance criteria
 
-- [ ] A provider that asserts an email outside the verified domains opens and creates nothing.
-- [ ] A Google account with an address of the domain and no `hd` is refused, and so are the shared Microsoft issuers.
-- [ ] Two connections with the same `sub` open two accounts.
-- [ ] A server with OIDC set by environment variables, by its configuration file or in the dashboard keeps it after the
+- [x] A provider that asserts an email outside the verified domains opens and creates nothing.
+- [x] A Google account with an address of the domain and no `hd` is refused, and so are the shared Microsoft issuers.
+- [x] Two connections with the same `sub` open two accounts.
+- [x] A server with OIDC set by environment variables, by its configuration file or in the dashboard keeps it after the
       upgrade: same callback, same accounts, same super admins.
-- [ ] A group claim never makes a super admin through the connection of an organization.
-- [ ] A test shows the claims and the outcome, and leaves no account, link or session.
-- [ ] A wrong new secret does not replace the one that works.
-- [ ] A click on the Okta tile signs in. A callback we did not ask for is refused.
-- [ ] A new person with the address of somebody who left does not open their account.
-- [ ] Each refused sign-in appears in the settings with its reason.
-- [ ] An owner's API token adds and checks a domain, and can write neither the connection nor the switch.
-- [ ] Verifying a domain changes nothing for its accounts.
-- [ ] Once managed, an account of the domain that is not a member is refused with a password, GitHub and a
+- [x] A group claim never makes a super admin through the connection of an organization.
+- [x] A test shows the claims and the outcome, and leaves no account, link or session.
+- [x] A wrong new secret does not replace the one that works.
+- [x] A click on the Okta tile signs in. A callback we did not ask for is refused.
+- [x] A new person with the address of somebody who left does not open their account.
+- [x] Each refused sign-in appears in the settings with its reason.
+- [x] An owner's API token adds and checks a domain, and can write neither the connection nor the switch.
+- [x] Verifying a domain changes nothing for its accounts.
+- [x] Once managed, an account of the domain that is not a member is refused with a password, GitHub and a
       passkey, on its other organizations too, open sessions included, and gets in with the connection.
-- [ ] That session opens the other organizations of the account, except those with a requirement it does not meet.
-- [ ] The session of a contractor opens no other organization and no account route, after a refresh and an
+- [x] That session opens the other organizations of the account, except those with a requirement it does not meet.
+- [x] The session of a contractor opens no other organization and no account route, after a refresh and an
       organization switch too.
-- [ ] A super admin whose email is on a managed domain is neither managed nor signed in by the connection.
-- [ ] An account created on the domain without a verified email loses its password and tokens when linked.
-- [ ] Somebody SCIM removed cannot come back through the connection, and their open sessions end on their other
+- [x] A super admin whose email is on a managed domain is neither managed nor signed in by the connection.
+- [x] An account created on the domain without a verified email loses its password and tokens when linked.
+- [x] Somebody SCIM removed cannot come back through the connection, and their open sessions end on their other
       organizations too.
-- [ ] On the hosted service, SCIM refuses an address outside the verified domains that never joined, and no token can
+- [x] On the hosted service, SCIM refuses an address outside the verified domains that never joined, and no token can
       be created without a verified domain. An organization that lost its last one can still remove people.
-- [ ] Turning the switch on sends one email to each concerned account, and turning it off lets them sign in with their
+- [x] Turning the switch on sends one email to each concerned account, and turning it off lets them sign in with their
       old password again.
-- [ ] Turning the switch on neither counts, notifies nor blocks a service account.
-- [ ] Without SCIM, the session of somebody disabled in the provider ends within the session length.
-- [ ] Provider down: an owner with a passkey gets in, a member does not.
-- [ ] A domain whose record disappears warns the owners, then stops being managed.
-- [ ] On the hosted service, an issuer on a private address is refused.
-- [ ] An E2E test covers the domain, the connection, the switch and a refused password.
+- [x] Turning the switch on neither counts, notifies nor blocks a service account.
+- [x] Without SCIM, the session of somebody disabled in the provider ends within the session length.
+- [x] Provider down: an owner with a passkey gets in, a member does not.
+- [x] A domain whose record disappears warns the owners, then stops being managed.
+- [x] On the hosted service, an issuer on a private address is refused.
+- [x] An E2E test covers the domain, the connection, the switch and a refused password.
 - [ ] Run against real Okta, Entra ID and Google Workspace tenants, by following the docs only.
 
 ## Answers (2026-12-31)
