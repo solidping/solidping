@@ -12,6 +12,7 @@ import (
 	"io"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -82,6 +83,17 @@ type FileStorage interface {
 	// It exists for the blobs that have no `files` row, the archives, which an
 	// org deletion must still reap.
 	DeletePrefix(ctx context.Context, orgUID uuid.UUID, group GroupType, prefix string) (int, error)
+	// ListPrefix returns every blob of (orgUID, group) whose fileID starts with
+	// prefix, at any depth. The prefix follows the rules of DeletePrefix. Nothing
+	// stored under it is an empty list, not an error.
+	ListPrefix(ctx context.Context, orgUID uuid.UUID, group GroupType, prefix string) ([]StoredFile, error)
+}
+
+// StoredFile is one entry of a ListPrefix listing.
+type StoredFile struct {
+	// FileID is the full fileID, prefix included.
+	FileID  string
+	ModTime time.Time
 }
 
 // Errors returned by storage backends and the factory.

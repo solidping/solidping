@@ -14,6 +14,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
@@ -300,6 +301,40 @@ func (b *Backend) DeletePrefix(
 	}
 
 	return deleted, nil
+}
+
+// ListPrefix lists the objects under prefix+orgUID/group/prefix.
+func (b *Backend) ListPrefix(
+	ctx context.Context, orgUID uuid.UUID, group filestorage.GroupType, prefix string,
+) ([]filestorage.StoredFile, error) {
+	if err := filestorage.ValidatePrefix(prefix); err != nil {
+		return nil, err
+	}
+
+	groupPrefix := b.objectKey(filestorage.BuildPath(orgUID, group, ""))
+
+	paginator := s3.NewListObjectsV2Paginator(b.Client, &s3.ListObjectsV2Input{
+		Bucket: aws.String(b.Bucket),
+		Prefix: aws.String(groupPrefix + prefix),
+	})
+
+	var files []filestorage.StoredFile
+
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("list objects: %w", err)
+		}
+
+		for i := range page.Contents {
+			files = append(files, filestorage.StoredFile{
+				FileID:  strings.TrimPrefix(aws.ToString(page.Contents[i].Key), groupPrefix),
+				ModTime: aws.ToTime(page.Contents[i].LastModified),
+			})
+		}
+	}
+
+	return files, nil
 }
 
 // ParseURI splits "s3://orgUID/group/fileID" back into its parts.

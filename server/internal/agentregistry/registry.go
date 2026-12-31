@@ -168,6 +168,9 @@ type Registry struct {
 	downloads    singleflight.Group
 	indexMu      sync.Mutex
 	index        *storeIndex
+	// updateMu serializes the changes to the index, from reading it to
+	// storing it (see updateIndex). Taken before indexMu.
+	updateMu sync.Mutex
 	// lastBackgroundCache is when the last background cache of a version
 	// other than the current one started (guarded by mu).
 	lastBackgroundCache time.Time

@@ -241,6 +241,68 @@ func (b *Backend) DeletePrefix(
 	return count, nil
 }
 
+// ListPrefix lists the regular files under the directory
+// Root/orgUID/group/prefix, temporary files of a write in progress included.
+func (b *Backend) ListPrefix(
+	_ context.Context, orgUID uuid.UUID, group filestorage.GroupType, prefix string,
+) ([]filestorage.StoredFile, error) {
+	if err := filestorage.ValidatePrefix(prefix); err != nil {
+		return nil, err
+	}
+
+	root, err := b.openRoot(false)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer func() { _ = root.Close() }()
+
+	groupPrefix := filestorage.BuildPath(orgUID, group, "")
+
+	var files []filestorage.StoredFile
+
+	walkErr := fs.WalkDir(root.FS(), strings.TrimSuffix(groupPrefix+prefix, "/"),
+		func(name string, entry fs.DirEntry, err error) error {
+			// A file deleted or renamed while walking is simply not listed.
+			if errors.Is(err, os.ErrNotExist) {
+				return nil
+			}
+
+			if err != nil {
+				return err
+			}
+
+			if !entry.Type().IsRegular() {
+				return nil
+			}
+
+			info, err := entry.Info()
+			if errors.Is(err, os.ErrNotExist) {
+				return nil
+			}
+
+			if err != nil {
+				return err
+			}
+
+			files = append(files, filestorage.StoredFile{
+				FileID:  strings.TrimPrefix(name, groupPrefix),
+				ModTime: info.ModTime(),
+			})
+
+			return nil
+		})
+	if walkErr != nil {
+		return nil, fmt.Errorf("walk dir: %w", walkErr)
+	}
+
+	return files, nil
+}
+
 // ParseURI splits "file://orgUID/group/fileID" back into its parts.
 func (b *Backend) ParseURI(uri string) (uuid.UUID, filestorage.GroupType, string, error) {
 	prefix, rest, err := filestorage.SchemeFromURI(uri)
