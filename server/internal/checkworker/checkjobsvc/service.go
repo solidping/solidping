@@ -66,8 +66,10 @@ func (l Lease) owned(update *bun.UpdateQuery) *bun.UpdateQuery {
 	return update
 }
 
-// StickyJobs makes a job stay on one worker between runs (spec 2026-12-13-07):
-// the job of a broker check sticks to the worker that keeps its connection.
+// StickyJobs makes a job stay on one worker between runs: the job of a broker
+// check sticks to the worker that keeps its connection (spec 2026-12-13-07),
+// and a job an agent refused for its own network setting sticks to the agent
+// it was handed over to (spec 2026-12-31-01).
 type StickyJobs interface {
 	// SetStickyWorker makes a leased job stick to stickyWorkerUID: until
 	// scheduled_at plus the lease margin, no other worker claims it. nil frees
@@ -77,6 +79,19 @@ type StickyJobs interface {
 	// ClearStickyWorker frees every job that sticks to workerUID, and returns
 	// how many. Called when a worker stops.
 	ClearStickyWorker(ctx context.Context, workerUID string) (int, error)
+
+	// HandOver frees the lease of a run its agent refused and makes the job
+	// stick to toWorkerUID, in one write (spec 2026-12-31-01). Nothing is
+	// rescheduled, so the job is due at once, and a "Capture now" or run
+	// request stays pending: no probe answered it. It returns false, with
+	// nothing written, when lease no longer holds the job, or when the job
+	// names an agent or continues a multi-step run.
+	HandOver(ctx context.Context, lease Lease, toWorkerUID string) (bool, error)
+
+	// ClearStickyLocation frees every sticky job of an organization's private
+	// location, and returns how many. It refuses a cloud region, whose sticky
+	// jobs belong to broker checks.
+	ClearStickyLocation(ctx context.Context, orgUID, region string) (int, error)
 }
 
 // PostRunRelease is the release of a job whose run just ended.
@@ -994,7 +1009,7 @@ func selectAvailableJobsForAgent(
 		OrderExpr("effective_scheduled_at ASC").
 		Limit(limit)
 
-	query = stickyScope(query, sticky.workerUID, now, sticky.margin)
+	query = agentStickyScope(query, sticky, now)
 
 	if lane != agentLaneAny {
 		query = query.Where("lane = ?", lane)
@@ -1204,7 +1219,8 @@ func (s *serviceImpl) nextEligibleIn(
 	query = query.WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 		return q.
 			WhereOr("sticky_worker_uid IS NULL").
-			WhereOr("sticky_worker_uid = ?", workerUID)
+			WhereOr("sticky_worker_uid = ?", workerUID).
+			WhereOr("agent_uid IS NOT NULL")
 	})
 
 	if err := scope(query).Scan(ctx); err != nil {
@@ -1472,13 +1488,30 @@ type stickyClaim struct {
 // (spec 2026-12-13-07). The job of a broker check sticks to the worker that
 // holds its kept connection: any other worker may take it only once it is
 // margin past due, which is what a dead or saturated holder looks like. A job
-// with no sticky worker (every other job) passes on the first branch.
+// with no sticky worker (nearly every job) passes on the first branch.
 func stickyScope(query *bun.SelectQuery, workerUID string, now time.Time, margin time.Duration) *bun.SelectQuery {
 	return query.WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 		return q.
 			WhereOr("sticky_worker_uid IS NULL").
 			WhereOr("sticky_worker_uid = ?", workerUID).
 			WhereOr("scheduled_at < ?", now.Add(-margin))
+	})
+}
+
+// agentStickyScope is stickyScope for the claims of agents, whose jobs stick
+// to the agent a run was handed over to (HandOver). That job may be margin past
+// due already, and the agent that refused it must not take it straight back, so
+// margin also counts from the last write. A job that names an agent ignores a
+// holder left from before: AgentScopeWhere decides alone.
+func agentStickyScope(query *bun.SelectQuery, sticky stickyClaim, now time.Time) *bun.SelectQuery {
+	cutoff := now.Add(-sticky.margin)
+
+	return query.WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
+		return q.
+			WhereOr("sticky_worker_uid IS NULL").
+			WhereOr("sticky_worker_uid = ?", sticky.workerUID).
+			WhereOr("agent_uid IS NOT NULL").
+			WhereOr("(scheduled_at < ? AND updated_at < ?)", cutoff, cutoff)
 	})
 }
 
@@ -1501,11 +1534,30 @@ func (s *serviceImpl) SetStickyWorker(
 // ClearStickyWorker frees every job that sticks to workerUID and returns how
 // many, so that a worker that stops hands its broker checks over at once.
 func (s *serviceImpl) ClearStickyWorker(ctx context.Context, workerUID string) (int, error) {
-	result, err := s.db.NewUpdate().
+	return execClearSticky(ctx, s.db.NewUpdate().
 		Model((*models.CheckJob)(nil)).
-		Set("sticky_worker_uid = NULL").
-		Where("sticky_worker_uid = ?", workerUID).
-		Exec(ctx)
+		Where("sticky_worker_uid = ?", workerUID))
+}
+
+// ErrNotPrivateLocation is returned by ClearStickyLocation for a cloud region.
+var ErrNotPrivateLocation = errors.New("not a private location")
+
+// ClearStickyLocation frees the sticky jobs of one private location. See the
+// interface doc.
+func (s *serviceImpl) ClearStickyLocation(ctx context.Context, orgUID, region string) (int, error) {
+	if orgUID == "" || !strings.HasPrefix(region, privateRegionPrefix) {
+		return 0, fmt.Errorf("%w: %q", ErrNotPrivateLocation, region)
+	}
+
+	return execClearSticky(ctx, s.db.NewUpdate().
+		Model((*models.CheckJob)(nil)).
+		Where("organization_uid = ?", orgUID).
+		Where("region = ?", region).
+		Where("sticky_worker_uid IS NOT NULL"))
+}
+
+func execClearSticky(ctx context.Context, update *bun.UpdateQuery) (int, error) {
+	result, err := update.Set("sticky_worker_uid = NULL").Exec(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("failed to clear the sticky worker: %w", err)
 	}
@@ -1516,6 +1568,37 @@ func (s *serviceImpl) ClearStickyWorker(ctx context.Context, workerUID string) (
 	}
 
 	return int(rows), nil
+}
+
+// HandOver frees the lease and makes the job stick to toWorkerUID. See the
+// interface doc. scheduled_at, effective_scheduled_at, run_requested_at and
+// the scheduling state are left alone; the claim that follows answers a parked
+// run request.
+func (s *serviceImpl) HandOver(ctx context.Context, lease Lease, toWorkerUID string) (bool, error) {
+	result, err := lease.owned(s.db.NewUpdate().
+		Model((*models.CheckJob)(nil)).
+		Set("lease_worker_uid = NULL").
+		Set("lease_expires_at = NULL").
+		Set("lease_token = NULL").
+		Set("lease_boot_id = NULL").
+		Set("lease_starts = 0"). // The run ended, it did not crash
+		Set("capture_requested_at = COALESCE(capture_requested_at, capture_claimed_at)").
+		Set("capture_claimed_at = NULL").
+		Set("sticky_worker_uid = ?", toWorkerUID).
+		Set("updated_at = ?", time.Now())).
+		Where("agent_uid IS NULL").
+		Where("step_run_uid IS NULL").
+		Exec(ctx)
+	if err != nil {
+		return false, fmt.Errorf("failed to hand the job over: %w", err)
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	return rows > 0, nil
 }
 
 // ReleaseLease releases the lease and reschedules the job.

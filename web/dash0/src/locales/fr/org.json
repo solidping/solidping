@@ -473,7 +473,8 @@
         "retry": "Émettre un nouveau jeton",
         "waitingTitle": "4. En attente de la connexion de l'agent",
         "waitingDescription": "Cette page se met à jour automatiquement dès que l'agent s'inscrit — inutile de rafraîchir.",
-        "devicePress": "Si l'appareil attend depuis plus de 10 minutes, appuyez une fois sur son bouton : il se connecte aussitôt."
+        "devicePress": "Si l'appareil attend depuis plus de 10 minutes, appuyez une fois sur son bouton : il se connecte aussitôt.",
+        "checkingNetworks": "Vérification des réseaux qu'il peut atteindre…"
       },
       "setupDevice": {
         "title": "Configurer la carte",
@@ -698,7 +699,10 @@
       "agents": "Agents : {{names}}",
       "setting": "Réglage à ajouter sur l'agent pour garder le comportement actuel :",
       "mismatchTitle": "Les agents de cet emplacement n'ont pas le même accès",
-      "mismatch": "Ils partagent ses checks : un check échoue donc chaque fois qu'il s'exécute sur un agent qui ne peut pas atteindre sa cible. Donnez-leur à tous le même SP_AGENT_ALLOWED_NETWORKS."
+      "mismatch": "Ils partagent ses checks. Un check peut échouer sur les agents ci-dessous quand ils ne peuvent pas atteindre sa cible. Mettez ce réglage sur chacun d'eux, puis redémarrez-le : SolidPing ne peut pas le changer à votre place.",
+      "mismatchAgents": "Agents à modifier : {{names}}",
+      "mismatchRunOn": "Ou gardez les checks de votre réseau local sur un seul agent, avec « {{runOn}} » dans les réglages de chaque check.",
+      "mismatchBadge": "Accès réseau différents"
     }
   },
   "accessRedirect": {

@@ -473,7 +473,8 @@
         "retry": "Mint a new token",
         "waitingTitle": "4. Waiting for the agent to connect",
         "waitingDescription": "This updates automatically once the agent enrolls — no need to refresh.",
-        "devicePress": "If the device has been waiting for more than 10 minutes, press its button once: it then connects at once."
+        "devicePress": "If the device has been waiting for more than 10 minutes, press its button once: it then connects at once.",
+        "checkingNetworks": "Checking which networks it reaches…"
       },
       "setupDevice": {
         "title": "Set up the board",
@@ -698,7 +699,10 @@
       "agents": "Agents: {{names}}",
       "setting": "Setting to add on the agent to keep the current behavior:",
       "mismatchTitle": "The agents of this location have different access",
-      "mismatch": "They share its checks, so a check fails each time it runs on an agent that cannot reach its target. Give them all the same SP_AGENT_ALLOWED_NETWORKS."
+      "mismatch": "They share its checks. A check can fail on the agents below when they cannot reach its target. Set this on each of them, then restart it: SolidPing cannot change it for you.",
+      "mismatchAgents": "Agents to change: {{names}}",
+      "mismatchRunOn": "Or keep the checks of your local network on one agent, with \"{{runOn}}\" in the settings of each check.",
+      "mismatchBadge": "Different network access"
     }
   },
   "accessRedirect": {

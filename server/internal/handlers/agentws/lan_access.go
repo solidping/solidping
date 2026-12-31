@@ -73,6 +73,8 @@ func (h *Handler) recordLANAccess(ctx context.Context, state *connState, frame *
 		return
 	}
 
+	changed := h.lanAccessChanged(ctx, state, access)
+
 	query := h.dbService.DB().NewUpdate().Model((*models.Worker)(nil)).Where("uid = ?", state.workerUID)
 	if access == nil {
 		query = query.Set("agent_lan_access = NULL")
@@ -88,6 +90,22 @@ func (h *Handler) recordLANAccess(ctx context.Context, state *connState, frame *
 	}
 
 	state.lanStored, state.lanAccess = true, access
+
+	if changed {
+		h.freeStickyLocation(ctx, state.agent)
+	}
+}
+
+// lanAccessChanged reports whether an org agent reports another access than
+// the stored one. True when the stored one cannot be read.
+func (h *Handler) lanAccessChanged(ctx context.Context, state *connState, access *models.AgentLANAccess) bool {
+	if state.agent.IsSystem() {
+		return false
+	}
+
+	worker, err := h.dbService.GetWorkerBySlug(ctx, agentcrypto.WorkerSlug(state.agent.UID))
+
+	return err != nil || !sameLANAccess(worker.AgentLANAccess, access)
 }
 
 func sameLANAccess(stored, reported *models.AgentLANAccess) bool {

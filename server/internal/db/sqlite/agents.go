@@ -367,6 +367,8 @@ func (s *Service) RevokeAgent(ctx context.Context, orgUID, uid string) error {
 		return fmt.Errorf("failed to revoke agent: %w", err)
 	}
 
+	db.FreeStickyJobsOfAgent(ctx, s.db, uid)
+
 	return nil
 }
 
@@ -434,6 +436,8 @@ func (s *Service) PurgeAgent(ctx context.Context, uid string) error {
 	if err != nil {
 		return fmt.Errorf("failed to purge agent: %w", err)
 	}
+
+	db.FreeStickyJobsOfAgent(ctx, s.db, uid)
 
 	return nil
 }

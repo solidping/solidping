@@ -309,3 +309,8 @@ func RecordBrokerSignal(messages int) {
 func RecordBrokerTakeover() {
 	BrokerTakeovers.Inc()
 }
+
+// RecordAgentRunHandover counts one run handed over to another agent.
+func RecordAgentRunHandover() {
+	AgentRunHandovers.Inc()
+}

@@ -38,11 +38,12 @@ import (
 	"github.com/fclairamb/solidping/server/internal/utils/timeutils"
 )
 
-// env is the in-process WS test environment: a real sqlite DB, the real
+// env is the in-process WS test environment: a real DB (sqlite unless the test
+// says otherwise), the real
 // claim/submit services, and the agentws handler served over httptest.
 type env struct {
 	t       *testing.T
-	dbSvc   *sqlite.Service
+	dbSvc   db.Service
 	server  *httptest.Server
 	org     *models.Organization
 	handler *agentws.Handler
@@ -105,6 +106,16 @@ func newEnvWrapped(
 		entSvc = provision(dbSvc, org)
 	}
 
+	return newEnvOn(t, dbSvc, org, entSvc, configure, wrapDB)
+}
+
+// newEnvOn serves the handler on an initialized database that holds org.
+func newEnvOn(
+	t *testing.T, dbSvc db.Service, org *models.Organization, entSvc *entitlements.Service,
+	configure func(*agentws.Handler), wrapDB func(db.Service) db.Service,
+) *env {
+	t.Helper()
+
 	events := notifier.NewLocalEventNotifier()
 	t.Cleanup(func() { _ = events.Close() })
 
@@ -115,7 +126,7 @@ func newEnvWrapped(
 		dbSvc, checkJobSvc, incidents.NewService(dbSvc, jobs, clock.Real{}, nil), scheduling.Params{},
 	)
 
-	var handlerDB db.Service = dbSvc
+	handlerDB := dbSvc
 	if wrapDB != nil {
 		handlerDB = wrapDB(dbSvc)
 	}

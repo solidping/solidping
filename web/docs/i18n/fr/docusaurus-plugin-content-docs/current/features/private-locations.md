@@ -184,9 +184,18 @@ garde donc son comportement tant que vous ne le mettez pas à jour.
 Bon à savoir :
 
 - **Les agents d'une même localisation partagent ses contrôles.** Donnez-leur la même valeur : sinon,
-  un contrôle échoue chaque fois qu'il s'exécute sur un agent qui ne peut pas atteindre sa cible. La page de la
-  localisation prévient quand ils diffèrent, et les commandes d'installation partent de ce
-  qu'atteignent les agents en ligne de la localisation.
+  un contrôle peut échouer quand il s'exécute sur un agent qui n'a pas le droit d'atteindre sa cible.
+  Les commandes d'installation partent de ce que les agents en ligne de la localisation atteignent.
+  Quand les agents diffèrent, la page de la localisation nomme ceux à modifier et donne la ligne à y
+  mettre. Depuis la v0.81, la dernière étape de l'assistant le fait aussi, et la liste des
+  localisations affiche un badge **Accès réseau différents**.
+- **Une exécution refusée passe à un autre agent** (depuis la v0.81). Quand un agent refuse une cible à
+  cause de ce réglage, l'exécution n'est pas comptée comme un échec : un autre agent en ligne de la
+  localisation, qui atteint plus de réseaux, la prend et garde le contrôle pour les exécutions
+  suivantes. L'exécution échoue comme avant si aucun agent de ce type n'est en ligne, si cet agent la
+  refuse aussi ou ne la prend pas à temps, si le contrôle a un agent choisi (**Exécuter sur**), ou s'il regarde la machine de
+  l'agent. Un tel contrôle n'a pas d'agent de secours : les avertissements restent donc affichés tant
+  que les agents n'ont pas le même accès.
 - **Un tunnel va plus loin.** Avec un [tunnel SSH ou SOCKS5](./tunnels.md), seule la connexion au
   bastion ou au proxy est vérifiée. Autoriser un bastion autorise tout ce qu'il peut atteindre.
 - **La machine de l'agent est à part.** Le socket Docker, les sockets Unix, systemd et le contrôle
