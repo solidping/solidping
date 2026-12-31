@@ -49,13 +49,20 @@ func (s *Service) HandleBeat(
 	}
 
 	org, check, resolveErr := s.resolveCheck(ctx, beat.Org, beat.Identifier)
-	if resolveErr != nil {
+
+	switch {
+	case resolveErr == nil:
+	case errors.Is(resolveErr, ErrOrganizationNotFound),
+		errors.Is(resolveErr, ErrCheckNotFound),
+		errors.Is(resolveErr, ErrNotHeartbeatCheck):
 		// Deliberately swallowed: an unknown org and an unknown check must be
 		// indistinguishable from a bad MAC on the wire, and neither is a
 		// server fault worth surfacing as an error.
 		s.logBeatRejection(ctx, beat, transport, "unknown target")
 
-		return false, nil //nolint:nilerr // a rejection is not an internal fault
+		return false, nil
+	default:
+		return false, resolveErr
 	}
 
 	token, _ := check.Config["token"].(string)
