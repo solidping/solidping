@@ -1,6 +1,6 @@
-# Findings accepted from the nightly Trivy scan (.github/workflows/nightly.yml,
-# job `trivy`). Each entry says why it is accepted; scope it with `paths` so
-# the same finding elsewhere is still reported.
+# Findings accepted from the daily Trivy scan (.github/workflows/trivy.yml).
+# Each entry says why it is accepted; scope it with `paths` so the same finding
+# elsewhere is still reported.
 # Format: https://trivy.dev/latest/docs/configuration/filtering/#trivyignoreyaml
 
 misconfigurations:

@@ -207,10 +207,12 @@ func TestIncidentTemplatesInTheReadersLanguage(t *testing.T) {
 
 	formatter := incidentFormatter(t)
 
+	// The clock is the fixtures': on New Year's Eve a reader's zone and UTC are
+	// not in the same year, and the dates would show theirs.
 	readers := map[string]i18n.Locale{
-		i18n.LangFrench:  i18n.New(i18n.LangFrench, "Europe/Paris"),
-		i18n.LangGerman:  i18n.New(i18n.LangGerman, "Europe/Berlin"),
-		i18n.LangSpanish: i18n.New(i18n.LangSpanish, "America/Mexico_City"),
+		i18n.LangFrench:  i18n.New(i18n.LangFrench, "Europe/Paris").WithClock(fixtureStartedAt),
+		i18n.LangGerman:  i18n.New(i18n.LangGerman, "Europe/Berlin").WithClock(fixtureStartedAt),
+		i18n.LangSpanish: i18n.New(i18n.LangSpanish, "America/Mexico_City").WithClock(fixtureStartedAt),
 	}
 	// startedAt is the fixtures' Jul 5, 10:00 UTC, where each reader lives.
 	startedAt := map[string]string{
@@ -301,7 +303,7 @@ func TestIncidentTemplatesSurviveTheEmailJob(t *testing.T) {
 
 	formatter := incidentFormatter(t)
 
-	loc := i18n.New(i18n.LangFrench, "Europe/Paris")
+	loc := i18n.New(i18n.LangFrench, "Europe/Paris").WithClock(fixtureStartedAt)
 
 	relapsed := fixturePayload(eventCreated)
 	relapsed.Incident.RelapseCount = 2

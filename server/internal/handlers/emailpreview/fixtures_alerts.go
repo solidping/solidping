@@ -26,7 +26,7 @@ const fixtureRegionName = "Lauterbourg (lauterbourg)"
 // fixtureAlertTime is a fixed instant of the current year (so the preview
 // never shows a year), hour and minute of day given in UTC.
 func fixtureAlertTime(month time.Month, day, hour, minute int) time.Time {
-	return time.Date(time.Now().Year(), month, day, hour, minute, 0, 0, time.UTC)
+	return time.Date(time.Now().UTC().Year(), month, day, hour, minute, 0, 0, time.UTC)
 }
 
 // escalationFixture is the fixture for the escalation-policy email

@@ -32,7 +32,7 @@ func burnIncident(t *testing.T) *models.Incident {
 		"short_window_seconds":     300.0,
 		"budget_remaining_seconds": 5400.0,
 		// This year's: a date of another year prints its year.
-		"projected_exhaustion_at": fmt.Sprintf("%d-08-23T04:30:00Z", time.Now().Year()),
+		"projected_exhaustion_at": fmt.Sprintf("%d-08-23T04:30:00Z", time.Now().UTC().Year()),
 		"target_pct":              99.9,
 	}
 
@@ -70,7 +70,7 @@ func TestBurnInfoReadsJSONRoundTrippedDetails(t *testing.T) {
 	r.Equal(time.Hour, burn.LongWindow)
 	r.Equal(5*time.Minute, burn.ShortWindow)
 	r.Equal(90*time.Minute, burn.BudgetRemaining)
-	r.Equal(time.Now().Year(), burn.ProjectedExhaustion.Year())
+	r.Equal(time.Now().UTC().Year(), burn.ProjectedExhaustion.Year())
 }
 
 // TestBurnSummaryCarriesTheThreeDecidingNumbers: a page that omits any of them
