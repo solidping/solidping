@@ -67,7 +67,7 @@ When a result of an organization's agent carries `egress_denied: true`, `handleR
 - the lease of the result is still the job's;
 - the job has no chosen agent (`agent_uid`), and is not the continuation of a multi-step run (`step_run_uid`);
 - the check does not look at its agent's own machine (`checkagent.LooksAtItsAgent`): another agent would look at another machine;
-- the job was not already handed over to this agent (its `sticky_worker_uid` is not this worker);
+- the job is not already kept for an agent by an earlier hand-over (`sticky_worker_uid` is null). Kept for this agent, every agent asked refused. Kept for another one, that agent did not claim it within the margin (offline, or online with no free slot): handing it over again could loop with no result, so the refusal is saved and the job freed;
 - another agent of the same organization and location is online (`regions.IsAgentLive`), can run the check (`checkagent.CapabilityReasons` is empty), and reports an access that allows something this one does not. A missing report counts as `all`, as on the dashboard. Prefer `all`, then the widest list.
 
 Then, in one UPDATE limited to the lease:
@@ -110,7 +110,7 @@ The warnings of sections 2 to 4 stay while the settings differ: the location wor
 - [ ] Playwright in `agent-lan-access.spec.ts`, desktop and mobile, wizard: a second agent with less access (warning and exact line), same access (plain success), an older agent without a report next to an agent with `all` (plain success), an agent that reports after a few seconds (no false warning), and the setting fixed while the card is open.
 - [ ] Playwright, list: the badge shows for the location whose agents differ, not for another one, and opens its page.
 - [ ] Section 5, on the agent WebSocket handler, SQLite and Postgres: the refusal of the first agent saves no result and opens no incident, the first agent cannot claim the job back, the second one can, and its result is saved.
-- [ ] Section 5, saved as today: no other agent, one that is offline, revoked, in another location or organization, that cannot run the type or read the secrets, or with the same access; a check with a chosen agent; a check that looks at its agent's machine; a late result whose lease is gone; both agents refuse (one Error, no loop).
+- [ ] Section 5, saved as today: no other agent, one that is offline, revoked, in another location or organization, that cannot run the type or read the secrets, or with the same access; a check with a chosen agent; a check that looks at its agent's machine; a late result whose lease is gone; both agents refuse (one Error, no loop); the other agent is online but does not claim the run past the margin (one Error, the job is freed, no loop).
 - [ ] Section 5: the agent that got the job goes offline, and the job is claimed again after the margin. A new `lanAccess` report frees the sticky jobs of that location and no others.
 - [ ] A pending "Capture now" request survives the hand-over.
 

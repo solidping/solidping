@@ -193,7 +193,7 @@ Bon à savoir :
   cause de ce réglage, l'exécution n'est pas comptée comme un échec : un autre agent en ligne de la
   localisation, qui atteint plus de réseaux, la prend et garde le contrôle pour les exécutions
   suivantes. L'exécution échoue comme avant si aucun agent de ce type n'est en ligne, si cet agent la
-  refuse aussi, si le contrôle a un agent choisi (**Exécuter sur**), ou s'il regarde la machine de
+  refuse aussi ou ne la prend pas à temps, si le contrôle a un agent choisi (**Exécuter sur**), ou s'il regarde la machine de
   l'agent. Un tel contrôle n'a pas d'agent de secours : les avertissements restent donc affichés tant
   que les agents n'ont pas le même accès.
 - **Un tunnel va plus loin.** Avec un [tunnel SSH ou SOCKS5](./tunnels.md), seule la connexion au

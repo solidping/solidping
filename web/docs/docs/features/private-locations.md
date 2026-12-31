@@ -191,7 +191,7 @@ Good to know:
   target because of this setting, the run is not counted as a failure: another
   online agent of the location that reaches more takes it, and keeps the check for
   the next runs. The run fails as before when no such agent is online, when that
-  agent refuses it too, when the check has a chosen agent (**Run on**), or when it
+  agent refuses it too or does not take it in time, when the check has a chosen agent (**Run on**), or when it
   looks at the agent's own machine. Such a check has no spare agent, so the
   warnings stay until the agents have the same access.
 - **A tunnel reaches further.** With an [SSH or SOCKS5 tunnel](./tunnels.md),

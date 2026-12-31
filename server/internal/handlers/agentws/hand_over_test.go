@@ -359,6 +359,56 @@ func TestBothAgentsRefuse(t *testing.T) {
 	r.True(after.ScheduledAt.After(time.Now()), "it waits for its next tick")
 }
 
+// The agent that got the run is online but does not claim it (no free slot): the
+// run is not handed over forever. The second refusal is one Error, and the job
+// is free for the next tick, whose refusal can be handed over again.
+func TestRunNotClaimedByTheOtherAgentIsSaved(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	e := newEnv(t)
+	inside, outside := e.site("inside", reports()), e.site("outside", reports("public"))
+	check := e.createCheck("lan", []string{testRegion})
+
+	job := outside.claimOne()
+	outside.refuse(&job)
+	r.Empty(e.saved(check.UID))
+	r.Equal(inside.workerUID(), *e.jobFor(check.UID).StickyWorkerUID)
+
+	// Past the margin, and still not claimed.
+	e.overdue(check.UID, time.Minute)
+
+	job = outside.claimOne()
+	r.Equal(agentcrypto.MsgTypeAck, outside.refuse(&job).Type)
+
+	results := e.saved(check.UID)
+	r.Len(results, 1, "the check must not stop being monitored in silence")
+	r.Equal(int(models.ResultStatusError), *results[0].Status)
+	r.Equal(1, e.incidents(check.UID))
+
+	after := e.jobFor(check.UID)
+	r.Nil(after.StickyWorkerUID)
+	r.Nil(after.LeaseWorkerUID)
+	r.True(after.ScheduledAt.After(time.Now()), "it waits for its next tick")
+
+	// The next tick starts afresh: handed over, run, and kept from then on.
+	e.overdue(check.UID, time.Second)
+
+	job = outside.claimOne()
+	outside.refuse(&job)
+	r.Len(e.saved(check.UID), 1)
+
+	for want := 2; want <= 3; want++ {
+		r.Empty(outside.claim())
+
+		job = inside.claimOne()
+		r.Equal(agentcrypto.MsgTypeAck, inside.submit(&job, models.ResultStatusUp, nil).Type)
+		r.Len(e.saved(check.UID), want)
+		r.Equal(inside.workerUID(), *e.jobFor(check.UID).StickyWorkerUID)
+		e.overdue(check.UID, time.Second)
+	}
+}
+
 // The agent a job was kept for let it go, and another one ran it: the job no
 // longer waits for the first.
 func TestJobTakenOverIsFreed(t *testing.T) {

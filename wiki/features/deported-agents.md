@@ -547,6 +547,9 @@ nothing about the target, so `handleResult` first tries to hand the run over
 
 - Only for an organization's agent that still holds the lease, and a job without a
   chosen agent, not in a multi-step run, that does not look at its agent's machine.
+- Only once: a job still kept for an agent (`sticky_worker_uid`) is not handed over
+  again. Otherwise an agent that is online but claims nothing (no free slot) would
+  get it back forever, with no result saved.
 - To an online agent of the same location that can run the job and whose reported
   access allows something the first one's does not (`NULL` counts as `all`), the
   widest first ([`network_reach.go`](../../server/internal/handlers/agentws/network_reach.go)).

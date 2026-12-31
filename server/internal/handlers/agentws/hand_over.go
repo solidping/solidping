@@ -83,8 +83,10 @@ func mayHandOver(state *connState, job *models.CheckJob, frame *agentcrypto.Clie
 	return holdsLease &&
 		!state.agent.IsSystem() &&
 		job.AgentUID == nil && job.StepRunUID == nil &&
-		// Handed over to this agent already: every agent asked refused.
-		(job.StickyWorkerUID == nil || *job.StickyWorkerUID != state.workerUID) &&
+		// Handed over already. Kept for this agent: every agent asked refused.
+		// Kept for another one: it let the run go past the margin, and would
+		// again, so the refusal has to be saved for the run to end.
+		job.StickyWorkerUID == nil &&
 		// Another agent would look at another machine.
 		!checkagent.LooksAtItsAgent(job.Type, job.Config)
 }
