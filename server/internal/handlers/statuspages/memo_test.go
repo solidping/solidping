@@ -863,6 +863,59 @@ func TestPageMemo_EndedRequestIsNotCached(t *testing.T) {
 	r.Equal(1, memo.size(), "positive control: a live request's view is kept")
 }
 
+// TestPageMemo_WaiterOutlivesTheEndedLeader: a visitor waiting on the
+// computation of one who leaves gets a complete view, neither the degraded one
+// nor the leader's cancellation error.
+func TestPageMemo_WaiterOutlivesTheEndedLeader(t *testing.T) {
+	t.Parallel()
+
+	for name, leaderErr := range map[string]error{"degraded view": nil, "error": context.Canceled} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+			memo := newPageMemo()
+			key := summaryKey("org-acme", "page-acme", true)
+
+			leaderCtx, leave := context.WithCancel(t.Context())
+			defer leave()
+
+			leading := make(chan struct{})
+			waiting := make(chan struct{})
+			leaderDone := make(chan struct{})
+
+			go func() {
+				defer close(leaderDone)
+
+				_, _ = memoDo(leaderCtx, memo, key, func() (StatusPageSummary, error) {
+					close(leading)
+					<-waiting
+					// Let the waiter go from its miss into the flight.
+					time.Sleep(50 * time.Millisecond)
+					leave()
+
+					return StatusPageSummary{PageName: "degraded"}, leaderErr
+				})
+			}()
+
+			<-leading
+
+			var once sync.Once
+
+			memo.missed = func() { once.Do(func() { close(waiting) }) }
+
+			summary, err := memoDo(t.Context(), memo, key, func() (StatusPageSummary, error) {
+				return StatusPageSummary{PageName: "complete"}, nil
+			})
+
+			<-leaderDone
+			r.NoError(err)
+			r.Equal("complete", summary.PageName)
+			r.Equal(1, memo.size(), "the complete view is the one kept")
+		})
+	}
+}
+
 // --- Test 7: the summary and the badge share one entry ---
 
 // TestPageMemo_BadgeReusesTheSummary pins that the badge — the hottest caller

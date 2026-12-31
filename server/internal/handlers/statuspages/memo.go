@@ -292,7 +292,9 @@ func (m *pageMemo) size() int {
 // even for an instant.
 //
 // Neither is a view computed for a request that ended meanwhile: its best-effort
-// loaders failed on the ended context, so sections may be missing from it.
+// loaders failed on the ended context, so sections may be missing from it. The
+// live callers that waited on that computation do not get it either: they start
+// over, and one of them computes the view.
 func memoDo[T any](
 	ctx context.Context, memo *pageMemo, key memoKey, compute func() (T, error),
 ) (T, error) {
@@ -314,25 +316,29 @@ func memoDo[T any](
 		memo.missed()
 	}
 
+	// Only read by the callers of this flight once it closed.
+	type flightResult struct {
+		view  any
+		ended bool // the request that computed it ended meanwhile
+	}
+
 	result, err, shared := memo.flight.Do(key.flightKey(), func() (any, error) {
 		// Look again: a caller that missed just before the previous flight
 		// stored its answer, and got here after it closed, must not recompute.
 		if cached, found := memo.lookup(key); found {
 			if typed, ok := cached.(T); ok {
-				return typed, nil
+				return flightResult{view: typed}, nil
 			}
 		}
 
 		computed, computeErr := compute()
-		if computeErr != nil {
-			return nil, computeErr
-		}
+		ended := ctx.Err() != nil
 
-		if ctx.Err() == nil {
+		if computeErr == nil && !ended {
 			memo.store(key, computed)
 		}
 
-		return computed, nil
+		return flightResult{view: computed, ended: ended}, computeErr
 	})
 
 	// shared is reported to every participant of a collapsed call, the leader
@@ -344,13 +350,19 @@ func memoDo[T any](
 		prommetrics.RecordStatusPageMemoShared(string(key.product))
 	}
 
+	res, _ := result.(flightResult)
+
+	if res.ended && ctx.Err() == nil {
+		return memoDo(ctx, memo, key, compute)
+	}
+
 	if err != nil {
 		var zero T
 
 		return zero, err
 	}
 
-	typed, ok := result.(T)
+	typed, ok := res.view.(T)
 	if !ok {
 		// Two products stored under one map cannot collide — the product is
 		// part of the key — so this is unreachable rather than a fallback
