@@ -6,8 +6,11 @@ effort: xhigh
 # Give each organization its own identity provider, and let it manage the accounts of its domain
 
 **Status:** backlog, direction agreed on 2026-12-31. Move it to `specs/todos/` to start.
-Follows `specs/done/2026/12/2026-12-30-02-org-enforced-sso.md`. Prerequisite of SCIM on the
-hosted service (solidping/solidping#1912).
+Follows `specs/done/2026/12/2026-12-30-02-org-enforced-sso.md` and
+`specs/done/2026/12/2026-12-30-03-scim-provisioning.md`. SCIM is on self-hosted servers only
+(`scim.Service.available`): this spec is what lets it open on the hosted service (solidping/solidping#1912).
+
+Checked against `main` on 2026-12-31, after the SCIM merge (#1951).
 
 ## Problem
 
@@ -65,7 +68,9 @@ their own single sign-on and two-factor requirements.
 - One callback per connection, `/api/v1/auth/sso/{connectionUid}/callback`, so that the answer of one provider
   can never be read as the answer of another. The state carries the connection. PKCE and a nonce.
 - `user_providers` gets a nullable `connection_uid`: unique on `(connection_uid, provider_id)` when it is set,
-  on `(provider_type, provider_id)` otherwise.
+  on `(provider_type, provider_id)` otherwise. The rows have their own type, `org_oidc`, so that the server-wide
+  lookup (`GetUserProviderByProviderID` with `oidc`) can never find one. The check on the type means rebuilding the
+  table in SQLite, as migration 004 did for `ldap`.
 - The email is trusted because its domain is verified, not because the provider says so. Entra ID sends no
   `email_verified`: accept its absence, refuse an explicit `false`.
 
@@ -75,9 +80,14 @@ their own single sign-on and two-factor requirements.
   The answer depends on the domain only, never on whether the account exists. The sign-in page of the
   organization shows its connection directly.
 - The first sign-in of an address of a verified domain creates the account and the membership, as `user`,
-  within the seat limit. Over it, a membership request, as today.
-- An existing account of the domain is linked. When its email was never verified, its password, passkeys,
-  provider links, sessions and API tokens are dropped first: somebody else may have created it.
+  within the seat limit. Over it, a membership request, as today. This is a new rule of `JoinOrgViaLogin`, given as a
+  `LoginOption` like the Slack workspace: it comes after `settleWithoutMembership`, so somebody SCIM removed
+  stays out.
+- An existing account of the domain is linked. When its email is not verified, its password, passkeys,
+  provider links, sessions and API tokens are dropped first: somebody else may have created it. "Is not", rather
+  than "never was": an email change clears `email_verified_at`. The server-wide `findOrCreateUser` links by email
+  without looking at it, so it cannot be reused here.
+- Service accounts (AI agents, SCIM) and demo users are never linked.
 - A contractor needs an invitation, which proves their email. They sign in with their usual method, then confirm
   the link to the connection. The connection alone never creates nor links an account outside its domains.
 
@@ -86,18 +96,21 @@ their own single sign-on and two-factor requirements.
 - The session records its connection next to `Claims.SignInMethod` (new method `org_oidc`), and keeps it like
   the method: refresh, organization switch, two-factor steps, handoff, mobile app.
 - Outside the domain, `OrgGateForSlug` refuses every other organization (403 `SSO_SESSION_LIMITED`), and the
-  account routes are refused as `patForbiddenRoutes` does for API tokens: password, email, passkeys, two-factor,
-  providers, account export and deletion. The rule is evaluated on each request, so losing the domain narrows the
-  open sessions.
+  account routes are refused with a list like `patForbiddenRoutes`: password, passkeys, two-factor, linked
+  identities, organization switch and creation, invitations, device approval, account export and deletion. The email change is refused in
+  `changeOwnEmail`, because it shares `PATCH /auth/me` with harmless fields. The rule is evaluated on each request,
+  so losing the domain narrows the open sessions.
 - `requiredSsoProviders` accepts `org`, the organization's own connection. `oidc` keeps meaning the server's.
 
 ### 5. Managing the accounts of a domain
 
 - A switch per domain, for an owner whose session was opened with the connection. Before turning it on, the
-  dashboard shows how many accounts are concerned. It names the members only: the others are a count.
+  dashboard shows how many accounts are concerned. It names the members only: the others are a count. Super admins,
+  service accounts and demo users are not concerned: not counted, not notified, not refused.
 - It applies 14 days later. Each person gets an email with the date and the way to move what is theirs to another
-  address: change the email of the account, or make a second account owner of a personal organization. It applies
-  at once when no concerned account belongs to another organization.
+  address: change the email of the account, or make a second account owner of a personal organization. An email
+  change asks for the password, so the email tells people who only sign in with a provider to set one first, with
+  a password reset. It applies at once when no concerned account belongs to another organization.
 - From that date, for every account of the domain:
   - A session opened another way is refused, everywhere, including the ones already open
     (403 `SSO_REQUIRED`, with the address of the connection).
@@ -106,16 +119,31 @@ their own single sign-on and two-factor requirements.
   - The email cannot be changed by the person, and no account can take an address of the domain by an email change.
   - Existing API tokens keep working, as in the requirement of an organization. Creating one needs an accepted
     session.
+- When SCIM removes or deactivates somebody, their sessions end on every organization. Today `RevokeOrgTokens` only
+  ends those of the organization that asks, so a session opened with the connection on another one would live on.
+  The API tokens of the other organizations stay.
 - Provider down: the owners of the organization that manages the domain sign in with a passkey, or a password plus an
   authenticator app. The settings warn when no owner can. A super admin can turn the switch off.
 - Turning it off gives the usual methods back; passwords were kept.
 - The connection cannot be deleted while it manages a domain. Deleting the organization releases its domains.
 
-### 6. The rest
+### 6. SCIM on the hosted service
 
+- `available` becomes: self-hosted, or the organization has a verified domain.
+- `ProvisionAccount` takes the organization. On the hosted service it accepts an address of its verified domains, or
+  somebody who is already a member through an invitation. Today it links any verified account and creates one,
+  marked verified, for any address: right on a server that belongs to one company, an open door on a shared one.
+- On a verified domain, an account whose email is not verified is cleaned then linked, as at sign-in, instead of
+  the 409 of today. The rule must be the same on both sides: whichever comes first links the account.
+
+### 7. The rest
+
+- The routes for domains, connection and switch go in both `patForbiddenRoutes` and `impersonationForbiddenRoutes`, as
+  the SCIM token route did.
 - Audit: domain verified, lost, managed or released; connection created, changed or deleted; account linked.
 - Dashboard: domains and connection in the organization settings, the sign-in page, the emails, every language.
-- Docs page for Okta, Entra ID, Google Workspace and Keycloak. Routes in `openapi.yaml`.
+- Docs page for Okta, Entra ID, Google Workspace and Keycloak. Routes in `openapi.yaml`. The SCIM page says "not on
+  the hosted service": it changes with step 4.
 - `wiki/features/sso.md` and `wiki/database-model/auth.md`.
 
 ## Traps
@@ -128,15 +156,19 @@ their own single sign-on and two-factor requirements.
 - **`CompleteOrgLogin` joins other organizations** by email pattern, and falls back to a personal one. Neither may
   happen in a session limited to one organization.
 - **Every way in.** Password, LDAP, passkey, each provider, sign-up, invitation, password reset, device and app
-  sign-in, MCP authorization, impersonation. Check the managed domain where a session is used, next to
-  `OrgGateForSlug`, and not in each connector. Routes without an organization need it too.
+  sign-in, MCP authorization, impersonation. Check the managed domain where a session is used, and not in each
+  connector.
+- **`OrgGateForSlug` is not enough for a managed domain.** It returns early without an organization, and
+  `RequireAuth` skips it on the routes exempt from two-factor. The managed check runs on its own in `RequireAuth`
+  (only `GET /auth/me` and logout stay open), in the live updates socket, and in the MCP consent page, which reads
+  the session itself (`oauth/authorize.go`).
 
 ## Order
 
 1. Verified domains, the connection, and sign-in for the accounts of the domain.
 2. Managed accounts.
 3. Contractors, with the session limited to one organization.
-4. SCIM on the hosted service, limited to the verified domains and to people who accepted an invitation.
+4. SCIM on the hosted service.
 
 Until step 3, an account outside the domains is refused by the connection.
 
@@ -152,6 +184,11 @@ Until step 3, an account outside the domains is refused by the connection.
       organization switch too.
 - [ ] A super admin whose email is on a managed domain is neither managed nor signed in by the connection.
 - [ ] An account created on the domain without a verified email loses its password and tokens when linked.
+- [ ] Somebody SCIM removed cannot come back through the connection, and their open sessions end on their other
+      organizations too.
+- [ ] On the hosted service, SCIM refuses an address outside the verified domains that is not a member, and refuses
+      everything to an organization without a verified domain.
+- [ ] Turning the switch on neither counts, notifies nor blocks a service account.
 - [ ] Provider down: an owner with a passkey gets in, a member does not.
 - [ ] A domain whose record disappears warns the owners, then stops being managed.
 - [ ] On the hosted service, an issuer on a private address is refused.
@@ -163,5 +200,6 @@ Until step 3, an account outside the domains is refused by the connection.
 - 14 days of notice: right length, or chosen by the owner? Recommended: fixed.
 - A company with several organizations: only the one holding the domain can require the connection. Letting the
   others accept it can wait for a request.
-- The person who leaves loses the personal organization they kept under their work address. The notice covers those
-  who were there before; for later ones, recommended: no personal organization is created for a managed account.
+- The person who leaves loses what they kept under their work address. The notice covers those who were there before.
+  Later ones get no personal organization by themselves (`ensurePersonalOrg` only creates one for somebody without any),
+  but can still create an organization by hand. Recommended: refuse it to a managed account.
