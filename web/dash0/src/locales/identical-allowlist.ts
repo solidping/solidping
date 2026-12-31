@@ -254,7 +254,6 @@ export const DASH0_IDENTICAL_ALLOWLIST: IdenticalAllowlist = {
   "jobs:title": ["de"], // "Jobs"
   "nav:jobs": ["de"], // "Jobs"
   "org:privateLocations.regions.slug": ["fr", "de", "es", "zh", "pt-BR", "pt-PT", "pl", "it", "nl"], // "Slug"
-  "server:auth.fields.scopes": ["de", "nl"], // "Scopes"
   "server:performance.laneCol": ["de"], // "Lane"
   "server:slack.socketMode.title": ["ja", "zh", "pt-BR", "ru", "de", "pt-PT", "ko", "it", "nl"], // "Socket Mode"
   "server:slack.socketMode.appTokenLabel": ["fr", "de", "es", "zh", "pt-BR", "pt-PT", "ru", "ko", "it", "nl"], // "App-Level Token"
@@ -669,15 +668,22 @@ export const DASH0_IDENTICAL_ALLOWLIST: IdenticalAllowlist = {
   "org:privateLocations.regions.stateOnline": ["pt-BR", "pt-PT", "pl", "it", "nl"], // "Online" — protocol, format or technical label Portuguese keeps in English
   "server:auth.discordInstallRedirectLabel": ["pt-BR", "pt-PT", "ja"], // "OAuth2 > Redirects: bot install" — Discord developer console path
   "server:auth.discordLoginRedirectLabel": ["pt-BR", "pt-PT", "ja"], // "OAuth2 > Redirects: login" — Discord developer console path
+  "identityProvider:fields.scopes": ["de", "nl"], // "Scopes"
+  "identityProvider:fields.emailClaim": ["pt-BR", "pt-PT"], // "Email Claim" — OIDC claim name
+  "identityProvider:fields.nameClaim": ["pt-BR", "pt-PT"], // "Name Claim" — OIDC claim name
+  "identityProvider:fields.avatarClaim": ["pt-BR", "pt-PT"], // "Avatar Claim" — OIDC claim name
+  "identityProvider:fields.groupsClaim": ["pt-BR", "pt-PT"], // "Groups Claim" — OIDC claim name
+  "identityProvider:domains.title": ["de"], // "Domains"
+  "identityProvider:domains.label": ["de"], // "Domain"
+  "identityProvider:connection.realm": ["de", "es", "it", "nl", "pl", "pt-BR", "pt-PT", "ru", "uk"], // "Realm" — Keycloak's own word
+  "identityProvider:connection.name": ["de"], // "Name"
+  "identityProvider:connection.provider": ["it", "nl"], // "Provider"
+  "auth:ssoLookup.open": ["nl"], // "Single sign-on (SSO)"
   "server:auth.fields.appId": ["pt-BR", "pt-PT", "ru", "it"], // "App ID" — provider field name
-  "server:auth.fields.avatarClaim": ["pt-BR", "pt-PT"], // "Avatar Claim" — OIDC claim name
   "server:auth.fields.clientId": ["pt-BR", "pt-PT", "ru", "it"], // "Client ID" — OAuth field name, matches the provider console
   "server:auth.fields.clientSecret": ["pt-BR", "pt-PT", "ru", "it"], // "Client Secret" — OAuth field name, matches the provider console
-  "server:auth.fields.emailClaim": ["pt-BR", "pt-PT"], // "Email Claim" — OIDC claim name
-  "server:auth.fields.groupsClaim": ["pt-BR", "pt-PT"], // "Groups Claim" — LDAP/OIDC field name
   "server:auth.fields.idpMetadataUrl": ["pt-BR", "pt-PT"], // "IdP Metadata URL" — SAML field name
   "server:auth.fields.idpMetadataXml": ["pt-BR", "pt-PT"], // "IdP Metadata XML" — SAML field name
-  "server:auth.fields.nameClaim": ["pt-BR", "pt-PT"], // "Name Claim" — OIDC claim name
   "server:auth.fields.spEntityId": ["pt-BR", "pt-PT"], // "SP Entity ID Override" — SAML field name
   "server:auth.fields.tenantId": ["pt-BR", "pt-PT", "ru", "it"], // "Tenant ID" — provider field name
   "server:auth.samlAcsUrlLabel": ["ko", "pt-BR", "pt-PT"], // "ACS (Assertion Consumer Service) URL" — SAML field name, matches the IdP console

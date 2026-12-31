@@ -243,5 +243,44 @@
     "title": "您的身份提供商无法移除一名人员",
     "body": "您的身份提供商尝试将 {person} 从 {org} 中移除。SolidPing 拒绝了该操作，因为此人是最后一位所有者或管理员，移除后将无人能管理该组织。请先将此角色授予其他人，然后在身份提供商中再次移除此人。",
     "cta": "打开成员列表"
+  },
+  "orgDomainFailing": {
+    "subject": "{domain} 的 DNS 记录已消失",
+    "preheader": "请在 {date} 之前恢复该记录，以保持域名的已验证状态。",
+    "title": "用于证明 {domain} 的 DNS 记录已消失",
+    "body": "SolidPing 找不到用于证明 {domain} 属于 {org} 的 TXT 记录。请在 {date} 之前恢复该记录。此后该域名将不再是已验证状态，其账户将无法通过您的身份提供商登录。",
+    "name": "TXT 记录名称：",
+    "value": "TXT 记录值：",
+    "cta": "打开身份提供商设置"
+  },
+  "orgDomainLost": {
+    "subject": "{domain} 不再是已验证的域名",
+    "preheader": "该域名的账户无法再通过您的身份提供商登录 SolidPing。",
+    "title": "{domain} 不再是已验证的域名",
+    "body": "用于证明 {domain} 属于 {org} 的 TXT 记录已消失，因此 SolidPing 不再就这些账户信任您的身份提供商。他们仍可通过其他方式登录，例如重置密码后登录。如需重新验证该域名，请恢复该记录，然后在设置中检查。"
+  },
+  "ssoSecret": {
+    "subject": "{provider} 的客户端密钥将于 {date} 过期",
+    "preheader": "密钥过期后，任何人都无法再通过 {provider} 登录 SolidPing。",
+    "title": "您的身份提供商的客户端密钥即将过期",
+    "body": "{provider} 的客户端密钥将于 {date} 过期。此后任何人都无法通过 {provider} 登录。",
+    "fix": "请在您的身份提供商中创建新的客户端密钥，然后在设置中输入。在您测试并启用新密钥之前，当前密钥会继续使用。",
+    "cta": "打开身份提供商设置"
+  },
+  "accountManaged": {
+    "subject": "{org} 现在管理你的 SolidPing 账户",
+    "preheader": "从现在起，请使用 {provider} 登录你的 SolidPing 账户。",
+    "title": "使用 {provider} 登录",
+    "body": "{org} 现在管理 {domain} 的 SolidPing 账户，包括你的账户。从现在起，你需要使用 {provider} 登录：密码或其他登录按钮不再能打开你的账户。",
+    "kept": "你的组织、设置和 API 令牌保持不变。",
+    "contact": "此设置由 {person} 开启，如有疑问可以向其咨询。",
+    "cta": "使用 {provider} 登录",
+    "owner": "作为 {org} 的所有者，你还可以使用密码加双重验证或通行密钥登录，例如在 {provider} 无法使用时。"
+  },
+  "accountManagedReset": {
+    "subject": "使用 {provider} 登录 SolidPing",
+    "preheader": "密码无法打开你的账户，请改用公司的登录方式。",
+    "body": "你请求了新的 SolidPing 密码。{org} 管理 {domain} 的账户，因此你的账户通过 {provider} 打开，而不是密码。",
+    "ignore": "如果你没有发起此请求，可以放心忽略这封邮件。一切都不会改变。"
   }
 }

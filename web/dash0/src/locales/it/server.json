@@ -22,7 +22,8 @@
     "activation": "Attivazione",
     "usage": "Utilizzo",
     "regions": "Regioni",
-    "auditStreams": "Flussi di audit"
+    "auditStreams": "Flussi di audit",
+    "identityProvider": "Provider di identità"
   },
   "tabGroups": {
     "general": "Generale",
@@ -122,11 +123,6 @@
       "botToken": "Bot Token",
       "tenantId": "Tenant ID",
       "displayName": "Nome visualizzato",
-      "issuerUrl": "URL dell'issuer",
-      "scopes": "Scope",
-      "emailClaim": "Claim email",
-      "nameClaim": "Claim del nome",
-      "avatarClaim": "Claim dell'avatar",
       "idpMetadataUrl": "URL dei metadati IdP",
       "idpMetadataXml": "XML dei metadati IdP",
       "spEntityId": "Override dell'entity ID SP",
@@ -138,19 +134,11 @@
       "bindDn": "Bind DN",
       "bindPassword": "Password del bind",
       "baseDn": "Base DN",
-      "userFilter": "Filtro di ricerca utenti",
-      "groupsClaim": "Claim dei gruppi",
-      "superAdminGroups": "Gruppi dei super amministratori",
-      "orgAdminGroups": "Gruppi degli amministratori dell'organizzazione"
+      "userFilter": "Filtro di ricerca utenti"
     },
     "fieldHelp": {
       "tenantId": "L'ID della directory (tenant) Entra, oppure un dominio verificato. Lascia vuoto per \"common\" (multi-tenant). Usa \"organizations\" o \"consumers\" per limitare i tipi di account.",
       "displayName": "Mostrato sul pulsante di accesso, ad esempio \"Continua con l'IdP aziendale\". Se vuoto, il valore predefinito è \"SSO\".",
-      "issuerUrl": "L'URL dell'issuer OIDC, ad esempio https://idp.example.com/realms/acme. La discovery viene eseguita su \"{issuer URL}/.well-known/openid-configuration\". Una barra finale è opzionale: SolidPing usa l'issuer che il provider dichiara.",
-      "scopes": "Scope OAuth2 separati da spazi. \"openid\" è sempre incluso. Se vuoto, il valore predefinito è \"openid email profile\".",
-      "emailClaim": "Claim del token ID usato per l'email dell'utente. Il valore predefinito è \"email\".",
-      "nameClaim": "Claim del token ID usato per il nome visualizzato dell'utente. Il valore predefinito è \"name\".",
-      "avatarClaim": "Claim del token ID usato per l'URL dell'avatar dell'utente. Il valore predefinito è \"picture\".",
       "idpMetadataUrl": "L'URL dei metadati del provider di identità, scaricato (e messo in cache) per conoscerne l'endpoint SSO e il certificato di firma. Lascia vuoto se incolli qui sotto direttamente l'XML dei metadati.",
       "idpMetadataXml": "XML dei metadati IdP incollato, usato al posto del download dell'URL qui sopra quando impostato. Se entrambi sono presenti, ha la precedenza sull'URL.",
       "spEntityId": "Sostituisce l'entity ID di questo SP così come dichiarato nei suoi stessi metadati. Se vuoto, il valore predefinito è l'URL dei metadati qui sotto.",
@@ -161,10 +149,7 @@
       "insecureSkipVerify": "Salta la verifica del certificato TLS. Usalo solo per provare con un certificato autofirmato: permette attacchi man-in-the-middle.",
       "bindDn": "Distinguished Name dell'account di servizio usato per cercare nella directory, ad esempio cn=admin,dc=example,dc=com. Lascia vuoto per un bind di ricerca anonimo (non autenticato).",
       "baseDn": "Base DN sotto cui cercare gli utenti, ad esempio ou=people,dc=example,dc=com.",
-      "userFilter": "Modello di filtro LDAP con un segnaposto \"%s\" per il nome utente inviato (protetto prima della sostituzione), ad esempio (sAMAccountName=%s). Se vuoto, il valore predefinito è (mail=%s).",
-      "groupsClaim": "Claim del token ID che elenca i gruppi dell'utente: un array, una stringa o una stringa separata da spazi. Il valore predefinito è \"groups\".",
-      "superAdminGroups": "Gruppi separati da virgola i cui membri sono super amministratori dell'istanza, sincronizzati a ogni accesso. Vuoto disattiva la funzione.",
-      "orgAdminGroups": "Gruppi separati da virgola i cui membri ottengono il ruolo di amministratore nell'organizzazione in cui accedono. Vuoto disattiva la funzione."
+      "userFilter": "Modello di filtro LDAP con un segnaposto \"%s\" per il nome utente inviato (protetto prima della sostituzione), ad esempio (sAMAccountName=%s). Se vuoto, il valore predefinito è (mail=%s)."
     },
     "localLogin": {
       "title": "Accesso locale",

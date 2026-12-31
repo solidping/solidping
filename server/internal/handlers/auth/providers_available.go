@@ -15,6 +15,7 @@ type ProvidersHandler struct {
 	cfg            *config.Config
 	passkeyEnabled func() bool
 	localLogin     func(ctx context.Context) bool
+	connections    SignInConnections
 }
 
 // NewProvidersHandler creates a new providers handler. When passkeyEnabled
@@ -43,10 +44,27 @@ func (h *ProvidersHandler) SetLocalLoginResolver(resolve func(ctx context.Contex
 	}
 }
 
+// SetConnectionResolver wires the identity providers of the organizations.
+func (h *ProvidersHandler) SetConnectionResolver(connections SignInConnections) {
+	h.connections = connections
+}
+
+// SignInConnections says which identity providers of the organizations the
+// sign-in page offers (spec 2026-12-31-01).
+type SignInConnections interface {
+	// SignInOption returns the one of an organization, false when it has none.
+	SignInOption(ctx context.Context, orgSlug string) (ProviderInfo, bool)
+	// InUse reports whether any organization has one.
+	InUse(ctx context.Context) bool
+}
+
 // ProviderInfo represents an available auth provider.
 type ProviderInfo struct {
 	Name string `json:"name"`
 	Type string `json:"type"`
+	// LoginURL starts the sign-in with the identity provider of an organization
+	// (type "org"). The other providers have a fixed one.
+	LoginURL string `json:"loginUrl,omitempty"`
 }
 
 // ProvidersResponse is the response for the providers endpoint.
@@ -58,13 +76,29 @@ type ProvidersResponse struct {
 	// login page then hides the email/password form, the forgot-password
 	// and the sign-up links.
 	LocalLogin bool `json:"localLogin"`
+	// SSOLookup is true when an organization of this server has its own identity
+	// provider: the login page then offers to find it from an email address
+	// (POST /auth/sso/lookup).
+	SSOLookup bool `json:"ssoLookup"`
 }
 
 // ListProviders returns which auth providers are configured, and whether the
-// email/password form is offered (localLogin, spec 2026-11-21-02).
+// email/password form is offered (localLogin, spec 2026-11-21-02). With ?org=,
+// the identity provider of that organization comes first.
 func (h *ProvidersHandler) ListProviders(writer http.ResponseWriter, req *http.Request) error {
 	sso := h.cfg.SSOProviders()
-	providers := make([]ProviderInfo, 0, len(sso))
+	providers := make([]ProviderInfo, 0, len(sso)+1)
+	ssoLookup := false
+
+	if h.connections != nil {
+		ssoLookup = h.connections.InUse(req.Context())
+
+		if orgSlug := req.URL.Query().Get("org"); orgSlug != "" && ssoLookup {
+			if option, ok := h.connections.SignInOption(req.Context(), orgSlug); ok {
+				providers = append(providers, option)
+			}
+		}
+	}
 
 	for i := range sso {
 		providers = append(providers, ProviderInfo{Name: sso[i].Name, Type: sso[i].Type})
@@ -78,5 +112,6 @@ func (h *ProvidersHandler) ListProviders(writer http.ResponseWriter, req *http.R
 		RegistrationEnabled: localLogin && h.cfg.Auth.RegistrationEmailPattern != "",
 		PasskeysEnabled:     h.passkeyEnabled(),
 		LocalLogin:          localLogin,
+		SSOLookup:           ssoLookup,
 	})
 }

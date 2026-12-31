@@ -167,6 +167,22 @@ const (
 	// from anything but a session the organization accepts. It is not
 	// SSO_REQUIRED: the token may be for another organization than the session's.
 	ErrorCodeSSORequiredForToken ErrorCode = "SSO_REQUIRED_FOR_TOKEN"
+	// ErrorCodeSSOSignInRequired is the 403 a refused sign-in, sign-up or
+	// invitation gets when an organization manages the domain of the address
+	// (spec 2026-12-31-01): the account signs in with the identity provider of
+	// that organization, named in the provider field of the body. It is not
+	// SSO_REQUIRED, which is about a session that exists.
+	ErrorCodeSSOSignInRequired ErrorCode = "SSO_SIGN_IN_REQUIRED"
+	// ErrorCodeSSOSessionLimited is the 403 a session opened with the identity
+	// provider of an organization gets outside this organization, and on the
+	// settings of the account, when the address of the account is not on a domain
+	// of the organization (spec 2026-12-31-01). limitedTo of GET /auth/me names
+	// the organization.
+	ErrorCodeSSOSessionLimited ErrorCode = "SSO_SESSION_LIMITED"
+	// ErrorCodeAccountManaged is the 403 answered to somebody who changes what
+	// the organization that manages their account decides: its address, or having
+	// an organization of its own.
+	ErrorCodeAccountManaged ErrorCode = "ACCOUNT_MANAGED"
 	// ErrorCodeMemberDeprovisioned is the 409 answered when somebody the
 	// organization's identity provider removed over SCIM would become a member
 	// again (spec 2026-12-30-03): it has to give them access back itself.
@@ -174,10 +190,20 @@ const (
 	// ErrorCodeTeamManagedBySCIM is the 409 answered when the name or the
 	// members of a team are changed here while the identity provider manages them.
 	ErrorCodeTeamManagedBySCIM ErrorCode = "TEAM_MANAGED_BY_SCIM"
-	// ErrorCodeSCIMUnavailable is the 403 answered on a server where SCIM cannot
-	// be used: the hosted service, whose identity provider is not the
-	// organization's own.
+	// ErrorCodeSCIMUnavailable is the 403 answered on the hosted service to an
+	// organization without a verified domain: its identity provider would decide
+	// for people the organization proved nothing about.
 	ErrorCodeSCIMUnavailable ErrorCode = "SCIM_UNAVAILABLE"
+	// ErrorCodeDomainHeld is the 409 answered when another organization still
+	// proves the mail domain that this one tries to verify.
+	ErrorCodeDomainHeld ErrorCode = "DOMAIN_HELD"
+	// ErrorCodeDomainManaged is the 409 answered to somebody who removes a mail
+	// domain, or the connection its accounts sign in with, while the
+	// organization manages them.
+	ErrorCodeDomainManaged ErrorCode = "DOMAIN_MANAGED"
+	// ErrorCodeConnectionRequired is the 409 answered when an organization
+	// deletes the identity provider that its members must sign in with.
+	ErrorCodeConnectionRequired ErrorCode = "CONNECTION_REQUIRED"
 	// ErrorCodeDemoReadOnly accompanies the 403 a shared public-demo session
 	// gets for anything outside its four-route write allowlist (spec
 	// 2026-09-06-02). Deliberately NOT ErrorCodeForbidden: a client that

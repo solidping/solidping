@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/config"
@@ -29,34 +28,12 @@ type ssoLiveEnv struct {
 	server *Server
 	ts     *httptest.Server
 	sys    *system.Service
-	issuer string
 }
 
 func newSSOLiveEnv(t *testing.T) *ssoLiveEnv {
 	t.Helper()
 	r := require.New(t)
 	ctx := context.Background()
-
-	// A discovery-only IdP: enough for /auth/oidc/login to build its redirect.
-	var issuer string
-
-	idp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.URL.Path != "/.well-known/openid-configuration" {
-			http.NotFound(w, req)
-
-			return
-		}
-
-		w.Header().Set("Content-Type", "application/json")
-		assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
-			"issuer":                 issuer,
-			"authorization_endpoint": issuer + "/authorize",
-			"token_endpoint":         issuer + "/token",
-			"jwks_uri":               issuer + "/jwks",
-		}))
-	}))
-	t.Cleanup(idp.Close)
-	issuer = idp.URL
 
 	cfg := &config.Config{}
 	cfg.Database.Type = dbTypeSQLiteMemory
@@ -80,7 +57,7 @@ func newSSOLiveEnv(t *testing.T) *ssoLiveEnv {
 	sys := system.NewService(server.dbService)
 	sys.SetAppConfig(cfg)
 
-	return &ssoLiveEnv{server: server, ts: ts, sys: sys, issuer: issuer}
+	return &ssoLiveEnv{server: server, ts: ts, sys: sys}
 }
 
 func (e *ssoLiveEnv) providerTypes(t *testing.T) []string {
@@ -108,15 +85,15 @@ func (e *ssoLiveEnv) providerTypes(t *testing.T) []string {
 	return types
 }
 
-// oidcLogin returns the status and Location of GET /auth/oidc/login.
-func (e *ssoLiveEnv) oidcLogin(t *testing.T) (int, string) {
+// login returns the status and Location of GET /auth/github/login.
+func (e *ssoLiveEnv) login(t *testing.T) (int, string) {
 	t.Helper()
 
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}}
 
-	resp, err := client.Get(e.ts.URL + "/api/v1/auth/oidc/login?org=acme") //nolint:noctx // test
+	resp, err := client.Get(e.ts.URL + "/api/v1/auth/github/login?org=acme") //nolint:noctx // test
 	require.NoError(t, err)
 
 	defer func() { _ = resp.Body.Close() }()
@@ -124,10 +101,10 @@ func (e *ssoLiveEnv) oidcLogin(t *testing.T) (int, string) {
 	return resp.StatusCode, resp.Header.Get("Location")
 }
 
-func (e *ssoLiveEnv) oidcLoginStatus(t *testing.T) int {
+func (e *ssoLiveEnv) loginStatus(t *testing.T) int {
 	t.Helper()
 
-	status, _ := e.oidcLogin(t)
+	status, _ := e.login(t)
 
 	return status
 }
@@ -139,20 +116,19 @@ func (e *ssoLiveEnv) set(t *testing.T, key string, value any, secret bool) {
 	require.NoError(t, err, key)
 }
 
-func (e *ssoLiveEnv) saveOIDC(t *testing.T) {
+func (e *ssoLiveEnv) saveGitHub(t *testing.T) {
 	t.Helper()
 
-	// The same writes the OIDC card's Save button sends.
-	e.set(t, string(systemconfig.KeyOIDCDisplayName), "Acme SSO", false)
-	e.set(t, string(systemconfig.KeyOIDCIssuerURL), e.issuer, false)
-	e.set(t, string(systemconfig.KeyOIDCClientID), "acme-client", false)
-	e.set(t, string(systemconfig.KeyOIDCClientSecret), "acme-secret", true)
-	e.set(t, string(systemconfig.KeyOIDCEnabled), true, false)
+	// The same writes the GitHub card's Save button sends.
+	e.set(t, string(systemconfig.KeyGitHubClientID), "acme-client", false)
+	e.set(t, string(systemconfig.KeyGitHubClientSecret), "acme-secret", true)
+	e.set(t, string(systemconfig.KeyGitHubEnabled), true, false)
 }
 
 // A provider saved on Server Settings > Authentication is live without a
 // restart: listed on the login page, its routes answer, and local login may be
-// switched off (spec 2026-11-25-02). Switching it off reverts all three.
+// switched off (spec 2026-11-25-02). Switching it off reverts all three. The
+// OpenID Connect provider has its own settings: sso_server_api_test.go.
 //
 //nolint:paralleltest // NewServer writes package-level hooks, see above.
 func TestSSOProviderSavedIsLiveWithoutRestart(t *testing.T) {
@@ -162,54 +138,33 @@ func TestSSOProviderSavedIsLiveWithoutRestart(t *testing.T) {
 	localLogin := string(systemconfig.KeyLocalLoginEnabled)
 
 	// Boot: nothing configured.
-	r.NotContains(env.providerTypes(t), "oidc")
-	r.Equal(http.StatusNotFound, env.oidcLoginStatus(t), "the route is mounted but gated")
+	r.NotContains(env.providerTypes(t), "github")
+	r.Equal(http.StatusNotFound, env.loginStatus(t), "the route is mounted but gated")
 
 	_, err := env.sys.SetParameter(ctx, localLogin, false, false)
 	r.ErrorIs(err, systemconfig.ErrNoSSOProvider)
 
-	env.saveOIDC(t)
+	env.saveGitHub(t)
 
-	r.Contains(env.providerTypes(t), "oidc")
+	r.Contains(env.providerTypes(t), "github")
 
-	status, location := env.oidcLogin(t)
+	status, location := env.login(t)
 	r.Equal(http.StatusFound, status)
-	r.True(strings.HasPrefix(location, env.issuer+"/authorize?"), "redirects to the issuer, got %q", location)
+	r.True(strings.HasPrefix(location, "https://github.com/login/oauth/authorize?"), "got %q", location)
 	r.Contains(location, "client_id=acme-client")
 
 	_, err = env.sys.SetParameter(ctx, localLogin, false, false)
-	r.NoError(err, "local login may be switched off once OIDC is live")
+	r.NoError(err, "local login may be switched off once GitHub is live")
 
-	// Turn local login back on, then disable OIDC: everything reverts.
+	// Turn local login back on, then disable GitHub: everything reverts.
 	env.set(t, localLogin, true, false)
-	env.set(t, string(systemconfig.KeyOIDCEnabled), false, false)
+	env.set(t, string(systemconfig.KeyGitHubEnabled), false, false)
 
-	r.NotContains(env.providerTypes(t), "oidc")
-	r.Equal(http.StatusNotFound, env.oidcLoginStatus(t))
+	r.NotContains(env.providerTypes(t), "github")
+	r.Equal(http.StatusNotFound, env.loginStatus(t))
 
 	_, err = env.sys.SetParameter(ctx, localLogin, false, false)
 	r.ErrorIs(err, systemconfig.ErrNoSSOProvider)
-}
-
-// The OIDC routes follow Configured(): without a client secret they stay 404,
-// like the login page that does not list the provider.
-//
-//nolint:paralleltest // NewServer writes package-level hooks, see above.
-func TestOIDCRoutesNeedTheClientSecret(t *testing.T) {
-	r := require.New(t)
-	env := newSSOLiveEnv(t)
-
-	env.set(t, string(systemconfig.KeyOIDCIssuerURL), env.issuer, false)
-	env.set(t, string(systemconfig.KeyOIDCClientID), "acme-client", false)
-	env.set(t, string(systemconfig.KeyOIDCEnabled), true, false)
-
-	r.NotContains(env.providerTypes(t), "oidc")
-	r.Equal(http.StatusNotFound, env.oidcLoginStatus(t))
-
-	env.set(t, string(systemconfig.KeyOIDCClientSecret), "acme-secret", true)
-
-	r.Contains(env.providerTypes(t), "oidc")
-	r.Equal(http.StatusFound, env.oidcLoginStatus(t))
 }
 
 // Deleting a provider's parameters falls back to the startup config.
@@ -220,11 +175,11 @@ func TestSSOParameterDeleteIsLive(t *testing.T) {
 	ctx := context.Background()
 	env := newSSOLiveEnv(t)
 
-	env.saveOIDC(t)
-	r.Contains(env.providerTypes(t), "oidc")
+	env.saveGitHub(t)
+	r.Contains(env.providerTypes(t), "github")
 
-	r.NoError(env.sys.DeleteParameter(ctx, string(systemconfig.KeyOIDCEnabled)))
-	r.NotContains(env.providerTypes(t), "oidc")
+	r.NoError(env.sys.DeleteParameter(ctx, string(systemconfig.KeyGitHubEnabled)))
+	r.NotContains(env.providerTypes(t), "github")
 }
 
 // Login requests read the SSO snapshot while a super admin rewrites it; run
@@ -234,7 +189,7 @@ func TestSSOParameterDeleteIsLive(t *testing.T) {
 func TestSSOSnapshotConcurrentSaveAndList(t *testing.T) {
 	r := require.New(t)
 	env := newSSOLiveEnv(t)
-	env.saveOIDC(t)
+	env.saveGitHub(t)
 
 	stop := make(chan struct{})
 
@@ -264,11 +219,11 @@ func TestSSOSnapshotConcurrentSaveAndList(t *testing.T) {
 	}
 
 	for i := range 20 {
-		env.set(t, string(systemconfig.KeyOIDCEnabled), i%2 == 0, false)
+		env.set(t, string(systemconfig.KeyGitHubEnabled), i%2 == 0, false)
 	}
 
 	close(stop)
 	wg.Wait()
 
-	r.NotContains(env.providerTypes(t), "oidc", "the last save (i=19) disabled OIDC")
+	r.NotContains(env.providerTypes(t), "github", "the last save (i=19) disabled GitHub")
 }

@@ -12,15 +12,17 @@ import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 
 import { Logo } from "@/components/ui/logo";
 import { AuthSplitLayout } from "@/components/layout/auth-split-layout";
-import { ApiError } from "@/api/client";
+import { ApiError, type SSOProvider } from "@/api/client";
 import { useProviders, useRegister } from "@/api/hooks";
 import { OAuthProviderButtons } from "@/components/auth/oauth-provider-buttons";
+import { ProviderSignIn } from "@/components/auth/provider-sign-in";
 import { ResendConfirmation } from "@/components/auth/resend-confirmation";
 import { SignupLegalNotice } from "@/components/auth/signup-legal-notice";
 import { accountRefusal } from "@/lib/account-refusal";
 import { signUpProviders } from "@/lib/sign-up-providers";
 import { clearSignupAttribution, readSignupAttribution } from "@/lib/attribution";
 import { browserTimezone } from "@/lib/languages";
+import { requiredProvider } from "@/lib/oauth-error";
 
 export const Route = createFileRoute("/orgs/$org/register")({
   component: RegisterPage,
@@ -37,6 +39,7 @@ function RegisterPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [requiredSso, setRequiredSso] = useState<SSOProvider>();
   const emailRef = useRef<HTMLInputElement>(null);
   const [success, setSuccess] = useState(false);
   // The card's title doubles as the page heading; mirror it in the tab title.
@@ -51,6 +54,7 @@ function RegisterPage() {
     e.preventDefault();
     setError(null);
     setEmailError(null);
+    setRequiredSso(undefined);
 
     if (password.length < 8) {
       setError(t("auth:passwordTooShort"));
@@ -75,7 +79,10 @@ function RegisterPage() {
       clearSignupAttribution();
       setSuccess(true);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 429) {
+      const provider = requiredProvider(err);
+      if (provider) {
+        setRequiredSso(provider);
+      } else if (err instanceof ApiError && err.status === 429) {
         // Per-IP sign-up limits (server setting
         // auth.registration_max_pending_per_ip): the once-a-minute one sends
         // Retry-After, the unconfirmed-sign-ups one does not.
@@ -143,6 +150,8 @@ function RegisterPage() {
           </p>
         </CardHeader>
         <CardContent>
+          {requiredSso && <ProviderSignIn provider={requiredSso} org={org} />}
+
           {error && (
             <Alert variant="destructive" className="mb-4">
               <AlertCircle className="h-4 w-4" />

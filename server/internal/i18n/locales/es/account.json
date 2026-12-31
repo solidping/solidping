@@ -243,5 +243,44 @@
     "title": "Su proveedor de identidad no ha podido retirar a una persona",
     "body": "Su proveedor de identidad ha intentado retirar a {person} de {org}. SolidPing lo ha rechazado porque es la última persona propietaria o administradora: nadie podría gestionar ya la organización. Asigne este rol a otra persona y vuelva a retirarla desde su proveedor de identidad.",
     "cta": "Abrir los miembros"
+  },
+  "orgDomainFailing": {
+    "subject": "El registro DNS de {domain} ha desaparecido",
+    "preheader": "Vuelva a añadirlo antes del {date} para que el dominio siga verificado.",
+    "title": "El registro DNS que demuestra {domain} ha desaparecido",
+    "body": "SolidPing ya no encuentra el registro TXT que demuestra que {domain} pertenece a {org}. Vuelva a añadirlo antes del {date}. Después, el dominio dejará de estar verificado y sus cuentas no podrán iniciar sesión con su proveedor de identidad.",
+    "name": "Nombre del registro TXT:",
+    "value": "Valor del registro TXT:",
+    "cta": "Abrir la configuración del proveedor de identidad"
+  },
+  "orgDomainLost": {
+    "subject": "{domain} ya no está verificado",
+    "preheader": "Sus cuentas ya no pueden iniciar sesión con su proveedor de identidad.",
+    "title": "{domain} ya no está verificado",
+    "body": "El registro TXT que demuestra que {domain} pertenece a {org} ha desaparecido, así que SolidPing ya no confía en su proveedor de identidad para esas cuentas. Todavía pueden iniciar sesión de otra forma, por ejemplo tras restablecer la contraseña. Para verificar de nuevo el dominio, vuelva a añadir el registro y compruébelo en la configuración."
+  },
+  "ssoSecret": {
+    "subject": "El secreto de cliente de {provider} caduca el {date}",
+    "preheader": "Después, nadie podrá iniciar sesión con {provider}.",
+    "title": "El secreto de cliente de su proveedor de identidad está a punto de caducar",
+    "body": "El secreto de cliente de {provider} caduca el {date}. Después, nadie podrá iniciar sesión con {provider}.",
+    "fix": "Cree un nuevo secreto de cliente en su proveedor de identidad e introdúzcalo en la configuración. El actual sigue en uso hasta que haya probado y activado el nuevo.",
+    "cta": "Abrir la configuración del proveedor de identidad"
+  },
+  "accountManaged": {
+    "subject": "{org} gestiona ahora tu cuenta de SolidPing",
+    "preheader": "A partir de ahora, inicia sesión con {provider}.",
+    "title": "Inicia sesión con {provider}",
+    "body": "{org} gestiona ahora las cuentas de SolidPing de {domain}, incluida la tuya. A partir de ahora inicias sesión con {provider}: una contraseña u otro botón de inicio de sesión ya no abre tu cuenta.",
+    "kept": "Tus organizaciones, tu configuración y tus tokens de API no cambian.",
+    "contact": "{person} ha activado esta gestión y puede responder a tus preguntas.",
+    "cta": "Iniciar sesión con {provider}",
+    "owner": "Como propietario de {org}, también puedes iniciar sesión con una contraseña y la verificación en dos pasos, o con una llave de acceso, por ejemplo si {provider} no funciona."
+  },
+  "accountManagedReset": {
+    "subject": "Inicia sesión en SolidPing con {provider}",
+    "preheader": "Una contraseña no abre tu cuenta.",
+    "body": "Has pedido una nueva contraseña de SolidPing. {org} gestiona las cuentas de {domain}, así que la tuya se abre con {provider} y no con una contraseña.",
+    "ignore": "Si no lo has solicitado, puedes ignorar este correo. No cambiará nada."
   }
 }

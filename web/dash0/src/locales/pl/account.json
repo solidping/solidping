@@ -196,7 +196,8 @@
     "signOutOthersSuccess_few": "Wylogowano {{count}} inne sesje",
     "signOutOthersSuccess_many": "Wylogowano {{count}} innych sesji",
     "signOutOthersSuccess_other": "Wylogowano {{count}} innej sesji",
-    "failedSignOutOthers": "Nie udało się wylogować pozostałych sesji"
+    "failedSignOutOthers": "Nie udało się wylogować pozostałych sesji",
+    "methodOrgOidc": "SSO organizacji"
   },
   "organizations": {
     "title": "Organizacje",
@@ -410,6 +411,10 @@
       "wrongPassword": "Obecne hasło jest nieprawidłowe.",
       "invalid": "Wpisz prawidłowy adres e-mail."
     }
+  },
+  "managed": {
+    "email": "{{organization}} zarządza kontami w domenie {{domain}}. Twój adres e-mail pochodzi z {{provider}}.",
+    "security": "{{organization}} zarządza kontami w domenie {{domain}}: logujesz się przez {{provider}}. Hasło lub klucz dostępu (passkey) otwiera tylko konto właściciela, na przykład gdy {{provider}} nie działa."
   },
   "emailLanguage": {
     "title": "Język e-maili",

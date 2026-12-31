@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,14 +38,6 @@ type FieldKind =
   | "botToken"
   | "tenantId"
   | "displayName"
-  | "issuerUrl"
-  | "scopes"
-  | "emailClaim"
-  | "nameClaim"
-  | "avatarClaim"
-  | "groupsClaim"
-  | "superAdminGroups"
-  | "orgAdminGroups"
   | "idpMetadataUrl"
   | "idpMetadataXml"
   | "spEntityId"
@@ -145,63 +137,6 @@ const providers: ProviderConfig[] = [
     ],
   },
   {
-    name: "Generic OIDC",
-    enabledKey: "auth.oidc.enabled",
-    fields: [
-      {
-        key: "auth.oidc.display_name",
-        labelKey: "displayName",
-        secret: false,
-        helpKey: "displayName",
-      },
-      {
-        key: "auth.oidc.issuer_url",
-        labelKey: "issuerUrl",
-        secret: false,
-        helpKey: "issuerUrl",
-      },
-      { key: "auth.oidc.client_id", labelKey: "clientId", secret: false },
-      { key: "auth.oidc.client_secret", labelKey: "clientSecret", secret: true },
-      { key: "auth.oidc.scopes", labelKey: "scopes", secret: false, helpKey: "scopes" },
-      {
-        key: "auth.oidc.email_claim",
-        labelKey: "emailClaim",
-        secret: false,
-        helpKey: "emailClaim",
-      },
-      {
-        key: "auth.oidc.name_claim",
-        labelKey: "nameClaim",
-        secret: false,
-        helpKey: "nameClaim",
-      },
-      {
-        key: "auth.oidc.avatar_claim",
-        labelKey: "avatarClaim",
-        secret: false,
-        helpKey: "avatarClaim",
-      },
-      {
-        key: "auth.oidc.groups_claim",
-        labelKey: "groupsClaim",
-        secret: false,
-        helpKey: "groupsClaim",
-      },
-      {
-        key: "auth.oidc.super_admin_groups",
-        labelKey: "superAdminGroups",
-        secret: false,
-        helpKey: "superAdminGroups",
-      },
-      {
-        key: "auth.oidc.org_admin_groups",
-        labelKey: "orgAdminGroups",
-        secret: false,
-        helpKey: "orgAdminGroups",
-      },
-    ],
-  },
-  {
     name: "SAML 2.0",
     enabledKey: "auth.saml.enabled",
     // Neither metadata field alone is required — either fetching from a URL
@@ -290,7 +225,8 @@ const SAML_METADATA_PATH = "/api/v1/auth/saml/metadata";
 const SAML_ACS_PATH = "/api/v1/auth/saml/acs";
 
 function AuthSettingsPage() {
-  const { t } = useTranslation(["server", "common"]);
+  const { t } = useTranslation(["server", "common", "identityProvider"]);
+  const { org } = Route.useParams();
   const { data: params, isLoading } = useSystemParameters();
   const setParam = useSetSystemParameter();
   // The live SSO providers, as the login page sees them: a provider saved
@@ -548,6 +484,29 @@ function AuthSettingsPage() {
               data-testid="local-login-enabled"
             />
           </div>
+        </CardHeader>
+      </Card>
+
+      <Card data-testid="identity-provider-link-card">
+        <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1.5">
+            <CardTitle className="text-lg">OpenID Connect</CardTitle>
+            <CardDescription>{t("identityProvider:serverIntro")}</CardDescription>
+          </div>
+          <Button
+            asChild
+            variant="outline"
+            className="shrink-0"
+            data-testid="identity-provider-link"
+          >
+            <Link
+              to="/orgs/$org/server/identity-provider"
+              params={{ org }}
+              data-testid="identity-provider-link"
+            >
+              {t("server:tabs.identityProvider")}
+            </Link>
+          </Button>
         </CardHeader>
       </Card>
 

@@ -2,24 +2,19 @@ package auth
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"strings"
-	"sync"
 	"time"
-
-	"github.com/coreos/go-oidc/v3/oidc"
-	"golang.org/x/oauth2"
 
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/idp"
+	"github.com/fclairamb/solidping/server/internal/systemconfig"
 )
 
 // Generic OIDC specific errors.
@@ -27,24 +22,14 @@ var (
 	ErrOIDCNotConfigured = errors.New("generic OIDC provider is not configured")
 	ErrOIDCDiscovery     = errors.New("oidc discovery failed")
 	ErrOIDCTokenExchange = errors.New("oidc token exchange failed")
-	ErrOIDCNoIDToken     = errors.New("oidc token response did not include an id_token")
 	ErrOIDCTokenInvalid  = errors.New("oidc id token validation failed")
 )
 
 const (
 	oidcOAuthStatePrefix = "oauth_state:oidc:"
 	oidcOAuthStateTTL    = 10 * time.Minute
-	oidcDiscoveryTimeout = 15 * time.Second
 
-	// oidcDefaultAvatarClaim is the standard OIDC claim name used when
-	// AvatarClaim is left blank. The email/name equivalents reuse the
-	// package's existing keyEmail/keyName constants (both already "email"
-	// and "name" respectively) rather than redeclaring them.
-	oidcDefaultAvatarClaim = "picture"
-
-	// oidcClaimEmailVerified is the standard OIDC claim indicating whether
-	// the IdP has verified the user's email address.
-	oidcClaimEmailVerified = "email_verified"
+	defaultConnectionName = "SSO"
 )
 
 // OIDCOAuthResult contains the result of a successful generic OIDC flow.
@@ -52,45 +37,15 @@ const (
 // finishProviderCallback.
 type OIDCOAuthResult = ProviderOutcome
 
-// oidcUserInfo is the set of claims extracted from a validated ID token, per
-// the configured (or default) claim mappings.
-type oidcUserInfo struct {
-	Subject string
-	Email   string
-	// EmailVerified is true only when the "email_verified" claim (of the ID
-	// token, or of the userinfo response for the same address) is present
-	// AND is an explicit `true` (boolean, or the string "true"). Unlike the other
-	// (fixed-catalog) providers, generic OIDC connects to an arbitrary,
-	// admin-chosen IdP, so a malicious or misconfigured issuer could assert
-	// any existing user's email. We therefore never default to "verified":
-	// an absent claim, a `false` claim, or a claim of the wrong type
-	// (e.g. the string "false", which some real IdPs emit) all count as
-	// unverified. This mirrors google_service.go/discord_service.go, which
-	// also reject the login outright when the provider doesn't assert a
-	// verified email — see the `!EmailVerified` check in HandleCallback.
-	EmailVerified bool
-	Name          string
-	AvatarURL     string
-	// Groups is the IdP groups claim (config.OIDCOAuthConfig.GroupsClaim),
-	// read from the validated ID token only — see parseGroupsClaim.
-	Groups []string
-}
-
-// OIDCOAuthService handles generic OpenID Connect authentication logic.
-//
-// Exactly one issuer is supported (spec 2026-07-08-08, part 1 — global-only,
-// single instance). Discovery and the JWKS key set are cached in-process and
-// only re-fetched when the configured issuer URL changes, so a super-admin
-// edit to the config takes effect on the next login without a restart.
+// OIDCOAuthService signs people in with the OpenID Connect provider of the
+// server: the connection without an organization (spec 2026-12-31-01), or what
+// SP_OIDC_* says. The protocol is in internal/idp, shared with the connections
+// of the organizations; the settings are served by internal/handlers/sso.
 type OIDCOAuthService struct {
 	db          db.Service
 	cfg         *config.Config
 	authService *Service
-	httpClient  *http.Client
-
-	mu           sync.Mutex
-	cachedIssuer string
-	provider     *oidc.Provider
+	providers   *idp.Client
 }
 
 // NewOIDCOAuthService creates a new generic OIDC service.
@@ -99,39 +54,80 @@ func NewOIDCOAuthService(dbService db.Service, cfg *config.Config, authService *
 		db:          dbService,
 		cfg:         cfg,
 		authService: authService,
-		httpClient:  &http.Client{Timeout: defaultTimeout},
+		providers:   idp.NewServerClient(),
 	}
 }
 
-// GenerateOAuthState creates a new OAuth state and stores it in the database.
-func (s *OIDCOAuthService) GenerateOAuthState(ctx context.Context, redirectURI, orgSlug string) (string, error) {
-	nonceBytes := make([]byte, 32)
-	if _, err := rand.Read(nonceBytes); err != nil {
-		return "", fmt.Errorf("failed to generate nonce: %w", err)
+// ServerCallbackURL is the redirect URI of the provider of the server.
+func ServerCallbackURL(baseURL string) string {
+	return baseURL + "/api/v1/auth/oidc/callback"
+}
+
+// ServerProvider is the provider of the server, ready to sign somebody in. An
+// address only counts when it says that it is verified: unlike the provider of
+// an organization, it can open any account.
+func ServerProvider(oidcCfg *config.OIDCOAuthConfig, baseURL string) *idp.Provider {
+	settings := systemconfig.OIDCSettings(oidcCfg)
+	settings.Issuer = strings.TrimSpace(settings.Issuer)
+
+	return &idp.Provider{
+		Settings: settings, ClientSecret: oidcCfg.ClientSecret,
+		RedirectURL:        ServerCallbackURL(baseURL),
+		NeedsVerifiedEmail: true, NeedsGroups: groupMappingConfigured(oidcCfg),
+	}
+}
+
+func (s *OIDCOAuthService) provider() (*idp.Provider, error) {
+	// One snapshot for the whole request (spec 2026-11-25-02).
+	oidcCfg := s.cfg.SSO().OIDC
+	if !oidcCfg.Configured() {
+		return nil, ErrOIDCNotConfigured
 	}
 
-	nonce := base64.URLEncoding.EncodeToString(nonceBytes)
+	return ServerProvider(&oidcCfg, s.cfg.Server.BaseURL), nil
+}
 
-	state := OAuthState{
-		Nonce:       nonce,
+// startLogin returns the address that signs somebody in at the provider.
+func (s *OIDCOAuthService) startLogin(ctx context.Context, redirectURI, orgSlug string) (string, error) {
+	provider, err := s.provider()
+	if err != nil {
+		return "", err
+	}
+
+	flow := idp.NewFlow()
+
+	target, err := s.providers.AuthorizeURL(ctx, provider, flow, "")
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrOIDCDiscovery, err)
+	}
+
+	return target, s.storeOAuthState(ctx, flow, redirectURI, orgSlug)
+}
+
+// storeOAuthState keeps what the callback needs to finish the flow.
+func (s *OIDCOAuthService) storeOAuthState(
+	ctx context.Context, flow *idp.Flow, redirectURI, orgSlug string,
+) error {
+	stateJSON, err := json.Marshal(OAuthState{
+		Nonce:       flow.State,
 		RedirectURI: redirectURI,
 		OrgSlug:     orgSlug,
 		CreatedAt:   time.Now().Unix(),
-	}
-
-	stateJSON, err := json.Marshal(state)
+		TokenNonce:  flow.Nonce,
+		Verifier:    flow.Verifier,
+	})
 	if err != nil {
-		return "", fmt.Errorf("failed to marshal state: %w", err)
+		return fmt.Errorf("failed to marshal state: %w", err)
 	}
 
 	stateValue := &models.JSONMap{keyState: string(stateJSON)}
 	ttl := oidcOAuthStateTTL
 
-	if err := s.db.SetStateEntry(ctx, nil, oidcOAuthStatePrefix+nonce, stateValue, &ttl); err != nil {
-		return "", fmt.Errorf("failed to store state: %w", err)
+	if err := s.db.SetStateEntry(ctx, nil, oidcOAuthStatePrefix+flow.State, stateValue, &ttl); err != nil {
+		return fmt.Errorf("failed to store state: %w", err)
 	}
 
-	return nonce, nil
+	return nil
 }
 
 // ValidateOAuthState validates and consumes an OAuth state.
@@ -161,153 +157,54 @@ func (s *OIDCOAuthService) ValidateOAuthState(ctx context.Context, stateParam st
 	return &state, nil
 }
 
-// providerAndVerifier lazily performs OIDC discovery against the configured
-// issuer URL (and fetches its JWKS lazily, on first token verification) and
-// caches the result until the issuer URL changes.
-func (s *OIDCOAuthService) providerAndVerifier(ctx context.Context) (*oidc.Provider, *oidc.IDTokenVerifier, error) {
-	// One snapshot for the whole lookup (spec 2026-11-25-02).
-	oidcCfg := s.cfg.SSO().OIDC
-
-	issuer := strings.TrimSpace(oidcCfg.IssuerURL)
-	if !oidcCfg.Enabled || issuer == "" || oidcCfg.ClientID == "" || oidcCfg.ClientSecret == "" {
-		return nil, nil, ErrOIDCNotConfigured
-	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if s.provider == nil || s.cachedIssuer != issuer {
-		discoveryCtx, cancel := context.WithTimeout(ctx, oidcDiscoveryTimeout)
-		defer cancel()
-
-		discoveryCtx = oidc.ClientContext(discoveryCtx, s.httpClient)
-
-		provider, err := oidc.NewProvider(discoveryCtx, issuer)
-
-		// go-oidc fetches the same discovery document with or without a
-		// trailing slash, then demands the advertised issuer match byte for
-		// byte. Providers disagree on the slash (Authentik adds it, Keycloak
-		// does not), so accept the advertised form when that is the only
-		// difference. ID tokens are still checked exactly against it.
-		var mismatch *oidc.IssuerMismatchError
-		if errors.As(err, &mismatch) &&
-			strings.TrimSuffix(mismatch.Discovered, "/") == strings.TrimSuffix(issuer, "/") {
-			provider, err = oidc.NewProvider(discoveryCtx, mismatch.Discovered)
-		}
-
-		if err != nil {
-			return nil, nil, fmt.Errorf("%w: %w", ErrOIDCDiscovery, err)
-		}
-
-		s.provider = provider
-		s.cachedIssuer = issuer
-	}
-
-	// ClientID check is mandatory (SkipClientIDCheck stays false): this is
-	// what ties the validated token to *our* client registration with the
-	// IdP, not just any client of the same issuer.
-	verifier := s.provider.Verifier(&oidc.Config{ClientID: oidcCfg.ClientID})
-
-	return s.provider, verifier, nil
-}
-
-// oauth2Config builds the OAuth2 client config for the current provider,
-// performing discovery if not already cached.
-func (s *OIDCOAuthService) oauth2Config(ctx context.Context) (*oauth2.Config, error) {
-	provider, _, err := s.providerAndVerifier(ctx)
+// HandleCallback finishes a sign-in: it trades the code for the person who
+// signed in at the provider, whose ID token is checked by idp.Client, and
+// opens or creates their account.
+func (s *OIDCOAuthService) HandleCallback(
+	ctx context.Context, code string, state *OAuthState,
+) (*OIDCOAuthResult, error) {
+	provider, err := s.provider()
 	if err != nil {
 		return nil, err
 	}
 
-	scopes := s.scopes()
-	oidcCfg := s.cfg.SSO().OIDC
-
-	return &oauth2.Config{
-		ClientID:     oidcCfg.ClientID,
-		ClientSecret: oidcCfg.ClientSecret,
-		Endpoint:     provider.Endpoint(),
-		RedirectURL:  s.getCallbackURL(),
-		Scopes:       scopes,
-	}, nil
-}
-
-// scopes returns the configured scope list, always including "openid".
-func (s *OIDCOAuthService) scopes() []string {
-	fields := strings.Fields(s.cfg.SSO().OIDC.Scopes)
-	if len(fields) == 0 {
-		return []string{oidc.ScopeOpenID, keyEmail, "profile"}
-	}
-
-	for _, sc := range fields {
-		if sc == oidc.ScopeOpenID {
-			return fields
-		}
-	}
-
-	return append([]string{oidc.ScopeOpenID}, fields...)
-}
-
-// HandleCallback processes the OAuth callback from the generic OIDC provider:
-// exchanges the code, validates the ID token (issuer, audience, signature via
-// JWKS, expiry), maps claims, and resolves/creates the local user.
-func (s *OIDCOAuthService) HandleCallback(ctx context.Context, code, orgSlug string) (*OIDCOAuthResult, error) {
-	oauth2Cfg, err := s.oauth2Config(ctx)
+	connection, err := s.connection(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	exchangeCtx := oidc.ClientContext(ctx, s.httpClient)
-
-	token, err := oauth2Cfg.Exchange(exchangeCtx, code)
+	person, err := s.providers.Finish(ctx, provider,
+		&idp.Flow{State: state.Nonce, Nonce: state.TokenNonce, Verifier: state.Verifier}, code)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrOIDCTokenExchange, err)
+		failure := idp.AsError(err)
+		refusal := idp.Refusal{Reason: failure.Reason, Detail: failure.Detail, Cause: err}
+		refusal.Record(ctx, s.db, connection)
+
+		return nil, oidcFailure(failure)
 	}
 
-	rawIDToken, ok := token.Extra("id_token").(string)
-	if !ok || rawIDToken == "" {
-		return nil, ErrOIDCNoIDToken
-	}
+	if reason := CheckServerPerson(person); reason != "" {
+		refusal := idp.Refusal{Reason: reason, Email: person.Email}
+		refusal.Record(ctx, s.db, connection)
 
-	_, verifier, err := s.providerAndVerifier(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	// This is the security-critical step: Verify checks the signature
-	// against the IdP's published JWKS, the issuer, the audience (our
-	// client ID), and the expiry.
-	idToken, err := verifier.Verify(exchangeCtx, rawIDToken)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrOIDCTokenInvalid, err)
-	}
-
-	var claims map[string]any
-	if claimsErr := idToken.Claims(&claims); claimsErr != nil {
-		return nil, fmt.Errorf("%w: failed to parse claims: %w", ErrOIDCTokenInvalid, claimsErr)
-	}
-
-	userInfo := s.mapClaims(idToken.Subject, claims)
-
-	if emailErr := s.requireVerifiedEmail(ctx, exchangeCtx, token, userInfo); emailErr != nil {
-		return nil, emailErr
+		return nil, ErrEmailNotVerified
 	}
 
 	// Look up organization by slug
-	org, err := s.db.GetOrganizationBySlug(ctx, orgSlug)
+	org, err := s.db.GetOrganizationBySlug(ctx, state.OrgSlug)
 	if err != nil {
 		return nil, fmt.Errorf("organization not found: %w", err)
 	}
 
-	// Find or create user
-	user, _, err := s.findOrCreateUser(ctx, userInfo)
+	user, err := s.openAccount(ctx, connection, person)
 	if err != nil {
 		return nil, fmt.Errorf("failed to find/create user: %w", err)
 	}
 
-	// IdP group → role mapping (spec 2026-11-21-02). The groups come from
-	// the ID token verified above, merged with the userinfo response of the
-	// same token exchange; never from the request or the state.
-	roleChanges, syncErr := s.applyGroupMapping(ctx, exchangeCtx, token, userInfo, user, org)
+	// IdP group → role mapping (spec 2026-11-21-02). The groups come from the
+	// verified ID token, merged with the userinfo response of the same token
+	// exchange; never from the request or the state.
+	roleChanges, syncErr := s.syncGroupRoles(ctx, user, org, person.Groups)
 	if syncErr != nil {
 		return nil, syncErr
 	}
@@ -327,249 +224,172 @@ func (s *OIDCOAuthService) HandleCallback(ctx context.Context, code, orgSlug str
 	return outcome, nil
 }
 
-// requireVerifiedEmail completes the email claims from the userinfo endpoint
-// when the ID token lacks them, then rejects the login unless the IdP
-// asserts a verified email.
-func (s *OIDCOAuthService) requireVerifiedEmail(
-	ctx, exchangeCtx context.Context, token *oauth2.Token, userInfo *oidcUserInfo,
-) error {
-	// Many IdPs (Authelia, Authentik, Keycloak with some client scopes…)
-	// keep the ID token minimal and only expose email/email_verified on the
-	// userinfo endpoint. Complete the missing claims from there.
-	if userInfo.Email == "" || !userInfo.EmailVerified {
-		s.completeFromUserInfo(userInfo, s.userInfoClaims(exchangeCtx, token, userInfo.Subject))
+// oidcFailure is the error the sign-in page explains.
+func oidcFailure(failure *idp.Error) error {
+	if failure.Reason == idp.ReasonTokenInvalid {
+		return fmt.Errorf("%w: %w", ErrOIDCTokenInvalid, failure)
 	}
 
-	if userInfo.Email == "" {
-		slog.WarnContext(ctx, "OIDC login rejected: no email claim in the ID token nor the userinfo response",
-			"email_claim", s.emailClaimName())
-
-		return ErrEmailNotVerified
-	}
-
-	// Reject outright (never silently create/link a user) unless the IdP
-	// explicitly asserts a verified email, consistent with Google/Discord's
-	// handling of their own !EmailVerified case. See oidcUserInfo.EmailVerified
-	// for why this doesn't default to "verified" when the claim is missing or
-	// of the wrong type.
-	if !userInfo.EmailVerified {
-		slog.WarnContext(ctx, "OIDC login rejected: the IdP does not assert email_verified=true",
-			"email", userInfo.Email)
-
-		return ErrEmailNotVerified
-	}
-
-	return nil
+	return fmt.Errorf("%w: %w", ErrOIDCTokenExchange, failure)
 }
 
-// userInfoGroups reads the groups claim from the IdP's userinfo endpoint,
-// called with the access token of the verified exchange. Some IdPs only put
-// groups there. Best-effort: no endpoint, an error, or a response whose
-// subject differs from the ID token's yields no group.
-func (s *OIDCOAuthService) userInfoGroups(ctx context.Context, token *oauth2.Token, subject string) []string {
-	claims := s.userInfoClaims(ctx, token, subject)
-	if claims == nil {
-		return nil
-	}
-
-	return parseGroupsClaim(claims[groupsClaimName(&s.cfg.SSO().OIDC)])
-}
-
-// userInfoClaims returns the claims of the IdP's userinfo endpoint, called
-// with the access token of the verified exchange. Best-effort: no endpoint,
-// an error, or a response whose subject differs from the ID token's (OIDC
-// Core 5.3.2: such a response must not be used) yields nil.
-func (s *OIDCOAuthService) userInfoClaims(ctx context.Context, token *oauth2.Token, subject string) map[string]any {
-	provider, _, err := s.providerAndVerifier(ctx)
-	if err != nil || provider.UserInfoEndpoint() == "" {
-		return nil
-	}
-
-	info, err := provider.UserInfo(ctx, oauth2.StaticTokenSource(token))
+// CheckServerPerson says why somebody the provider of the server signed in is
+// refused, "" when they are not. The address is never taken as verified for
+// want of an answer: anybody could name the address of an existing account.
+func CheckServerPerson(person *idp.Person) idp.Reason {
+	address, err := normalizeEmail(person.Email)
 	if err != nil {
-		slog.WarnContext(ctx, "OIDC userinfo request failed, using the ID token claims only", "error", err)
-
-		return nil
+		return idp.ReasonEmailMissing
 	}
 
-	if info.Subject != subject {
-		slog.WarnContext(ctx, "OIDC userinfo subject differs from the ID token's, ignoring its claims")
+	person.Email = address
 
-		return nil
-	}
-
-	var claims map[string]any
-	if err := info.Claims(&claims); err != nil {
-		return nil
-	}
-
-	return claims
-}
-
-// completeFromUserInfo fills the email and its verification from the
-// userinfo claims when the ID token lacks them. The ID token's email wins;
-// the userinfo email_verified only counts for that same address, so a
-// userinfo answer can never verify an email it did not assert.
-func (s *OIDCOAuthService) completeFromUserInfo(info *oidcUserInfo, claims map[string]any) {
-	if claims == nil {
-		return
-	}
-
-	email := claimString(claims, s.emailClaimName())
-
-	if info.Email == "" && email != "" {
-		info.Email = email
-		info.EmailVerified = false
-
-		if info.Name == "" {
-			info.Name = claimString(claims, s.nameClaimName())
-		}
-	}
-
-	if !info.EmailVerified && email != "" && strings.EqualFold(email, info.Email) {
-		info.EmailVerified = claimVerified(claims[oidcClaimEmailVerified])
-	}
-
-	if info.Name == "" {
-		info.Name = info.Email
-	}
-}
-
-func (s *OIDCOAuthService) emailClaimName() string {
-	if c := s.cfg.SSO().OIDC.EmailClaim; c != "" {
-		return c
-	}
-
-	return keyEmail
-}
-
-func (s *OIDCOAuthService) nameClaimName() string {
-	if c := s.cfg.SSO().OIDC.NameClaim; c != "" {
-		return c
-	}
-
-	return keyName
-}
-
-// claimVerified reports whether an email_verified claim value asserts a
-// verified address: the JSON boolean true, or the string "true" that some
-// IdPs (AWS Cognito, some ADFS setups) emit. Anything else is unverified.
-func claimVerified(v any) bool {
-	switch val := v.(type) {
-	case bool:
-		return val
-	case string:
-		return strings.EqualFold(val, "true")
-	default:
-		return false
-	}
-}
-
-// mapClaims extracts email/name/avatar from the validated ID token's claims,
-// using the configured claim names with standard-claim fallbacks.
-func (s *OIDCOAuthService) mapClaims(subject string, claims map[string]any) *oidcUserInfo {
-	emailClaim := s.emailClaimName()
-	nameClaim := s.nameClaimName()
-
-	avatarClaim := s.cfg.SSO().OIDC.AvatarClaim
-	if avatarClaim == "" {
-		avatarClaim = oidcDefaultAvatarClaim
-	}
-
-	info := &oidcUserInfo{
-		Subject:   subject,
-		Email:     claimString(claims, emailClaim),
-		Name:      claimString(claims, nameClaim),
-		AvatarURL: claimString(claims, avatarClaim),
-		Groups:    parseGroupsClaim(claims[groupsClaimName(&s.cfg.SSO().OIDC)]),
-	}
-
-	// Only an explicit `true` (boolean, or the string "true") counts as
-	// verified. A missing claim, a `false` claim, or any other value leave
-	// EmailVerified at its zero value (false) — see the field doc on
-	// oidcUserInfo for the rationale.
-	info.EmailVerified = claimVerified(claims[oidcClaimEmailVerified])
-
-	if info.Name == "" {
-		info.Name = info.Email
-	}
-
-	return info
-}
-
-// claimString reads a string-valued claim, returning "" when absent or of
-// another type.
-func claimString(claims map[string]any, key string) string {
-	if v, ok := claims[key].(string); ok {
-		return v
+	if person.EmailCheck != idp.EmailVerified {
+		return idp.ReasonEmailNotVerified
 	}
 
 	return ""
 }
 
-// findOrCreateUser finds or creates a user by generic OIDC identity.
-func (s *OIDCOAuthService) findOrCreateUser(ctx context.Context, userInfo *oidcUserInfo) (*models.User, bool, error) {
-	// created reports whether THIS call minted the account.
-	var created bool
+// recordProviderError keeps the error a person came back with.
+func (s *OIDCOAuthService) recordProviderError(ctx context.Context, failure *idp.Error) {
+	connection, err := s.connection(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to record a refused sign-in", "error", err)
 
-	// Check by OIDC subject first (via user_providers)
-	provider, err := s.db.GetUserProviderByProviderID(ctx, models.ProviderTypeOIDC, userInfo.Subject)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return nil, false, fmt.Errorf("failed to get user provider: %w", err)
+		return
 	}
 
-	if err == nil && provider != nil {
-		// A link pointing at a soft-deleted user is stale: it is cleared
-		// and we fall through to the email lookup / create path rather
-		// than failing this login (and every later one) forever.
-		user, resolveErr := ResolveLinkedUser(ctx, s.db, models.ProviderTypeOIDC, userInfo.Subject, provider)
-		if resolveErr != nil {
-			return nil, false, resolveErr
-		}
-
-		if user != nil {
-			return user, false, nil
-		}
-
-		provider = nil
-	}
-
-	// Check by email
-	user, err := s.db.GetUserByEmail(ctx, userInfo.Email)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return nil, false, fmt.Errorf("failed to get user by email: %w", err)
-	}
-
-	// Create new user if not found
-	if user == nil {
-		created = true
-		user = models.NewUser(userInfo.Email)
-		user.Name = userInfo.Name
-		user.AvatarURL = userInfo.AvatarURL
-
-		now := time.Now()
-		user.EmailVerifiedAt = &now
-
-		// Routed through the package's single account-creation chokepoint so
-		// the user_signed_up product event fires for SSO signups too.
-		if err := createUserAndCapture(ctx, s.db, user, signupMethodOIDC); err != nil {
-			return nil, false, fmt.Errorf("failed to create user: %w", err)
-		}
-	}
-
-	// Link OIDC provider if not already linked
-	if provider == nil {
-		provider = models.NewUserProvider(user.UID, models.ProviderTypeOIDC, userInfo.Subject)
-
-		if err := s.db.CreateUserProvider(ctx, provider); err != nil {
-			return nil, false, fmt.Errorf("failed to create user provider: %w", err)
-		}
-	}
-
-	return user, created, nil
+	refusal := idp.Refusal{Reason: failure.Reason, Detail: failure.Detail}
+	refusal.Record(ctx, s.db, connection)
 }
 
-// getCallbackURL returns the OAuth callback URL for the generic OIDC provider.
-func (s *OIDCOAuthService) getCallbackURL() string {
-	return s.cfg.Server.BaseURL + "/api/v1/auth/oidc/callback"
+// connection is the row the accounts are linked to. A provider set up by the
+// environment alone gets one at the first sign-in.
+func (s *OIDCOAuthService) connection(ctx context.Context) (*models.SSOConnection, error) {
+	return ServerConnection(ctx, s.db, s.cfg)
+}
+
+// ServerConnection returns the connection of the server, and creates it when
+// there is none.
+func ServerConnection(ctx context.Context, store db.Service, cfg *config.Config) (*models.SSOConnection, error) {
+	connection, err := store.GetSSOConnection(ctx, "")
+	if errors.Is(err, sql.ErrNoRows) {
+		name := strings.TrimSpace(cfg.SSO().OIDC.DisplayName)
+		if name == "" {
+			name = defaultConnectionName
+		}
+
+		connection, err = store.EnsureServerSSOConnection(ctx, models.NewSSOConnection("", name))
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to get the connection of the server: %w", err)
+	}
+
+	return connection, nil
+}
+
+// ServerAccount is what a sign-in with the provider of the server opens.
+type ServerAccount struct {
+	// User is nil when the account has to be created.
+	User *models.User
+	// Identity is the link of the person, nil when there is none.
+	Identity *models.SSOIdentity
+	// Stale is a link that has to go first.
+	Stale *models.SSOIdentity
+}
+
+// FindServerAccount looks for the account of a person: the one they are linked
+// to, or else the one that has their verified address.
+func FindServerAccount(
+	ctx context.Context, store db.Service, connectionUID, subject, address string,
+) (*ServerAccount, error) {
+	found := &ServerAccount{}
+
+	identity, err := store.GetSSOIdentity(ctx, connectionUID, subject)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("failed to get the identity: %w", err)
+	}
+
+	if err == nil {
+		user, userErr := store.GetUser(ctx, identity.UserUID)
+		if userErr == nil {
+			found.User, found.Identity = user, identity
+
+			return found, nil
+		}
+
+		if !errors.Is(userErr, sql.ErrNoRows) {
+			return nil, fmt.Errorf("failed to get user behind the identity: %w", userErr)
+		}
+
+		// The account was deleted: the person starts again.
+		found.Stale = identity
+	}
+
+	user, err := store.GetUserByEmail(ctx, address)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && user == nil) {
+		return found, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to get user by email: %w", err)
+	}
+
+	found.User = user
+
+	links, err := store.ListSSOIdentitiesByUsers(ctx, []string{user.UID})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list the identities: %w", err)
+	}
+
+	// The provider vouches for the address, so the account follows it to the
+	// subject that has it now.
+	for _, link := range links {
+		if link.ConnectionUID == connectionUID {
+			found.Stale = link
+		}
+	}
+
+	return found, nil
+}
+
+// openAccount returns the account of a person, created or linked if needed.
+func (s *OIDCOAuthService) openAccount(
+	ctx context.Context, connection *models.SSOConnection, person *idp.Person,
+) (*models.User, error) {
+	found, err := FindServerAccount(ctx, s.db, connection.UID, person.Subject, person.Email)
+	if err != nil {
+		return nil, err
+	}
+
+	if found.Identity != nil {
+		found.Identity.Email, found.Identity.LastSignInAt = person.Email, time.Now()
+		if err = s.db.SaveSSOIdentity(ctx, found.Identity); err != nil {
+			return nil, fmt.Errorf("failed to update the identity: %w", err)
+		}
+
+		return found.User, nil
+	}
+
+	if found.Stale != nil {
+		if err = s.db.DeleteSSOIdentities(ctx, connection.UID, found.Stale.UserUID); err != nil {
+			return nil, fmt.Errorf("failed to clear the old identity: %w", err)
+		}
+	}
+
+	user := found.User
+	if user == nil {
+		if user, err = s.authService.CreateSSOUser(ctx, connection, person.Email, person.Name, person.AvatarURL); err != nil {
+			return nil, err
+		}
+	}
+
+	identity := models.NewSSOIdentity(connection.UID, user.UID, person.Subject, person.Email)
+	if err = s.db.SaveSSOIdentity(ctx, identity); err != nil {
+		return nil, fmt.Errorf("failed to create the identity: %w", err)
+	}
+
+	return user, nil
 }

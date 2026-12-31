@@ -134,12 +134,15 @@ function AuthCompletePage() {
 
         // Same funnel as a password login: stores the session, and sends a
         // flagged account straight to the forced password rotation.
-        await applyLoginResponse({ ...data, user: data.user, accessToken: data.accessToken });
+        const applied = await applyLoginResponse({
+          ...data,
+          user: data.user,
+          accessToken: data.accessToken,
+        });
         if (
-          data.user.mustChangePassword ||
-          data.user.ssoRequired?.length ||
-          data.user.twoFactorEnrollmentRequired ||
-          data.user.twoFactorStepUpRequired
+          applied.mustChangePassword ||
+          applied.ssoRequired ||
+          applied.twoFactorEnrollmentRequired
         ) {
           return;
         }

@@ -2,6 +2,9 @@ import { DASH_BASE } from "./base-path";
 import { setLastAuthMethod } from "./last-auth-method";
 import { isMonitorReturnTo } from "./pending-check";
 
+/** Where every provider sign-in starts. */
+const AUTH_API = "/api/v1/auth/";
+
 /**
  * Resolves where a just-authenticated user should land.
  *
@@ -35,6 +38,8 @@ import { isMonitorReturnTo } from "./pending-check";
  * - the invitation page (`{basepath}/invite/<token>`, see
  *   {@link isInviteReturnTo}). An existing account signs in to accept an
  *   invitation into an org it is not a member of yet (spec 2026-10-16-06).
+ * - the page that confirms the link to an identity provider
+ *   (`{basepath}/sso-link`, see {@link isSSOLinkReturnTo}).
  */
 export type LoginDestination =
   | { href: string }
@@ -77,6 +82,11 @@ export function resolveDestination(
   // The invited org is one the user is not a member of yet, so the org-match
   // rule would always drop it.
   if (isInviteReturnTo(returnTo, basepath)) {
+    return { href: returnTo };
+  }
+  // Whichever org the usual sign-in lands on, the link it came to confirm is
+  // the one of another sign-in (spec 2026-12-31-01).
+  if (isSSOLinkReturnTo(returnTo, basepath)) {
     return { href: returnTo };
   }
   // "Monitor this" deep link (spec 2026-10-14-03): org-less, so the org-match
@@ -230,6 +240,17 @@ export function isInviteReturnTo(
   return /^[A-Za-z0-9_-]+$/.test(token);
 }
 
+/** The org-less page that confirms the link to an identity provider. */
+export const SSO_LINK_PATH = "/sso-link";
+
+/** True when `returnTo` is exactly the page that confirms a link. */
+export function isSSOLinkReturnTo(
+  returnTo: string | undefined | null,
+  basepath: string,
+): returnTo is string {
+  return returnTo === `${basepath}${SSO_LINK_PATH}`;
+}
+
 /**
  * A short, informational notice the login page shows on arrival. Only the
  * listed values are honoured: the notice text is ours, never the URL's.
@@ -374,17 +395,25 @@ export function returnToOrg(returnTo: string, basepath: string): string | null {
 export function buildOAuthLoginUrl({
   org,
   providerType,
+  loginUrl,
   returnTo,
 }: {
   org: string;
   providerType: string;
+  /** The provider of an organization has its own address, which names the org. */
+  loginUrl?: string;
   returnTo?: string | null;
 }): string {
   const redirectURI = isOAuthAuthorizeReturnTo(returnTo)
     ? `${DASH_BASE}/orgs/${org}/login?returnTo=${encodeURIComponent(returnTo)}`
     : stripOAuthErrorParams(returnTo || `${DASH_BASE}/orgs/${org}`);
 
-  return `/api/v1/auth/${providerType}/login?org=${encodeURIComponent(org)}&redirect_uri=${encodeURIComponent(redirectURI)}`;
+  // Rebuilt on its prefix: whatever the answer says, the browser stays on this API.
+  if (loginUrl?.startsWith(AUTH_API)) {
+    return `${AUTH_API}${loginUrl.slice(AUTH_API.length)}?redirect_uri=${encodeURIComponent(redirectURI)}`;
+  }
+
+  return `${AUTH_API}${providerType}/login?org=${encodeURIComponent(org)}&redirect_uri=${encodeURIComponent(redirectURI)}`;
 }
 
 /**
@@ -404,6 +433,7 @@ export function buildOAuthLoginUrl({
 export function startOAuthLogin(params: {
   org: string;
   providerType: string;
+  loginUrl?: string;
   returnTo?: string | null;
 }): void {
   setLastAuthMethod(`oauth:${params.providerType}`);

@@ -286,6 +286,10 @@ func (h *PasskeyHandler) Delete(writer http.ResponseWriter, req *http.Request) e
 // translatePasskeyError maps service errors onto HTTP responses with
 // the contractual error codes from base/base.go.
 func (h *PasskeyHandler) translatePasskeyError(writer http.ResponseWriter, request *http.Request, err error) error {
+	if handled, writeErr := writeManaged(&h.HandlerBase, writer, request, err); handled {
+		return writeErr
+	}
+
 	switch {
 	case errors.Is(err, ErrWebAuthnNotConfigured):
 		return h.WriteError(writer, http.StatusServiceUnavailable,

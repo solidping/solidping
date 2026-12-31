@@ -192,7 +192,8 @@
     "signOutOthersConfirm": "Andere uitloggen",
     "signOutOthersSuccess_one": "{{count}} andere sessie uitgelogd",
     "signOutOthersSuccess_other": "{{count}} andere sessies uitgelogd",
-    "failedSignOutOthers": "Kan de andere sessies niet uitloggen"
+    "failedSignOutOthers": "Kan de andere sessies niet uitloggen",
+    "methodOrgOidc": "SSO van de organisatie"
   },
   "organizations": {
     "title": "Organisaties",
@@ -406,6 +407,10 @@
       "wrongPassword": "Het huidige wachtwoord is onjuist.",
       "invalid": "Voer een geldig e-mailadres in."
     }
+  },
+  "managed": {
+    "email": "{{organization}} beheert de accounts van {{domain}}. Je e-mailadres komt van {{provider}}.",
+    "security": "{{organization}} beheert de accounts van {{domain}}: je logt in met {{provider}}. Een wachtwoord of een passkey opent alleen het account van een eigenaar, bijvoorbeeld wanneer {{provider}} niet werkt."
   },
   "emailLanguage": {
     "title": "Taal van e-mails",

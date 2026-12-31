@@ -11,7 +11,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/email"
 )
@@ -91,7 +90,7 @@ func (e *scimEnv) audit(eventType models.EventType) []auditRow {
 
 func (e *scimEnv) newMember(email string, role models.MemberRole) *models.User {
 	e.t.Helper()
-	ctx := context.Background()
+	ctx := e.t.Context()
 
 	user := models.NewUser(email)
 	now := time.Now()
@@ -704,24 +703,6 @@ func TestSCIMAfterARename(t *testing.T) {
 
 	env.provision("alice@acme.com")
 	env.requireRole("alice@acme.com", models.MemberRoleUser)
-}
-
-// TestSCIMIsSelfHostedOnly: the hosted service refuses the connection.
-func TestSCIMIsSelfHostedOnly(t *testing.T) {
-	t.Parallel()
-
-	env := newSCIMEnv(t)
-	env.server.config.Deployment.Mode = config.DeploymentModeSaaS
-
-	status, out := env.call(http.MethodPost, "/scim/tokens", env.ownerToken, `{"name":"Okta"}`)
-	require.Equal(t, http.StatusForbidden, status)
-	require.Equal(t, "SCIM_UNAVAILABLE", out["code"])
-
-	status, out = env.call(http.MethodGet, "/scim", env.ownerToken, ``)
-	require.Equal(t, http.StatusOK, status)
-	require.Equal(t, false, out["available"])
-
-	env.mustSCIM(http.StatusUnauthorized, http.MethodGet, "/Users", ``)
 }
 
 func TestSCIMDiscoveryAndErrors(t *testing.T) {

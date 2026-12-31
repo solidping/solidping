@@ -186,5 +186,6 @@
   "section": "Bereich",
   "accessReview": "Zugriffsprüfung",
   "compliance": "Konformität",
-  "knowledge": "Wissen"
+  "knowledge": "Wissen",
+  "identityProvider": "Identitätsanbieter"
 }

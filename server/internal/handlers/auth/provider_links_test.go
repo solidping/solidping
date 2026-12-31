@@ -212,7 +212,6 @@ func TestEveryProviderHealsStaleUserLinks(t *testing.T) {
 	gitlab := NewGitLabOAuthService(dbService, cfg, authSvc)
 	google := NewGoogleOAuthService(dbService, cfg, authSvc)
 	microsoft := NewMicrosoftOAuthService(dbService, cfg, authSvc)
-	oidc := NewOIDCOAuthService(dbService, cfg, authSvc)
 	saml := NewSAMLService(dbService, cfg, authSvc)
 
 	cases := []struct {
@@ -246,14 +245,6 @@ func TestEveryProviderHealsStaleUserLinks(t *testing.T) {
 			signIn: func(ctx context.Context, email string) (*models.User, error) {
 				return dropCreatedFlag(microsoft.findOrCreateUser(
 					ctx, &MicrosoftUserInfo{ID: "ms-user-1", DisplayName: "MS"}, email, true))
-			},
-		},
-		{
-			name: "oidc", providerType: models.ProviderTypeOIDC, providerID: "oidc-sub-1",
-			signIn: func(ctx context.Context, email string) (*models.User, error) {
-				return dropCreatedFlag(oidc.findOrCreateUser(ctx, &oidcUserInfo{
-					Subject: "oidc-sub-1", Email: email, EmailVerified: true, Name: "OI",
-				}))
 			},
 		},
 		{

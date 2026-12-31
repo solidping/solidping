@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 
@@ -176,7 +177,7 @@ const (
 )
 
 // twoFactorGate applies the org's two-factor requirement to a session of the
-// user. sessionMFA is whether the session proved a second factor (Claims.MFA),
+// user. session.mfa is whether the session proved a second factor (Claims.MFA),
 // or is a credential the step-up does not apply to (see
 // Claims.sessionProvedSecondFactor).
 //
@@ -185,9 +186,9 @@ const (
 // (spec 2026-12-29-05). The session that enrolled proved the code by doing so,
 // and every later sign-in of a TOTP user is challenged for it.
 func (s *Service) twoFactorGate(
-	ctx context.Context, user *models.User, orgUID string, sessionMFA bool,
+	ctx context.Context, user *models.User, orgUID string, session sessionSignIn,
 ) twoFactorGateOutcome {
-	if user == nil || !s.OrgRequiresTwoFactor(ctx, orgUID) {
+	if user == nil || !s.OrgRequiresTwoFactor(ctx, orgUID) || s.providerProvedSecondFactor(ctx, user, orgUID, session) {
 		return twoFactorGateOpen
 	}
 
@@ -195,11 +196,42 @@ func (s *Service) twoFactorGate(
 		return twoFactorGateEnroll
 	}
 
-	if !sessionMFA {
+	if !session.mfa {
 		return twoFactorGateStepUp
 	}
 
 	return twoFactorGateOpen
+}
+
+// providerProvedSecondFactor reports whether the identity provider of the
+// organization stands for the second factor of the account (spec 2026-12-31-01):
+// an owner declared that it asks for one, and the session comes from it. An API
+// token or an MCP grant counts when the account is linked to the provider: its
+// holder may have no other second factor.
+//
+// It never meets the requirement of the server, which its operator decides.
+func (s *Service) providerProvedSecondFactor(
+	ctx context.Context, user *models.User, orgUID string, session sessionSignIn,
+) bool {
+	connectionUID := methodConnection(session.method)
+	if s.ServerRequiresTwoFactor() || (connectionUID == "" && !session.delegated) {
+		return false
+	}
+
+	connection := s.orgConnectionInUse(ctx, orgUID)
+	if connection == nil || !connection.ProviderTwoFactor {
+		return false
+	}
+
+	if !session.delegated {
+		return connection.UID == connectionUID
+	}
+
+	identities, err := s.db.ListSSOIdentitiesByUsers(ctx, []string{user.UID})
+
+	return err == nil && slices.ContainsFunc(identities, func(identity *models.SSOIdentity) bool {
+		return identity.ConnectionUID == connection.UID
+	})
 }
 
 // TwoFactorRefusal is the 403 the org's sign-in requirements answer
@@ -235,7 +267,7 @@ func (s *Service) TwoFactorGateForSlug(
 		return nil
 	}
 
-	switch s.twoFactorGate(ctx, user, org.UID, claims.sessionProvedSecondFactor()) {
+	switch s.twoFactorGate(ctx, user, org.UID, claims.sessionSignIn()) {
 	case twoFactorGateEnroll:
 		return &TwoFactorRefusal{Code: base.ErrorCodeTwoFactorRequired, Message: TwoFactorRequiredMessage}
 	case twoFactorGateStepUp:
@@ -305,6 +337,9 @@ const (
 	// PathTOTPStepUp proves the authenticator code on the current session and
 	// mints one that carries it (spec 2026-12-29-05).
 	PathTOTPStepUp = "/api/v1/auth/2fa/step-up"
+	// PathSSOLink confirms the link of the account to a person of the identity
+	// provider of an organization (spec 2026-12-31-01).
+	PathSSOLink = ImpersonationPathSSOLink
 )
 
 // twoFactorExemptRoutes is the complete allowlist of the two-factor gate,
@@ -319,6 +354,8 @@ const (
 //     require 2FA (listing them is part of /auth/me).
 //   - the passkey and TOTP step-ups: the way out for a member whose session
 //     did not prove their second factor (specs 2026-12-20-02, 2026-12-29-05).
+//   - the link to an identity provider: the way in to an org that requires it,
+//     for somebody whose session the org refuses.
 //
 //nolint:gochecknoglobals // Effectively a constant table; Go has no const slices.
 var twoFactorExemptRoutes = []rotationExemptRoute{
@@ -335,6 +372,7 @@ var twoFactorExemptRoutes = []rotationExemptRoute{
 	{http.MethodPost, PathPasskeyStepUpBegin},
 	{http.MethodPost, PathPasskeyStepUpFinish},
 	{http.MethodPost, PathTOTPStepUp},
+	{http.MethodPost, PathSSOLink},
 }
 
 // IsTwoFactorEnrollmentExempt reports whether the request may proceed although

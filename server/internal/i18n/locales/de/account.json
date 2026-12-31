@@ -243,5 +243,44 @@
     "title": "Ihr Identitätsanbieter konnte eine Person nicht entfernen",
     "body": "Ihr Identitätsanbieter wollte {person} aus {org} entfernen. SolidPing hat abgelehnt, weil die Person der letzte Inhaber oder Administrator ist: Niemand könnte die Organisation mehr verwalten. Geben Sie diese Rolle jemand anderem und entfernen Sie die Person dann erneut in Ihrem Identitätsanbieter.",
     "cta": "Mitglieder öffnen"
+  },
+  "orgDomainFailing": {
+    "subject": "Der DNS-Eintrag von {domain} fehlt",
+    "preheader": "Stellen Sie ihn vor dem {date} wieder her, damit die Domain verifiziert bleibt.",
+    "title": "Der DNS-Eintrag, der {domain} nachweist, fehlt",
+    "body": "SolidPing findet den TXT-Eintrag nicht mehr, der nachweist, dass {domain} zu {org} gehört. Stellen Sie ihn vor dem {date} wieder her. Danach ist die Domain nicht mehr verifiziert, und ihre Konten können sich nicht mehr mit Ihrem Identitätsanbieter anmelden.",
+    "name": "Name des TXT-Eintrags:",
+    "value": "Wert des TXT-Eintrags:",
+    "cta": "Einstellungen des Identitätsanbieters öffnen"
+  },
+  "orgDomainLost": {
+    "subject": "{domain} ist nicht mehr verifiziert",
+    "preheader": "Die Konten der Domain können sich nicht mehr mit Ihrem Identitätsanbieter anmelden.",
+    "title": "{domain} ist nicht mehr verifiziert",
+    "body": "Der TXT-Eintrag, der nachweist, dass {domain} zu {org} gehört, fehlt. SolidPing vertraut Ihrem Identitätsanbieter deshalb für diese Konten nicht mehr. Sie können sich weiterhin auf andere Weise anmelden, zum Beispiel nach dem Zurücksetzen des Passworts. Um die Domain erneut zu verifizieren, stellen Sie den Eintrag wieder her und prüfen Sie ihn in den Einstellungen."
+  },
+  "ssoSecret": {
+    "subject": "Das Client-Secret von {provider} läuft am {date} ab",
+    "preheader": "Danach kann sich niemand mehr mit {provider} anmelden.",
+    "title": "Das Client-Secret Ihres Identitätsanbieters läuft bald ab",
+    "body": "Das Client-Secret von {provider} läuft am {date} ab. Danach kann sich niemand mehr mit {provider} anmelden.",
+    "fix": "Erstellen Sie in Ihrem Identitätsanbieter ein neues Client-Secret und geben Sie es in den Einstellungen ein. Das aktuelle bleibt in Gebrauch, bis Sie das neue getestet und aktiviert haben.",
+    "cta": "Einstellungen des Identitätsanbieters öffnen"
+  },
+  "accountManaged": {
+    "subject": "{org} verwaltet jetzt Ihr SolidPing-Konto",
+    "preheader": "Melden Sie sich ab jetzt mit {provider} an.",
+    "title": "Melden Sie sich mit {provider} an",
+    "body": "{org} verwaltet jetzt die SolidPing-Konten von {domain}, auch Ihres. Ab jetzt melden Sie sich mit {provider} an: Ein Passwort oder eine andere Anmeldeschaltfläche öffnet Ihr Konto nicht mehr.",
+    "kept": "Ihre Organisationen, Ihre Einstellungen und Ihre API-Tokens bleiben unverändert.",
+    "contact": "{person} hat dies aktiviert und kann Ihre Fragen beantworten.",
+    "cta": "Mit {provider} anmelden",
+    "owner": "Als Inhaber von {org} können Sie sich auch mit einem Passwort und Zwei-Faktor-Authentifizierung oder mit einem Passkey anmelden, zum Beispiel wenn {provider} ausfällt."
+  },
+  "accountManagedReset": {
+    "subject": "Melden Sie sich bei SolidPing mit {provider} an",
+    "preheader": "Ein Passwort öffnet Ihr Konto nicht.",
+    "body": "Sie haben ein neues SolidPing-Passwort angefordert. {org} verwaltet die Konten von {domain}. Ihres öffnen Sie deshalb mit {provider} und nicht mit einem Passwort.",
+    "ignore": "Wenn Sie dies nicht angefordert haben, können Sie diese E-Mail ignorieren. Es ändert sich nichts."
   }
 }

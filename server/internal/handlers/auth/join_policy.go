@@ -135,6 +135,10 @@ type loginOptions struct {
 	// member of those groups, whom syncGroupRoles makes owner, so a random
 	// IdP user signing in first cannot take the instance over.
 	skipBootstrap bool
+
+	// connection is set by a sign-in with the connection of the organization
+	// (WithConnection).
+	connection *orgConnection
 }
 
 // WithoutOrgBootstrap disables the "first member of an empty org becomes its
@@ -194,6 +198,8 @@ func resolveLoginOptions(opts []LoginOption) loginOptions {
 //     whoever brings an org into existence owns it.
 //  3. Pending invite for the email → joins with the invited role, invite consumed.
 //     Only for a verified email (see emailAdmits).
+//     Then a sign-in with the connection of this very org: joins with the role
+//     of the connection, or goes to rule 6 (see joinByConnection).
 //  4. Slack workspace attestation for the workspace THIS org is linked to →
 //     joins as user (see slackWorkspaceAdmits).
 //  5. Email matches registration.email_pattern → joins as user. Only for a
@@ -257,6 +263,10 @@ func (s *Service) JoinOrgViaLogin(
 		return created, false, nil
 	}
 
+	if connection := resolveLoginOptions(opts).connection; connection != nil {
+		return s.joinOrAskByConnection(ctx, org, user, connection)
+	}
+
 	// Rule 4: the identity provider attested that this user belongs to the
 	// external workspace this very org is linked to.
 	if s.slackWorkspaceAdmits(ctx, org, resolveLoginOptions(opts).slackTeamID) {
@@ -284,7 +294,31 @@ func (s *Service) JoinOrgViaLogin(
 		return created, false, createErr
 	}
 
-	// Rule 6: not admitted. Fall back to the membership-request flow.
+	pending, reqErr := s.requestMembership(ctx, org, user)
+
+	return nil, pending, reqErr
+}
+
+// joinOrAskByConnection admits somebody the connection of the organization
+// signed in, or asks an admin.
+func (s *Service) joinOrAskByConnection(
+	ctx context.Context, org *models.Organization, user *models.User, connection *orgConnection,
+) (*models.OrganizationMember, bool, error) {
+	created, err := s.joinByConnection(ctx, org.UID, user, connection)
+	if created != nil || err != nil {
+		return created, false, err
+	}
+
+	pending, err := s.requestMembership(ctx, org, user)
+
+	return nil, pending, err
+}
+
+// requestMembership is rule 6 of JoinOrgViaLogin: not admitted, so an admin is
+// asked. It returns true: the person waits.
+func (s *Service) requestMembership(
+	ctx context.Context, org *models.Organization, user *models.User,
+) (bool, error) {
 	slog.InfoContext(ctx, "federated login did not qualify for org membership",
 		"orgUID", org.UID, "userUID", user.UID)
 
@@ -297,14 +331,14 @@ func (s *Service) JoinOrgViaLogin(
 		slog.InfoContext(ctx, "skipping the join request: the org does not admit sign-ins",
 			"orgUID", org.UID, "userUID", user.UID, "orgSlug", org.Slug, "carveOut", reason)
 
-		return nil, true, nil
+		return true, nil
 	}
 
 	if reqErr := s.ensureMembershipRequestForLogin(ctx, org, user.UID); reqErr != nil {
-		return nil, false, reqErr
+		return false, reqErr
 	}
 
-	return nil, true, nil
+	return true, nil
 }
 
 // Reasons an org never accepts membership requests (see
@@ -368,15 +402,21 @@ func (s *Service) CompleteOrgLogin(
 ) (*ProviderLoginResult, error) {
 	resolved := resolveLoginOptions(opts)
 
-	member, pending, err := s.JoinOrgViaLogin(ctx, org, user, opts...)
+	// Before anything is joined: a provider that is not the one of the
+	// organization that manages the account opens nothing.
+	if err := s.refuseManaged(ctx, user, freshSignIn(resolved.method, false)); err != nil {
+		return nil, err
+	}
+
+	limit, err := s.sessionLimitOf(ctx, user, freshSignIn(resolved.method, false))
+	if err != nil {
+		return nil, err
+	}
+
+	member, pending, err := s.joinAtLogin(ctx, org, user, limit != nil, opts)
 	if err != nil {
 		return nil, fmt.Errorf("failed to ensure membership: %w", err)
 	}
-
-	// Auto-join any *other* org whose pattern matches (unchanged behavior).
-	// It runs before the pending fallback below on purpose: an org this very
-	// login just auto-joined is a membership the session can land on.
-	s.autoJoinMatchingOrgs(ctx, user)
 
 	if pending {
 		return s.completePendingLogin(ctx, org, user, resolved.method)
@@ -406,6 +446,33 @@ func (s *Service) CompleteOrgLogin(
 		RefreshToken: tokens.RefreshToken,
 		ExpiresIn:    tokens.ExpiresIn,
 	}, nil
+}
+
+// joinAtLogin admits the user to the organization, and to the others whose
+// email pattern matches.
+//
+// A limited session (spec 2026-12-31-01) admits to nothing: an invitation made
+// the user a member before the connection could sign them in. Without it, the
+// connection would bring back somebody the organization removed.
+func (s *Service) joinAtLogin(
+	ctx context.Context, org *models.Organization, user *models.User, limited bool, opts []LoginOption,
+) (*models.OrganizationMember, bool, error) {
+	if limited {
+		member, err := s.db.GetMemberByUserAndOrg(ctx, user.UID, org.UID)
+
+		return member, false, err
+	}
+
+	member, pending, err := s.JoinOrgViaLogin(ctx, org, user, opts...)
+	if err != nil {
+		return nil, false, err
+	}
+
+	// It runs before the fallback of a pending login on purpose: an org this very
+	// login just auto-joined is a membership the session can land on.
+	s.autoJoinMatchingOrgs(ctx, user)
+
+	return member, pending, nil
 }
 
 // completePendingLogin is CompleteOrgLogin's tail for a login the target org
@@ -1121,22 +1188,28 @@ func redirectOAuthError(writer http.ResponseWriter, req *http.Request, baseURI, 
 // redirectWithOAuthError is redirectOAuthError without its guard, for a
 // destination built here rather than read from a request.
 func redirectWithOAuthError(writer http.ResponseWriter, req *http.Request, baseURI, code, description string) {
-	// A sign-in started by a mobile app reports its failure to the app.
+	destination := &url.URL{Path: dashboardLoginPath}
+
 	if app, ok := parseAppSignIn(baseURI); ok {
-		baseURI = app.redirectURI
+		// A sign-in started by a mobile app reports its failure to the app.
+		if parsed, err := url.Parse(app.redirectURI); err == nil {
+			destination = parsed
+		}
+	} else if parsed, err := url.Parse(baseURI); err == nil {
+		// Without a scheme and a host, whatever was asked: the browser stays on
+		// this server.
+		destination = &url.URL{
+			Path: parsed.Path, RawPath: parsed.RawPath, RawQuery: parsed.RawQuery,
+			Fragment: parsed.Fragment, RawFragment: parsed.RawFragment,
+		}
 	}
 
-	parsedURL, err := url.Parse(baseURI)
-	if err != nil {
-		parsedURL = &url.URL{Path: dashboardLoginPath}
-	}
-
-	query := parsedURL.Query()
+	query := destination.Query()
 	query.Set("error", code)
 	query.Set("error_description", description)
-	parsedURL.RawQuery = query.Encode()
+	destination.RawQuery = query.Encode()
 
-	http.Redirect(writer, req, parsedURL.String(), http.StatusFound)
+	http.Redirect(writer, req, destination.String(), http.StatusFound)
 }
 
 // settleWithoutMembership handles the two sign-ins that end with no membership

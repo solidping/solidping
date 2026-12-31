@@ -22,7 +22,8 @@
     "activation": "Aktivierung",
     "usage": "Nutzung",
     "regions": "Regionen",
-    "auditStreams": "Audit-Streams"
+    "auditStreams": "Audit-Streams",
+    "identityProvider": "Identitätsanbieter"
   },
   "tabGroups": {
     "general": "Allgemein",
@@ -122,11 +123,6 @@
       "botToken": "Bot-Token",
       "tenantId": "Mandanten-ID",
       "displayName": "Anzeigename",
-      "issuerUrl": "Aussteller-URL",
-      "scopes": "Scopes",
-      "emailClaim": "E-Mail-Claim",
-      "nameClaim": "Name-Claim",
-      "avatarClaim": "Avatar-Claim",
       "idpMetadataUrl": "IdP-Metadaten-URL",
       "idpMetadataXml": "IdP-Metadaten-XML",
       "spEntityId": "SP-Entitäts-ID (Override)",
@@ -138,19 +134,11 @@
       "bindDn": "Bind DN",
       "bindPassword": "Bind-Passwort",
       "baseDn": "Base DN",
-      "userFilter": "Benutzer-Suchfilter",
-      "groupsClaim": "Gruppen-Claim",
-      "superAdminGroups": "Super-Admin-Gruppen",
-      "orgAdminGroups": "Organisations-Admin-Gruppen"
+      "userFilter": "Benutzer-Suchfilter"
     },
     "fieldHelp": {
       "tenantId": "Die ID Ihres Entra-Verzeichnisses (Mandant) oder eine verifizierte Domäne. Leer lassen für \"common\" (mandantenübergreifend). Verwenden Sie \"organizations\" oder \"consumers\", um Kontotypen einzuschränken.",
       "displayName": "Wird auf der Anmeldeschaltfläche angezeigt, z. B. \"Weiter mit Company IdP\". Standardmäßig \"SSO\", wenn leer.",
-      "issuerUrl": "Die OIDC-Aussteller-URL, z. B. https://idp.example.com/realms/acme. Die Discovery erfolgt über \"{Aussteller-URL}/.well-known/openid-configuration\". Ein abschließender Schrägstrich ist optional: SolidPing verwendet den Aussteller, den Ihr Anbieter angibt.",
-      "scopes": "Durch Leerzeichen getrennte OAuth2-Scopes. \"openid\" ist immer enthalten. Standardmäßig \"openid email profile\", wenn leer.",
-      "emailClaim": "ID-Token-Claim für die E-Mail-Adresse des Benutzers. Standardmäßig \"email\".",
-      "nameClaim": "ID-Token-Claim für den Anzeigenamen des Benutzers. Standardmäßig \"name\".",
-      "avatarClaim": "ID-Token-Claim für die Avatar-URL des Benutzers. Standardmäßig \"picture\".",
       "idpMetadataUrl": "Die Metadaten-URL des Identitätsanbieters, abgerufen (und zwischengespeichert), um dessen SSO-Endpunkt und Signaturzertifikat zu ermitteln. Leer lassen, wenn Sie das Metadaten-XML unten direkt einfügen.",
       "idpMetadataXml": "Eingefügtes IdP-Metadaten-XML, das anstelle des Abrufs der obigen URL verwendet wird, wenn gesetzt. Hat Vorrang vor der URL, wenn beide angegeben sind.",
       "spEntityId": "Überschreibt die Entitäts-ID dieses SP, wie sie in seinen eigenen Metadaten angegeben wird. Standardmäßig die Metadaten-URL unten, wenn leer.",
@@ -161,10 +149,7 @@
       "insecureSkipVerify": "Überspringt die TLS-Zertifikatsprüfung. Nur zum Testen mit einem selbstsignierten Zertifikat verwenden — dies ermöglicht Man-in-the-Middle-Angriffe.",
       "bindDn": "Distinguished Name des Dienstkontos, das für die Verzeichnissuche verwendet wird, z. B. cn=admin,dc=example,dc=com. Leer lassen für eine anonyme (unauthentifizierte) Suche.",
       "baseDn": "Base DN, unter der nach Benutzern gesucht wird, z. B. ou=people,dc=example,dc=com.",
-      "userFilter": "LDAP-Filtervorlage mit einem \"%s\"-Platzhalter für den übermittelten Benutzernamen (vor der Ersetzung maskiert), z. B. (sAMAccountName=%s). Standardmäßig (mail=%s), wenn leer.",
-      "groupsClaim": "Claim des ID-Tokens mit den Gruppen des Benutzers: ein Array, ein String oder ein durch Leerzeichen getrennter String. Standard ist „groups“.",
-      "superAdminGroups": "Kommagetrennte Gruppen, deren Mitglieder Super-Admins der Instanz sind, bei jeder Anmeldung abgeglichen. Leer schaltet es ab.",
-      "orgAdminGroups": "Kommagetrennte Gruppen, deren Mitglieder die Admin-Rolle in der Organisation erhalten, bei der sie sich anmelden. Leer schaltet es ab."
+      "userFilter": "LDAP-Filtervorlage mit einem \"%s\"-Platzhalter für den übermittelten Benutzernamen (vor der Ersetzung maskiert), z. B. (sAMAccountName=%s). Standardmäßig (mail=%s), wenn leer."
     },
     "localLogin": {
       "title": "Lokale Anmeldung",

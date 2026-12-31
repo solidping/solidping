@@ -57,6 +57,8 @@ Avec une clé maîtresse définie, ces valeurs sont stockées chiffrées :
   d'application MS Teams, le mot de passe bind LDAP, la clé d'API personnelle
   PostHog, le token de scrape des métriques et la configuration de la boîte
   mail (`email.inbox`, qui contient son mot de passe) ;
+- le client secret du [fournisseur d'identité d'une organisation](./identity-provider.md)
+  (v0.81+) ;
 - les paramètres d'organisation secrets (valeurs `${param:…}`). Un paramètre
   enregistré comme non secret reste en clair, puisque l'API renvoie de toute
   façon sa valeur ;
@@ -77,7 +79,7 @@ Comme la clé maîtresse vit en dehors de la base de données, un dump d'une bas
 chiffrée de cette manière ne révèle pas ces secrets.
 
 Au démarrage, `SP_ENCRYPTION_AUTO_MIGRATE` chiffre également les paramètres
-serveur, les deux clés privées, les paramètres d'organisation secrets et les
+serveur, les client secrets des [fournisseurs d'identité](./identity-provider.md), les deux clés privées, les paramètres d'organisation secrets et les
 ressources TLS encore stockés en clair. Les valeurs restent identiques, si bien que les utilisateurs
 connectés le restent, que les contrôles utilisant `${param:…}` continuent de
 tourner, que les abonnements Web Push existants continuent de recevoir des
@@ -318,7 +320,8 @@ Les emplacements qu'elle parcourt sont ceux listés dans
 [Ce que couvre l'enveloppe](#what-the-envelope-covers) : la clé de données de
 l'organisation scelle `checks.config_private`, `check_jobs.config_private`,
 `integrations.settings_private`, `status_page_subscriber.endpoint_private`,
-`organization_providers.metadata_private` et les valeurs scellées du
+`organization_providers.metadata_private`, `sso_connections.client_secret`,
+`sso_connections.draft_client_secret`, `user_contacts.value_private` et les valeurs scellées du
 `jobs.config` des jobs en file de l'organisation ; la clé de données système
 scelle `parameters.value` (les paramètres serveur secrets et les paramètres
 d'organisation secrets), `app_settings.value`, `signing_keys.secret`,

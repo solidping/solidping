@@ -5,7 +5,9 @@ federated providers: Google, GitHub, GitLab, Microsoft, Discord, Slack, a
 generic OIDC provider and SAML. This page covers how an instance runs with
 OIDC as the only way in (spec 2026-11-21-02). The operator docs are in
 `web/docs/docs/configuration/authentication.md`, the endpoints in
-[api-specification/auth.md](../api-specification/auth.md).
+[api-specification/auth.md](../api-specification/auth.md). The OIDC provider of an
+organization, and the shared settings with the server's, are in
+[sso-connections.md](sso-connections.md).
 
 ## Auto-provisioning
 

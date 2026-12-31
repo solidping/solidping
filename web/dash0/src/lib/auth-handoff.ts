@@ -17,7 +17,12 @@
 // scrubs it from every URL PostHog sees.
 
 import { apiFetch } from "@/api/client";
-import { isInviteReturnTo, orgCreationReturnTo, resolveDestination } from "./login-destination";
+import {
+  isInviteReturnTo,
+  isSSOLinkReturnTo,
+  orgCreationReturnTo,
+  resolveDestination,
+} from "./login-destination";
 
 /** The route every provider callback redirects to (see join_policy.go). */
 export const HANDOFF_COMPLETE_PATH = "/auth/complete";
@@ -72,8 +77,8 @@ export type HandoffLanding =
  *   device-verification bounce); anything else lands on the org root. This is
  *   what lets a deep link or an MCP consent flow survive the provider
  *   round-trip, and what keeps a forged `returnTo` from going anywhere.
- * - An org-less session resumes an invitation `returnTo` (the only org-less
- *   page it may go back to), and otherwise (the org did not admit the user) lands on /no-org,
+ * - An org-less session resumes an invitation or the confirmation of a link
+ *   (the only org-less pages it may go back to), and otherwise (the org did not admit the user) lands on /no-org,
  *   naming the org that has the pending request and carrying a pending MCP
  *   authorization or device approval ({@link orgCreationReturnTo}). The
  *   exchange's answer wins over the URL's flag; the URL's is the fallback.
@@ -90,8 +95,9 @@ export function resolveHandoffLanding(
 
   // A user with no org at all is exactly the one an invitation brings back
   // (spec 2026-10-16-06): resume the invitation page before /no-org.
-  if (isInviteReturnTo(response.returnTo, basepath)) {
-    return { href: response.returnTo };
+  const { returnTo } = response;
+  if (isInviteReturnTo(returnTo, basepath) || isSSOLinkReturnTo(returnTo, basepath)) {
+    return { href: returnTo };
   }
 
   // A pending MCP authorization (or device approval) survives /no-org: the

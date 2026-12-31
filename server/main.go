@@ -30,6 +30,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
 	"github.com/fclairamb/solidping/server/internal/envcheck"
 	"github.com/fclairamb/solidping/server/internal/healthcheck"
+	"github.com/fclairamb/solidping/server/internal/idp"
 	"github.com/fclairamb/solidping/server/internal/logsetup"
 	"github.com/fclairamb/solidping/server/internal/memlimit"
 	"github.com/fclairamb/solidping/server/internal/otelsetup"
@@ -707,6 +708,11 @@ func encryptCredentials(ctx context.Context, cmd *cli.Command) error {
 		return fmt.Errorf("encrypt-credentials pushover backfill failed: %w", poErr)
 	}
 
+	ssoSealed, err := encryptSSOClientSecrets(ctx, cfg, dbSvc, creds, dryRun)
+	if err != nil {
+		return err
+	}
+
 	slog.InfoContext(ctx, "encrypt-credentials done",
 		"dryRun", dryRun,
 		"checksScanned", stats.ChecksScanned,
@@ -714,9 +720,28 @@ func encryptCredentials(ctx context.Context, cmd *cli.Command) error {
 		"connectionsScanned", stats.ConnectionsScanned,
 		"connectionsMigrated", stats.ConnectionsMigrated,
 		"connectionsReconciled", recStats.ConnectionsReconciled,
-		"pushoverNormalized", poStats.Normalized)
+		"pushoverNormalized", poStats.Normalized,
+		"identityProviderSecretsMigrated", ssoSealed)
 
 	return nil
+}
+
+// encryptSSOClientSecrets seals the client secrets of the identity providers
+// (spec 2026-12-31-01).
+func encryptSSOClientSecrets(
+	ctx context.Context, cfg *config.Config, dbSvc db.Service, creds credentials.Service, dryRun bool,
+) (int, error) {
+	sysParams, err := app.BuildSystemParamSealer(cfg, dbSvc)
+	if err != nil {
+		return 0, fmt.Errorf("build system parameter sealer: %w", err)
+	}
+
+	sealed, err := idp.Secrets{Org: creds, System: sysParams.Sealer()}.SealStored(ctx, dbSvc, dryRun)
+	if err != nil {
+		return 0, fmt.Errorf("encrypt-credentials identity providers failed: %w", err)
+	}
+
+	return sealed, nil
 }
 
 // rotateMasterKey is `solidping rotate-master-key` (spec 2026-12-20-01).

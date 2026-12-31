@@ -15,6 +15,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/idp"
 	"github.com/fclairamb/solidping/server/internal/integrations/freebox"
 	integrationk8s "github.com/fclairamb/solidping/server/internal/integrations/kubernetes"
 	"github.com/fclairamb/solidping/server/internal/notifications"
@@ -194,7 +195,17 @@ func TestMaybeAutoMigrateEncryption(t *testing.T) {
 		conn.Settings = models.JSONMap{"webhook_url": "https://x.test/hook", "auth_token": "TOK"}
 		require.NoError(t, server.dbService.CreateChannel(ctx, conn))
 
+		clientSecret, err := idp.Secrets{}.Seal(ctx, org.UID, "IDP-SECRET")
+		require.NoError(t, err)
+		provider := models.NewSSOConnection(org.UID, "Acme SSO")
+		provider.ClientSecret = &clientSecret
+		require.NoError(t, server.dbService.SaveSSOConnection(ctx, provider))
+
 		require.NoError(t, server.MaybeAutoMigrateEncryption(ctx))
+
+		provider, err = server.dbService.GetSSOConnection(ctx, org.UID)
+		require.NoError(t, err)
+		require.NotContains(t, *provider.ClientSecret, "IDP-SECRET")
 
 		got, err := server.dbService.GetChannel(ctx, conn.UID)
 		require.NoError(t, err)

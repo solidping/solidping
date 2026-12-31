@@ -11,44 +11,6 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
-func TestParseGroupsClaim(t *testing.T) {
-	t.Parallel()
-
-	for _, tc := range []struct {
-		name  string
-		value any
-		want  []string
-	}{
-		{"array", []any{"ops", "admins"}, []string{"ops", "admins"}},
-		{"array skips non-strings and blanks", []any{"ops", 42, " ", true, "admins"}, []string{"ops", "admins"}},
-		{"string slice", []string{"ops"}, []string{"ops"}},
-		{"single string", "admins", []string{"admins"}},
-		{"space-separated string", " ops  admins ", []string{"ops", "admins"}},
-		{"missing", nil, nil},
-		{"wrong type", map[string]any{"a": "b"}, nil},
-		{"number", 12.0, nil},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			require.Equal(t, tc.want, parseGroupsClaim(tc.value))
-		})
-	}
-}
-
-func TestMapClaims_Groups(t *testing.T) {
-	t.Parallel()
-
-	idp := newFakeOIDCIdP(t)
-	svc, _ := setupOIDCTestService(t, idp, nil)
-
-	info := svc.mapClaims("sub", map[string]any{"groups": []any{"admins"}, "roles": "ops dev"})
-	require.Equal(t, []string{"admins"}, info.Groups, "default claim is groups")
-
-	svc.cfg.OIDC.GroupsClaim = "roles"
-	info = svc.mapClaims("sub", map[string]any{"groups": []any{"admins"}, "roles": "ops dev"})
-	require.Equal(t, []string{"ops", "dev"}, info.Groups)
-}
-
 // oidcLogin runs one callback for the IdP user with the given groups.
 func oidcLogin(
 	ctx context.Context, t *testing.T, svc *OIDCOAuthService, idp *fakeOIDCIdP, org *models.Organization,
@@ -77,7 +39,7 @@ func oidcLoginOutcome(
 		}
 	})
 
-	outcome, err := svc.HandleCallback(ctx, "code", org.Slug)
+	outcome, err := finishOIDC(ctx, svc, org)
 	require.NoError(t, err)
 
 	user, err := svc.db.GetUserByEmail(ctx, email)

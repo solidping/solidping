@@ -79,9 +79,27 @@ func queryUsers(ctx context.Context, db *bun.DB, now time.Time, counts *models.U
 	byProvider, err := groupCount(ctx, db.NewSelect().
 		TableExpr("user_providers AS up").
 		Join("JOIN users AS u ON u.uid = up.user_uid").
-		Where("u.deleted_at IS NULL"), "up.provider_type")
+		Where("u.deleted_at IS NULL").
+		// Counted below, once the provider of the server is a connection.
+		Where(`NOT (up.provider_type = ? AND EXISTS (
+			SELECT 1 FROM sso_identities AS i JOIN sso_connections AS c ON c.uid = i.connection_uid
+			WHERE i.user_uid = up.user_uid AND c.organization_uid IS NULL))`, models.ProviderTypeOIDC),
+		"up.provider_type")
 	if err != nil {
 		return fmt.Errorf("group identities: %w", err)
+	}
+
+	byConnection, err := groupCount(ctx, db.NewSelect().
+		TableExpr("sso_identities AS i").
+		Join("JOIN sso_connections AS c ON c.uid = i.connection_uid").
+		Join("JOIN users AS u ON u.uid = i.user_uid").
+		Where("u.deleted_at IS NULL"), "CASE WHEN c.organization_uid IS NULL THEN 'oidc' ELSE 'org_oidc' END")
+	if err != nil {
+		return fmt.Errorf("group single sign-on links: %w", err)
+	}
+
+	for method, count := range byConnection {
+		byProvider[method] += count
 	}
 
 	counts.IdentitiesByProvider = byProvider

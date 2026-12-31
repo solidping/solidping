@@ -243,5 +243,44 @@
     "title": "O seu fornecedor de identidade não conseguiu remover uma pessoa",
     "body": "O seu fornecedor de identidade tentou remover {person} de {org}. O SolidPing recusou porque é a última pessoa proprietária ou administradora: mais ninguém poderia gerir a organização. Atribua esta função a outra pessoa e volte a removê-la no seu fornecedor de identidade.",
     "cta": "Abrir os membros"
+  },
+  "orgDomainFailing": {
+    "subject": "O registo DNS de {domain} desapareceu",
+    "preheader": "Volte a colocá-lo antes de {date} para manter o domínio verificado.",
+    "title": "O registo DNS que comprova {domain} desapareceu",
+    "body": "O SolidPing já não encontra o registo TXT que comprova que {domain} pertence a {org}. Volte a colocá-lo antes de {date}. Depois disso, o domínio deixa de estar verificado e as suas contas não podem iniciar sessão com o seu fornecedor de identidade.",
+    "name": "Nome do registo TXT:",
+    "value": "Valor do registo TXT:",
+    "cta": "Abrir as definições do fornecedor de identidade"
+  },
+  "orgDomainLost": {
+    "subject": "{domain} já não está verificado",
+    "preheader": "As suas contas já não podem iniciar sessão com o seu fornecedor de identidade.",
+    "title": "{domain} já não está verificado",
+    "body": "O registo TXT que comprova que {domain} pertence a {org} desapareceu, pelo que o SolidPing já não confia no seu fornecedor de identidade para estas contas. Podem ainda iniciar sessão de outra forma, por exemplo depois de repor a palavra-passe. Para verificar de novo o domínio, volte a colocar o registo e verifique-o nas definições."
+  },
+  "ssoSecret": {
+    "subject": "O client secret de {provider} expira em {date}",
+    "preheader": "Depois disso, ninguém pode iniciar sessão com {provider}.",
+    "title": "O client secret do seu fornecedor de identidade está prestes a expirar",
+    "body": "O client secret de {provider} expira em {date}. Depois disso, ninguém pode iniciar sessão com {provider}.",
+    "fix": "Crie um novo client secret no seu fornecedor de identidade e introduza-o nas definições. O atual continua em utilização até testar e ativar o novo.",
+    "cta": "Abrir as definições do fornecedor de identidade"
+  },
+  "accountManaged": {
+    "subject": "{org} passa a gerir a sua conta do SolidPing",
+    "preheader": "A partir de agora, inicie sessão com {provider}.",
+    "title": "Inicie sessão com {provider}",
+    "body": "{org} passa a gerir as contas do SolidPing de {domain}, incluindo a sua. A partir de agora inicia sessão com {provider}: uma palavra-passe ou outro botão de início de sessão já não abre a sua conta.",
+    "kept": "As suas organizações, as suas definições e os seus tokens de API não mudam.",
+    "contact": "{person} ativou esta gestão e pode responder às suas perguntas.",
+    "cta": "Iniciar sessão com {provider}",
+    "owner": "Como proprietário de {org}, também pode iniciar sessão com uma palavra-passe e autenticação de dois fatores, ou com uma chave de acesso, por exemplo se {provider} estiver em baixo."
+  },
+  "accountManagedReset": {
+    "subject": "Inicie sessão no SolidPing com {provider}",
+    "preheader": "Uma palavra-passe não abre a sua conta.",
+    "body": "Pediu uma nova palavra-passe do SolidPing. {org} gere as contas de {domain}, pelo que a sua se abre com {provider} e não com uma palavra-passe.",
+    "ignore": "Se não fez este pedido, pode ignorar este e-mail. Nada será alterado."
   }
 }

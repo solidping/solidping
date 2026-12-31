@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/go-webauthn/webauthn/protocol"
 )
@@ -107,8 +108,8 @@ func (s *PasskeyService) FinishStepUp(
 		return nil, err
 	}
 
-	resp, err := s.authSvc.completeLogin(
-		ctx, user, resolvedOrg, role, loginAction, orgSummaries, AuthMethodPasskey, authContext)
+	resp, err := s.authSvc.completeLoginAs(ctx, user, resolvedOrg, role, loginAction, orgSummaries,
+		AuthMethodPasskey, passkeyStepUpSignIn(caller), authContext)
 	if err != nil {
 		return nil, err
 	}
@@ -121,6 +122,23 @@ func (s *PasskeyService) FinishStepUp(
 	}
 
 	return resp, nil
+}
+
+// passkeyStepUpSignIn is the sign-in of the session that replaces the caller's
+// once their passkey was checked. A single sign-on session stays one: an
+// organization that requires it would refuse a passkey session, and the provider
+// of a managed account is the only way in. The time limit of a connection session
+// still counts from its sign-in with the provider.
+func passkeyStepUpSignIn(caller *Claims) sessionSignIn {
+	signIn := freshSignIn(AuthMethodPasskey, true)
+
+	if methodConnection(caller.SignInMethod) != "" {
+		signIn.at, signIn.method = caller.AuthTime, caller.SignInMethod
+	} else if slices.Contains(ssoRequirableProviders, caller.SignInMethod) {
+		signIn.method = caller.SignInMethod
+	}
+
+	return signIn
 }
 
 // redeemStepUpChallenge records the step-up challenge as used, refusing one

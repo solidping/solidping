@@ -196,7 +196,8 @@
     "signOutOthersSuccess_few": "Завершены {{count}} другие сессии",
     "signOutOthersSuccess_many": "Завершены {{count}} других сессий",
     "signOutOthersSuccess_other": "Завершены {{count}} другой сессии",
-    "failedSignOutOthers": "Не удалось завершить другие сессии"
+    "failedSignOutOthers": "Не удалось завершить другие сессии",
+    "methodOrgOidc": "SSO организации"
   },
   "organizations": {
     "title": "Организации",
@@ -410,6 +411,10 @@
       "wrongPassword": "Текущий пароль неверен.",
       "invalid": "Введите корректный email-адрес."
     }
+  },
+  "managed": {
+    "email": "{{organization}} управляет учётными записями {{domain}}. Ваш адрес эл. почты задаётся в {{provider}}.",
+    "security": "{{organization}} управляет учётными записями {{domain}}: вы входите через {{provider}}. Пароль или ключ доступа (passkey) открывает только учётную запись владельца, например если {{provider}} не работает."
   },
   "emailLanguage": {
     "title": "Язык писем",

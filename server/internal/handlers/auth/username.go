@@ -155,6 +155,22 @@ func (c *usernameChange) setOn(update *models.UserUpdate) {
 	update.Username = &c.newUsername
 }
 
+// mayChangeUsername: a username is a sign-in identifier, so it is refused to the
+// same credentials as an email change (see changeOwnEmail). An OAuth access
+// token never gets here: RequireAuth keeps it off this route.
+func (s *Service) mayChangeUsername(ctx context.Context, claims *Claims, user *models.User) error {
+	switch {
+	case claims.IsPAT():
+		return ErrPATForbidden
+	case claims.IsImpersonation():
+		return ErrImpersonationForbidden
+	case user.Demo || claims.Demo:
+		return ErrUsernameChangeDemo
+	}
+
+	return s.refuseLimitedChange(ctx, user, claims)
+}
+
 // prepareUsernameChange validates and authorizes the username of a PATCH
 // /auth/me without writing it. It returns nil when there is nothing to change.
 func (s *Service) prepareUsernameChange(
@@ -182,16 +198,8 @@ func (s *Service) prepareUsernameChange(
 		return nil, nil //nolint:nilnil // nil means "nothing to change"
 	}
 
-	// A username is a sign-in identifier, so it is refused to the same
-	// credentials as an email change (see changeOwnEmail). An OAuth access
-	// token never gets here: RequireAuth keeps it off this route.
-	switch {
-	case claims.IsPAT():
-		return nil, ErrPATForbidden
-	case claims.IsImpersonation():
-		return nil, ErrImpersonationForbidden
-	case user.Demo || claims.Demo:
-		return nil, ErrUsernameChangeDemo
+	if err = s.mayChangeUsername(ctx, claims, user); err != nil {
+		return nil, err
 	}
 
 	// Clearing reveals nothing, so it spends no attempt.

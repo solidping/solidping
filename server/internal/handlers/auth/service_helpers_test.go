@@ -184,13 +184,46 @@ func TestProviderLabels(t *testing.T) {
 	require.Equal(t, ssoFallbackLabel, plain.providerLabel(models.ProviderTypeOIDC))
 	require.Equal(t, "Slack", plain.providerLabel(models.ProviderTypeSlack))
 	require.Equal(t, ssoFallbackLabel, plain.providerLabel(models.ProviderType("acme-idp")))
+}
 
-	// SAML and OIDC share the fallback label: it is listed once, and the
-	// result is sorted whatever the order of the links.
-	require.Equal(t, []string{"Google", ssoFallbackLabel, "Slack"}, plain.providerLabels([]*models.UserProvider{
-		{ProviderType: models.ProviderTypeSlack},
-		{ProviderType: models.ProviderTypeSAML},
-		{ProviderType: models.ProviderTypeOIDC},
-		{ProviderType: models.ProviderTypeGoogle},
-	}))
+// TestProviderLabelsOfAnAccount: SAML and OIDC share the fallback label, which
+// is listed once, and the provider of an organization goes by its name. The
+// passkeys, the export and the labels count its links like the others.
+func TestProviderLabelsOfAnAccount(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	svc, dbSvc, ctx := setupAuthTestServiceWithConfig(t, "https://acme.com")
+
+	user := models.NewUser("alice@acme.com")
+	r.NoError(dbSvc.CreateUser(ctx, user))
+
+	labels, err := svc.providerLabels(ctx, user.UID)
+	r.NoError(err)
+	r.Empty(labels)
+
+	org := models.NewOrganization("acme", "Acme")
+	r.NoError(dbSvc.CreateOrganization(ctx, org))
+
+	connection := models.NewSSOConnection(org.UID, "Acme ID")
+	r.NoError(dbSvc.SaveSSOConnection(ctx, connection))
+	r.NoError(dbSvc.SaveSSOIdentity(ctx, models.NewSSOIdentity(connection.UID, user.UID, "sub-1", user.Email)))
+
+	for providerType, id := range map[models.ProviderType]string{
+		models.ProviderTypeSlack: "s", models.ProviderTypeSAML: "saml",
+		models.ProviderTypeOIDC: "sub-0", models.ProviderTypeGoogle: "g",
+	} {
+		r.NoError(dbSvc.CreateUserProvider(ctx, models.NewUserProvider(user.UID, providerType, id)))
+	}
+
+	labels, err = svc.providerLabels(ctx, user.UID)
+	r.NoError(err)
+	r.Equal([]string{"Acme ID", "Google", ssoFallbackLabel, "Slack"}, labels)
+
+	export, err := svc.ExportAccount(ctx, user.UID)
+	r.NoError(err)
+	r.Len(export.Identities, 5)
+	r.Equal(models.SignInMethodOrgOIDC, export.Identities[0].Provider)
+	r.Equal("sub-1", export.Identities[0].ProviderID)
+	r.Equal("Acme ID", export.Identities[0].Connection)
 }

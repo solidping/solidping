@@ -216,7 +216,7 @@ func TestCLICoverage_AuthProviders(t *testing.T) {
 
 	apiClient := ts.NewClient()
 
-	resp, err := apiClient.ListAuthProvidersWithResponse(ctx)
+	resp, err := apiClient.ListAuthProvidersWithResponse(ctx, nil)
 	r.NoError(err)
 	r.Equal(200, resp.StatusCode())
 	r.NotNil(resp.JSON200)

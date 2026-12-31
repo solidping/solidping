@@ -26,8 +26,13 @@ const PasswordRotationMessage = "A password change is required before this accou
 // What it deliberately does NOT look at is who the user is. The seeded bootstrap admin is
 // blocked because its row carries the flag, not because it is the seeded admin;
 // an operator-forced reset on any ordinary user is blocked identically.
-func PasswordRotationRequired(user *models.User) bool {
-	return user != nil && user.MustChangePassword
+//
+// signInMethod is how the session was opened (Claims.SignInMethod). The
+// connection of an organization opens a session without any password, and the
+// holder of a managed account may not have one to change: the flag waits for
+// the next sign-in with the password.
+func PasswordRotationRequired(user *models.User, signInMethod string) bool {
+	return user != nil && user.MustChangePassword && methodConnection(signInMethod) == ""
 }
 
 // Paths a must-change-password session may still reach. Exported because the

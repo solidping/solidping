@@ -7,18 +7,20 @@ title: Provisionnement des utilisateurs (SCIM)
 
 *Since v0.81*, votre fournisseur d'identité peut gérer les membres et les équipes d'une organisation par SCIM 2.0 : il ajoute les personnes que vous affectez et leur retire l'accès dès que vous les désaffectez ou les désactivez. Sans cela, une personne partie garde son appartenance et ses jetons d'API jusqu'à ce qu'un administrateur la retire.
 
-Cela fonctionne avec Okta, Microsoft Entra ID et tout autre client SCIM 2.0. La fonction est disponible sur les serveurs auto-hébergés, gratuite comme toutes les autres, et pas sur le service hébergé.
+Cela fonctionne avec Okta, Microsoft Entra ID et tout autre client SCIM 2.0. C'est gratuit, sur le service hébergé comme sur votre propre serveur. Sur le service hébergé, [vérifiez d'abord votre domaine](./identity-provider.md#1-prove-your-domain).
 
-SCIM gère qui a accès, pas la façon de se connecter. Associez-le à [l'authentification unique obligatoire](./authentication.md#requiring-single-sign-on) pour avoir les deux.
+SCIM gère qui a accès, pas la façon de se connecter. Associez-le à [l'authentification unique](./identity-provider.md), et [exigez-la](./authentication.md#requiring-single-sign-on), pour avoir les deux.
 
 ## Connecter un fournisseur d'identité {#connecting-an-identity-provider}
 
-C'est le fournisseur d'identité qui appelle SolidPing : le serveur a besoin d'une adresse `https://` qu'il peut joindre, définie comme URL de base.
+C'est le fournisseur d'identité qui appelle SolidPing. Sur votre propre serveur, il faut une adresse `https://` qu'il peut joindre, définie comme URL de base.
 
-Un **propriétaire** ouvre **Organisation → Paramètres → Provisionnement des utilisateurs (SCIM)** nomme un jeton, choisit sa date d'expiration, puis **Créer un jeton**. La carte affiche deux valeurs à copier dans le fournisseur d'identité :
+Un **propriétaire** ouvre **Organisation → Fournisseur d'identité → Provisionnement des utilisateurs (SCIM)**, nomme un jeton, choisit sa date d'expiration, puis **Créer un jeton**. La carte affiche deux valeurs à copier dans le fournisseur d'identité :
 
 - l'adresse, `https://solidping.acme.com/api/v1/orgs/acme/scim/v2` ;
 - le jeton, `scim_...`, affiché une seule fois. Il fonctionne sur l'adresse SCIM de cette organisation et nulle part ailleurs.
+
+![La carte de provisionnement, avec l'adresse à copier, un jeton et le nombre de membres et d'équipes gérés](/img/features/scim-card.webp)
 
 La carte indique aussi combien de membres et d'équipes le fournisseur d'identité gère, et la dernière utilisation de chaque jeton.
 
@@ -57,11 +59,24 @@ Un jeton n'expire pas, sauf si vous choisissez une date. Un jeton expiré est re
 | Désaffectée, désactivée ou supprimée | Son appartenance prend fin aussitôt, ses jetons d'API et autorisations OAuth sur cette organisation sont révoqués, et elle quitte ses équipes. |
 | Affectée de nouveau | Elle redevient membre, et retrouve ses équipes quand le fournisseur d'identité renvoie ses groupes. Okta le fait en quelques secondes. Ses anciens jetons restent révoqués. |
 
-- L'adresse email doit être vérifiée dans SolidPing pour qu'un compte existant soit relié. Sinon, le fournisseur d'identité reçoit une erreur qui le dit.
+- L'adresse email doit être vérifiée dans SolidPing pour qu'un compte existant soit relié. Sinon, le fournisseur d'identité reçoit une erreur qui le dit. Sur [un domaine que vous avez vérifié](./identity-provider.md#1-prove-your-domain), le compte est relié quand même : son mot de passe, ses clés d'accès et ses jetons sont d'abord supprimés, au cas où quelqu'un d'autre l'aurait créé.
 - SCIM ne modifie jamais l'adresse email, le nom ou le mot de passe d'un compte, et n'en supprime jamais : la personne peut appartenir à d'autres organisations. Un nouveau compte n'a pas de mot de passe.
 - Une personne retirée ainsi ne peut pas revenir par une invitation, une demande d'adhésion, le [motif d'email](./authentication.md#restricting-registration) ou un espace Slack lié. Seul le fournisseur d'identité peut la réadmettre.
 - Un administrateur peut toujours retirer un membre à la main, mais le fournisseur d'identité le remet dès qu'il renvoie cette personne.
 - Les super administrateurs du serveur accèdent à toutes les organisations, quoi que dise SCIM.
+
+### Les adresses qu'il peut ajouter {#which-addresses-it-can-add}
+
+Votre fournisseur d'identité décide pour les domaines que votre organisation a vérifiés. Pour les autres adresses :
+
+- **Sur le service hébergé**, il ne peut gérer que des personnes déjà membres. [Invitez un prestataire](./identity-provider.md#people-from-outside-your-domains) d'abord, puis affectez-le chez le fournisseur d'identité. D'ici là, celui-ci reçoit une erreur qui nomme l'adresse.
+- **Sur votre propre serveur**, il peut ajouter n'importe qui, sauf de nouveaux comptes sur un domaine qu'une autre organisation [gère](./identity-provider.md#manage-the-accounts-of-a-domain).
+
+Si votre dernier domaine cesse d'être vérifié sur le service hébergé, votre fournisseur d'identité peut encore retirer des personnes, mais n'ajoute plus personne jusqu'à ce qu'un domaine soit de nouveau vérifié.
+
+### Leurs sessions ouvertes {#their-open-sessions}
+
+Quand votre fournisseur d'identité retire une personne, les sessions qu'il a ouvertes par [authentification unique](./identity-provider.md) se terminent dans toutes les organisations. Quand vous [gérez les comptes du domaine](./identity-provider.md#manage-the-accounts-of-a-domain), toutes ses sessions se terminent. Ses jetons d'API dans d'autres organisations continuent de fonctionner : c'est à ces organisations d'en décider.
 
 ### Plannings d'astreinte {#on-call-schedules}
 

@@ -1339,6 +1339,8 @@ paths:
             sign-up still waiting for its email confirmation.
             `LOCAL_LOGIN_DISABLED`: local password login is switched off
             (`auth.local_login.enabled`).
+            `SSO_SIGN_IN_REQUIRED`: an organization manages the accounts of this
+            mail domain, which sign in with its identity provider (`provider`).
           content:
             application/json:
               schema:
@@ -1545,8 +1547,9 @@ paths:
         a no-op. Refusals: `400 VALIDATION_ERROR` for a malformed address,
         `403 INVALID_CURRENT_PASSWORD` for a missing or wrong password,
         `403 FORBIDDEN` for an account without a password (change the email at
-        the identity provider), `403 DEMO_READ_ONLY` for the shared demo
-        account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
+        the identity provider), `403 ACCOUNT_MANAGED` when an organization
+        manages the mail domain of the current or of the new address,
+        `403 DEMO_READ_ONLY` for the shared demo account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
         `409 CONFLICT` when another account already uses the address. Records
         `auth.email_changed` in each of the user's organizations.
 
@@ -1676,6 +1679,15 @@ paths:
       tags: [Authentication]
       summary: List configured auth providers
       operationId: listAuthProviders
+      parameters:
+        - name: org
+          in: query
+          required: false
+          description: >-
+            Slug of an organization, to list its own identity provider first.
+            Since v0.81.
+          schema:
+            type: string
       responses:
         "200":
           description: Configured providers plus registration/passkey availability
@@ -1683,6 +1695,175 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthProvidersResponse"
+
+  /api/v1/auth/sso/lookup:
+    post:
+      tags: [Authentication]
+      summary: Find where an address signs in
+      description: >
+        The identity provider of the organization that proved the domain of the address.
+        The answer depends on the domain only: it never says whether the account exists.
+        404 when no organization has it. Since v0.81.
+      operationId: lookupSsoProvider
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SsoLookupRequest"
+      responses:
+        "200":
+          description: Where to sign in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SsoLookupResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/auth/sso/{uid}/login:
+    get:
+      tags: [Authentication]
+      summary: Sign in with the identity provider of an organization
+      description: >
+        Sends the browser to the provider. This is also the address for the tile of the
+        application at the provider (OpenID Connect third-party initiated login). Since
+        v0.81.
+      operationId: ssoLogin
+      security: []
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: redirect_uri
+          in: query
+          required: false
+          description: Same-origin relative path to return to after the sign-in.
+          schema:
+            type: string
+        - name: login_hint
+          in: query
+          required: false
+          description: Address to sign in with, given to the provider.
+          schema:
+            type: string
+        - name: iss
+          in: query
+          required: false
+          description: Issuer that starts the sign-in. Another one than the settings' is refused.
+          schema:
+            type: string
+        - name: target_link_uri
+          in: query
+          required: false
+          description: Address of this server to open after the sign-in.
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect to the provider, or to the sign-in page with `error`
+
+  /api/v1/auth/sso/{uid}/callback:
+    get:
+      tags: [Authentication]
+      summary: Callback of the identity provider of an organization
+      description: >
+        The provider sends the browser here, with the code of the sign-in.
+      operationId: ssoCallback
+      security: []
+      parameters:
+        - name: uid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: code
+          in: query
+          required: false
+          description: Authorization code.
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          description: State of the sign-in.
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          description: Error of the provider.
+          schema:
+            type: string
+        - name: error_description
+          in: query
+          required: false
+          description: What the provider says about it.
+          schema:
+            type: string
+      responses:
+        "302":
+          description: >
+            Redirect to the dashboard, to the page that confirms a link
+            (`/d/sso-link`), or to the sign-in page with `error`
+
+  /api/v1/auth/sso/link:
+    get:
+      tags: [Authentication]
+      summary: Describe the link to confirm
+      description: >
+        A member whose address is outside the verified domains of the organization, a
+        contractor for example, confirms once that the person who signed in at the
+        identity provider is them. The callback then sends the browser to the
+        `/d/sso-link` page, which calls this. The credential is the `sp_sso_link`
+        cookie the callback set in the browser that signed in, valid for 15 minutes.
+        Since v0.81.
+      operationId: getSsoLink
+      security: []
+      responses:
+        "200":
+          description: The link to confirm
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SsoLinkResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Authentication]
+      summary: Confirm the link
+      description: >
+        Links the account of the caller to the person who signed in at the identity
+        provider, and signs them in with it. The caller needs a session of that account,
+        opened another way: an API token is refused with 403 `PAT_FORBIDDEN`, and another
+        account with 403 `FORBIDDEN`. The new session replaces the caller's and only opens
+        the organization (`user.limitedTo`). When a mobile app started the sign-in there is
+        no session in the answer: `continueUrl` ends it in the app. Works once. Since v0.81.
+      operationId: confirmSsoLink
+      responses:
+        "200":
+          description: The session opened with the identity provider
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SsoLinkConfirmation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: >
+            Another account, an API token, or a sign-in that the organization refuses by now:
+            code `SSO_REFUSED`, with the reference of the refusal in `title`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/v1/auth/telegram/login:
     get:
@@ -1812,7 +1993,15 @@ paths:
               $ref: "#/components/schemas/RegisterRequest"
       responses:
         "403":
-          description: Local password login is switched off (`auth.local_login.enabled`), code `LOCAL_LOGIN_DISABLED`.
+          description: >-
+            `LOCAL_LOGIN_DISABLED`: local password login is switched off
+            (`auth.local_login.enabled`). `SSO_SIGN_IN_REQUIRED`: an organization
+            manages the accounts of this mail domain, which sign in with its
+            identity provider (`provider`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "200":
           description: Registration accepted; confirmation email sent
           content:
@@ -1869,7 +2058,15 @@ paths:
               $ref: "#/components/schemas/ConfirmRegistrationRequest"
       responses:
         "403":
-          description: Local password login is switched off (`auth.local_login.enabled`), code `LOCAL_LOGIN_DISABLED`.
+          description: >-
+            `LOCAL_LOGIN_DISABLED`: local password login is switched off
+            (`auth.local_login.enabled`). `SSO_SIGN_IN_REQUIRED`: an organization
+            manages the accounts of this mail domain, which sign in with its
+            identity provider (`provider`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "200":
           description: Registration confirmed; user logged in
           content:
@@ -1883,6 +2080,9 @@ paths:
     post:
       tags: [Authentication]
       summary: Request a password reset email
+      description: >
+        The holder of an account that signs in with the identity provider of an
+        organization gets an email that says so instead of a link.
       operationId: requestPasswordReset
       requestBody:
         required: true
@@ -1915,7 +2115,15 @@ paths:
               $ref: "#/components/schemas/ResetPasswordRequest"
       responses:
         "403":
-          description: Local password login is switched off (`auth.local_login.enabled`), code `LOCAL_LOGIN_DISABLED`.
+          description: >-
+            `LOCAL_LOGIN_DISABLED`: local password login is switched off
+            (`auth.local_login.enabled`). `SSO_SIGN_IN_REQUIRED`: an organization
+            manages the accounts of this mail domain, which sign in with its
+            identity provider (`provider`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "200":
           description: Password reset
           content:
@@ -2380,6 +2588,9 @@ paths:
             `IMPERSONATION_FORBIDDEN` under impersonation.
             `LOCAL_LOGIN_DISABLED`: local login is off and the acceptance would
             create or use a password (sign in with SSO, then accept).
+            `SSO_SIGN_IN_REQUIRED`: an organization manages the accounts of this
+            mail domain (sign in with its identity provider, `provider`, then
+            accept).
           content:
             application/json:
               schema:
@@ -13427,7 +13638,8 @@ paths:
       description: >-
         Creates a new organization, makes the caller its OWNER, and returns a
         session scoped to the new org. Any authenticated user may create an
-        organization; it is always created for the caller (the owner is taken
+        organization, except the holder of an account that another organization
+        manages (403 `ACCOUNT_MANAGED`); it is always created for the caller (the owner is taken
         from the access token, never from the request body). A slug freed by a
         previously deleted organization may be claimed again.
       operationId: createOrg
@@ -13814,6 +14026,845 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/orgs/{org}/domains:
+    get:
+      tags: [Organizations]
+      summary: List the mail domains
+      description: >
+        The mail domains the organization proves it owns, with the DNS record that proves
+        each one. Since v0.81. Owner only.
+      operationId: listOrgDomains
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      responses:
+        "200":
+          description: Domains
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgDomainListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Organizations]
+      summary: Add a mail domain
+      description: >
+        Adds a domain and returns the TXT record to create. The domain counts once the
+        record was found. Needs the session of an owner, or an API token with the right to
+        write. A domain where anybody can have an address, such as gmail.com, is refused.
+        Owner only.
+      operationId: addOrgDomain
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddOrgDomainRequest"
+      responses:
+        "201":
+          description: Domain added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgDomain"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/orgs/{org}/domains/{domainUid}:
+    get:
+      tags: [Organizations]
+      summary: Get a mail domain
+      description: >
+        Owner only.
+      operationId: getOrgDomain
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: domainUid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Domain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgDomain"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Organizations]
+      summary: Manage the accounts of a mail domain
+      description: >
+        Starts or stops managing the accounts of a verified domain. While managed, they
+        only sign in with the identity provider of the organization, whatever the
+        organization they open. The other sessions are refused at once with 403
+        `SSO_REQUIRED`, and API tokens keep working. An owner can still sign in with a
+        passkey, or a password and an authenticator app. Each concerned account gets an
+        email. 409 `SSO_REQUIRED_FOR_ACTOR` unless the caller signed in with the identity
+        provider. Since v0.81. Owner only, and not with an API token.
+      operationId: updateOrgDomain
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: domainUid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOrgDomainRequest"
+      responses:
+        "200":
+          description: Domain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgDomain"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Organizations]
+      summary: Remove a mail domain
+      description: >
+        The accounts of the domain stop signing in with the identity provider of the
+        organization, and keep their other methods. 409 `DOMAIN_MANAGED` while they are
+        managed. Owner only.
+      operationId: removeOrgDomain
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: domainUid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Domain removed
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/orgs/{org}/domains/{domainUid}/accounts:
+    get:
+      tags: [Organizations]
+      summary: List the accounts of a mail domain
+      description: >
+        Who is concerned when the organization manages the accounts of the domain. The
+        accounts that are not members are only counted. 409 when the domain is not
+        verified. Owner only.
+      operationId: listOrgDomainAccounts
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: domainUid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgDomainAccounts"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/orgs/{org}/domains/{domainUid}/check:
+    post:
+      tags: [Organizations]
+      summary: Look for the DNS record of a domain
+      description: >
+        Looks the TXT record up now. Verified domains are also checked every day. 409
+        `DOMAIN_HELD` when another organization has the domain and its record is still
+        there. Owner only.
+      operationId: checkOrgDomain
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: domainUid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Domain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgDomain"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/orgs/{org}/identity-provider:
+    get:
+      tags: [Organizations]
+      summary: Get the identity provider
+      description: >
+        The OpenID Connect provider people sign in with, what is being prepared, and the
+        address to give to the provider. The client secret is never returned. 404 when
+        there is none. Since v0.81. Owner only.
+      operationId: getIdentityProvider
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      responses:
+        "200":
+          description: Identity provider
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Organizations]
+      summary: Start an identity provider
+      description: >
+        Creates an identity provider nobody can sign in with yet. It comes before the
+        settings, because the provider asks for the redirect URI first. Owner only.
+      operationId: createIdentityProvider
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIdentityProviderRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    patch:
+      tags: [Organizations]
+      summary: Update the identity provider
+      description: >
+        Changes what needs no test sign-in. Owner only.
+      operationId: updateIdentityProvider
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateIdentityProviderRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [Organizations]
+      summary: Delete the identity provider
+      description: >
+        The accounts stay, and sign in with their other methods. 409
+        `CONNECTION_REQUIRED` while the members must sign in with it, and
+        `DOMAIN_MANAGED` while the organization manages the accounts of a domain. Owner
+        only.
+      operationId: deleteIdentityProvider
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/orgs/{org}/identity-provider/draft:
+    put:
+      tags: [Organizations]
+      summary: Prepare new settings
+      description: >
+        Nobody signs in with them before `activate`, which needs a successful test
+        sign-in. The issuer is asked for its endpoints at once, so a typo answers 422 on
+        `issuer`. Owner only.
+      operationId: saveIdentityProviderDraft
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdentityProviderDraftRequest"
+      responses:
+        "200":
+          description: Draft saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [Organizations]
+      summary: Forget the new settings
+      description: >
+        The settings in use stay. Owner only.
+      operationId: dropIdentityProviderDraft
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      responses:
+        "200":
+          description: Draft dropped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/orgs/{org}/identity-provider/activate:
+    post:
+      tags: [Organizations]
+      summary: Put the new settings in use
+      description: >
+        409 when they have not passed a test sign-in. Another issuer or client ID drops
+        the links between the accounts and the people of the provider: they are linked
+        again, by address, at the next sign-in. Owner only.
+      operationId: activateIdentityProvider
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      responses:
+        "200":
+          description: In use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/orgs/{org}/identity-provider/test:
+    post:
+      tags: [Organizations]
+      summary: Start a test sign-in
+      description: >
+        Signs somebody in with the settings being prepared, or with the ones in use when
+        nothing is. It never creates, links nor signs in an account. Open `url` in a
+        browser, then read the result. Owner only.
+      operationId: startIdentityProviderTest
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      responses:
+        "200":
+          description: Where to sign in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProviderTestStart"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/orgs/{org}/identity-provider/test/{testUid}:
+    get:
+      tags: [Organizations]
+      summary: Get the result of a test sign-in
+      description: >
+        Kept 15 minutes. Owner only.
+      operationId: getIdentityProviderTest
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: testUid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProviderTest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/orgs/{org}/identity-provider/refusals:
+    get:
+      tags: [Organizations]
+      summary: List the refused sign-ins
+      description: >
+        The last 20 sign-ins with this provider that were refused, newest first. The
+        person only saw the reference. Owner only.
+      operationId: listIdentityProviderRefusals
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      responses:
+        "200":
+          description: Refused sign-ins
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProviderRefusalListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/orgs/{org}/identity-provider/refusals/{refusalUid}/resolve:
+    post:
+      tags: [Organizations]
+      summary: Settle an address two people have had
+      description: >
+        For a refusal with the reason `OTHER_PERSON`: the account belongs to another
+        person of the provider. `same_person` links it to the newcomer at the next
+        sign-in, `new_person` frees the address so that the newcomer gets a new account.
+        Owner only.
+      operationId: resolveIdentityProviderRefusal
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: refusalUid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveIdentityProviderRefusalRequest"
+      responses:
+        "204":
+          description: Settled
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/system/identity-provider:
+    get:
+      tags: [System]
+      summary: Get the identity provider of the server
+      description: >
+        The OpenID Connect provider people sign in with, what is being prepared, and the
+        address to give to the provider. The client secret is never returned. 404 when
+        there is none. Since v0.81. Super admin only.
+      operationId: getIdentityProviderOfServer
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Identity provider
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [System]
+      summary: Start an identity provider of the server
+      description: >
+        Creates an identity provider nobody can sign in with yet. It comes before the
+        settings, because the provider asks for the redirect URI first. Super admin only.
+      operationId: createIdentityProviderOfServer
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIdentityProviderRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    patch:
+      tags: [System]
+      summary: Update the identity provider of the server
+      description: >
+        Changes what needs no test sign-in. Super admin only.
+      operationId: updateIdentityProviderOfServer
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateIdentityProviderRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [System]
+      summary: Delete the identity provider of the server
+      description: >
+        The accounts stay, and sign in with their other methods. 409 when `SP_OIDC_*` or
+        the configuration file sets it up: remove it there. Super admin only.
+      operationId: deleteIdentityProviderOfServer
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/system/identity-provider/draft:
+    put:
+      tags: [System]
+      summary: Prepare new settings of the server
+      description: >
+        Nobody signs in with them before `activate`, which needs a successful test
+        sign-in. The issuer is asked for its endpoints at once, so a typo answers 422 on
+        `issuer`. Super admin only.
+      operationId: saveIdentityProviderDraftOfServer
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IdentityProviderDraftRequest"
+      responses:
+        "200":
+          description: Draft saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [System]
+      summary: Forget the new settings of the server
+      description: >
+        The settings in use stay. Super admin only.
+      operationId: dropIdentityProviderDraftOfServer
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Draft dropped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/system/identity-provider/activate:
+    post:
+      tags: [System]
+      summary: Put the new settings in use of the server
+      description: >
+        409 when they have not passed a test sign-in. Another issuer or client ID drops
+        the links between the accounts and the people of the provider: they are linked
+        again, by address, at the next sign-in. Super admin only.
+      operationId: activateIdentityProviderOfServer
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: In use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProvider"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/system/identity-provider/test:
+    post:
+      tags: [System]
+      summary: Start a test sign-in of the server
+      description: >
+        Signs somebody in with the settings being prepared, or with the ones in use when
+        nothing is. It never creates, links nor signs in an account. Open `url` in a
+        browser, then read the result. Super admin only.
+      operationId: startIdentityProviderTestOfServer
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: org
+          in: query
+          required: false
+          description: Slug of the organization whose dashboard shows the result.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Where to sign in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProviderTestStart"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/system/identity-provider/test/{testUid}:
+    get:
+      tags: [System]
+      summary: Get the result of a test sign-in of the server
+      description: >
+        Kept 15 minutes. Super admin only.
+      operationId: getIdentityProviderTestOfServer
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: testUid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProviderTest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/system/identity-provider/refusals:
+    get:
+      tags: [System]
+      summary: List the refused sign-ins of the server
+      description: >
+        The last 20 sign-ins with this provider that were refused, newest first. The
+        person only saw the reference. Super admin only.
+      operationId: listIdentityProviderRefusalsOfServer
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Refused sign-ins
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IdentityProviderRefusalListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/orgs/{org}/scim:
     get:
       tags: [Organizations]
@@ -13869,8 +14920,8 @@ paths:
         Creates a token for the identity provider. The first one connects it.
         The others keep working until they are revoked, so that a token can be
         replaced without a cut. The value is returned once. Needs the session of
-        an owner, an API token is refused. Self-hosted servers only: the hosted
-        service answers 403 SCIM_UNAVAILABLE.
+        an owner, an API token is refused. On the hosted service, answers 403
+        SCIM_UNAVAILABLE until the organization verifies a domain.
       operationId: createScimToken
       security:
         - bearerAuth: []
@@ -16263,9 +17314,21 @@ components:
             - INVITE_LOGIN_REQUIRED
             - INVITE_EMAIL_MISMATCH
             - EVIDENCE_TOKEN_FORBIDDEN
+            - SSO_REQUIRED
+            - SSO_REQUIRED_FOR_ACTOR
+            - SSO_SIGN_IN_REQUIRED
+            - ACCOUNT_MANAGED
+            - DOMAIN_MANAGED
+            - SSO_SESSION_LIMITED
         detail:
           type: string
           description: Detailed error explanation
+        provider:
+          allOf:
+            - $ref: "#/components/schemas/AuthProvider"
+          description: >
+            With `SSO_SIGN_IN_REQUIRED`: what the accounts of this mail domain
+            sign in with. Since v0.81.
         fields:
           type: array
           description: Field-level validation errors (present for VALIDATION_ERROR)
@@ -17470,7 +18533,49 @@ components:
             The identity providers to sign in with again, when the organization
             of this session requires single sign-on and refuses the way the
             session was opened. The organization's endpoints answer 403 with
-            code SSO_REQUIRED. Omitted when the session is accepted.
+            code SSO_REQUIRED. For an account that an organization manages
+            (`managedBy`), every endpoint does but GET /auth/me and the ones that
+            end the session. Omitted when the session is accepted.
+        managedBy:
+          type: object
+          required: [domain, organization, provider]
+          description: >
+            The organization that manages the accounts of this mail domain. The
+            account signs in with its identity provider, and can neither change
+            its address nor create an organization. Omitted when nobody manages
+            the account. Since v0.81.
+          properties:
+            domain:
+              type: string
+              example: acme.com
+            organization:
+              type: string
+            provider:
+              type: string
+              description: Name of the identity provider.
+            refused:
+              type: boolean
+              description: >
+                True when the session was not opened with that provider: every
+                other request answers 403 `SSO_REQUIRED`, in every organization.
+                Omitted otherwise.
+        limitedTo:
+          type: object
+          required: [slug, organization, provider]
+          description: >
+            The only organization that this session opens. The identity provider of an
+            organization signed in an account outside its domains: the other
+            organizations and the settings of the account answer 403 with code
+            `SSO_SESSION_LIMITED` until the person signs in another way. Omitted for a
+            session that opens the whole account. Since v0.81.
+          properties:
+            slug:
+              type: string
+            organization:
+              type: string
+            provider:
+              type: string
+              description: Name of the identity provider.
         preferences:
           $ref: "#/components/schemas/UserPreferences"
 
@@ -18153,6 +19258,13 @@ components:
         email:
           type: string
           description: Masked email address the invitation was sent to
+        provider:
+          allOf:
+            - $ref: "#/components/schemas/AuthProvider"
+          description: >-
+            What the invited person signs in with instead of choosing a password,
+            when an organization manages the accounts of their mail domain. Since
+            v0.81.
 
     AuthProvider:
       type: object
@@ -18161,6 +19273,12 @@ components:
           type: string
         type:
           type: string
+          description: "`org` for the identity provider of the organization itself."
+        loginUrl:
+          type: string
+          description: >-
+            Path that starts the sign-in, for the type `org`. The others start
+            at `/api/v1/auth/{type}/login`. Since v0.81.
 
     AuthProvidersResponse:
       type: object
@@ -18169,6 +19287,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AuthProvider"
+        ssoLookup:
+          type: boolean
+          description: >-
+            True when an organization of this server has an identity provider of
+            its own: `POST /api/v1/auth/sso/lookup` finds it from an address.
+            Since v0.81.
         registrationEnabled:
           type: boolean
         passkeysEnabled:
@@ -26230,13 +27354,436 @@ components:
           items:
             $ref: "#/components/schemas/Team"
 
+    OrgDomain:
+      type: object
+      required: [uid, domain, status, record, createdAt]
+      properties:
+        uid:
+          type: string
+          format: uuid
+        domain:
+          type: string
+          description: In lower case and in punycode.
+        status:
+          type: string
+          enum: [pending, verified, failing]
+          description: >-
+            `failing` is a verified domain whose record is gone. It still counts
+            until `lostAt`.
+        record:
+          type: object
+          required: [type, name, host, value]
+          description: The DNS record that proves the domain.
+          properties:
+            type:
+              type: string
+              enum: [TXT]
+            name:
+              type: string
+              description: Full name of the record.
+            host:
+              type: string
+              description: Name relative to the DNS zone, which many providers ask for.
+            value:
+              type: string
+        verifiedAt:
+          type: string
+          format: date-time
+        lastCheckedAt:
+          type: string
+          format: date-time
+        lastCheckResult:
+          type: string
+          enum: [found, missing, mismatch, error]
+          description: "`error` means that the DNS did not answer."
+        lostAt:
+          type: string
+          format: date-time
+          description: When a failing domain stops being verified.
+        foundValues:
+          type: array
+          items:
+            type: string
+          description: The values of the record, after a check that did not find the expected one.
+        managedAt:
+          type: string
+          format: date-time
+          description: >-
+            Since when the accounts of the domain only sign in with the identity
+            provider of the organization. Absent when they can use any method.
+        createdAt:
+          type: string
+          format: date-time
+
+    OrgDomainListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrgDomain"
+
+    AddOrgDomainRequest:
+      type: object
+      required: [domain]
+      properties:
+        domain:
+          type: string
+          example: acme.com
+
+    UpdateOrgDomainRequest:
+      type: object
+      properties:
+        managed:
+          type: boolean
+          description: >-
+            Whether the accounts of the domain only sign in with the identity
+            provider of the organization.
+
+    OrgDomainAccounts:
+      type: object
+      required: [data, others, ownersWithSsoFallback]
+      properties:
+        data:
+          type: array
+          description: >-
+            The members with an address of the domain, first the ones who never
+            signed in with the identity provider.
+          items:
+            type: object
+            required: [userUid, email, role]
+            properties:
+              userUid:
+                type: string
+                format: uuid
+              email:
+                type: string
+              name:
+                type: string
+              role:
+                type: string
+                enum: [owner, admin, user, viewer]
+              signedInAt:
+                type: string
+                format: date-time
+                description: Last sign-in with the identity provider. Absent when they never did.
+        others:
+          type: integer
+          description: How many accounts of the domain are not members.
+        ownersWithSsoFallback:
+          type: integer
+          description: >-
+            How many owners can sign in while the identity provider is down: with
+            a passkey, or a password and an authenticator app.
+
+    IdentityProviderSettings:
+      type: object
+      required: [issuer, clientId]
+      properties:
+        preset:
+          type: string
+          enum: [okta, entra, google, keycloak, other]
+          description: Which instructions the dashboard shows. `other` when absent.
+        issuer:
+          type: string
+          description: Address of the OpenID Connect issuer, without the `/.well-known` part.
+          example: https://acme.okta.com
+        clientId:
+          type: string
+        scopes:
+          type: string
+          description: Separated by spaces. `openid email profile` when absent.
+        emailClaim:
+          type: string
+          description: Claim that carries the address. `email` when absent.
+        nameClaim:
+          type: string
+          description: Claim that carries the name. `name` when absent.
+        secretExpiresOn:
+          type: string
+          format: date
+          description: When the client secret expires. An email reminds it.
+        avatarClaim:
+          type: string
+          description: Claim that carries the picture. `picture` when absent. Server only.
+        groupsClaim:
+          type: string
+          description: Claim that lists the groups. `groups` when absent. Server only.
+        superAdminGroups:
+          type: string
+          description: >-
+            Groups whose members are super admins, separated by commas. Server
+            only.
+        orgAdminGroups:
+          type: string
+          description: >-
+            Groups whose members are admins of the organization they sign in to,
+            separated by commas. Server only.
+
+    IdentityProvider:
+      type: object
+      required: [uid, name, active, redirectUri, linkedAccounts, createdAt, updatedAt]
+      properties:
+        uid:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Shown on the sign-in button.
+        active:
+          type: boolean
+          description: False until the first `activate`.
+        settings:
+          $ref: "#/components/schemas/IdentityProviderSettings"
+        draft:
+          type: object
+          required: [settings, newSecret]
+          description: What is being prepared. Absent when nothing is.
+          properties:
+            settings:
+              $ref: "#/components/schemas/IdentityProviderSettings"
+            newSecret:
+              type: boolean
+              description: False when the client secret in use is kept.
+            testedAt:
+              type: string
+              format: date-time
+              description: Absent until a test sign-in succeeds.
+        environment:
+          type: array
+          items:
+            type: string
+          description: >-
+            The settings that an environment variable of the server decides:
+            they cannot be changed here. Server only.
+        joinRole:
+          type: string
+          enum: [user, viewer]
+          description: Role of the people who join with their first sign-in.
+        joinMode:
+          type: string
+          enum: [auto, approval]
+          description: "`approval` asks an admin instead of letting them join at once."
+        providerTwoFactor:
+          type: boolean
+          description: >-
+            The provider asks for a second factor: its sessions meet the
+            two-factor requirement of the organization.
+        redirectUri:
+          type: string
+          description: Redirect URI (callback) to give to the provider.
+        loginUri:
+          type: string
+          description: Address that starts a sign-in, for the tile of the application.
+        linkedAccounts:
+          type: integer
+          description: How many accounts have signed in with this provider.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateIdentityProviderRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          description: Shown on the sign-in button. `SSO` when absent.
+
+    UpdateIdentityProviderRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        secretExpiresOn:
+          type: string
+          description: Date of the settings in use, such as `2028-01-31`. An empty string clears it.
+        joinRole:
+          type: string
+          enum: [user, viewer]
+        joinMode:
+          type: string
+          enum: [auto, approval]
+        providerTwoFactor:
+          type: boolean
+
+    IdentityProviderDraftRequest:
+      type: object
+      required: [settings]
+      properties:
+        settings:
+          $ref: "#/components/schemas/IdentityProviderSettings"
+        clientSecret:
+          type: string
+          description: >-
+            Absent or empty keeps the current one, for the same issuer and
+            client ID only.
+
+    IdentityProviderTestStart:
+      type: object
+      required: [uid, url]
+      properties:
+        uid:
+          type: string
+        url:
+          type: string
+          description: Address of the provider, to open in a browser.
+
+    IdentityProviderTest:
+      type: object
+      required: [uid, status, draft]
+      properties:
+        uid:
+          type: string
+        status:
+          type: string
+          enum: [pending, passed, failed]
+        draft:
+          type: boolean
+          description: False for a test of the settings in use.
+        reason:
+          type: string
+          description: >-
+            Why the sign-in would be refused, as a code. A test can pass with a
+            reason: the settings are right, and this account is refused.
+        detail:
+          type: string
+          description: What the provider said.
+        email:
+          type: string
+        name:
+          type: string
+        account:
+          type: string
+          enum: [create, link, open, confirm]
+          description: >-
+            What the sign-in would do with the account. `confirm`: the address is
+            outside the domains of the organization, and its holder confirms the
+            link first.
+        cleaned:
+          type: boolean
+          description: >-
+            True when the account never verified its address: its other sign-in
+            methods would be removed.
+        membership:
+          type: string
+          enum: [member, joins, request]
+          description: What it would do in the organization.
+        role:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [super_admin, org_admin]
+          description: What the groups of the person would give. Server only.
+        claims:
+          type: object
+          additionalProperties: true
+          description: Everything the provider sent.
+
+    IdentityProviderRefusal:
+      type: object
+      required: [uid, reference, reason, createdAt]
+      properties:
+        uid:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          description: What the person saw.
+          example: 7K2M-Q9XD
+        reason:
+          type: string
+          example: EMAIL_OUTSIDE_DOMAINS
+        email:
+          type: string
+        detail:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    IdentityProviderRefusalListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/IdentityProviderRefusal"
+
+    ResolveIdentityProviderRefusalRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [same_person, new_person]
+
+    SsoLookupRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+
+    SsoLookupResponse:
+      type: object
+      required: [name, loginUrl]
+      properties:
+        name:
+          type: string
+          description: Name of the identity provider.
+        loginUrl:
+          type: string
+          description: Path that starts the sign-in.
+
+    SsoLinkResponse:
+      type: object
+      required: [organization, provider, email]
+      properties:
+        organization:
+          type: object
+          required: [slug, name]
+          properties:
+            slug:
+              type: string
+            name:
+              type: string
+        provider:
+          type: string
+          description: Name of the identity provider.
+        email:
+          type: string
+          description: Address of the account to link.
+
+    SsoLinkConfirmation:
+      allOf:
+        - $ref: "#/components/schemas/HandoffExchangeResponse"
+        - type: object
+          properties:
+            continueUrl:
+              type: string
+              description: >-
+                Path to open next, in place of a session, when a mobile app started
+                the sign-in.
+
     ScimConnection:
       type: object
       required: [available, enabled, baseUrl, users, groups, tokens]
       properties:
         available:
           type: boolean
-          description: False on the hosted service, where SCIM cannot be used.
+          description: >-
+            False on the hosted service until the organization verifies a
+            domain. A connection that lost its last domain can still remove
+            people, but adds nobody.
         enabled:
           type: boolean
           description: >-
@@ -27763,8 +29310,9 @@ components:
           items:
             $ref: "#/components/schemas/AuthProvider"
           description: >-
-            The identity providers configured on this server that
-            `requiredSsoProviders` accepts.
+            The identity providers that `requiredSsoProviders` accepts: the one
+            of the organization (`org`) when it is in use, and those of this
+            server.
         ownersWithSsoFallback:
           type: integer
           description: >-
@@ -27919,7 +29467,7 @@ components:
           type: array
           items:
             type: string
-            enum: [password, passkey, google, github, gitlab, microsoft, discord, oidc, saml, ldap]
+            enum: [password, passkey, google, github, gitlab, microsoft, discord, oidc, org_oidc, saml, ldap]
         twoFactor:
           type: object
           required: [enabled, totp, passkeys]

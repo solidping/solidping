@@ -23,7 +23,13 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
 }));
 
 const mockUser = vi.hoisted(() => ({
-  current: {} as { email: string; username?: string; isDemo?: boolean; impersonation?: object },
+  current: {} as {
+    email: string;
+    username?: string;
+    isDemo?: boolean;
+    impersonation?: object;
+    limitedTo?: object;
+  },
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({
@@ -135,5 +141,30 @@ describe("username card", () => {
     render(<Page />);
     expect(field().readOnly).toBe(true);
     expect(screen.queryByTestId("profile-username-save")).toBeNull();
+  });
+});
+
+// A member from outside the domains of the organization whose identity provider
+// opened the session (spec 2026-12-31-01): the server refuses all of these.
+describe("a session limited to one organization", () => {
+  const accountCards = ["profile-username", "profile-current-email", "profile-personal-data-card", "profile-delete-account"];
+
+  it("hides what changes the account, and says why", () => {
+    mockUser.current = {
+      ...mockUser.current,
+      limitedTo: { slug: "acme", organization: "Acme", provider: "Acme ID" },
+    };
+    render(<Page />);
+
+    expect(screen.getByTestId("limited-session").textContent).toContain("Acme ID");
+    for (const id of accountCards) expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.getByTestId("profile-email-language-card")).toBeTruthy();
+  });
+
+  it("shows it to any other session", () => {
+    render(<Page />);
+
+    expect(screen.queryByTestId("limited-session")).toBeNull();
+    for (const id of accountCards) expect(screen.queryByTestId(id)).toBeTruthy();
   });
 });

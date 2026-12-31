@@ -16,6 +16,7 @@ import {
 } from "./client";
 import i18n from "@/i18n";
 import frOrg from "@/locales/fr/org.json";
+import frAuth from "@/locales/fr/auth.json";
 import enOrg from "@/locales/en/org.json";
 import { toast } from "sonner";
 import { DASH_BASE } from "@/lib/base-path";
@@ -253,6 +254,21 @@ describe("handleResponse — forced password rotation", () => {
       ApiError
     );
     expect(location.href).toBe("");
+  });
+
+  // The refused request may be one the page makes in the background.
+  it("explains SSO_SESSION_LIMITED in the user's language and stays on the page", async () => {
+    const location = stubWindow(`${DASH_BASE}/orgs/acme/checks`);
+    await i18n.changeLanguage("fr");
+
+    try {
+      await expect(handleResponse(forbidden("SSO_SESSION_LIMITED"), opts)).rejects.toThrow(
+        frAuth.limited.refused,
+      );
+      expect(location.href).toBe("");
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("leaves an ordinary FORBIDDEN alone (positive control)", async () => {

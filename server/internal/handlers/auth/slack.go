@@ -148,6 +148,10 @@ func (h *SlackOAuthHandler) handleOAuthError(
 ) error {
 	slog.WarnContext(req.Context(), "Slack sign-in OAuth callback failed", "error", err)
 
+	if redirectManaged(writer, req, redirectURI, err) {
+		return nil
+	}
+
 	var code, description string
 
 	switch {

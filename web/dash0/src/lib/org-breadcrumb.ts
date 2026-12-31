@@ -25,6 +25,7 @@ export const ORG_SECTION_LABELS = {
   compliance: "compliance",
   // Not a tab: the old URL of the MCP page, which redirects.
   ai: "ai",
+  "identity-provider": "identityProvider",
   settings: "settings",
 } as const;
 

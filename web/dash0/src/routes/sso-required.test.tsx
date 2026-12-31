@@ -103,6 +103,26 @@ describe("single sign-on required screen", () => {
     expect(screen.getByTestId("sso-required-sign-in")).toBeTruthy();
   });
 
+  it("sends a managed account to its provider, without an org and without another way", () => {
+    search.current = {};
+    auth.current = {
+      ...auth.current,
+      sessionOrganization: undefined,
+      user: {
+        managedBy: { domain: "acme.com", organization: "Acme", provider: "Acme ID", refused: true },
+        ssoRequired: [{ name: "Acme ID", type: "org", loginUrl: "/api/v1/auth/sso/c1/login" }],
+      },
+    };
+    render(<Page />);
+    expect(screen.getByTestId("sso-required-subtitle").textContent).toContain("acme.com");
+    // Every organization refuses this session: none is offered.
+    expect(screen.queryByTestId("sso-required-org-home")).toBeNull();
+    fireEvent.click(screen.getByTestId("sso-required-org"));
+    expect(startOAuthLogin).toHaveBeenCalledWith(
+      expect.objectContaining({ org: "", loginUrl: "/api/v1/auth/sso/c1/login" }),
+    );
+  });
+
   it("goes to the login page without an org", () => {
     search.current = {};
     render(<Page />);

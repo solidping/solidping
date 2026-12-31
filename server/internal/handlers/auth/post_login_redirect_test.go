@@ -376,6 +376,42 @@ func TestRedirectOAuthErrorRefusesForeignBase(t *testing.T) {
 	}
 }
 
+// TestRedirectWithOAuthErrorStaysHere: without the guard of redirectOAuthError,
+// the browser still never leaves this server, except for a mobile app.
+func TestRedirectWithOAuthErrorStaysHere(t *testing.T) {
+	t.Parallel()
+
+	app := "/d/auth/app?client=ios&challenge=" + strings.Repeat("a", deviceCodeChallengeLength)
+	cases := map[string]string{
+		attackerRedirectURI:           "",
+		"//evil.example/x":            "",
+		"/d/login?returnTo=%2Fd%2Fx":  "",
+		app:                           "io.solidping.app://auth",
+		"/d/orgs/a%2Fb/checks?q=1#up": "",
+	}
+
+	for base, prefix := range cases {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
+
+		redirectWithOAuthError(rec, req, base, OAuthCodeFailed, "boom")
+
+		target := rec.Header().Get("Location")
+		location, err := url.Parse(target)
+		require.NoError(t, err)
+		require.Equal(t, OAuthCodeFailed, location.Query().Get("error"), base)
+
+		if prefix != "" {
+			require.True(t, strings.HasPrefix(target, prefix), target)
+
+			continue
+		}
+
+		require.Empty(t, location.Scheme+location.Host, base)
+		require.Equal(t, byte('/'), target[0], base)
+	}
+}
+
 // TestRedirectLinkedRefusesForeignURI: the Discord account-link round trip
 // only returns to a same-origin path.
 func TestRedirectLinkedRefusesForeignURI(t *testing.T) {

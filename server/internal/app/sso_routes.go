@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
+	"github.com/fclairamb/solidping/server/internal/handlers/sso"
 	"github.com/fclairamb/solidping/server/internal/httpx"
 )
 
@@ -63,9 +64,10 @@ func (s *Server) mountSSORoutes(api *httpx.Group) {
 	// included.
 	oidcHandler := auth.NewOIDCOAuthHandler(
 		auth.NewOIDCOAuthService(s.dbService, s.config, s.authService), s.config)
-	oidcAuth := ssoGroup(config.SSOProviderOIDC)
-	oidcAuth.GET("/login", oidcHandler.Login)
-	oidcAuth.GET("/callback", oidcHandler.Callback)
+	ssoGroup(config.SSOProviderOIDC).GET("/login", oidcHandler.Login)
+	// Outside the group: a provider is tested before it is configured.
+	configured := auth.RequireSSOProvider(s.config, config.SSOProviderOIDC)
+	api.GET("/auth/oidc/callback", sso.NewHandler(s.sso, s.config).ServerCallback(configured(oidcHandler.Callback)))
 
 	// SAML 2.0 SP routes (org-scoped). Metadata is served whenever SAML is
 	// enabled at all — even before an IdP is configured — since an admin

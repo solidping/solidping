@@ -234,6 +234,7 @@ var demoUnauthenticatedRoutes = map[string]string{
 		"the cookie of the pending sign-in",
 	"POST /api/v1/auth/app-sign-in/cancel": "refuses a mobile app sign-in, authenticated by " +
 		"the cookie of the pending sign-in",
+	"POST /api/v1/auth/sso/lookup": "names the sign-in page of the organization that owns a mail domain",
 	// Mounted whether or not the provider is configured (spec 2026-11-25-02).
 	"POST /api/v1/auth/saml/acs":              "SAML assertion post-back, signed by the IdP",
 	"POST /api/v1/auth/slack/exchange":        "redeems a Slack install's single-use code",

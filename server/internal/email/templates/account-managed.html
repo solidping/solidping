@@ -1,0 +1,37 @@
+{{define "subject"}}{{if .Reset}}{{t "account.accountManagedReset.subject" "provider" .Provider}}{{else}}{{t "account.accountManaged.subject" "org" .ManagerName}}{{end}}{{end}}
+{{define "preheader"}}{{if .Reset}}{{t "account.accountManagedReset.preheader"}}{{else}}{{t "account.accountManaged.preheader" "provider" .Provider}}{{end}}{{end}}
+{{template "base.html" .}}
+{{define "content"}}
+{{- $domain := nolink .Domain}}
+    <h1>{{t "account.accountManaged.title" "provider" .Provider}}</h1>
+{{- if .Reset}}
+    <p>{{t "account.accountManagedReset.body" "org" .ManagerName "domain" $domain "provider" .Provider}}</p>
+{{- else}}
+    <p>{{t "account.accountManaged.body" "org" .ManagerName "domain" $domain "provider" .Provider}}</p>
+{{- if .Owner}}
+    <p>{{t "account.accountManaged.owner" "org" .ManagerName}}</p>
+{{- end}}
+    <p>{{t "account.accountManaged.kept"}}</p>
+{{- end}}
+    <div class="cta-wrap">{{template "button" dict "URL" .SignInURL "Label" (t "account.accountManaged.cta" "provider" .Provider) "Variant" "primary"}}</div>
+{{- if .Reset}}
+    <p class="meta">{{t "account.accountManagedReset.ignore"}}</p>
+{{- else}}{{with .Contact}}
+    <p class="meta">{{t "account.accountManaged.contact" "person" (nolink .)}}</p>
+{{- end}}{{end}}
+{{end}}
+{{define "text"}}{{t "account.accountManaged.title" "provider" .Provider}}
+
+{{if .Reset}}{{t "account.accountManagedReset.body" "org" .ManagerName "domain" .Domain "provider" .Provider}}
+{{else}}{{t "account.accountManaged.body" "org" .ManagerName "domain" .Domain "provider" .Provider}}
+{{if .Owner}}
+{{t "account.accountManaged.owner" "org" .ManagerName}}
+{{end}}
+{{t "account.accountManaged.kept"}}
+{{end}}
+{{t "account.accountManaged.cta" "provider" .Provider}}: {{.SignInURL}}
+{{if .Reset}}
+{{t "account.accountManagedReset.ignore"}}
+{{else}}{{with .Contact}}
+{{t "account.accountManaged.contact" "person" .}}
+{{end}}{{end}}{{end}}

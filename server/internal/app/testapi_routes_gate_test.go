@@ -64,6 +64,7 @@ var testModeGatedRoutes = []gatedRoute{
 	{"bulk delete checks", http.MethodDelete, "/api/v1/test/checks/bulk"},
 	{"generate data", http.MethodPost, "/api/v1/test/generate-data"},
 	{"delete all checks", http.MethodDelete, "/api/v1/test/checks/all"},
+	{"declare a DNS record", http.MethodPut, "/api/v1/test/dns-txt"},
 	{"email preview", http.MethodGet, "/api/mgmt/email-preview/welcome.html"},
 	{"email preview index", http.MethodGet, "/api/mgmt/email-preview"},
 }

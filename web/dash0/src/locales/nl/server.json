@@ -22,7 +22,8 @@
     "activation": "Activatie",
     "usage": "Gebruik",
     "regions": "Regio’s",
-    "auditStreams": "Auditstreams"
+    "auditStreams": "Auditstreams",
+    "identityProvider": "Identiteitsprovider"
   },
   "tabGroups": {
     "general": "Algemeen",
@@ -122,11 +123,6 @@
       "botToken": "Bottoken",
       "tenantId": "Tenant-ID",
       "displayName": "Weergavenaam",
-      "issuerUrl": "Issuer-URL",
-      "scopes": "Scopes",
-      "emailClaim": "Claim voor e-mail",
-      "nameClaim": "Claim voor naam",
-      "avatarClaim": "Claim voor avatar",
       "idpMetadataUrl": "URL van de IdP-metadata",
       "idpMetadataXml": "XML van de IdP-metadata",
       "spEntityId": "Afwijkende SP entity ID",
@@ -138,19 +134,11 @@
       "bindDn": "Bind-DN",
       "bindPassword": "Bind-wachtwoord",
       "baseDn": "Basis-DN",
-      "userFilter": "Zoekfilter voor gebruikers",
-      "groupsClaim": "Claim voor groepen",
-      "superAdminGroups": "Groepen van superbeheerders",
-      "orgAdminGroups": "Groepen van organisatiebeheerders"
+      "userFilter": "Zoekfilter voor gebruikers"
     },
     "fieldHelp": {
       "tenantId": "Het ID van je Entra-directory (tenant), of een geverifieerd domein. Laat leeg voor \"common\" (multitenant). Gebruik \"organizations\" of \"consumers\" om de accounttypen te beperken.",
       "displayName": "Staat op de inlogknop, bijv. ‘Doorgaan met Bedrijfs-IdP’. Als dit leeg is, wordt het \"SSO\".",
-      "issuerUrl": "De OIDC-issuer-URL, bijv. https://idp.example.com/realms/acme. De configuratie wordt opgehaald via \"{issuer URL}/.well-known/openid-configuration\". Een schuine streep aan het einde is optioneel: SolidPing gebruikt de issuer die je provider opgeeft.",
-      "scopes": "OAuth2-scopes, gescheiden door spaties. \"openid\" wordt altijd toegevoegd. Als dit leeg is, wordt het \"openid email profile\".",
-      "emailClaim": "Claim in het ID-token voor het e-mailadres van de gebruiker. Standaard \"email\".",
-      "nameClaim": "Claim in het ID-token voor de weergavenaam van de gebruiker. Standaard \"name\".",
-      "avatarClaim": "Claim in het ID-token voor de avatar-URL van de gebruiker. Standaard \"picture\".",
       "idpMetadataUrl": "De metadata-URL van de identiteitsprovider. Die wordt opgehaald (en in de cache bewaard) om het SSO-endpoint en het ondertekeningscertificaat te kennen. Laat leeg als je de metadata-XML hieronder plakt.",
       "idpMetadataXml": "Geplakte IdP-metadata-XML, gebruikt in plaats van de URL hierboven op te halen. Gaat vóór de URL als beide zijn ingevuld.",
       "spEntityId": "Vervangt de entity ID van deze SP in zijn eigen metadata. Als dit leeg is, wordt het de metadata-URL hieronder.",
@@ -161,10 +149,7 @@
       "insecureSkipVerify": "Slaat de controle van het TLS-certificaat over. Gebruik dit alleen om te testen met een zelfondertekend certificaat: het maakt man-in-the-middle-aanvallen mogelijk.",
       "bindDn": "Distinguished Name van het serviceaccount dat in de directory zoekt, bijv. cn=admin,dc=example,dc=com. Laat leeg om anoniem (zonder authenticatie) te zoeken.",
       "baseDn": "Basis-DN waaronder gebruikers worden gezocht, bijv. ou=people,dc=example,dc=com.",
-      "userFilter": "LDAP-filtersjabloon met één \"%s\" voor de ingevulde gebruikersnaam (die eerst wordt ge-escapet), bijv. (sAMAccountName=%s). Als dit leeg is, wordt het (mail=%s).",
-      "groupsClaim": "Claim in het ID-token met de groepen van de gebruiker: een array, een tekst of een door spaties gescheiden tekst. Standaard \"groups\".",
-      "superAdminGroups": "Groepen, gescheiden door komma’s, waarvan de leden superbeheerder van de installatie zijn. Wordt bij elke login bijgewerkt. Leeg schakelt dit uit.",
-      "orgAdminGroups": "Groepen, gescheiden door komma’s, waarvan de leden de rol beheerder krijgen in de organisatie waarbij ze inloggen. Leeg schakelt dit uit."
+      "userFilter": "LDAP-filtersjabloon met één \"%s\" voor de ingevulde gebruikersnaam (die eerst wordt ge-escapet), bijv. (sAMAccountName=%s). Als dit leeg is, wordt het (mail=%s)."
     },
     "localLogin": {
       "title": "Lokaal inloggen",

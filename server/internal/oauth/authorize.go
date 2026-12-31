@@ -205,6 +205,11 @@ func (h *Handler) ApproveAuthorize(writer http.ResponseWriter, req *http.Request
 				auth.SSOSessionRequiredMessage, err)
 		}
 
+		if errors.Is(err, auth.ErrSSOSessionLimited) {
+			return h.WriteErrorErr(writer, req, http.StatusForbidden, base.ErrorCodeSSOSessionLimited,
+				auth.SSOSessionLimitedMessage, err)
+		}
+
 		return h.WriteInternalError(writer, req, err)
 	}
 

@@ -1608,6 +1608,108 @@ func (m *mockDBService) GetServiceAccount(_ context.Context, _ string) (*models.
 	return nil, sql.ErrNoRows
 }
 
+func (m *mockDBService) ListOrgDomains(_ context.Context, _ string) ([]*models.OrgDomain, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) ListVerifiedOrgDomains(_ context.Context) ([]*models.OrgDomain, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) GetOrgDomain(_ context.Context, _, _ string) (*models.OrgDomain, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) GetVerifiedOrgDomain(_ context.Context, _ string) (*models.OrgDomain, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) SaveOrgDomain(_ context.Context, _ *models.OrgDomain) error {
+	panic("not implemented")
+}
+
+func (m *mockDBService) ReleaseOrgDomain(_ context.Context, _, _ string) error {
+	panic("not implemented")
+}
+
+func (m *mockDBService) DeleteOrgDomain(_ context.Context, _ string) error {
+	panic("not implemented")
+}
+
+func (m *mockDBService) GetSSOConnection(_ context.Context, _ string) (*models.SSOConnection, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) GetSSOConnectionByUID(_ context.Context, _ string) (*models.SSOConnection, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) ListSuperAdmins(_ context.Context) ([]*models.User, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) ListUsersByMailDomain(_ context.Context, _ []string) ([]*models.User, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) ListActiveSSOConnections(_ context.Context) ([]*models.SSOConnection, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) SaveSSOConnection(_ context.Context, _ *models.SSOConnection) error {
+	panic("not implemented")
+}
+
+func (m *mockDBService) EnsureServerSSOConnection(
+	_ context.Context, _ *models.SSOConnection,
+) (*models.SSOConnection, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) DeleteSSOConnection(_ context.Context, _ string) error {
+	panic("not implemented")
+}
+
+func (m *mockDBService) GetSSOIdentity(_ context.Context, _, _ string) (*models.SSOIdentity, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) ListSSOIdentities(_ context.Context, _ string) ([]*models.SSOIdentity, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) ListSSOIdentitiesByUsers(_ context.Context, _ []string) ([]*models.SSOIdentity, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) SaveSSOIdentity(_ context.Context, _ *models.SSOIdentity) error {
+	panic("not implemented")
+}
+
+func (m *mockDBService) DeleteSSOIdentities(_ context.Context, _, _ string) error {
+	panic("not implemented")
+}
+
+func (m *mockDBService) AddSSORefusal(_ context.Context, _ *models.SSORefusal) error {
+	panic("not implemented")
+}
+
+func (m *mockDBService) ListSSORefusals(_ context.Context, _ string) ([]*models.SSORefusal, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) DeleteSSORefusal(_ context.Context, _ string) error {
+	panic("not implemented")
+}
+
+func (m *mockDBService) ReleaseUserAddress(_ context.Context, _ string, _ time.Time) error {
+	panic("not implemented")
+}
+
+func (m *mockDBService) ResetUserAccess(_ context.Context, _ string, _ time.Time) error {
+	panic("not implemented")
+}
+
 func (m *mockDBService) DisconnectSCIM(_ context.Context, _ string) error {
 	return nil
 }

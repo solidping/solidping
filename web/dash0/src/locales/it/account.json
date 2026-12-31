@@ -192,7 +192,8 @@
     "signOutOthersConfirm": "Disconnetti le altre",
     "signOutOthersSuccess_one": "{{count}} altra sessione disconnessa",
     "signOutOthersSuccess_other": "{{count}} altre sessioni disconnesse",
-    "failedSignOutOthers": "Disconnessione delle altre sessioni non riuscita"
+    "failedSignOutOthers": "Disconnessione delle altre sessioni non riuscita",
+    "methodOrgOidc": "SSO dell'organizzazione"
   },
   "organizations": {
     "title": "Organizzazioni",
@@ -406,6 +407,10 @@
       "wrongPassword": "La password attuale non è corretta.",
       "invalid": "Inserisci un indirizzo email valido."
     }
+  },
+  "managed": {
+    "email": "{{organization}} gestisce gli account di {{domain}}. Il tuo indirizzo email viene da {{provider}}.",
+    "security": "{{organization}} gestisce gli account di {{domain}}: accedi con {{provider}}. Una password o una passkey apre solo l'account di un proprietario, ad esempio se {{provider}} non funziona."
   },
   "emailLanguage": {
     "title": "Lingua delle email",

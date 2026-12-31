@@ -186,5 +186,6 @@
   "section": "섹션",
   "accessReview": "접근 검토",
   "compliance": "컴플라이언스",
-  "knowledge": "지식"
+  "knowledge": "지식",
+  "identityProvider": "ID 공급자"
 }

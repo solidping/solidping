@@ -232,6 +232,8 @@ export interface ApiErrorField {
   message: string;
   /** The specific config rule behind the finding ("required"), when known. */
   rule?: string;
+  /** What is wrong ("INVALID_DOMAIN"), when the server has a code for it. */
+  code?: string;
 }
 
 /**
@@ -259,6 +261,14 @@ function quotaExceededMessage(error: {
   });
 }
 
+/** An identity provider to sign in with. */
+export interface SSOProvider {
+  name: string;
+  type: string;
+  /** The provider of an organization has its own address, which names the org. */
+  loginUrl?: string;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -267,7 +277,9 @@ export class ApiError extends Error {
     public status?: number,
     public retryAfter?: number,
     /** Field-level errors from a VALIDATION_ERROR response (e.g. slug conflicts), if any. */
-    public fields?: ApiErrorField[]
+    public fields?: ApiErrorField[],
+    /** The way in of an account its organization holds to its identity provider (SSO_SIGN_IN_REQUIRED). */
+    public provider?: SSOProvider
   ) {
     super(message);
     this.name = "ApiError";
@@ -417,6 +429,14 @@ export const DEMO_READ_ONLY_CODE = "DEMO_READ_ONLY";
 export const IMPERSONATION_FORBIDDEN_CODE = "IMPERSONATION_FORBIDDEN";
 
 /**
+ * The code the API returns (with HTTP 403) when a session that the identity
+ * provider of one organization opened, for a member from outside its domains,
+ * asks for anything else (spec 2026-12-31-01). It never navigates: a request
+ * made in the background must not take the person out of a page that works.
+ */
+export const SSO_SESSION_LIMITED_CODE = "SSO_SESSION_LIMITED";
+
+/**
  * Announces a refused demo write as a toast rather than by routing to the 403
  * page.
  *
@@ -499,18 +519,21 @@ export const SSO_REQUIRED_CODE = "SSO_REQUIRED";
 
 const SSO_REQUIRED_PATH = "/sso-required";
 
-/** Sends the browser to the single sign-on screen of `org`. Idempotent. */
+/**
+ * Sends the browser to the single sign-on screen of `org`. Idempotent. A
+ * session without an organization goes there too: the one that manages the
+ * account can refuse it (spec 2026-12-31-01).
+ */
 export function redirectToSSORequired(org?: string | null): void {
   const target = `${import.meta.env.VITE_BASE_URL || ""}${SSO_REQUIRED_PATH}`;
   if (window.location.pathname === target) return;
 
   const context = blockedOrgContext(org);
-  if (!context) return;
+  const params = new URLSearchParams(context ? { org: context.slug } : {});
+  if (context?.back) params.set("returnTo", context.back);
 
-  const params = new URLSearchParams({ org: context.slug });
-  if (context.back) params.set("returnTo", context.back);
-
-  window.location.href = `${target}?${params.toString()}`;
+  const query = params.toString();
+  window.location.href = query ? `${target}?${query}` : target;
 }
 
 /**
@@ -787,12 +810,14 @@ export async function handleResponse<T>(
       ? i18n.t("demo.writeRefused", { ns: "org" })
       : isImpersonationForbidden
         ? i18n.t("impersonation.forbidden", { ns: "server" })
-        : quotaExceededMessage(error) ||
-          error.title ||
-          // A body with no title still says what went wrong in `detail`;
-          // "An error occurred" hid it (solidping-business#116).
-          error.detail ||
-          i18n.t("apiErrors.generic", { ns: "common" });
+        : error.code === SSO_SESSION_LIMITED_CODE
+          ? i18n.t("limited.refused", { ns: "auth" })
+          : quotaExceededMessage(error) ||
+            error.title ||
+            // A body with no title still says what went wrong in `detail`;
+            // "An error occurred" hid it (solidping-business#116).
+            error.detail ||
+            i18n.t("apiErrors.generic", { ns: "common" });
 
     if (isDemoReadOnly) {
       announceDemoReadOnly(message);
@@ -808,7 +833,8 @@ export async function handleResponse<T>(
       error.detail,
       response.status,
       undefined,
-      error.fields
+      error.fields,
+      error.provider
     );
   }
 

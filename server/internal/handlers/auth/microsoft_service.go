@@ -504,3 +504,13 @@ func (s *MicrosoftOAuthService) findOrCreateUser(
 func (s *MicrosoftOAuthService) getCallbackURL() string {
 	return s.cfg.Server.BaseURL + "/api/v1/auth/microsoft/callback"
 }
+
+// claimString reads a string-valued claim, returning "" when absent or of
+// another type.
+func claimString(claims map[string]any, key string) string {
+	if v, ok := claims[key].(string); ok {
+		return v
+	}
+
+	return ""
+}

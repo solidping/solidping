@@ -97,7 +97,7 @@ func (s *Service) CreateUser(
 		return nil, err
 	}
 
-	user, err := s.account(ctx, fields)
+	user, err := s.account(ctx, org, fields)
 	if err != nil {
 		return nil, err
 	}
@@ -147,10 +147,15 @@ func (s *Service) CreateUser(
 }
 
 // account returns the account of the person, creating it when there is none.
-func (s *Service) account(ctx context.Context, fields *userFields) (*models.User, error) {
+func (s *Service) account(ctx context.Context, org *models.Organization, fields *userFields) (*models.User, error) {
 	address := fields.email()
 
-	user, err := s.accounts.ProvisionAccount(ctx, address, displayName(&fields.Attributes))
+	user, err := s.accounts.ProvisionAccount(ctx, org.UID, address, displayName(&fields.Attributes))
+
+	if managed, ok := errors.AsType[*auth.ManagedError](err); ok {
+		return nil, refused("The accounts of %s are created by the identity provider of the organization that manages "+
+			"this domain", managed.Domain)
+	}
 
 	switch {
 	case errors.Is(err, auth.ErrInvalidEmail):
@@ -159,6 +164,9 @@ func (s *Service) account(ctx context.Context, fields *userFields) (*models.User
 	case errors.Is(err, auth.ErrEmailNotVerified):
 		return nil, conflict("The SolidPing account of %s has not verified this address: "+
 			"they must do it before they can be linked", address)
+	case errors.Is(err, auth.ErrOutsideDomains):
+		return nil, refused("%s is outside the verified domains of the organization: "+
+			"verify this domain in SolidPing, or invite the person first", address)
 	case errors.Is(err, auth.ErrServiceAccount):
 		return nil, conflict("%s is not the account of a person", address)
 	default:
@@ -260,7 +268,7 @@ func (s *Service) linkAccount(
 	}
 
 	if err != nil || user == nil || user.DeletedAt != nil {
-		if user, err = s.account(ctx, fields); err != nil {
+		if user, err = s.account(ctx, org, fields); err != nil {
 			return err
 		}
 

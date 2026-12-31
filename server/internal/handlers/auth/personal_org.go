@@ -74,6 +74,11 @@ func (s *Service) ensurePersonalOrg(ctx context.Context, user *models.User) *mod
 		return nil
 	}
 
+	// A managed account has no organization of its own (spec 2026-12-31-01).
+	if domain, err := s.managedBy(ctx, user); err != nil || domain != nil {
+		return nil
+	}
+
 	return s.createPersonalOrg(ctx, user)
 }
 

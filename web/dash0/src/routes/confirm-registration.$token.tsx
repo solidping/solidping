@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useDocumentTitle } from "@/lib/use-document-title";
+import { requiredProvider } from "@/lib/oauth-error";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { AuthSplitLayout } from "@/components/layout/auth-split-layout";
+import type { SSOProvider } from "@/api/client";
 import { useConfirmRegistration } from "@/api/hooks";
+import { ProviderSignIn } from "@/components/auth/provider-sign-in";
 import {
   applyConfirmRegistrationHandoff,
   ConfirmRegistrationSessionError,
@@ -24,6 +27,8 @@ function ConfirmRegistrationPage() {
   const { refreshUser } = useAuth();
   const confirmRegistration = useConfirmRegistration();
   const [error, setError] = useState<string | null>(null);
+  // The domain of the address became managed since the sign-up.
+  const [requiredSso, setRequiredSso] = useState<SSOProvider>();
   const [confirmed, setConfirmed] = useState(false);
   // Set only for ConfirmRegistrationSessionError: the account WAS created,
   // just no session came back, so the error state should point the user to
@@ -71,6 +76,7 @@ function ConfirmRegistrationPage() {
           setAccountCreatedNoSession(true);
           setError(t("confirm.sessionFailedMessage"));
         } else {
+          setRequiredSso(requiredProvider(err));
           setError(err.message || t("confirm.failedMessage"));
         }
       });
@@ -110,7 +116,9 @@ function ConfirmRegistrationPage() {
           )}
         </CardHeader>
         <CardContent className="text-center">
-          {error && (
+          {requiredSso ? (
+            <ProviderSignIn provider={requiredSso} />
+          ) : error && (
             <div className="space-y-4">
               <Alert variant={accountCreatedNoSession ? "warning" : "destructive"}>
                 <AlertCircle className="h-4 w-4" />

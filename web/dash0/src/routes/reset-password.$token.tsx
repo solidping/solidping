@@ -12,8 +12,11 @@ import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { cn } from "@/lib/utils";
 import { AuthSplitLayout } from "@/components/layout/auth-split-layout";
+import type { SSOProvider } from "@/api/client";
 import { useResetPassword } from "@/api/hooks";
+import { ProviderSignIn } from "@/components/auth/provider-sign-in";
 import { loginLinkFor, readPendingLoginReturn } from "@/lib/pending-login-return";
+import { requiredProvider } from "@/lib/oauth-error";
 
 // Same base path the login page matches `returnTo` against.
 const BASE_PATH = import.meta.env.VITE_BASE_URL || "";
@@ -27,6 +30,7 @@ function ResetPasswordPage() {
   const { token } = Route.useParams();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [requiredSso, setRequiredSso] = useState<SSOProvider>();
   const [success, setSuccess] = useState(false);
   // The card's title doubles as the page heading; mirror it in the tab title.
   useDocumentTitle(success ? t("passwordResetSuccess") : t("resetYourPassword"));
@@ -49,7 +53,10 @@ function ResetPasswordPage() {
       setSuccess(true);
     } catch (err) {
       const apiErr = err as { code?: string; message?: string };
-      if (apiErr.code === "PASSWORD_RESET_EXPIRED") {
+      const provider = requiredProvider(err);
+      if (provider) {
+        setRequiredSso(provider);
+      } else if (apiErr.code === "PASSWORD_RESET_EXPIRED") {
         setError(t("passwordResetExpired"));
       } else {
         setError(apiErr.message || t("passwordResetExpired"));
@@ -87,6 +94,12 @@ function ResetPasswordPage() {
                 {t("signIn")}
               </Link>
             </div>
+          ) : requiredSso ? (
+            <ProviderSignIn
+              provider={requiredSso}
+              org={loginReturn.org}
+              returnTo={loginReturn.returnTo}
+            />
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (

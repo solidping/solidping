@@ -190,7 +190,8 @@
     "signOutOthersDescription_other": "他の {{count}} セッションをサインアウトしますが、このデバイスのセッションは維持されます。",
     "signOutOthersConfirm": "他をサインアウト",
     "signOutOthersSuccess_other": "他の {{count}} セッションをサインアウトしました",
-    "failedSignOutOthers": "他のセッションをサインアウトできませんでした"
+    "failedSignOutOthers": "他のセッションをサインアウトできませんでした",
+    "methodOrgOidc": "組織の SSO"
   },
   "organizations": {
     "title": "組織",
@@ -404,6 +405,10 @@
       "wrongPassword": "現在のパスワードが正しくありません。",
       "invalid": "有効なメールアドレスを入力してください。"
     }
+  },
+  "managed": {
+    "email": "{{domain}} のアカウントは {{organization}} が管理しています。メールアドレスは {{provider}} のものです。",
+    "security": "{{domain}} のアカウントは {{organization}} が管理しており、{{provider}} でサインインします。パスワードやパスキーで開けるのはオーナーのアカウントだけです（{{provider}} が停止している場合など）。"
   },
   "emailLanguage": {
     "title": "メールの言語",

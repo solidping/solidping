@@ -243,5 +243,44 @@
     "title": "Dostawca tożsamości nie mógł usunąć osoby",
     "body": "Dostawca tożsamości próbował usunąć użytkownika {person} z organizacji {org}. SolidPing odmówił, ponieważ to jej ostatni właściciel lub administrator: nikt nie mógłby już zarządzać organizacją. Nadaj tę rolę komuś innemu, a potem ponownie usuń tę osobę u dostawcy tożsamości.",
     "cta": "Otwórz listę członków"
+  },
+  "orgDomainFailing": {
+    "subject": "Rekord DNS domeny {domain} zniknął",
+    "preheader": "Przywróć go przed {date}, aby domena pozostała zweryfikowana.",
+    "title": "Rekord DNS potwierdzający domenę {domain} zniknął",
+    "body": "SolidPing nie znajduje już rekordu TXT, który potwierdza, że domena {domain} należy do organizacji {org}. Przywróć go przed {date}. Po tym terminie domena przestanie być zweryfikowana, a jej konta nie będą mogły logować się przez dostawcę tożsamości.",
+    "name": "Nazwa rekordu TXT:",
+    "value": "Wartość rekordu TXT:",
+    "cta": "Otwórz ustawienia dostawcy tożsamości"
+  },
+  "orgDomainLost": {
+    "subject": "Domena {domain} nie jest już zweryfikowana",
+    "preheader": "Jej konta nie mogą już logować się przez dostawcę tożsamości.",
+    "title": "Domena {domain} nie jest już zweryfikowana",
+    "body": "Rekord TXT, który potwierdza, że domena {domain} należy do organizacji {org}, zniknął, więc SolidPing nie ufa już dostawcy tożsamości w sprawie jej kont. Nadal można logować się na nie inaczej, na przykład po zresetowaniu hasła. Aby ponownie zweryfikować domenę, przywróć rekord, a potem sprawdź go w ustawieniach."
+  },
+  "ssoSecret": {
+    "subject": "Sekret klienta {provider} wygasa {date}",
+    "preheader": "Potem nikt nie zaloguje się przez {provider}.",
+    "title": "Sekret klienta u dostawcy tożsamości wkrótce wygaśnie",
+    "body": "Sekret klienta {provider} wygasa {date}. Potem nikt nie zaloguje się przez {provider}.",
+    "fix": "Utwórz nowy sekret klienta u dostawcy tożsamości, a następnie wpisz go w ustawieniach. Obecny pozostaje w użyciu, dopóki nie przetestujesz i nie aktywujesz nowego.",
+    "cta": "Otwórz ustawienia dostawcy tożsamości"
+  },
+  "accountManaged": {
+    "subject": "{org} zarządza teraz Twoim kontem SolidPing",
+    "preheader": "Od teraz loguj się przez {provider}.",
+    "title": "Zaloguj się przez {provider}",
+    "body": "{org} zarządza teraz kontami SolidPing w domenie {domain}, w tym Twoim. Od teraz logujesz się przez {provider}: hasło ani inny przycisk logowania nie otwiera już Twojego konta.",
+    "kept": "Twoje organizacje, ustawienia i tokeny API pozostają bez zmian.",
+    "contact": "Zarządzanie włączyła osoba: {person}. Może odpowiedzieć na Twoje pytania.",
+    "cta": "Zaloguj się przez {provider}",
+    "owner": "Jako właściciel {org} możesz też logować się hasłem z uwierzytelnianiem dwuskładnikowym lub kluczem dostępu (passkey), na przykład gdy {provider} nie działa."
+  },
+  "accountManagedReset": {
+    "subject": "Zaloguj się do SolidPing przez {provider}",
+    "preheader": "Hasło nie otwiera Twojego konta.",
+    "body": "Poproszono o nowe hasło do SolidPing. {org} zarządza kontami w domenie {domain}, więc Twoje konto otwiera się przez {provider}, a nie hasłem.",
+    "ignore": "Jeśli to nie Twoja prośba, możesz zignorować tę wiadomość. Nic się nie zmieni."
   }
 }

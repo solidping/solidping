@@ -172,7 +172,7 @@ func TestEverySessionMintingPathGoesThroughStartSession(t *testing.T) {
 		"expected every known session builder to be found, got %v", builders)
 
 	for _, required := range []string{
-		"completeLogin",
+		"completeLoginAs",
 		"GenerateTokensForOAuth",
 		"completeLoginAfter2FA",
 		"SwitchOrg",
