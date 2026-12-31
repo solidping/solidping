@@ -29,8 +29,20 @@ type Kind string
 const (
 	// KindResults signals new check results (coalesced — high volume).
 	KindResults Kind = "results"
-	// KindChecks signals a check status transition or check config change.
+	// KindChecks signals any check change that is not just a new result. It is
+	// what a subscription without a `kinds` filter receives, and what replicas
+	// older than the precise kinds below publish and understand: the publisher
+	// adds it to each of them, so no caller publishes it directly.
 	KindChecks Kind = "checks"
+	// KindCheckCreated signals a new check.
+	KindCheckCreated Kind = "created"
+	// KindCheckDeleted signals a deleted check.
+	KindCheckDeleted Kind = "deleted"
+	// KindCheckConfig signals an edited, renamed, paused or resumed check.
+	KindCheckConfig Kind = "config"
+	// KindCheckStatus signals a check whose status changed, or whose newest
+	// result has another status than the one before it.
+	KindCheckStatus Kind = "status"
 	// KindIncidents signals incident open/close/escalation/acknowledge.
 	KindIncidents Kind = "incidents"
 	// KindEvents signals a new audit/timeline event row.
@@ -38,6 +50,20 @@ const (
 	// KindJobs signals background-job lifecycle changes (coalesced).
 	KindJobs Kind = "jobs"
 )
+
+// isPreciseCheckKind reports whether a kind says what changed about a check.
+// Only subscriptions that ask for it by name receive it: the others get the
+// KindChecks published beside it.
+func isPreciseCheckKind(kind Kind) bool {
+	switch kind {
+	case KindCheckCreated, KindCheckDeleted, KindCheckConfig, KindCheckStatus:
+		return true
+	case KindResults, KindChecks, KindIncidents, KindEvents, KindJobs:
+		return false
+	default:
+		return false
+	}
+}
 
 // CollapseCheckUids is the storm-collapse threshold: when a flush window
 // accumulates more distinct check uids for an org than this, the publisher

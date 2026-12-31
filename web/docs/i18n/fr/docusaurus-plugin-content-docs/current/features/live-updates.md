@@ -63,12 +63,45 @@ couvre aussi les résultats par contrôle et les transitions de statut de toute 
 s'abonner à un `check` précis réduit cela à une seule entité, ce que veut une page de détail de
 contrôle plutôt que de refetcher à l'activité de chaque autre contrôle.
 
+### Choisir les genres reçus {#choose-the-kinds-you-receive}
+
+*Since v0.81.* Ajoutez `kinds` à un abonnement `check` ou `checks` pour ne recevoir que ces
+changements :
+
+```json
+{"type":"subscribe","entity":"checks","kinds":["created","deleted","config","status"]}
+```
+
+| Genre | Envoyé quand |
+|---|---|
+| `created` | Un contrôle est ajouté, à la main, par un import ou par copie. |
+| `deleted` | Un contrôle est supprimé. |
+| `config` | Un contrôle est modifié, renommé, mis en pause ou repris. |
+| `status` | Le statut d'un contrôle change, ou son dernier résultat a un autre statut que le précédent (un contrôle qui reste en panne et passe de `down` à `error`). |
+| `results` | Un contrôle s'est exécuté, que quelque chose ait changé ou non. |
+| `incidents` | Un incident du contrôle a changé. Seulement pour un abonnement `check`. |
+
+Avec les quatre premiers genres, un client qui montre l'état courant (un écran mural, une icône de
+barre de menus) ne reçoit que des pings tant qu'aucun contrôle ne change, quel que soit le nombre
+d'exécutions. Ajoutez un abonnement `incidents` séparé pour suivre les incidents.
+
+L'accusé reprend le filtre : `{"type":"subscribed","entity":"checks","kinds":["config","created","deleted","status"]}`.
+Un serveur antérieur à la v0.81 ignore `kinds`, acquitte sans lui et envoie tous les hints. Un genre
+que le périmètre n'a pas est refusé avec `VALIDATION_ERROR`. S'abonner de nouveau au même périmètre
+remplace son filtre.
+
+Sans `kinds`, un abonnement reçoit `results` pour une exécution et `checks` pour tout autre
+changement, jamais les quatre genres précis.
+
+Un hint est indicatif : un client qui filtre doit quand même tout relire de temps en temps, une fois
+par heure suffit.
+
 Le serveur répond :
 
 | Message | Signification |
 |---|---|
 | `{"type":"hello","protocol":2}` | Authentification acceptée. |
-| `{"type":"subscribed","entity":...,"uid":...}` | Accusé d'abonnement (les abonnements dupliqués sont idempotents — toujours acquittés, jamais une erreur). |
+| `{"type":"subscribed","entity":...,"uid":...,"kinds":[...]}` | Accusé d'abonnement, avec le filtre `kinds` s'il y en a un (les abonnements dupliqués sont idempotents — toujours acquittés, jamais une erreur). |
 | `{"type":"update","entity":"check","uid":"...","kinds":["results"]}` | Le contrôle abonné a changé ; `kinds` restreint quelles racines de requête invalider (vide/manquant = « tout »). |
 | `{"type":"update","entity":"checks"}` (etc.) | La collection abonnée a changé. |
 | `{"type":"resync"}` | Trou dans le transport du bus : invalider une fois chaque périmètre actuellement abonné. |

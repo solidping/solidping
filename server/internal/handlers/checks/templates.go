@@ -16,6 +16,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/crypto/credentials"
 	"github.com/fclairamb/solidping/server/internal/db/dbctx"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/realtime"
 	"github.com/fclairamb/solidping/server/internal/teamaccess"
 )
 
@@ -468,6 +469,8 @@ func (s *Service) SaveAsTemplate(
 	if labelErr := s.attachLabels(withTemplateLabelWriter(ctx), org.UID, template.UID, labels); labelErr != nil {
 		return CheckResponse{}, s.compensateFailedCreate(ctx, template, labelErr)
 	}
+
+	s.announce(ctx, template, realtime.KindCheckCreated)
 
 	response := s.convertCheckToResponse(template)
 	response.Labels = labels

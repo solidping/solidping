@@ -160,7 +160,7 @@ func (s *Service) sweepCheck(ctx context.Context, check *models.Check, now time.
 	// Coalesced, not immediate: when a whole region dies every one of its
 	// checks flips in the same sweep, and above realtime.CollapseCheckUids
 	// they collapse into one "all checks" hint for the org.
-	s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindChecks)
+	s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindCheckStatus)
 
 	if s.incidents != nil {
 		if _, recErr := s.incidents.RecordMonitoringInterrupted(ctx, check, since); recErr != nil {

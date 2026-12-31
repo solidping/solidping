@@ -64,12 +64,46 @@ whole org; subscribing to one `check` narrows that down to a single entity,
 which is what a check detail page wants instead of refetching on every other
 check's activity.
 
+### Choose the kinds you receive
+
+*Since v0.81.* Add `kinds` to a `check` or `checks` subscription to receive only
+those changes:
+
+```json
+{"type":"subscribe","entity":"checks","kinds":["created","deleted","config","status"]}
+```
+
+| Kind | Sent when |
+|---|---|
+| `created` | A check is added, by hand, by an import or as a copy. |
+| `deleted` | A check is deleted. |
+| `config` | A check is edited, renamed, paused or resumed. |
+| `status` | The status of a check changes, or its newest result has another status than the one before (a check that stays down and goes from `down` to `error`). |
+| `results` | A check ran, whether anything changed or not. |
+| `incidents` | An incident of the check changed. For a `check` subscription only. |
+
+With the first four kinds, a client that shows the current state (a wall
+display, a menu bar icon) receives nothing but pings while no check changes,
+however many checks run. Add a separate `incidents` subscription to follow
+incidents.
+
+The ack echoes the filter: `{"type":"subscribed","entity":"checks","kinds":["config","created","deleted","status"]}`.
+A server older than v0.81 ignores `kinds`, acks without it, and sends every
+hint. A kind that the scope does not have is refused with `VALIDATION_ERROR`.
+Subscribing again to the same scope replaces its filter.
+
+Without `kinds`, a subscription receives `results` for a run and `checks` for
+any other change, never the four precise kinds.
+
+A hint is advisory, so a client that filters should still read everything once in
+a while: once an hour is enough.
+
 Server replies:
 
 | Message | Meaning |
 |---|---|
 | `{"type":"hello","protocol":2}` | Auth accepted. |
-| `{"type":"subscribed","entity":...,"uid":...}` | Subscription ack (duplicate subscribes are idempotent — always acked, never an error). |
+| `{"type":"subscribed","entity":...,"uid":...,"kinds":[...]}` | Subscription ack, with the `kinds` filter if there is one (duplicate subscribes are idempotent — always acked, never an error). |
 | `{"type":"update","entity":"check","uid":"...","kinds":["results"]}` | The subscribed check changed; `kinds` narrows which query roots to invalidate (empty/missing = "all"). |
 | `{"type":"update","entity":"checks"}` (etc.) | The subscribed collection changed. |
 | `{"type":"resync"}` | Bus transport gap: invalidate every currently subscribed scope once. |

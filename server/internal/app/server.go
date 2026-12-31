@@ -615,6 +615,7 @@ func NewServer(ctx context.Context, cfg *config.Config) (*Server, error) {
 	checksSvc.SetEnvRefAllow(cfg.EnvRefAllowed)
 	checksSvc.SetLocalSocketAllowlist(cfg.Checkers.UnixSocketPaths)
 	checksSvc.SetDockerSocketAllowlist(cfg.Checkers.DockerSocketPaths)
+	checksSvc.SetRealtime(svcList.Realtime)
 	checksSvc.SetTaskCanceler(svcList.WorkerTasks)
 	// The demo cleanup and private-location monitor deletes notify like a
 	// user's DELETE does (spec 2026-10-08-02).
@@ -1378,6 +1379,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	checksService.SetEnvRefAllow(s.config.EnvRefAllowed)
 	checksService.SetLocalSocketAllowlist(s.config.Checkers.UnixSocketPaths)
 	checksService.SetDockerSocketAllowlist(s.config.Checkers.DockerSocketPaths)
+	checksService.SetRealtime(s.services.Realtime)
 	checksService.SetTaskCanceler(s.services.WorkerTasks)
 	// Sharing check templates (spec 2026-12-17-32): the operator switch, and
 	// the egress policy a template URL is fetched under (installed after
