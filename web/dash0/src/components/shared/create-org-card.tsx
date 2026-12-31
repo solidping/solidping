@@ -10,6 +10,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { ApiError, setSession } from "@/api/client";
 import { useCreateOrg } from "@/api/hooks";
 import { useAuth } from "@/contexts/AuthContext";
+import { LimitedSessionNotice } from "@/components/auth/limited-session-notice";
 import { orgSlugify } from "@/lib/org-slug";
 import { landingForOrg } from "@/lib/pending-check";
 
@@ -144,6 +145,8 @@ export function CreateOrgCard({
       );
     }
   };
+
+  if (user?.limitedTo) return <LimitedSessionNotice />;
 
   if (user?.managedBy) {
     return (

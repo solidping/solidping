@@ -45,6 +45,27 @@ async function passwordSignIn(page: Page, acme: Acme) {
   await expect(page.getByTestId("app-sidebar")).toBeVisible({ timeout: 15000 });
 }
 
+/** Makes an existing account a member of the organization of the signed-in owner. */
+async function invite(page: Page, acme: Acme, email: string) {
+  const owner = await page.evaluate(() => localStorage.getItem("solidping_session_token"));
+  const invited = await page.request.post(`${API_BASE}/api/v1/orgs/${acme.slug}/invitations`, {
+    headers: { Authorization: `Bearer ${owner}` },
+    data: { email, role: "user" },
+  });
+  expect(invited.status(), await invited.text()).toBe(201);
+  const { inviteUrl } = (await invited.json()) as { inviteUrl: string };
+
+  const login = await page.request.post(`${API_BASE}/api/v1/auth/login`, {
+    data: { email, password: PASSWORD },
+  });
+  const { accessToken } = (await login.json()) as { accessToken: string };
+  const accepted = await page.request.post(`${API_BASE}/api/v1/auth/accept-invite`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    data: { token: inviteUrl.split("/").pop() },
+  });
+  expect(accepted.ok(), await accepted.text()).toBe(true);
+}
+
 /** Runs a visit in a browser where nobody is signed in. */
 async function signedOut(browser: Browser, visit: (page: Page) => Promise<void>) {
   const context = await browser.newContext();
@@ -310,5 +331,68 @@ test.describe("Identity provider of an organization", () => {
     await expect(visitor.getByTestId(`organization-row-${acme.slug}`)).toBeVisible();
     await expect(visitor.getByTestId("new-organization-button")).toHaveCount(0);
     await bobs.close();
+  });
+
+  test("a contractor links their own account, which the provider then opens for this organization only", async ({
+    page,
+    browser,
+  }) => {
+    const acme = await seedOrg(page);
+    // Dana has an account and an organization of their own, and is invited.
+    const home = await seedOrg(page);
+    const dana = { sub: "dana", email: home.owner, name: "Dana" };
+    await passwordSignIn(page, acme);
+    await connect(page, acme);
+    await invite(page, acme, dana.email);
+
+    const throughProvider = async (visitor: Page) => {
+      person = dana;
+      await visitor.goto(`orgs/${acme.slug}/login`);
+      await visitor.getByTestId("login-oauth-org").click();
+    };
+
+    await signedOut(browser, async (visitor) => {
+      await throughProvider(visitor);
+
+      // The provider's word is not enough: the account is not Acme's.
+      await expect(visitor.getByTestId("sso-link-description")).toContainText(dana.email, {
+        timeout: 20000,
+      });
+      await expect(visitor.getByTestId("sso-link-confirm")).toHaveCount(0);
+      await visitor.getByTestId("sso-link-sign-in").click();
+      await visitor.getByTestId("login-email").fill(dana.email);
+      await visitor.getByTestId("login-password").fill(PASSWORD);
+      await visitor.getByTestId("login-submit").click();
+      await expect(visitor.getByTestId("sso-link-effect")).toContainText("Acme SSO");
+      await visitor.getByTestId("sso-link-confirm").click();
+      await expect(visitor.getByTestId("app-sidebar")).toBeVisible({ timeout: 20000 });
+      await expect(visitor).toHaveURL(new RegExp(`/orgs/${acme.slug}`));
+    });
+
+    // The next time goes straight in, to this organization and nothing else.
+    await signedOut(browser, async (visitor) => {
+      await throughProvider(visitor);
+      await expect(visitor.getByTestId("app-sidebar")).toBeVisible({ timeout: 20000 });
+
+      await visitor.goto(`orgs/${acme.slug}/account/organizations`);
+      await expect(visitor.getByTestId(`organization-row-${acme.slug}`)).toBeVisible();
+      await expect(visitor.getByTestId(`organization-row-${home.slug}`)).toHaveCount(0);
+      await expect(visitor.getByTestId("new-organization-button")).toHaveCount(0);
+      await visitor.goto(`orgs/${acme.slug}/account/security`);
+      await expect(visitor.getByTestId("limited-session")).toContainText("Acme SSO");
+      await expect(visitor.getByTestId("password-submit-button")).toHaveCount(0);
+
+      // Their own organization is one sign-in away.
+      await visitor.goto(`orgs/${home.slug}/checks`);
+      await visitor.getByTestId("limited-session-other-way").click({ timeout: 20000 });
+      await visitor.waitForURL(new RegExp(`/orgs/${home.slug}/login`), { timeout: 15000 });
+      await visitor.getByTestId("login-email").fill(dana.email);
+      await visitor.getByTestId("login-password").fill(PASSWORD);
+      await visitor.getByTestId("login-submit").click();
+      await visitor.waitForURL(new RegExp(`/orgs/${home.slug}/checks`), { timeout: 20000 });
+      await visitor.goto(`orgs/${home.slug}/account/security`);
+      await expect(visitor.getByTestId("password-submit-button")).toBeVisible();
+      await expect(visitor.getByTestId("limited-session")).toHaveCount(0);
+    });
   });
 });

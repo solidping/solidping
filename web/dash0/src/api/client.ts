@@ -429,6 +429,14 @@ export const DEMO_READ_ONLY_CODE = "DEMO_READ_ONLY";
 export const IMPERSONATION_FORBIDDEN_CODE = "IMPERSONATION_FORBIDDEN";
 
 /**
+ * The code the API returns (with HTTP 403) when a session that the identity
+ * provider of one organization opened, for a member from outside its domains,
+ * asks for anything else (spec 2026-12-31-01). It never navigates: a request
+ * made in the background must not take the person out of a page that works.
+ */
+export const SSO_SESSION_LIMITED_CODE = "SSO_SESSION_LIMITED";
+
+/**
  * Announces a refused demo write as a toast rather than by routing to the 403
  * page.
  *
@@ -802,12 +810,14 @@ export async function handleResponse<T>(
       ? i18n.t("demo.writeRefused", { ns: "org" })
       : isImpersonationForbidden
         ? i18n.t("impersonation.forbidden", { ns: "server" })
-        : quotaExceededMessage(error) ||
-          error.title ||
-          // A body with no title still says what went wrong in `detail`;
-          // "An error occurred" hid it (solidping-business#116).
-          error.detail ||
-          i18n.t("apiErrors.generic", { ns: "common" });
+        : error.code === SSO_SESSION_LIMITED_CODE
+          ? i18n.t("limited.refused", { ns: "auth" })
+          : quotaExceededMessage(error) ||
+            error.title ||
+            // A body with no title still says what went wrong in `detail`;
+            // "An error occurred" hid it (solidping-business#116).
+            error.detail ||
+            i18n.t("apiErrors.generic", { ns: "common" });
 
     if (isDemoReadOnly) {
       announceDemoReadOnly(message);

@@ -228,7 +228,13 @@ func TestSSOManagingNeedsTheConnection(t *testing.T) {
 	env.manage(false)
 	r.Len(env.audit(models.EventTypeOrgDomainUnmanaged), 1)
 	env.must(http.StatusNoContent, http.MethodDelete, idpPath, ``)
-	r.Equal("CONFLICT", env.must(http.StatusConflict, http.MethodPatch, path, `{"managed":true}`)["code"])
+
+	// The connection took the sessions it opened with it.
+	r.Equal("INVALID_TOKEN", env.must(http.StatusUnauthorized, http.MethodPatch, path, `{"managed":true}`)["code"])
+
+	status, out = env.call(http.MethodPatch, path, env.password, `{"managed":true}`)
+	r.Equal(http.StatusConflict, status, out)
+	r.Equal("CONFLICT", out["code"])
 }
 
 // Every way of opening a session of the account says to use the connection.

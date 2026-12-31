@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SsoRequiredRouteImport } from './routes/sso-required'
+import { Route as SsoLinkRouteImport } from './routes/sso-link'
 import { Route as NoOrgRouteImport } from './routes/no-org'
 import { Route as MonitorRouteImport } from './routes/monitor'
 import { Route as McpRouteImport } from './routes/mcp'
@@ -189,6 +190,11 @@ import { Route as OrgsOrgChecksCheckUidResultsResultUidRouteImport } from './rou
 const SsoRequiredRoute = SsoRequiredRouteImport.update({
   id: '/sso-required',
   path: '/sso-required',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SsoLinkRoute = SsoLinkRouteImport.update({
+  id: '/sso-link',
+  path: '/sso-link',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NoOrgRoute = NoOrgRouteImport.update({
@@ -1159,6 +1165,7 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof McpRoute
   '/monitor': typeof MonitorRoute
   '/no-org': typeof NoOrgRoute
+  '/sso-link': typeof SsoLinkRoute
   '/sso-required': typeof SsoRequiredRoute
   '/auth/complete': typeof AuthCompleteRoute
   '/confirm-registration/$token': typeof ConfirmRegistrationTokenRoute
@@ -1337,6 +1344,7 @@ export interface FileRoutesByTo {
   '/mcp': typeof McpRoute
   '/monitor': typeof MonitorRoute
   '/no-org': typeof NoOrgRoute
+  '/sso-link': typeof SsoLinkRoute
   '/sso-required': typeof SsoRequiredRoute
   '/auth/complete': typeof AuthCompleteRoute
   '/confirm-registration/$token': typeof ConfirmRegistrationTokenRoute
@@ -1491,6 +1499,7 @@ export interface FileRoutesById {
   '/mcp': typeof McpRoute
   '/monitor': typeof MonitorRoute
   '/no-org': typeof NoOrgRoute
+  '/sso-link': typeof SsoLinkRoute
   '/sso-required': typeof SsoRequiredRoute
   '/auth/complete': typeof AuthCompleteRoute
   '/confirm-registration/$token': typeof ConfirmRegistrationTokenRoute
@@ -1671,6 +1680,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/monitor'
     | '/no-org'
+    | '/sso-link'
     | '/sso-required'
     | '/auth/complete'
     | '/confirm-registration/$token'
@@ -1849,6 +1859,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/monitor'
     | '/no-org'
+    | '/sso-link'
     | '/sso-required'
     | '/auth/complete'
     | '/confirm-registration/$token'
@@ -2002,6 +2013,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/monitor'
     | '/no-org'
+    | '/sso-link'
     | '/sso-required'
     | '/auth/complete'
     | '/confirm-registration/$token'
@@ -2181,6 +2193,7 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   MonitorRoute: typeof MonitorRoute
   NoOrgRoute: typeof NoOrgRoute
+  SsoLinkRoute: typeof SsoLinkRoute
   SsoRequiredRoute: typeof SsoRequiredRoute
   AuthCompleteRoute: typeof AuthCompleteRoute
   ConfirmRegistrationTokenRoute: typeof ConfirmRegistrationTokenRoute
@@ -2200,6 +2213,13 @@ declare module '@tanstack/react-router' {
       path: '/sso-required'
       fullPath: '/sso-required'
       preLoaderRoute: typeof SsoRequiredRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sso-link': {
+      id: '/sso-link'
+      path: '/sso-link'
+      fullPath: '/sso-link'
+      preLoaderRoute: typeof SsoLinkRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/no-org': {
@@ -4073,6 +4093,7 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   MonitorRoute: MonitorRoute,
   NoOrgRoute: NoOrgRoute,
+  SsoLinkRoute: SsoLinkRoute,
   SsoRequiredRoute: SsoRequiredRoute,
   AuthCompleteRoute: AuthCompleteRoute,
   ConfirmRegistrationTokenRoute: ConfirmRegistrationTokenRoute,

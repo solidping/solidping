@@ -77,7 +77,8 @@
     "twoFactor": "Nosso provedor pede um segundo fator",
     "twoFactorHelp": "Quem entra com ele passa a cumprir a exigência de dois fatores desta organização.",
     "deleteTitle": "Excluir esta conexão?",
-    "deleteDescription": "Ninguém poderá mais entrar com este provedor de identidade. As contas permanecem, com os outros métodos de login."
+    "deleteDescription": "Ninguém poderá mais entrar com este provedor de identidade. As contas permanecem, com os outros métodos de login.",
+    "deleteOrgDescription": "Todos que entraram com este provedor de identidade são desconectados, e ninguém poderá mais usá-lo. As contas permanecem, com os outros métodos de login."
   },
   "test": {
     "passed": "O teste de login deu certo",
@@ -87,6 +88,7 @@
     "account": {
       "create": "Um login criaria uma conta para {{email}}.",
       "link": "Um login abriria a conta existente de {{email}} e a vincularia.",
+      "confirm": "Um login pediria a {{email}} que confirme que a conta existente é sua.",
       "open": "Um login abriria a conta de {{email}}, que já está vinculada."
     },
     "cleaned": "A senha, as sessões e os tokens de API desta conta seriam removidos antes, porque o endereço dela nunca foi confirmado.",
@@ -153,7 +155,8 @@
     "EMAIL_MISSING": "O provedor não enviou nenhum endereço de e-mail. Adicione o claim email ao aplicativo.",
     "EMAIL_NOT_VERIFIED": "O provedor informa que este endereço de e-mail não está verificado.",
     "INTERNAL": "Algo deu errado no servidor.",
-    "EMAIL_OUTSIDE_DOMAINS": "Este endereço de e-mail não está em um domínio verificado.",
+    "EMAIL_OUTSIDE_DOMAINS": "Esta pessoa não é membro, e o endereço de e-mail dela não está em um domínio verificado. Convide-a primeiro.",
+    "MANAGED_ELSEWHERE": "Outra organização gerencia as contas deste domínio de e-mail.",
     "HOSTED_DOMAIN_MISMATCH": "Esta conta do Google não pertence a um Google Workspace dos seus domínios verificados.",
     "ACCOUNT_PROTECTED": "Esta conta não pode entrar com o provedor de uma organização.",
     "OTHER_PERSON": "Este endereço pertencia a outra conta do provedor.",

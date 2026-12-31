@@ -77,7 +77,8 @@
     "twoFactor": "我们的提供商会要求第二重验证",
     "twoFactorHelp": "使用它登录的人即满足此组织的双重验证要求。",
     "deleteTitle": "删除此连接？",
-    "deleteDescription": "任何人都无法再使用此身份提供商登录。账户及其他登录方式会保留。"
+    "deleteDescription": "任何人都无法再使用此身份提供商登录。账户及其他登录方式会保留。",
+    "deleteOrgDescription": "所有使用此身份提供商登录的人都会被注销，之后任何人都无法再使用它。账户及其他登录方式会保留。"
   },
   "test": {
     "passed": "测试登录成功",
@@ -87,6 +88,7 @@
     "account": {
       "create": "登录会为 {{email}} 创建账户。",
       "link": "登录会打开 {{email}} 的现有账户并将其关联。",
+      "confirm": "登录时会要求 {{email}} 确认现有账户属于本人。",
       "open": "登录会打开 {{email}} 已关联的账户。"
     },
     "cleaned": "由于此账户的地址从未确认过，系统会先移除其密码、会话和 API 令牌。",
@@ -153,7 +155,8 @@
     "EMAIL_MISSING": "提供商没有发送邮箱地址。请在应用中添加 email 声明。",
     "EMAIL_NOT_VERIFIED": "提供商表示此邮箱地址未经验证。",
     "INTERNAL": "服务器出现问题。",
-    "EMAIL_OUTSIDE_DOMAINS": "此邮箱地址不在已验证的域名下。",
+    "EMAIL_OUTSIDE_DOMAINS": "此人不是成员，其邮箱地址也不在已验证的域名下。请先邀请此人。",
+    "MANAGED_ELSEWHERE": "此邮箱域名的账户由另一个组织管理。",
     "HOSTED_DOMAIN_MISMATCH": "此 Google 账户不属于你已验证域名的 Google Workspace。",
     "ACCOUNT_PROTECTED": "此账户无法使用组织的提供商登录。",
     "OTHER_PERSON": "此地址曾属于提供商的另一个账户。",

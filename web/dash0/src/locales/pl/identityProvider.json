@@ -77,7 +77,8 @@
     "twoFactor": "Nasz dostawca wymaga drugiego składnika",
     "twoFactorHelp": "Osoby logujące się przez niego spełniają wtedy wymóg uwierzytelniania dwuskładnikowego w tej organizacji.",
     "deleteTitle": "Usunąć to połączenie?",
-    "deleteDescription": "Nikt nie będzie już mógł zalogować się przez tego dostawcę tożsamości. Konta pozostaną, wraz z innymi metodami logowania."
+    "deleteDescription": "Nikt nie będzie już mógł zalogować się przez tego dostawcę tożsamości. Konta pozostaną, wraz z innymi metodami logowania.",
+    "deleteOrgDescription": "Wszyscy, którzy zalogowali się przez tego dostawcę tożsamości, zostaną wylogowani i nikt nie będzie już mógł go używać. Konta pozostaną, wraz z innymi metodami logowania."
   },
   "test": {
     "passed": "Logowanie testowe się powiodło",
@@ -87,6 +88,7 @@
     "account": {
       "create": "Logowanie utworzyłoby konto dla {{email}}.",
       "link": "Logowanie otworzyłoby istniejące konto {{email}} i połączyło je.",
+      "confirm": "Przy logowaniu {{email}} musi potwierdzić, że istniejące konto należy do tej osoby.",
       "open": "Logowanie otworzyłoby konto {{email}}, które jest już połączone."
     },
     "cleaned": "Hasło, sesje i tokeny API tego konta zostałyby najpierw usunięte, ponieważ jego adres nigdy nie został potwierdzony.",
@@ -153,7 +155,8 @@
     "EMAIL_MISSING": "Dostawca nie przesłał adresu e-mail. Dodaj claim email do aplikacji.",
     "EMAIL_NOT_VERIFIED": "Dostawca informuje, że ten adres e-mail nie jest zweryfikowany.",
     "INTERNAL": "Coś poszło nie tak na serwerze.",
-    "EMAIL_OUTSIDE_DOMAINS": "Ten adres e-mail nie należy do zweryfikowanej domeny.",
+    "EMAIL_OUTSIDE_DOMAINS": "Ta osoba nie jest członkiem, a jej adres e-mail nie należy do zweryfikowanej domeny. Najpierw ją zaproś.",
+    "MANAGED_ELSEWHERE": "Kontami w tej domenie poczty zarządza inna organizacja.",
     "HOSTED_DOMAIN_MISMATCH": "To konto Google nie należy do Google Workspace Twoich zweryfikowanych domen.",
     "ACCOUNT_PROTECTED": "To konto nie może logować się przez dostawcę organizacji.",
     "OTHER_PERSON": "Ten adres należał do innego konta u dostawcy.",

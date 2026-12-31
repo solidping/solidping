@@ -6,6 +6,7 @@ import { Building, Plus, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { LimitedSessionNotice } from "@/components/auth/limited-session-notice";
 import { ApiError } from "@/api/client";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -89,8 +90,9 @@ function OrganizationsIndexPage() {
             {t("organizations.subtitle")}
           </p>
         </div>
-        {/* The organization that manages the account does not let it create one. */}
-        {!user?.managedBy && (
+        {/* The organization that manages the account does not let it create one,
+            and a session limited to an organization opens no other. */}
+        {!user?.managedBy && !user?.limitedTo && (
           <Button asChild data-testid="new-organization-button">
             <Link to="/orgs/$org/account/organizations/new" params={{ org }}>
               <Plus className="mr-2 h-4 w-4" />
@@ -101,6 +103,8 @@ function OrganizationsIndexPage() {
           </Button>
         )}
       </div>
+
+      <LimitedSessionNotice />
 
       <div className="space-y-3">
         {sorted.map((o) => {

@@ -77,7 +77,8 @@
     "twoFactor": "Our provider asks for a second factor",
     "twoFactorHelp": "People who sign in with it then meet the two-factor requirement of this organization.",
     "deleteTitle": "Delete this connection?",
-    "deleteDescription": "Nobody can sign in with this identity provider any more. The accounts stay, with their other sign-in methods."
+    "deleteDescription": "Nobody can sign in with this identity provider any more. The accounts stay, with their other sign-in methods.",
+    "deleteOrgDescription": "Everybody who signed in with this identity provider is signed out, and nobody can use it any more. The accounts stay, with their other sign-in methods."
   },
   "test": {
     "passed": "The test sign-in succeeded",
@@ -87,6 +88,7 @@
     "account": {
       "create": "A sign-in would create an account for {{email}}.",
       "link": "A sign-in would open the existing account of {{email}}, and link it.",
+      "confirm": "A sign-in would ask {{email}} to confirm that the existing account is theirs.",
       "open": "A sign-in would open the account of {{email}}, which is already linked."
     },
     "cleaned": "The password, sessions and API tokens of this account would be removed first, because its address was never confirmed.",
@@ -153,7 +155,8 @@
     "EMAIL_MISSING": "The provider sent no email address. Add the email claim to the application.",
     "EMAIL_NOT_VERIFIED": "The provider says that this email address is not verified.",
     "INTERNAL": "Something went wrong on the server.",
-    "EMAIL_OUTSIDE_DOMAINS": "This email address is not on a verified domain.",
+    "EMAIL_OUTSIDE_DOMAINS": "This person is not a member, and their email address is not on a verified domain. Invite them first.",
+    "MANAGED_ELSEWHERE": "Another organization manages the accounts of this email domain.",
     "HOSTED_DOMAIN_MISMATCH": "This Google account does not belong to a Google Workspace of your verified domains.",
     "ACCOUNT_PROTECTED": "This account cannot sign in with the provider of an organization.",
     "OTHER_PERSON": "This address belonged to another account of the provider.",

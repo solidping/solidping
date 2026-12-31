@@ -77,7 +77,8 @@
     "twoFactor": "O nosso fornecedor pede um segundo fator",
     "twoFactorHelp": "Quem inicia sessão com ele cumpre então a exigência de dois fatores desta organização.",
     "deleteTitle": "Eliminar esta ligação?",
-    "deleteDescription": "Ninguém poderá iniciar sessão com este fornecedor de identidade. As contas mantêm-se, com os outros métodos de início de sessão."
+    "deleteDescription": "Ninguém poderá iniciar sessão com este fornecedor de identidade. As contas mantêm-se, com os outros métodos de início de sessão.",
+    "deleteOrgDescription": "A sessão de todos os que entraram com este fornecedor de identidade é terminada, e ninguém o poderá voltar a usar. As contas mantêm-se, com os outros métodos de início de sessão."
   },
   "test": {
     "passed": "O teste de início de sessão foi bem-sucedido",
@@ -87,6 +88,7 @@
     "account": {
       "create": "Um início de sessão criaria uma conta para {{email}}.",
       "link": "Um início de sessão abriria a conta existente de {{email}} e associá-la-ia.",
+      "confirm": "Um início de sessão pediria a {{email}} que confirme que a conta existente é sua.",
       "open": "Um início de sessão abriria a conta de {{email}}, que já está associada."
     },
     "cleaned": "A palavra-passe, as sessões e os tokens de API desta conta seriam removidos primeiro, porque o seu endereço nunca foi confirmado.",
@@ -153,7 +155,8 @@
     "EMAIL_MISSING": "O fornecedor não enviou nenhum endereço de e-mail. Adicione o claim email à aplicação.",
     "EMAIL_NOT_VERIFIED": "O fornecedor indica que este endereço de e-mail não está verificado.",
     "INTERNAL": "Ocorreu um erro no servidor.",
-    "EMAIL_OUTSIDE_DOMAINS": "Este endereço de e-mail não está num domínio verificado.",
+    "EMAIL_OUTSIDE_DOMAINS": "Esta pessoa não é membro, e o seu endereço de e-mail não está num domínio verificado. Convide-a primeiro.",
+    "MANAGED_ELSEWHERE": "Outra organização gere as contas deste domínio de e-mail.",
     "HOSTED_DOMAIN_MISMATCH": "Esta conta Google não pertence a um Google Workspace dos seus domínios verificados.",
     "ACCOUNT_PROTECTED": "Esta conta não pode iniciar sessão com o fornecedor de uma organização.",
     "OTHER_PERSON": "Este endereço pertencia a outra conta do fornecedor.",

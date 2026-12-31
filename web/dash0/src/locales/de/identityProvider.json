@@ -77,7 +77,8 @@
     "twoFactor": "Unser Anbieter verlangt einen zweiten Faktor",
     "twoFactorHelp": "Wer sich damit anmeldet, erfüllt dann die Zwei-Faktor-Pflicht dieser Organisation.",
     "deleteTitle": "Diese Verbindung löschen?",
-    "deleteDescription": "Niemand kann sich mehr mit diesem Identitätsanbieter anmelden. Die Konten bleiben bestehen, mit ihren anderen Anmeldemethoden."
+    "deleteDescription": "Niemand kann sich mehr mit diesem Identitätsanbieter anmelden. Die Konten bleiben bestehen, mit ihren anderen Anmeldemethoden.",
+    "deleteOrgDescription": "Alle, die sich mit diesem Identitätsanbieter angemeldet haben, werden abgemeldet, und niemand kann ihn mehr verwenden. Die Konten bleiben bestehen, mit ihren anderen Anmeldemethoden."
   },
   "test": {
     "passed": "Die Testanmeldung war erfolgreich",
@@ -87,6 +88,7 @@
     "account": {
       "create": "Eine Anmeldung würde ein Konto für {{email}} anlegen.",
       "link": "Eine Anmeldung würde das vorhandene Konto von {{email}} öffnen und verknüpfen.",
+      "confirm": "Bei einer Anmeldung müsste {{email}} bestätigen, dass das vorhandene Konto das eigene ist.",
       "open": "Eine Anmeldung würde das Konto von {{email}} öffnen, das bereits verknüpft ist."
     },
     "cleaned": "Passwort, Sitzungen und API-Tokens dieses Kontos würden zuerst entfernt, da seine Adresse nie bestätigt wurde.",
@@ -153,7 +155,8 @@
     "EMAIL_MISSING": "Der Anbieter hat keine E-Mail-Adresse gesendet. Fügen Sie der Anwendung den Claim email hinzu.",
     "EMAIL_NOT_VERIFIED": "Laut Anbieter ist diese E-Mail-Adresse nicht verifiziert.",
     "INTERNAL": "Auf dem Server ist ein Fehler aufgetreten.",
-    "EMAIL_OUTSIDE_DOMAINS": "Diese E-Mail-Adresse liegt nicht auf einer verifizierten Domain.",
+    "EMAIL_OUTSIDE_DOMAINS": "Diese Person ist kein Mitglied, und ihre E-Mail-Adresse liegt nicht auf einer verifizierten Domain. Laden Sie sie zuerst ein.",
+    "MANAGED_ELSEWHERE": "Eine andere Organisation verwaltet die Konten dieser E-Mail-Domain.",
     "HOSTED_DOMAIN_MISMATCH": "Dieses Google-Konto gehört nicht zu einem Google Workspace Ihrer verifizierten Domains.",
     "ACCOUNT_PROTECTED": "Dieses Konto kann sich nicht über den Anbieter einer Organisation anmelden.",
     "OTHER_PERSON": "Diese Adresse gehörte zu einem anderen Konto beim Anbieter.",

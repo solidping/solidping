@@ -46,7 +46,8 @@ import {
   TWO_FACTOR_STEP_UP,
 } from "@/api/client";
 import { classifyPasskeyError } from "@/lib/passkey-error";
-import { useAuth, type ManagedBy } from "@/contexts/AuthContext";
+import { useAuth, type LimitedTo, type ManagedBy } from "@/contexts/AuthContext";
+import { LimitedSessionNotice } from "@/components/auth/limited-session-notice";
 import { useProviders } from "@/api/hooks";
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -78,6 +79,7 @@ interface MeSecurity {
     twoFactorEnrollmentRequired?: boolean;
     twoFactorStepUpRequired?: boolean;
     managedBy?: ManagedBy;
+    limitedTo?: LimitedTo;
   };
   organization?: { slug: string; name?: string };
 }
@@ -425,6 +427,7 @@ function SecurityPage() {
     try {
       const meResp = await apiFetch<MeSecurity>("/api/v1/auth/me");
       setMe(meResp);
+      if (meResp.user?.limitedTo) return;
       const list = await listPasskeys();
       setPasskeys(list.data);
     } catch (err) {
@@ -553,6 +556,25 @@ function SecurityPage() {
     return (
       <div className="flex h-32 items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  // The identity provider of one organization opened this session, for somebody
+  // from outside its domains: it can prove the second factor of the account, and
+  // change nothing (spec 2026-12-31-01).
+  if (me.user?.limitedTo) {
+    return (
+      <div className="space-y-6">
+        <LimitedSessionNotice secondFactor={me.user.twoFactorEnrollmentRequired} />
+        {me.user.twoFactorStepUpRequired && (
+          <TwoFactorStepUpBanner
+            orgName={me.organization?.name || org}
+            hasTotp={me.totpEnabled}
+            hasPasskey={me.passkeyCount > 0}
+            onConfirmed={goBack}
+          />
+        )}
       </div>
     );
   }

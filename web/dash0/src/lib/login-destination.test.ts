@@ -10,6 +10,7 @@ import {
   isInviteReturnTo,
   isOAuthAuthorizeReturnTo,
   isSafeReturnTo,
+  isSSOLinkReturnTo,
   oauthErrorCodeFromReturnTo,
   oauthErrorFromReturnTo,
   orgCreationReturnTo,
@@ -198,11 +199,30 @@ describe("isInviteReturnTo", () => {
   });
 });
 
+describe("isSSOLinkReturnTo", () => {
+  it("accepts the page alone", () => {
+    expect(isSSOLinkReturnTo("/d/sso-link", "/d")).toBe(true);
+  });
+
+  it.each(["/sso-link", "/d/sso-link/x", "/d/sso-link?x=1", "//d/sso-link", "https://acme.com/d/sso-link", "", null])(
+    "refuses %s",
+    (returnTo) => {
+      expect(isSSOLinkReturnTo(returnTo, "/d")).toBe(false);
+    },
+  );
+});
+
 describe("resolveDestination", () => {
   it("honors an invitation returnTo whatever the resolved org", () => {
     const invite = `${BASE}/invite/abc123`;
     expect(resolveDestination("test", invite, BASE)).toEqual({ href: invite });
     expect(resolveDestination("other-org", invite, BASE)).toEqual({ href: invite });
+  });
+
+  it("honors the page that confirms a link, whatever the resolved org", () => {
+    const page = `${BASE}/sso-link`;
+    expect(resolveDestination("test", page, BASE)).toEqual({ href: page });
+    expect(resolveDestination("other-org", page, BASE)).toEqual({ href: page });
   });
 
   it("drops an invitation lookalike with extra path", () => {

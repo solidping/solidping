@@ -9,6 +9,7 @@ import { ProviderIcon } from "@/components/auth/provider-icon";
 import { getToken, safeReturnTo } from "@/api/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { DASH_BASE } from "@/lib/base-path";
+import { useSignInAgain } from "@/lib/sign-in-again";
 import { startOAuthLogin } from "@/lib/login-destination";
 
 export const Route = createFileRoute("/sso-required")({
@@ -18,13 +19,6 @@ export const Route = createFileRoute("/sso-required")({
   }),
   component: SSORequiredPage,
 });
-
-function openLoginForm(org?: string, returnTo?: string): void {
-  const basepath = import.meta.env.VITE_BASE_URL || "";
-  const query = returnTo ? `?${new URLSearchParams({ returnTo }).toString()}` : "";
-  const page = org ? `/orgs/${encodeURIComponent(org)}/login` : "/login";
-  window.location.href = `${basepath}${page}${query}`;
-}
 
 /**
  * The screen of a session refused by an org that requires single sign-on (spec
@@ -38,7 +32,8 @@ function openLoginForm(org?: string, returnTo?: string): void {
  */
 function SSORequiredPage() {
   const { t } = useTranslation("auth");
-  const { user, organizations, sessionOrganization, isLoading, logout } = useAuth();
+  const { user, organizations, sessionOrganization, isLoading } = useAuth();
+  const signInAgain = useSignInAgain();
   const { org, returnTo } = Route.useSearch();
   useDocumentTitle(t("ssoRequired.title"));
 
@@ -48,10 +43,7 @@ function SSORequiredPage() {
     return <Navigate to="/login" search={{ returnTo }} />;
   }
 
-  const toLoginForm = async () => {
-    await logout();
-    openLoginForm(org, returnTo);
-  };
+  const toLoginForm = () => signInAgain(org, returnTo);
 
   // The list describes the org of the session: another org's providers are not
   // known here, and its login page offers them.

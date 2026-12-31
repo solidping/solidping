@@ -77,7 +77,8 @@
     "twoFactor": "Notre fournisseur demande un second facteur",
     "twoFactorHelp": "Les personnes qui se connectent avec lui remplissent alors l'exigence de double authentification de cette organisation.",
     "deleteTitle": "Supprimer ce fournisseur ?",
-    "deleteDescription": "Plus personne ne pourra se connecter avec ce fournisseur d'identité. Les comptes restent, avec leurs autres méthodes de connexion."
+    "deleteDescription": "Plus personne ne pourra se connecter avec ce fournisseur d'identité. Les comptes restent, avec leurs autres méthodes de connexion.",
+    "deleteOrgDescription": "Toutes les personnes connectées avec ce fournisseur d'identité sont déconnectées, et plus personne ne peut l'utiliser. Les comptes restent, avec leurs autres méthodes de connexion."
   },
   "test": {
     "passed": "Le test de connexion a réussi",
@@ -87,6 +88,7 @@
     "account": {
       "create": "Une connexion créerait un compte pour {{email}}.",
       "link": "Une connexion ouvrirait le compte existant de {{email}}, et le lierait.",
+      "confirm": "Une connexion demanderait à {{email}} de confirmer que le compte existant est le sien.",
       "open": "Une connexion ouvrirait le compte de {{email}}, qui est déjà lié."
     },
     "cleaned": "Le mot de passe, les sessions et les jetons d'API de ce compte seraient d'abord supprimés, car son adresse n'a jamais été confirmée.",
@@ -153,7 +155,8 @@
     "EMAIL_MISSING": "Le fournisseur n'a envoyé aucune adresse e-mail. Ajoutez le claim email à l'application.",
     "EMAIL_NOT_VERIFIED": "Le fournisseur indique que cette adresse e-mail n'est pas vérifiée.",
     "INTERNAL": "Une erreur s'est produite sur le serveur.",
-    "EMAIL_OUTSIDE_DOMAINS": "Cette adresse e-mail n'est pas sur un domaine vérifié.",
+    "EMAIL_OUTSIDE_DOMAINS": "Cette personne n'est pas membre, et son adresse e-mail n'est pas sur un domaine vérifié. Invitez-la d'abord.",
+    "MANAGED_ELSEWHERE": "Une autre organisation gère les comptes de ce domaine e-mail.",
     "HOSTED_DOMAIN_MISMATCH": "Ce compte Google n'appartient pas à un Google Workspace de vos domaines vérifiés.",
     "ACCOUNT_PROTECTED": "Ce compte ne peut pas se connecter avec le fournisseur d'une organisation.",
     "OTHER_PERSON": "Cette adresse appartenait à un autre compte du fournisseur.",

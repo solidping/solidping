@@ -77,7 +77,8 @@
     "twoFactor": "Nuestro proveedor pide un segundo factor",
     "twoFactorHelp": "Quienes inician sesión con él cumplen entonces el requisito de dos factores de esta organización.",
     "deleteTitle": "¿Eliminar esta conexión?",
-    "deleteDescription": "Nadie podrá iniciar sesión con este proveedor de identidad. Las cuentas se conservan, con sus otros métodos de inicio de sesión."
+    "deleteDescription": "Nadie podrá iniciar sesión con este proveedor de identidad. Las cuentas se conservan, con sus otros métodos de inicio de sesión.",
+    "deleteOrgDescription": "Se cierra la sesión de todas las personas que entraron con este proveedor de identidad, y nadie podrá usarlo. Las cuentas se conservan, con sus otros métodos de inicio de sesión."
   },
   "test": {
     "passed": "La prueba de inicio de sesión ha funcionado",
@@ -87,6 +88,7 @@
     "account": {
       "create": "Un inicio de sesión crearía una cuenta para {{email}}.",
       "link": "Un inicio de sesión abriría la cuenta existente de {{email}} y la vincularía.",
+      "confirm": "Un inicio de sesión pediría a {{email}} que confirme que la cuenta existente es suya.",
       "open": "Un inicio de sesión abriría la cuenta de {{email}}, que ya está vinculada."
     },
     "cleaned": "Primero se eliminarían la contraseña, las sesiones y los tokens de API de esta cuenta, porque su dirección nunca se confirmó.",
@@ -153,7 +155,8 @@
     "EMAIL_MISSING": "El proveedor no ha enviado ninguna dirección de correo. Añade el claim email a la aplicación.",
     "EMAIL_NOT_VERIFIED": "El proveedor indica que esta dirección de correo no está verificada.",
     "INTERNAL": "Algo ha fallado en el servidor.",
-    "EMAIL_OUTSIDE_DOMAINS": "Esta dirección de correo no está en un dominio verificado.",
+    "EMAIL_OUTSIDE_DOMAINS": "Esta persona no es miembro y su dirección de correo no está en un dominio verificado. Invítala primero.",
+    "MANAGED_ELSEWHERE": "Otra organización gestiona las cuentas de este dominio de correo.",
     "HOSTED_DOMAIN_MISMATCH": "Esta cuenta de Google no pertenece a un Google Workspace de tus dominios verificados.",
     "ACCOUNT_PROTECTED": "Esta cuenta no puede iniciar sesión con el proveedor de una organización.",
     "OTHER_PERSON": "Esta dirección pertenecía a otra cuenta del proveedor.",

@@ -88,7 +88,7 @@ export interface TestSignIn {
   detail?: string;
   email?: string;
   name?: string;
-  account?: "create" | "link" | "open";
+  account?: "create" | "link" | "confirm" | "open";
   cleaned?: boolean;
   membership?: "member" | "joins" | "request";
   role?: string;

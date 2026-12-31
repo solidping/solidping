@@ -47,7 +47,9 @@ import { SeedEmailBanner } from "@/components/shared/seed-email-banner";
 import { CommandMenu, CommandMenuTrigger } from "@/components/CommandMenu";
 import { ShortcutsHelp } from "@/components/shortcuts-help";
 import { Separator } from "@/components/ui/separator";
-import { useAuth, isSwitchOrgInFlight } from "@/contexts/AuthContext";
+import { useAuth, isSwitchOrgInFlight, type LimitedTo } from "@/contexts/AuthContext";
+import { useSignInAgain } from "@/lib/sign-in-again";
+import { safeReturnTo } from "@/api/client";
 import {
   useAgents,
   useBackgroundJob,
@@ -85,6 +87,39 @@ import { needsOrgSwitch as needsOrgSwitchFor } from "@/lib/org-switch";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+
+/**
+ * Tells why a session that opens one organization only did not open
+ * `requested` (spec 2026-12-31-01). Whether the person belongs to it is not
+ * said: whoever runs the provider of the session has no business knowing.
+ */
+function showLimitedSessionToast(
+  requested: string,
+  limitedTo: LimitedTo,
+  t: TFunction<"org">,
+  signInAgain: (org?: string, returnTo?: string) => Promise<void>,
+) {
+  const id = `access-redirect-${requested}`;
+  const returnTo = safeReturnTo(window.location.pathname + window.location.search);
+  toast.info(t("limited.redirected", { ns: "auth", organization: limitedTo.organization }), {
+    id,
+    duration: 15000,
+    action: (
+      <Button
+        size="sm"
+        variant="outline"
+        className="ml-auto shrink-0"
+        data-testid="limited-session-other-way"
+        onClick={() => {
+          toast.dismiss(id);
+          void signInAgain(requested, returnTo);
+        }}
+      >
+        {t("ssoRequired.otherWay", { ns: "auth" })}
+      </Button>
+    ),
+  });
+}
 
 /**
  * Tells a non-member why they were moved from `requested` to `shown`, and
@@ -1014,6 +1049,7 @@ function OrgLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const auth = useAuth();
+  const signInAgain = useSignInAgain();
   const { t } = useTranslation("org");
   // Anchored to the org-level login/register routes — see isOrgPublicRoute for
   // why a bare `.endsWith("/register")` is wrong, and why the org param must
@@ -1197,7 +1233,11 @@ function OrgLayout() {
       navigate({ to: "/no-org", replace: true });
       return;
     }
-    showAccessRedirectToast(org, accessibleOrg, t);
+    if (auth.user?.limitedTo) {
+      showLimitedSessionToast(org, auth.user.limitedTo, t, signInAgain);
+    } else {
+      showAccessRedirectToast(org, accessibleOrg, t);
+    }
     navigate({
       to: "/orgs/$org",
       params: { org: accessibleOrg },

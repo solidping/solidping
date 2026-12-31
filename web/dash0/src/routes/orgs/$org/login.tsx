@@ -59,6 +59,7 @@ import { beginPasskeyLogin, finishPasskeyLogin } from "@/api/passkeys";
 import { classifyPasskeyError } from "@/lib/passkey-error";
 import {
   isOAuthAuthorizeReturnTo,
+  isSSOLinkReturnTo,
   resolveDestination,
   isInviteReturnTo,
   oauthErrorCodeFromReturnTo,
@@ -329,7 +330,7 @@ function LoginPage() {
       if (accessibleOrg === null) {
         // A user who left every org is exactly the one an invitation brings
         // back (spec 2026-10-16-06): resume the invitation before /no-org.
-        if (isInviteReturnTo(returnTo, BASE_PATH)) {
+        if (isInviteReturnTo(returnTo, BASE_PATH) || isSSOLinkReturnTo(returnTo, BASE_PATH)) {
           goToDestination({ href: returnTo }, true);
           return;
         }
@@ -375,6 +376,12 @@ function LoginPage() {
 
       // Already on its way to the single sign-on or two-factor page.
       if (result.ssoRequired || result.twoFactorEnrollmentRequired) return;
+
+      // The page that confirms a link only needs the account, not an org.
+      if (isSSOLinkReturnTo(returnTo, BASE_PATH)) {
+        goToDestination({ href: returnTo });
+        return;
+      }
 
       switch (result.loginAction) {
         case "noOrg":

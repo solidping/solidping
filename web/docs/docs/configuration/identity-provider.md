@@ -108,13 +108,16 @@ An account that already exists with this address is linked at the first sign-in.
 
 A person who changes address at the provider keeps their account, which takes the new address.
 
+Removing the connection signs out everybody who came in with it. Their accounts stay.
+
 ### Refused sign-ins
 
 A person who is refused only sees a **reference**. The owners find it in **Refused sign-ins**, with the reason:
 
 | Reason | What to do |
 |---|---|
-| The address is not on a verified domain | Add and verify the domain, or give the person an address on it |
+| The address is not on a verified domain | Add and verify the domain, or [invite this address](#people-from-outside-your-domains) first |
+| Another organization manages the account | The person can only sign in with the provider of that organization. Invite another address |
 | The provider sent no email address | Add the `email` claim to the application. In Entra ID, fill the user's **Email** field |
 | The provider says the address is not verified | Mark it as verified at the provider (Keycloak: **Email verified**) |
 | The provider refused the client secret | It is wrong or expired: create a new one, and save it here |
@@ -123,6 +126,22 @@ A person who is refused only sees a **reference**. The owners find it in **Refus
 The last one happens when an address is given to a newcomer, or when an account was deleted and created again. Select **Decide**: the same person gets their SolidPing account back, and somebody else gets a new one. Until then, nobody opens the account of the person who left.
 
 Super admins of the server never sign in with the provider of an organization.
+
+## People from outside your domains
+
+A contractor can sign in with your provider too, with an address that is not on your domains:
+
+1. Invite the address from **Organization → Members**. The person accepts with the SolidPing account they have, or creates one.
+2. Assign them to the application at your provider, with the same address.
+3. They sign in with the provider. The first time, SolidPing asks them to sign in to their account their usual way and to confirm the link. After that, the provider is enough.
+
+![The page that asks a contractor to confirm the link](/img/features/identity-provider-link.webp)
+
+Your provider can send any address, so it never opens the account of somebody else's domain on its own. For the same reason, **this session only opens your organization**. The person signs in another way for their other organizations and to change their email, password or passkeys. In your organization they work as usual, API tokens and command line included.
+
+When you remove the person from your organization, the provider does not let them back in: invite them again.
+
+If your organization requires both single sign-on and two-factor authentication, turn on **Our provider asks for a second factor**, or have the person add a second factor to their account before you require single sign-on.
 
 ## Require it
 

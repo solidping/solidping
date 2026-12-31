@@ -166,7 +166,8 @@ The row without an organization, edited by a super admin in the server settings.
   the method: refresh, organization switch, two-factor steps, handoff, mobile app.
 - Outside the domain, `OrgGateForSlug` refuses every other organization (403 `SSO_SESSION_LIMITED`), and the
   account routes are refused with a list like `patForbiddenRoutes`: password, passkeys, two-factor, linked
-  identities, organization switch and creation, invitations, device approval, account export and deletion. The
+  identities, organization switch and creation, invitations, account export and deletion. A device can still be
+  approved, for that organization only: the session it receives has the same limit. The
   email change is refused in `changeOwnEmail`, because it shares `PATCH /auth/me` with harmless fields. The rule is
   evaluated on each request, so losing the domain narrows the open sessions.
 - `requiredSsoProviders` accepts `org`, the organization's own connection. `oidc` keeps meaning the server's.

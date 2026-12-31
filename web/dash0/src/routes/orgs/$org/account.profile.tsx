@@ -41,6 +41,7 @@ import {
   readAnalyticsConsent,
   setAnalyticsConsent,
 } from "@/lib/analytics-consent";
+import { LimitedSessionNotice } from "@/components/auth/limited-session-notice";
 import { ConfirmByTypingButton, DangerZone } from "@/components/shared/danger-zone";
 import { getImpersonation } from "@/lib/impersonation";
 import { DASH_BASE } from "@/lib/base-path";
@@ -57,16 +58,23 @@ export const Route = createFileRoute("/orgs/$org/account/profile")({
 });
 
 function ProfilePage() {
+  const { user } = useAuth();
+  // The identity provider of one organization opened this session, for somebody
+  // from outside its domains: what signs in to the account, its export and its
+  // deletion are out of reach (spec 2026-12-31-01).
+  const limited = Boolean(user?.limitedTo);
+
   return (
     <div className="space-y-6">
+      <LimitedSessionNotice />
       <ProfileCard />
-      <UsernameCard />
-      <EmailCard />
+      {!limited && <UsernameCard />}
+      {!limited && <EmailCard />}
       <EmailLanguageCard />
       <OnboardingChecklistPreference />
       <AnalyticsPreferenceCard />
-      <PersonalDataCard />
-      <DeleteAccountCard />
+      {!limited && <PersonalDataCard />}
+      {!limited && <DeleteAccountCard />}
     </div>
   );
 }

@@ -77,7 +77,8 @@
     "twoFactor": "Onze provider vraagt om een tweede factor",
     "twoFactorHelp": "Wie ermee inlogt, voldoet dan aan de tweestapsverificatie die deze organisatie verplicht.",
     "deleteTitle": "Deze verbinding verwijderen?",
-    "deleteDescription": "Niemand kan nog inloggen met deze identiteitsprovider. De accounts blijven bestaan, met hun andere inlogmethoden."
+    "deleteDescription": "Niemand kan nog inloggen met deze identiteitsprovider. De accounts blijven bestaan, met hun andere inlogmethoden.",
+    "deleteOrgDescription": "Iedereen die met deze identiteitsprovider is ingelogd, wordt uitgelogd, en niemand kan hem nog gebruiken. De accounts blijven bestaan, met hun andere inlogmethoden."
   },
   "test": {
     "passed": "De testlogin is gelukt",
@@ -87,6 +88,7 @@
     "account": {
       "create": "Inloggen zou een account aanmaken voor {{email}}.",
       "link": "Inloggen zou het bestaande account van {{email}} openen en koppelen.",
+      "confirm": "Bij het inloggen zou {{email}} moeten bevestigen dat het bestaande account van hen is.",
       "open": "Inloggen zou het account van {{email}} openen, dat al gekoppeld is."
     },
     "cleaned": "Het wachtwoord, de sessies en de API-tokens van dit account zouden eerst worden verwijderd, omdat het adres nooit is bevestigd.",
@@ -153,7 +155,8 @@
     "EMAIL_MISSING": "De provider stuurde geen e-mailadres. Voeg de claim email toe aan de applicatie.",
     "EMAIL_NOT_VERIFIED": "Volgens de provider is dit e-mailadres niet geverifieerd.",
     "INTERNAL": "Er ging iets mis op de server.",
-    "EMAIL_OUTSIDE_DOMAINS": "Dit e-mailadres staat niet op een geverifieerd domein.",
+    "EMAIL_OUTSIDE_DOMAINS": "Deze persoon is geen lid en het e-mailadres staat niet op een geverifieerd domein. Nodig deze persoon eerst uit.",
+    "MANAGED_ELSEWHERE": "Een andere organisatie beheert de accounts van dit e-maildomein.",
     "HOSTED_DOMAIN_MISMATCH": "Dit Google-account hoort niet bij een Google Workspace van je geverifieerde domeinen.",
     "ACCOUNT_PROTECTED": "Dit account kan niet inloggen met de provider van een organisatie.",
     "OTHER_PERSON": "Dit adres hoorde bij een ander account van de provider.",

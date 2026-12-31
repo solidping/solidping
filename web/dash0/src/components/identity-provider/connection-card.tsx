@@ -324,7 +324,9 @@ function Summary({
       <ConfirmDialog
         open={deleting}
         title={t("connection.deleteTitle")}
-        description={t("connection.deleteDescription")}
+        description={t(
+          scope.server ? "connection.deleteDescription" : "connection.deleteOrgDescription",
+        )}
         action={t("common:delete")}
         testId="connection-delete-dialog"
         onConfirm={() => {

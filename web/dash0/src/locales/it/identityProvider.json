@@ -77,7 +77,8 @@
     "twoFactor": "Il nostro provider chiede un secondo fattore",
     "twoFactorHelp": "Chi accede con esso soddisfa così il requisito dei due fattori di questa organizzazione.",
     "deleteTitle": "Eliminare questa connessione?",
-    "deleteDescription": "Nessuno potrà più accedere con questo provider di identità. Gli account restano, con gli altri metodi di accesso."
+    "deleteDescription": "Nessuno potrà più accedere con questo provider di identità. Gli account restano, con gli altri metodi di accesso.",
+    "deleteOrgDescription": "Chi ha effettuato l'accesso con questo provider di identità viene disconnesso, e nessuno potrà più usarlo. Gli account restano, con gli altri metodi di accesso."
   },
   "test": {
     "passed": "L'accesso di prova è riuscito",
@@ -87,6 +88,7 @@
     "account": {
       "create": "Un accesso creerebbe un account per {{email}}.",
       "link": "Un accesso aprirebbe l'account esistente di {{email}} e lo collegherebbe.",
+      "confirm": "Un accesso chiederebbe a {{email}} di confermare che l'account esistente è il suo.",
       "open": "Un accesso aprirebbe l'account di {{email}}, che è già collegato."
     },
     "cleaned": "Prima verrebbero rimossi la password, le sessioni e i token API di questo account, perché il suo indirizzo non è mai stato confermato.",
@@ -153,7 +155,8 @@
     "EMAIL_MISSING": "Il provider non ha inviato alcun indirizzo email. Aggiungi il claim email all'applicazione.",
     "EMAIL_NOT_VERIFIED": "Il provider indica che questo indirizzo email non è verificato.",
     "INTERNAL": "Si è verificato un errore sul server.",
-    "EMAIL_OUTSIDE_DOMAINS": "Questo indirizzo email non è su un dominio verificato.",
+    "EMAIL_OUTSIDE_DOMAINS": "Questa persona non è un membro e il suo indirizzo email non è su un dominio verificato. Prima invitala.",
+    "MANAGED_ELSEWHERE": "Un'altra organizzazione gestisce gli account di questo dominio email.",
     "HOSTED_DOMAIN_MISMATCH": "Questo account Google non appartiene a un Google Workspace dei tuoi domini verificati.",
     "ACCOUNT_PROTECTED": "Questo account non può accedere con il provider di un'organizzazione.",
     "OTHER_PERSON": "Questo indirizzo apparteneva a un altro account del provider.",
