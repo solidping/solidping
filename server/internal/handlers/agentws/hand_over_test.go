@@ -564,3 +564,33 @@ func TestRefusalSavedWhenHandOverFails(t *testing.T) {
 		})
 	}
 }
+
+// Freeing a job is best effort: when these writes fail, the result and the
+// report of the agent are stored all the same.
+func TestFreeingAJobIsBestEffort(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	e := newEnv(t)
+	away, here := e.site("away", reports()), e.site("here", reports("public"))
+	check := e.createCheck("lan", []string{testRegion})
+
+	e.overdue(check.UID, time.Minute)
+	e.setJob(check.UID, "sticky_worker_uid = ?", away.workerUID())
+
+	job := here.claimOne()
+
+	// Any write to the column fails from now on.
+	_, err := e.dbSvc.DB().ExecContext(t.Context(), `CREATE TRIGGER no_sticky_write
+		BEFORE UPDATE OF sticky_worker_uid ON check_jobs BEGIN SELECT RAISE(ABORT, 'no'); END`)
+	r.NoError(err)
+
+	r.Equal(agentcrypto.MsgTypeAck, here.refuse(&job).Type)
+	r.Len(e.saved(check.UID), 1)
+
+	here.report(reports())
+	r.Equal("all", workerRow(t, e, here.uid).AgentLANAccess.Mode)
+
+	r.NoError(e.dbSvc.RevokeAgent(t.Context(), e.org.UID, away.uid))
+	r.Equal(away.workerUID(), *e.jobFor(check.UID).StickyWorkerUID, "nothing could be freed")
+}

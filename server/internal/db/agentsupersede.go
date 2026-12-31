@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/uptrace/bun"
@@ -142,8 +143,9 @@ func RetireAgentWorkerRows(ctx context.Context, idb bun.IDB, agentUIDs []string,
 
 // FreeStickyJobsOfAgent frees the check jobs kept for an agent that leaves
 // (check_jobs.sticky_worker_uid, spec 2026-12-31-01), so that the other agents
-// of its location take them at once instead of waiting for it.
-func FreeStickyJobsOfAgent(ctx context.Context, idb bun.IDB, agentUID string) error {
+// of its location take them at once instead of waiting for it. Best effort: the
+// agent is gone either way, and a job that stays kept only waits a little.
+func FreeStickyJobsOfAgent(ctx context.Context, idb bun.IDB, agentUID string) {
 	holder := idb.NewSelect().
 		Model((*models.Worker)(nil)).
 		Column("uid").
@@ -154,8 +156,6 @@ func FreeStickyJobsOfAgent(ctx context.Context, idb bun.IDB, agentUID string) er
 		Set("sticky_worker_uid = NULL").
 		Where("sticky_worker_uid IN (?)", holder).
 		Exec(ctx); err != nil {
-		return fmt.Errorf("failed to free the jobs kept for the agent: %w", err)
+		slog.WarnContext(ctx, "Failed to free the jobs kept for an agent that left", "agent", agentUID, "error", err)
 	}
-
-	return nil
 }
