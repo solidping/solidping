@@ -4946,6 +4946,7 @@ func (s *Server) InitializeWebPush(ctx context.Context) {
 		VAPIDPublicKey:  pub,
 		VAPIDPrivateKey: priv,
 		Subject:         cfg.WebPush.Subject,
+		Guard:           s.services.EgressGuard,
 	}
 }
 
@@ -5022,6 +5023,9 @@ func (s *Server) installEgressGuard(ctx context.Context, cfg *config.Config) {
 	}
 
 	s.services.EgressGuard = egress.New(cfg.EgressAllowsPrivateTargets())
+	// The Web Push options were built before the guard, by Initialize. Every
+	// caller of webpush.Send reads its options from here.
+	s.services.WebPushOptions.Guard = s.services.EgressGuard
 
 	slog.Log(ctx, cfg.EgressPolicyLogLevel(), "Egress policy for notification sender URLs",
 		"allow_private_targets", s.services.EgressGuard.AllowsPrivate(),

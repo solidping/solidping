@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	webpushgo "github.com/SherClockHolmes/webpush-go"
@@ -20,6 +19,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/opsnotify"
 	"github.com/fclairamb/solidping/server/internal/opsnotifywire"
 	"github.com/fclairamb/solidping/server/internal/webpush"
+	"github.com/fclairamb/solidping/server/internal/webpush/webpushtest"
 )
 
 // TestSendWebPushOpensSealedEnvelope is the security-side regression test: the
@@ -35,11 +35,10 @@ func TestSendWebPushOpensSealedEnvelope(t *testing.T) {
 	// A push service that accepts the push, so a successful send proves the
 	// reassembled subscription (endpoint + sealed keys.auth) was used.
 	pushes := 0
-	pushSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	pushSrv, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		pushes++
 		w.WriteHeader(http.StatusCreated)
-	}))
-	t.Cleanup(pushSrv.Close)
+	})
 
 	priv, pub, err := webpushgo.GenerateVAPIDKeys()
 	r.NoError(err)
@@ -69,7 +68,9 @@ func TestSendWebPushOpensSealedEnvelope(t *testing.T) {
 	r.NoError(dbSvc.UpsertUserContact(ctx, contact))
 
 	registry := &services.Registry{
-		WebPushOptions: webpush.Options{VAPIDPublicKey: pub, VAPIDPrivateKey: priv, Subject: "mailto:test@example.com"},
+		WebPushOptions: webpush.Options{
+			VAPIDPublicKey: pub, VAPIDPrivateKey: priv, Subject: "mailto:test@example.com", Guard: guard,
+		},
 	}
 	deps := opsnotifywire.Build(dbSvc, registry, &config.Config{})
 	r.NotNil(deps.SendWebPush)
@@ -87,11 +88,10 @@ func TestSendWebPushPassthroughNULLEnvelope(t *testing.T) {
 	ctx := context.Background()
 
 	pushes := 0
-	pushSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	pushSrv, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		pushes++
 		w.WriteHeader(http.StatusCreated)
-	}))
-	t.Cleanup(pushSrv.Close)
+	})
 
 	priv, pub, err := webpushgo.GenerateVAPIDKeys()
 	r.NoError(err)
@@ -112,7 +112,9 @@ func TestSendWebPushPassthroughNULLEnvelope(t *testing.T) {
 	r.NoError(dbSvc.UpsertUserContact(ctx, contact))
 
 	registry := &services.Registry{
-		WebPushOptions: webpush.Options{VAPIDPublicKey: pub, VAPIDPrivateKey: priv, Subject: "mailto:test@example.com"},
+		WebPushOptions: webpush.Options{
+			VAPIDPublicKey: pub, VAPIDPrivateKey: priv, Subject: "mailto:test@example.com", Guard: guard,
+		},
 	}
 	deps := opsnotifywire.Build(dbSvc, registry, &config.Config{})
 

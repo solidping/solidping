@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	webpushgo "github.com/SherClockHolmes/webpush-go"
@@ -12,8 +12,10 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/app/services"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/egress"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
 	"github.com/fclairamb/solidping/server/internal/webpush"
+	"github.com/fclairamb/solidping/server/internal/webpush/webpushtest"
 )
 
 // webPushTestVAPIDKeys generates a throwaway VAPID keypair for tests.
@@ -67,13 +69,14 @@ func webPushChannel(t *testing.T, subs ...map[string]any) *models.Integration {
 }
 
 // webPushJobCtx builds a minimal JobContext with VAPID credentials.
-func webPushJobCtx(pub, priv string) *jobdef.JobContext {
+func webPushJobCtx(pub, priv string, guard *egress.Guard) *jobdef.JobContext {
 	return &jobdef.JobContext{
 		Services: &services.Registry{
 			WebPushOptions: webpush.Options{
 				VAPIDPublicKey:  pub,
 				VAPIDPrivateKey: priv,
 				Subject:         "mailto:test@example.com",
+				Guard:           guard,
 			},
 		},
 	}
@@ -100,12 +103,10 @@ func TestWebPushSender_Send_AllSucceed(t *testing.T) {
 	pub, priv := webPushTestVAPIDKeys(t)
 
 	requestCount := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		requestCount++
 		w.WriteHeader(http.StatusCreated)
-	}))
-
-	defer srv.Close()
+	})
 
 	ch := webPushChannel(t,
 		webPushFakeSub(t, srv.URL, "Chrome on macOS"),
@@ -121,7 +122,7 @@ func TestWebPushSender_Send_AllSucceed(t *testing.T) {
 		},
 	}
 
-	err := sender.Send(context.Background(), webPushJobCtx(pub, priv), webPushPayload(ch))
+	err := sender.Send(context.Background(), webPushJobCtx(pub, priv, guard), webPushPayload(ch))
 	r.NoError(err)
 	r.Equal(2, requestCount, "both subscriptions should receive a push")
 	r.False(updateCalled, "UpdateChannel must not be called when no subscription is gone")
@@ -136,16 +137,14 @@ func TestWebPushSender_Send_OneGone410(t *testing.T) {
 	pub, priv := webPushTestVAPIDKeys(t)
 
 	// First server: returns 201 (alive).
-	srv1 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv1, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusCreated)
-	}))
-	defer srv1.Close()
+	})
 
 	// Second server: returns 410 (gone).
-	srv2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv2, _ := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusGone)
-	}))
-	defer srv2.Close()
+	})
 
 	ch := webPushChannel(t,
 		webPushFakeSub(t, srv1.URL, "Chrome on macOS"),
@@ -162,7 +161,7 @@ func TestWebPushSender_Send_OneGone410(t *testing.T) {
 		},
 	}
 
-	err := sender.Send(context.Background(), webPushJobCtx(pub, priv), webPushPayload(ch))
+	err := sender.Send(context.Background(), webPushJobCtx(pub, priv, guard), webPushPayload(ch))
 	r.NoError(err)
 	r.NotNil(updatedChannel, "UpdateChannel must be called to prune the dead subscription")
 
@@ -302,7 +301,7 @@ func TestWebPushSender_Send_NoSubscriptions(t *testing.T) {
 		},
 	}
 
-	err := sender.Send(context.Background(), webPushJobCtx(pub, priv), webPushPayload(ch))
+	err := sender.Send(context.Background(), webPushJobCtx(pub, priv, nil), webPushPayload(ch))
 	r.NoError(err)
 	r.False(updateCalled)
 }
@@ -315,10 +314,9 @@ func TestWebPushSender_Send_SubJSON(t *testing.T) {
 	r := require.New(t)
 	pub, priv := webPushTestVAPIDKeys(t)
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusCreated)
-	}))
-	defer srv.Close()
+	})
 
 	// Build settings with a JSON-encoded subscription as a string (Phase A stores it differently).
 	subJSON := webPushFakeSubJSON(t, srv.URL)
@@ -331,7 +329,7 @@ func TestWebPushSender_Send_SubJSON(t *testing.T) {
 
 	sender := &WebPushSender{}
 
-	err := sender.Send(context.Background(), webPushJobCtx(pub, priv), webPushPayload(ch))
+	err := sender.Send(context.Background(), webPushJobCtx(pub, priv, guard), webPushPayload(ch))
 	r.NoError(err)
 }
 
@@ -371,4 +369,60 @@ func TestBuildWebPushMessagePriority(t *testing.T) {
 	noIncident.Incident = nil
 	noIncident.EventType = eventTypeIncidentAcknowledged
 	require.Empty(t, buildWebPushMessage(noIncident).IncidentUID)
+}
+
+// TestWebPushSender_Send_RefusedAddress: a refusal is the delivery's error
+// when no browser got the push, and only logged when another one did.
+func TestWebPushSender_Send_RefusedAddress(t *testing.T) {
+	t.Parallel()
+
+	pub, priv := webPushTestVAPIDKeys(t)
+	sender := &WebPushSender{}
+
+	refusedHits, deliveredHits := atomic.Int32{}, atomic.Int32{}
+
+	refused, _ := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		refusedHits.Add(1)
+		w.WriteHeader(http.StatusCreated)
+	})
+
+	err := sender.Send(t.Context(), webPushJobCtx(pub, priv, egress.New(false)),
+		webPushPayload(webPushChannel(t, webPushFakeSub(t, refused.URL, "Internal"))))
+	requireRefused(t, err)
+	require.ErrorIs(t, err, ErrSenderURLInvalid)
+
+	// An endpoint that is not https is refused whatever the policy.
+	server, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		deliveredHits.Add(1)
+		w.WriteHeader(http.StatusCreated)
+	})
+
+	err = sender.Send(t.Context(), webPushJobCtx(pub, priv, guard), webPushPayload(webPushChannel(t,
+		webPushFakeSub(t, "http://push.acme.test", "Not https"),
+		webPushFakeSub(t, server.URL, "Chrome on macOS"),
+	)))
+	require.NoError(t, err)
+	require.Equal(t, int32(1), deliveredHits.Load())
+	require.Zero(t, refusedHits.Load())
+}
+
+// TestWebPushSender_Send_PruneNotPersisted: failing to store the pruned list
+// does not fail the delivery.
+func TestWebPushSender_Send_PruneNotPersisted(t *testing.T) {
+	t.Parallel()
+
+	pub, priv := webPushTestVAPIDKeys(t)
+	server, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusGone)
+	})
+	channel := webPushChannel(t, webPushFakeSub(t, server.URL, "Expired browser"))
+
+	require.NoError(t, (&WebPushSender{}).Send(t.Context(), webPushJobCtx(pub, priv, guard), webPushPayload(channel)))
+
+	channel = webPushChannel(t, webPushFakeSub(t, server.URL, "Expired browser"))
+	sender := &WebPushSender{
+		UpdateChannel: func(context.Context, *models.Integration) error { return context.DeadlineExceeded },
+	}
+
+	require.NoError(t, sender.Send(t.Context(), webPushJobCtx(pub, priv, guard), webPushPayload(channel)))
 }

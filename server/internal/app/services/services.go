@@ -93,7 +93,8 @@ type Registry struct {
 	// windows, recovery periods, escalation repeat intervals). Tests inject
 	// a Fake to advance time deterministically; production uses Real.
 	Clock clock.Clock
-	// WebPushOptions holds VAPID credentials for Web Push dispatch. Zero
+	// WebPushOptions holds VAPID credentials for Web Push dispatch, and the
+	// egress policy (EgressGuard) its endpoints are checked against. Zero
 	// value means "not configured" — callers check VAPIDPublicKey != "".
 	WebPushOptions webpush.Options
 	// SLOBurn evaluates SLO burn-rate alert policies once a minute. Nil in

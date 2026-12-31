@@ -19,6 +19,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/auditstream/syslog"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/egress"
+	"github.com/fclairamb/solidping/server/internal/senderurl"
 )
 
 // Syslog sink (spec 2026-12-16-06 §1, §3).
@@ -352,7 +353,7 @@ func ValidateSyslogSettings(ctx context.Context, guard *egress.Guard, settings m
 		return err
 	}
 
-	if err := checkSenderHost(ctx, guard, cfg.host, ErrSyslogSettingsInvalid); err != nil {
+	if err := senderurl.CheckHost(ctx, guard, cfg.host, ErrSyslogSettingsInvalid); err != nil {
 		return fmt.Errorf("host: %w", err)
 	}
 

@@ -64,10 +64,17 @@ type zulipAPIResponse struct {
 }
 
 // Send sends a notification to Zulip.
-func (s *ZulipSender) Send(ctx context.Context, _ *jobdef.JobContext, payload *Payload) error {
+func (s *ZulipSender) Send(ctx context.Context, jctx *jobdef.JobContext, payload *Payload) error {
 	settings, err := s.parseSettings(payload)
 	if err != nil {
 		return err
+	}
+
+	endpoint := strings.TrimRight(settings.SiteURL, "/") + "/api/v1/messages"
+
+	guard := egressGuardFrom(jctx)
+	if urlErr := ValidateSenderURL(ctx, guard, endpoint); urlErr != nil {
+		return urlErr
 	}
 
 	topic := zulipTopic(payload)
@@ -78,8 +85,6 @@ func (s *ZulipSender) Send(ctx context.Context, _ *jobdef.JobContext, payload *P
 	form.Set("to", settings.Stream)
 	form.Set("topic", topic)
 	form.Set("content", content)
-
-	endpoint := strings.TrimRight(settings.SiteURL, "/") + "/api/v1/messages"
 
 	// Zulip's message API is form-encoded, not JSON — unlike every other chat
 	// sender in this file. Sending a JSON body here would silently be ignored
@@ -95,11 +100,11 @@ func (s *ZulipSender) Send(ctx context.Context, _ *jobdef.JobContext, payload *P
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("User-Agent", productName)
 
-	client := httpclientpool.NewClient(zulipTimeout)
+	client := httpclientpool.NewGuardedClient(zulipTimeout, guard)
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("sending zulip message: %w", err)
+		return fmt.Errorf("sending zulip message: %w", httpclientpool.RedactURLError(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 
