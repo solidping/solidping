@@ -1,9 +1,9 @@
 -- v0.82.0 — sqlite migration.
 --
---   SECTION: org-sso   org_domains, org_sso_connections, org_sso_identities, org_sso_refusals (spec 2026-12-31-01)
+--   SECTION: sso   org_domains, sso_connections, sso_identities, sso_refusals (spec 2026-12-31-01)
 
 -- ==========================================================================
--- SECTION: org-sso
+-- SECTION: sso
 -- ==========================================================================
 -- org_domains: mail domains an organization proves it owns with a DNS TXT record.
 create table if not exists org_domains (
@@ -24,29 +24,30 @@ create table if not exists org_domains (
 create unique index if not exists uq_org_domains_org_domain on org_domains (organization_uid, domain);
 create unique index if not exists uq_org_domains_verified on org_domains (domain) where verified_at is not null;
 
--- org_sso_connections: OpenID Connect identity provider of an organization. One per organization.
-create table if not exists org_sso_connections (
+-- sso_connections: OpenID Connect identity providers, one per organization and one for the whole server.
+create table if not exists sso_connections (
   uid                 text primary key,
-  organization_uid    text not null references organizations(uid) on delete cascade,
+  organization_uid    text references organizations(uid) on delete cascade, -- Organization the provider belongs to: it only signs in the accounts of its verified domains. NULL for the provider of the server, which signs in any account
   name                text not null, -- Name shown on the sign-in page
-  settings            text, -- Live settings, as JSON: preset, issuer, clientId, scopes, emailClaim, nameClaim, secretExpiresOn. NULL until a first draft was tested and activated: nobody can sign in
-  client_secret       text, -- Live client secret, sealed with the data key of the organization. NULL when settings is
+  settings            text, -- Live settings, as JSON: preset, issuer, clientId, scopes, emailClaim, nameClaim, secretExpiresOn; for the server also avatarClaim, groupsClaim, superAdminGroups, orgAdminGroups. NULL until a first draft was tested and activated: nobody can sign in
+  client_secret       text, -- Live client secret, sealed with the data key of the organization, or of the system for the server. NULL when settings is
   draft_settings      text, -- Settings being prepared, in the shape of settings. They replace the live ones once tested. NULL when there is no change in progress
   draft_client_secret text, -- Client secret being prepared, sealed the same way. NULL when the draft keeps the live one
   draft_tested_at     text, -- Last test sign-in that succeeded with the draft as it is. NULL when it was not tested, or changed since
-  secret_reminded_at  text, -- Last email telling the owners that the live secret expires. NULL when none was sent for this secret
-  join_role           text not null default 'user' check (join_role in ('viewer', 'user')), -- Role of the people who join by signing in
-  join_mode           text not null default 'auto' check (join_mode in ('auto', 'approval')), -- First sign-in of a person of the domain: auto (they join) or approval (they ask an admin)
+  secret_reminded_at  text, -- Last email saying that the live secret expires. NULL when none was sent for this secret
+  join_role           text not null default 'user' check (join_role in ('viewer', 'user')), -- Role of the people who join the organization by signing in. Not used for the server
+  join_mode           text not null default 'auto' check (join_mode in ('auto', 'approval')), -- First sign-in of a person of a verified domain: auto (they join) or approval (they ask an admin). Not used for the server
   created_at          text not null default (datetime('now')),
   updated_at          text not null default (datetime('now'))
 );
-create unique index if not exists uq_org_sso_connections_org on org_sso_connections (organization_uid);
+create unique index if not exists uq_sso_connections_org on sso_connections (organization_uid);
+create unique index if not exists uq_sso_connections_server on sso_connections ((organization_uid is null)) where organization_uid is null;
 
--- org_sso_identities: links an account to a person of the identity provider of an
--- organization. Separate from user_providers, which is for the providers of the server.
-create table if not exists org_sso_identities (
+-- sso_identities: links an account to a person of an OpenID Connect provider.
+-- The other providers use user_providers.
+create table if not exists sso_identities (
   uid             text primary key,
-  connection_uid  text not null references org_sso_connections(uid) on delete cascade, -- Connection the person signs in with. The links are deleted when its issuer or client ID changes
+  connection_uid  text not null references sso_connections(uid) on delete cascade, -- Connection the person signs in with. The links are deleted when its issuer or client ID changes
   user_uid        text not null references users(uid) on delete cascade, -- Account the person opens
   subject         text not null, -- OIDC sub claim, unique at one issuer only
   email           text not null, -- Address the provider gave at the last sign-in
@@ -54,18 +55,18 @@ create table if not exists org_sso_identities (
   created_at      text not null default (datetime('now')),
   updated_at      text not null default (datetime('now'))
 );
-create unique index if not exists uq_org_sso_identities_subject on org_sso_identities (connection_uid, subject);
-create unique index if not exists uq_org_sso_identities_user on org_sso_identities (connection_uid, user_uid);
-create index if not exists org_sso_identities_user_idx on org_sso_identities (user_uid);
+create unique index if not exists uq_sso_identities_subject on sso_identities (connection_uid, subject);
+create unique index if not exists uq_sso_identities_user on sso_identities (connection_uid, user_uid);
+create index if not exists sso_identities_user_idx on sso_identities (user_uid);
 
--- org_sso_refusals: last refused sign-ins of a connection, for the owners. Capped at 20 per connection.
-create table if not exists org_sso_refusals (
+-- sso_refusals: last refused sign-ins of a connection, for whoever manages it. Capped at 20 per connection.
+create table if not exists sso_refusals (
   uid            text primary key,
-  connection_uid text not null references org_sso_connections(uid) on delete cascade,
+  connection_uid text not null references sso_connections(uid) on delete cascade,
   reference      text not null, -- Short code shown to the person who was refused, to give to their administrator
   reason         text not null, -- Machine code of the refusal, e.g. EMAIL_MISSING, EMAIL_OUTSIDE_DOMAINS, SECRET_REFUSED
   email          text, -- Address the provider gave. NULL when it gave none
   detail         text, -- What the administrator needs to fix it, such as the error of the provider. Never a token nor a secret
   created_at     text not null default (datetime('now'))
 );
-create index if not exists org_sso_refusals_connection_idx on org_sso_refusals (connection_uid, created_at desc);
+create index if not exists sso_refusals_connection_idx on sso_refusals (connection_uid, created_at desc);

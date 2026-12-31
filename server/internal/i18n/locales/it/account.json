@@ -243,5 +243,28 @@
     "title": "Il tuo provider di identità non ha potuto rimuovere una persona",
     "body": "Il tuo provider di identità ha provato a rimuovere {person} da {org}. SolidPing ha rifiutato perché è l'ultimo proprietario o amministratore: nessuno potrebbe più gestire l'organizzazione. Assegna questo ruolo a qualcun altro, poi rimuovi di nuovo la persona dal tuo provider di identità.",
     "cta": "Apri i membri"
+  },
+  "orgDomainFailing": {
+    "subject": "Il record DNS di {domain} non c'è più",
+    "preheader": "Ripristinalo prima del {date} per mantenere il dominio verificato.",
+    "title": "Il record DNS che dimostra {domain} non c'è più",
+    "body": "SolidPing non trova più il record TXT che dimostra che {domain} appartiene a {org}. Ripristinalo prima del {date}. Dopo, il dominio non sarà più verificato e i suoi account non potranno accedere con il tuo provider di identità.",
+    "name": "Nome del record TXT:",
+    "value": "Valore del record TXT:",
+    "cta": "Apri le impostazioni del provider di identità"
+  },
+  "orgDomainLost": {
+    "subject": "{domain} non è più verificato",
+    "preheader": "I suoi account non possono più accedere con il tuo provider di identità.",
+    "title": "{domain} non è più verificato",
+    "body": "Il record TXT che dimostra che {domain} appartiene a {org} non c'è più, quindi SolidPing non si fida più del tuo provider di identità per questi account. Possono ancora accedere in un altro modo, ad esempio dopo aver reimpostato la password. Per verificare di nuovo il dominio, ripristina il record e controllalo nelle impostazioni."
+  },
+  "ssoSecret": {
+    "subject": "Il client secret di {provider} scade il {date}",
+    "preheader": "Dopo, nessuno potrà accedere con {provider}.",
+    "title": "Il client secret del tuo provider di identità sta per scadere",
+    "body": "Il client secret di {provider} scade il {date}. Dopo, nessuno potrà accedere con {provider}.",
+    "fix": "Crea un nuovo client secret nel tuo provider di identità, poi inseriscilo nelle impostazioni. Quello attuale resta in uso finché non hai testato e attivato il nuovo.",
+    "cta": "Apri le impostazioni del provider di identità"
   }
 }

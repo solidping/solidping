@@ -121,6 +121,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/handlers/severities"
 	"github.com/fclairamb/solidping/server/internal/handlers/sloalerts"
 	"github.com/fclairamb/solidping/server/internal/handlers/slos"
+	"github.com/fclairamb/solidping/server/internal/handlers/sso"
 	"github.com/fclairamb/solidping/server/internal/handlers/statuspageassets"
 	"github.com/fclairamb/solidping/server/internal/handlers/statuspages"
 	"github.com/fclairamb/solidping/server/internal/handlers/statussubscribers"
@@ -267,6 +268,7 @@ type Server struct {
 	jmapManager              *jmap.Manager
 	slackSocketSupervisor    *slack.SlackSocketSupervisor
 	discordGatewaySupervisor *discord.GatewaySupervisor
+	sso                      *sso.Service            // The OpenID Connect providers of the server and the organizations
 	rateLimiter              *middleware.RateLimiter // For the /api/mgmt/limits introspection handler
 	realtimeHub              *realtime.Hub           // Live hint stream fan-out (nil when realtime disabled)
 	// agentWS serves the private-location agent WebSocket. Kept so shutdown
@@ -1198,6 +1200,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	orgTeams.DELETE("/:team/links/:entityType/:entityUid", teamsHandler.RemoveLink)
 
 	s.registerSCIMRoutes(api, orgOwnerGroup, scim.NewHandler(scimService, s.config))
+	s.registerSSOConnectionRoutes(orgOwnerGroup)
 
 	// Org membership requests (protected, admin-only checked in handler)
 	orgMembershipRequests := orgGroup("/orgs/:org/membership-requests")

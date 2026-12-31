@@ -243,5 +243,28 @@
     "title": "Seu provedor de identidade não conseguiu remover uma pessoa",
     "body": "Seu provedor de identidade tentou remover {person} de {org}. O SolidPing recusou porque é a última pessoa proprietária ou administradora: ninguém mais poderia gerenciar a organização. Dê essa função a outra pessoa e remova-a novamente no seu provedor de identidade.",
     "cta": "Abrir os membros"
+  },
+  "orgDomainFailing": {
+    "subject": "O registro DNS de {domain} sumiu",
+    "preheader": "Coloque-o de volta antes de {date} para manter o domínio verificado.",
+    "title": "O registro DNS que comprova {domain} sumiu",
+    "body": "O SolidPing não encontra mais o registro TXT que comprova que {domain} pertence a {org}. Coloque-o de volta antes de {date}. Depois disso, o domínio deixa de ser verificado e suas contas não conseguem mais entrar com o seu provedor de identidade.",
+    "name": "Nome do registro TXT:",
+    "value": "Valor do registro TXT:",
+    "cta": "Abrir as configurações do provedor de identidade"
+  },
+  "orgDomainLost": {
+    "subject": "{domain} não está mais verificado",
+    "preheader": "Suas contas não conseguem mais entrar com o seu provedor de identidade.",
+    "title": "{domain} não está mais verificado",
+    "body": "O registro TXT que comprova que {domain} pertence a {org} sumiu, então o SolidPing não confia mais no seu provedor de identidade para essas contas. Elas ainda podem entrar de outra forma, por exemplo depois de redefinir a senha. Para verificar o domínio novamente, coloque o registro de volta e confira-o nas configurações."
+  },
+  "ssoSecret": {
+    "subject": "O client secret de {provider} expira em {date}",
+    "preheader": "Depois disso, ninguém consegue entrar com {provider}.",
+    "title": "O client secret do seu provedor de identidade está prestes a expirar",
+    "body": "O client secret de {provider} expira em {date}. Depois disso, ninguém consegue entrar com {provider}.",
+    "fix": "Crie um novo client secret no seu provedor de identidade e informe-o nas configurações. O atual continua em uso até você testar e ativar o novo.",
+    "cta": "Abrir as configurações do provedor de identidade"
   }
 }

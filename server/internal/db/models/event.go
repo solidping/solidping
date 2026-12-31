@@ -392,6 +392,37 @@ const (
 	EventTypeOrgSCIMTokenRevoked EventType = "org.scim.token_revoked"
 	// EventTypeOrgSCIMDisconnected records the end of that connection.
 	EventTypeOrgSCIMDisconnected EventType = "org.scim.disconnected"
+	// EventTypeOrgDomainVerified records an organization proving that a mail
+	// domain is its own (spec 2026-12-31-01). Payload: domain.
+	EventTypeOrgDomainVerified EventType = "org.domain.verified"
+	// EventTypeOrgDomainLost records a verified domain that is no longer its
+	// own. Payload: domain, managed and reason.
+	EventTypeOrgDomainLost EventType = "org.domain.lost"
+	// EventTypeOrgDomainRemoved records an owner removing a domain.
+	EventTypeOrgDomainRemoved EventType = "org.domain.removed"
+	// EventTypeSSOConnectionTested records the outcome of a test sign-in
+	// with the identity provider of the organization. Payload: ok and reason.
+	EventTypeSSOConnectionTested EventType = "org.sso_connection.tested"
+	// EventTypeSSOConnectionActivated records an owner putting the tested
+	// settings in use. Payload: name, issuer, client_id, and links_dropped when
+	// the accounts have to be linked again.
+	EventTypeSSOConnectionActivated EventType = "org.sso_connection.activated"
+	// EventTypeSSOConnectionUpdated records a change that needs no test: the
+	// name, the date the secret expires, the way people join. Payload: changed.
+	EventTypeSSOConnectionUpdated EventType = "org.sso_connection.updated"
+	// EventTypeSSOConnectionDeleted records the end of the connection.
+	EventTypeSSOConnectionDeleted EventType = "org.sso_connection.deleted"
+	// EventTypeOrgSSOAccountLinked records an account linked to a person of the
+	// identity provider. Payload: email, created, and cleaned when the account
+	// lost its earlier sign-in methods.
+	EventTypeOrgSSOAccountLinked EventType = "org.sso_account.linked"
+	// EventTypeOrgSSOAccountRenamed records an account taking the new address
+	// its identity provider gave it. Payload: email and previous_email.
+	EventTypeOrgSSOAccountRenamed EventType = "org.sso_account.renamed"
+	// EventTypeOrgSSOAccountReleased records an owner settling a sign-in with
+	// the address of an account linked to somebody else. Payload: email and
+	// decision (same_person or new_person).
+	EventTypeOrgSSOAccountReleased EventType = "org.sso_account.released"
 	// EventTypeOrgAuditRetentionChanged records an owner changing the org's
 	// audit retention (spec 2026-12-16-32). Payload: from_days, to_days (the
 	// effective retention before and after) and source (organization or

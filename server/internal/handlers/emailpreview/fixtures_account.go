@@ -8,6 +8,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
 	"github.com/fclairamb/solidping/server/internal/i18n"
+	"github.com/fclairamb/solidping/server/internal/idp"
 )
 
 // keyResetURL is the template key of a link to set a new password.
@@ -129,6 +130,23 @@ func scimMemberRemovedFixture(_ i18n.Locale) map[string]any {
 		"Policies":    []string{"Critical"},
 		"ActionURL":   fixtureDashboardURL + "/orgs/acme/on-call",
 	}
+}
+
+func orgDomainFixture(_ i18n.Locale) map[string]any {
+	data := idp.DomainEmailData("acme.com", "solidping-domain-verification=3f9c2d71a8b64e05",
+		false, fixtureChangedAt().Add(11*24*time.Hour))
+	data[keyOrgName] = fixtureShortOrgName
+	data["SettingsURL"] = fixtureDashboardURL + "/orgs/acme/organization/identity-provider"
+
+	return data
+}
+
+func ssoSecretFixture(_ i18n.Locale) map[string]any {
+	data := idp.SecretEmailData("Okta", fixtureChangedAt().Add(30*24*time.Hour))
+	data[keyOrgName] = fixtureShortOrgName
+	data["SettingsURL"] = fixtureDashboardURL + "/orgs/acme/organization/identity-provider"
+
+	return data
 }
 
 func discordLinkedFixture(_ i18n.Locale) map[string]any {

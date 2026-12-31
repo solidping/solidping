@@ -178,6 +178,9 @@ const (
 	// be used: the hosted service, whose identity provider is not the
 	// organization's own.
 	ErrorCodeSCIMUnavailable ErrorCode = "SCIM_UNAVAILABLE"
+	// ErrorCodeDomainHeld is the 409 answered when another organization still
+	// proves the mail domain that this one tries to verify.
+	ErrorCodeDomainHeld ErrorCode = "DOMAIN_HELD"
 	// ErrorCodeDemoReadOnly accompanies the 403 a shared public-demo session
 	// gets for anything outside its four-route write allowlist (spec
 	// 2026-09-06-02). Deliberately NOT ErrorCodeForbidden: a client that

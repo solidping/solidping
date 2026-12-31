@@ -275,6 +275,11 @@ func applyActivationEvent(row *ActivationFunnelRow, event *models.Event) {
 		models.EventTypeOrgSSORequirementEnabled, models.EventTypeOrgSSORequirementDisabled,
 		models.EventTypeOrgSCIMTokenCreated, models.EventTypeOrgSCIMTokenRevoked,
 		models.EventTypeOrgSCIMDisconnected,
+		models.EventTypeOrgDomainVerified, models.EventTypeOrgDomainLost, models.EventTypeOrgDomainRemoved,
+		models.EventTypeSSOConnectionTested, models.EventTypeSSOConnectionActivated,
+		models.EventTypeSSOConnectionUpdated, models.EventTypeSSOConnectionDeleted,
+		models.EventTypeOrgSSOAccountLinked, models.EventTypeOrgSSOAccountRenamed,
+		models.EventTypeOrgSSOAccountReleased,
 		models.EventTypeDiscoveryScanStarted, models.EventTypeDiscoveryScanCanceled,
 		models.EventTypeDiscoveryChunkRefused:
 		// Filter only requested activation events; these branches

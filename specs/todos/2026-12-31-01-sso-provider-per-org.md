@@ -35,7 +35,10 @@ an answer to "what happens when somebody leaves".
 ## Decisions (2026-12-31)
 
 - One OIDC connection per organization, tied to domains the organization proved it owns. SAML later, if
-  somebody needs it. The server-wide providers do not change.
+  somebody needs it.
+- The OIDC provider of the server is the same thing without an organization: same table, same code, same settings form,
+  test, refused sign-ins and secret reminders. The other server-wide providers (SAML, LDAP, Google, GitHub...) do
+  not change.
 - Once an organization **manages** a domain, every account of that domain signs in through its
   provider, in every organization, whether or not the account is a member.
 - What a session opens depends on the email of the account:
@@ -46,7 +49,7 @@ an answer to "what happens when somebody leaves".
 | Outside it (a contractor) | The connection for this organization, their usual method elsewhere | This organization only |
 
 - Verifying a domain and managing its accounts are two steps: the first never locks anybody out.
-- Available on every plan and self-hosted (default taken from SCIM, still to be confirmed).
+- Available on every plan and self-hosted.
 
 Why the whole account for the first row: whoever controls the mail of a domain can already reset the
 passwords of its accounts. A second factor of the account is still asked, and the other organizations keep
@@ -73,7 +76,7 @@ their own single sign-on and two-factor requirements.
 
 ### 2. The connection
 
-- `org_sso_connections`: name, issuer, client ID, client secret (sealed like the other credentials), scopes,
+- `sso_connections`: name, issuer, client ID, client secret (sealed like the other credentials), scopes,
   claim names, date the secret expires, state (draft or active). Written by owners only, never with an API token. The
   secret is never returned.
 - Choices for Okta, Entra ID, Google Workspace, Keycloak and "other". Each asks only for what differs (Okta address,
@@ -92,15 +95,37 @@ their own single sign-on and two-factor requirements.
   size limit: the issuer is an address chosen by a customer. The provider cache is per connection.
 - One callback per connection, `/api/v1/auth/sso/{connectionUid}/callback`, so that the answer of one provider
   can never be read as the answer of another. The state carries the connection. PKCE and a nonce.
-- The links between accounts and people of the provider have their own table, `org_sso_identities`, unique on
-  `(connection_uid, subject)`. `user_providers` does not change: a server-wide lookup can never find one of these links,
-  and the previous version of the server keeps working during a rollout.
+- The links between accounts and people of the provider have their own table, `sso_identities`, unique on
+  `(connection_uid, subject)`. `user_providers` does not change: the lookup of another provider can never find one of
+  these links, and the previous version of the server keeps working during a rollout.
 - The email is trusted because its domain is verified, not because the provider says so. Entra ID sends no
   `email_verified`: accept its absence, refuse an explicit `false`.
 - That trust only holds for an issuer that belongs to the organization. `https://accounts.google.com` serves everybody:
   a personal Google account can carry a work address, and keeps it after the person left. For Google, the `hd` claim
   must be a verified domain. The issuers of Microsoft that are not one tenant (`common`, `organizations`, `consumers`
   and the tenant of personal accounts) and the other public ones (GitLab.com, Slack...) are refused.
+
+#### The connection of the server
+
+The row without an organization, edited by a super admin in the server settings. What differs from an organization's:
+
+| | Organization | Server |
+|---|---|---|
+| Addresses accepted | Its verified domains | Any, when the provider says `email_verified: true` |
+| Groups | Not read | `superAdminGroups` and `orgAdminGroups`, as today |
+| Avatar claim | Not read | As today |
+| Joins | The organization, with its role and mode | The rules of today (email patterns, invitation, first organization) |
+| Shared issuers (Google, GitLab.com...) | Refused, or `hd` required | Accepted: the administrator of the server chose them |
+| Session method | `org_oidc` | `oidc` |
+
+- The callback stays `/api/v1/auth/oidc/callback` and the login `/api/v1/auth/oidc/login`: nothing to change at the
+  provider.
+- `SP_OIDC_*` and the configuration file still win: the connection is then shown read-only, with where it comes from.
+  A row is kept for it all the same, so that links and refused sign-ins have something to refer to.
+- The system parameters `auth.oidc.*` are copied into the row once, at startup, already active. They stay in place for
+  the previous version of the server during the rollout, and a later release deletes them.
+- The links of `user_providers` (`oidc`, `sub`) are read when `sso_identities` has none for the `sub`, then copied. Nobody
+  signs in twice nor loses their account.
 
 ### 3. Signing in
 
@@ -226,7 +251,7 @@ their own single sign-on and two-factor requirements.
 ## Order
 
 1. Verified domains, the connection with its test and its list of refused sign-ins, and sign-in for the accounts of the
-   domain.
+   domain. Then the OIDC provider of the server moves onto the same connection.
 2. Managed accounts.
 3. Contractors, with the session limited to one organization.
 4. SCIM on the hosted service.
@@ -238,6 +263,9 @@ Until step 3, an account outside the domains is refused by the connection.
 - [ ] A provider that asserts an email outside the verified domains opens and creates nothing.
 - [ ] A Google account with an address of the domain and no `hd` is refused, and so are the shared Microsoft issuers.
 - [ ] Two connections with the same `sub` open two accounts.
+- [ ] A server with OIDC set by environment variables, by its configuration file or in the dashboard keeps it after the
+      upgrade: same callback, same accounts, same super admins.
+- [ ] A group claim never makes a super admin through the connection of an organization.
 - [ ] A test shows the claims and the outcome, and leaves no account, link or session.
 - [ ] A wrong new secret does not replace the one that works.
 - [ ] A click on the Okta tile signs in. A callback we did not ask for is refused.
@@ -266,17 +294,16 @@ Until step 3, an account outside the domains is refused by the connection.
 - [ ] An E2E test covers the domain, the connection, the switch and a refused password.
 - [ ] Run against real Okta, Entra ID and Google Workspace tenants, by following the docs only.
 
-## Open questions
+## Answers (2026-12-31)
 
-- The provider already asks for a second factor, and SolidPing asks for its own again. Recommended: a box for the
-  owners, "our provider asks for a second factor", that satisfies the two-factor requirement of this organization
-  only, for the sessions of the connection. SolidPing cannot check it: not every provider sends `amr`.
-- Exceptions to a managed domain, for shared addresses or a wall screen? Recommended: none. The list of members who never
-  used the connection shows them beforehand, a kiosk or API token covers most of them, and an exception is a
-  password that outlives the person who knew it.
+- The provider already asks for a second factor: a box for the owners, "our provider asks for a second factor",
+  satisfies the two-factor requirement of this organization only, for the sessions of the connection. SolidPing cannot
+  check it: not every provider sends `amr`.
+- No exception to a managed domain, for a shared address or a wall screen. The list of members who never used the
+  connection shows them beforehand, a kiosk or API token covers most of them, and an exception is a password that
+  outlives the person who knew it.
 - A company with several organizations: only the one holding the domain can require the connection. Letting the
   others accept it can wait for a request.
-- Somebody with an organization of their own under their work address loses it when they leave, or at once if the provider
-  does not know them. Recommended: a super admin moves the account to another address on request, as today. New
-  accounts get no personal organization by themselves (`ensurePersonalOrg` only creates one for somebody without any), but
-  can still create an organization by hand: refuse it to a managed account.
+- Somebody with an organization of their own under their work address loses it when they leave, or at once if the
+  provider does not know them: a super admin moves the account to another address on request, as today. A managed
+  account cannot create an organization.

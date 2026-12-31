@@ -91,6 +91,8 @@ var fixtureBuilders = map[string]func(i18n.Locale) map[string]any{
 	"totp-disabled.html":               totpDisabledFixture,
 	"two-factor-required.html":         twoFactorRequiredFixture,
 	"scim-member-removed.html":         scimMemberRemovedFixture,
+	"org-domain.html":                  orgDomainFixture,
+	"sso-secret.html":                  ssoSecretFixture,
 	"discord-linked.html":              discordLinkedFixture,
 	"telegram-linked.html":             telegramLinkedFixture,
 	"contact-added.html":               contactAddedFixture,

@@ -243,5 +243,28 @@
     "title": "Uw identiteitsprovider kon een persoon niet verwijderen",
     "body": "Uw identiteitsprovider wilde {person} uit {org} verwijderen. SolidPing heeft dit geweigerd, omdat deze persoon de laatste eigenaar of beheerder is: niemand zou de organisatie nog kunnen beheren. Geef deze rol aan iemand anders en verwijder de persoon daarna opnieuw in uw identiteitsprovider.",
     "cta": "Leden openen"
+  },
+  "orgDomainFailing": {
+    "subject": "Het DNS-record van {domain} is weg",
+    "preheader": "Zet het terug vóór {date} om het domein geverifieerd te houden.",
+    "title": "Het DNS-record dat {domain} bewijst is weg",
+    "body": "SolidPing vindt het TXT-record niet meer dat bewijst dat {domain} bij {org} hoort. Zet het terug vóór {date}. Daarna is het domein niet meer geverifieerd en kunnen de accounts ervan niet meer inloggen met uw identiteitsprovider.",
+    "name": "Naam van het TXT-record:",
+    "value": "Waarde van het TXT-record:",
+    "cta": "Instellingen van de identiteitsprovider openen"
+  },
+  "orgDomainLost": {
+    "subject": "{domain} is niet meer geverifieerd",
+    "preheader": "De accounts van dit domein kunnen niet meer inloggen met uw identiteitsprovider.",
+    "title": "{domain} is niet meer geverifieerd",
+    "body": "Het TXT-record dat bewijst dat {domain} bij {org} hoort is weg. Daarom vertrouwt SolidPing uw identiteitsprovider niet meer voor deze accounts. Ze kunnen nog wel op een andere manier inloggen, bijvoorbeeld na het opnieuw instellen van het wachtwoord. Zet het record terug en controleer het in de instellingen om het domein opnieuw te verifiëren."
+  },
+  "ssoSecret": {
+    "subject": "Het clientgeheim van {provider} verloopt op {date}",
+    "preheader": "Daarna kan niemand meer inloggen met {provider}.",
+    "title": "Het clientgeheim van uw identiteitsprovider verloopt binnenkort",
+    "body": "Het clientgeheim van {provider} verloopt op {date}. Daarna kan niemand meer inloggen met {provider}.",
+    "fix": "Maak een nieuw clientgeheim in uw identiteitsprovider en voer het in de instellingen in. Het huidige blijft in gebruik tot u het nieuwe hebt getest en geactiveerd.",
+    "cta": "Instellingen van de identiteitsprovider openen"
   }
 }

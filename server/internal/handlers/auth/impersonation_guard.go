@@ -31,6 +31,9 @@ const (
 	ImpersonationPatternOrgTokens        = "/api/v1/orgs/{org}/tokens"
 	ImpersonationPatternEnrollmentToken  = "/api/v1/orgs/{org}/agent-enrollment-tokens"
 	ImpersonationPatternSCIMToken        = "/api/v1/orgs/{org}/scim/tokens"
+	ImpersonationPatternOrgDomains       = "/api/v1/orgs/{org}/domains"
+	ImpersonationPatternOrgDomain        = "/api/v1/orgs/{org}/domains/{domainUid}"
+	ImpersonationPatternOrgDomainCheck   = "/api/v1/orgs/{org}/domains/{domainUid}/check"
 	ImpersonationPatternImpersonate      = "/api/v1/system/users/{uid}/impersonate"
 	ImpersonationPatternDiscordLink      = "/api/v1/orgs/{org}/users/me/discord/link-start"
 	ImpersonationPatternDiscordConnect   = "/api/v1/orgs/{org}/users/me/discord/connect"
@@ -66,6 +69,11 @@ var impersonationForbiddenRoutes = []demoAllowedRoute{
 	// The SCIM token creates members and gives them their role: its holder can
 	// make themselves an admin of the organization.
 	{http.MethodPost, ImpersonationPatternSCIMToken},
+	// The identity provider of the organization signs people in, and a mail
+	// domain says whose address it can assert (spec 2026-12-31-01).
+	{http.MethodPost, ImpersonationPatternOrgDomains},
+	{http.MethodPost, ImpersonationPatternOrgDomainCheck},
+	{http.MethodDelete, ImpersonationPatternOrgDomain},
 	// Accepting an invitation creates a membership for the target (the admin
 	// joining an org as them) and mints a session (spec 2026-10-16-06).
 	{http.MethodPost, ImpersonationPathAcceptInvite},

@@ -243,5 +243,28 @@
     "title": "Your identity provider could not remove a person",
     "body": "Your identity provider tried to remove {person} from {org}. SolidPing refused, because they are its last owner or admin: nobody could manage the organization any more. Give this role to somebody else, then remove them again from your identity provider.",
     "cta": "Open the members"
+  },
+  "orgDomainFailing": {
+    "subject": "The DNS record of {domain} is gone",
+    "preheader": "Put it back before {date} to keep the domain verified.",
+    "title": "The DNS record that proves {domain} is gone",
+    "body": "SolidPing no longer finds the TXT record that proves that {domain} belongs to {org}. Put it back before {date}. After that the domain is no longer verified, and its accounts can't sign in with your identity provider.",
+    "name": "Name of the TXT record:",
+    "value": "Value of the TXT record:",
+    "cta": "Open the identity provider settings"
+  },
+  "orgDomainLost": {
+    "subject": "{domain} is no longer verified",
+    "preheader": "Its accounts can't sign in with your identity provider any more.",
+    "title": "{domain} is no longer verified",
+    "body": "The TXT record that proves that {domain} belongs to {org} is gone, so SolidPing no longer trusts your identity provider for its accounts. They can still sign in another way, for instance after a password reset. To verify the domain again, put the record back, then check it in the settings."
+  },
+  "ssoSecret": {
+    "subject": "The client secret of {provider} expires on {date}",
+    "preheader": "After that, nobody can sign in with {provider}.",
+    "title": "Your identity provider's client secret is about to expire",
+    "body": "The client secret of {provider} expires on {date}. After that, nobody can sign in with {provider}.",
+    "fix": "Create a new client secret in your identity provider, then enter it in the settings. The current one stays in use until you have tested and activated the new one.",
+    "cta": "Open the identity provider settings"
   }
 }

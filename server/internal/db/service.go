@@ -1420,6 +1420,56 @@ type Service interface {
 	// and returns the teams it left.
 	RemoveUserFromTeams(ctx context.Context, orgUID, userUID string) ([]*models.Team, error)
 
+	// Identity provider of an organization (spec 2026-12-31-01).
+
+	// ListOrgDomains lists the domains of an organization by name.
+	ListOrgDomains(ctx context.Context, orgUID string) ([]*models.OrgDomain, error)
+	// ListVerifiedOrgDomains lists the verified domains of every live organization.
+	ListVerifiedOrgDomains(ctx context.Context) ([]*models.OrgDomain, error)
+	// GetOrgDomain returns a domain of an organization.
+	GetOrgDomain(ctx context.Context, orgUID, uid string) (*models.OrgDomain, error)
+	// GetVerifiedOrgDomain returns the row of the live organization that proved it
+	// owns the domain, sql.ErrNoRows when there is none.
+	GetVerifiedOrgDomain(ctx context.Context, name string) (*models.OrgDomain, error)
+	// SaveOrgDomain inserts a domain, or updates every field that can change.
+	SaveOrgDomain(ctx context.Context, domain *models.OrgDomain) error
+	// ReleaseOrgDomain takes a verified domain back from every organization but
+	// the given one: it proved that it owns the domain now, or the other one is
+	// deleted.
+	ReleaseOrgDomain(ctx context.Context, name, exceptOrgUID string) error
+	// DeleteOrgDomain deletes a domain.
+	DeleteOrgDomain(ctx context.Context, uid string) error
+	// GetSSOConnection returns the connection of an organization, or of the server
+	// when orgUID is empty, sql.ErrNoRows when there is none.
+	GetSSOConnection(ctx context.Context, orgUID string) (*models.SSOConnection, error)
+	// GetSSOConnectionByUID returns a connection from the address of its callback.
+	GetSSOConnectionByUID(ctx context.Context, uid string) (*models.SSOConnection, error)
+	// ListSuperAdmins lists the live super admins by email.
+	ListSuperAdmins(ctx context.Context) ([]*models.User, error)
+	// ListActiveSSOConnections lists the connections people can sign in with.
+	ListActiveSSOConnections(ctx context.Context) ([]*models.SSOConnection, error)
+	// SaveSSOConnection inserts a connection, or updates every field that can change.
+	SaveSSOConnection(ctx context.Context, connection *models.SSOConnection) error
+	// DeleteSSOConnection deletes a connection, its links and its refusals.
+	DeleteSSOConnection(ctx context.Context, uid string) error
+	// GetSSOIdentity returns the link of a person of the provider.
+	GetSSOIdentity(ctx context.Context, connectionUID, subject string) (*models.SSOIdentity, error)
+	// ListSSOIdentities lists the links of a connection.
+	ListSSOIdentities(ctx context.Context, connectionUID string) ([]*models.SSOIdentity, error)
+	// ListSSOIdentitiesByUser lists the links of an account.
+	ListSSOIdentitiesByUser(ctx context.Context, userUID string) ([]*models.SSOIdentity, error)
+	// SaveSSOIdentity inserts a link, or records a new sign-in with it.
+	SaveSSOIdentity(ctx context.Context, identity *models.SSOIdentity) error
+	// DeleteSSOIdentities deletes the link of one account, or every link of the
+	// connection when userUID is empty.
+	DeleteSSOIdentities(ctx context.Context, connectionUID, userUID string) error
+	// AddSSORefusal records a refused sign-in and drops the oldest ones.
+	AddSSORefusal(ctx context.Context, refusal *models.SSORefusal) error
+	// ListSSORefusals lists the refused sign-ins of a connection, newest first.
+	ListSSORefusals(ctx context.Context, connectionUID string) ([]*models.SSORefusal, error)
+	// DeleteSSORefusal deletes a refusal that was dealt with.
+	DeleteSSORefusal(ctx context.Context, uid string) error
+
 	// Teams (spec 2026-12-08-03): named lists of organization members, linked
 	// to entities with a view or edit right that only adds to the org role.
 	CreateTeam(ctx context.Context, team *models.Team) error

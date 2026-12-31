@@ -37,6 +37,9 @@ func knownSealers() map[string][]string {
 			"status_page_subscriber.endpoint_private",
 		},
 		"internal/jobs/jobtypes/job_notification.go": {"integrations.settings_private"},
+		"internal/idp/secret.go": {
+			"sso_connections.client_secret", "sso_connections.draft_client_secret",
+		},
 		// Org or system data key, by the job's organization.
 		"internal/crypto/credentials/job_secrets.go": {"jobs.config", "device_auth_requests.token_value"},
 		"internal/handlers/auth/service.go":          {"jobs.config"},
