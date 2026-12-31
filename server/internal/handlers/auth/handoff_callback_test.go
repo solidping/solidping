@@ -10,11 +10,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/authhandoff"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/idp"
 )
 
 // tokenParams are the query parameters the provider callbacks used to put the
@@ -483,22 +485,26 @@ func runSlackCallback(t *testing.T, opts callbackOpts) callbackRun {
 func runOIDCCallback(t *testing.T, opts callbackOpts) callbackRun {
 	t.Helper()
 
-	idp := newFakeOIDCIdP(t)
-	svc, ctx := setupOIDCTestService(t, idp, nil)
+	provider := newFakeOIDCIdP(t)
+	svc, ctx := setupOIDCTestService(t, provider, nil)
 	org := setupOIDCTestOrg(ctx, t, svc)
 
 	returnTo := opts.returnTo("/d/orgs/" + org.Slug + "/checks")
 	handler := NewOIDCOAuthHandler(svc, svc.cfg)
 	loginPath := "/api/v1/auth/oidc/login?org=" + org.Slug
 	state := mintState(t, opts, handler.Login, loginPath, returnTo, func() (string, error) {
-		return svc.GenerateOAuthState(ctx, returnTo, org.Slug)
+		flow := &idp.Flow{State: "fake-state"}
+
+		return flow.State, svc.storeOAuthState(ctx, flow, returnTo, org.Slug)
 	})
 
-	idp.nextIDToken = idp.issueIDToken(t, nil)
-
-	if opts.failExchange {
-		svc.httpClient = failingHTTPClient()
-	}
+	// A provider repeats the nonce of the sign-in in its ID token.
+	provider.nextIDToken = provider.issueIDToken(t, func(claims jwt.MapClaims) {
+		if started, err := svc.db.GetStateEntry(ctx, nil, oidcOAuthStatePrefix+state); err == nil && started != nil {
+			claims["nonce"] = storedNonce(t, started)
+		}
+	})
+	provider.tokenDown = opts.failExchange
 
 	rec := serveCallback(t, handler.Callback,
 		"/api/v1/auth/oidc/callback?code=mock&state="+url.QueryEscape(state))
@@ -507,6 +513,21 @@ func runOIDCCallback(t *testing.T, opts callbackOpts) callbackRun {
 		rec: rec, db: svc.db, returnTo: returnTo, orgSlug: org.Slug,
 		defaultTo: "/d/orgs/" + org.Slug,
 	}
+}
+
+// storedNonce is the nonce the login asked the provider to repeat.
+func storedNonce(t *testing.T, entry *models.StateEntry) string {
+	t.Helper()
+
+	require.NotNil(t, entry.Value)
+
+	stored, ok := (*entry.Value)[keyState].(string)
+	require.True(t, ok)
+
+	var state OAuthState
+	require.NoError(t, json.Unmarshal([]byte(stored), &state))
+
+	return state.TokenNonce
 }
 
 func runSAMLCallback(t *testing.T, opts callbackOpts) callbackRun {

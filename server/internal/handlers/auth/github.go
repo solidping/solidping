@@ -114,6 +114,10 @@ func (h *GitHubOAuthHandler) handleOAuthError(
 	writer http.ResponseWriter, req *http.Request,
 	redirectURI string, err error,
 ) error {
+	if redirectManaged(writer, req, redirectURI, err) {
+		return nil
+	}
+
 	var code, description string
 
 	switch {

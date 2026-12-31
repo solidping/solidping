@@ -387,6 +387,10 @@ func (h *Handler) AdminUpdateUser(writer http.ResponseWriter, req *http.Request)
 func (h *Handler) handleEmailChangeError(
 	writer http.ResponseWriter, req *http.Request, err error,
 ) (bool, error) {
+	if handled, writeErr := writeManaged(&h.HandlerBase, writer, req, err); handled {
+		return true, writeErr
+	}
+
 	switch {
 	case errors.Is(err, ErrInvalidEmail):
 		return true, h.WriteErrorErr(writer, req, http.StatusBadRequest, base.ErrorCodeValidationError,
@@ -492,6 +496,10 @@ func (h *Handler) CreateToken(writer http.ResponseWriter, req *http.Request) err
 		if errors.Is(err, ErrSSOSessionRequired) {
 			return h.WriteErrorErr(writer, req, http.StatusForbidden, base.ErrorCodeSSORequiredForToken,
 				SSOSessionRequiredMessage, err)
+		}
+
+		if handled, writeErr := writeManaged(&h.HandlerBase, writer, req, err); handled {
+			return writeErr
 		}
 
 		return h.WriteInternalError(writer, req, err)
@@ -606,6 +614,10 @@ func (h *Handler) SwitchOrg(writer http.ResponseWriter, req *http.Request) error
 // handleAuthError handles errors from Login/SwitchOrg.
 // Anti-enumeration: both org-not-found and invalid-credentials return the same error code.
 func (h *Handler) handleAuthError(writer http.ResponseWriter, request *http.Request, err error) error {
+	if handled, writeErr := writeManaged(&h.HandlerBase, writer, request, err); handled {
+		return writeErr
+	}
+
 	switch {
 	// 403 and not 401: the credentials are right, the account is not usable yet.
 	case errors.Is(err, ErrEmailNotConfirmed):
@@ -968,6 +980,10 @@ func (h *Handler) handleChangePasswordError(writer http.ResponseWriter, request 
 }
 
 func (h *Handler) handlePasswordResetError(writer http.ResponseWriter, request *http.Request, err error) error {
+	if handled, writeErr := writeManaged(&h.HandlerBase, writer, request, err); handled {
+		return writeErr
+	}
+
 	switch {
 	case errors.Is(err, ErrPasswordResetExpired):
 		return h.WriteErrorErr(writer, request, http.StatusGone, base.ErrorCodePasswordResetExpired,
@@ -1017,6 +1033,10 @@ func (h *Handler) CreateOrg(writer http.ResponseWriter, req *http.Request) error
 
 	resp, err := h.svc.CreateOrg(req.Context(), claims.UserUID, createReq, authContext)
 	if err != nil {
+		if handled, writeErr := writeManaged(&h.HandlerBase, writer, req, err); handled {
+			return writeErr
+		}
+
 		switch {
 		case errors.Is(err, ErrInvalidOrgSlug):
 			return h.WriteErrorErr(writer, req, http.StatusUnprocessableEntity, base.ErrorCodeValidationError,
@@ -1483,6 +1503,10 @@ func (h *Handler) writeSignInRequirementError(
 
 // handleRegistrationError handles errors from registration endpoints.
 func (h *Handler) handleRegistrationError(writer http.ResponseWriter, request *http.Request, err error) error {
+	if handled, writeErr := writeManaged(&h.HandlerBase, writer, request, err); handled {
+		return writeErr
+	}
+
 	switch {
 	case errors.Is(err, ErrInvalidEmail):
 		return h.WriteValidationError(writer, "Validation error", []base.ValidationErrorField{
@@ -1530,6 +1554,10 @@ func (h *Handler) writeDeprovisioned(writer http.ResponseWriter, request *http.R
 }
 
 func (h *Handler) handleInvitationError(writer http.ResponseWriter, request *http.Request, err error) error {
+	if handled, writeErr := writeManaged(&h.HandlerBase, writer, request, err); handled {
+		return writeErr
+	}
+
 	switch {
 	case errors.Is(err, ErrLocalLoginDisabled):
 		return h.WriteError(writer, http.StatusForbidden, base.ErrorCodeLocalLoginDisabled, localLoginDisabledMessage)
@@ -1548,21 +1576,15 @@ func (h *Handler) handleInvitationError(writer http.ResponseWriter, request *htt
 	case errors.Is(err, ErrOrganizationNotFound):
 		return h.WriteErrorErr(writer, request, http.StatusNotFound, base.ErrorCodeOrganizationNotFound,
 			"Organization not found", err)
-	case errors.Is(err, ErrInvalidExpiresIn):
+	case errors.Is(err, ErrInvalidExpiresIn), errors.Is(err, ErrInvalidApp), errors.Is(err, ErrInvalidCredentials):
 		return h.WriteErrorErr(writer, request, http.StatusBadRequest, base.ErrorCodeValidationError,
 			err.Error(), err)
 	case errors.Is(err, ErrTooManyInvitations):
 		return h.WriteErrorErr(writer, request, http.StatusConflict, base.ErrorCodeTooManyInvitations,
 			"This organization has too many pending invitations. Revoke some, or wait for them to expire.", err)
-	case errors.Is(err, ErrInvalidApp):
-		return h.WriteErrorErr(writer, request, http.StatusBadRequest, base.ErrorCodeValidationError,
-			err.Error(), err)
 	case errors.Is(err, entitlements.ErrEntitlementExceeded):
 		return h.WriteErrorErr(writer, request, http.StatusForbidden, base.ErrorCodeEntitlementExceeded,
 			"This organization has reached its user limit", err)
-	case errors.Is(err, ErrInvalidCredentials):
-		return h.WriteErrorErr(writer, request, http.StatusBadRequest, base.ErrorCodeValidationError,
-			err.Error(), err)
 	case errors.Is(err, ErrInviteLoginRequired):
 		return h.WriteErrorErr(writer, request, http.StatusUnauthorized, base.ErrorCodeInviteLoginRequired,
 			"An account already exists for this email. Sign in to accept the invitation.", err)
@@ -1770,6 +1792,10 @@ func (h *Handler) Disable2FA(writer http.ResponseWriter, req *http.Request) erro
 // handle2FAError handles errors from 2FA endpoints.
 func (h *Handler) handle2FAError(writer http.ResponseWriter, request *http.Request, err error) error {
 	if handled, writeErr := writeSSOEnrollmentError(&h.HandlerBase, writer, err); handled {
+		return writeErr
+	}
+
+	if handled, writeErr := writeManaged(&h.HandlerBase, writer, request, err); handled {
 		return writeErr
 	}
 

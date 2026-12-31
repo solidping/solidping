@@ -186,5 +186,6 @@
   "section": "Розділ",
   "accessReview": "Огляд доступу",
   "compliance": "Відповідність",
-  "knowledge": "База знань"
+  "knowledge": "База знань",
+  "identityProvider": "Постачальник ідентифікації"
 }

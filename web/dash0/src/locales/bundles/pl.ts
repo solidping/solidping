@@ -10,6 +10,7 @@ import discovery from "../pl/discovery.json";
 import escalation from "../pl/escalation.json";
 import events from "../pl/events.json";
 import feedback from "../pl/feedback.json";
+import identityProvider from "../pl/identityProvider.json";
 import incidents from "../pl/incidents.json";
 import integrations from "../pl/integrations.json";
 import jobs from "../pl/jobs.json";
@@ -36,6 +37,7 @@ export default {
   escalation,
   events,
   feedback,
+  identityProvider,
   incidents,
   integrations,
   jobs,

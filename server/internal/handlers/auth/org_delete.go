@@ -193,6 +193,12 @@ func (s *Service) mintPostDeletionSession(
 		return nil, nil //nolint:nilnil // "deleted, no session to hand back" is a legitimate result.
 	}
 
+	// The identity provider of the deleted organization went with it, and the
+	// session it signed in too: the caller signs in again, another way.
+	if err := s.refuseOutsideLimit(ctx, callerUserUID, nil, callerSignIn(ctx)); errors.Is(err, errSSOSessionOver) {
+		return nil, nil //nolint:nilnil // "deleted, no session to hand back" is a legitimate result.
+	}
+
 	remaining, err := s.getOrganizationsForUser(ctx, callerUserUID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve remaining organizations: %w", err)

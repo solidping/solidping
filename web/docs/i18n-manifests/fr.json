@@ -16,7 +16,7 @@
     },
     "configuration/authentication.md": {
       "sourceHash": "sha256:af80efdc8e7a89cbb7e7705e8d05403d6f5ecf3a916878eaaa30d08638e48fd6",
-      "translatedHash": "sha256:ee45bb3c4be6544b1a61f34cf4d1a7846fb9067f411d92afdb3b714360419fa7"
+      "translatedHash": "sha256:290023d16225f19da9d2b3035d72de51e41ee6a129cd7ad4e41b28f0525ea334"
     },
     "configuration/data-retention.md": {
       "sourceHash": "sha256:5322362a045d267d65732700bb3180fe8393df14b4912a33e44e9b0deb309e62",
@@ -33,6 +33,10 @@
     "configuration/file-storage.md": {
       "sourceHash": "sha256:1a3eaf77b68d132fb776471b3d88ab34be6b6b9c247c7eb8ae8dabaabdab37ed",
       "translatedHash": "sha256:e0955521a4b2f217caab2d600c6d310dc48904a9688d3d9f340b73be300a254f"
+    },
+    "configuration/identity-provider.md": {
+      "sourceHash": "sha256:e0474f437e3ed846609e3d45ddb1109bb3cc1f0e9c6291640d49cc3ce3d17284",
+      "translatedHash": "sha256:885979c9d0c3b7f66d1ea2bb36682aba9869f8663aa2114d967a0171369e065e"
     },
     "configuration/index.md": {
       "sourceHash": "sha256:a98bc78da66a02525baa37dcb25e4033dc092fda0d80c05746782d4adba0176a",
@@ -55,8 +59,8 @@
       "translatedHash": "sha256:85c861d6458b0768fb845d44c8718b2a35df03d73e0c2f2be86491cd5f0a57a1"
     },
     "configuration/scim.md": {
-      "sourceHash": "sha256:0141e1afffa8d78eee6cb1130a413c6146ca45e42c4068fa078b05191e30998c",
-      "translatedHash": "sha256:84e8d659e4b3d66a4e24d369ada3da0c492feefbee831046a463a3932aedd95d"
+      "sourceHash": "sha256:70f9b3c51b3e13f8adfab035ba95e2dcb0cce1b8b8ff33d6b395a4446c3614b8",
+      "translatedHash": "sha256:393b4a0958d7466a5429d77fae8d25b9cd4c8996108bdf1792eb93e184e20422"
     },
     "configuration/security-headers.md": {
       "sourceHash": "sha256:1ceef7d9719336ba5fa64fce397bfd9ac4d9855311875bd22ca94bec355910d1",
@@ -64,7 +68,7 @@
     },
     "configuration/security.md": {
       "sourceHash": "sha256:6c1c2757a5615b9f22c2d31b0d5b9c6ae0a5e41318b4f89f681196ef3e2bb365",
-      "translatedHash": "sha256:793ab22a0465be0737a3a0242c94d021eca705c969959cbe64c1cbf59b9f1a6f"
+      "translatedHash": "sha256:323a1e0924055a9495dc762e0cb968faa9b1dd114d870886b1b036ca69807fa0"
     },
     "configuration/sms.md": {
       "sourceHash": "sha256:d47155d2af02079f9fcc79ee3fa1e757dbbdeb228b8c1fe250d217217bd6d9b8",

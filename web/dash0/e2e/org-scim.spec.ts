@@ -30,7 +30,7 @@ test("an owner connects an identity provider over SCIM", async ({ page }) => {
   await page.getByTestId("login-submit").click();
   await page.waitForURL((url) => url.pathname.includes(`/orgs/${slug}`) && !url.pathname.endsWith("/login"));
 
-  await page.goto(`orgs/${slug}/organization/settings`);
+  await page.goto(`orgs/${slug}/organization/identity-provider`);
   const createToken = async (name: string) => {
     await page.getByTestId("scim-name-input").fill(name);
     await page.getByTestId("scim-create").click();
@@ -106,7 +106,7 @@ test("an owner connects an identity provider over SCIM", async ({ page }) => {
   await expect(page.getByTestId("team-role")).toContainText("Admin");
 
   // Disconnecting ends the token and hands the team back.
-  await page.goto(`orgs/${slug}/organization/settings`);
+  await page.goto(`orgs/${slug}/organization/identity-provider`);
   await page.getByTestId("scim-disconnect").click();
   await page.getByTestId("scim-confirm").click();
   await expect(page.getByTestId("scim-disconnect")).toHaveCount(0);

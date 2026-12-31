@@ -24,11 +24,13 @@ import {
   TWO_FACTOR_ENROLL_REQUIRED,
   TWO_FACTOR_STEP_UP,
   setLoggingOut,
+  type SSOProvider,
 } from "@/api/client";
 import { refreshAccessToken, refreshWithOutcome, shouldRefreshNow } from "@/lib/token-refresh";
 import { identifyAnalytics, resetAnalytics } from "@/lib/analytics";
 import { disconnectAllLiveSockets } from "@/contexts/LiveEventsContext";
 import { persistSessionOrg, SESSION_ORG_KEY } from "@/lib/session-org";
+import { isSSOLinkReturnTo } from "@/lib/login-destination";
 import { exitImpersonation, getImpersonation, isImpersonationExpired } from "@/lib/impersonation";
 import i18n from "@/i18n";
 import { clearRequestedLanguage, requestedLanguage } from "@/lib/language-query";
@@ -76,12 +78,32 @@ interface User {
   preferences?: UserPreferences;
   // See SessionUser.ssoRequired. Read by the single sign-on screen.
   ssoRequired?: SSOProvider[];
+  // Such an account can neither change its email nor create an organization.
+  managedBy?: ManagedBy;
+  // The only organization this session opens. Absent for every other session.
+  limitedTo?: LimitedTo;
 }
 
-/** An identity provider an org can require. */
-export interface SSOProvider {
-  name: string;
-  type: string;
+/**
+ * What a session opened by the identity provider of an organization is limited
+ * to, for a member from outside its domains (spec 2026-12-31-01): that
+ * organization, and not the account.
+ */
+export interface LimitedTo {
+  slug: string;
+  organization: string;
+  /** The name of the identity provider that signed the person in. */
+  provider: string;
+}
+
+/** The organization that manages the account, through its mail domain (spec 2026-12-31-01). */
+export interface ManagedBy {
+  domain: string;
+  organization: string;
+  /** The name of its identity provider. */
+  provider: string;
+  /** This session was opened another way: it opens nothing, in any organization. */
+  refused?: boolean;
 }
 
 export interface ImpersonationInfo {
@@ -170,6 +192,10 @@ export interface DeletedOrgSession {
     twoFactorStepUpRequired?: boolean;
     // See SessionUser.ssoRequired.
     ssoRequired?: SSOProvider[];
+    // See User.managedBy.
+    managedBy?: ManagedBy;
+    // See User.limitedTo.
+    limitedTo?: LimitedTo;
   };
   organization?: SessionOrganization;
   organizations?: OrganizationSummary[];
@@ -304,6 +330,10 @@ interface AuthResponse {
     twoFactorStepUpRequired?: boolean;
     // See SessionUser.ssoRequired.
     ssoRequired?: SSOProvider[];
+    // See User.managedBy.
+    managedBy?: ManagedBy;
+    // See User.limitedTo.
+    limitedTo?: LimitedTo;
   };
   organization?: SessionOrganization;
   organizations?: OrganizationSummary[];
@@ -313,6 +343,9 @@ interface AuthResponse {
   // caller must complete the flow with verify2FA / useRecoveryCode.
   requires2Fa?: boolean;
   tempToken?: string;
+  // Where a provider sign-in started from. Only the answers of the handoff and
+  // of a confirmed link carry it.
+  returnTo?: string;
 }
 
 interface MeResponse {
@@ -342,6 +375,10 @@ interface MeResponse {
     twoFactorStepUpRequired?: boolean;
     // See SessionUser.ssoRequired.
     ssoRequired?: SSOProvider[];
+    // See User.managedBy.
+    managedBy?: ManagedBy;
+    // See User.limitedTo.
+    limitedTo?: LimitedTo;
   };
   // Optional — a zero-org session (a user who belongs to no organization yet)
   // gets a 200 from /auth/me with no organization. Mirrors the sibling
@@ -389,14 +426,33 @@ interface SessionUser {
   // The identity providers to sign in with again, when the org of this session
   // requires single sign-on and refuses how it was opened (spec 2026-12-30-02).
   ssoRequired?: SSOProvider[];
+  // See User.managedBy.
+  managedBy?: ManagedBy;
+  // See User.limitedTo.
+  limitedTo?: LimitedTo;
 }
 
 /**
- * Whether the page is redeeming the code of a provider sign-in. Read from the
- * path alone: the page takes the code out of the address at once.
+ * Whether the page is about to replace the stored session: it redeems the code
+ * of a provider sign-in, or confirms the link to a provider. Read from the path
+ * alone: the first one takes the code out of the address at once.
  */
 function isCompletingSignIn(): boolean {
-  return window.location.pathname === `${import.meta.env.VITE_BASE_URL || ""}/auth/complete`;
+  const basepath = import.meta.env.VITE_BASE_URL || "";
+  const { pathname } = window.location;
+
+  return pathname === `${basepath}/auth/complete` || isSSOLinkReturnTo(pathname, basepath);
+}
+
+/**
+ * Whether a fresh session is on its way to the page that confirms the link to
+ * an identity provider. The org may refuse that session (it requires single
+ * sign-on, or a second factor), but the page only needs it to know the account.
+ */
+function isConfirmingLink(data: { returnTo?: string }): boolean {
+  const returnTo = data.returnTo ?? new URLSearchParams(window.location.search).get("returnTo");
+
+  return isSSOLinkReturnTo(returnTo, import.meta.env.VITE_BASE_URL || "");
 }
 
 // Delays before retrying /auth/me on a cold page load. A returning visitor's
@@ -438,6 +494,8 @@ function toUser(user: SessionUser, impersonation?: ImpersonationInfo | null): Us
     mustChangePassword: Boolean(user.mustChangePassword),
     preferences: user.preferences,
     ssoRequired: user.ssoRequired,
+    managedBy: user.managedBy,
+    limitedTo: user.limitedTo,
   };
 }
 
@@ -735,7 +793,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // The org signed into requires single sign-on and refuses this session
     // (spec 2026-12-30-02): it is stored, so that the user can still open their
     // other orgs, and the browser goes to the screen that offers the provider.
-    if (data.user.ssoRequired?.length) {
+    const confirmingLink = isConfirmingLink(data);
+
+    if (data.user.ssoRequired?.length && !confirmingLink) {
       setOrganizations(data.organizations || []);
       redirectToSSORequired(resolvedOrg);
       return {
@@ -750,7 +810,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // 2026-12-13-10): the session is stored, the browser goes to enrol.
     // A passkey-only member who signed in another way confirms the passkey
     // there too (spec 2026-12-20-02).
-    if (data.user.twoFactorEnrollmentRequired || data.user.twoFactorStepUpRequired) {
+    if (
+      (data.user.twoFactorEnrollmentRequired || data.user.twoFactorStepUpRequired) &&
+      !confirmingLink
+    ) {
       setOrganizations(data.organizations || []);
       redirectToTwoFactorEnrollment(
         resolvedOrg,

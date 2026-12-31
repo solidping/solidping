@@ -103,7 +103,7 @@ func (h *Handler) settingsError(writer http.ResponseWriter, req *http.Request, e
 		return h.WriteErrorErr(writer, req, http.StatusBadRequest, base.ErrorCodeValidationError, err.Error(), err)
 	case errors.Is(err, ErrUnavailable):
 		return h.WriteErrorErr(writer, req, http.StatusForbidden,
-			base.ErrorCodeSCIMUnavailable, "SCIM provisioning is only available on self-hosted servers", err)
+			base.ErrorCodeSCIMUnavailable, "Verify a domain of your organization before you create a token", err)
 	default:
 		return h.WriteInternalError(writer, req, err)
 	}

@@ -111,6 +111,7 @@ func Run(t *testing.T, svc db.Service) {
 		{"member_by_invalid_uid", runMemberByInvalidUID},
 		{"scim", runSCIM},
 		{"scim_addresses", runSCIMAddresses},
+		{"sso", runSSO},
 	}
 
 	for _, g := range groups {

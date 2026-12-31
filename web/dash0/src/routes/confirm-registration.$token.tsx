@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useDocumentTitle } from "@/lib/use-document-title";
+import { requiredProvider } from "@/lib/oauth-error";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -10,8 +11,9 @@ import { AuthSplitLayout } from "@/components/layout/auth-split-layout";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
-import { ApiError } from "@/api/client";
+import { ApiError, type SSOProvider } from "@/api/client";
 import { useConfirmRegistration } from "@/api/hooks";
+import { ProviderSignIn } from "@/components/auth/provider-sign-in";
 import {
   applyConfirmRegistrationHandoff,
   ConfirmRegistrationSessionError,
@@ -29,6 +31,8 @@ function ConfirmRegistrationPage() {
   const { refreshUser } = useAuth();
   const confirmRegistration = useConfirmRegistration();
   const [error, setError] = useState<string | null>(null);
+  // The domain of the address became managed since the sign-up.
+  const [requiredSso, setRequiredSso] = useState<SSOProvider>();
   const [confirmed, setConfirmed] = useState(false);
   // Set only for ConfirmRegistrationSessionError: the account WAS created,
   // just no session came back, so the error state should point the user to
@@ -79,9 +83,14 @@ function ConfirmRegistrationPage() {
       })
       .catch((err) => {
         const refusal = err instanceof ApiError ? err : undefined;
+        const provider = requiredProvider(err);
         if (err instanceof ConfirmRegistrationSessionError) {
           setAccountCreatedNoSession(true);
           setError(t("confirm.sessionFailedMessage"));
+        } else if (provider) {
+          // No password confirms this sign-up any more, typed here or not.
+          setRequiredSso(provider);
+          setError(err.message || t("confirm.failedMessage"));
         } else if (refusal?.code === "REGISTRATION_PASSWORD_REQUIRED") {
           setPasswordStep("ask");
           setPassword("");
@@ -154,7 +163,9 @@ function ConfirmRegistrationPage() {
           )}
         </CardHeader>
         <CardContent className="text-center">
-          {error && (
+          {requiredSso ? (
+            <ProviderSignIn provider={requiredSso} />
+          ) : error && (
             <div className="space-y-4">
               <Alert variant={accountCreatedNoSession ? "warning" : "destructive"}>
                 <AlertCircle className="h-4 w-4" />

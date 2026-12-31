@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -621,34 +622,31 @@ func (s *PasskeyService) DeletePasskey(
 		return err
 	}
 
-	hasPassword := user.PasswordHash != nil && *user.PasswordHash != ""
-
 	otherPasskeys, err := s.dbSvc.ListUserPasskeysByUser(ctx, userUID)
 	if err != nil {
 		return err
 	}
 
-	hasOtherPasskey := false
-	for _, p := range otherPasskeys {
-		if p.UID != passkeyUID {
-			hasOtherPasskey = true
+	otherPasskeys = slices.DeleteFunc(otherPasskeys, func(p *models.UserPasskey) bool { return p.UID == passkeyUID })
+	hasPassword := user.PasswordHash != nil && *user.PasswordHash != ""
 
-			break
-		}
-	}
-
-	hasOAuth := false
-
-	providers, err := s.dbSvc.ListUserProvidersByUser(ctx, userUID)
-	if err == nil && len(providers) > 0 {
-		hasOAuth = true
-	}
-
-	if !hasPassword && !hasOtherPasskey && !hasOAuth {
+	if !hasPassword && len(otherPasskeys) == 0 && !s.hasProvider(ctx, userUID) {
 		return ErrPasskeyLastAuthMethod
 	}
 
 	return s.dbSvc.DeleteUserPasskey(ctx, passkeyUID)
+}
+
+// hasProvider reports whether the account can sign in at an identity provider.
+func (s *PasskeyService) hasProvider(ctx context.Context, userUID string) bool {
+	providers, err := s.dbSvc.ListUserProvidersByUser(ctx, userUID)
+	if err == nil && len(providers) > 0 {
+		return true
+	}
+
+	links, err := s.dbSvc.ListSSOIdentitiesByUsers(ctx, []string{userUID})
+
+	return err == nil && len(links) > 0
 }
 
 // authenticatorAAGUID extracts the AAGUID from the credential as a

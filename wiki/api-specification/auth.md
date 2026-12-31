@@ -268,6 +268,18 @@ refuses. Creating an API
 token, approving a device or an OAuth grant for such an organization needs an
 accepted session (403 `SSO_REQUIRED_FOR_TOKEN`); issued tokens keep working.
 
+### Managed accounts
+An account on a [managed domain](../features/sso-connections.md#managed-domains) only
+signs in with the connection of the organization that manages it:
+- Opening a session another way, signing up, accepting an invitation and setting a
+  new password answer 403 `SSO_SIGN_IN_REQUIRED`, with `provider {name, type, loginUrl}`.
+  A provider callback goes back to the sign-in page with that code in `error`.
+- A session opened another way gets 403 `SSO_REQUIRED` everywhere but on
+  `GET /auth/me` and the sign-out.
+- Changing the address or creating an organization answers 403 `ACCOUNT_MANAGED`.
+- `GET /auth/me` carries `user.managedBy {domain, organization, provider}`, with
+  `refused: true` when this session is not accepted.
+
 ### DELETE /api/v1/auth/2fa
 Disable 2FA for the current user. Auth: required
 
@@ -399,6 +411,44 @@ same exchange when its `sub` matches. Never from the request or the state.
   `oidc_group`.
 - While super-admin groups are set, an empty org is not handed to the first
   user who signs in: only a super-admin group member becomes its owner.
+
+## Identity provider of an organization
+
+Spec 2026-12-31-01, rules in [features/sso-connections.md](../features/sso-connections.md).
+
+Public:
+- `GET /api/v1/auth/providers?org=:slug`: also lists the connection of the
+  organization, as `org_oidc` with its name and login URL.
+- `POST /api/v1/auth/sso/lookup` `{email}`: the login URL of the connection of
+  this domain. The answer never depends on whether the account exists.
+- `GET /api/v1/auth/sso/:uid/login`: starts a sign-in (`redirect_uri`, or `iss`,
+  `login_hint` and `target_link_uri` from a tile at the provider).
+- `GET /api/v1/auth/sso/:uid/callback`: a refusal goes back to the sign-in page
+  with `error=SSO_REFUSED&error_description=<reference>`.
+- `GET /api/v1/auth/sso/link`: `{organization, provider, email}` of the link this
+  browser has to confirm (cookie `sp_sso_link`, 15 minutes).
+
+With a session of the account:
+- `POST /api/v1/auth/sso/link`: links the account and answers like
+  `/auth/handoff/exchange`, or `{continueUrl}` for a mobile app.
+
+`user.limitedTo {slug, organization, provider}` in `/auth/me` and the login answers: the
+session only opens this organization, everything else answers 403 `SSO_SESSION_LIMITED`.
+
+Owners, under `/api/v1/orgs/:org`; super admins have the same
+`identity-provider` routes under `/api/v1/system`, without the domains:
+- `GET|POST /domains`, `GET|PATCH|DELETE /domains/:uid`, `POST /domains/:uid/check`.
+  `PATCH {managed}` turns the managed accounts on or off (409
+  `SSO_REQUIRED_FOR_ACTOR` for an owner signed in another way)
+- `GET /domains/:uid/accounts`: who it concerns. Members by name, the others as a count
+- `GET|POST|PATCH|DELETE /identity-provider`
+- `PUT|DELETE /identity-provider/draft`, `POST /identity-provider/activate`
+- `POST /identity-provider/test`, `GET /identity-provider/test/:uid`
+- `GET /identity-provider/refusals`, `POST /identity-provider/refusals/:uid/resolve`
+  `{decision: same_person|new_person}`
+
+An API token can read all of it and manage the domains, and never writes the
+connection. `409 CONNECTION_REQUIRED`: the organization requires this provider.
 
 ## SAML
 

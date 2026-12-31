@@ -201,7 +201,8 @@
     "signOutOthersSuccess_few": "Завершено {{count}} інші сесії",
     "signOutOthersSuccess_many": "Завершено {{count}} інших сесій",
     "signOutOthersSuccess_other": "Завершено {{count}} інших сесій",
-    "failedSignOutOthers": "Не вдалося завершити інші сесії"
+    "failedSignOutOthers": "Не вдалося завершити інші сесії",
+    "methodOrgOidc": "SSO організації"
   },
   "organizations": {
     "title": "Організації",
@@ -415,6 +416,10 @@
       "wrongPassword": "Поточний пароль неправильний.",
       "invalid": "Введіть коректну адресу електронної пошти."
     }
+  },
+  "managed": {
+    "email": "{{organization}} керує обліковими записами {{domain}}. Вашу адресу ел. пошти задано в {{provider}}.",
+    "security": "{{organization}} керує обліковими записами {{domain}}: ви входите через {{provider}}. Пароль або ключ доступу (passkey) відкриває лише обліковий запис власника, наприклад якщо {{provider}} не працює."
   },
   "emailLanguage": {
     "title": "Мова листів",

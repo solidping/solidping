@@ -195,90 +195,19 @@ func (s *Service) ListActivationFunnel(ctx context.Context) (*ActivationFunnelRe
 	return &ActivationFunnelResponse{Data: rows}, nil
 }
 
-// applyActivationEvent stamps one activation milestone onto a funnel row.
-// Split out of ListActivationFunnel because the switch must enumerate every
-// event type in the product (exhaustive lint), so it grows with families that
-// have nothing to do with activation.
+// applyActivationEvent maps an activation event to the matching milestone field.
 func applyActivationEvent(row *ActivationFunnelRow, event *models.Event) {
-	occurredAt := event.CreatedAt
+	milestones := map[models.EventType]**time.Time{
+		models.EventTypeOrgActivationSignupCompleted:             &row.SignupAt,
+		models.EventTypeOrgActivationFirstCheckCreated:           &row.FirstCheckAt,
+		models.EventTypeOrgActivationFirstResultReceived:         &row.FirstResultAt,
+		models.EventTypeOrgActivationFirstNotificationConfigured: &row.FirstNotifierAt,
+		models.EventTypeOrgActivationFirstIncidentPaged:          &row.FirstIncidentAt,
+	}
 
-	switch event.EventType {
-	case models.EventTypeOrgActivationSignupCompleted:
-		row.SignupAt = &occurredAt
-	case models.EventTypeOrgActivationFirstCheckCreated:
-		row.FirstCheckAt = &occurredAt
-	case models.EventTypeOrgActivationFirstResultReceived:
-		row.FirstResultAt = &occurredAt
-	case models.EventTypeOrgActivationFirstNotificationConfigured:
-		row.FirstNotifierAt = &occurredAt
-	case models.EventTypeOrgActivationFirstIncidentPaged:
-		row.FirstIncidentAt = &occurredAt
-	case models.EventTypeCheckCreated, models.EventTypeCheckUpdated,
-		models.EventTypeCheckDeleted, models.EventTypeCheckPlacementChanged,
-		models.EventTypeCheckBaselineCaptured, models.EventTypeCheckSampleUnavailable,
-		models.EventTypeCheckHistoryReset,
-		models.EventTypeCheckTemplateVisibilityChanged,
-		models.EventTypeCheckAIRepairAttempted, models.EventTypeCheckAIRepairProposed,
-		models.EventTypeCheckAIRepairApplied, models.EventTypeCheckAIRepairRevoked, models.EventTypeAIUsage,
-		models.EventTypeIncidentCreated, models.EventTypeIncidentResolved,
-		models.EventTypeIncidentEscalated, models.EventTypeIncidentReopened,
-		models.EventTypeIncidentReminder,
-		models.EventTypeIncidentAcknowledged, models.EventTypeIncidentUnacknowledged,
-		models.EventTypeIncidentSnoozed, models.EventTypeIncidentUnsnoozed,
-		models.EventTypeIncidentEscalationFailed, models.EventTypeIncidentComment,
-		models.EventTypeIncidentPostmortemUpdated,
-		models.EventTypeIncidentRolledUp, models.EventTypeIncidentRollupDetached,
-		models.EventTypeIncidentMonitoringInterrupted, models.EventTypeIncidentMonitoringResumed,
-		models.EventTypeIncidentComponentsChanged, models.EventTypeIncidentTargetsChanged,
-		models.EventTypeStatusUpdateCreated, models.EventTypeStatusUpdateUpdated,
-		models.EventTypeStatusUpdateDeleted,
-		models.EventTypeStatusPageIncidentPublished,
-		models.EventTypeStatusPageIncidentUpdated,
-		models.EventTypeStatusPageIncidentResolved,
-		models.EventTypeStatusSubscriberDisabled,
-		models.EventTypeStatusPageCustomDomainDemoted,
-		models.EventTypeRegionOffline, models.EventTypeRegionRecovered,
-		models.EventTypeSigningKeyRotated, models.EventTypeSigningKeyRevoked,
-		models.EventTypeAgentConnected, models.EventTypeAgentDisconnected,
-		models.EventTypeAgentOutdated, models.EventTypeAgentSealingKeyRotated,
-		models.EventTypeAgentOutOfSync, models.EventTypePrivateRegionSealingSwitched,
-		models.EventTypeAgentRelayChanged,
-		models.EventTypeAuthLoginSucceeded, models.EventTypeAuthLoginFailed,
-		models.EventTypeAuthLogout,
-		models.EventTypeAuthTokenCreated, models.EventTypeAuthTokenRevoked,
-		models.EventTypeAuthTokenMisuse, models.EventTypeAuthImpersonationStarted,
-		models.EventTypeAuthEmailChanged, models.EventTypeAuthUsernameChanged,
-		models.EventTypeAuthPasswordReset,
-		models.EventTypeAuthSuperAdminChanged,
-		models.EventTypeMemberInvited, models.EventTypeMemberJoined,
-		models.EventTypeMemberRemoved, models.EventTypeMemberRoleChanged,
-		models.EventTypeIntegrationCreated, models.EventTypeIntegrationUpdated,
-		models.EventTypeIntegrationDeleted,
-		models.EventTypeIntegrationAuditStreamEnabled, models.EventTypeIntegrationAuditStreamUpdated,
-		models.EventTypeIntegrationAuditStreamDisabled, models.EventTypeIntegrationAuditStreamSkipped,
-		models.EventTypeIntegrationAuditStreamFailing, models.EventTypeIntegrationAuditStreamRecovered,
-		models.EventTypeEscalationPolicyCreated, models.EventTypeEscalationPolicyUpdated,
-		models.EventTypeEscalationPolicyDeleted, models.EventTypeOrgAuditRetentionChanged,
-		models.EventTypeOnCallScheduleCreated, models.EventTypeOnCallScheduleUpdated,
-		models.EventTypeOnCallScheduleDeleted,
-		models.EventTypeStatusPageCreated, models.EventTypeStatusPageUpdated,
-		models.EventTypeStatusPageDeleted,
-		models.EventTypeMaintenanceWindowCreated, models.EventTypeMaintenanceWindowUpdated,
-		models.EventTypeMaintenanceWindowDeleted,
-		models.EventTypeTeamCreated, models.EventTypeTeamUpdated, models.EventTypeTeamDeleted,
-		models.EventTypeTeamMembersChanged, models.EventTypeTeamLinksChanged,
-		models.EventTypeKnowledgeCreated, models.EventTypeKnowledgeUpdated, models.EventTypeKnowledgeArchived,
-		models.EventTypeKnowledgeDeleted, models.EventTypeKnowledgeReverted, models.EventTypeKnowledgeValidated,
-		models.EventTypeConfigApplied, models.EventTypeOrgSettingsUpdated, models.EventTypeOrgAuditLogExported,
-		models.EventTypeOrgAccessReviewCompleted, models.EventTypeOrgEvidencePackGenerated,
-		models.EventTypeOrgTwoFactorRequirementEnabled, models.EventTypeOrgTwoFactorRequirementDisabled,
-		models.EventTypeOrgSSORequirementEnabled, models.EventTypeOrgSSORequirementDisabled,
-		models.EventTypeOrgSCIMTokenCreated, models.EventTypeOrgSCIMTokenRevoked,
-		models.EventTypeOrgSCIMDisconnected,
-		models.EventTypeDiscoveryScanStarted, models.EventTypeDiscoveryScanCanceled,
-		models.EventTypeDiscoveryChunkRefused:
-		// Filter only requested activation events; these branches
-		// are unreachable but exhaustive lint requires them.
+	if milestone, ok := milestones[event.EventType]; ok {
+		occurredAt := event.CreatedAt
+		*milestone = &occurredAt
 	}
 }
 
@@ -340,6 +269,12 @@ func (s *Service) GetParameter(ctx context.Context, key string) (*ParameterRespo
 func (s *Service) SetParameter(ctx context.Context, key string, value any, secret bool) (*ParameterResponse, error) {
 	if err := validateParameterKey(key); err != nil {
 		return nil, err
+	}
+
+	// It would be ignored once the provider is a connection (spec 2026-12-31-01).
+	if systemconfig.IsOIDCParameterKey(key) {
+		return nil, fmt.Errorf("%w: the OpenID Connect provider is set with "+
+			"PUT /api/v1/system/identity-provider/draft, or with SP_OIDC_*", ErrInvalidParameter)
 	}
 
 	if config.IsPasswordParameterKey(key) {

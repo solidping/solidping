@@ -197,7 +197,8 @@
     "signOutOthersConfirm": "Déconnecter les autres",
     "signOutOthersSuccess_one": "{{count}} autre session déconnectée",
     "signOutOthersSuccess_other": "{{count}} autres sessions déconnectées",
-    "failedSignOutOthers": "Échec de la déconnexion des autres sessions"
+    "failedSignOutOthers": "Échec de la déconnexion des autres sessions",
+    "methodOrgOidc": "SSO de l'organisation"
   },
   "organizations": {
     "title": "Organisations",
@@ -411,6 +412,10 @@
       "wrongPassword": "Le mot de passe actuel est incorrect.",
       "invalid": "Saisissez une adresse e-mail valide."
     }
+  },
+  "managed": {
+    "email": "{{organization}} gère les comptes de {{domain}}. Votre adresse e-mail vient de {{provider}}.",
+    "security": "{{organization}} gère les comptes de {{domain}} : vous vous connectez avec {{provider}}. Un mot de passe ou une clé d'accès n'ouvre que le compte d'un propriétaire, par exemple si {{provider}} est en panne."
   },
   "emailLanguage": {
     "title": "Langue des e-mails",

@@ -49,7 +49,7 @@ export function RequireSsoCard({ org, settings }: { org: string; settings?: OrgS
   };
 
   return (
-    <Card className="mt-6" data-testid="require-sso-card">
+    <Card data-testid="require-sso-card">
       <CardHeader>
         <CardTitle>{t("settings.requireSso.title")}</CardTitle>
         <CardDescription>{t("settings.requireSso.description")}</CardDescription>

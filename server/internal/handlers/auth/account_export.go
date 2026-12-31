@@ -65,6 +65,8 @@ type AccountExportIdentity struct {
 	Provider   string    `json:"provider"`
 	ProviderID string    `json:"providerId"`
 	CreatedAt  time.Time `json:"createdAt"`
+	// Connection names the identity provider of an organization or of the server.
+	Connection string `json:"connection,omitempty"`
 }
 
 // AccountExportPasskey is a registered passkey (its public key is left out).
@@ -120,17 +122,8 @@ func (s *Service) ExportAccount(ctx context.Context, userUID string) (*AccountEx
 		return nil, err
 	}
 
-	providers, err := s.db.ListUserProvidersByUser(ctx, userUID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to list identity providers: %w", err)
-	}
-
-	for _, provider := range providers {
-		out.Identities = append(out.Identities, AccountExportIdentity{
-			Provider:   string(provider.ProviderType),
-			ProviderID: provider.ProviderID,
-			CreatedAt:  provider.CreatedAt,
-		})
+	if err = s.exportIdentities(ctx, userUID, out); err != nil {
+		return nil, err
 	}
 
 	passkeys, err := s.db.ListUserPasskeysByUser(ctx, userUID)
@@ -159,6 +152,44 @@ func (s *Service) ExportAccount(ctx context.Context, userUID string) (*AccountEx
 	}
 
 	return out, nil
+}
+
+// exportIdentities lists the accounts the person signs in with at a provider.
+func (s *Service) exportIdentities(ctx context.Context, userUID string, out *AccountExport) error {
+	links, err := s.db.ListSSOIdentitiesByUsers(ctx, []string{userUID})
+	if err != nil {
+		return fmt.Errorf("failed to list single sign-on links: %w", err)
+	}
+
+	linked := map[string]bool{}
+
+	for _, link := range links {
+		linked[link.Subject] = true
+		out.Identities = append(out.Identities, AccountExportIdentity{
+			Provider: link.SignInMethod(), ProviderID: link.Subject, CreatedAt: link.CreatedAt,
+			Connection: link.Connection.Name,
+		})
+	}
+
+	providers, err := s.db.ListUserProvidersByUser(ctx, userUID)
+	if err != nil {
+		return fmt.Errorf("failed to list identity providers: %w", err)
+	}
+
+	for _, provider := range providers {
+		// Copied into the links when the provider of the server became a connection.
+		if provider.ProviderType == models.ProviderTypeOIDC && linked[provider.ProviderID] {
+			continue
+		}
+
+		out.Identities = append(out.Identities, AccountExportIdentity{
+			Provider:   string(provider.ProviderType),
+			ProviderID: provider.ProviderID,
+			CreatedAt:  provider.CreatedAt,
+		})
+	}
+
+	return nil
 }
 
 // exportMemberships adds the user's organizations and, per organization, the

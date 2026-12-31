@@ -121,6 +121,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/handlers/severities"
 	"github.com/fclairamb/solidping/server/internal/handlers/sloalerts"
 	"github.com/fclairamb/solidping/server/internal/handlers/slos"
+	"github.com/fclairamb/solidping/server/internal/handlers/sso"
 	"github.com/fclairamb/solidping/server/internal/handlers/statuspageassets"
 	"github.com/fclairamb/solidping/server/internal/handlers/statuspages"
 	"github.com/fclairamb/solidping/server/internal/handlers/statussubscribers"
@@ -143,6 +144,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/healthcheck"
 	"github.com/fclairamb/solidping/server/internal/heartbeatpush"
 	"github.com/fclairamb/solidping/server/internal/httpx"
+	"github.com/fclairamb/solidping/server/internal/idp"
 	"github.com/fclairamb/solidping/server/internal/integrations/discord"
 	"github.com/fclairamb/solidping/server/internal/integrations/freebox"
 	integrationk8s "github.com/fclairamb/solidping/server/internal/integrations/kubernetes"
@@ -267,6 +269,7 @@ type Server struct {
 	jmapManager              *jmap.Manager
 	slackSocketSupervisor    *slack.SlackSocketSupervisor
 	discordGatewaySupervisor *discord.GatewaySupervisor
+	sso                      *sso.Service            // The OpenID Connect providers of the server and the organizations
 	rateLimiter              *middleware.RateLimiter // For the /api/mgmt/limits introspection handler
 	realtimeHub              *realtime.Hub           // Live hint stream fan-out (nil when realtime disabled)
 	// agentWS serves the private-location agent WebSocket. Kept so shutdown
@@ -1198,6 +1201,8 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	orgTeams.DELETE("/:team/links/:entityType/:entityUid", teamsHandler.RemoveLink)
 
 	s.registerSCIMRoutes(api, orgOwnerGroup, scim.NewHandler(scimService, s.config))
+	s.registerSSOConnectionRoutes(api, rootAuthProtected, orgOwnerGroup, api.NewGroup("/system").
+		Use(authMiddleware.RequireAuth, authMiddleware.RequireSuperAdmin))
 
 	// Org membership requests (protected, admin-only checked in handler)
 	orgMembershipRequests := orgGroup("/orgs/:org/membership-requests")
@@ -1214,6 +1219,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	// Auth providers endpoint (public)
 	providersHandler := auth.NewProvidersHandler(s.config, passkeyService.Enabled)
 	providersHandler.SetLocalLoginResolver(s.authService.LocalLoginEnabled)
+	providersHandler.SetConnectionResolver(s.sso)
 	api.GET("/auth/providers", providersHandler.ListProviders)
 
 	// Public, unauthenticated config blob the SPA reads at boot (spec
@@ -3106,6 +3112,10 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 		api.POST("/test/generate-data", testHandler.GenerateData)
 		api.DELETE("/test/checks/all", testHandler.DeleteAllChecks)
 
+		txtRecords := &testapi.TXTRecords{}
+		s.sso.Resolver.LookupTXT = txtRecords.Over(s.sso.Resolver.LookupTXT)
+		api.PUT("/test/dns-txt", txtRecords.Set)
+
 		// Email design preview (spec D5): renders any shipped template with
 		// fixture data through the real formatter, so the design can be
 		// iterated on in a browser without round-tripping through SMTP.
@@ -4951,6 +4961,10 @@ func (s *Server) InitializeWebPush(ctx context.Context) {
 // It applies system parameters from the database to the config and makes sure
 // the signing key rings have an active key.
 func (s *Server) InitializeSystemConfig(ctx context.Context, cfg *config.Config) error {
+	if err := systemconfig.AdoptOIDCParameters(ctx, s.dbService, cfg); err != nil {
+		return err
+	}
+
 	sysConfigSvc := systemconfig.NewService(s.dbService, cfg)
 
 	if err := sysConfigSvc.Initialize(ctx); err != nil {
@@ -5115,6 +5129,10 @@ func (s *Server) MaybeAutoMigrateEncryption(ctx context.Context) error {
 		return err
 	}
 
+	if err := s.sealSSOClientSecrets(ctx); err != nil {
+		return err
+	}
+
 	stats, err := credmigrate.Run(ctx, s.dbService, s.services.Credentials, credmigrate.Options{
 		Logger: slog.Default(),
 	})
@@ -5191,6 +5209,26 @@ func (s *Server) maybeMigrate2FAMaterial(ctx context.Context) error {
 			"totpSecretsSealed", stats.SecretsSealed,
 			"recoveryCodeSetsHashed", stats.RecoverySetsHashed,
 			"recoveryCodesHashed", stats.RecoveryCodesHashed)
+	}
+
+	return nil
+}
+
+// sealSSOClientSecrets seals the client secrets of the identity providers, of
+// the server and of the organizations, that are still stored in plaintext.
+func (s *Server) sealSSOClientSecrets(ctx context.Context) error {
+	secrets := idp.Secrets{Org: s.services.Credentials}
+	if s.sysParams != nil {
+		secrets.System = s.sysParams.Sealer()
+	}
+
+	sealed, err := secrets.SealStored(ctx, s.dbService, false)
+	if err != nil {
+		return fmt.Errorf("auto-migrate identity provider secrets: %w", err)
+	}
+
+	if sealed > 0 {
+		slog.InfoContext(ctx, "encrypted plaintext identity provider secrets at startup", "clientSecretsSealed", sealed)
 	}
 
 	return nil
@@ -5307,7 +5345,12 @@ func (s *Server) warnPlaintextSystemSecrets(ctx context.Context) {
 		signingKeys = 0
 	}
 
-	if len(keys) == 0 && orgParams == 0 && tlsKeys == 0 && signingKeys == 0 {
+	ssoSecrets, _, ssoErr := idp.CountSecrets(ctx, s.dbService)
+	if ssoErr != nil {
+		ssoSecrets = 0
+	}
+
+	if len(keys) == 0 && orgParams == 0 && tlsKeys == 0 && signingKeys == 0 && ssoSecrets == 0 {
 		return
 	}
 
@@ -5316,6 +5359,7 @@ func (s *Server) warnPlaintextSystemSecrets(ctx context.Context) {
 		"secretOrgParameters", orgParams,
 		"tlsPrivateKeys", tlsKeys,
 		"signingKeys", signingKeys,
+		"identityProviderSecrets", ssoSecrets,
 		"how_to_fix", "set SP_ENCRYPTION_MASTER_KEY (or SP_ENCRYPTION_MASTER_KEY_FILE) to encrypt them")
 }
 
@@ -5475,13 +5519,20 @@ func (s *Server) warnIfEncryptedRowsExist(ctx context.Context) {
 		}
 	}
 
-	if checkCount == 0 && connCount == 0 && totpSealedCount == 0 && tlsCount == 0 {
+	// Nobody signs in with a provider whose client secret cannot be opened.
+	_, ssoCount, ssoErr := idp.CountSecrets(ctx, s.dbService)
+	if ssoErr != nil {
+		return
+	}
+
+	if checkCount == 0 && connCount == 0 && totpSealedCount == 0 && tlsCount == 0 && ssoCount == 0 {
 		return
 	}
 
 	//nolint:sloglint // startup-only; no request context
 	slog.Warn("encrypted rows present but credentials encryption is disabled — these rows are unreadable",
 		"checks", checkCount, "connections", connCount, "totpSecrets", totpSealedCount, "tlsStorageRows", tlsCount,
+		"identityProviderSecrets", ssoCount,
 		"how_to_fix", "set SP_ENCRYPTION_MASTER_KEY (or SP_ENCRYPTION_MASTER_KEY_FILE) to the original key")
 }
 

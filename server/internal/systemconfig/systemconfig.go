@@ -1676,18 +1676,16 @@ func (s *Service) Initialize(ctx context.Context) error {
 		return fmt.Errorf("failed to load system parameters: %w", err)
 	}
 
-	// Build a map for quick lookup
-	paramMap := make(map[string]any)
-	for _, p := range params {
-		if val, ok := p.Value["value"]; ok {
-			paramMap[p.Key] = val
-		}
-	}
+	paramMap := parameterValues(params)
 
 	// Capture the startup SSO config before the overlay: it is the base the
 	// live re-resolution falls back to once a provider's DB rows are deleted.
 	s.config.EnableLiveSSO()
 	s.config.EnableLivePolicy()
+
+	if err = overlayServerConnection(ctx, s.db, paramMap, &s.config.OIDC); err != nil {
+		return err
+	}
 
 	knownParameters := getKnownParameters()
 

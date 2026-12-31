@@ -19,6 +19,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
 	"github.com/fclairamb/solidping/server/internal/db/sysparamseal"
+	"github.com/fclairamb/solidping/server/internal/idp"
 	"github.com/fclairamb/solidping/server/internal/paramkeys"
 	"github.com/fclairamb/solidping/server/internal/secretref"
 )
@@ -282,12 +283,20 @@ func TestWarnPlaintextSystemSecrets(t *testing.T) {
 	keyless, err := BuildSystemParamSealer(&config.Config{}, raw)
 	r.NoError(err)
 
-	server := &Server{sysParams: keyless}
+	provider := models.NewSSOConnection(org.UID, "Acme SSO")
+	clientSecret, err := idp.Secrets{}.Seal(ctx, org.UID, "acme-client-secret")
+	r.NoError(err)
+
+	provider.ClientSecret = &clientSecret
+	r.NoError(raw.SaveSSOConnection(ctx, provider))
+
+	server := &Server{sysParams: keyless, dbService: raw}
 	server.warnPlaintextSystemSecrets(ctx)
 	r.Contains(logs.String(), "secret system parameters stored in plaintext")
 	r.Contains(logs.String(), storedJWTSecretParam)
 	r.Contains(logs.String(), sysparamseal.AppSettingVAPIDPrivateKey)
 	r.Contains(logs.String(), "secretOrgParameters=1")
+	r.Contains(logs.String(), "identityProviderSecrets=1")
 	r.NotContains(logs.String(), "acme-private-name", "an org's own keys are counted, not named")
 
 	// Org parameters alone are enough to warn.
@@ -300,7 +309,7 @@ func TestWarnPlaintextSystemSecrets(t *testing.T) {
 	r.NoError(err)
 
 	logs.Reset()
-	(&Server{sysParams: onlyOrgSealer}).warnPlaintextSystemSecrets(ctx)
+	(&Server{sysParams: onlyOrgSealer, dbService: onlyOrg}).warnPlaintextSystemSecrets(ctx)
 	r.Contains(logs.String(), "secretOrgParameters=1")
 	logs.Reset()
 
@@ -326,11 +335,12 @@ func TestWarnPlaintextSystemSecrets(t *testing.T) {
 	r.NotContains(logs.String(), "stored in plaintext")
 
 	// Nothing to name once the table holds no plaintext secret.
-	clean, err := BuildSystemParamSealer(&config.Config{}, newSealTestDB(t))
+	empty := newSealTestDB(t)
+	clean, err := BuildSystemParamSealer(&config.Config{}, empty)
 	r.NoError(err)
 
 	logs.Reset()
-	(&Server{sysParams: clean}).warnPlaintextSystemSecrets(ctx)
+	(&Server{sysParams: clean, dbService: empty}).warnPlaintextSystemSecrets(ctx)
 	r.Empty(logs.String())
 }
 

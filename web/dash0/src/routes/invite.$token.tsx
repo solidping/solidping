@@ -17,13 +17,14 @@ import {
   Mail,
   RotateCw,
 } from "lucide-react";
-import { ApiError, getToken } from "@/api/client";
+import { ApiError, getToken, type SSOProvider } from "@/api/client";
 import { useInviteInfo, useAcceptInvite } from "@/api/hooks";
+import { ProviderSignIn } from "@/components/auth/provider-sign-in";
 import { useAuth } from "@/contexts/AuthContext";
 import { accountRefusal } from "@/lib/account-refusal";
 import { isInviteInvalidError } from "@/lib/invite-error";
 import { inviteReturnTo } from "@/lib/login-destination";
-import { oauthErrorMessage } from "@/lib/oauth-error";
+import { oauthErrorMessage, requiredProvider } from "@/lib/oauth-error";
 import { browserTimezone } from "@/lib/languages";
 
 // App base path (build-time constant), the prefix of an invite returnTo.
@@ -72,6 +73,7 @@ function AcceptInvitePage() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [refusedFor, setRefusedFor] = useState<SSOProvider>();
   const [emailMismatch, setEmailMismatch] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -103,6 +105,8 @@ function AcceptInvitePage() {
     } catch (err) {
       if (err instanceof ApiError && err.code === INVITE_EMAIL_MISMATCH) {
         setEmailMismatch(true);
+      } else if (requiredProvider(err)) {
+        setRefusedFor(requiredProvider(err));
       } else {
         setError(accountRefusal(t, err).message);
       }
@@ -155,6 +159,8 @@ function AcceptInvitePage() {
         goToLogin();
       } else if (err instanceof ApiError && err.code === INVITE_EMAIL_MISMATCH) {
         setEmailMismatch(true);
+      } else if (requiredProvider(err)) {
+        setRefusedFor(requiredProvider(err));
       } else {
         setError(accountRefusal(t, err).message);
       }
@@ -229,6 +235,10 @@ function AcceptInvitePage() {
       </div>
     );
   }
+
+  // The organization that manages the domain of the invited address: no
+  // password to pick, and no other sign-in button.
+  const requiredSso = refusedFor ?? (isAuthenticated ? undefined : inviteInfo.provider);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
@@ -307,6 +317,8 @@ function AcceptInvitePage() {
                 {t("auth:invite.signOutAndContinue")}
               </Button>
             </div>
+          ) : requiredSso ? (
+            <ProviderSignIn provider={requiredSso} returnTo={returnTo} />
           ) : isAuthenticated ? (
             <Button
               className="w-full"

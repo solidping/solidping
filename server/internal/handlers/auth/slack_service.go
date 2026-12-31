@@ -93,6 +93,10 @@ type OAuthState struct {
 	RedirectURI string `json:"redirectUri"`
 	OrgSlug     string `json:"orgSlug,omitempty"`
 	CreatedAt   int64  `json:"createdAt"`
+	// TokenNonce and Verifier (PKCE) are only used with OpenID Connect. Both are
+	// empty in a state stored by a version before v0.81.
+	TokenNonce string `json:"tokenNonce,omitempty"`
+	Verifier   string `json:"verifier,omitempty"`
 }
 
 // SlackOAuthResult contains the result of a successful Slack OAuth flow.

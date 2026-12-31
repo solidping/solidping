@@ -10,6 +10,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { ApiError, setSession } from "@/api/client";
 import { useCreateOrg } from "@/api/hooks";
 import { useAuth } from "@/contexts/AuthContext";
+import { LimitedSessionNotice } from "@/components/auth/limited-session-notice";
 import { orgSlugify } from "@/lib/org-slug";
 import { landingForOrg } from "@/lib/pending-check";
 
@@ -64,7 +65,7 @@ export function CreateOrgCard({
   const { t } = useTranslation(["auth", "common"]);
   const navigate = useNavigate();
   const createOrg = useCreateOrg();
-  const { refreshUser } = useAuth();
+  const { refreshUser, user } = useAuth();
 
   // `typedName` / `typedSlug` hold ONLY what the user typed; the rendered
   // values are derived below. That matters because the proposal is not known at
@@ -144,6 +145,17 @@ export function CreateOrgCard({
       );
     }
   };
+
+  if (user?.limitedTo) return <LimitedSessionNotice />;
+
+  if (user?.managedBy) {
+    return (
+      <Alert data-testid="create-org-managed">
+        <AlertCircle className="h-4 w-4" />
+        <AlertDescription>{t("auth:managed.createOrg", { ...user.managedBy })}</AlertDescription>
+      </Alert>
+    );
+  }
 
   return (
     <Card>

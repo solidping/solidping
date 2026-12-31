@@ -195,7 +195,8 @@
     "signOutOthersDescription_other": "다른 {{count}}개 세션을 로그아웃하지만, 이 기기의 세션은 활성 상태로 유지됩니다.",
     "signOutOthersConfirm": "다른 세션 로그아웃",
     "signOutOthersSuccess_other": "다른 {{count}}개 세션을 로그아웃했습니다",
-    "failedSignOutOthers": "다른 세션 로그아웃 실패"
+    "failedSignOutOthers": "다른 세션 로그아웃 실패",
+    "methodOrgOidc": "조직 SSO"
   },
   "organizations": {
     "title": "조직",
@@ -409,6 +410,10 @@
       "wrongPassword": "현재 비밀번호가 올바르지 않습니다.",
       "invalid": "유효한 이메일 주소를 입력하세요."
     }
+  },
+  "managed": {
+    "email": "{{organization}}에서 {{domain}}의 계정을 관리합니다. 이메일 주소는 {{provider}}에서 가져옵니다.",
+    "security": "{{organization}}에서 {{domain}}의 계정을 관리하며, {{provider}}(으)로 로그인합니다. 비밀번호나 패스키로는 소유자의 계정만 열 수 있습니다(예: {{provider}}이(가) 작동하지 않는 경우)."
   },
   "emailLanguage": {
     "title": "이메일 언어",

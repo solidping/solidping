@@ -199,6 +199,17 @@ func orgLocation(table, col string) *Location {
 	}
 }
 
+// sharedLocation is a column sealed by the organization data key, or by the
+// system one in the rows without an organization.
+func sharedLocation(table, col, colType string) *Location {
+	return &Location{
+		Kind: table + "." + col, Org: true, System: true,
+		source: &tableLocation{
+			table: table, pk: "uid", pkUUID: true, col: col, colType: colType, orgCol: orgColumn, orgOptional: true,
+		},
+	}
+}
+
 // systemLocation is a column sealed by the system data key.
 func systemLocation(table, pk string, pkUUID bool, col, colType, extraWhere string) *Location {
 	return &Location{
@@ -219,14 +230,11 @@ func Locations() []*Location {
 		orgLocation("user_contacts", "value_private"),
 		orgLocation("status_page_subscriber", "endpoint_private"),
 		orgLocation("organization_providers", "metadata_private"),
+		// The provider of an organization, or of the server.
+		sharedLocation("sso_connections", "client_secret", ""),
+		sharedLocation("sso_connections", "draft_client_secret", ""),
 		// Jobs seal template data under the org key, or the system key for a job without an organization.
-		{
-			Kind: "jobs.config", Org: true, System: true,
-			source: &tableLocation{
-				table: "jobs", pk: "uid", pkUUID: true, col: "config", colType: "jsonb",
-				orgCol: orgColumn, orgOptional: true,
-			},
-		},
+		sharedLocation("jobs", "config", "jsonb"),
 		// System data key.
 		systemLocation("parameters", "uid", true, "value", "jsonb", notDEKRow),
 		systemLocation("app_settings", "key", false, "value", "", ""),

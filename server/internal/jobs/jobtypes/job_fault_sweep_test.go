@@ -28,6 +28,7 @@ var faultSweepSkipped = map[jobdef.JobType]bool{ //nolint:gochecknoglobals // te
 	jobdef.JobTypeWebhook:            true,
 	jobdef.JobTypeAIRepair:           true,
 	jobdef.JobTypeCustomDomainVerify: true,
+	jobdef.JobTypeIDPUpkeep:          true,
 	jobdef.JobTypePlatformWatchdog:   true,
 }
 

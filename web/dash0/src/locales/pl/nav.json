@@ -186,5 +186,6 @@
   "section": "Sekcja",
   "accessReview": "Przegląd dostępu",
   "compliance": "Zgodność",
-  "knowledge": "Wiedza"
+  "knowledge": "Wiedza",
+  "identityProvider": "Dostawca tożsamości"
 }

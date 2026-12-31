@@ -28,19 +28,24 @@ func TestPasswordRotationRequired(t *testing.T) {
 	cases := []struct {
 		name string
 		user *models.User
+		via  string
 		want bool
 	}{
-		{"nil user", nil, false},
-		{"ordinary user", &models.User{PasswordHash: &hash}, false},
-		{"sso user with no password", &models.User{PasswordHash: nil}, false},
-		{"flagged user", &models.User{PasswordHash: &hash, MustChangePassword: true}, true},
-		{"flagged sso user", &models.User{PasswordHash: nil, MustChangePassword: true}, true},
+		{"nil user", nil, "", false},
+		{"ordinary user", &models.User{PasswordHash: &hash}, "", false},
+		{"sso user with no password", &models.User{PasswordHash: nil}, "", false},
+		{"flagged user", &models.User{PasswordHash: &hash, MustChangePassword: true}, AuthMethodPassword, true},
+		{"flagged sso user", &models.User{PasswordHash: nil, MustChangePassword: true}, signupMethodOIDC, true},
+		{
+			"flagged user signed in by an organization", &models.User{PasswordHash: &hash, MustChangePassword: true},
+			connectionMethod("7b2e4c1a"), false,
+		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			require.Equal(t, tc.want, PasswordRotationRequired(tc.user))
+			require.Equal(t, tc.want, PasswordRotationRequired(tc.user, tc.via))
 		})
 	}
 }

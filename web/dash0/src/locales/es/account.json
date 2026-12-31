@@ -197,7 +197,8 @@
     "signOutOthersConfirm": "Cerrar otras",
     "signOutOthersSuccess_one": "{{count}} otra sesión cerrada",
     "signOutOthersSuccess_other": "{{count}} otras sesiones cerradas",
-    "failedSignOutOthers": "Error al cerrar las otras sesiones"
+    "failedSignOutOthers": "Error al cerrar las otras sesiones",
+    "methodOrgOidc": "SSO de la organización"
   },
   "organizations": {
     "title": "Organizaciones",
@@ -411,6 +412,10 @@
       "wrongPassword": "La contraseña actual es incorrecta.",
       "invalid": "Introduce una dirección de correo válida."
     }
+  },
+  "managed": {
+    "email": "{{organization}} gestiona las cuentas de {{domain}}. Tu dirección de correo viene de {{provider}}.",
+    "security": "{{organization}} gestiona las cuentas de {{domain}}: inicias sesión con {{provider}}. Una contraseña o una llave de acceso solo abre la cuenta de un propietario, por ejemplo si {{provider}} no funciona."
   },
   "emailLanguage": {
     "title": "Idioma de los correos",

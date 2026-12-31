@@ -74,7 +74,12 @@ export function OAuthProviderButtons({
             }
             disabled={disabled}
             onClick={() =>
-              startOAuthLogin({ org, providerType: provider.type, returnTo })
+              startOAuthLogin({
+                org,
+                providerType: provider.type,
+                loginUrl: provider.loginUrl,
+                returnTo,
+              })
             }
             data-testid={`${testIdPrefix}-oauth-${provider.type}`}
           >

@@ -7,18 +7,20 @@ title: User provisioning (SCIM)
 
 *Since v0.81*, your identity provider can manage the members and the teams of an organization over SCIM 2.0: it adds the people you assign, and takes their access away as soon as you unassign or disable them. Without it, a person who left keeps their membership and their API tokens until an admin removes them.
 
-It works with Okta, Microsoft Entra ID and any other SCIM 2.0 client. It is available on self-hosted servers, free like every other feature, and not on the hosted service.
+It works with Okta, Microsoft Entra ID and any other SCIM 2.0 client. It is free, on the hosted service and on your own server. On the hosted service, [verify your domain](./identity-provider.md#1-prove-your-domain) first.
 
-SCIM manages who has access, not how they sign in. Pair it with [required single sign-on](./authentication.md#requiring-single-sign-on) to have both.
+SCIM manages who has access, not how they sign in. Pair it with [single sign-on](./identity-provider.md), and [require it](./authentication.md#requiring-single-sign-on), to have both.
 
 ## Connecting an identity provider
 
-The identity provider calls SolidPing, so the server needs an `https://` address it can reach, set as its base URL.
+The identity provider calls SolidPing. On your own server, this needs an `https://` address it can reach, set as its base URL.
 
-An **owner** opens **Organization → Settings → User provisioning (SCIM)** and names a token, chooses when it expires, and selects **Create a token**. The card shows two values to copy into the identity provider:
+An **owner** opens **Organization → Identity provider → User provisioning (SCIM)** and names a token, chooses when it expires, and selects **Create a token**. The card shows two values to copy into the identity provider:
 
 - the address, `https://solidping.acme.com/api/v1/orgs/acme/scim/v2`;
 - the token, `scim_...`, shown once. It works on the SCIM address of this organization and nowhere else.
+
+![The provisioning card, with the address to copy, a token and the number of members and teams managed](/img/features/scim-card.webp)
 
 The card also shows how many members and teams the identity provider manages, and when each token was last used.
 
@@ -57,12 +59,25 @@ A token has no end date unless you choose one. An expired token is refused and s
 | Unassigned, disabled or deleted | Their membership ends at once, their API tokens and OAuth grants on this organization are revoked, and they leave its teams. |
 | Assigned again | They are a member again, and join their teams when the identity provider sends its groups again. Okta does it within seconds. Their old tokens stay revoked. |
 
-- The email address must be verified in SolidPing before an existing account is linked. Otherwise the identity provider gets an error that says so.
+- The email address must be verified in SolidPing before an existing account is linked. Otherwise the identity provider gets an error that says so. On [a domain you verified](./identity-provider.md#1-prove-your-domain), the account is linked anyway: its password, its passkeys and its tokens are removed first, in case somebody else had created it.
 - SCIM never changes the email address, the name or the password of an account, and never deletes one: the person may belong to other organizations. A new account has no password.
 - A person removed this way cannot come back through an invitation, a membership request, the [email pattern](./authentication.md#restricting-registration) or a linked Slack workspace. Only the identity provider can let them back in.
 - A new account does not change that: SolidPing also compares the addresses, whatever their case and without the `+tag` part (`alice+new@acme.com` is `alice@acme.com`). It compares the address and the `userName` the identity provider sent, and the address of the account, which this record keeps even after the person [deletes their account](../features/account-data.md#delete-your-account).
 - An admin can still remove a member by hand, but the identity provider puts them back the next time it sends that person.
 - Super admins of the server reach every organization, whatever SCIM says.
+
+### Which addresses it can add
+
+Your identity provider decides for the domains your organization verified. For the other addresses:
+
+- **On the hosted service**, it can only manage people who are already members. [Invite a contractor](./identity-provider.md#people-from-outside-your-domains) first, then assign them in the identity provider. Until then, it gets an error that names the address.
+- **On your own server**, it can add anybody, except new accounts on a domain that another organization [manages](./identity-provider.md#manage-the-accounts-of-a-domain).
+
+If your last domain stops being verified on the hosted service, your identity provider can still remove people, but adds nobody until a domain is verified again.
+
+### Their open sessions
+
+When your identity provider removes somebody, the sessions it opened with [single sign-on](./identity-provider.md) end on every organization. When you [manage the accounts of the domain](./identity-provider.md#manage-the-accounts-of-a-domain), all their sessions end. Their API tokens on other organizations keep working: those organizations decide about them.
 
 ### On-call schedules
 

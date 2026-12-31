@@ -290,6 +290,10 @@ func (h *PasskeyHandler) translatePasskeyError(writer http.ResponseWriter, reque
 		return writeErr
 	}
 
+	if handled, writeErr := writeManaged(&h.HandlerBase, writer, request, err); handled {
+		return writeErr
+	}
+
 	switch {
 	case errors.Is(err, ErrWebAuthnNotConfigured):
 		return h.WriteError(writer, http.StatusServiceUnavailable,

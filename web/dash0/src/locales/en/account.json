@@ -197,7 +197,8 @@
     "signOutOthersConfirm": "Sign out others",
     "signOutOthersSuccess_one": "Signed out {{count}} other session",
     "signOutOthersSuccess_other": "Signed out {{count}} other sessions",
-    "failedSignOutOthers": "Failed to sign out other sessions"
+    "failedSignOutOthers": "Failed to sign out other sessions",
+    "methodOrgOidc": "Organization SSO"
   },
   "organizations": {
     "title": "Organizations",
@@ -411,6 +412,10 @@
       "wrongPassword": "The current password is incorrect.",
       "invalid": "Enter a valid email address."
     }
+  },
+  "managed": {
+    "email": "{{organization}} manages the accounts of {{domain}}. Your email address comes from {{provider}}.",
+    "security": "{{organization}} manages the accounts of {{domain}}: you sign in with {{provider}}. A password or a passkey only opens the account of an owner, for instance when {{provider}} is down."
   },
   "emailLanguage": {
     "title": "Email language",

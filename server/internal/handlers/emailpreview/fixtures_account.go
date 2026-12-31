@@ -8,6 +8,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
 	"github.com/fclairamb/solidping/server/internal/i18n"
+	"github.com/fclairamb/solidping/server/internal/idp"
 )
 
 // keyResetURL is the template key of a link to set a new password.
@@ -129,6 +130,32 @@ func scimMemberRemovedFixture(_ i18n.Locale) map[string]any {
 		"Policies":    []string{"Critical"},
 		"ActionURL":   fixtureDashboardURL + "/orgs/acme/on-call",
 	}
+}
+
+func orgDomainFixture(_ i18n.Locale) map[string]any {
+	data := idp.DomainEmailData("acme.com", "solidping-domain-verification=3f9c2d71a8b64e05",
+		false, fixtureChangedAt().Add(11*24*time.Hour))
+	data[keyOrgName] = fixtureShortOrgName
+	data["SettingsURL"] = fixtureDashboardURL + "/orgs/acme/organization/identity-provider"
+
+	return data
+}
+
+func accountManagedFixture(_ i18n.Locale) map[string]any {
+	return auth.AccountManagedEmailData("https://solidping.example", &auth.ManagedError{
+		Domain: "acme.com", OrgName: fixtureShortOrgName,
+		Provider: auth.ProviderInfo{
+			Name: "Okta", LoginURL: auth.ConnectionLoginPath("4be3a2a5-1f0e-4a55-9b1b-6f1f7f3f2c11"),
+		},
+	}, &auth.AccountManagedNotice{Owner: true, Contact: fixtureUserEmail})
+}
+
+func ssoSecretFixture(_ i18n.Locale) map[string]any {
+	data := idp.SecretEmailData("Okta", fixtureChangedAt().Add(30*24*time.Hour))
+	data[keyOrgName] = fixtureShortOrgName
+	data["SettingsURL"] = fixtureDashboardURL + "/orgs/acme/organization/identity-provider"
+
+	return data
 }
 
 func discordLinkedFixture(_ i18n.Locale) map[string]any {

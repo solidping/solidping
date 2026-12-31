@@ -18,8 +18,9 @@ vi.mock("@/api/hooks", () => ({
   useCreateOrg: () => ({ mutateAsync, isPending: false }),
 }));
 
+const user = vi.hoisted(() => ({ current: undefined as object | undefined }));
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ refreshUser: () => Promise.resolve() }),
+  useAuth: () => ({ refreshUser: () => Promise.resolve(), user: user.current }),
 }));
 
 vi.mock("@/api/client", () => ({
@@ -31,6 +32,7 @@ const assign = vi.fn();
 
 afterEach(() => {
   cleanup();
+  user.current = undefined;
   vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
@@ -43,6 +45,13 @@ function submit(returnTo?: string) {
 }
 
 describe("CreateOrgCard", () => {
+  it("tells a managed account why it cannot create one", () => {
+    user.current = { managedBy: { domain: "acme.com", organization: "Acme", provider: "Acme ID" } };
+    render(<CreateOrgCard suggestedName="Bob" suggestedSlug="bob" />);
+    expect(screen.getByTestId("create-org-managed").textContent).toContain("Acme");
+    expect(screen.queryByTestId("create-org-submit")).toBeNull();
+  });
+
   it("resumes a pending MCP authorization once the org exists", async () => {
     const authorize = "/api/v1/oauth/authorize?client_id=acme-client&state=s1";
     submit(authorize);

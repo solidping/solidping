@@ -151,6 +151,10 @@ func (w *world) seedOrg(ctx context.Context, t *testing.T, org *models.Organizat
 		" VALUES (?, ?, 'slack', ?, ?)",
 		uuid.New().String(), org.UID, "T"+org.Slug,
 		w.orgEnvelope(ctx, t, org, "organization_providers.metadata_private"))
+	w.exec(ctx, t, "INSERT INTO sso_connections (uid, organization_uid, name, client_secret,"+
+		" draft_client_secret) VALUES (?, ?, 'Okta', ?, ?)",
+		uuid.New().String(), org.UID, w.orgEnvelope(ctx, t, org, "sso_connections.client_secret"),
+		w.orgEnvelope(ctx, t, org, "sso_connections.draft_client_secret"))
 
 	pageUID := uuid.New().String()
 	w.exec(ctx, t, "INSERT INTO status_pages (uid, organization_uid, name, slug) VALUES (?, ?, 'Status', ?)",
@@ -196,6 +200,9 @@ func (w *world) seedSystem(ctx context.Context, t *testing.T) {
 		[]byte("$sp_tls_sealed:"+w.systemEnvelope(ctx, t, "tls_storage.value")))
 	w.exec(ctx, t, "INSERT INTO tls_storage (key, value, modified_at) VALUES ('acme/plain', ?, CURRENT_TIMESTAMP)",
 		[]byte("-----BEGIN CERTIFICATE-----"))
+	w.exec(ctx, t, "INSERT INTO sso_connections (uid, name, client_secret, draft_client_secret) VALUES (?, 'Okta', ?, ?)",
+		uuid.New().String(), w.systemEnvelope(ctx, t, "sso_connections.client_secret"),
+		w.systemEnvelope(ctx, t, "sso_connections.draft_client_secret"))
 	// A system job (no organization) seals under the system key.
 	jobConfig := mustJSON(t, map[string]any{"sealedTemplateData": w.systemEnvelope(ctx, t, "jobs.config")})
 	w.exec(ctx, t, "INSERT INTO jobs (uid, type, config) VALUES (?, 'email', ?)", uuid.New().String(), jobConfig)

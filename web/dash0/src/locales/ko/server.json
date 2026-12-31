@@ -22,7 +22,8 @@
     "activation": "활성화",
     "usage": "사용량",
     "regions": "리전",
-    "auditStreams": "감사 스트림"
+    "auditStreams": "감사 스트림",
+    "identityProvider": "ID 공급자"
   },
   "tabGroups": {
     "general": "일반",
@@ -122,11 +123,6 @@
       "botToken": "봇 토큰",
       "tenantId": "테넌트 ID",
       "displayName": "표시 이름",
-      "issuerUrl": "발급자(Issuer) URL",
-      "scopes": "스코프",
-      "emailClaim": "이메일 클레임",
-      "nameClaim": "이름 클레임",
-      "avatarClaim": "아바타 클레임",
       "idpMetadataUrl": "IdP 메타데이터 URL",
       "idpMetadataXml": "IdP 메타데이터 XML",
       "spEntityId": "SP 엔티티 ID 재정의",
@@ -138,19 +134,11 @@
       "bindDn": "Bind DN",
       "bindPassword": "Bind 비밀번호",
       "baseDn": "Base DN",
-      "userFilter": "사용자 검색 필터",
-      "groupsClaim": "그룹 클레임",
-      "superAdminGroups": "슈퍼 관리자 그룹",
-      "orgAdminGroups": "조직 관리자 그룹"
+      "userFilter": "사용자 검색 필터"
     },
     "fieldHelp": {
       "tenantId": "Entra 디렉터리(테넌트) ID 또는 검증된 도메인입니다. 비워 두면 \"common\"(멀티 테넌트)이 됩니다. 계정 유형을 제한하려면 \"organizations\" 또는 \"consumers\"를 사용하세요.",
       "displayName": "로그인 버튼에 표시됩니다. 예: \"회사 IdP로 계속하기\". 비워 두면 \"SSO\"가 기본값입니다.",
-      "issuerUrl": "OIDC issuer URL입니다. 예: https://idp.example.com/realms/acme. \"{issuer URL}/.well-known/openid-configuration\"에 대해 디스커버리가 수행됩니다. 끝의 슬래시는 선택 사항입니다. SolidPing은 제공업체가 광고하는 issuer를 사용합니다.",
-      "scopes": "공백으로 구분된 OAuth2 스코프입니다. \"openid\"는 항상 포함됩니다. 비워 두면 \"openid email profile\"이 기본값입니다.",
-      "emailClaim": "사용자 이메일에 사용되는 ID 토큰 클레임입니다. 기본값은 \"email\"입니다.",
-      "nameClaim": "사용자 표시 이름에 사용되는 ID 토큰 클레임입니다. 기본값은 \"name\"입니다.",
-      "avatarClaim": "사용자 아바타 URL에 사용되는 ID 토큰 클레임입니다. 기본값은 \"picture\"입니다.",
       "idpMetadataUrl": "IdP의 메타데이터 URL입니다. SSO 엔드포인트와 서명 인증서를 알아내기 위해 가져와(캐시)집니다. 아래에 메타데이터 XML을 직접 붙여넣는다면 비워 두세요.",
       "idpMetadataXml": "붙여넣은 IdP 메타데이터 XML입니다. 설정하면 위 URL을 가져오는 대신 사용됩니다. 둘 다 제공되면 XML이 우선합니다.",
       "spEntityId": "자체 메타데이터에 광고되는 이 SP의 엔티티 ID를 재정의합니다. 비워 두면 아래 메타데이터 URL이 기본값입니다.",
@@ -161,10 +149,7 @@
       "insecureSkipVerify": "TLS 인증서 검증을 건너뜁니다. 자체 서명 인증서 테스트에만 사용하세요. 중간자 공격에 노출됩니다.",
       "bindDn": "디렉터리를 검색하는 서비스 계정의 Distinguished Name입니다. 예: cn=admin,dc=example,dc=com. 비워 두면 익명(비인증) 검색 바인드를 사용합니다.",
       "baseDn": "사용자를 검색할 Base DN입니다. 예: ou=people,dc=example,dc=com.",
-      "userFilter": "제출된 사용자 이름에 대해 \"%s\" 플레이스홀더 하나를 가진 LDAP 필터 템플릿입니다(치환 전에 이스케이프됨). 예: (sAMAccountName=%s). 비워 두면 (mail=%s)가 기본값입니다.",
-      "groupsClaim": "사용자의 그룹을 나열하는 ID 토큰 클레임입니다. 배열, 문자열 또는 공백으로 구분된 문자열입니다. 기본값은 \"groups\"입니다.",
-      "superAdminGroups": "멤버가 인스턴스의 슈퍼 관리자가 되는 그룹의 쉼표 구분 목록입니다. 매 로그인 시 동기화됩니다. 비워 두면 비활성입니다.",
-      "orgAdminGroups": "멤버가 로그인한 조직에서 관리자 역할을 받는 그룹의 쉼표 구분 목록입니다. 비워 두면 비활성입니다."
+      "userFilter": "제출된 사용자 이름에 대해 \"%s\" 플레이스홀더 하나를 가진 LDAP 필터 템플릿입니다(치환 전에 이스케이프됨). 예: (sAMAccountName=%s). 비워 두면 (mail=%s)가 기본값입니다."
     },
     "localLogin": {
       "title": "로컬 로그인",

@@ -115,6 +115,10 @@ const (
 	// failures (domain release/takeover protection). Global, self-rescheduling
 	// every 6h (spec 2026-07-22-01).
 	JobTypeCustomDomainVerify JobType = "custom_domain_verify"
+	// JobTypeIDPUpkeep looks again for the TXT record of every verified mail
+	// domain and announces the client secrets that are about to expire (spec
+	// 2026-12-31-01). Global, self-rescheduling every day.
+	JobTypeIDPUpkeep JobType = "idp_upkeep"
 	// JobTypeAbandonedResultReaper periodically finalizes worker-written raw
 	// results left in ResultStatusCreated (never CreateCheck's one-time "Check
 	// created" marker, which has no worker) once they are well past any

@@ -11,7 +11,7 @@ import { test, expect, type Page } from "@playwright/test";
  * and oidc_groups_test.go.
  */
 async function advertise(page: Page, localLogin: boolean): Promise<void> {
-  await page.route("**/api/v1/auth/providers", async (route) => {
+  await page.route(/\/api\/v1\/auth\/providers(\?|$)/, async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as {
       data?: { name: string; type: string }[];

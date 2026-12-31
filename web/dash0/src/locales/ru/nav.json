@@ -186,5 +186,6 @@
   "section": "Раздел",
   "accessReview": "Проверка доступа",
   "compliance": "Соответствие требованиям",
-  "knowledge": "Знания"
+  "knowledge": "Знания",
+  "identityProvider": "Поставщик удостоверений"
 }

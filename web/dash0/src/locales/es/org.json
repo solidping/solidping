@@ -143,6 +143,8 @@
       "copyOnce": "Copie este token en su proveedor de identidad ahora. No se volverá a mostrar.",
       "counts": "Miembros gestionados: {{users}}. Equipos gestionados: {{groups}}.",
       "noToken": "No queda ningún token: su proveedor de identidad no puede actualizar nada. Cree uno.",
+      "needsDomain": "Verifique primero un dominio, en la parte superior de esta página. Su proveedor de identidad gestionará después a las personas que tengan una dirección en él.",
+      "domainLost": "Ya no hay ningún dominio verificado en su organización. Su proveedor de identidad todavía puede retirar personas, pero no añadir a nadie. Verifique un dominio, en la parte superior de esta página.",
       "disconnect": "Desconectar",
       "disconnectTitle": "¿Desconectar su proveedor de identidad?",
       "disconnectDescription": "Los miembros y los equipos se conservan, y vuelve a gestionarlos a mano. Las personas que había eliminado pueden volver a ser admitidas.",

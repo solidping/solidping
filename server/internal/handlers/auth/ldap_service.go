@@ -406,6 +406,11 @@ func (s *Service) authenticateViaLDAP(
 		return nil, fmt.Errorf("failed to find/create LDAP user: %w", err)
 	}
 
+	// Before the organization is joined below. Login refuses the others.
+	if err = s.refuseManaged(ctx, user, freshSignIn(AuthMethodLDAP, false)); err != nil {
+		return nil, err
+	}
+
 	// orgSlug is treated as a preference here exactly like Login treats it
 	// for existing users: if it doesn't resolve to a real org, we simply
 	// don't create a membership, and the generic resolveOrgPreference call

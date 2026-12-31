@@ -81,6 +81,14 @@ describe("resolveHandoffLanding", () => {
     ).toEqual({ to: "/no-org", search: { membershipPending: undefined } });
   });
 
+  it("goes back to the page that confirms a link, with an org or without", () => {
+    const returnTo = `${BASE}/sso-link`;
+    expect(resolveHandoffLanding({ returnTo }, undefined, BASE)).toEqual({ href: returnTo });
+    expect(
+      resolveHandoffLanding({ organization: { uid: "1", slug: "home" }, returnTo }, undefined, BASE),
+    ).toEqual({ href: returnTo });
+  });
+
   it("falls back to the URL's membershipPending, and names nothing without one", () => {
     expect(resolveHandoffLanding({}, "acme", BASE)).toEqual({
       to: "/no-org",

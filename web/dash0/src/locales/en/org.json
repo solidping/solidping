@@ -143,6 +143,8 @@
       "copyOnce": "Copy this token into your identity provider now. It will not be shown again.",
       "counts": "Members managed: {{users}}. Teams managed: {{groups}}.",
       "noToken": "No token left: your identity provider cannot update anything. Create one.",
+      "needsDomain": "Verify a domain first, at the top of this page. Your identity provider will then manage the people who have an address on it.",
+      "domainLost": "No domain of your organization is verified any more. Your identity provider can still remove people, but cannot add anyone. Verify a domain, at the top of this page.",
       "disconnect": "Disconnect",
       "disconnectTitle": "Disconnect your identity provider?",
       "disconnectDescription": "Members and teams stay, and you manage them by hand again. The people it removed can be let back in.",

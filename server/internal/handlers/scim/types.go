@@ -67,8 +67,9 @@ func notFound(resource, uid string) error {
 var (
 	// ErrUnauthorized refuses a request without the organization's SCIM token.
 	ErrUnauthorized = errors.New("invalid SCIM token")
-	// ErrUnavailable refuses to connect an identity provider on the hosted service.
-	ErrUnavailable = errors.New("SCIM provisioning is only available on self-hosted servers")
+	// ErrUnavailable refuses to connect the identity provider of an organization
+	// that proved no domain, on the hosted service.
+	ErrUnavailable = errors.New("SCIM provisioning needs a verified domain on the hosted service")
 	// ErrInvalidToken is returned for a token request that cannot be accepted.
 	ErrInvalidToken = errors.New("invalid SCIM token request")
 	// ErrTokenNotFound is returned when the token to revoke does not exist.

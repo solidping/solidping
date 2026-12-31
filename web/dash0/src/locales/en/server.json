@@ -22,7 +22,8 @@
     "activation": "Activation",
     "usage": "Usage",
     "regions": "Regions",
-    "auditStreams": "Audit streams"
+    "auditStreams": "Audit streams",
+    "identityProvider": "Identity provider"
   },
   "tabGroups": {
     "general": "General",
@@ -122,11 +123,6 @@
       "botToken": "Bot Token",
       "tenantId": "Tenant ID",
       "displayName": "Display Name",
-      "issuerUrl": "Issuer URL",
-      "scopes": "Scopes",
-      "emailClaim": "Email Claim",
-      "nameClaim": "Name Claim",
-      "avatarClaim": "Avatar Claim",
       "idpMetadataUrl": "IdP Metadata URL",
       "idpMetadataXml": "IdP Metadata XML",
       "spEntityId": "SP Entity ID Override",
@@ -138,19 +134,11 @@
       "bindDn": "Bind DN",
       "bindPassword": "Bind Password",
       "baseDn": "Base DN",
-      "userFilter": "User Search Filter",
-      "groupsClaim": "Groups Claim",
-      "superAdminGroups": "Super Admin Groups",
-      "orgAdminGroups": "Organization Admin Groups"
+      "userFilter": "User Search Filter"
     },
     "fieldHelp": {
       "tenantId": "Your Entra directory (tenant) ID, or a verified domain. Leave blank for \"common\" (multi-tenant). Use \"organizations\" or \"consumers\" to restrict account types.",
       "displayName": "Shown on the login button, e.g. \"Continue with Company IdP\". Defaults to \"SSO\" when blank.",
-      "issuerUrl": "The OIDC issuer URL, e.g. https://idp.example.com/realms/acme. Discovery is performed against \"{issuer URL}/.well-known/openid-configuration\". A trailing slash is optional: SolidPing uses the issuer your provider advertises.",
-      "scopes": "Space-separated OAuth2 scopes. \"openid\" is always included. Defaults to \"openid email profile\" when blank.",
-      "emailClaim": "ID token claim used for the user's email. Defaults to \"email\".",
-      "nameClaim": "ID token claim used for the user's display name. Defaults to \"name\".",
-      "avatarClaim": "ID token claim used for the user's avatar URL. Defaults to \"picture\".",
       "idpMetadataUrl": "The identity provider's metadata URL, fetched (and cached) to learn its SSO endpoint and signing certificate. Leave blank if you paste the metadata XML directly below.",
       "idpMetadataXml": "Pasted IdP metadata XML, used instead of fetching the URL above when set. Takes precedence over the URL when both are provided.",
       "spEntityId": "Overrides this SP's entity ID as advertised in its own metadata. Defaults to the metadata URL below when blank.",
@@ -161,10 +149,7 @@
       "insecureSkipVerify": "Skip TLS certificate verification. Only use for testing against a self-signed certificate — this allows man-in-the-middle attacks.",
       "bindDn": "Distinguished Name of the service account used to search the directory, e.g. cn=admin,dc=example,dc=com. Leave blank for an anonymous (unauthenticated) search bind.",
       "baseDn": "Base DN to search for users under, e.g. ou=people,dc=example,dc=com.",
-      "userFilter": "LDAP filter template with one \"%s\" placeholder for the submitted username (escaped before substitution), e.g. (sAMAccountName=%s). Defaults to (mail=%s) when blank.",
-      "groupsClaim": "ID token claim listing the user's groups: an array, a string or a space-separated string. Defaults to \"groups\".",
-      "superAdminGroups": "Comma-separated groups whose members are super admins of the instance, synced on every login. Blank turns it off.",
-      "orgAdminGroups": "Comma-separated groups whose members get the admin role in the organization they sign in to. Blank turns it off."
+      "userFilter": "LDAP filter template with one \"%s\" placeholder for the submitted username (escaped before substitution), e.g. (sAMAccountName=%s). Defaults to (mail=%s) when blank."
     },
     "localLogin": {
       "title": "Local login",

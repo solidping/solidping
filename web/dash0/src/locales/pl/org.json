@@ -147,6 +147,8 @@
       "copyOnce": "Skopiuj teraz ten token do dostawcy tożsamości. Nie zostanie pokazany ponownie.",
       "counts": "Zarządzani członkowie: {{users}}. Zarządzane zespoły: {{groups}}.",
       "noToken": "Nie ma już żadnego tokena: dostawca tożsamości niczego nie zaktualizuje. Utwórz nowy.",
+      "needsDomain": "Najpierw zweryfikuj domenę u góry tej strony. Dostawca tożsamości będzie wtedy zarządzać osobami, które mają w niej adres.",
+      "domainLost": "Żadna domena Twojej organizacji nie jest już zweryfikowana. Dostawca tożsamości nadal może usuwać osoby, ale nie może nikogo dodać. Zweryfikuj domenę u góry tej strony.",
       "disconnect": "Odłącz",
       "disconnectTitle": "Odłączyć dostawcę tożsamości?",
       "disconnectDescription": "Członkowie i zespoły pozostaną, a Ty znów będziesz zarządzać nimi ręcznie. Osoby usunięte przez dostawcę będzie można ponownie przyjąć.",

@@ -23,6 +23,12 @@ import (
 // from auth.SignupMethodSlack rather than a local literal so the two sites
 // cannot drift apart and split the metric.
 func createUserAndCapture(ctx context.Context, dbSvc db.Service, user *models.User) error {
+	// The provider of an organization creates the accounts of the domains it
+	// manages (spec 2026-12-31-01).
+	if err := auth.RefuseManagedAddress(ctx, dbSvc, user.Email); err != nil {
+		return err
+	}
+
 	if err := dbSvc.CreateUser(ctx, user); err != nil {
 		return err
 	}

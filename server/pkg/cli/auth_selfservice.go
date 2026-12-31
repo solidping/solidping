@@ -311,7 +311,13 @@ func authProvidersAction(ctx context.Context, cmd *cli.Command) error {
 		return cliCtx.HandleError("Failed to create client", err)
 	}
 
-	resp, err := apiClient.ListAuthProvidersWithResponse(ctx)
+	// The organization, when there is one, has its own provider listed first.
+	params := &client.ListAuthProvidersParams{}
+	if cliCtx.Config.Org != "" {
+		params.Org = &cliCtx.Config.Org
+	}
+
+	resp, err := apiClient.ListAuthProvidersWithResponse(ctx, params)
 	if err != nil {
 		return cliCtx.HandleError("Failed to list auth providers", err)
 	}

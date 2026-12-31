@@ -143,6 +143,8 @@
       "copyOnce": "Copiez ce jeton dans votre fournisseur d'identité maintenant. Il ne sera plus affiché.",
       "counts": "Membres gérés : {{users}}. Équipes gérées : {{groups}}.",
       "noToken": "Plus aucun jeton : votre fournisseur d'identité ne peut plus rien mettre à jour. Créez-en un.",
+      "needsDomain": "Vérifiez d'abord un domaine, en haut de cette page. Votre fournisseur d'identité gérera ensuite les personnes qui y ont une adresse.",
+      "domainLost": "Plus aucun domaine de votre organisation n'est vérifié. Votre fournisseur d'identité peut encore retirer des personnes, mais plus en ajouter. Vérifiez un domaine, en haut de cette page.",
       "disconnect": "Déconnecter",
       "disconnectTitle": "Déconnecter votre fournisseur d'identité ?",
       "disconnectDescription": "Les membres et les équipes restent, et vous les gérez de nouveau à la main. Les personnes qu'il avait retirées peuvent de nouveau être admises.",

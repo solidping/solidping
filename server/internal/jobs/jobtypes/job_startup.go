@@ -135,6 +135,7 @@ func (r *StartupJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) error 
 
 	// Ensure the hourly previous-sealing-key sweep exists (global).
 	r.ensureGlobalJob(ctx, jctx, jobdef.JobTypeAgentSealingKeySweep)
+	r.ensureGlobalJob(ctx, jctx, jobdef.JobTypeIDPUpkeep)
 
 	// Ensure the abandoned-result reaper exists (global, not per-org). Running
 	// it at startup gives an immediate first sweep after a deploy — exactly

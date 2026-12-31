@@ -7,9 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"strings"
-
-	"golang.org/x/oauth2"
 
 	"github.com/fclairamb/solidping/server/internal/audit"
 	"github.com/fclairamb/solidping/server/internal/config"
@@ -27,43 +24,6 @@ const (
 	auditKeyPreviousRole = "previous_role"
 	auditValueSourceOIDC = models.SuperAdminSourceOIDC
 )
-
-// parseGroupsClaim reads an IdP groups claim: an array of strings (non-string
-// entries are skipped), a single string, or a space-separated string. Any
-// other type, or an absent claim, yields no group.
-func parseGroupsClaim(value any) []string {
-	var groups []string
-
-	switch typed := value.(type) {
-	case []any:
-		for _, item := range typed {
-			if str, ok := item.(string); ok {
-				if str = strings.TrimSpace(str); str != "" {
-					groups = append(groups, str)
-				}
-			}
-		}
-	case []string:
-		for _, str := range typed {
-			if str = strings.TrimSpace(str); str != "" {
-				groups = append(groups, str)
-			}
-		}
-	case string:
-		groups = strings.Fields(typed)
-	}
-
-	return groups
-}
-
-// groupsClaimName is the configured groups claim, "groups" when blank.
-func groupsClaimName(cfg *config.OIDCOAuthConfig) string {
-	if name := strings.TrimSpace(cfg.GroupsClaim); name != "" {
-		return name
-	}
-
-	return config.DefaultOIDCGroupsClaim
-}
 
 // groupMappingConfigured reports whether any group is mapped to a role.
 func groupMappingConfigured(cfg *config.OIDCOAuthConfig) bool {
@@ -83,17 +43,19 @@ func matchingGroups(groups, wanted []string) []string {
 	return out
 }
 
-// mergeGroups returns the union of a and b, in order, without duplicates.
-func mergeGroups(a, b []string) []string {
-	out := make([]string, 0, len(a)+len(b))
+// GroupRoles names the roles the groups of a person give at a sign-in.
+func GroupRoles(cfg *config.OIDCOAuthConfig, groups []string) []string {
+	var roles []string
 
-	for _, group := range append(slices.Clone(a), b...) {
-		if !slices.Contains(out, group) {
-			out = append(out, group)
-		}
+	if len(matchingGroups(groups, cfg.SuperAdminGroupList())) > 0 {
+		roles = append(roles, "super_admin")
 	}
 
-	return out
+	if len(matchingGroups(groups, cfg.OrgAdminGroupList())) > 0 {
+		roles = append(roles, "org_admin")
+	}
+
+	return roles
 }
 
 // Role changes the IdP group claim made during a login, reported in the
@@ -112,23 +74,6 @@ const (
 	// owner/admin of the org, so the claim grant was kept.
 	RoleChangeOrgAdminKept = "org_admin_kept_last"
 )
-
-// applyGroupMapping syncs the roles the IdP groups grant, when a mapping is
-// configured, and returns the changes it made. userInfo.Groups come from the
-// verified ID token; the userinfo endpoint is asked with the access token of
-// the same exchange.
-func (s *OIDCOAuthService) applyGroupMapping(
-	ctx, exchangeCtx context.Context, token *oauth2.Token, userInfo *oidcUserInfo,
-	user *models.User, org *models.Organization,
-) ([]string, error) {
-	if !groupMappingConfigured(&s.cfg.SSO().OIDC) {
-		return nil, nil
-	}
-
-	groups := mergeGroups(userInfo.Groups, s.userInfoGroups(exchangeCtx, token, userInfo.Subject))
-
-	return s.syncGroupRoles(ctx, user, org, groups)
-}
 
 // loginOptions are the CompleteOrgLogin options of an OIDC login. While
 // super-admin groups are set, an empty org is reserved for their members.

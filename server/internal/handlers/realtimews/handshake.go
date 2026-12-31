@@ -131,7 +131,7 @@ func (h *Handler) authenticateToken(
 	// through the same shared predicate, or the live socket would be a hole in
 	// it. Denied pre-upgrade, so an explicit-auth client reads a real HTTP
 	// status with the machine-readable code.
-	if auth.PasswordRotationRequired(user) {
+	if auth.PasswordRotationRequired(user, claims.SignInMethod) {
 		return nil, nil, base.ErrorCodePasswordChangeRequired, auth.PasswordRotationMessage
 	}
 

@@ -28,9 +28,18 @@ const (
 	ImpersonationPathDeviceConsent       = "/api/v1/auth/device/consent"
 	ImpersonationPathOrgs                = "/api/v1/orgs"
 	ImpersonationPathAcceptInvite        = "/api/v1/auth/accept-invite"
+	ImpersonationPathSSOLink             = "/api/v1/auth/sso/link"
 	ImpersonationPatternOrgTokens        = "/api/v1/orgs/{org}/tokens"
 	ImpersonationPatternEnrollmentToken  = "/api/v1/orgs/{org}/agent-enrollment-tokens"
 	ImpersonationPatternSCIMToken        = "/api/v1/orgs/{org}/scim/tokens"
+	ImpersonationPatternOrgDomains       = "/api/v1/orgs/{org}/domains"
+	ImpersonationPatternOrgDomain        = "/api/v1/orgs/{org}/domains/{domainUid}"
+	ImpersonationPatternOrgDomainCheck   = "/api/v1/orgs/{org}/domains/{domainUid}/check"
+	ImpersonationPatternIdentityProvider = "/api/v1/orgs/{org}/identity-provider"
+	ImpersonationPatternIDPDraft         = "/api/v1/orgs/{org}/identity-provider/draft"
+	ImpersonationPatternIDPTest          = "/api/v1/orgs/{org}/identity-provider/test"
+	ImpersonationPatternIDPActivate      = "/api/v1/orgs/{org}/identity-provider/activate"
+	ImpersonationPatternIDPRefusal       = "/api/v1/orgs/{org}/identity-provider/refusals/{refusalUid}/resolve"
 	ImpersonationPatternImpersonate      = "/api/v1/system/users/{uid}/impersonate"
 	ImpersonationPatternDiscordLink      = "/api/v1/orgs/{org}/users/me/discord/link-start"
 	ImpersonationPatternDiscordConnect   = "/api/v1/orgs/{org}/users/me/discord/connect"
@@ -66,9 +75,25 @@ var impersonationForbiddenRoutes = []demoAllowedRoute{
 	// The SCIM token creates members and gives them their role: its holder can
 	// make themselves an admin of the organization.
 	{http.MethodPost, ImpersonationPatternSCIMToken},
+	// The identity provider of the organization signs people in, and a mail
+	// domain says whose address it can assert (spec 2026-12-31-01).
+	{http.MethodPost, ImpersonationPatternOrgDomains},
+	{http.MethodPost, ImpersonationPatternOrgDomainCheck},
+	{http.MethodDelete, ImpersonationPatternOrgDomain},
+	{http.MethodPatch, ImpersonationPatternOrgDomain},
+	{http.MethodPost, ImpersonationPatternIdentityProvider},
+	{http.MethodPatch, ImpersonationPatternIdentityProvider},
+	{http.MethodDelete, ImpersonationPatternIdentityProvider},
+	{http.MethodPut, ImpersonationPatternIDPDraft},
+	{http.MethodDelete, ImpersonationPatternIDPDraft},
+	{http.MethodPost, ImpersonationPatternIDPTest},
+	{http.MethodPost, ImpersonationPatternIDPActivate},
+	{http.MethodPost, ImpersonationPatternIDPRefusal},
 	// Accepting an invitation creates a membership for the target (the admin
 	// joining an org as them) and mints a session (spec 2026-10-16-06).
 	{http.MethodPost, ImpersonationPathAcceptInvite},
+	// Links the target to a person of an identity provider, and mints a session.
+	{http.MethodPost, ImpersonationPathSSOLink},
 	// Credentials.
 	{http.MethodPost, ImpersonationPathChangePassword},
 	// The profile update carries the sign-in email (spec 2026-09-30-08).

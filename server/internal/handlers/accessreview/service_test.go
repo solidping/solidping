@@ -94,6 +94,11 @@ func TestReportTwoFactorAndSignInMethods(t *testing.T) {
 	require.NoError(t, store.CreateUserProvider(ctx, models.NewUserProvider(sso.UID, models.ProviderTypeGoogle, "g2")))
 	require.NoError(t, store.CreateUserProvider(ctx, models.NewUserProvider(sso.UID, models.ProviderTypeSlack, "s1")))
 
+	connection := models.NewSSOConnection(org.UID, "Acme ID")
+	require.NoError(t, store.SaveSSOConnection(ctx, connection))
+	require.NoError(t, store.SaveSSOIdentity(ctx,
+		models.NewSSOIdentity(connection.UID, sso.UID, "sub-1", "sso@acme.test")))
+
 	addMember(ctx, t, store, org, "none@acme.test", models.MemberRoleUser)
 
 	report, err := svc.Report(ctx, "acme")
@@ -114,7 +119,7 @@ func TestReportTwoFactorAndSignInMethods(t *testing.T) {
 
 	row = rowFor(t, report, "sso@acme.test")
 	require.False(t, row.TwoFactor.Enabled)
-	require.Equal(t, []string{"google"}, row.SignInMethods)
+	require.Equal(t, []string{"google", "org_oidc"}, row.SignInMethods)
 
 	row = rowFor(t, report, "none@acme.test")
 	require.False(t, row.TwoFactor.Enabled)
@@ -487,7 +492,7 @@ func TestHandlerComplete(t *testing.T) {
 type faultyDB struct {
 	db.Service
 
-	failMembers, failEvents, failCreateEvent, failPasskeys, failProviders, failTokens, failActivity bool
+	failMembers, failEvents, failCreateEvent, failPasskeys, failProviders, failTokens, failActivity, failLinks bool
 }
 
 var errFault = http.ErrAbortHandler
@@ -532,6 +537,14 @@ func (f *faultyDB) ListUserProvidersByUsers(ctx context.Context, uids []string) 
 	return f.Service.ListUserProvidersByUsers(ctx, uids)
 }
 
+func (f *faultyDB) ListSSOIdentitiesByUsers(ctx context.Context, uids []string) ([]*models.SSOIdentity, error) {
+	if f.failLinks {
+		return nil, errFault
+	}
+
+	return f.Service.ListSSOIdentitiesByUsers(ctx, uids)
+}
+
 func (f *faultyDB) ListOrgTokensByType(
 	ctx context.Context, uid string, types []models.TokenType,
 ) ([]*models.UserToken, error) {
@@ -558,6 +571,7 @@ func TestDatabaseFailures(t *testing.T) {
 		"events":    {failEvents: true},
 		"passkeys":  {failPasskeys: true},
 		"providers": {failProviders: true},
+		"links":     {failLinks: true},
 		"tokens":    {failTokens: true},
 		"activity":  {failActivity: true},
 	} {

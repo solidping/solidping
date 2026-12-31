@@ -25,7 +25,8 @@ import (
 var (
 	// ErrInvalidSSOProvider refuses a required provider that is unknown or not
 	// configured on this server: nobody could sign in with it.
-	ErrInvalidSSOProvider = errors.New("must be a sign-in provider configured on this server: oidc, saml or ldap")
+	ErrInvalidSSOProvider = errors.New("must be a sign-in provider configured on this server (oidc, saml or ldap), " +
+		"or org for the identity provider of the organization once it is in use")
 	// ErrSSORequiredForActor refuses a required-provider list the caller's own
 	// session does not satisfy. Having signed in with the provider proves that
 	// it works, and that the caller does not lock themselves out.
@@ -44,12 +45,17 @@ const SSOSessionRequiredMessage = "This organization requires single sign-on: " 
 // belongs to the organization's own workspace or tenant.
 //
 //nolint:gochecknoglobals // Effectively a constant table; Go has no const slices.
-var ssoRequirableProviders = []string{signupMethodOIDC, signupMethodSAML, AuthMethodLDAP}
+var ssoRequirableProviders = []string{signupMethodOIDC, signupMethodSAML, AuthMethodLDAP, ssoProviderOrg}
+
+// ssoProviderOrg requires the connection of the organization itself
+// (spec 2026-12-31-01).
+const ssoProviderOrg = "org"
 
 // SSORequirementSettings is the single sign-on part of GET /orgs/:org/settings.
 type SSORequirementSettings struct {
 	// RequiredSSOProviders lists the providers a member must sign in with to
-	// use the org: "oidc", "saml", "ldap" (spec 2026-12-30-02). ALWAYS PRESENT;
+	// use the org: "oidc", "saml", "ldap" (spec 2026-12-30-02), or "org" for its own
+	// identity provider (spec 2026-12-31-01). ALWAYS PRESENT;
 	// empty means any sign-in method.
 	RequiredSSOProviders []string `json:"requiredSsoProviders"`
 	// AvailableSSOProviders lists the providers this server lets the org
@@ -113,14 +119,19 @@ func normalizeSSOProviders(names []string) ([]string, error) {
 }
 
 // availableSSOProviders lists the requirable providers configured on this
-// server.
-func (s *Service) availableSSOProviders() []ProviderInfo {
+// server, and the one of the organization.
+func (s *Service) availableSSOProviders(ctx context.Context, orgUID string) []ProviderInfo {
 	available := make([]ProviderInfo, 0, len(ssoRequirableProviders))
 	if s.fullCfg == nil {
 		return available
 	}
 
-	configured := map[string]bool{AuthMethodLDAP: NewLDAPService(s.fullCfg).Enabled()}
+	connection := s.orgConnectionInUse(ctx, orgUID)
+	configured := map[string]bool{
+		AuthMethodLDAP: NewLDAPService(s.fullCfg).Enabled(),
+		ssoProviderOrg: connection != nil,
+	}
+
 	providers := s.fullCfg.SSOProviders()
 	for i := range providers {
 		configured[providers[i].Type] = true
@@ -128,15 +139,70 @@ func (s *Service) availableSSOProviders() []ProviderInfo {
 
 	for _, name := range ssoRequirableProviders {
 		if configured[name] {
-			available = append(available, s.ssoProviderInfo(name))
+			available = append(available, s.ssoProviderInfo(name, connection))
 		}
 	}
 
 	return available
 }
 
-func (s *Service) ssoProviderInfo(name string) ProviderInfo {
+// orgConnectionInUse returns the connection of the organization, nil when it
+// has none that people can sign in with.
+func (s *Service) orgConnectionInUse(ctx context.Context, orgUID string) *models.SSOConnection {
+	connection, err := s.db.GetSSOConnection(ctx, orgUID)
+	if err != nil {
+		if !errors.Is(err, sql.ErrNoRows) && !ctxerr.CallerCanceled(ctx, err) {
+			slog.WarnContext(ctx, "Failed to read the identity provider of the org", "orgUID", orgUID, "error", err)
+		}
+
+		return nil
+	}
+
+	if !connection.Active() {
+		return nil
+	}
+
+	return connection
+}
+
+// RequiresOrgConnection reports whether the members of the organization must
+// sign in with its own identity provider.
+func (s *Service) RequiresOrgConnection(ctx context.Context, orgUID string) (bool, error) {
+	required, err := s.orgRequiredSSOProviders(ctx, orgUID)
+	if err != nil {
+		return false, fmt.Errorf("read single sign-on requirement: %w", err)
+	}
+
+	return slices.Contains(required, ssoProviderOrg), nil
+}
+
+// ssoProviderInfo describes a requirable provider. connection is the one of the
+// organization, nil when it has none in use.
+func (s *Service) ssoProviderInfo(name string, connection *models.SSOConnection) ProviderInfo {
+	if name == ssoProviderOrg {
+		info := ProviderInfo{Name: ssoFallbackLabel, Type: name}
+		if connection != nil {
+			info.Name, info.LoginURL = connection.Name, ConnectionLoginPath(connection.UID)
+		}
+
+		return info
+	}
+
 	return ProviderInfo{Name: s.providerLabel(models.ProviderType(name)), Type: name}
+}
+
+// acceptsSignIn reports whether a session comes from one of the providers. The
+// connection of another organization never counts: the method names its
+// connection.
+func (s *Service) acceptsSignIn(
+	required []string, session sessionSignIn, connection *models.SSOConnection,
+) bool {
+	if slices.Contains(required, session.method) {
+		return true
+	}
+
+	return connection != nil && slices.Contains(required, ssoProviderOrg) &&
+		methodConnection(session.method) == connection.UID
 }
 
 // ssoGateOutcome is what the org's single sign-on requirement makes of a
@@ -170,13 +236,22 @@ func (s *Service) ssoGate(
 		return ssoGateOutcome{refused: true}
 	}
 
-	if len(required) == 0 || slices.Contains(required, session.method) || s.ownerFallback(ctx, user, orgUID, session) {
+	if len(required) == 0 || slices.Contains(required, session.method) {
+		return ssoGateOutcome{}
+	}
+
+	var connection *models.SSOConnection
+	if slices.Contains(required, ssoProviderOrg) {
+		connection = s.orgConnectionInUse(ctx, orgUID)
+	}
+
+	if s.acceptsSignIn(required, session, connection) || s.ownerFallback(ctx, user, orgUID, session) {
 		return ssoGateOutcome{}
 	}
 
 	providers := make([]ProviderInfo, 0, len(required))
 	for _, name := range required {
-		providers = append(providers, s.ssoProviderInfo(name))
+		providers = append(providers, s.ssoProviderInfo(name, connection))
 	}
 
 	return ssoGateOutcome{refused: true, providers: providers}
@@ -374,7 +449,8 @@ func ssoProviderNames(providers []ProviderInfo) string {
 }
 
 // RequireSSOSessionForToken refuses creating an API token for an org that
-// requires single sign-on unless the caller's session is accepted there. The
+// requires single sign-on, or for a managed account, unless the caller's
+// session is accepted there. The
 // org is the one the token is for, which the device consent page lets the user
 // choose, and an API token cannot create another one: tokens keep working once
 // issued, so they must all come from an accepted session.
@@ -384,12 +460,7 @@ func (s *Service) RequireSSOSessionForToken(ctx context.Context, claims *Claims,
 		return nil //nolint:nilerr // CreatePAT answers for an org that cannot be loaded.
 	}
 
-	required, err := s.orgRequiredSSOProviders(ctx, org.UID)
-	if err == nil && len(required) == 0 {
-		return nil
-	}
-
-	if err != nil || claims == nil {
+	if claims == nil {
 		return ErrSSOSessionRequired
 	}
 
@@ -399,7 +470,27 @@ func (s *Service) RequireSSOSessionForToken(ctx context.Context, claims *Claims,
 	}
 
 	session := claims.sessionSignIn()
-	if session.delegated || s.ssoGate(ctx, user, org.UID, session).refused {
+
+	if err = s.refuseOutsideLimit(ctx, user.UID, org, session); err != nil {
+		return err
+	}
+
+	// A managed account needs an accepted session whatever the org asks.
+	managed, err := s.managedBy(ctx, user)
+	if err != nil {
+		return err
+	}
+
+	if managed != nil && (session.delegated || s.refuseManaged(ctx, user, session) != nil) {
+		return ErrSSOSessionRequired
+	}
+
+	required, err := s.orgRequiredSSOProviders(ctx, org.UID)
+	if err == nil && len(required) == 0 {
+		return nil
+	}
+
+	if err != nil || session.delegated || s.ssoGate(ctx, user, org.UID, session).refused {
 		return ErrSSOSessionRequired
 	}
 
@@ -458,15 +549,24 @@ func (s *Service) getOrgSSOSettings(ctx context.Context, orgUID string) (*SSOReq
 		return nil, fmt.Errorf("list members: %w", err)
 	}
 
-	settings := &SSORequirementSettings{RequiredSSOProviders: required, AvailableSSOProviders: s.availableSSOProviders()}
+	return &SSORequirementSettings{
+		RequiredSSOProviders: required, AvailableSSOProviders: s.availableSSOProviders(ctx, orgUID),
+		OwnersWithSSOFallback: s.OwnersWithSSOFallback(ctx, members),
+	}, nil
+}
+
+// OwnersWithSSOFallback counts the owners among the members who could still
+// sign in with the provider down.
+func (s *Service) OwnersWithSSOFallback(ctx context.Context, members []*models.OrganizationMember) int {
+	count := 0
 
 	for _, member := range members {
 		if member.Role == models.MemberRoleOwner && s.canUseOwnerFallback(ctx, member.User) {
-			settings.OwnersWithSSOFallback++
+			count++
 		}
 	}
 
-	return settings, nil
+	return count
 }
 
 // canUseOwnerFallback reports whether the user could sign in through
@@ -510,7 +610,7 @@ func (s *Service) validateRequiredSSOProviders(ctx context.Context, orgUID strin
 		return nil
 	}
 
-	available := s.availableSSOProviders()
+	available := s.availableSSOProviders(ctx, orgUID)
 	for _, name := range providers {
 		if !slices.ContainsFunc(available, func(p ProviderInfo) bool { return p.Type == name }) {
 			return fmt.Errorf("%w: %q", ErrInvalidSSOProvider, name)
@@ -518,11 +618,28 @@ func (s *Service) validateRequiredSSOProviders(ctx context.Context, orgUID strin
 	}
 
 	claims, _ := ctx.Value(base.ContextKeyClaims).(*Claims)
-	if session := claims.sessionSignIn(); session.delegated || !slices.Contains(providers, session.method) {
+	session := claims.sessionSignIn()
+
+	if session.delegated {
 		return ErrSSORequiredForActor
 	}
 
-	return nil
+	connection := s.orgConnectionInUse(ctx, orgUID)
+	if s.acceptsSignIn(providers, session, connection) {
+		return nil
+	}
+
+	// The connection of the organization was tested before it was put in use. An
+	// owner who keeps a way in can require it without signing in with it, which
+	// a super admin never can.
+	if connection != nil && slices.Contains(providers, ssoProviderOrg) {
+		user, userErr := s.db.GetUser(ctx, claims.UserUID)
+		if userErr == nil && s.ownerFallback(ctx, user, orgUID, session) {
+			return nil
+		}
+	}
+
+	return ErrSSORequiredForActor
 }
 
 // updateRequiredSSOProviders stores the (validated) list and records the change

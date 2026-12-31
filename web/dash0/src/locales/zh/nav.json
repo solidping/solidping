@@ -186,5 +186,6 @@
   "section": "分区",
   "accessReview": "访问审查",
   "compliance": "合规",
-  "knowledge": "知识"
+  "knowledge": "知识",
+  "identityProvider": "身份提供商"
 }

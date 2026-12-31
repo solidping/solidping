@@ -143,6 +143,8 @@
       "copyOnce": "Copie agora este token para o fornecedor de identidade. Não voltará a ser mostrado.",
       "counts": "Membros geridos: {{users}}. Equipas geridas: {{groups}}.",
       "noToken": "Já não há nenhum token: o fornecedor de identidade não consegue atualizar nada. Crie um.",
+      "needsDomain": "Verifique primeiro um domínio, no topo desta página. O fornecedor de identidade passará a gerir as pessoas que têm um endereço nesse domínio.",
+      "domainLost": "Já nenhum domínio da sua organização está verificado. O fornecedor de identidade ainda pode remover pessoas, mas não adicionar ninguém. Verifique um domínio, no topo desta página.",
       "disconnect": "Desligar",
       "disconnectTitle": "Desligar o fornecedor de identidade?",
       "disconnectDescription": "Os membros e as equipas mantêm-se e volta a geri-los manualmente. As pessoas que removeu podem ser novamente admitidas.",

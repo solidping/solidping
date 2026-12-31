@@ -22,7 +22,8 @@
     "activation": "上手进度",
     "usage": "使用情况",
     "regions": "区域",
-    "auditStreams": "审计流"
+    "auditStreams": "审计流",
+    "identityProvider": "身份提供商"
   },
   "tabGroups": {
     "general": "常规",
@@ -122,11 +123,6 @@
       "botToken": "机器人令牌",
       "tenantId": "租户 ID",
       "displayName": "显示名称",
-      "issuerUrl": "颁发者 URL",
-      "scopes": "作用域",
-      "emailClaim": "邮箱声明",
-      "nameClaim": "名称声明",
-      "avatarClaim": "头像声明",
       "idpMetadataUrl": "IdP 元数据 URL",
       "idpMetadataXml": "IdP 元数据 XML",
       "spEntityId": "SP 实体 ID 覆盖值",
@@ -138,19 +134,11 @@
       "bindDn": "Bind DN",
       "bindPassword": "Bind 密码",
       "baseDn": "Base DN",
-      "userFilter": "用户搜索过滤器",
-      "groupsClaim": "组声明",
-      "superAdminGroups": "超级管理员组",
-      "orgAdminGroups": "组织管理员组"
+      "userFilter": "用户搜索过滤器"
     },
     "fieldHelp": {
       "tenantId": "你的 Entra 目录（租户）ID，或已验证的域名。留空表示“common”（多租户）。使用“organizations”或“consumers”可限制账户类型。",
       "displayName": "显示在登录按钮上，例如“使用公司 IdP 继续登录”。留空时默认为“SSO”。",
-      "issuerUrl": "OIDC 颁发者 URL，例如 https://idp.example.com/realms/acme。发现请求会发往“{issuer URL}/.well-known/openid-configuration”。末尾的斜杠可有可无：SolidPing 会使用身份提供商公布的颁发者。",
-      "scopes": "以空格分隔的 OAuth2 作用域。“openid”始终包含在内。留空时默认为“openid email profile”。",
-      "emailClaim": "用于用户邮箱的 ID 令牌声明。默认为“email”。",
-      "nameClaim": "用于用户显示名称的 ID 令牌声明。默认为“name”。",
-      "avatarClaim": "用于用户头像 URL 的 ID 令牌声明。默认为“picture”。",
       "idpMetadataUrl": "身份提供方的元数据 URL，会被获取（并缓存）以了解其 SSO 端点和签名证书。如果你在下方直接粘贴元数据 XML，请留空。",
       "idpMetadataXml": "粘贴的 IdP 元数据 XML；设置后将代替获取上方 URL。两者都提供时，优先使用它。",
       "spEntityId": "覆盖此 SP 在自己元数据中公布的实体 ID。留空时默认使用下方的元数据 URL。",
@@ -161,10 +149,7 @@
       "insecureSkipVerify": "跳过 TLS 证书验证。仅用于测试自签名证书，这会允许中间人攻击。",
       "bindDn": "用于搜索目录的服务账户的可分辨名称（DN），例如 cn=admin,dc=example,dc=com。留空表示匿名（未认证）搜索绑定。",
       "baseDn": "搜索用户的基础 DN，例如 ou=people,dc=example,dc=com。",
-      "userFilter": "LDAP 过滤器模板，用一个“%s”占位符表示提交的用户名（替换前会转义），例如 (sAMAccountName=%s)。留空时默认为 (mail=%s)。",
-      "groupsClaim": "列出用户所属组的 ID 令牌声明：可以是数组、字符串或以空格分隔的字符串。默认为“groups”。",
-      "superAdminGroups": "以逗号分隔的组，其成员是该实例的超级管理员，每次登录时同步。留空则关闭。",
-      "orgAdminGroups": "以逗号分隔的组，其成员在登录的组织中获得管理员角色。留空则关闭。"
+      "userFilter": "LDAP 过滤器模板，用一个“%s”占位符表示提交的用户名（替换前会转义），例如 (sAMAccountName=%s)。留空时默认为 (mail=%s)。"
     },
     "localLogin": {
       "title": "本地登录",

@@ -243,5 +243,44 @@
     "title": "Votre fournisseur d'identité n'a pas pu retirer une personne",
     "body": "Votre fournisseur d'identité a voulu retirer {person} de {org}. SolidPing a refusé, car cette personne en est le dernier propriétaire ou administrateur : plus personne ne pourrait gérer l'organisation. Donnez ce rôle à quelqu'un d'autre, puis retirez-la à nouveau depuis votre fournisseur d'identité.",
     "cta": "Ouvrir les membres"
+  },
+  "orgDomainFailing": {
+    "subject": "L'enregistrement DNS de {domain} a disparu",
+    "preheader": "Remettez-le avant le {date} pour que le domaine reste vérifié.",
+    "title": "L'enregistrement DNS qui prouve {domain} a disparu",
+    "body": "SolidPing ne trouve plus l'enregistrement TXT qui prouve que {domain} appartient à {org}. Remettez-le avant le {date}. Passé cette date, le domaine n'est plus vérifié et ses comptes ne peuvent plus se connecter avec votre fournisseur d'identité.",
+    "name": "Nom de l'enregistrement TXT :",
+    "value": "Valeur de l'enregistrement TXT :",
+    "cta": "Ouvrir les réglages du fournisseur d'identité"
+  },
+  "orgDomainLost": {
+    "subject": "{domain} n'est plus vérifié",
+    "preheader": "Ses comptes ne peuvent plus se connecter avec votre fournisseur d'identité.",
+    "title": "{domain} n'est plus vérifié",
+    "body": "L'enregistrement TXT qui prouve que {domain} appartient à {org} a disparu : SolidPing ne se fie donc plus à votre fournisseur d'identité pour ses comptes. Ils peuvent encore se connecter autrement, par exemple après une réinitialisation du mot de passe. Pour vérifier à nouveau le domaine, remettez l'enregistrement, puis contrôlez-le dans les réglages."
+  },
+  "ssoSecret": {
+    "subject": "Le secret client de {provider} expire le {date}",
+    "preheader": "Ensuite, plus personne ne pourra se connecter avec {provider}.",
+    "title": "Le secret client de votre fournisseur d'identité va expirer",
+    "body": "Le secret client de {provider} expire le {date}. Ensuite, plus personne ne pourra se connecter avec {provider}.",
+    "fix": "Créez un nouveau secret client chez votre fournisseur d'identité, puis saisissez-le dans les réglages. L'actuel reste utilisé tant que vous n'avez pas testé et activé le nouveau.",
+    "cta": "Ouvrir les réglages du fournisseur d'identité"
+  },
+  "accountManaged": {
+    "subject": "{org} gère désormais votre compte SolidPing",
+    "preheader": "Connectez-vous désormais avec {provider}.",
+    "title": "Connectez-vous avec {provider}",
+    "body": "{org} gère désormais les comptes SolidPing de {domain}, dont le vôtre. Vous vous connectez maintenant avec {provider} : un mot de passe ou un autre bouton de connexion n'ouvre plus votre compte.",
+    "kept": "Vos organisations, vos réglages et vos jetons d'API ne changent pas.",
+    "contact": "{person} a activé cette gestion et peut répondre à vos questions.",
+    "cta": "Se connecter avec {provider}",
+    "owner": "En tant que propriétaire de {org}, vous pouvez aussi vous connecter avec un mot de passe et l'authentification à deux facteurs, ou avec une clé d'accès, par exemple si {provider} est en panne."
+  },
+  "accountManagedReset": {
+    "subject": "Connectez-vous à SolidPing avec {provider}",
+    "preheader": "Un mot de passe n'ouvre pas votre compte.",
+    "body": "Vous avez demandé un nouveau mot de passe SolidPing. {org} gère les comptes de {domain} : le vôtre s'ouvre donc avec {provider}, et non avec un mot de passe.",
+    "ignore": "Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail. Rien ne changera."
   }
 }

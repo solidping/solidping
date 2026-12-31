@@ -1,0 +1,33 @@
+{{define "subject"}}{{if .Lost}}{{t "account.orgDomainLost.subject" "domain" .Domain}}{{else}}{{t "account.orgDomainFailing.subject" "domain" .Domain}}{{end}}{{end}}
+{{define "preheader"}}{{if .Lost}}{{t "account.orgDomainLost.preheader"}}{{else}}{{t "account.orgDomainFailing.preheader" "date" (dayIn "UTC" .Deadline)}}{{end}}{{end}}
+{{template "base.html" .}}
+{{define "content"}}
+{{- $domain := nolink .Domain}}
+{{- if .Lost}}
+    <h1>{{tHTML "account.orgDomainLost.title" "domain" $domain}}</h1>
+    <p>{{tHTML "account.orgDomainLost.body" "domain" $domain "org" .OrgName}}</p>
+{{- else}}
+    <h1>{{tHTML "account.orgDomainFailing.title" "domain" $domain}}</h1>
+    <p>{{tHTML "account.orgDomainFailing.body" "domain" $domain "org" .OrgName "date" (dayIn "UTC" .Deadline)}}</p>
+{{- end}}
+    <p>{{t "account.orgDomainFailing.name"}}</p>
+    <p class="fallback">{{nolink .RecordName}}</p>
+    <p>{{t "account.orgDomainFailing.value"}}</p>
+    <p class="fallback">{{nolink .RecordValue}}</p>
+    <div class="cta-wrap">{{template "button" dict "URL" .SettingsURL "Label" (t "account.orgDomainFailing.cta") "Variant" "primary"}}</div>
+{{end}}
+{{define "text"}}{{if .Lost}}{{t "account.orgDomainLost.title" "domain" .Domain}}
+
+{{t "account.orgDomainLost.body" "domain" .Domain "org" .OrgName}}
+{{else}}{{t "account.orgDomainFailing.title" "domain" .Domain}}
+
+{{t "account.orgDomainFailing.body" "domain" .Domain "org" .OrgName "date" (dayIn "UTC" .Deadline)}}
+{{end}}
+{{t "account.orgDomainFailing.name"}}
+{{.RecordName}}
+
+{{t "account.orgDomainFailing.value"}}
+{{.RecordValue}}
+
+{{t "account.orgDomainFailing.cta"}}: {{.SettingsURL}}
+{{end}}

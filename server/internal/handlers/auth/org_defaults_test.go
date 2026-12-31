@@ -197,12 +197,21 @@ var errForcedFailure = errors.New("forced failure")
 
 // failingUserLookupDB wraps a real db.Service and forces GetUser to fail, to
 // exercise the best-effort seed contract without disturbing anything else
-// CreateOrg does.
+// CreateOrg does. The first lookup answers: it is the check that no
+// organization manages the account, which is not best-effort.
 type failingUserLookupDB struct {
 	db.Service
+
+	checked bool
 }
 
-func (f *failingUserLookupDB) GetUser(_ context.Context, _ string) (*models.User, error) {
+func (f *failingUserLookupDB) GetUser(ctx context.Context, uid string) (*models.User, error) {
+	if !f.checked {
+		f.checked = true
+
+		return f.Service.GetUser(ctx, uid)
+	}
+
 	return nil, fmt.Errorf("user lookup: %w", errForcedFailure)
 }
 

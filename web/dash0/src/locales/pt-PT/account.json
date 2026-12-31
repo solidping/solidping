@@ -197,7 +197,8 @@
     "signOutOthersConfirm": "Terminar as outras",
     "signOutOthersSuccess_one": "Terminada {{count}} outra sessão",
     "signOutOthersSuccess_other": "Terminadas {{count}} outras sessões",
-    "failedSignOutOthers": "Não foi possível terminar as outras sessões"
+    "failedSignOutOthers": "Não foi possível terminar as outras sessões",
+    "methodOrgOidc": "SSO da organização"
   },
   "organizations": {
     "title": "Organizações",
@@ -411,6 +412,10 @@
       "wrongPassword": "A palavra-passe atual está incorreta.",
       "invalid": "Introduza um endereço de e-mail válido."
     }
+  },
+  "managed": {
+    "email": "{{organization}} gere as contas de {{domain}}. O seu endereço de e-mail vem de {{provider}}.",
+    "security": "{{organization}} gere as contas de {{domain}}: inicia sessão com {{provider}}. Uma palavra-passe ou uma chave de acesso só abre a conta de um proprietário, por exemplo se {{provider}} estiver em baixo."
   },
   "emailLanguage": {
     "title": "Idioma dos e-mails",

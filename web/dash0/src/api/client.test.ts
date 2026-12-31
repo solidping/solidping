@@ -16,6 +16,7 @@ import {
 } from "./client";
 import i18n from "@/i18n";
 import frOrg from "@/locales/fr/org.json";
+import frAuth from "@/locales/fr/auth.json";
 import enOrg from "@/locales/en/org.json";
 import { toast } from "sonner";
 import { DASH_BASE } from "@/lib/base-path";
@@ -258,6 +259,18 @@ describe("handleResponse — forced password rotation", () => {
     expect(location.href).toBe("");
   });
 
+  it("keeps the way in of an account that an organization manages", async () => {
+    const provider = { name: "Acme SSO", type: "org", loginUrl: "/api/v1/auth/sso/c1/login" };
+    const response = new Response(
+      JSON.stringify({ title: "Refused", code: "SSO_SIGN_IN_REQUIRED", provider }),
+      { status: 403, headers: { "Content-Type": "application/json" } },
+    );
+
+    const refusal = await handleResponse(response, opts).catch((err: unknown) => err);
+    expect(refusal).toMatchObject({ code: "SSO_SIGN_IN_REQUIRED", provider });
+    expect(refusal).toHaveProperty("orgSlug", undefined);
+  });
+
   it("does not redirect when already on the rotation screen", async () => {
     const basepath = import.meta.env.VITE_BASE_URL || "";
     const location = stubWindow(`${basepath}/change-password`);
@@ -266,6 +279,21 @@ describe("handleResponse — forced password rotation", () => {
       ApiError
     );
     expect(location.href).toBe("");
+  });
+
+  // The refused request may be one the page makes in the background.
+  it("explains SSO_SESSION_LIMITED in the user's language and stays on the page", async () => {
+    const location = stubWindow(`${DASH_BASE}/orgs/acme/checks`);
+    await i18n.changeLanguage("fr");
+
+    try {
+      await expect(handleResponse(forbidden("SSO_SESSION_LIMITED"), opts)).rejects.toThrow(
+        frAuth.limited.refused,
+      );
+      expect(location.href).toBe("");
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("leaves an ordinary FORBIDDEN alone (positive control)", async () => {

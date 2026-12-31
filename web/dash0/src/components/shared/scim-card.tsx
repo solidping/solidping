@@ -44,8 +44,8 @@ import { TOKEN_EXPIRY_OPTIONS } from "@/lib/token-expiry";
  * and a token to the identity provider, which then manages members and teams.
  * Several tokens can live together, so that one is replaced without a cut: the
  * new one is given to the identity provider before the old one is revoked. A
- * token is shown once and kept out of session replay. Hidden where the server
- * does not offer SCIM.
+ * token is shown once and kept out of session replay. On the hosted service, it
+ * needs a verified domain: without one, a connection only takes access away.
  */
 export function ScimCard({ org }: { org: string }) {
   const { t } = useTranslation("org");
@@ -57,7 +57,7 @@ export function ScimCard({ org }: { org: string }) {
   // What the dialog asks about: one token, or the whole connection.
   const [confirming, setConfirming] = useState<ScimToken | "disconnect" | null>(null);
 
-  if (!connection?.available) return null;
+  if (!connection) return null;
 
   const fail = (err: unknown) =>
     toast.error(err instanceof ApiError ? err.message : t("settings.scim.failed"));
@@ -89,7 +89,7 @@ export function ScimCard({ org }: { org: string }) {
   };
 
   return (
-    <Card className="mt-6" data-testid="scim-card">
+    <Card data-testid="scim-card">
       <CardHeader>
         <CardTitle>{t("settings.scim.title")}</CardTitle>
         <CardDescription>
@@ -138,13 +138,19 @@ export function ScimCard({ org }: { org: string }) {
           </ul>
         )}
 
-        {connection.enabled && connection.tokens.length === 0 && (
+        {connection.enabled && connection.available && connection.tokens.length === 0 && (
           <p className="text-sm text-muted-foreground" data-testid="scim-no-token">
             {t("settings.scim.noToken")}
           </p>
         )}
 
-        <ScimTokenForm org={org} onCreated={setCreated} onError={fail} />
+        {connection.available ? (
+          <ScimTokenForm org={org} onCreated={setCreated} onError={fail} />
+        ) : (
+          <p className="text-sm" data-testid="scim-needs-domain">
+            {t(connection.enabled ? "settings.scim.domainLost" : "settings.scim.needsDomain")}
+          </p>
+        )}
 
         {connection.enabled && (
           <Button
