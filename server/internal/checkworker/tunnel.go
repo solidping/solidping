@@ -119,15 +119,17 @@ func (t *activeTunnel) offline(result *checkerdef.Result) bool {
 	return t != nil && result.Status != checkerdef.StatusUp && errors.Is(t.chain.TunnelFailure(), relay.ErrOffline)
 }
 
-// offlineRetryDelay is how soon a check runs again after the private location
-// it goes through was offline, when its next run is later than that.
-const offlineRetryDelay = time.Minute
+// noResultRetryDelay is how soon a check runs again after a run that says
+// nothing about its target, when its next run is later than that.
+const noResultRetryDelay = time.Minute
 
-// deferOffline releases a job without a result: the private location it goes
-// through is offline, and the monitor of the location is what alerts about it.
-func (r *CheckWorker) deferOffline(ctx context.Context, checkJob *models.CheckJob) error {
+// deferWithoutResult releases a job whose run says nothing about its target:
+// the private location it goes through is offline (the monitor of the location
+// is what alerts about it), or its tunnel check could not be read from our
+// database.
+func (r *CheckWorker) deferWithoutResult(ctx context.Context, checkJob *models.CheckJob) error {
 	next := r.calculateNextScheduledAt(checkJob)
-	if soon := time.Now().Add(offlineRetryDelay); soon.Before(next) {
+	if soon := time.Now().Add(noResultRetryDelay); soon.Before(next) {
 		next = soon
 	}
 
