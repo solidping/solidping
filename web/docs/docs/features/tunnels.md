@@ -270,6 +270,7 @@ A failure of the **tunnel** is reported distinctly from a failure of the
 |---|---|
 | Bastion or proxy unreachable, auth failed, host key mismatch, forward refused | `error`, output `tunnel failed: …` plus a `tunnel_failed: true` marker (and, on a chain, the failing hop). The target is never probed. |
 | No board of the private location is online | No result: the check runs again when one is back, and the location's monitor alerts. |
+| The server could not read the tunnel check from its database | No result: the check runs again within a minute. |
 | Tunnel fine, target refused / timed out / returned the wrong thing | The check's normal `down` / `timeout` result |
 
 So a broken bastion reads as a broken bastion, not as ten services going down at

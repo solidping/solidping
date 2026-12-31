@@ -48,6 +48,9 @@ var (
 	// user-facing advice stops being "re-save the check's credentials" when
 	// re-saving cannot possibly help.
 	ErrOrgKeyUnavailable = errors.New("organization encryption key could not be opened")
+	// ErrDEKUnread marks a failed read of the DEK row (a database error), as
+	// opposed to a row that was read and is unusable: trying again can succeed.
+	ErrDEKUnread = errors.New("organization encryption key could not be read")
 	// ErrDEKRoundTrip marks a freshly generated DEK that did not survive a
 	// reload through the store. It means the storage shape changed under us;
 	// failing here keeps the damage to one request instead of poisoning every

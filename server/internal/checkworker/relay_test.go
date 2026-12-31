@@ -212,6 +212,6 @@ func TestExecuteJob_OfflinePrivateLocationGivesNoResult(t *testing.T) {
 		r.NoError(dbSvc.DB().NewSelect().Model(released).Where("uid = ?", job.UID).Scan(ctx))
 		r.Nil(released.LeaseWorkerUID)
 		r.NotNil(released.ScheduledAt)
-		r.WithinRange(*released.ScheduledAt, time.Now(), time.Now().Add(offlineRetryDelay))
+		r.WithinRange(*released.ScheduledAt, time.Now(), time.Now().Add(noResultRetryDelay))
 	}
 }

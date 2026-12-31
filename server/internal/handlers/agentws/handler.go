@@ -50,6 +50,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/entitlements"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/handlers/workers"
+	"github.com/fclairamb/solidping/server/internal/integrations/sshtunnel"
 	"github.com/fclairamb/solidping/server/internal/integrations/tunnel"
 	"github.com/fclairamb/solidping/server/internal/notifier"
 	"github.com/fclairamb/solidping/server/internal/plugintypes"
@@ -1781,7 +1782,8 @@ func retryInMs(d time.Duration) int64 {
 
 // attachTunnel attaches the tunnel route of a tunneled job to its wire form (a
 // no-op for an untunneled job). It returns false when the route cannot be
-// built: the job was then dropped with an error result.
+// built: the job was then dropped with an error result, or released without one
+// when a hop could not be read from the database.
 func (h *Handler) attachTunnel(
 	ctx context.Context, state *connState, job *models.CheckJob, wireJob *agentcrypto.AgentJob,
 ) bool {
@@ -1791,6 +1793,12 @@ func (h *Handler) attachTunnel(
 	}
 
 	hops, err := h.buildTunnelHops(ctx, state, job, tunnelUID)
+	if errors.Is(err, sshtunnel.ErrCheckUnread) {
+		h.deferUnreadTunnelJob(ctx, state, job, err)
+
+		return false
+	}
+
 	if err != nil {
 		h.dropTunnelJob(ctx, state, job, err)
 
@@ -1882,8 +1890,12 @@ func (h *Handler) buildTunnelHops(
 // tunnelHopCheck loads one hop of a job's tunnel route and asserts it can serve
 // as a tunnel for this job.
 func (h *Handler) tunnelHopCheck(ctx context.Context, job *models.CheckJob, uid string) (*models.Check, error) {
-	hopCheck, err := h.dbService.GetCheck(ctx, job.OrganizationUID, uid)
-	if err != nil || hopCheck == nil {
+	hopCheck, err := sshtunnel.LoadCheck(ctx, h.dbService, job.OrganizationUID, uid)
+	if errors.Is(err, sshtunnel.ErrCheckUnread) {
+		return nil, err
+	}
+
+	if err != nil {
 		return nil, fmt.Errorf( //nolint:err113 // dispatch-time diagnostic surfaced to the check's history
 			"tunnel check %s no longer exists in this organization", uid)
 	}
@@ -2158,6 +2170,30 @@ func (h *Handler) dropUnsupportedJob(ctx context.Context, state *connState, job 
 	return true
 }
 
+// unreadTunnelRetryDelay is how soon a job runs again after its tunnel check
+// could not be read, when its next run is later than that.
+const unreadTunnelRetryDelay = time.Minute
+
+// deferUnreadTunnelJob releases a tunneled job without a result: the failed
+// read of its tunnel check says nothing about the tunnel or the target.
+// Mirrors CheckWorker.deferWithoutResult.
+func (h *Handler) deferUnreadTunnelJob(ctx context.Context, state *connState, job *models.CheckJob, cause error) {
+	h.logger.WarnContext(ctx, "not dispatching tunneled job: the tunnel check could not be read",
+		"check_uid", job.CheckUID, "job_uid", job.UID, "error", cause)
+
+	now := time.Now()
+
+	next := checkjobsvc.NextAgentScheduledAt(job, job.Check, now)
+	if soon := now.Add(unreadTunnelRetryDelay); soon.Before(next) {
+		next = soon
+	}
+
+	// The rate-limit deferral is the "release without a result" call.
+	if err := h.checkJobSvc.DeferLeaseRateLimited(ctx, checkjobsvc.LeaseOf(job, state.workerUID), next); err != nil {
+		h.logger.ErrorContext(ctx, "failed to release a tunneled job", "error", err, "job_uid", job.UID)
+	}
+}
+
 // dropTunnelJob records the decision-6 contract for a tunneled job whose tunnel
 // block could not be built: an explicit StatusError result naming the fix
 // (which also releases the lease via SubmitResult) instead of a half-armed
@@ -2211,20 +2247,8 @@ func (h *Handler) handleResult(
 		return
 	}
 
-	// The job must be inside this agent's scope — an agent can never write
-	// results into someone else's. Both kinds require the EXACT region; an org
-	// agent additionally requires its own org, while a system agent's shared
-	// cloud region legitimately spans every org (the same jobs it may claim).
-	job, err := h.dbService.GetCheckJobByUID(ctx, frame.JobUID)
-	if errors.Is(err, sql.ErrNoRows) {
-		h.rejectGoneJobResult(ctx, conn, state, frame)
-
-		return
-	}
-
-	if err != nil || !agentOwnsJob(state.agent, job) {
-		h.rejectResult(ctx, conn, state, frame, base.ErrorCodeForbidden, "job is outside this agent's scope", err)
-
+	job := h.jobOfResult(ctx, conn, state, frame)
+	if job == nil {
 		return
 	}
 
@@ -2294,6 +2318,37 @@ func (h *Handler) handleResult(
 	_ = wsjson.Write(ctx, conn, agentcrypto.ServerFrame{
 		Type: agentcrypto.MsgTypeAck, ID: frame.ID, NextScheduledAt: &resp.NextScheduledAt,
 	})
+}
+
+// jobOfResult loads the job a result frame is for, or answers the agent with
+// why its result is refused and returns nil.
+func (h *Handler) jobOfResult(
+	ctx context.Context, conn *websocket.Conn, state *connState, frame *agentcrypto.ClientFrame,
+) *models.CheckJob {
+	// The job must be inside this agent's scope — an agent can never write
+	// results into someone else's. Both kinds require the EXACT region; an org
+	// agent additionally requires its own org, while a system agent's shared
+	// cloud region legitimately spans every org (the same jobs it may claim).
+	job, err := h.dbService.GetCheckJobByUID(ctx, frame.JobUID)
+	if errors.Is(err, sql.ErrNoRows) {
+		h.rejectGoneJobResult(ctx, conn, state, frame)
+
+		return nil
+	}
+
+	if err != nil {
+		h.rejectResult(ctx, conn, state, frame, base.ErrorCodeInternalError, "job lookup failed", err)
+
+		return nil
+	}
+
+	if !agentOwnsJob(state.agent, job) {
+		h.rejectResult(ctx, conn, state, frame, base.ErrorCodeForbidden, "job is outside this agent's scope", nil)
+
+		return nil
+	}
+
+	return job
 }
 
 // agentChosenFor reports whether the agent may run a job of its scope: always
