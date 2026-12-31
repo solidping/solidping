@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -153,6 +154,48 @@ func TestLocalFS_DeletePrefix(t *testing.T) {
 		_, err = backend.DeletePrefix(ctx, orgA, filestorage.GroupTypeArchives, bad)
 		r.ErrorIs(err, filestorage.ErrInvalidPrefix, bad)
 	}
+}
+
+// TestLocalFS_ListPrefix: every file under the prefix is listed with its full
+// fileID, at any depth, and only those.
+func TestLocalFS_ListPrefix(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	ctx := t.Context()
+	backend := localfs.New(t.TempDir())
+	orgA, orgB := uuid.New(), uuid.New()
+
+	list := func(org uuid.UUID, prefix string) []string {
+		files, err := backend.ListPrefix(ctx, org, filestorage.GroupTypeArchives, prefix)
+		r.NoError(err)
+
+		ids := make([]string, 0, len(files))
+
+		for _, file := range files {
+			r.WithinDuration(time.Now(), file.ModTime, time.Minute)
+			ids = append(ids, file.FileID)
+		}
+
+		return ids
+	}
+
+	r.Empty(list(orgA, ""), "nothing stored yet")
+
+	for _, fileID := range []string{"check-1/2026-11-25/10.vortex", "check-1/2026-11-25.vortex", "check-2/a.vortex"} {
+		_, err := backend.WriteFile(ctx, orgA, filestorage.GroupTypeArchives, fileID,
+			bytes.NewReader([]byte("x")), filestorage.FileMetadata{})
+		r.NoError(err)
+	}
+
+	r.ElementsMatch([]string{"check-1/2026-11-25/10.vortex", "check-1/2026-11-25.vortex", "check-2/a.vortex"},
+		list(orgA, ""))
+	r.ElementsMatch([]string{"check-1/2026-11-25/10.vortex", "check-1/2026-11-25.vortex"}, list(orgA, "check-1/"))
+	r.Empty(list(orgA, "check-3/"))
+	r.Empty(list(orgB, ""))
+
+	_, err := backend.ListPrefix(ctx, orgA, filestorage.GroupTypeArchives, "../")
+	r.ErrorIs(err, filestorage.ErrInvalidPrefix)
 }
 
 // TestLocalFS_StaysInsideRoot: a file ID that climbs out of the storage

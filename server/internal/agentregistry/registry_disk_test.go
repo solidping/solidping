@@ -3,6 +3,8 @@ package agentregistry_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -198,6 +200,19 @@ func TestLowDiskSpaceSkipsCaching(t *testing.T) {
 	r.True(store.hasBlob(up.image("1.2.3").layerDigest), "cached once there is room")
 }
 
+// brokenIndexStore fails to read index.json, as S3 does during an outage.
+type brokenIndexStore struct{ *diskStore }
+
+var errStoreDown = errors.New("store down")
+
+func (b *brokenIndexStore) Read(ctx context.Context, key string) (io.ReadCloser, error) {
+	if key == "index.json" {
+		return nil, errStoreDown
+	}
+
+	return b.diskStore.Read(ctx, key)
+}
+
 // TestOrphanedBlobsAreSwept: blobs no indexed version references (a truncated
 // index, issue #1573) and stale temporary files are deleted; referenced blobs
 // and a temporary file still being written are kept.
@@ -216,6 +231,10 @@ func TestOrphanedBlobsAreSwept(t *testing.T) {
 	orphan := strings.Repeat("ab", 32)
 	store.files["blobs/"+orphan] = []byte("orphan")
 	store.files["blobs/"+orphan+".ok"] = []byte("orphan")
+	store.modTimes["blobs/"+orphan] = time.Now().Add(-24 * time.Hour)
+	store.modTimes["blobs/"+orphan+".ok"] = time.Now().Add(-24 * time.Hour)
+	recent := strings.Repeat("cd", 32)
+	store.files["blobs/"+recent] = []byte("download of another replica")
 	store.files["blobs/.old.tmp-1"] = []byte("crashed write")
 	store.modTimes["blobs/.old.tmp-1"] = time.Now().Add(-24 * time.Hour)
 	store.files["blobs/.fresh.tmp-2"] = []byte("write in progress")
@@ -227,7 +246,20 @@ func TestOrphanedBlobsAreSwept(t *testing.T) {
 	r.False(store.has("blobs/" + orphan + ".ok"))
 	r.False(store.has("blobs/.old.tmp-1"), "stale temporary file deleted")
 	r.True(store.has("blobs/.fresh.tmp-2"), "recent temporary file kept")
-	r.True(store.hasBlob(layer), "referenced blob kept")
+	r.True(store.has("blobs/"+recent), "recent unreferenced blob kept")
+
+	for key := range store.files {
+		store.modTimes[key] = time.Now().Add(-24 * time.Hour)
+	}
+
+	// The store failing to return the index must not pass for an empty index.
+	broken := newStoredRegistry(up, &brokenIndexStore{diskStore: store}, func() string { return "1.2.3" })
+	broken.SweepOrphans(t.Context())
+	r.True(store.has("blobs/"+recent), "nothing deleted when the index cannot be read")
+
+	restarted.SweepOrphans(t.Context())
+	r.False(store.has("blobs/"+recent), "deleted once old enough")
+	r.True(store.hasBlob(layer), "referenced blob kept, however old")
 
 	// A truncated index loses track of every blob: the sweep reclaims them.
 	store.files["index.json"] = []byte(`{"versions":{"1.2.3":{"addedAt":"2026-12-14T00:00:00Z","blo`)
