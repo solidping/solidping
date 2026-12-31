@@ -423,7 +423,7 @@ func TestEscalationStep_RetryDoesNotTextTwice(t *testing.T) {
 	fake, srv := newFakeTwilio(t)
 	env.useFakeTwilio(srv)
 
-	admin := seedAdminWithPhoneRoute(t, env, "+15551230000")
+	admin := seedAdminWithPhoneRoute(t, env)
 	world := newLookupWorld(t, e, []string{"sms"}, userTargetOf(admin), adminsTarget())
 
 	fault := failQueries(e.db.DB(), `FROM "organization_members"`, `user_uid = '`+admin.UID+`'`)

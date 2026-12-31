@@ -487,7 +487,7 @@ func TestDispatch_SMSQuotaExhaustedSkips(t *testing.T) {
 
 // seedAdminWithPhoneRoute creates a user, makes them an org admin, and gives
 // them a verified phone contact + enabled route in the DB.
-func seedAdminWithPhoneRoute(t *testing.T, env *phoneTestEnv, number string) *models.User {
+func seedAdminWithPhoneRoute(t *testing.T, env *phoneTestEnv) *models.User {
 	t.Helper()
 	ctx := context.Background()
 
@@ -497,7 +497,7 @@ func seedAdminWithPhoneRoute(t *testing.T, env *phoneTestEnv, number string) *mo
 		models.NewOrganizationMember(env.org.UID, user.UID, models.MemberRoleAdmin)))
 
 	now := time.Now()
-	contact := models.NewUserContact(user.UID, env.org.UID, models.UserContactTypePhone, number, "mobile")
+	contact := models.NewUserContact(user.UID, env.org.UID, models.UserContactTypePhone, "+15551230000", "mobile")
 	contact.VerifiedAt = &now
 	require.NoError(t, env.db.UpsertUserContact(ctx, contact))
 
@@ -545,7 +545,7 @@ func TestDispatch_DedupsSamePhoneAcrossTargets(t *testing.T) {
 	fake, srv := newFakeTwilio(t)
 	env.useFakeTwilio(srv)
 
-	user := seedAdminWithPhoneRoute(t, env, "+15551230000")
+	user := seedAdminWithPhoneRoute(t, env)
 
 	targets := []*models.EscalationPolicyTarget{
 		{UID: "t-user", TargetType: models.EscalationTargetUser, TargetUID: &user.UID},
@@ -572,7 +572,7 @@ func TestRun_UnackedIncidentPagesPhone(t *testing.T) {
 	fake, srv := newFakeTwilio(t)
 	env.useFakeTwilio(srv)
 
-	user := seedAdminWithPhoneRoute(t, env, "+15551230000")
+	user := seedAdminWithPhoneRoute(t, env)
 	step := seedPolicyWithPhoneStep(t, env, user, []string{"sms", "voice"})
 
 	run := &EscalationStepJobRun{config: EscalationStepJobConfig{
@@ -597,7 +597,7 @@ func TestRun_AckedIncidentSendsNothing(t *testing.T) {
 	fake, srv := newFakeTwilio(t)
 	env.useFakeTwilio(srv)
 
-	user := seedAdminWithPhoneRoute(t, env, "+15551230000")
+	user := seedAdminWithPhoneRoute(t, env)
 	step := seedPolicyWithPhoneStep(t, env, user, []string{"sms", "voice"})
 
 	// Acknowledge the incident — the belt-and-braces guard in Run must skip it.
