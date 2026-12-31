@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import type { OrgResult, RegionDefinition } from "@/api/hooks";
 import { ARCHIVE_MAX_RESULTS, type ArchiveHint } from "@/lib/chart-window";
 import { formatResultTime } from "@/lib/check-detail-format";
+import { useOpenResultState } from "@/lib/check-view";
 import { regionDisplayLabel } from "@/lib/region-label";
 import { resultAgentName, showResultAgent } from "@/lib/result-agent";
 import { cn } from "@/lib/utils";
@@ -75,6 +76,7 @@ export function CheckRecentResultsCard({
 }) {
   const { t } = useTranslation(["checks", "common"]);
   const navigate = useNavigate();
+  const openResultState = useOpenResultState();
   const setRegion = onRegionChange;
   const toggleFailuresOnly = onToggleFailuresOnly;
 
@@ -207,6 +209,7 @@ export function CheckRecentResultsCard({
                         to: "/orgs/$org/checks/$checkUid/results/$resultUid",
                         params: { org, checkUid, resultUid: result.uid },
                         search: { region: effectiveRegion },
+                        state: openResultState,
                       });
                     }}
                   >

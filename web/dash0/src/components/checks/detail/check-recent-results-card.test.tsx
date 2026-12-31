@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mocks.navigate,
+  useSearch: () => undefined,
 }));
 
 await i18n.use(initReactI18next).init({

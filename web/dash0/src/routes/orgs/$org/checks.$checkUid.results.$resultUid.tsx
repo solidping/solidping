@@ -38,6 +38,7 @@ import {
 import { useResult, useRegions, useCheck, type OrgResultDetail, type ResultFallbackInfo } from "@/api/hooks";
 import { ResultTracerouteCard } from "@/components/incidents/traceroute-card";
 import { regionDisplayLabel } from "@/lib/region-label";
+import { useBackToCheckSearch } from "@/lib/check-view";
 
 export const Route = createFileRoute(
   "/orgs/$org/checks/$checkUid/results/$resultUid",
@@ -148,6 +149,7 @@ function ResultDetailPage() {
   const navigate = useNavigate();
   const { org, checkUid, resultUid } = Route.useParams();
   const { region } = Route.useSearch();
+  const backToCheckSearch = useBackToCheckSearch();
   const { data, isLoading, error, refetch } = useResult(org, checkUid, resultUid, { region });
   // The result carries the raw region slug; show the friendly
   // "{emoji} {name}" label from the region definitions (raw-slug fallback).
@@ -181,6 +183,7 @@ function ResultDetailPage() {
         org={org}
         resource={t("checks:resultDetail.title")}
         backTo="/orgs/$org/checks/$checkUid"
+        backSearch={backToCheckSearch}
         backLabel={t("checks:resultDetail.back")}
         onRetry={() => refetch()}
       />
@@ -240,6 +243,8 @@ function ResultDetailPage() {
       to: "/orgs/$org/checks/$checkUid/results/$resultUid",
       params: { org, checkUid, resultUid: targetResultUid },
       search: { region },
+      // Keeps the check view Back returns to while stepping through results.
+      state: true,
     });
 
   return (
@@ -249,11 +254,12 @@ function ResultDetailPage() {
           variant="ghost"
           size="icon"
           aria-label={t("common:back")}
+          data-testid="result-back"
           onClick={() =>
             navigate({
               to: "/orgs/$org/checks/$checkUid",
               params: { org, checkUid },
-              search: { graphPeriod: undefined, graphFull: undefined, region: undefined },
+              search: backToCheckSearch,
             })
           }
         >
