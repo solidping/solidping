@@ -34,6 +34,11 @@ function ServerLayout() {
       group: general,
     },
     { label: t("tabs.authentication"), path: "/orgs/$org/server/auth", group: security },
+    {
+      label: t("tabs.identityProvider"),
+      path: "/orgs/$org/server/identity-provider",
+      group: security,
+    },
     { label: t("tabs.hashing"), path: "/orgs/$org/server/hashing", group: security },
     { label: t("tabs.users"), path: "/orgs/$org/server/users", group: security },
     { label: t("tabs.slack"), path: "/orgs/$org/server/slack", group: integrations },

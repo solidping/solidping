@@ -192,7 +192,8 @@
     "signOutOthersConfirm": "Déconnecter les autres",
     "signOutOthersSuccess_one": "{{count}} autre session déconnectée",
     "signOutOthersSuccess_other": "{{count}} autres sessions déconnectées",
-    "failedSignOutOthers": "Échec de la déconnexion des autres sessions"
+    "failedSignOutOthers": "Échec de la déconnexion des autres sessions",
+    "methodOrgOidc": "SSO de l'organisation"
   },
   "organizations": {
     "title": "Organisations",

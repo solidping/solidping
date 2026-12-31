@@ -192,7 +192,8 @@
     "signOutOthersConfirm": "Encerrar outras",
     "signOutOthersSuccess_one": "Encerrada {{count}} outra sessão",
     "signOutOthersSuccess_other": "Encerradas {{count}} outras sessões",
-    "failedSignOutOthers": "Falha ao encerrar outras sessões"
+    "failedSignOutOthers": "Falha ao encerrar outras sessões",
+    "methodOrgOidc": "SSO da organização"
   },
   "organizations": {
     "title": "Organizações",

@@ -21,6 +21,7 @@ const BASE_METHOD_KEYS: Record<string, string> = {
   slack: "sessions.methodSlack",
   telegram: "sessions.methodTelegram",
   oidc: "sessions.methodOidc",
+  org_oidc: "sessions.methodOrgOidc",
   saml: "sessions.methodSaml",
   invitation: "sessions.methodInvitation",
   registration: "sessions.methodRegistration",

@@ -119,6 +119,14 @@ export default tseslint.config(
             "UTC",
             "OK",
             "ms",
+            // OpenID Connect fields, named as every provider's console names them.
+            "OpenID Connect",
+            "Issuer",
+            "Issuer:",
+            "Client ID",
+            "Client secret",
+            "Redirect URI",
+            "Initiate login URI",
             // Commands the user types or runs verbatim.
             "/invite @solidping",
             "@SolidPing link",

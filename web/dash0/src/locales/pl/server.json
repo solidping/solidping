@@ -22,7 +22,8 @@
     "activation": "Aktywacja",
     "usage": "Wykorzystanie",
     "regions": "Regiony",
-    "auditStreams": "Strumienie audytu"
+    "auditStreams": "Strumienie audytu",
+    "identityProvider": "Dostawca tożsamości"
   },
   "tabGroups": {
     "general": "Ogólne",
@@ -122,11 +123,6 @@
       "botToken": "Token bota",
       "tenantId": "Identyfikator dzierżawy",
       "displayName": "Nazwa wyświetlana",
-      "issuerUrl": "URL wydawcy",
-      "scopes": "Zakresy",
-      "emailClaim": "Pole e-mail",
-      "nameClaim": "Pole nazwy",
-      "avatarClaim": "Pole awatara",
       "idpMetadataUrl": "URL metadanych IdP",
       "idpMetadataXml": "XML metadanych IdP",
       "spEntityId": "Nadpisanie identyfikatora jednostki SP",
@@ -138,19 +134,11 @@
       "bindDn": "Bind DN",
       "bindPassword": "Hasło Bind",
       "baseDn": "Bazowy DN",
-      "userFilter": "Filtr wyszukiwania użytkowników",
-      "groupsClaim": "Pole grup",
-      "superAdminGroups": "Grupy superadministratorów",
-      "orgAdminGroups": "Grupy administratorów organizacji"
+      "userFilter": "Filtr wyszukiwania użytkowników"
     },
     "fieldHelp": {
       "tenantId": "Identyfikator katalogu (dzierżawy) Entra lub zweryfikowana domena. Pozostaw puste dla „common” (wiele dzierżaw). Użyj „organizations” lub „consumers”, aby ograniczyć typy kont.",
       "displayName": "Wyświetlana na przycisku logowania, np. „Kontynuuj z IdP firmy”. Domyślnie „SSO”, gdy puste.",
-      "issuerUrl": "URL wydawcy OIDC, np. https://idp.example.com/realms/acme. Wykrywanie odbywa się pod adresem „{issuer URL}/.well-known/openid-configuration”. Końcowy ukośnik jest opcjonalny: SolidPing używa wydawcy reklamowanego przez dostawcę.",
-      "scopes": "Zakresy OAuth2 oddzielone spacjami. „openid” jest zawsze uwzględniany. Domyślnie „openid email profile”, gdy puste.",
-      "emailClaim": "Pole tokenu ID używane jako adres e-mail użytkownika. Domyślnie „email”.",
-      "nameClaim": "Pole tokenu ID używane jako nazwa wyświetlana użytkownika. Domyślnie „name”.",
-      "avatarClaim": "Pole tokenu ID używane jako URL awatara użytkownika. Domyślnie „picture”.",
       "idpMetadataUrl": "URL metadanych dostawcy tożsamości, pobierany (i buforowany) w celu ustalenia punktu końcowego SSO i certyfikatu podpisywania. Pozostaw puste, jeśli wklejasz poniżej XML metadanych.",
       "idpMetadataXml": "Wklejony XML metadanych IdP, używany zamiast pobierania powyższego URL, gdy jest ustawiony. Ma pierwszeństwo przed URL, gdy podano oba.",
       "spEntityId": "Nadpisuje identyfikator jednostki tego SP reklamowany we własnych metadanych. Domyślnie używa poniższego URL metadanych, gdy puste.",
@@ -161,10 +149,7 @@
       "insecureSkipVerify": "Pomiń weryfikację certyfikatu TLS. Używaj tylko do testów z certyfikatem z podpisem własnym - umożliwia to ataki typu man-in-the-middle.",
       "bindDn": "Distinguished Name konta usługi używanego do wyszukiwania w katalogu, np. cn=admin,dc=example,dc=com. Pozostaw puste dla anonimowego (nieuwierzytelnionego) wiązania wyszukiwania.",
       "baseDn": "Bazowy DN, od którego wyszukuje się użytkowników, np. ou=people,dc=example,dc=com.",
-      "userFilter": "Szablon filtra LDAP z jednym symbolem zastępczym „%s” dla przesłanej nazwy użytkownika (escapowanej przed podstawieniem), np. (sAMAccountName=%s). Domyślnie (mail=%s), gdy puste.",
-      "groupsClaim": "Pole tokenu ID zawierające grupy użytkownika: tablica, ciąg lub ciąg oddzielony spacjami. Domyślnie „groups”.",
-      "superAdminGroups": "Grupy oddzielone przecinkami, których członkowie są superadministratorami instancji, synchronizowane przy każdym logowaniu. Puste wyłącza tę funkcję.",
-      "orgAdminGroups": "Grupy oddzielone przecinkami, których członkowie otrzymują rolę administratora w organizacji, do której się logują. Puste wyłącza tę funkcję."
+      "userFilter": "Szablon filtra LDAP z jednym symbolem zastępczym „%s” dla przesłanej nazwy użytkownika (escapowanej przed podstawieniem), np. (sAMAccountName=%s). Domyślnie (mail=%s), gdy puste."
     },
     "localLogin": {
       "title": "Logowanie lokalne",

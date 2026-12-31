@@ -14186,8 +14186,8 @@ paths:
       tags: [Organizations]
       summary: Delete the identity provider
       description: >
-        The accounts stay, and sign in with their other methods. 409 while the members
-        must sign in with it. Owner only.
+        The accounts stay, and sign in with their other methods. 409
+        `CONNECTION_REQUIRED` while the members must sign in with it. Owner only.
       operationId: deleteIdentityProvider
       security:
         - bearerAuth: []
@@ -29140,7 +29140,7 @@ components:
           type: array
           items:
             type: string
-            enum: [password, passkey, google, github, gitlab, microsoft, discord, oidc, saml, ldap]
+            enum: [password, passkey, google, github, gitlab, microsoft, discord, oidc, org_oidc, saml, ldap]
         twoFactor:
           type: object
           required: [enabled, totp, passkeys]

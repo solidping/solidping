@@ -285,7 +285,7 @@ func (s *Service) findByAddress(
 		return refused, nil
 	}
 
-	links, err := s.DB.ListSSOIdentitiesByUser(ctx, user.UID)
+	links, err := s.DB.ListSSOIdentitiesByUsers(ctx, []string{user.UID})
 	if err != nil {
 		return nil, fmt.Errorf("list the links: %w", err)
 	}
@@ -564,7 +564,7 @@ func (s *Service) settleAddress(
 		return err
 	}
 
-	links, err := s.DB.ListSSOIdentitiesByUser(ctx, user.UID)
+	links, err := s.DB.ListSSOIdentitiesByUsers(ctx, []string{user.UID})
 	if err != nil {
 		return fmt.Errorf("list the links: %w", err)
 	}

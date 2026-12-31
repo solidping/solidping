@@ -668,8 +668,9 @@ function Breadcrumbs({ org }: { org: string }) {
     const isWeb = routeIds.has("/orgs/$org/server/web");
     const isMail = routeIds.has("/orgs/$org/server/mail");
     const isAuth = routeIds.has("/orgs/$org/server/auth");
+    const isIdentityProvider = routeIds.has("/orgs/$org/server/identity-provider");
     const isPerformance = routeIds.has("/orgs/$org/server/performance");
-    const subLabel = isWeb ? t("web") : isMail ? t("mail") : isAuth ? t("authentication") : isPerformance ? t("performance") : null;
+    const subLabel = isWeb ? t("web") : isMail ? t("mail") : isAuth ? t("authentication") : isIdentityProvider ? t("identityProvider") : isPerformance ? t("performance") : null;
     return (
       <>
         {subLabel ? (

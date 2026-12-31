@@ -1,0 +1,226 @@
+import type { Browser, Page } from "@playwright/test";
+import { test, expect, API_BASE, uniqueStamp } from "./fixtures";
+import { startFakeOIDCProvider, type FakeIdentity, type FakeOIDCProvider } from "./fake-oidc";
+
+// Spec 2026-12-31-01: the identity provider of an organization, from the proof
+// of its domain to the sign-in of its people. Runs in a throwaway org, with a
+// provider of its own.
+
+const CLIENT_ID = "acme-solidping";
+const PASSWORD = "Org-Sso-Pass-123!";
+
+interface Acme {
+  slug: string;
+  domain: string;
+  owner: string;
+}
+
+async function seedOrg(page: Page): Promise<Acme> {
+  const stamp = uniqueStamp();
+  const acme = { slug: `idp-${stamp}`, domain: `idp-${stamp}.example`, owner: `alice@idp-${stamp}.example` };
+
+  const seeded = await page.request.post(`${API_BASE}/api/v1/test/users`, {
+    data: { email: acme.owner, password: PASSWORD, name: "Alice" },
+  });
+  test.skip(seeded.status() !== 201, `test user-seed endpoint unavailable: ${seeded.status()}`);
+
+  const login = await page.request.post(`${API_BASE}/api/v1/auth/login`, {
+    data: { email: acme.owner, password: PASSWORD },
+  });
+  const { accessToken } = (await login.json()) as { accessToken: string };
+  const created = await page.request.post(`${API_BASE}/api/v1/orgs`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    data: { name: `Acme ${stamp}`, slug: acme.slug },
+  });
+  expect(created.status()).toBe(201);
+
+  return acme;
+}
+
+async function passwordSignIn(page: Page, acme: Acme) {
+  await page.goto(`orgs/${acme.slug}/login`);
+  await page.getByTestId("login-email").fill(acme.owner);
+  await page.getByTestId("login-password").fill(PASSWORD);
+  await page.getByTestId("login-submit").click();
+  await expect(page.getByTestId("app-sidebar")).toBeVisible({ timeout: 15000 });
+}
+
+/** Runs a visit in a browser where nobody is signed in. */
+async function signedOut(browser: Browser, visit: (page: Page) => Promise<void>) {
+  const context = await browser.newContext();
+  try {
+    await visit(await context.newPage());
+  } finally {
+    await context.close();
+  }
+}
+
+test.describe("Identity provider of an organization", () => {
+  let idp: FakeOIDCProvider;
+  let person: FakeIdentity;
+
+  test.beforeAll(async () => {
+    idp = await startFakeOIDCProvider({ clientId: CLIENT_ID, identity: () => person });
+  });
+
+  test.afterAll(async () => {
+    await idp.close();
+  });
+
+  test("an owner proves the domain, connects the provider, and the team signs in", async ({
+    page,
+    browser,
+  }) => {
+    const acme = await seedOrg(page);
+    await passwordSignIn(page, acme);
+    await page.goto(`orgs/${acme.slug}/organization/identity-provider`);
+
+    // The domain: refused without its DNS record, verified with it.
+    await page.getByTestId("domain-input").fill(acme.domain);
+    await page.getByTestId("domain-add").click();
+    const domain = page.getByTestId(`domain-row-${acme.domain}`);
+    await expect(domain.getByTestId("domain-status")).toHaveText("Waiting for the DNS record");
+    await domain.getByTestId("domain-check").click();
+    await expect(domain.getByTestId("domain-check-result")).toContainText("No record found");
+
+    const text = await domain.innerText();
+    const name = new RegExp(`\\S+\\.${acme.domain.replace(/\./g, "\\.")}`).exec(text)?.[0];
+    const value = /solidping-\S+=\S+/.exec(text)?.[0];
+    const published = await page.request.put(`${API_BASE}/api/v1/test/dns-txt`, {
+      data: { name, values: [value] },
+    });
+    expect(published.status()).toBe(204);
+    await domain.getByTestId("domain-check").click();
+    await expect(domain.getByTestId("domain-status")).toHaveText("Verified");
+
+    // The connection: the addresses for the provider come first.
+    await page.getByTestId("connection-name").fill("Acme SSO");
+    await page.getByTestId("connection-set-up").click();
+    await expect(page.getByTestId("redirect-uri")).toContainText("/api/v1/auth/sso/");
+    await page.getByTestId("connection-provider").click();
+    await page.getByTestId("connection-provider-other").click();
+
+    // A mistake is said on its field.
+    await page.getByTestId("connection-address").fill(`${idp.issuer}/nowhere`);
+    await page.getByTestId("connection-client-id").fill(CLIENT_ID);
+    await page.getByTestId("connection-client-secret").fill("acme-secret");
+    await page.getByTestId("connection-save").click();
+    await expect(page.getByTestId("connection-issuer-error")).toBeVisible();
+
+    // Saving goes to the provider and comes back with what a sign-in would do.
+    person = { sub: "alice", email: acme.owner, name: "Alice" };
+    await page.getByTestId("connection-address").fill(idp.issuer);
+    await page.getByTestId("connection-save").click();
+    const result = page.getByTestId("test-result");
+    await expect(result).toHaveAttribute("data-status", "passed", { timeout: 20000 });
+    await expect(result).toContainText(`existing account of ${acme.owner}`);
+    await expect(page.getByTestId("connection-status")).toHaveText("Not in use yet");
+    await page.getByTestId("connection-activate").click();
+    await expect(page.getByTestId("connection-status")).toHaveText("In use");
+
+    // A colleague without an account: the button of the organization's sign-in page.
+    person = { sub: "bob", email: `bob@${acme.domain}`, name: "Bob" };
+    await signedOut(browser, async (visitor) => {
+      await visitor.goto(`orgs/${acme.slug}/login`);
+      await expect(visitor.getByTestId("login-oauth-org")).toContainText("Acme SSO");
+      await visitor.getByTestId("login-oauth-org").click();
+      await expect(visitor.getByTestId("app-sidebar")).toBeVisible({ timeout: 20000 });
+      await expect(visitor).toHaveURL(new RegExp(`/orgs/${acme.slug}`));
+    });
+
+    // Without knowing the organization: the domain of the address finds it.
+    await signedOut(browser, async (visitor) => {
+      await visitor.goto("orgs/test/login");
+      await visitor.getByTestId("sso-lookup-open").click();
+      await visitor.getByTestId("sso-lookup-email").fill("bob@nobody-verified.example");
+      await visitor.getByTestId("sso-lookup-submit").click();
+      await expect(visitor.getByTestId("sso-lookup-error")).toBeVisible();
+      await visitor.getByTestId("sso-lookup-email").fill(person.email);
+      await visitor.getByTestId("sso-lookup-submit").click();
+      await expect(visitor.getByTestId("app-sidebar")).toBeVisible({ timeout: 20000 });
+      await expect(visitor).toHaveURL(new RegExp(`/orgs/${acme.slug}`));
+    });
+
+    // Another domain is refused, with a reference that the owner finds.
+    person = { sub: "eve", email: "eve@elsewhere.example", name: "Eve" };
+    let reference = "";
+    await signedOut(browser, async (visitor) => {
+      await visitor.goto(`orgs/${acme.slug}/login`);
+      await visitor.getByTestId("login-oauth-org").click();
+      await visitor.waitForURL(/error=SSO_REFUSED/, { timeout: 20000 });
+      reference = new URL(visitor.url()).searchParams.get("error_description") ?? "";
+      expect(reference).not.toBe("");
+      await expect(visitor.getByTestId("login-form")).toBeVisible();
+      await expect(visitor.locator("body")).toContainText(reference);
+    });
+    await page.reload();
+    const refusal = page.getByTestId("refusal-row").first();
+    await expect(refusal).toContainText(reference);
+    await expect(refusal).toContainText("eve@elsewhere.example");
+    await expect(refusal.getByTestId("refusal-reason")).toContainText("not on a verified domain");
+    await expect(page.getByTestId("linked-accounts")).toContainText("1");
+  });
+
+  test("an address given to another person waits for a decision of the owner", async ({
+    page,
+    browser,
+  }) => {
+    const acme = await seedOrg(page);
+    await passwordSignIn(page, acme);
+
+    // Prepared over the API: the pages are covered above.
+    const token = await page.evaluate(() => localStorage.getItem("solidping_session_token"));
+    const call = async (method: string, path: string, data?: object) => {
+      const answer = await page.request.fetch(`${API_BASE}/api/v1/orgs/${acme.slug}${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}` },
+        ...(data && { data }),
+      });
+      expect(answer.ok(), `${method} ${path}: ${await answer.text()}`).toBe(true);
+      return answer.status() === 204 ? undefined : await answer.json();
+    };
+    const domain = await call("POST", "/domains", { domain: acme.domain });
+    await page.request.put(`${API_BASE}/api/v1/test/dns-txt`, {
+      data: { name: domain.record.name, values: [domain.record.value] },
+    });
+    await call("POST", `/domains/${domain.uid}/check`);
+    await call("POST", "/identity-provider", { name: "Acme SSO" });
+    await call("PUT", "/identity-provider/draft", {
+      settings: { issuer: idp.issuer, clientId: CLIENT_ID, preset: "other" },
+      clientSecret: "acme-secret",
+    });
+
+    person = { sub: "alice", email: acme.owner, name: "Alice" };
+    await page.goto(`orgs/${acme.slug}/organization/identity-provider`);
+    await page.getByTestId("connection-test").click();
+    await expect(page.getByTestId("test-result")).toHaveAttribute("data-status", "passed", {
+      timeout: 20000,
+    });
+    await page.getByTestId("connection-activate").click();
+    await expect(page.getByTestId("connection-status")).toHaveText("In use");
+
+    const visit = (landed: (visitor: Page) => Promise<void>) =>
+      signedOut(browser, async (visitor) => {
+        await visitor.goto(`orgs/${acme.slug}/login`);
+        await visitor.getByTestId("login-oauth-org").click();
+        await landed(visitor);
+      });
+    const letIn = async (visitor: Page) => {
+      await expect(visitor.getByTestId("app-sidebar")).toBeVisible({ timeout: 20000 });
+    };
+
+    person = { sub: "bob-1", email: `bob@${acme.domain}`, name: "Bob" };
+    await visit(letIn);
+
+    // The provider gives the address to another account.
+    person = { sub: "bob-2", email: `bob@${acme.domain}`, name: "Bob" };
+    await visit((visitor) => visitor.waitForURL(/error=SSO_REFUSED/, { timeout: 20000 }));
+
+    await page.reload();
+    await page.getByTestId("refusal-decide").click();
+    await expect(page.getByTestId("refusal-dialog")).toContainText(`bob@${acme.domain}`);
+    await page.getByTestId("refusal-same_person").click();
+    await expect(page.getByTestId("refusal-dialog")).toHaveCount(0);
+    await visit(letIn);
+  });
+});

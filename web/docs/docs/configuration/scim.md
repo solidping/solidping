@@ -9,13 +9,13 @@ title: User provisioning (SCIM)
 
 It works with Okta, Microsoft Entra ID and any other SCIM 2.0 client. It is available on self-hosted servers, free like every other feature, and not on the hosted service.
 
-SCIM manages who has access, not how they sign in. Pair it with [required single sign-on](./authentication.md#requiring-single-sign-on) to have both.
+SCIM manages who has access, not how they sign in. Pair it with [single sign-on](./identity-provider.md), and [require it](./authentication.md#requiring-single-sign-on), to have both.
 
 ## Connecting an identity provider
 
 The identity provider calls SolidPing, so the server needs an `https://` address it can reach, set as its base URL.
 
-An **owner** opens **Organization → Settings → User provisioning (SCIM)** and names a token, chooses when it expires, and selects **Create a token**. The card shows two values to copy into the identity provider:
+An **owner** opens **Organization → Identity provider → User provisioning (SCIM)** and names a token, chooses when it expires, and selects **Create a token**. The card shows two values to copy into the identity provider:
 
 - the address, `https://solidping.acme.com/api/v1/orgs/acme/scim/v2`;
 - the token, `scim_...`, shown once. It works on the SCIM address of this organization and nowhere else.

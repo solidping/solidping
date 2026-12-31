@@ -22,7 +22,8 @@
     "activation": "アクティベーション",
     "usage": "使用状況",
     "regions": "リージョン",
-    "auditStreams": "監査ストリーム"
+    "auditStreams": "監査ストリーム",
+    "identityProvider": "ID プロバイダー"
   },
   "tabGroups": {
     "general": "一般",
@@ -122,11 +123,6 @@
       "botToken": "Bot トークン",
       "tenantId": "テナント ID",
       "displayName": "表示名",
-      "issuerUrl": "発行者 URL",
-      "scopes": "スコープ",
-      "emailClaim": "メールクレーム",
-      "nameClaim": "名前クレーム",
-      "avatarClaim": "アバタークレーム",
       "idpMetadataUrl": "IdP メタデータ URL",
       "idpMetadataXml": "IdP メタデータ XML",
       "spEntityId": "SP エンティティ ID の上書き",
@@ -138,19 +134,11 @@
       "bindDn": "Bind DN",
       "bindPassword": "Bind パスワード",
       "baseDn": "Base DN",
-      "userFilter": "ユーザー検索フィルター",
-      "groupsClaim": "グループクレーム",
-      "superAdminGroups": "スーパー管理者グループ",
-      "orgAdminGroups": "組織管理者グループ"
+      "userFilter": "ユーザー検索フィルター"
     },
     "fieldHelp": {
       "tenantId": "自分の Entra ディレクトリ（テナント）ID、または検証済みドメイン。空のままにすると「common」（マルチテナント）になります。「organizations」や「consumers」でアカウント種別を制限できます。",
       "displayName": "ログインボタンに表示されます。例: 「会社の IdP で続行」。空の場合は「SSO」が既定になります。",
-      "issuerUrl": "OIDC 発行者の URL。例: https://idp.example.com/realms/acme。ディスカバリーは「{発行者 URL}/.well-known/openid-configuration」に対して行われます。末尾のスラッシュは任意です。SolidPing はプロバイダーが公表する発行者を使用します。",
-      "scopes": "スペース区切りの OAuth2 スコープ。「openid」は常に含まれます。空の場合は「openid email profile」が既定になります。",
-      "emailClaim": "ユーザーのメールに使用する ID トークンのクレーム。既定は「email」。",
-      "nameClaim": "ユーザーの表示名に使用する ID トークンのクレーム。既定は「name」。",
-      "avatarClaim": "ユーザーのアバター URL に使用する ID トークンのクレーム。既定は「picture」。",
       "idpMetadataUrl": "IdP のメタデータ URL。SSO エンドポイントと署名証明書を知るために取得（およびキャッシュ）されます。下にメタデータ XML を直接貼り付ける場合は空にしてください。",
       "idpMetadataXml": "貼り付けた IdP メタデータ XML。設定すると上記 URL の取得の代わりに使用されます。両方を指定した場合は URL より優先されます。",
       "spEntityId": "この SP のメタデータで公表されるエンティティ ID を上書きします。空の場合は下のメタデータ URL が既定になります。",
@@ -161,10 +149,7 @@
       "insecureSkipVerify": "TLS 証明書の検証をスキップします。自己署名証明書に対するテストにのみ使用してください。中間者攻撃が可能になります。",
       "bindDn": "ディレクトリを検索するサービスアカウントの識別名（DN）。例: cn=admin,dc=example,dc=com。空のままにすると匿名（未認証）の検索 bind になります。",
       "baseDn": "ユーザーを検索する起点の DN。例: ou=people,dc=example,dc=com。",
-      "userFilter": "送信されたユーザー名に対する「%s」プレースホルダーを 1 つ含む LDAP フィルターテンプレート（置換前にエスケープされます）。例: (sAMAccountName=%s)。空の場合は (mail=%s) が既定になります。",
-      "groupsClaim": "ユーザーのグループを列挙する ID トークンのクレーム。配列、文字列、またはスペース区切りの文字列。既定は「groups」。",
-      "superAdminGroups": "メンバーがこのインスタンスのスーパー管理者になるグループ（カンマ区切り）。ログインごとに同期されます。空にすると無効になります。",
-      "orgAdminGroups": "メンバーがサインイン先の組織で管理者ロールを得るグループ（カンマ区切り）。空にすると無効になります。"
+      "userFilter": "送信されたユーザー名に対する「%s」プレースホルダーを 1 つ含む LDAP フィルターテンプレート（置換前にエスケープされます）。例: (sAMAccountName=%s)。空の場合は (mail=%s) が既定になります。"
     },
     "localLogin": {
       "title": "ローカルログイン",

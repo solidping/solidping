@@ -100,9 +100,10 @@ func (s *Service) ListSSOIdentities(ctx context.Context, connectionUID string) (
 	return db.ListSSOIdentitiesOn(ctx, s.db, connectionUID)
 }
 
-// ListSSOIdentitiesByUser lists the links of an account.
-func (s *Service) ListSSOIdentitiesByUser(ctx context.Context, userUID string) ([]*models.SSOIdentity, error) {
-	return db.ListSSOIdentitiesByUserOn(ctx, s.db, userUID)
+// ListSSOIdentitiesByUsers lists the links of these accounts, each with the
+// name and the organization of its connection.
+func (s *Service) ListSSOIdentitiesByUsers(ctx context.Context, userUIDs []string) ([]*models.SSOIdentity, error) {
+	return db.ListSSOIdentitiesByUsersOn(ctx, s.db, userUIDs)
 }
 
 // SaveSSOIdentity inserts a link, or records a new sign-in with it.

@@ -146,13 +146,17 @@ func (s *Service) organization(ctx context.Context, orgSlug string) (*models.Org
 type memberData struct {
 	passkeys  prefetchedPasskeys
 	providers map[string][]*models.UserProvider
+	links     map[string][]*models.SSOIdentity
 	pats      []*models.UserToken
 	grants    []*models.UserToken
 	activity  map[string]db.UserTokenActivity
 }
 
 func (s *Service) loadData(ctx context.Context, orgUID string, userUIDs []string) (*memberData, error) {
-	data := &memberData{passkeys: prefetchedPasskeys{}, providers: map[string][]*models.UserProvider{}}
+	data := &memberData{
+		passkeys: prefetchedPasskeys{}, providers: map[string][]*models.UserProvider{},
+		links: map[string][]*models.SSOIdentity{},
+	}
 
 	passkeys, err := s.db.ListUserPasskeysByUsers(ctx, userUIDs)
 	if err != nil {
@@ -170,6 +174,15 @@ func (s *Service) loadData(ctx context.Context, orgUID string, userUIDs []string
 
 	for _, provider := range providers {
 		data.providers[provider.UserUID] = append(data.providers[provider.UserUID], provider)
+	}
+
+	links, err := s.db.ListSSOIdentitiesByUsers(ctx, userUIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list single sign-on links: %w", err)
+	}
+
+	for _, link := range links {
+		data.links[link.UserUID] = append(data.links[link.UserUID], link)
 	}
 
 	tokens, err := s.db.ListOrgTokensByType(ctx, orgUID,
@@ -262,7 +275,7 @@ func buildRow(
 		Name:          user.Name,
 		Role:          string(member.Role),
 		RoleSource:    member.RoleSource,
-		SignInMethods: signInMethods(user, len(passkeys), data.providers[user.UID]),
+		SignInMethods: signInMethods(user, len(passkeys), data.providers[user.UID], data.links[user.UID]),
 		TwoFactor: TwoFactor{
 			Enabled:  auth.HasSecondFactor(ctx, data.passkeys, user),
 			TOTP:     user.TOTPEnabled,
@@ -279,7 +292,9 @@ func buildRow(
 }
 
 // signInMethods lists the ways the account can actually sign in.
-func signInMethods(user *models.User, passkeys int, providers []*models.UserProvider) []string {
+func signInMethods(
+	user *models.User, passkeys int, providers []*models.UserProvider, links []*models.SSOIdentity,
+) []string {
 	methods := []string{}
 
 	if user.PasswordHash != nil && *user.PasswordHash != "" {
@@ -301,6 +316,10 @@ func signInMethods(user *models.User, passkeys int, providers []*models.UserProv
 		case models.ProviderTypeTwitter, models.ProviderTypeSlack:
 			// Linked accounts that are not sign-in methods of this server.
 		}
+	}
+
+	for _, link := range links {
+		federated = append(federated, link.SignInMethod())
 	}
 
 	sort.Strings(federated)

@@ -1,0 +1,161 @@
+{
+  "intro": "Lassen Sie Personen sich mit den Konten Ihres Unternehmens anmelden: Okta, Microsoft Entra ID, Google Workspace, Keycloak oder jeder andere OpenID-Connect-Anbieter.",
+  "serverIntro": "Der Identitätsanbieter, mit dem sich alle an diesem Server anmelden können. Eine Organisation kann in ihren Einstellungen auch einen eigenen haben.",
+  "ownerOnly": "Nur ein Inhaber kann die Domains und den Identitätsanbieter einrichten.",
+  "failed": "Die Änderung konnte nicht gespeichert werden",
+  "domains": {
+    "title": "Domains",
+    "description": "Weisen Sie nach, dass die Domain Ihrem Unternehmen gehört. Personen mit einer Adresse auf einer verifizierten Domain können dann Ihren Identitätsanbieter nutzen.",
+    "label": "Domain",
+    "add": "Domain hinzufügen",
+    "status": {
+      "pending": "Wartet auf den DNS-Eintrag",
+      "verified": "Verifiziert",
+      "failing": "DNS-Eintrag fehlt"
+    },
+    "record": "DNS-Eintrag",
+    "recordHelp": "Legen Sie diesen Eintrag bei Ihrem DNS-Anbieter an und lassen Sie ihn bestehen: Er wird täglich geprüft. Der Wert ändert sich nicht. Sie können ihn also an die Person schicken, die Ihr DNS verwaltet, und später zurückkommen.",
+    "recordHost": "Manche DNS-Anbieter erwarten den Namen ohne die Domain:",
+    "check": "Jetzt prüfen",
+    "result": {
+      "missing": "Kein Eintrag gefunden. Es kann einige Minuten dauern, bis ein neuer Eintrag sichtbar ist.",
+      "mismatch": "Der Eintrag enthält einen anderen Wert: {{values}}",
+      "error": "Die DNS-Server dieser Domain haben nicht geantwortet. Versuchen Sie es in einigen Minuten erneut."
+    },
+    "failing": "Der DNS-Eintrag ist nicht mehr vorhanden. Stellen Sie ihn vor dem {{date}} wieder her. Danach kann sich niemand auf dieser Domain mehr über Ihren Identitätsanbieter anmelden.",
+    "removeTitle": "{{domain}} entfernen?",
+    "removeDescription": "Personen auf dieser Domain können sich nicht mehr über Ihren Identitätsanbieter anmelden. Ihre Konten bleiben bestehen."
+  },
+  "connection": {
+    "title": "Verbindung",
+    "description": "Neue Einstellungen gelten erst, wenn eine Testanmeldung erfolgreich war.",
+    "active": "In Verwendung",
+    "inactive": "Noch nicht in Verwendung",
+    "changes": "Änderungen zu testen",
+    "name": "Name",
+    "nameHelp": "Wird auf der Anmeldeschaltfläche angezeigt.",
+    "setUp": "Einrichten",
+    "addresses": "Tragen Sie diese Adressen bei Ihrem Anbieter ein",
+    "loginUriHelp": "Optional. Eine Kachel in Okta oder My Apps kann dann die Anmeldung starten.",
+    "provider": "Anbieter",
+    "otherProvider": "Anderer (OpenID Connect)",
+    "oktaAddress": "Okta-Adresse",
+    "entraTenant": "Verzeichnis-ID (Mandant)",
+    "keycloakAddress": "Keycloak-Adresse",
+    "realm": "Realm",
+    "secretKept": "Leer lassen, um das aktuelle Secret zu behalten.",
+    "secretExpiresOn": "Ablaufdatum des Client-Secrets",
+    "secretExpiresOnHelp": "Optional. Die Inhaber erhalten 30, 7 und 1 Tage vorher eine E-Mail.",
+    "serverSecretExpiresOnHelp": "Optional. Die Super-Admins erhalten 30, 7 und 1 Tage vorher eine E-Mail.",
+    "advanced": "Erweitert",
+    "environment": "Durch die Umgebung oder die Konfigurationsdatei des Servers festgelegt.",
+    "saveAndTest": "Speichern und testen",
+    "draft": "Diese Einstellungen werden noch nicht verwendet. Testen Sie sie und nehmen Sie sie dann in Betrieb.",
+    "draftOver": "Alle melden sich noch mit den bisherigen Einstellungen an. Testen Sie die neuen und nehmen Sie sie dann in Betrieb.",
+    "tested": "Die Testanmeldung war erfolgreich. Nehmen Sie diese Einstellungen in Betrieb, wenn Sie bereit sind.",
+    "test": "Anmeldung testen",
+    "activate": "In Betrieb nehmen",
+    "activated": "Der Identitätsanbieter ist in Betrieb",
+    "discard": "Verwerfen",
+    "linkedAccounts": "Verknüpfte Konten: {{total}}",
+    "deleteTitle": "Diese Verbindung löschen?",
+    "deleteDescription": "Niemand kann sich mehr mit diesem Identitätsanbieter anmelden. Die Konten bleiben bestehen, mit ihren anderen Anmeldemethoden."
+  },
+  "test": {
+    "passed": "Die Testanmeldung war erfolgreich",
+    "refused": "Die Einstellungen stimmen, aber diese Person würde abgelehnt",
+    "failed": "Die Testanmeldung ist fehlgeschlagen",
+    "unfinished": "Die Testanmeldung wurde nicht abgeschlossen. Starten Sie sie erneut.",
+    "account": {
+      "create": "Eine Anmeldung würde ein Konto für {{email}} anlegen.",
+      "link": "Eine Anmeldung würde das vorhandene Konto von {{email}} öffnen und verknüpfen.",
+      "open": "Eine Anmeldung würde das Konto von {{email}} öffnen, das bereits verknüpft ist."
+    },
+    "cleaned": "Passwort, Sitzungen und API-Tokens dieses Kontos würden zuerst entfernt, da seine Adresse nie bestätigt wurde.",
+    "membership": {
+      "member": "Diese Person ist bereits Mitglied der Organisation.",
+      "joins": "Sie würde der Organisation beitreten. Rolle: {{role}}.",
+      "request": "Ein Admin müsste ihre Beitrittsanfrage genehmigen."
+    },
+    "roles": {
+      "super_admin": "Sie wäre Super-Admin dieses Servers.",
+      "org_admin": "Sie wäre Admin der Organisation, bei der sie sich anmeldet."
+    },
+    "claims": "Vom Anbieter erhaltene Claims"
+  },
+  "joining": {
+    "title": "Neue Mitglieder",
+    "description": "Was geschieht, wenn sich jemand auf einer verifizierten Domain zum ersten Mal anmeldet.",
+    "role": "Rolle",
+    "mode": "Zugang",
+    "auto": "Tritt sofort bei",
+    "approval": "Ein Admin genehmigt"
+  },
+  "refusals": {
+    "title": "Abgelehnte Anmeldungen",
+    "description": "Die letzten 20. Die Person sieht nur die Referenz, die sie Ihnen geben soll.",
+    "empty": "Es wurde keine Anmeldung abgelehnt.",
+    "reference": "Referenz: {{reference}}",
+    "decide": "Entscheiden",
+    "decideTitle": "Wem gehört {{email}} jetzt?",
+    "decideDescription": "Ihr Identitätsanbieter gibt diese Adresse einem anderen Konto als dem, das sich hier angemeldet hat.",
+    "samePerson": "Derselben Person",
+    "samePersonHelp": "Ihr Konto wurde beim Anbieter neu angelegt. Sie erhält ihr SolidPing-Konto zurück.",
+    "newPerson": "Jemand anderem",
+    "newPersonHelp": "Diese Person erhält ein neues SolidPing-Konto. Das bisherige bleibt bestehen, ohne diese Adresse.",
+    "decided": "Diese Person kann sich jetzt anmelden"
+  },
+  "fields": {
+    "scopes": "Scopes",
+    "emailClaim": "E-Mail-Claim",
+    "nameClaim": "Name-Claim",
+    "avatarClaim": "Avatar-Claim",
+    "groupsClaim": "Gruppen-Claim",
+    "superAdminGroups": "Super-Admin-Gruppen",
+    "orgAdminGroups": "Organisations-Admin-Gruppen"
+  },
+  "help": {
+    "scopes": "Durch Leerzeichen getrennte OAuth2-Scopes. \"openid\" ist immer enthalten. Standardmäßig \"openid email profile\", wenn leer.",
+    "emailClaim": "ID-Token-Claim für die E-Mail-Adresse des Benutzers. Standardmäßig \"email\".",
+    "nameClaim": "ID-Token-Claim für den Anzeigenamen des Benutzers. Standardmäßig \"name\".",
+    "avatarClaim": "ID-Token-Claim für die Avatar-URL des Benutzers. Standardmäßig \"picture\".",
+    "groupsClaim": "Claim des ID-Tokens mit den Gruppen des Benutzers: ein Array, ein String oder ein durch Leerzeichen getrennter String. Standard ist „groups“.",
+    "superAdminGroups": "Kommagetrennte Gruppen, deren Mitglieder Super-Admins der Instanz sind, bei jeder Anmeldung abgeglichen. Leer schaltet es ab.",
+    "orgAdminGroups": "Kommagetrennte Gruppen, deren Mitglieder die Admin-Rolle in der Organisation erhalten, bei der sie sich anmelden. Leer schaltet es ab."
+  },
+  "reasons": {
+    "ISSUER_UNREACHABLE": "Der Anbieter ist vom Server aus nicht erreichbar.",
+    "ISSUER_PRIVATE_ADDRESS": "Der Anbieter liegt in einem privaten Netzwerk, das dieser Server nicht aufruft.",
+    "ISSUER_INVALID": "Diese Adresse antwortet nicht wie ein OpenID-Connect-Anbieter.",
+    "ISSUER_MISMATCH": "Der Anbieter nennt eine andere Adresse als Issuer.",
+    "SECRET_REFUSED": "Der Anbieter hat das Client-Secret abgelehnt. Es ist möglicherweise falsch oder abgelaufen.",
+    "CODE_REFUSED": "Der Anbieter hat den Abschluss der Anmeldung abgelehnt. Prüfen Sie dort die Redirect URI.",
+    "TOKEN_INVALID": "Die Antwort des Anbieters konnte nicht überprüft werden.",
+    "PROVIDER_ERROR": "Der Anbieter hat die Anmeldung abgelehnt.",
+    "EMAIL_MISSING": "Der Anbieter hat keine E-Mail-Adresse gesendet. Fügen Sie der Anwendung den Claim email hinzu.",
+    "EMAIL_NOT_VERIFIED": "Laut Anbieter ist diese E-Mail-Adresse nicht verifiziert.",
+    "INTERNAL": "Auf dem Server ist ein Fehler aufgetreten.",
+    "EMAIL_OUTSIDE_DOMAINS": "Diese E-Mail-Adresse liegt nicht auf einer verifizierten Domain.",
+    "HOSTED_DOMAIN_MISMATCH": "Dieses Google-Konto gehört nicht zu einem Google Workspace Ihrer verifizierten Domains.",
+    "ACCOUNT_PROTECTED": "Dieses Konto kann sich nicht über den Anbieter einer Organisation anmelden.",
+    "OTHER_PERSON": "Diese Adresse gehörte zu einem anderen Konto beim Anbieter.",
+    "DEPROVISIONED": "Der Anbieter hat diese Person aus der Organisation entfernt.",
+    "NO_SEAT": "Diese Person konnte nicht beitreten: Die Organisation hat keinen freien Platz mehr.",
+    "SETTINGS_CHANGED": "Die Einstellungen haben sich während der Anmeldung geändert. Beginnen Sie erneut."
+  },
+  "errors": {
+    "INVALID_DOMAIN": "Geben Sie eine Domain wie acme.com ein.",
+    "PUBLIC_DOMAIN": "Viele Personen teilen sich diese Domain. Geben Sie die Domain Ihres Unternehmens ein.",
+    "TOO_MANY_DOMAINS": "Sie haben die maximale Anzahl an Domains erreicht.",
+    "DOMAIN_EXISTS": "Diese Domain steht bereits in der Liste.",
+    "DOMAIN_HELD": "Eine andere Organisation hat diese Domain verifiziert. Sie können sie übernehmen, sobald deren DNS-Eintrag weg und Ihrer vorhanden ist.",
+    "CONNECTION_REQUIRED": "Die Mitglieder müssen sich mit diesem Identitätsanbieter anmelden. Heben Sie diese Pflicht zuerst auf.",
+    "REQUIRED": "Füllen Sie dieses Feld aus.",
+    "INVALID_ISSUER": "Geben Sie eine Adresse wie https://sso.acme.com ein.",
+    "ISSUER_NOT_HTTPS": "Die Adresse muss mit https:// beginnen.",
+    "SHARED_ISSUER": "Bei diesem Anbieter kann jeder ein Konto haben. Verwenden Sie den Ihres Unternehmens.",
+    "TENANT_ID_REQUIRED": "Geben Sie die ID Ihres Mandanten ein, zum Beispiel 0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0.",
+    "TOO_LONG": "Das ist zu lang.",
+    "INVALID_NAME": "Geben Sie einen Namen mit höchstens 100 Zeichen ein."
+  }
+}

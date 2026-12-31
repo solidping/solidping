@@ -192,7 +192,8 @@
     "signOutOthersConfirm": "Disconnetti le altre",
     "signOutOthersSuccess_one": "{{count}} altra sessione disconnessa",
     "signOutOthersSuccess_other": "{{count}} altre sessioni disconnesse",
-    "failedSignOutOthers": "Disconnessione delle altre sessioni non riuscita"
+    "failedSignOutOthers": "Disconnessione delle altre sessioni non riuscita",
+    "methodOrgOidc": "SSO dell'organizzazione"
   },
   "organizations": {
     "title": "Organizzazioni",

@@ -190,7 +190,8 @@
     "signOutOthersDescription_other": "다른 {{count}}개 세션을 로그아웃하지만, 이 기기의 세션은 활성 상태로 유지됩니다.",
     "signOutOthersConfirm": "다른 세션 로그아웃",
     "signOutOthersSuccess_other": "다른 {{count}}개 세션을 로그아웃했습니다",
-    "failedSignOutOthers": "다른 세션 로그아웃 실패"
+    "failedSignOutOthers": "다른 세션 로그아웃 실패",
+    "methodOrgOidc": "조직 SSO"
   },
   "organizations": {
     "title": "조직",

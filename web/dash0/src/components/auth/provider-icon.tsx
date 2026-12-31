@@ -185,6 +185,7 @@ const PROVIDER_ICONS: Record<string, React.FC<{ className?: string }>> = {
   discord: DiscordIcon,
   telegram: TelegramIcon,
   oidc: OIDCIcon,
+  org: OIDCIcon,
   saml: SAMLIcon,
 };
 

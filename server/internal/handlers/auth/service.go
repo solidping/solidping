@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -3458,7 +3459,7 @@ func (s *Service) RequestPasswordReset(
 	var ssoProviderLabel string
 
 	if !hasPassword {
-		providers, err := s.db.ListUserProvidersByUser(ctx, user.UID)
+		labels, err := s.providerLabels(ctx, user.UID)
 		if err != nil {
 			slog.WarnContext(ctx, "Failed to list user providers for password reset",
 				"error", err, "userUID", user.UID)
@@ -3466,11 +3467,11 @@ func (s *Service) RequestPasswordReset(
 			return successMsg, nil
 		}
 
-		if len(providers) == 0 {
+		if len(labels) == 0 {
 			return successMsg, nil
 		}
 
-		ssoProviderLabel = loc.ListOr(s.providerLabels(providers))
+		ssoProviderLabel = loc.ListOr(labels)
 	}
 
 	// Per-user cap: drop silently above the limit. Returning success keeps
@@ -3644,23 +3645,30 @@ func (s *Service) providerLabel(providerType models.ProviderType) string {
 // alphabetically so the email is deterministic regardless of the order
 // ListUserProvidersByUser happens to return (created_at DESC, which ties when
 // two providers are linked in the same request).
-func (s *Service) providerLabels(providers []*models.UserProvider) []string {
-	seen := make(map[string]bool, len(providers))
-	labels := make([]string, 0, len(providers))
-
-	for _, p := range providers {
-		label := s.providerLabel(p.ProviderType)
-		if seen[label] {
-			continue
-		}
-
-		seen[label] = true
-		labels = append(labels, label)
+func (s *Service) providerLabels(ctx context.Context, userUID string) ([]string, error) {
+	providers, err := s.db.ListUserProvidersByUser(ctx, userUID)
+	if err != nil {
+		return nil, fmt.Errorf("list providers: %w", err)
 	}
 
-	sort.Strings(labels)
+	links, err := s.db.ListSSOIdentitiesByUsers(ctx, []string{userUID})
+	if err != nil {
+		return nil, fmt.Errorf("list single sign-on links: %w", err)
+	}
 
-	return labels
+	labels := make([]string, 0, len(providers)+len(links))
+
+	for _, provider := range providers {
+		labels = append(labels, s.providerLabel(provider.ProviderType))
+	}
+
+	for _, link := range links {
+		labels = append(labels, link.Connection.Name)
+	}
+
+	slices.Sort(labels)
+
+	return slices.Compact(labels), nil
 }
 
 // bumpCounter atomically counts one attempt against the global counter at

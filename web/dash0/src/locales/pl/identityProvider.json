@@ -1,0 +1,161 @@
+{
+  "intro": "Pozwól ludziom logować się kontami firmowymi: Okta, Microsoft Entra ID, Google Workspace, Keycloak lub dowolny inny dostawca OpenID Connect.",
+  "serverIntro": "Dostawca tożsamości, za pomocą którego każdy może zalogować się na tym serwerze. Organizacja może też mieć własnego, w swoich ustawieniach.",
+  "ownerOnly": "Tylko właściciel może skonfigurować domeny i dostawcę tożsamości.",
+  "failed": "Nie udało się zapisać zmiany",
+  "domains": {
+    "title": "Domeny",
+    "description": "Udowodnij, że domena należy do Twojej firmy. Osoby z adresem w zweryfikowanej domenie będą mogły używać Twojego dostawcy tożsamości.",
+    "label": "Domena",
+    "add": "Dodaj domenę",
+    "status": {
+      "pending": "Oczekiwanie na rekord DNS",
+      "verified": "Zweryfikowana",
+      "failing": "Brak rekordu DNS"
+    },
+    "record": "Rekord DNS",
+    "recordHelp": "Utwórz ten rekord u swojego dostawcy DNS i pozostaw go: jest sprawdzany codziennie. Wartość się nie zmienia, więc możesz wysłać ją osobie, która zarządza Twoim DNS, i wrócić później.",
+    "recordHost": "Niektórzy dostawcy DNS wymagają nazwy bez domeny:",
+    "check": "Sprawdź teraz",
+    "result": {
+      "missing": "Nie znaleziono rekordu. Nowy rekord może pojawić się dopiero po kilku minutach.",
+      "mismatch": "Rekord zawiera inną wartość: {{values}}",
+      "error": "Serwery DNS tej domeny nie odpowiedziały. Spróbuj ponownie za kilka minut."
+    },
+    "failing": "Rekordu DNS już nie ma. Przywróć go przed {{date}}. Potem nikt z tej domeny nie zaloguje się przez Twojego dostawcę tożsamości.",
+    "removeTitle": "Usunąć {{domain}}?",
+    "removeDescription": "Osoby z tej domeny nie będą już mogły logować się przez Twojego dostawcę tożsamości. Ich konta pozostaną."
+  },
+  "connection": {
+    "title": "Połączenie",
+    "description": "Nowe ustawienia są używane dopiero po udanym logowaniu testowym.",
+    "active": "W użyciu",
+    "inactive": "Jeszcze nie w użyciu",
+    "changes": "Zmiany do przetestowania",
+    "name": "Nazwa",
+    "nameHelp": "Widoczna na przycisku logowania.",
+    "setUp": "Skonfiguruj",
+    "addresses": "Wprowadź te adresy u swojego dostawcy",
+    "loginUriHelp": "Opcjonalnie. Kafelek w Okta lub My Apps może wtedy rozpocząć logowanie.",
+    "provider": "Dostawca",
+    "otherProvider": "Inny (OpenID Connect)",
+    "oktaAddress": "Adres Okta",
+    "entraTenant": "Identyfikator katalogu (dzierżawy)",
+    "keycloakAddress": "Adres Keycloak",
+    "realm": "Realm",
+    "secretKept": "Pozostaw puste, aby zachować obecny.",
+    "secretExpiresOn": "Data wygaśnięcia sekretu klienta",
+    "secretExpiresOnHelp": "Opcjonalnie. Właściciele dostaną e-mail 30, 7 i 1 dni wcześniej.",
+    "serverSecretExpiresOnHelp": "Opcjonalnie. Superadministratorzy dostaną e-mail 30, 7 i 1 dni wcześniej.",
+    "advanced": "Zaawansowane",
+    "environment": "Ustawione przez środowisko lub plik konfiguracyjny serwera.",
+    "saveAndTest": "Zapisz i przetestuj",
+    "draft": "Te ustawienia nie są jeszcze używane. Przetestuj je, a potem włącz.",
+    "draftOver": "Wszyscy nadal logują się przy użyciu poprzednich ustawień. Przetestuj nowe, a potem je włącz.",
+    "tested": "Logowanie testowe się powiodło. Włącz te ustawienia, kiedy zechcesz.",
+    "test": "Przetestuj logowanie",
+    "activate": "Włącz",
+    "activated": "Dostawca tożsamości jest w użyciu",
+    "discard": "Odrzuć",
+    "linkedAccounts": "Połączone konta: {{total}}",
+    "deleteTitle": "Usunąć to połączenie?",
+    "deleteDescription": "Nikt nie będzie już mógł zalogować się przez tego dostawcę tożsamości. Konta pozostaną, wraz z innymi metodami logowania."
+  },
+  "test": {
+    "passed": "Logowanie testowe się powiodło",
+    "refused": "Ustawienia są poprawne, ale ta osoba zostałaby odrzucona",
+    "failed": "Logowanie testowe się nie powiodło",
+    "unfinished": "Logowanie testowe nie zostało ukończone. Rozpocznij je ponownie.",
+    "account": {
+      "create": "Logowanie utworzyłoby konto dla {{email}}.",
+      "link": "Logowanie otworzyłoby istniejące konto {{email}} i połączyło je.",
+      "open": "Logowanie otworzyłoby konto {{email}}, które jest już połączone."
+    },
+    "cleaned": "Hasło, sesje i tokeny API tego konta zostałyby najpierw usunięte, ponieważ jego adres nigdy nie został potwierdzony.",
+    "membership": {
+      "member": "Ta osoba jest już członkiem organizacji.",
+      "joins": "Ta osoba dołączyłaby do organizacji. Rola: {{role}}.",
+      "request": "Administrator musiałby zatwierdzić jej prośbę o dołączenie."
+    },
+    "roles": {
+      "super_admin": "Ta osoba byłaby superadministratorem tego serwera.",
+      "org_admin": "Ta osoba byłaby administratorem organizacji, do której się loguje."
+    },
+    "claims": "Claimy otrzymane od dostawcy"
+  },
+  "joining": {
+    "title": "Nowi członkowie",
+    "description": "Co się dzieje, gdy ktoś ze zweryfikowanej domeny loguje się po raz pierwszy.",
+    "role": "Rola",
+    "mode": "Dostęp",
+    "auto": "Dołącza od razu",
+    "approval": "Administrator zatwierdza"
+  },
+  "refusals": {
+    "title": "Odrzucone logowania",
+    "description": "Ostatnie 20. Osoba widzi tylko numer referencyjny, który ma Ci podać.",
+    "empty": "Nie odrzucono żadnego logowania.",
+    "reference": "Numer referencyjny: {{reference}}",
+    "decide": "Zdecyduj",
+    "decideTitle": "Do kogo należy teraz {{email}}?",
+    "decideDescription": "Twój dostawca tożsamości przypisuje ten adres innemu kontu niż to, które logowało się tutaj.",
+    "samePerson": "Do tej samej osoby",
+    "samePersonHelp": "Jej konto utworzono ponownie u dostawcy. Odzyska swoje konto SolidPing.",
+    "newPerson": "Do kogoś innego",
+    "newPersonHelp": "Ta osoba dostanie nowe konto SolidPing. Poprzednie pozostanie, bez tego adresu.",
+    "decided": "Ta osoba może się teraz zalogować"
+  },
+  "fields": {
+    "scopes": "Zakresy",
+    "emailClaim": "Pole e-mail",
+    "nameClaim": "Pole nazwy",
+    "avatarClaim": "Pole awatara",
+    "groupsClaim": "Pole grup",
+    "superAdminGroups": "Grupy superadministratorów",
+    "orgAdminGroups": "Grupy administratorów organizacji"
+  },
+  "help": {
+    "scopes": "Zakresy OAuth2 oddzielone spacjami. „openid” jest zawsze uwzględniany. Domyślnie „openid email profile”, gdy puste.",
+    "emailClaim": "Pole tokenu ID używane jako adres e-mail użytkownika. Domyślnie „email”.",
+    "nameClaim": "Pole tokenu ID używane jako nazwa wyświetlana użytkownika. Domyślnie „name”.",
+    "avatarClaim": "Pole tokenu ID używane jako URL awatara użytkownika. Domyślnie „picture”.",
+    "groupsClaim": "Pole tokenu ID zawierające grupy użytkownika: tablica, ciąg lub ciąg oddzielony spacjami. Domyślnie „groups”.",
+    "superAdminGroups": "Grupy oddzielone przecinkami, których członkowie są superadministratorami instancji, synchronizowane przy każdym logowaniu. Puste wyłącza tę funkcję.",
+    "orgAdminGroups": "Grupy oddzielone przecinkami, których członkowie otrzymują rolę administratora w organizacji, do której się logują. Puste wyłącza tę funkcję."
+  },
+  "reasons": {
+    "ISSUER_UNREACHABLE": "Dostawca jest nieosiągalny z serwera.",
+    "ISSUER_PRIVATE_ADDRESS": "Dostawca znajduje się w sieci prywatnej, z którą ten serwer się nie łączy.",
+    "ISSUER_INVALID": "Ten adres nie odpowiada jak dostawca OpenID Connect.",
+    "ISSUER_MISMATCH": "Dostawca podaje inny adres jako issuer.",
+    "SECRET_REFUSED": "Dostawca odrzucił sekret klienta. Może być błędny lub mógł wygasnąć.",
+    "CODE_REFUSED": "Dostawca odmówił dokończenia logowania. Sprawdź jego redirect URI.",
+    "TOKEN_INVALID": "Nie udało się zweryfikować odpowiedzi dostawcy.",
+    "PROVIDER_ERROR": "Dostawca odrzucił logowanie.",
+    "EMAIL_MISSING": "Dostawca nie przesłał adresu e-mail. Dodaj claim email do aplikacji.",
+    "EMAIL_NOT_VERIFIED": "Dostawca informuje, że ten adres e-mail nie jest zweryfikowany.",
+    "INTERNAL": "Coś poszło nie tak na serwerze.",
+    "EMAIL_OUTSIDE_DOMAINS": "Ten adres e-mail nie należy do zweryfikowanej domeny.",
+    "HOSTED_DOMAIN_MISMATCH": "To konto Google nie należy do Google Workspace Twoich zweryfikowanych domen.",
+    "ACCOUNT_PROTECTED": "To konto nie może logować się przez dostawcę organizacji.",
+    "OTHER_PERSON": "Ten adres należał do innego konta u dostawcy.",
+    "DEPROVISIONED": "Dostawca usunął tę osobę z organizacji.",
+    "NO_SEAT": "Ta osoba nie mogła dołączyć: w organizacji nie ma już wolnych miejsc.",
+    "SETTINGS_CHANGED": "Ustawienia zmieniły się w trakcie logowania. Zacznij od nowa."
+  },
+  "errors": {
+    "INVALID_DOMAIN": "Podaj domenę, na przykład acme.com.",
+    "PUBLIC_DOMAIN": "Z tej domeny korzysta wiele osób. Podaj domenę swojej firmy.",
+    "TOO_MANY_DOMAINS": "Osiągnięto maksymalną liczbę domen.",
+    "DOMAIN_EXISTS": "Ta domena jest już na liście.",
+    "DOMAIN_HELD": "Inna organizacja zweryfikowała tę domenę. Możesz ją przejąć, gdy jej rekord DNS zniknie, a Twój będzie na miejscu.",
+    "CONNECTION_REQUIRED": "Członkowie muszą logować się przez tego dostawcę tożsamości. Najpierw wyłącz ten wymóg.",
+    "REQUIRED": "Wypełnij to pole.",
+    "INVALID_ISSUER": "Podaj adres, na przykład https://sso.acme.com.",
+    "ISSUER_NOT_HTTPS": "Adres musi zaczynać się od https://.",
+    "SHARED_ISSUER": "U tego dostawcy każdy może mieć konto. Użyj dostawcy swojej firmy.",
+    "TENANT_ID_REQUIRED": "Podaj identyfikator swojej dzierżawy, na przykład 0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0.",
+    "TOO_LONG": "To jest za długie.",
+    "INVALID_NAME": "Podaj nazwę o długości najwyżej 100 znaków."
+  }
+}

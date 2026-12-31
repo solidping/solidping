@@ -89,7 +89,7 @@ export function ScimCard({ org }: { org: string }) {
   };
 
   return (
-    <Card className="mt-6" data-testid="scim-card">
+    <Card data-testid="scim-card">
       <CardHeader>
         <CardTitle>{t("settings.scim.title")}</CardTitle>
         <CardDescription>

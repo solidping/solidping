@@ -374,15 +374,20 @@ export function returnToOrg(returnTo: string, basepath: string): string | null {
 export function buildOAuthLoginUrl({
   org,
   providerType,
+  loginUrl,
   returnTo,
 }: {
   org: string;
   providerType: string;
+  /** The provider of an organization has its own address, which names the org. */
+  loginUrl?: string;
   returnTo?: string | null;
 }): string {
   const redirectURI = isOAuthAuthorizeReturnTo(returnTo)
     ? `${DASH_BASE}/orgs/${org}/login?returnTo=${encodeURIComponent(returnTo)}`
     : stripOAuthErrorParams(returnTo || `${DASH_BASE}/orgs/${org}`);
+
+  if (loginUrl) return `${loginUrl}?redirect_uri=${encodeURIComponent(redirectURI)}`;
 
   return `/api/v1/auth/${providerType}/login?org=${encodeURIComponent(org)}&redirect_uri=${encodeURIComponent(redirectURI)}`;
 }
@@ -404,6 +409,7 @@ export function buildOAuthLoginUrl({
 export function startOAuthLogin(params: {
   org: string;
   providerType: string;
+  loginUrl?: string;
   returnTo?: string | null;
 }): void {
   setLastAuthMethod(`oauth:${params.providerType}`);

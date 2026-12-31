@@ -3115,6 +3115,10 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 		api.POST("/test/generate-data", testHandler.GenerateData)
 		api.DELETE("/test/checks/all", testHandler.DeleteAllChecks)
 
+		txtRecords := &testapi.TXTRecords{}
+		s.sso.Resolver.LookupTXT = txtRecords.Over(s.sso.Resolver.LookupTXT)
+		api.PUT("/test/dns-txt", txtRecords.Set)
+
 		// Email design preview (spec D5): renders any shipped template with
 		// fixture data through the real formatter, so the design can be
 		// iterated on in a browser without round-tripping through SMTP.

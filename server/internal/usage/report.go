@@ -403,7 +403,7 @@ func builtinProviderTypes() []string {
 		string(models.ProviderTypeGoogle), string(models.ProviderTypeGitHub), string(models.ProviderTypeGitLab),
 		string(models.ProviderTypeMicrosoft), string(models.ProviderTypeTwitter), string(models.ProviderTypeSlack),
 		string(models.ProviderTypeDiscord), string(models.ProviderTypeSAML), string(models.ProviderTypeOIDC),
-		string(models.ProviderTypeLDAP),
+		string(models.ProviderTypeLDAP), models.SignInMethodOrgOIDC,
 	}
 }
 

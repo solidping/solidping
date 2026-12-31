@@ -74,6 +74,7 @@ import { oauthErrorMessage } from "@/lib/oauth-error";
 import { isEmailNotConfirmed, signInError } from "@/lib/sign-in-error";
 import { clearPendingLoginReturn } from "@/lib/pending-login-return";
 import { OAuthProviderButtons } from "@/components/auth/oauth-provider-buttons";
+import { SsoLookup } from "@/components/auth/sso-lookup";
 import { SignupLegalNotice } from "@/components/auth/signup-legal-notice";
 import { ProviderIcon } from "@/components/auth/provider-icon";
 import { PromotedMethodButton } from "@/components/auth/promoted-method-button";
@@ -179,7 +180,7 @@ function LoginPage() {
   const { t: tFeedback } = useTranslation("feedback");
   const deploymentMode = useDeploymentMode();
   const runMode = useRunMode();
-  const { data: providersData } = useProviders();
+  const { data: providersData } = useProviders(org);
   const providers = providersData?.providers;
   const registrationEnabled = providersData?.registrationEnabled;
   // /auth/providers carries the passkey flag alongside the provider list, so
@@ -806,6 +807,7 @@ function LoginPage() {
                         startOAuthLogin({
                           org,
                           providerType: promotedProvider.type,
+                          loginUrl: promotedProvider.loginUrl,
                           returnTo,
                         })
                       }
@@ -951,6 +953,16 @@ function LoginPage() {
                     {t("twoFactor.signInWithPasskey")}
                   </Button>
                 )
+              )}
+
+              {/* The page of an organization that has a provider shows its button. */}
+              {providersData?.ssoLookup && !providers?.some((p) => p.type === "org") && (
+                <SsoLookup
+                  org={org}
+                  email={emailOnly(email)}
+                  returnTo={returnTo}
+                  disabled={isLoading}
+                />
               )}
 
               {/* The live demo. Secondary to the real sign-in — an evaluator

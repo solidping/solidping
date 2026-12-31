@@ -21,7 +21,7 @@ const (
 	// AuthMethodOrgOIDC is a sign-in with the identity provider of an
 	// organization. It is never "oidc", the provider of the server: the provider
 	// of one organization would satisfy the requirement of another.
-	AuthMethodOrgOIDC = "org_oidc"
+	AuthMethodOrgOIDC = models.SignInMethodOrgOIDC
 
 	// connectionSessionMax bounds a session opened with the connection of an
 	// organization that sets no session length: the browser then goes through the

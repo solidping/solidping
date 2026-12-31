@@ -5772,6 +5772,8 @@ export function useDeleteResource(
 export interface AuthProvider {
   name: string;
   type: string;
+  /** Where the sign-in starts, for the provider of an organization ("org"). */
+  loginUrl?: string;
 }
 
 interface ProvidersResponse {
@@ -5780,6 +5782,8 @@ interface ProvidersResponse {
   passkeysEnabled?: boolean;
   // False while local password login is switched off (spec 2026-11-21-02).
   localLogin?: boolean;
+  // True when an organization has its own provider, found by email address.
+  ssoLookup?: boolean;
 }
 
 /**
@@ -5792,13 +5796,16 @@ interface ProvidersResponse {
  * to fetch the same endpoint a second time via `getAuthProviders()` purely
  * because this hook dropped `passkeysEnabled` on the floor — spec
  * 2026-09-09-02 surfaced the field instead of the duplicate request.
+ *
+ * With `org`, the list starts with the identity provider of that organization
+ * (spec 2026-12-31-01).
  */
-export function useProviders() {
+export function useProviders(org?: string) {
   return useQuery({
-    queryKey: ["providers"],
+    queryKey: ["providers", org ?? ""],
     queryFn: async () => {
       const response = await apiFetch<ProvidersResponse>(
-        "/api/v1/auth/providers",
+        `/api/v1/auth/providers${org ? `?org=${encodeURIComponent(org)}` : ""}`,
         { skipAuth: true },
       );
       return {
@@ -5807,6 +5814,7 @@ export function useProviders() {
         passkeysEnabled: response.passkeysEnabled || false,
         // Absent (an older server) means the password form is offered.
         localLogin: response.localLogin ?? true,
+        ssoLookup: response.ssoLookup ?? false,
       };
     },
     staleTime: Infinity,

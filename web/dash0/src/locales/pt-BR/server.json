@@ -22,7 +22,8 @@
     "activation": "Ativação",
     "usage": "Uso",
     "regions": "Regiões",
-    "auditStreams": "Fluxos de auditoria"
+    "auditStreams": "Fluxos de auditoria",
+    "identityProvider": "Provedor de identidade"
   },
   "tabGroups": {
     "general": "Geral",
@@ -122,11 +123,6 @@
       "botToken": "Token do bot",
       "tenantId": "Tenant ID",
       "displayName": "Nome de exibição",
-      "issuerUrl": "URL do emissor",
-      "scopes": "Escopos",
-      "emailClaim": "Email Claim",
-      "nameClaim": "Name Claim",
-      "avatarClaim": "Avatar Claim",
       "idpMetadataUrl": "IdP Metadata URL",
       "idpMetadataXml": "IdP Metadata XML",
       "spEntityId": "SP Entity ID Override",
@@ -138,19 +134,11 @@
       "bindDn": "Bind DN",
       "bindPassword": "Senha de bind",
       "baseDn": "Base DN",
-      "userFilter": "Filtro de busca de usuários",
-      "groupsClaim": "Groups Claim",
-      "superAdminGroups": "Grupos de superadministradores",
-      "orgAdminGroups": "Grupos de administradores da organização"
+      "userFilter": "Filtro de busca de usuários"
     },
     "fieldHelp": {
       "tenantId": "ID do diretório (locatário) do seu Entra, ou um domínio verificado. Deixe em branco para \"common\" (multilocatário). Use \"organizations\" ou \"consumers\" para restringir os tipos de conta.",
       "displayName": "Mostrado no botão de login, p. ex. \"Continuar com o IdP da empresa\". O padrão é \"SSO\" quando em branco.",
-      "issuerUrl": "O URL do emissor OIDC, p. ex. https://idp.example.com/realms/acme. A descoberta é feita contra \"{issuer URL}/.well-known/openid-configuration\". A barra final é opcional: o SolidPing usa o emissor que o provedor anuncia.",
-      "scopes": "Escopos OAuth2 separados por espaços. \"openid\" é sempre incluído. O padrão é \"openid email profile\" quando em branco.",
-      "emailClaim": "Claim do token de ID usado para o e-mail do usuário. O padrão é \"email\".",
-      "nameClaim": "Claim do token de ID usado para o nome de exibição do usuário. O padrão é \"name\".",
-      "avatarClaim": "Claim do token de ID usado para o URL do avatar do usuário. O padrão é \"picture\".",
       "idpMetadataUrl": "O URL de metadados do provedor de identidade, obtido (e armazenado em cache) para conhecer seu endpoint SSO e certificado de assinatura. Deixe em branco se colar o XML de metadados diretamente abaixo.",
       "idpMetadataXml": "XML de metadados do IdP colado, usado no lugar do URL acima quando definido. Tem precedência sobre o URL quando ambos são fornecidos.",
       "spEntityId": "Sobrescreve o entity ID deste SP conforme anunciado em seus próprios metadados. O padrão é o URL de metadados abaixo quando em branco.",
@@ -161,10 +149,7 @@
       "insecureSkipVerify": "Pula a verificação do certificado TLS. Use apenas para testar contra um certificado autoassinado — isso permite ataques man-in-the-middle.",
       "bindDn": "Distinguished Name da conta de serviço usada para pesquisar o diretório, p. ex. cn=admin,dc=example,dc=com. Deixe em branco para um bind de busca anônimo (não autenticado).",
       "baseDn": "DN base sob o qual pesquisar usuários, p. ex. ou=people,dc=example,dc=com.",
-      "userFilter": "Modelo de filtro LDAP com um marcador \"%s\" para o nome de usuário enviado (escapado antes da substituição), p. ex. (sAMAccountName=%s). O padrão é (mail=%s) quando em branco.",
-      "groupsClaim": "Claim do token de ID que lista os grupos do usuário: uma matriz, uma string ou uma string separada por espaços. O padrão é \"groups\".",
-      "superAdminGroups": "Grupos separados por vírgulas cujos membros são superadministradores da instância, sincronizados a cada login. Em branco desativa.",
-      "orgAdminGroups": "Grupos separados por vírgulas cujos membros recebem a função de administrador na organização em que fazem login. Em branco desativa."
+      "userFilter": "Modelo de filtro LDAP com um marcador \"%s\" para o nome de usuário enviado (escapado antes da substituição), p. ex. (sAMAccountName=%s). O padrão é (mail=%s) quando em branco."
     },
     "localLogin": {
       "title": "Login local",

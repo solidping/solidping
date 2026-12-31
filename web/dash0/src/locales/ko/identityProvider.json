@@ -1,0 +1,161 @@
+{
+  "intro": "회사 계정으로 로그인하도록 허용합니다. Okta, Microsoft Entra ID, Google Workspace, Keycloak 또는 다른 OpenID Connect 공급자를 사용할 수 있습니다.",
+  "serverIntro": "누구나 이 서버에 로그인할 때 사용할 수 있는 ID 공급자입니다. 조직은 조직 설정에서 자체 공급자를 사용할 수도 있습니다.",
+  "ownerOnly": "소유자만 도메인과 ID 공급자를 설정할 수 있습니다.",
+  "failed": "변경 사항을 저장할 수 없습니다",
+  "domains": {
+    "title": "도메인",
+    "description": "회사가 도메인을 소유하고 있음을 증명합니다. 확인된 도메인의 주소를 가진 사람은 ID 공급자를 사용할 수 있습니다.",
+    "label": "도메인",
+    "add": "도메인 추가",
+    "status": {
+      "pending": "DNS 레코드 대기 중",
+      "verified": "확인됨",
+      "failing": "DNS 레코드 없음"
+    },
+    "record": "DNS 레코드",
+    "recordHelp": "DNS 제공업체에서 이 레코드를 만들고 그대로 두십시오. 매일 확인합니다. 값은 바뀌지 않으므로 DNS 담당자에게 보내고 나중에 돌아와도 됩니다.",
+    "recordHost": "일부 DNS 제공업체는 도메인을 뺀 이름을 요구합니다:",
+    "check": "지금 확인",
+    "result": {
+      "missing": "레코드를 찾을 수 없습니다. 새 레코드가 표시되기까지 몇 분 걸릴 수 있습니다.",
+      "mismatch": "레코드에 다른 값이 있습니다: {{values}}",
+      "error": "이 도메인의 DNS 서버가 응답하지 않았습니다. 몇 분 후에 다시 시도하십시오."
+    },
+    "failing": "DNS 레코드가 더 이상 없습니다. {{date}} 전에 복원하십시오. 그 이후에는 이 도메인의 누구도 ID 공급자로 로그인할 수 없습니다.",
+    "removeTitle": "{{domain}}을(를) 제거하시겠습니까?",
+    "removeDescription": "이 도메인의 사람들은 더 이상 ID 공급자로 로그인할 수 없습니다. 계정은 유지됩니다."
+  },
+  "connection": {
+    "title": "연결",
+    "description": "새 설정은 테스트 로그인에 성공한 후에만 사용됩니다.",
+    "active": "사용 중",
+    "inactive": "아직 사용하지 않음",
+    "changes": "테스트할 변경 사항",
+    "name": "이름",
+    "nameHelp": "로그인 버튼에 표시됩니다.",
+    "setUp": "설정",
+    "addresses": "공급자에 다음 주소를 입력하십시오",
+    "loginUriHelp": "선택 사항입니다. Okta 또는 My Apps의 타일에서 로그인을 시작할 수 있습니다.",
+    "provider": "공급자",
+    "otherProvider": "기타(OpenID Connect)",
+    "oktaAddress": "Okta 주소",
+    "entraTenant": "디렉터리(테넌트) ID",
+    "keycloakAddress": "Keycloak 주소",
+    "realm": "렐름(realm)",
+    "secretKept": "비워 두면 현재 시크릿을 유지합니다.",
+    "secretExpiresOn": "클라이언트 시크릿 만료일",
+    "secretExpiresOnHelp": "선택 사항입니다. 소유자에게 30일, 7일, 1일 전에 이메일을 보냅니다.",
+    "serverSecretExpiresOnHelp": "선택 사항입니다. 최고 관리자에게 30일, 7일, 1일 전에 이메일을 보냅니다.",
+    "advanced": "고급",
+    "environment": "서버의 환경 변수 또는 설정 파일에서 지정되었습니다.",
+    "saveAndTest": "저장 및 테스트",
+    "draft": "이 설정은 아직 사용되지 않습니다. 테스트한 다음 사용을 시작하십시오.",
+    "draftOver": "아직 이전 설정으로 로그인합니다. 새 설정을 테스트한 다음 사용을 시작하십시오.",
+    "tested": "테스트 로그인에 성공했습니다. 준비되면 이 설정의 사용을 시작하십시오.",
+    "test": "로그인 테스트",
+    "activate": "사용 시작",
+    "activated": "ID 공급자를 사용하기 시작했습니다",
+    "discard": "취소",
+    "linkedAccounts": "연결된 계정: {{total}}",
+    "deleteTitle": "이 연결을 삭제하시겠습니까?",
+    "deleteDescription": "더 이상 누구도 이 ID 공급자로 로그인할 수 없습니다. 계정과 다른 로그인 방법은 유지됩니다."
+  },
+  "test": {
+    "passed": "테스트 로그인에 성공했습니다",
+    "refused": "설정은 올바르지만 이 사람은 거부됩니다",
+    "failed": "테스트 로그인에 실패했습니다",
+    "unfinished": "테스트 로그인이 완료되지 않았습니다. 다시 시작하십시오.",
+    "account": {
+      "create": "로그인하면 {{email}} 계정이 생성됩니다.",
+      "link": "로그인하면 {{email}}의 기존 계정이 열리고 연결됩니다.",
+      "open": "로그인하면 이미 연결된 {{email}} 계정이 열립니다."
+    },
+    "cleaned": "주소가 확인된 적이 없으므로 이 계정의 비밀번호, 세션, API 토큰이 먼저 제거됩니다.",
+    "membership": {
+      "member": "이 사람은 이미 조직의 멤버입니다.",
+      "joins": "조직에 참여합니다. 역할: {{role}}.",
+      "request": "관리자가 참여 요청을 승인해야 합니다."
+    },
+    "roles": {
+      "super_admin": "이 서버의 최고 관리자가 됩니다.",
+      "org_admin": "로그인하는 조직의 관리자가 됩니다."
+    },
+    "claims": "공급자에게서 받은 클레임"
+  },
+  "joining": {
+    "title": "새 멤버",
+    "description": "확인된 도메인의 사람이 처음 로그인할 때의 동작입니다.",
+    "role": "역할",
+    "mode": "액세스",
+    "auto": "바로 참여",
+    "approval": "관리자가 승인"
+  },
+  "refusals": {
+    "title": "거부된 로그인",
+    "description": "최근 20건입니다. 당사자에게는 전달할 참조 번호만 표시됩니다.",
+    "empty": "거부된 로그인이 없습니다.",
+    "reference": "참조 번호: {{reference}}",
+    "decide": "결정",
+    "decideTitle": "{{email}}은(는) 이제 누구의 주소입니까?",
+    "decideDescription": "ID 공급자가 여기에 로그인한 적이 있는 계정이 아닌 다른 계정에 이 주소를 부여했습니다.",
+    "samePerson": "같은 사람",
+    "samePersonHelp": "공급자에서 계정이 다시 생성되었습니다. 기존 SolidPing 계정을 되찾습니다.",
+    "newPerson": "다른 사람",
+    "newPersonHelp": "새 SolidPing 계정을 받습니다. 이전 계정은 이 주소 없이 유지됩니다.",
+    "decided": "이제 이 사람이 로그인할 수 있습니다"
+  },
+  "fields": {
+    "scopes": "스코프",
+    "emailClaim": "이메일 클레임",
+    "nameClaim": "이름 클레임",
+    "avatarClaim": "아바타 클레임",
+    "groupsClaim": "그룹 클레임",
+    "superAdminGroups": "슈퍼 관리자 그룹",
+    "orgAdminGroups": "조직 관리자 그룹"
+  },
+  "help": {
+    "scopes": "공백으로 구분된 OAuth2 스코프입니다. \"openid\"는 항상 포함됩니다. 비워 두면 \"openid email profile\"이 기본값입니다.",
+    "emailClaim": "사용자 이메일에 사용되는 ID 토큰 클레임입니다. 기본값은 \"email\"입니다.",
+    "nameClaim": "사용자 표시 이름에 사용되는 ID 토큰 클레임입니다. 기본값은 \"name\"입니다.",
+    "avatarClaim": "사용자 아바타 URL에 사용되는 ID 토큰 클레임입니다. 기본값은 \"picture\"입니다.",
+    "groupsClaim": "사용자의 그룹을 나열하는 ID 토큰 클레임입니다. 배열, 문자열 또는 공백으로 구분된 문자열입니다. 기본값은 \"groups\"입니다.",
+    "superAdminGroups": "멤버가 인스턴스의 슈퍼 관리자가 되는 그룹의 쉼표 구분 목록입니다. 매 로그인 시 동기화됩니다. 비워 두면 비활성입니다.",
+    "orgAdminGroups": "멤버가 로그인한 조직에서 관리자 역할을 받는 그룹의 쉼표 구분 목록입니다. 비워 두면 비활성입니다."
+  },
+  "reasons": {
+    "ISSUER_UNREACHABLE": "서버에서 공급자에 연결할 수 없습니다.",
+    "ISSUER_PRIVATE_ADDRESS": "공급자가 사설 네트워크에 있으며, 이 서버는 해당 네트워크에 연결하지 않습니다.",
+    "ISSUER_INVALID": "이 주소는 OpenID Connect 공급자처럼 응답하지 않습니다.",
+    "ISSUER_MISMATCH": "공급자가 다른 주소를 issuer로 알려 줍니다.",
+    "SECRET_REFUSED": "공급자가 클라이언트 시크릿을 거부했습니다. 잘못되었거나 만료되었을 수 있습니다.",
+    "CODE_REFUSED": "공급자가 로그인 완료를 거부했습니다. 공급자의 redirect URI를 확인하십시오.",
+    "TOKEN_INVALID": "공급자의 응답을 확인할 수 없습니다.",
+    "PROVIDER_ERROR": "공급자가 로그인을 거부했습니다.",
+    "EMAIL_MISSING": "공급자가 이메일 주소를 보내지 않았습니다. 애플리케이션에 email 클레임을 추가하십시오.",
+    "EMAIL_NOT_VERIFIED": "공급자에 따르면 이 이메일 주소는 확인되지 않았습니다.",
+    "INTERNAL": "서버에서 문제가 발생했습니다.",
+    "EMAIL_OUTSIDE_DOMAINS": "이 이메일 주소는 확인된 도메인에 속하지 않습니다.",
+    "HOSTED_DOMAIN_MISMATCH": "이 Google 계정은 확인된 도메인의 Google Workspace에 속하지 않습니다.",
+    "ACCOUNT_PROTECTED": "이 계정은 조직의 공급자로 로그인할 수 없습니다.",
+    "OTHER_PERSON": "이 주소는 공급자의 다른 계정에 속해 있었습니다.",
+    "DEPROVISIONED": "공급자가 이 사람을 조직에서 제거했습니다.",
+    "NO_SEAT": "조직에 남은 좌석이 없어 이 사람이 참여할 수 없습니다.",
+    "SETTINGS_CHANGED": "로그인 중에 설정이 변경되었습니다. 다시 시작하십시오."
+  },
+  "errors": {
+    "INVALID_DOMAIN": "acme.com과 같은 도메인을 입력하십시오.",
+    "PUBLIC_DOMAIN": "많은 사람이 함께 쓰는 도메인입니다. 회사 도메인을 입력하십시오.",
+    "TOO_MANY_DOMAINS": "도메인 최대 개수에 도달했습니다.",
+    "DOMAIN_EXISTS": "이 도메인은 이미 목록에 있습니다.",
+    "DOMAIN_HELD": "다른 조직이 이 도메인을 확인했습니다. 그 조직의 DNS 레코드가 없어지고 내 레코드가 있으면 가져올 수 있습니다.",
+    "CONNECTION_REQUIRED": "멤버는 이 ID 공급자로 로그인해야 합니다. 먼저 이 요구 사항을 해제하십시오.",
+    "REQUIRED": "이 필드를 입력하십시오.",
+    "INVALID_ISSUER": "https://sso.acme.com과 같은 주소를 입력하십시오.",
+    "ISSUER_NOT_HTTPS": "주소는 https://로 시작해야 합니다.",
+    "SHARED_ISSUER": "이 공급자에는 누구나 계정을 만들 수 있습니다. 회사의 공급자를 사용하십시오.",
+    "TENANT_ID_REQUIRED": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0과 같은 테넌트 ID를 입력하십시오.",
+    "TOO_LONG": "너무 깁니다.",
+    "INVALID_NAME": "100자 이하의 이름을 입력하십시오."
+  }
+}

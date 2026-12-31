@@ -1,0 +1,161 @@
+{
+  "intro": "Let people sign in with the accounts of your company: Okta, Microsoft Entra ID, Google Workspace, Keycloak or any other OpenID Connect provider.",
+  "serverIntro": "The identity provider that everybody can use to sign in to this server. An organization can also have its own, in its settings.",
+  "ownerOnly": "Only an owner can set up the domains and the identity provider.",
+  "failed": "The change could not be saved",
+  "domains": {
+    "title": "Domains",
+    "description": "Prove that your company owns its domain. People with an address on a verified domain can then use your identity provider.",
+    "label": "Domain",
+    "add": "Add domain",
+    "status": {
+      "pending": "Waiting for the DNS record",
+      "verified": "Verified",
+      "failing": "DNS record missing"
+    },
+    "record": "DNS record",
+    "recordHelp": "Create this record at your DNS provider and leave it in place: it is checked every day. Its value does not change, so you can send it to whoever runs your DNS and come back later.",
+    "recordHost": "Some DNS providers want the name without the domain:",
+    "check": "Check now",
+    "result": {
+      "missing": "No record found. A new record can take a few minutes to show.",
+      "mismatch": "The record holds another value: {{values}}",
+      "error": "The DNS servers of this domain did not answer. Try again in a few minutes."
+    },
+    "failing": "The DNS record is no longer there. Put it back before {{date}}. After that, nobody on this domain can sign in with your identity provider.",
+    "removeTitle": "Remove {{domain}}?",
+    "removeDescription": "People on this domain can no longer sign in with your identity provider. Their accounts stay."
+  },
+  "connection": {
+    "title": "Connection",
+    "description": "New settings are used only once a test sign-in has succeeded.",
+    "active": "In use",
+    "inactive": "Not in use yet",
+    "changes": "Changes to test",
+    "name": "Name",
+    "nameHelp": "Shown on the sign-in button.",
+    "setUp": "Set up",
+    "addresses": "Enter these addresses at your provider",
+    "loginUriHelp": "Optional. A tile in Okta or My Apps can then start the sign-in.",
+    "provider": "Provider",
+    "otherProvider": "Other (OpenID Connect)",
+    "oktaAddress": "Okta address",
+    "entraTenant": "Directory (tenant) ID",
+    "keycloakAddress": "Keycloak address",
+    "realm": "Realm",
+    "secretKept": "Leave empty to keep the current one.",
+    "secretExpiresOn": "The client secret expires on",
+    "secretExpiresOnHelp": "Optional. The owners get an email 30, 7 and 1 days before.",
+    "serverSecretExpiresOnHelp": "Optional. The super admins get an email 30, 7 and 1 days before.",
+    "advanced": "Advanced",
+    "environment": "Set by the environment or the configuration file of the server.",
+    "saveAndTest": "Save and test",
+    "draft": "These settings are not used yet. Test them, then put them in use.",
+    "draftOver": "People still sign in with the previous settings. Test the new ones, then put them in use.",
+    "tested": "The test sign-in succeeded. Put these settings in use when you are ready.",
+    "test": "Test the sign-in",
+    "activate": "Put in use",
+    "activated": "The identity provider is in use",
+    "discard": "Discard",
+    "linkedAccounts": "Linked accounts: {{total}}",
+    "deleteTitle": "Delete this connection?",
+    "deleteDescription": "Nobody can sign in with this identity provider any more. The accounts stay, with their other sign-in methods."
+  },
+  "test": {
+    "passed": "The test sign-in succeeded",
+    "refused": "The settings are right, but this person would be refused",
+    "failed": "The test sign-in failed",
+    "unfinished": "The test sign-in was not finished. Start it again.",
+    "account": {
+      "create": "A sign-in would create an account for {{email}}.",
+      "link": "A sign-in would open the existing account of {{email}}, and link it.",
+      "open": "A sign-in would open the account of {{email}}, which is already linked."
+    },
+    "cleaned": "The password, sessions and API tokens of this account would be removed first, because its address was never confirmed.",
+    "membership": {
+      "member": "This person is already a member of the organization.",
+      "joins": "They would join the organization. Role: {{role}}.",
+      "request": "An admin would have to approve their request to join."
+    },
+    "roles": {
+      "super_admin": "They would be a super admin of this server.",
+      "org_admin": "They would be an admin of the organization they sign in to."
+    },
+    "claims": "Claims received from the provider"
+  },
+  "joining": {
+    "title": "New members",
+    "description": "What happens when somebody on a verified domain signs in for the first time.",
+    "role": "Role",
+    "mode": "Access",
+    "auto": "They join at once",
+    "approval": "An admin approves them"
+  },
+  "refusals": {
+    "title": "Refused sign-ins",
+    "description": "The last 20. The person sees only the reference, to give to you.",
+    "empty": "No sign-in was refused.",
+    "reference": "Reference: {{reference}}",
+    "decide": "Decide",
+    "decideTitle": "Who has {{email}} now?",
+    "decideDescription": "Your identity provider gives this address to another account than the one that has signed in here.",
+    "samePerson": "The same person",
+    "samePersonHelp": "Their account was created again at the provider. They get their SolidPing account back.",
+    "newPerson": "Somebody else",
+    "newPersonHelp": "They get a new SolidPing account. The previous one stays, without this address.",
+    "decided": "This person can now sign in"
+  },
+  "fields": {
+    "scopes": "Scopes",
+    "emailClaim": "Email Claim",
+    "nameClaim": "Name Claim",
+    "avatarClaim": "Avatar Claim",
+    "groupsClaim": "Groups Claim",
+    "superAdminGroups": "Super Admin Groups",
+    "orgAdminGroups": "Organization Admin Groups"
+  },
+  "help": {
+    "scopes": "Space-separated OAuth2 scopes. \"openid\" is always included. Defaults to \"openid email profile\" when blank.",
+    "emailClaim": "ID token claim used for the user's email. Defaults to \"email\".",
+    "nameClaim": "ID token claim used for the user's display name. Defaults to \"name\".",
+    "avatarClaim": "ID token claim used for the user's avatar URL. Defaults to \"picture\".",
+    "groupsClaim": "ID token claim listing the user's groups: an array, a string or a space-separated string. Defaults to \"groups\".",
+    "superAdminGroups": "Comma-separated groups whose members are super admins of the instance, synced on every login. Blank turns it off.",
+    "orgAdminGroups": "Comma-separated groups whose members get the admin role in the organization they sign in to. Blank turns it off."
+  },
+  "reasons": {
+    "ISSUER_UNREACHABLE": "The provider cannot be reached from the server.",
+    "ISSUER_PRIVATE_ADDRESS": "The provider is on a private network, which this server does not call.",
+    "ISSUER_INVALID": "This address does not answer like an OpenID Connect provider.",
+    "ISSUER_MISMATCH": "The provider says that its issuer is another address.",
+    "SECRET_REFUSED": "The provider refused the client secret. It may be wrong, or expired.",
+    "CODE_REFUSED": "The provider refused to finish the sign-in. Check its redirect URI.",
+    "TOKEN_INVALID": "The answer of the provider could not be verified.",
+    "PROVIDER_ERROR": "The provider refused the sign-in.",
+    "EMAIL_MISSING": "The provider sent no email address. Add the email claim to the application.",
+    "EMAIL_NOT_VERIFIED": "The provider says that this email address is not verified.",
+    "INTERNAL": "Something went wrong on the server.",
+    "EMAIL_OUTSIDE_DOMAINS": "This email address is not on a verified domain.",
+    "HOSTED_DOMAIN_MISMATCH": "This Google account does not belong to a Google Workspace of your verified domains.",
+    "ACCOUNT_PROTECTED": "This account cannot sign in with the provider of an organization.",
+    "OTHER_PERSON": "This address belonged to another account of the provider.",
+    "DEPROVISIONED": "The provider removed this person from the organization.",
+    "NO_SEAT": "This person could not join: the organization has no seat left.",
+    "SETTINGS_CHANGED": "The settings changed during the sign-in. Start again."
+  },
+  "errors": {
+    "INVALID_DOMAIN": "Enter a domain such as acme.com.",
+    "PUBLIC_DOMAIN": "Many people share this domain. Enter the domain of your company.",
+    "TOO_MANY_DOMAINS": "You have reached the maximum number of domains.",
+    "DOMAIN_EXISTS": "This domain is already in the list.",
+    "DOMAIN_HELD": "Another organization has verified this domain. You can take it over once its DNS record is gone and yours is there.",
+    "CONNECTION_REQUIRED": "The members must sign in with this identity provider. Stop requiring it first.",
+    "REQUIRED": "Fill in this field.",
+    "INVALID_ISSUER": "Enter an address such as https://sso.acme.com.",
+    "ISSUER_NOT_HTTPS": "The address must start with https://.",
+    "SHARED_ISSUER": "Everybody can have an account at this provider. Use the one of your company.",
+    "TENANT_ID_REQUIRED": "Enter the ID of your tenant, such as 0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0.",
+    "TOO_LONG": "This is too long.",
+    "INVALID_NAME": "Enter a name of at most 100 characters."
+  }
+}

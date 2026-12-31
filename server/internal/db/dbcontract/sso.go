@@ -296,10 +296,18 @@ func orgIdentities(t *testing.T, fix *fixture, connection, second *models.SSOCon
 	must.Equal(alice.UID, got.UserUID)
 	must.Equal(link.Email, got.Email)
 
-	mine, err := svc.ListSSOIdentitiesByUser(ctx, bob.UID)
+	mine, err := svc.ListSSOIdentitiesByUsers(ctx, []string{bob.UID})
 	must.NoError(err)
 	must.Len(mine, 1)
 	must.Equal(second.UID, mine[0].ConnectionUID)
+	must.Equal(second.Name, mine[0].Connection.Name)
+	must.Equal(second.OrganizationUID, mine[0].Connection.OrganizationUID)
+	must.Nil(mine[0].Connection.Settings, "never read with the links")
+	must.Equal(models.SignInMethodOrgOIDC, mine[0].SignInMethod())
+
+	none, err := svc.ListSSOIdentitiesByUsers(ctx, nil)
+	must.NoError(err)
+	must.Empty(none)
 
 	must.NoError(svc.DeleteSSOIdentities(ctx, second.UID, alice.UID))
 	left, err := svc.ListSSOIdentities(ctx, second.UID)
@@ -372,7 +380,7 @@ func userAccess(t *testing.T, fix *fixture, connection *models.SSOConnection) {
 	must.NoError(err)
 	must.Empty(providers)
 
-	links, err := svc.ListSSOIdentitiesByUser(ctx, squatted.UID)
+	links, err := svc.ListSSOIdentitiesByUsers(ctx, []string{squatted.UID})
 	must.NoError(err)
 	must.Empty(links)
 

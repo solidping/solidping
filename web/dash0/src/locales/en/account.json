@@ -192,7 +192,8 @@
     "signOutOthersConfirm": "Sign out others",
     "signOutOthersSuccess_one": "Signed out {{count}} other session",
     "signOutOthersSuccess_other": "Signed out {{count}} other sessions",
-    "failedSignOutOthers": "Failed to sign out other sessions"
+    "failedSignOutOthers": "Failed to sign out other sessions",
+    "methodOrgOidc": "Organization SSO"
   },
   "organizations": {
     "title": "Organizations",

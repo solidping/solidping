@@ -1674,7 +1674,7 @@ func (m *mockDBService) ListSSOIdentities(_ context.Context, _ string) ([]*model
 	panic("not implemented")
 }
 
-func (m *mockDBService) ListSSOIdentitiesByUser(_ context.Context, _ string) ([]*models.SSOIdentity, error) {
+func (m *mockDBService) ListSSOIdentitiesByUsers(_ context.Context, _ []string) ([]*models.SSOIdentity, error) {
 	panic("not implemented")
 }
 

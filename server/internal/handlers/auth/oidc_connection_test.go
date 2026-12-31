@@ -108,7 +108,7 @@ func TestOIDCAccountFollowsItsAddress(t *testing.T) {
 	r.Equal(first.UserUID, second.UserUID)
 	r.Equal(first.UserUID, linkedAccount(ctx, t, svc, "reinstalled-1"))
 
-	links, err := svc.db.ListSSOIdentitiesByUser(ctx, first.UserUID)
+	links, err := svc.db.ListSSOIdentitiesByUsers(ctx, []string{first.UserUID})
 	r.NoError(err)
 	r.Len(links, 1)
 }

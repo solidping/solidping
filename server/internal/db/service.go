@@ -1460,8 +1460,9 @@ type Service interface {
 	GetSSOIdentity(ctx context.Context, connectionUID, subject string) (*models.SSOIdentity, error)
 	// ListSSOIdentities lists the links of a connection.
 	ListSSOIdentities(ctx context.Context, connectionUID string) ([]*models.SSOIdentity, error)
-	// ListSSOIdentitiesByUser lists the links of an account.
-	ListSSOIdentitiesByUser(ctx context.Context, userUID string) ([]*models.SSOIdentity, error)
+	// ListSSOIdentitiesByUsers lists the links of these accounts, each with the
+	// name and the organization of its connection.
+	ListSSOIdentitiesByUsers(ctx context.Context, userUIDs []string) ([]*models.SSOIdentity, error)
 	// SaveSSOIdentity inserts a link, or records a new sign-in with it.
 	SaveSSOIdentity(ctx context.Context, identity *models.SSOIdentity) error
 	// DeleteSSOIdentities deletes the link of one account, or every link of the

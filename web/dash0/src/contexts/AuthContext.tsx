@@ -82,6 +82,8 @@ interface User {
 export interface SSOProvider {
   name: string;
   type: string;
+  /** See AuthProvider.loginUrl. */
+  loginUrl?: string;
 }
 
 export interface ImpersonationInfo {

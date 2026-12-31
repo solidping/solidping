@@ -20853,7 +20853,7 @@ type ClientInterface interface {
 
 	// DeleteIdentityProvider Delete the identity provider
 	//
-	// The accounts stay, and sign in with their other methods. 409 while the members must sign in with it. Owner only.
+	// The accounts stay, and sign in with their other methods. 409 `CONNECTION_REQUIRED` while the members must sign in with it. Owner only.
 	//
 	// Corresponds with DELETE /api/v1/orgs/{org}/identity-provider (the `DeleteIdentityProvider` operationId).
 	DeleteIdentityProvider(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -28489,7 +28489,7 @@ func (c *Client) DownloadFile(ctx context.Context, org OrgPath, uid FileUidPath,
 
 // DeleteIdentityProvider Delete the identity provider
 //
-// The accounts stay, and sign in with their other methods. 409 while the members must sign in with it. Owner only.
+// The accounts stay, and sign in with their other methods. 409 `CONNECTION_REQUIRED` while the members must sign in with it. Owner only.
 //
 // Corresponds with DELETE /api/v1/orgs/{org}/identity-provider (the `DeleteIdentityProvider` operationId).
 func (c *Client) DeleteIdentityProvider(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -60221,7 +60221,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteIdentityProviderWithResponse Delete the identity provider
 	//
-	// The accounts stay, and sign in with their other methods. 409 while the members must sign in with it. Owner only.
+	// The accounts stay, and sign in with their other methods. 409 `CONNECTION_REQUIRED` while the members must sign in with it. Owner only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -94632,7 +94632,7 @@ func (c *ClientWithResponses) DownloadFileWithResponse(ctx context.Context, org 
 
 // DeleteIdentityProviderWithResponse Delete the identity provider
 //
-// The accounts stay, and sign in with their other methods. 409 while the members must sign in with it. Owner only.
+// The accounts stay, and sign in with their other methods. 409 `CONNECTION_REQUIRED` while the members must sign in with it. Owner only.
 //
 // Returns a wrapper object for the known response body format(s).
 //

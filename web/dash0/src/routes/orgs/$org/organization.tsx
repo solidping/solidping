@@ -77,6 +77,10 @@ function OrganizationLayout() {
       label: t("nav:compliance", "Compliance"),
       path: "/orgs/$org/organization/compliance",
     },
+    {
+      label: t("nav:identityProvider"),
+      path: "/orgs/$org/organization/identity-provider",
+    },
     { label: t("nav:settings"), path: "/orgs/$org/organization/settings" },
   ];
 

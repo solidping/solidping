@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/idp/idptest"
 	"github.com/fclairamb/solidping/server/internal/systemconfig"
@@ -254,6 +255,30 @@ func TestServerIdentityProviderOfTheEnvironment(t *testing.T) {
 	t.Setenv("SP_OIDC_DISPLAY_NAME", "From the environment")
 	env.root(http.StatusConflict, http.MethodDelete, "", nil)
 	env.root(http.StatusUnprocessableEntity, http.MethodPatch, "", map[string]any{"name": "Mine"})
+}
+
+// TestServerIdentityProviderOnlyInTheConfiguration covers the settings page of
+// a server whose provider was never saved there, before anybody signed in.
+func TestServerIdentityProviderOnlyInTheConfiguration(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	env := newServerConnection(t)
+
+	env.root(http.StatusNotFound, http.MethodGet, "", nil)
+
+	env.server.config.EnableLiveSSO()
+
+	configured := *env.server.config.SSO()
+	configured.OIDC = config.OIDCOAuthConfig{
+		Enabled: true, IssuerURL: env.provider.Issuer(), ClientID: idptest.ClientID,
+		ClientSecret: idptest.ClientSecret, DisplayName: "Acme SSO",
+	}
+	env.server.config.PublishSSO(&configured)
+
+	out := env.root(http.StatusOK, http.MethodGet, "", nil)
+	r.Equal("Acme SSO", out["name"])
+	r.Equal(true, out["active"])
 }
 
 // TestServerIdentityProviderAnotherApplication covers a move to another

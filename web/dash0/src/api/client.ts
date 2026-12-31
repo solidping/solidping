@@ -232,6 +232,8 @@ export interface ApiErrorField {
   message: string;
   /** The specific config rule behind the finding ("required"), when known. */
   rule?: string;
+  /** What is wrong ("INVALID_DOMAIN"), when the server has a code for it. */
+  code?: string;
 }
 
 /**

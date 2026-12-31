@@ -339,7 +339,7 @@ func FindServerAccount(
 
 	found.User = user
 
-	links, err := store.ListSSOIdentitiesByUser(ctx, user.UID)
+	links, err := store.ListSSOIdentitiesByUsers(ctx, []string{user.UID})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list the identities: %w", err)
 	}

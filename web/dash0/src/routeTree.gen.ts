@@ -85,6 +85,7 @@ import { Route as OrgsOrgServerSlackRouteImport } from './routes/orgs/$org/serve
 import { Route as OrgsOrgServerPerformanceRouteImport } from './routes/orgs/$org/server.performance'
 import { Route as OrgsOrgServerNotificationsRouteImport } from './routes/orgs/$org/server.notifications'
 import { Route as OrgsOrgServerMailRouteImport } from './routes/orgs/$org/server.mail'
+import { Route as OrgsOrgServerIdentityProviderRouteImport } from './routes/orgs/$org/server.identity-provider'
 import { Route as OrgsOrgServerHashingRouteImport } from './routes/orgs/$org/server.hashing'
 import { Route as OrgsOrgServerEmailInboxRouteImport } from './routes/orgs/$org/server.email-inbox'
 import { Route as OrgsOrgServerDiscordRouteImport } from './routes/orgs/$org/server.discord'
@@ -106,6 +107,7 @@ import { Route as OrgsOrgOrganizationParametersRouteImport } from './routes/orgs
 import { Route as OrgsOrgOrganizationMembersRouteImport } from './routes/orgs/$org/organization.members'
 import { Route as OrgsOrgOrganizationKnowledgeRouteImport } from './routes/orgs/$org/organization.knowledge'
 import { Route as OrgsOrgOrganizationInvitationsRouteImport } from './routes/orgs/$org/organization.invitations'
+import { Route as OrgsOrgOrganizationIdentityProviderRouteImport } from './routes/orgs/$org/organization.identity-provider'
 import { Route as OrgsOrgOrganizationDiscoveryRouteImport } from './routes/orgs/$org/organization.discovery'
 import { Route as OrgsOrgOrganizationAuditRouteImport } from './routes/orgs/$org/organization.audit'
 import { Route as OrgsOrgOrganizationAiRouteImport } from './routes/orgs/$org/organization.ai'
@@ -576,6 +578,12 @@ const OrgsOrgServerMailRoute = OrgsOrgServerMailRouteImport.update({
   path: '/mail',
   getParentRoute: () => OrgsOrgServerRoute,
 } as any)
+const OrgsOrgServerIdentityProviderRoute =
+  OrgsOrgServerIdentityProviderRouteImport.update({
+    id: '/identity-provider',
+    path: '/identity-provider',
+    getParentRoute: () => OrgsOrgServerRoute,
+  } as any)
 const OrgsOrgServerHashingRoute = OrgsOrgServerHashingRouteImport.update({
   id: '/hashing',
   path: '/hashing',
@@ -693,6 +701,12 @@ const OrgsOrgOrganizationInvitationsRoute =
   OrgsOrgOrganizationInvitationsRouteImport.update({
     id: '/invitations',
     path: '/invitations',
+    getParentRoute: () => OrgsOrgOrganizationRoute,
+  } as any)
+const OrgsOrgOrganizationIdentityProviderRoute =
+  OrgsOrgOrganizationIdentityProviderRouteImport.update({
+    id: '/identity-provider',
+    path: '/identity-provider',
     getParentRoute: () => OrgsOrgOrganizationRoute,
   } as any)
 const OrgsOrgOrganizationDiscoveryRoute =
@@ -1209,6 +1223,7 @@ export interface FileRoutesByFullPath {
   '/orgs/$org/organization/ai': typeof OrgsOrgOrganizationAiRoute
   '/orgs/$org/organization/audit': typeof OrgsOrgOrganizationAuditRoute
   '/orgs/$org/organization/discovery': typeof OrgsOrgOrganizationDiscoveryRouteWithChildren
+  '/orgs/$org/organization/identity-provider': typeof OrgsOrgOrganizationIdentityProviderRoute
   '/orgs/$org/organization/invitations': typeof OrgsOrgOrganizationInvitationsRoute
   '/orgs/$org/organization/knowledge': typeof OrgsOrgOrganizationKnowledgeRoute
   '/orgs/$org/organization/members': typeof OrgsOrgOrganizationMembersRoute
@@ -1230,6 +1245,7 @@ export interface FileRoutesByFullPath {
   '/orgs/$org/server/discord': typeof OrgsOrgServerDiscordRoute
   '/orgs/$org/server/email-inbox': typeof OrgsOrgServerEmailInboxRoute
   '/orgs/$org/server/hashing': typeof OrgsOrgServerHashingRoute
+  '/orgs/$org/server/identity-provider': typeof OrgsOrgServerIdentityProviderRoute
   '/orgs/$org/server/mail': typeof OrgsOrgServerMailRoute
   '/orgs/$org/server/notifications': typeof OrgsOrgServerNotificationsRoute
   '/orgs/$org/server/performance': typeof OrgsOrgServerPerformanceRoute
@@ -1365,6 +1381,7 @@ export interface FileRoutesByTo {
   '/orgs/$org/on-call/new': typeof OrgsOrgOnCallNewRoute
   '/orgs/$org/organization/ai': typeof OrgsOrgOrganizationAiRoute
   '/orgs/$org/organization/audit': typeof OrgsOrgOrganizationAuditRoute
+  '/orgs/$org/organization/identity-provider': typeof OrgsOrgOrganizationIdentityProviderRoute
   '/orgs/$org/organization/invitations': typeof OrgsOrgOrganizationInvitationsRoute
   '/orgs/$org/organization/knowledge': typeof OrgsOrgOrganizationKnowledgeRoute
   '/orgs/$org/organization/members': typeof OrgsOrgOrganizationMembersRoute
@@ -1383,6 +1400,7 @@ export interface FileRoutesByTo {
   '/orgs/$org/server/discord': typeof OrgsOrgServerDiscordRoute
   '/orgs/$org/server/email-inbox': typeof OrgsOrgServerEmailInboxRoute
   '/orgs/$org/server/hashing': typeof OrgsOrgServerHashingRoute
+  '/orgs/$org/server/identity-provider': typeof OrgsOrgServerIdentityProviderRoute
   '/orgs/$org/server/mail': typeof OrgsOrgServerMailRoute
   '/orgs/$org/server/notifications': typeof OrgsOrgServerNotificationsRoute
   '/orgs/$org/server/performance': typeof OrgsOrgServerPerformanceRoute
@@ -1537,6 +1555,7 @@ export interface FileRoutesById {
   '/orgs/$org/organization/ai': typeof OrgsOrgOrganizationAiRoute
   '/orgs/$org/organization/audit': typeof OrgsOrgOrganizationAuditRoute
   '/orgs/$org/organization/discovery': typeof OrgsOrgOrganizationDiscoveryRouteWithChildren
+  '/orgs/$org/organization/identity-provider': typeof OrgsOrgOrganizationIdentityProviderRoute
   '/orgs/$org/organization/invitations': typeof OrgsOrgOrganizationInvitationsRoute
   '/orgs/$org/organization/knowledge': typeof OrgsOrgOrganizationKnowledgeRoute
   '/orgs/$org/organization/members': typeof OrgsOrgOrganizationMembersRoute
@@ -1558,6 +1577,7 @@ export interface FileRoutesById {
   '/orgs/$org/server/discord': typeof OrgsOrgServerDiscordRoute
   '/orgs/$org/server/email-inbox': typeof OrgsOrgServerEmailInboxRoute
   '/orgs/$org/server/hashing': typeof OrgsOrgServerHashingRoute
+  '/orgs/$org/server/identity-provider': typeof OrgsOrgServerIdentityProviderRoute
   '/orgs/$org/server/mail': typeof OrgsOrgServerMailRoute
   '/orgs/$org/server/notifications': typeof OrgsOrgServerNotificationsRoute
   '/orgs/$org/server/performance': typeof OrgsOrgServerPerformanceRoute
@@ -1715,6 +1735,7 @@ export interface FileRouteTypes {
     | '/orgs/$org/organization/ai'
     | '/orgs/$org/organization/audit'
     | '/orgs/$org/organization/discovery'
+    | '/orgs/$org/organization/identity-provider'
     | '/orgs/$org/organization/invitations'
     | '/orgs/$org/organization/knowledge'
     | '/orgs/$org/organization/members'
@@ -1736,6 +1757,7 @@ export interface FileRouteTypes {
     | '/orgs/$org/server/discord'
     | '/orgs/$org/server/email-inbox'
     | '/orgs/$org/server/hashing'
+    | '/orgs/$org/server/identity-provider'
     | '/orgs/$org/server/mail'
     | '/orgs/$org/server/notifications'
     | '/orgs/$org/server/performance'
@@ -1871,6 +1893,7 @@ export interface FileRouteTypes {
     | '/orgs/$org/on-call/new'
     | '/orgs/$org/organization/ai'
     | '/orgs/$org/organization/audit'
+    | '/orgs/$org/organization/identity-provider'
     | '/orgs/$org/organization/invitations'
     | '/orgs/$org/organization/knowledge'
     | '/orgs/$org/organization/members'
@@ -1889,6 +1912,7 @@ export interface FileRouteTypes {
     | '/orgs/$org/server/discord'
     | '/orgs/$org/server/email-inbox'
     | '/orgs/$org/server/hashing'
+    | '/orgs/$org/server/identity-provider'
     | '/orgs/$org/server/mail'
     | '/orgs/$org/server/notifications'
     | '/orgs/$org/server/performance'
@@ -2042,6 +2066,7 @@ export interface FileRouteTypes {
     | '/orgs/$org/organization/ai'
     | '/orgs/$org/organization/audit'
     | '/orgs/$org/organization/discovery'
+    | '/orgs/$org/organization/identity-provider'
     | '/orgs/$org/organization/invitations'
     | '/orgs/$org/organization/knowledge'
     | '/orgs/$org/organization/members'
@@ -2063,6 +2088,7 @@ export interface FileRouteTypes {
     | '/orgs/$org/server/discord'
     | '/orgs/$org/server/email-inbox'
     | '/orgs/$org/server/hashing'
+    | '/orgs/$org/server/identity-provider'
     | '/orgs/$org/server/mail'
     | '/orgs/$org/server/notifications'
     | '/orgs/$org/server/performance'
@@ -2701,6 +2727,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgsOrgServerMailRouteImport
       parentRoute: typeof OrgsOrgServerRoute
     }
+    '/orgs/$org/server/identity-provider': {
+      id: '/orgs/$org/server/identity-provider'
+      path: '/identity-provider'
+      fullPath: '/orgs/$org/server/identity-provider'
+      preLoaderRoute: typeof OrgsOrgServerIdentityProviderRouteImport
+      parentRoute: typeof OrgsOrgServerRoute
+    }
     '/orgs/$org/server/hashing': {
       id: '/orgs/$org/server/hashing'
       path: '/hashing'
@@ -2846,6 +2879,13 @@ declare module '@tanstack/react-router' {
       path: '/invitations'
       fullPath: '/orgs/$org/organization/invitations'
       preLoaderRoute: typeof OrgsOrgOrganizationInvitationsRouteImport
+      parentRoute: typeof OrgsOrgOrganizationRoute
+    }
+    '/orgs/$org/organization/identity-provider': {
+      id: '/orgs/$org/organization/identity-provider'
+      path: '/identity-provider'
+      fullPath: '/orgs/$org/organization/identity-provider'
+      preLoaderRoute: typeof OrgsOrgOrganizationIdentityProviderRouteImport
       parentRoute: typeof OrgsOrgOrganizationRoute
     }
     '/orgs/$org/organization/discovery': {
@@ -3722,6 +3762,7 @@ interface OrgsOrgOrganizationRouteChildren {
   OrgsOrgOrganizationAiRoute: typeof OrgsOrgOrganizationAiRoute
   OrgsOrgOrganizationAuditRoute: typeof OrgsOrgOrganizationAuditRoute
   OrgsOrgOrganizationDiscoveryRoute: typeof OrgsOrgOrganizationDiscoveryRouteWithChildren
+  OrgsOrgOrganizationIdentityProviderRoute: typeof OrgsOrgOrganizationIdentityProviderRoute
   OrgsOrgOrganizationInvitationsRoute: typeof OrgsOrgOrganizationInvitationsRoute
   OrgsOrgOrganizationKnowledgeRoute: typeof OrgsOrgOrganizationKnowledgeRoute
   OrgsOrgOrganizationMembersRoute: typeof OrgsOrgOrganizationMembersRoute
@@ -3741,6 +3782,8 @@ const OrgsOrgOrganizationRouteChildren: OrgsOrgOrganizationRouteChildren = {
   OrgsOrgOrganizationAuditRoute: OrgsOrgOrganizationAuditRoute,
   OrgsOrgOrganizationDiscoveryRoute:
     OrgsOrgOrganizationDiscoveryRouteWithChildren,
+  OrgsOrgOrganizationIdentityProviderRoute:
+    OrgsOrgOrganizationIdentityProviderRoute,
   OrgsOrgOrganizationInvitationsRoute: OrgsOrgOrganizationInvitationsRoute,
   OrgsOrgOrganizationKnowledgeRoute: OrgsOrgOrganizationKnowledgeRoute,
   OrgsOrgOrganizationMembersRoute: OrgsOrgOrganizationMembersRoute,
@@ -3771,6 +3814,7 @@ interface OrgsOrgServerRouteChildren {
   OrgsOrgServerDiscordRoute: typeof OrgsOrgServerDiscordRoute
   OrgsOrgServerEmailInboxRoute: typeof OrgsOrgServerEmailInboxRoute
   OrgsOrgServerHashingRoute: typeof OrgsOrgServerHashingRoute
+  OrgsOrgServerIdentityProviderRoute: typeof OrgsOrgServerIdentityProviderRoute
   OrgsOrgServerMailRoute: typeof OrgsOrgServerMailRoute
   OrgsOrgServerNotificationsRoute: typeof OrgsOrgServerNotificationsRoute
   OrgsOrgServerPerformanceRoute: typeof OrgsOrgServerPerformanceRoute
@@ -3797,6 +3841,7 @@ const OrgsOrgServerRouteChildren: OrgsOrgServerRouteChildren = {
   OrgsOrgServerDiscordRoute: OrgsOrgServerDiscordRoute,
   OrgsOrgServerEmailInboxRoute: OrgsOrgServerEmailInboxRoute,
   OrgsOrgServerHashingRoute: OrgsOrgServerHashingRoute,
+  OrgsOrgServerIdentityProviderRoute: OrgsOrgServerIdentityProviderRoute,
   OrgsOrgServerMailRoute: OrgsOrgServerMailRoute,
   OrgsOrgServerNotificationsRoute: OrgsOrgServerNotificationsRoute,
   OrgsOrgServerPerformanceRoute: OrgsOrgServerPerformanceRoute,

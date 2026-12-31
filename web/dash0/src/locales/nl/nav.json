@@ -186,5 +186,6 @@
   "section": "Sectie",
   "accessReview": "Toegangscontrole",
   "compliance": "Compliance",
-  "knowledge": "Kennis"
+  "knowledge": "Kennis",
+  "identityProvider": "Identiteitsprovider"
 }

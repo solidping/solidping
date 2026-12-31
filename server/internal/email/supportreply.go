@@ -59,7 +59,7 @@ const (
 	TemplateTwoFactorRequired       = "two-factor-required.html"
 	TemplateSCIMMemberRemoved       = "scim-member-removed.html"
 	TemplateOrgDomain               = "org-domain.html"
-	TemplateSSOSecret            = "sso-secret.html"
+	TemplateSSOSecret               = "sso-secret.html"
 	TemplateTOTPDisabled            = "totp-disabled.html"
 	TemplateDiscordLinked           = "discord-linked.html"
 	TemplateTelegramLinked          = "telegram-linked.html"
@@ -174,7 +174,7 @@ var supportReplyableTemplates = map[string]bool{
 	TemplateTwoFactorRequired:       false,
 	TemplateSCIMMemberRemoved:       false,
 	TemplateOrgDomain:               false,
-	TemplateSSOSecret:            false,
+	TemplateSSOSecret:               false,
 	TemplateTOTPDisabled:            false,
 	TemplateDiscordLinked:           false,
 	TemplateTelegramLinked:          false,

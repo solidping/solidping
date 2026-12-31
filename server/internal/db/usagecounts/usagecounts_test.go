@@ -121,6 +121,21 @@ func TestQueryActivityAndFeatures(t *testing.T) {
 			hash := "x"
 			r.NoError(database.UpdateUser(ctx, user.UID, &models.UserUpdate{PasswordHash: &hash}))
 			r.NoError(database.CreateUserProvider(ctx, models.NewUserProvider(user.UID, models.ProviderTypeGoogle, "g-1")))
+			// The same person at the provider of the server, counted once, and
+			// at the one of an organization.
+			r.NoError(database.CreateUserProvider(ctx, models.NewUserProvider(user.UID, models.ProviderTypeOIDC, "sub-1")))
+
+			for _, orgUID := range []string{"", org.UID} {
+				connection := models.NewSSOConnection(orgUID, "Acme ID")
+				r.NoError(database.SaveSSOConnection(ctx, connection))
+				r.NoError(database.SaveSSOIdentity(ctx,
+					models.NewSSOIdentity(connection.UID, user.UID, "sub-1", u.email)))
+			}
+		}
+
+		// Never signed in since the provider of the server is a connection.
+		if u.locale == "" {
+			r.NoError(database.CreateUserProvider(ctx, models.NewUserProvider(user.UID, models.ProviderTypeOIDC, "sub-2")))
 		}
 	}
 
@@ -223,7 +238,7 @@ func TestQueryActivityAndFeatures(t *testing.T) {
 	r.Equal(1, counts.ActiveUsers7d)
 	r.Equal(2, counts.ActiveUsers30d)
 	r.Equal(1, counts.UsersWithPassword)
-	r.Equal(map[string]int{"google": 1}, counts.IdentitiesByProvider)
+	r.Equal(map[string]int{"google": 1, "oidc": 2, "org_oidc": 1}, counts.IdentitiesByProvider)
 
 	r.Equal(3, counts.Workers)
 	r.Equal(2, counts.WorkersActive24h)

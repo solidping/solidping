@@ -271,14 +271,24 @@ func ListSSOIdentitiesOn(ctx context.Context, idb bun.IDB, connectionUID string)
 	return identities, err
 }
 
-// ListSSOIdentitiesByUserOn lists the links of an account.
-func ListSSOIdentitiesByUserOn(ctx context.Context, idb bun.IDB, userUID string) ([]*models.SSOIdentity, error) {
+// ListSSOIdentitiesByUsersOn lists the links of these accounts, each with the
+// name and the organization of its connection.
+func ListSSOIdentitiesByUsersOn(
+	ctx context.Context, idb bun.IDB, userUIDs []string,
+) ([]*models.SSOIdentity, error) {
+	if len(userUIDs) == 0 {
+		return nil, nil
+	}
+
 	var identities []*models.SSOIdentity
 
 	err := idb.NewSelect().
 		Model(&identities).
-		Where("user_uid = ?", userUID).
-		Order("created_at ASC", "uid ASC").
+		Relation("Connection", func(query *bun.SelectQuery) *bun.SelectQuery {
+			return query.Column("uid", "organization_uid", "name")
+		}).
+		Where("sso_identity.user_uid IN (?)", bun.List(userUIDs)).
+		Order("sso_identity.created_at ASC", "sso_identity.uid ASC").
 		Scan(ctx)
 
 	return identities, err

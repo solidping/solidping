@@ -1,7 +1,7 @@
-import { createServer, type Server } from "node:http";
-import { createHash, createSign, generateKeyPairSync, randomBytes, type KeyObject } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { API_BASE, DASH_BASE, escapeRegExp, fetchAuthCapabilities, freshLogin, uniqueStamp } from "./fixtures";
+import { startFakeOIDCProvider, type FakeIdentity, type FakeOIDCProvider } from "./fake-oidc";
 import { generateTotp } from "./totp-utils";
 
 /**
@@ -40,16 +40,6 @@ function recordNavigations(page: Page): string[] {
     if (frame === page.mainFrame()) urls.push(frame.url());
   });
   return urls;
-}
-
-function base64url(input: Buffer | string): string {
-  return Buffer.from(input).toString("base64url");
-}
-
-/** Who the fake identity provider signs in. */
-interface FakeIdentity {
-  sub: string;
-  email: string;
 }
 
 /**
@@ -116,95 +106,9 @@ async function enrollTotp(page: Page, email: string, slug: string): Promise<stri
 /** The seeded test-mode user, a member of org `test`. */
 const TEST_MEMBER: FakeIdentity = { sub: "e2e-oidc-test-user", email: "test@test.com" };
 
-/**
- * Just enough of an OpenID provider for the server's go-oidc connector:
- * discovery, an authorize endpoint that answers immediately (a code, or
- * `access_denied` when `refuses()`), a token endpoint
- * returning an RS256 ID token for `identity()`, and the JWKS to verify it.
- */
-function startFakeOIDCProvider(
-  port: number,
-  identity: () => FakeIdentity,
-  refuses: () => boolean,
-): Promise<Server> {
-  const issuer = `http://127.0.0.1:${port}`;
-  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-  const jwk = { ...publicKey.export({ format: "jwk" }), kid: "e2e-key", alg: "RS256", use: "sig" };
-
-  const idToken = (key: KeyObject): string => {
-    const now = Math.floor(Date.now() / 1000);
-    const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT", kid: "e2e-key" }));
-    const payload = base64url(
-      JSON.stringify({
-        iss: issuer,
-        aud: FAKE_OIDC_CLIENT_ID,
-        sub: identity().sub,
-        email: identity().email,
-        email_verified: true,
-        name: "Test User",
-        iat: now,
-        exp: now + 300,
-      }),
-    );
-    const signature = createSign("RSA-SHA256").update(`${header}.${payload}`).sign(key);
-    return `${header}.${payload}.${base64url(signature)}`;
-  };
-
-  const server = createServer((req, res) => {
-    const url = new URL(req.url ?? "/", issuer);
-    const json = (body: unknown) => {
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(body));
-    };
-
-    switch (url.pathname) {
-      case "/.well-known/openid-configuration":
-        return json({
-          issuer,
-          authorization_endpoint: `${issuer}/authorize`,
-          token_endpoint: `${issuer}/token`,
-          jwks_uri: `${issuer}/jwks`,
-          response_types_supported: ["code"],
-          subject_types_supported: ["public"],
-          id_token_signing_alg_values_supported: ["RS256"],
-        });
-      case "/jwks":
-        return json({ keys: [jwk] });
-      case "/authorize": {
-        const back = new URL(url.searchParams.get("redirect_uri") ?? "");
-        if (refuses()) back.searchParams.set("error", "access_denied");
-        else back.searchParams.set("code", "e2e-provider-code");
-        back.searchParams.set("state", url.searchParams.get("state") ?? "");
-        res.writeHead(302, { Location: back.toString() });
-        return res.end();
-      }
-      case "/token":
-        // Drain the form body before answering.
-        req.resume();
-        req.on("end", () =>
-          json({
-            access_token: "e2e-provider-access-token",
-            token_type: "Bearer",
-            expires_in: 3600,
-            id_token: idToken(privateKey),
-          }),
-        );
-        return;
-      default:
-        res.writeHead(404);
-        res.end();
-    }
-  });
-
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => resolve(server));
-  });
-}
-
 test.describe("Federated login handoff", () => {
   test.describe("OIDC round trip", () => {
-    let idp: Server | undefined;
+    let idp: FakeOIDCProvider | undefined;
     let identity: FakeIdentity = TEST_MEMBER;
     let refused = false;
 
@@ -212,15 +116,16 @@ test.describe("Federated login handoff", () => {
       if (!FAKE_OIDC_PORT) return;
       const { providers } = await fetchAuthCapabilities(API_BASE);
       if (!providers.some((p) => p.type === "oidc")) return;
-      idp = await startFakeOIDCProvider(
-        FAKE_OIDC_PORT,
-        () => identity,
-        () => refused,
-      );
+      idp = await startFakeOIDCProvider({
+        port: FAKE_OIDC_PORT,
+        clientId: FAKE_OIDC_CLIENT_ID,
+        identity: () => identity,
+        refuses: () => refused,
+      });
     });
 
     test.afterAll(async () => {
-      await new Promise<void>((resolve) => (idp ? idp.close(() => resolve()) : resolve()));
+      await idp?.close();
     });
 
     test.beforeEach(() => {
@@ -391,7 +296,7 @@ test.describe("Federated login handoff", () => {
       const stamp = uniqueStamp();
       const member = await seedMemberOfOwnOrg(page, stamp);
       identity = { sub: `e2e-required-${stamp}`, email: member.email };
-      const settings = `${DASH_BASE}/orgs/${member.slug}/organization/settings`;
+      const settings = `${DASH_BASE}/orgs/${member.slug}/organization/identity-provider`;
       const passwordSignIn = async () => {
         await page.goto(`${DASH_BASE}/orgs/${member.slug}/login`);
         await page.getByTestId("login-email").fill(member.email);

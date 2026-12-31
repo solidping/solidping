@@ -192,7 +192,8 @@
     "signOutOthersConfirm": "Andere abmelden",
     "signOutOthersSuccess_one": "{{count}} andere Sitzung abgemeldet",
     "signOutOthersSuccess_other": "{{count}} andere Sitzungen abgemeldet",
-    "failedSignOutOthers": "Abmelden der anderen Sitzungen fehlgeschlagen"
+    "failedSignOutOthers": "Abmelden der anderen Sitzungen fehlgeschlagen",
+    "methodOrgOidc": "SSO der Organisation"
   },
   "organizations": {
     "title": "Organisationen",

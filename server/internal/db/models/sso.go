@@ -164,6 +164,23 @@ type SSOIdentity struct {
 	LastSignInAt time.Time `bun:"last_sign_in_at,notnull"`
 	CreatedAt    time.Time `bun:"created_at,notnull,default:current_timestamp"`
 	UpdatedAt    time.Time `bun:"updated_at,notnull,default:current_timestamp"`
+
+	// Connection is only filled by ListSSOIdentitiesByUsers, without its
+	// settings nor its secret.
+	Connection *SSOConnection `bun:"rel:belongs-to,join:connection_uid=uid"`
+}
+
+// SignInMethodOrgOIDC is a sign-in with the identity provider of an
+// organization. The one of the server is ProviderTypeOIDC.
+const SignInMethodOrgOIDC = "org_oidc"
+
+// SignInMethod names how the link signs in, like the method of a session.
+func (i *SSOIdentity) SignInMethod() string {
+	if i.Connection != nil && i.Connection.OrganizationUID == nil {
+		return string(ProviderTypeOIDC)
+	}
+
+	return SignInMethodOrgOIDC
 }
 
 // NewSSOIdentity builds the link made by a first sign-in.

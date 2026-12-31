@@ -196,7 +196,8 @@
     "signOutOthersSuccess_few": "Завершено {{count}} інші сесії",
     "signOutOthersSuccess_many": "Завершено {{count}} інших сесій",
     "signOutOthersSuccess_other": "Завершено {{count}} інших сесій",
-    "failedSignOutOthers": "Не вдалося завершити інші сесії"
+    "failedSignOutOthers": "Не вдалося завершити інші сесії",
+    "methodOrgOidc": "SSO організації"
   },
   "organizations": {
     "title": "Організації",

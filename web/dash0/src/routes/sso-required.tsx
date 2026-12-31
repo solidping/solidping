@@ -80,7 +80,12 @@ function SSORequiredPage() {
                   onClick={() =>
                     provider.type === "ldap"
                       ? void toLoginForm()
-                      : startOAuthLogin({ org, providerType: provider.type, returnTo })
+                      : startOAuthLogin({
+                          org,
+                          providerType: provider.type,
+                          loginUrl: provider.loginUrl,
+                          returnTo,
+                        })
                   }
                   data-testid={`sso-required-${provider.type}`}
                 >

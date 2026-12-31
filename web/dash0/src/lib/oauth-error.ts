@@ -22,6 +22,11 @@ export function oauthErrorMessage(
       return t("auth:oauthErrors.expired");
     case "INVALID_REQUEST":
       return t("auth:oauthErrors.incomplete");
+    // The description is the reference of the refused sign-in, for the owners.
+    case "SSO_REFUSED":
+      return t("auth:oauthErrors.ssoRefused", { reference: description ?? "" });
+    case "SSO_NOT_AVAILABLE":
+      return t("auth:oauthErrors.ssoNotAvailable");
     default:
       return description || code;
   }

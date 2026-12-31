@@ -186,5 +186,6 @@
   "section": "Section",
   "accessReview": "Access review",
   "compliance": "Compliance",
-  "knowledge": "Knowledge"
+  "knowledge": "Knowledge",
+  "identityProvider": "Identity provider"
 }

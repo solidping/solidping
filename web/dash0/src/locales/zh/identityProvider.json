@@ -1,0 +1,161 @@
+{
+  "intro": "让大家使用公司账户登录：Okta、Microsoft Entra ID、Google Workspace、Keycloak 或任何其他 OpenID Connect 提供商。",
+  "serverIntro": "所有人都可以用来登录此服务器的身份提供商。组织也可以在自己的设置中使用专属的身份提供商。",
+  "ownerOnly": "只有所有者可以设置域名和身份提供商。",
+  "failed": "无法保存更改",
+  "domains": {
+    "title": "域名",
+    "description": "证明域名属于你的公司。之后，使用已验证域名邮箱的人就可以使用你的身份提供商。",
+    "label": "域名",
+    "add": "添加域名",
+    "status": {
+      "pending": "等待 DNS 记录",
+      "verified": "已验证",
+      "failing": "缺少 DNS 记录"
+    },
+    "record": "DNS 记录",
+    "recordHelp": "在你的 DNS 服务商处创建此记录并保留它：系统每天都会检查。它的值不会改变，因此你可以把它发给负责 DNS 的人，稍后再回来。",
+    "recordHost": "有些 DNS 服务商要求填写不含域名的名称：",
+    "check": "立即检查",
+    "result": {
+      "missing": "未找到记录。新记录可能需要几分钟才会生效。",
+      "mismatch": "记录包含其他值：{{values}}",
+      "error": "此域名的 DNS 服务器没有响应。请几分钟后重试。"
+    },
+    "failing": "DNS 记录已不存在。请在 {{date}} 之前恢复它。此后，该域名下的任何人都无法使用你的身份提供商登录。",
+    "removeTitle": "移除 {{domain}}？",
+    "removeDescription": "此域名下的人将无法再使用你的身份提供商登录。他们的账户会保留。"
+  },
+  "connection": {
+    "title": "连接",
+    "description": "只有在测试登录成功后，新设置才会启用。",
+    "active": "使用中",
+    "inactive": "尚未启用",
+    "changes": "有待测试的更改",
+    "name": "名称",
+    "nameHelp": "显示在登录按钮上。",
+    "setUp": "设置",
+    "addresses": "在你的提供商处填写这些地址",
+    "loginUriHelp": "可选。之后可以从 Okta 或 My Apps 的磁贴发起登录。",
+    "provider": "提供商",
+    "otherProvider": "其他（OpenID Connect）",
+    "oktaAddress": "Okta 地址",
+    "entraTenant": "目录（租户）ID",
+    "keycloakAddress": "Keycloak 地址",
+    "realm": "领域（realm）",
+    "secretKept": "留空则保留当前密钥。",
+    "secretExpiresOn": "客户端密钥到期日期",
+    "secretExpiresOnHelp": "可选。所有者会在到期前 30 天、7 天和 1 天收到邮件。",
+    "serverSecretExpiresOnHelp": "可选。超级管理员会在到期前 30 天、7 天和 1 天收到邮件。",
+    "advanced": "高级",
+    "environment": "由服务器的环境变量或配置文件设定。",
+    "saveAndTest": "保存并测试",
+    "draft": "这些设置尚未启用。请先测试，再启用。",
+    "draftOver": "大家仍在使用之前的设置登录。请先测试新设置，再启用。",
+    "tested": "测试登录成功。准备好后即可启用这些设置。",
+    "test": "测试登录",
+    "activate": "启用",
+    "activated": "身份提供商已启用",
+    "discard": "放弃",
+    "linkedAccounts": "已关联账户：{{total}}",
+    "deleteTitle": "删除此连接？",
+    "deleteDescription": "任何人都无法再使用此身份提供商登录。账户及其他登录方式会保留。"
+  },
+  "test": {
+    "passed": "测试登录成功",
+    "refused": "设置正确，但此人会被拒绝",
+    "failed": "测试登录失败",
+    "unfinished": "测试登录未完成。请重新开始。",
+    "account": {
+      "create": "登录会为 {{email}} 创建账户。",
+      "link": "登录会打开 {{email}} 的现有账户并将其关联。",
+      "open": "登录会打开 {{email}} 已关联的账户。"
+    },
+    "cleaned": "由于此账户的地址从未确认过，系统会先移除其密码、会话和 API 令牌。",
+    "membership": {
+      "member": "此人已经是组织成员。",
+      "joins": "此人会加入组织。角色：{{role}}。",
+      "request": "管理员需要批准其加入请求。"
+    },
+    "roles": {
+      "super_admin": "此人会成为此服务器的超级管理员。",
+      "org_admin": "此人会成为其登录组织的管理员。"
+    },
+    "claims": "从提供商收到的声明（claims）"
+  },
+  "joining": {
+    "title": "新成员",
+    "description": "已验证域名下的人首次登录时会发生什么。",
+    "role": "角色",
+    "mode": "访问权限",
+    "auto": "立即加入",
+    "approval": "由管理员批准"
+  },
+  "refusals": {
+    "title": "被拒绝的登录",
+    "description": "最近 20 次。当事人只会看到参考编号，以便告诉你。",
+    "empty": "没有被拒绝的登录。",
+    "reference": "参考编号：{{reference}}",
+    "decide": "决定",
+    "decideTitle": "{{email}} 现在属于谁？",
+    "decideDescription": "你的身份提供商把此地址分配给了另一个账户，而不是曾在此登录的账户。",
+    "samePerson": "同一个人",
+    "samePersonHelp": "其账户在提供商处被重新创建。此人会恢复使用原来的 SolidPing 账户。",
+    "newPerson": "另一个人",
+    "newPersonHelp": "此人会获得新的 SolidPing 账户。原账户会保留，但不再使用此地址。",
+    "decided": "此人现在可以登录"
+  },
+  "fields": {
+    "scopes": "作用域",
+    "emailClaim": "邮箱声明",
+    "nameClaim": "名称声明",
+    "avatarClaim": "头像声明",
+    "groupsClaim": "组声明",
+    "superAdminGroups": "超级管理员组",
+    "orgAdminGroups": "组织管理员组"
+  },
+  "help": {
+    "scopes": "以空格分隔的 OAuth2 作用域。“openid”始终包含在内。留空时默认为“openid email profile”。",
+    "emailClaim": "用于用户邮箱的 ID 令牌声明。默认为“email”。",
+    "nameClaim": "用于用户显示名称的 ID 令牌声明。默认为“name”。",
+    "avatarClaim": "用于用户头像 URL 的 ID 令牌声明。默认为“picture”。",
+    "groupsClaim": "列出用户所属组的 ID 令牌声明：可以是数组、字符串或以空格分隔的字符串。默认为“groups”。",
+    "superAdminGroups": "以逗号分隔的组，其成员是该实例的超级管理员，每次登录时同步。留空则关闭。",
+    "orgAdminGroups": "以逗号分隔的组，其成员在登录的组织中获得管理员角色。留空则关闭。"
+  },
+  "reasons": {
+    "ISSUER_UNREACHABLE": "服务器无法连接到提供商。",
+    "ISSUER_PRIVATE_ADDRESS": "提供商位于私有网络中，此服务器不会访问该网络。",
+    "ISSUER_INVALID": "此地址的响应不像 OpenID Connect 提供商。",
+    "ISSUER_MISMATCH": "提供商声明的 issuer 是另一个地址。",
+    "SECRET_REFUSED": "提供商拒绝了客户端密钥。它可能有误或已过期。",
+    "CODE_REFUSED": "提供商拒绝完成登录。请检查其 redirect URI。",
+    "TOKEN_INVALID": "无法验证提供商的响应。",
+    "PROVIDER_ERROR": "提供商拒绝了登录。",
+    "EMAIL_MISSING": "提供商没有发送邮箱地址。请在应用中添加 email 声明。",
+    "EMAIL_NOT_VERIFIED": "提供商表示此邮箱地址未经验证。",
+    "INTERNAL": "服务器出现问题。",
+    "EMAIL_OUTSIDE_DOMAINS": "此邮箱地址不在已验证的域名下。",
+    "HOSTED_DOMAIN_MISMATCH": "此 Google 账户不属于你已验证域名的 Google Workspace。",
+    "ACCOUNT_PROTECTED": "此账户无法使用组织的提供商登录。",
+    "OTHER_PERSON": "此地址曾属于提供商的另一个账户。",
+    "DEPROVISIONED": "提供商已将此人从组织中移除。",
+    "NO_SEAT": "此人无法加入：组织已没有剩余席位。",
+    "SETTINGS_CHANGED": "登录期间设置发生了更改。请重新开始。"
+  },
+  "errors": {
+    "INVALID_DOMAIN": "请输入类似 acme.com 的域名。",
+    "PUBLIC_DOMAIN": "此域名由许多人共用。请输入你公司的域名。",
+    "TOO_MANY_DOMAINS": "已达到域名数量上限。",
+    "DOMAIN_EXISTS": "此域名已在列表中。",
+    "DOMAIN_HELD": "另一个组织已验证此域名。当其 DNS 记录消失且你的记录就位后，你就可以接管它。",
+    "CONNECTION_REQUIRED": "成员必须使用此身份提供商登录。请先取消该要求。",
+    "REQUIRED": "请填写此字段。",
+    "INVALID_ISSUER": "请输入类似 https://sso.acme.com 的地址。",
+    "ISSUER_NOT_HTTPS": "地址必须以 https:// 开头。",
+    "SHARED_ISSUER": "任何人都可以在此提供商处拥有账户。请使用你公司的提供商。",
+    "TENANT_ID_REQUIRED": "请输入你的租户 ID，例如 0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0。",
+    "TOO_LONG": "内容过长。",
+    "INVALID_NAME": "请输入不超过 100 个字符的名称。"
+  }
+}

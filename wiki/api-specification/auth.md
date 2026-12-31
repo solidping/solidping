@@ -374,6 +374,32 @@ same exchange when its `sub` matches. Never from the request or the state.
 - While super-admin groups are set, an empty org is not handed to the first
   user who signs in: only a super-admin group member becomes its owner.
 
+## Identity provider of an organization
+
+Spec 2026-12-31-01, rules in [features/sso-connections.md](../features/sso-connections.md).
+
+Public:
+- `GET /api/v1/auth/providers?org=:slug`: also lists the connection of the
+  organization, as `org_oidc` with its name and login URL.
+- `POST /api/v1/auth/sso/lookup` `{email}`: the login URL of the connection of
+  this domain. The answer never depends on whether the account exists.
+- `GET /api/v1/auth/sso/:uid/login`: starts a sign-in (`redirect_uri`, or `iss`,
+  `login_hint` and `target_link_uri` from a tile at the provider).
+- `GET /api/v1/auth/sso/:uid/callback`: a refusal goes back to the sign-in page
+  with `error=SSO_REFUSED&error_description=<reference>`.
+
+Owners, under `/api/v1/orgs/:org`; super admins have the same
+`identity-provider` routes under `/api/v1/system`, without the domains:
+- `GET|POST /domains`, `GET|DELETE /domains/:uid`, `POST /domains/:uid/check`
+- `GET|POST|PATCH|DELETE /identity-provider`
+- `PUT|DELETE /identity-provider/draft`, `POST /identity-provider/activate`
+- `POST /identity-provider/test`, `GET /identity-provider/test/:uid`
+- `GET /identity-provider/refusals`, `POST /identity-provider/refusals/:uid/resolve`
+  `{decision: same_person|new_person}`
+
+An API token can read all of it and manage the domains, and never writes the
+connection. `409 CONNECTION_REQUIRED`: the organization requires this provider.
+
 ## SAML
 
 Registered when a SAML identity provider is configured. All public — the SAML

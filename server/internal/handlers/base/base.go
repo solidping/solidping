@@ -181,6 +181,9 @@ const (
 	// ErrorCodeDomainHeld is the 409 answered when another organization still
 	// proves the mail domain that this one tries to verify.
 	ErrorCodeDomainHeld ErrorCode = "DOMAIN_HELD"
+	// ErrorCodeConnectionRequired is the 409 answered when an organization
+	// deletes the identity provider that its members must sign in with.
+	ErrorCodeConnectionRequired ErrorCode = "CONNECTION_REQUIRED"
 	// ErrorCodeDemoReadOnly accompanies the 403 a shared public-demo session
 	// gets for anything outside its four-route write allowlist (spec
 	// 2026-09-06-02). Deliberately NOT ErrorCodeForbidden: a client that

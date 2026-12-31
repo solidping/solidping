@@ -15,6 +15,7 @@ import en_discovery from "./locales/en/discovery.json";
 import en_escalation from "./locales/en/escalation.json";
 import en_events from "./locales/en/events.json";
 import en_feedback from "./locales/en/feedback.json";
+import en_identityProvider from "./locales/en/identityProvider.json";
 import en_incidents from "./locales/en/incidents.json";
 import en_integrations from "./locales/en/integrations.json";
 import en_jobs from "./locales/en/jobs.json";
@@ -87,6 +88,7 @@ const enResources = {
   escalation: en_escalation,
   events: en_events,
   feedback: en_feedback,
+  identityProvider: en_identityProvider,
   incidents: en_incidents,
   integrations: en_integrations,
   jobs: en_jobs,

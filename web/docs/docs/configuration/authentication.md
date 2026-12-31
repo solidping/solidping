@@ -564,6 +564,12 @@ Set `SP_OIDC_ISSUER_URL` to the `issuer` value of that discovery document.
 A trailing slash is optional: providers disagree on it (Authentik adds one,
 Keycloak does not), and SolidPing uses the form the provider advertises.
 
+*Since v0.81*, a super admin can set the same provider in **Server settings →
+Identity provider**, and test it before anybody uses it. The variables below win
+over that form, field by field. The `auth.oidc.*` system parameters moved there:
+the API refuses to write them. An organization can also have
+[a provider of its own](./identity-provider.md).
+
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `SP_OIDC_ENABLED` | `false` | Turns on OIDC sign-in |
@@ -896,7 +902,7 @@ Each organization then behaves as if its setting were on, the switch is shown lo
 
 ### Requiring single sign-on
 
-*Since v0.81*, an owner or admin can require every member of an organization to sign in with your identity provider: **Organization → Settings → Single sign-on**. The card shows one switch per provider among [OIDC](#openid-connect-oidc), SAML and [LDAP](#ldap--active-directory), and only when the server has one configured. With several switched on, members can use any of them.
+*Since v0.81*, an owner or admin can require every member of an organization to sign in with your identity provider: **Organization → Identity provider → Single sign-on**. The card shows one switch per provider among [the organization's own](./identity-provider.md), and the server's [OIDC](#openid-connect-oidc), SAML and [LDAP](#ldap--active-directory), and only those that are configured. With several switched on, members can use any of them.
 
 - Turn it on from a session opened with that provider (otherwise `409 SSO_REQUIRED_FOR_ACTOR`): it proves that the provider works, and you cannot lock yourself out.
 - It applies at once, including to the sessions already open. A session opened another way (password, passkey, GitHub, Google...) gets `403` with code `SSO_REQUIRED` on that organization, and the dashboard offers to sign in again with the provider. Refreshing the session or switching organization does not change how it was opened.
@@ -907,11 +913,11 @@ Each organization then behaves as if its setting were on, the switch is shown lo
 
 **API tokens** that already exist keep working, and so do the OAuth (MCP) grants. Creating a new one, approving a device or authorizing an application needs a single sign-on session (`403 SSO_REQUIRED_FOR_TOKEN`), so a token cannot create another one. Revoke the tokens you do not want to keep from **Organization → Tokens**.
 
-Single sign-on does not replace SolidPing's own second factor: an organization that also [requires two-factor authentication](#requiring-two-factor-authentication) asks for both. Google and Microsoft cannot be required yet, because signing in with them does not prove that the account belongs to your company.
+Single sign-on does not replace SolidPing's own second factor: an organization that also [requires two-factor authentication](#requiring-two-factor-authentication) asks for both. The **Google** and **Microsoft** buttons of the server cannot be required, because signing in with them does not prove that the account belongs to your company: connect [Google Workspace or Entra ID](./identity-provider.md) to your organization instead.
 
 To also remove the people who leave, along with their API tokens, let the identity provider [manage the members over SCIM](./scim.md).
 
-Over the API, `requiredSsoProviders` in `PATCH /api/v1/orgs/{org}/settings` takes a list among `oidc`, `saml` and `ldap`; an empty list accepts any sign-in method again.
+Over the API, `requiredSsoProviders` in `PATCH /api/v1/orgs/{org}/settings` takes a list among `org` (the organization's own provider), `oidc`, `saml` and `ldap`; an empty list accepts any sign-in method again.
 
 ## Configuration File
 

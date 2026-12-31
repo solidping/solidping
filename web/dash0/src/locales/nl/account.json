@@ -192,7 +192,8 @@
     "signOutOthersConfirm": "Andere uitloggen",
     "signOutOthersSuccess_one": "{{count}} andere sessie uitgelogd",
     "signOutOthersSuccess_other": "{{count}} andere sessies uitgelogd",
-    "failedSignOutOthers": "Kan de andere sessies niet uitloggen"
+    "failedSignOutOthers": "Kan de andere sessies niet uitloggen",
+    "methodOrgOidc": "SSO van de organisatie"
   },
   "organizations": {
     "title": "Organisaties",

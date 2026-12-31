@@ -40,8 +40,6 @@ import {
 import { OrgProfileCard } from "@/components/shared/org-profile-card";
 import { DocsLink } from "@/components/shared/docs-link";
 import { BrowserSealingCard } from "@/components/shared/browser-sealing-card";
-import { RequireSsoCard } from "@/components/shared/require-sso-card";
-import { ScimCard } from "@/components/shared/scim-card";
 import { RequireTwoFactorCard } from "@/components/shared/require-two-factor-card";
 import { AuditRetentionCard } from "@/components/shared/audit-retention-card";
 import { EventFeedsCard } from "@/components/shared/event-feeds-card";
@@ -511,10 +509,6 @@ function SettingsPage() {
       </Card>
 
       <RequireTwoFactorCard org={org} settings={settings} />
-
-      <RequireSsoCard org={org} settings={settings} />
-
-      {user?.isOwner && <ScimCard org={org} />}
 
       <AuditRetentionCard org={org} settings={settings} canEdit={!!user?.isOwner} />
 

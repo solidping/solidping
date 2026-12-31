@@ -1,0 +1,161 @@
+{
+  "intro": "会社のアカウントでサインインできるようにします。Okta、Microsoft Entra ID、Google Workspace、Keycloak、その他の OpenID Connect プロバイダーに対応しています。",
+  "serverIntro": "このサーバーに誰でもサインインできる ID プロバイダーです。組織の設定で、組織専用のものを使うこともできます。",
+  "ownerOnly": "ドメインと ID プロバイダーを設定できるのはオーナーだけです。",
+  "failed": "変更を保存できませんでした",
+  "domains": {
+    "title": "ドメイン",
+    "description": "会社がドメインを所有していることを証明します。確認済みドメインのアドレスを持つ人は、ID プロバイダーを使えるようになります。",
+    "label": "ドメイン",
+    "add": "ドメインを追加",
+    "status": {
+      "pending": "DNS レコード待ち",
+      "verified": "確認済み",
+      "failing": "DNS レコードがありません"
+    },
+    "record": "DNS レコード",
+    "recordHelp": "DNS プロバイダーでこのレコードを作成し、そのまま残してください。毎日確認されます。値は変わらないため、DNS の担当者に送って後で戻ることもできます。",
+    "recordHost": "DNS プロバイダーによっては、ドメインを除いた名前が必要です：",
+    "check": "今すぐ確認",
+    "result": {
+      "missing": "レコードが見つかりません。新しいレコードが表示されるまで数分かかることがあります。",
+      "mismatch": "レコードの値が異なります：{{values}}",
+      "error": "このドメインの DNS サーバーが応答しませんでした。数分後にもう一度お試しください。"
+    },
+    "failing": "DNS レコードがなくなっています。{{date}} までに元に戻してください。それ以降、このドメインの人は ID プロバイダーでサインインできなくなります。",
+    "removeTitle": "{{domain}} を削除しますか？",
+    "removeDescription": "このドメインの人は ID プロバイダーでサインインできなくなります。アカウントは残ります。"
+  },
+  "connection": {
+    "title": "接続",
+    "description": "新しい設定は、テストサインインに成功した後にのみ使用されます。",
+    "active": "使用中",
+    "inactive": "未使用",
+    "changes": "テスト待ちの変更",
+    "name": "名前",
+    "nameHelp": "サインインボタンに表示されます。",
+    "setUp": "設定",
+    "addresses": "プロバイダーにこれらのアドレスを入力してください",
+    "loginUriHelp": "任意。Okta や My Apps のタイルからサインインを開始できます。",
+    "provider": "プロバイダー",
+    "otherProvider": "その他（OpenID Connect）",
+    "oktaAddress": "Okta のアドレス",
+    "entraTenant": "ディレクトリ（テナント）ID",
+    "keycloakAddress": "Keycloak のアドレス",
+    "realm": "レルム",
+    "secretKept": "空のままにすると、現在のシークレットを維持します。",
+    "secretExpiresOn": "クライアントシークレットの有効期限",
+    "secretExpiresOnHelp": "任意。オーナーに 30 日前、7 日前、1 日前にメールが届きます。",
+    "serverSecretExpiresOnHelp": "任意。スーパー管理者に 30 日前、7 日前、1 日前にメールが届きます。",
+    "advanced": "詳細",
+    "environment": "サーバーの環境変数または設定ファイルで指定されています。",
+    "saveAndTest": "保存してテスト",
+    "draft": "この設定はまだ使用されていません。テストしてから使用を開始してください。",
+    "draftOver": "現在も以前の設定でサインインしています。新しい設定をテストしてから使用を開始してください。",
+    "tested": "テストサインインに成功しました。準備ができたら、この設定の使用を開始してください。",
+    "test": "サインインをテスト",
+    "activate": "使用を開始",
+    "activated": "ID プロバイダーの使用を開始しました",
+    "discard": "破棄",
+    "linkedAccounts": "リンク済みアカウント：{{total}}",
+    "deleteTitle": "この接続を削除しますか？",
+    "deleteDescription": "この ID プロバイダーでは誰もサインインできなくなります。アカウントと他のサインイン方法は残ります。"
+  },
+  "test": {
+    "passed": "テストサインインに成功しました",
+    "refused": "設定は正しいですが、この人は拒否されます",
+    "failed": "テストサインインに失敗しました",
+    "unfinished": "テストサインインが完了していません。もう一度開始してください。",
+    "account": {
+      "create": "サインインすると、{{email}} のアカウントが作成されます。",
+      "link": "サインインすると、{{email}} の既存のアカウントが開き、リンクされます。",
+      "open": "サインインすると、リンク済みの {{email}} のアカウントが開きます。"
+    },
+    "cleaned": "アドレスが一度も確認されていないため、先にこのアカウントのパスワード、セッション、API トークンが削除されます。",
+    "membership": {
+      "member": "この人はすでに組織のメンバーです。",
+      "joins": "組織に参加します。ロール：{{role}}。",
+      "request": "参加リクエストには管理者の承認が必要です。"
+    },
+    "roles": {
+      "super_admin": "このサーバーのスーパー管理者になります。",
+      "org_admin": "サインインする組織の管理者になります。"
+    },
+    "claims": "プロバイダーから受信したクレーム"
+  },
+  "joining": {
+    "title": "新しいメンバー",
+    "description": "確認済みドメインの人が初めてサインインしたときの動作です。",
+    "role": "ロール",
+    "mode": "アクセス",
+    "auto": "すぐに参加",
+    "approval": "管理者が承認"
+  },
+  "refusals": {
+    "title": "拒否されたサインイン",
+    "description": "直近の 20 件です。本人には、あなたに伝えるための参照番号だけが表示されます。",
+    "empty": "拒否されたサインインはありません。",
+    "reference": "参照番号：{{reference}}",
+    "decide": "判断する",
+    "decideTitle": "{{email}} は現在誰のものですか？",
+    "decideDescription": "ID プロバイダーは、ここでサインインしたことのあるアカウントとは別のアカウントにこのアドレスを割り当てています。",
+    "samePerson": "同じ人",
+    "samePersonHelp": "プロバイダーでアカウントが作り直されました。元の SolidPing アカウントに戻れます。",
+    "newPerson": "別の人",
+    "newPersonHelp": "新しい SolidPing アカウントが作成されます。以前のアカウントは残りますが、このアドレスはなくなります。",
+    "decided": "この人はサインインできるようになりました"
+  },
+  "fields": {
+    "scopes": "スコープ",
+    "emailClaim": "メールクレーム",
+    "nameClaim": "名前クレーム",
+    "avatarClaim": "アバタークレーム",
+    "groupsClaim": "グループクレーム",
+    "superAdminGroups": "スーパー管理者グループ",
+    "orgAdminGroups": "組織管理者グループ"
+  },
+  "help": {
+    "scopes": "スペース区切りの OAuth2 スコープ。「openid」は常に含まれます。空の場合は「openid email profile」が既定になります。",
+    "emailClaim": "ユーザーのメールに使用する ID トークンのクレーム。既定は「email」。",
+    "nameClaim": "ユーザーの表示名に使用する ID トークンのクレーム。既定は「name」。",
+    "avatarClaim": "ユーザーのアバター URL に使用する ID トークンのクレーム。既定は「picture」。",
+    "groupsClaim": "ユーザーのグループを列挙する ID トークンのクレーム。配列、文字列、またはスペース区切りの文字列。既定は「groups」。",
+    "superAdminGroups": "メンバーがこのインスタンスのスーパー管理者になるグループ（カンマ区切り）。ログインごとに同期されます。空にすると無効になります。",
+    "orgAdminGroups": "メンバーがサインイン先の組織で管理者ロールを得るグループ（カンマ区切り）。空にすると無効になります。"
+  },
+  "reasons": {
+    "ISSUER_UNREACHABLE": "サーバーからプロバイダーに接続できません。",
+    "ISSUER_PRIVATE_ADDRESS": "プロバイダーはプライベートネットワークにあり、このサーバーは接続しません。",
+    "ISSUER_INVALID": "このアドレスは OpenID Connect プロバイダーとして応答しません。",
+    "ISSUER_MISMATCH": "プロバイダーは別のアドレスを issuer として返しています。",
+    "SECRET_REFUSED": "プロバイダーがクライアントシークレットを拒否しました。間違っているか、期限切れの可能性があります。",
+    "CODE_REFUSED": "プロバイダーがサインインの完了を拒否しました。プロバイダーの redirect URI を確認してください。",
+    "TOKEN_INVALID": "プロバイダーの応答を検証できませんでした。",
+    "PROVIDER_ERROR": "プロバイダーがサインインを拒否しました。",
+    "EMAIL_MISSING": "プロバイダーがメールアドレスを送信しませんでした。アプリケーションに email クレームを追加してください。",
+    "EMAIL_NOT_VERIFIED": "プロバイダーによると、このメールアドレスは確認されていません。",
+    "INTERNAL": "サーバーで問題が発生しました。",
+    "EMAIL_OUTSIDE_DOMAINS": "このメールアドレスは確認済みドメインのものではありません。",
+    "HOSTED_DOMAIN_MISMATCH": "この Google アカウントは、確認済みドメインの Google Workspace に属していません。",
+    "ACCOUNT_PROTECTED": "このアカウントは、組織のプロバイダーではサインインできません。",
+    "OTHER_PERSON": "このアドレスは、プロバイダーの別のアカウントのものでした。",
+    "DEPROVISIONED": "プロバイダーがこの人を組織から削除しました。",
+    "NO_SEAT": "組織に空きシートがないため、この人は参加できませんでした。",
+    "SETTINGS_CHANGED": "サインイン中に設定が変更されました。もう一度やり直してください。"
+  },
+  "errors": {
+    "INVALID_DOMAIN": "acme.com のようなドメインを入力してください。",
+    "PUBLIC_DOMAIN": "このドメインは多くの人が共有しています。会社のドメインを入力してください。",
+    "TOO_MANY_DOMAINS": "ドメイン数の上限に達しました。",
+    "DOMAIN_EXISTS": "このドメインはすでに一覧にあります。",
+    "DOMAIN_HELD": "別の組織がこのドメインを確認済みです。その DNS レコードがなくなり、あなたのレコードが設定されると引き継げます。",
+    "CONNECTION_REQUIRED": "メンバーはこの ID プロバイダーでサインインする必要があります。先にこの要件を解除してください。",
+    "REQUIRED": "この項目を入力してください。",
+    "INVALID_ISSUER": "https://sso.acme.com のようなアドレスを入力してください。",
+    "ISSUER_NOT_HTTPS": "アドレスは https:// で始まる必要があります。",
+    "SHARED_ISSUER": "このプロバイダーは誰でもアカウントを作れます。会社のプロバイダーを使用してください。",
+    "TENANT_ID_REQUIRED": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0 のようなテナント ID を入力してください。",
+    "TOO_LONG": "長すぎます。",
+    "INVALID_NAME": "100 文字以内の名前を入力してください。"
+  }
+}

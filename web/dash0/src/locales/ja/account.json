@@ -190,7 +190,8 @@
     "signOutOthersDescription_other": "他の {{count}} セッションをサインアウトしますが、このデバイスのセッションは維持されます。",
     "signOutOthersConfirm": "他をサインアウト",
     "signOutOthersSuccess_other": "他の {{count}} セッションをサインアウトしました",
-    "failedSignOutOthers": "他のセッションをサインアウトできませんでした"
+    "failedSignOutOthers": "他のセッションをサインアウトできませんでした",
+    "methodOrgOidc": "組織の SSO"
   },
   "organizations": {
     "title": "組織",

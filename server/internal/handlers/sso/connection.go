@@ -160,6 +160,14 @@ func (s *Service) GetConnection(ctx context.Context, orgSlug string) (*Connectio
 		return nil, err
 	}
 
+	// A provider that only the environment or the configuration file describes
+	// gets its row here, like at the first sign-in.
+	if connection == nil && isServer(org) && s.serverActive() {
+		if connection, err = auth.ServerConnection(ctx, s.DB, s.Config); err != nil {
+			return nil, err
+		}
+	}
+
 	if connection == nil {
 		return nil, ErrNoConnection
 	}

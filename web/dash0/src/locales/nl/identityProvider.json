@@ -1,0 +1,161 @@
+{
+  "intro": "Laat mensen inloggen met de accounts van je bedrijf: Okta, Microsoft Entra ID, Google Workspace, Keycloak of een andere OpenID Connect-provider.",
+  "serverIntro": "De identiteitsprovider waarmee iedereen op deze server kan inloggen. Een organisatie kan ook een eigen provider hebben, in haar instellingen.",
+  "ownerOnly": "Alleen een eigenaar kan de domeinen en de identiteitsprovider instellen.",
+  "failed": "De wijziging kon niet worden opgeslagen",
+  "domains": {
+    "title": "Domeinen",
+    "description": "Bewijs dat het domein van je bedrijf is. Mensen met een adres op een geverifieerd domein kunnen dan je identiteitsprovider gebruiken.",
+    "label": "Domein",
+    "add": "Domein toevoegen",
+    "status": {
+      "pending": "Wacht op het DNS-record",
+      "verified": "Geverifieerd",
+      "failing": "DNS-record ontbreekt"
+    },
+    "record": "DNS-record",
+    "recordHelp": "Maak dit record aan bij je DNS-provider en laat het staan: het wordt elke dag gecontroleerd. De waarde verandert niet, dus je kunt deze sturen naar wie je DNS beheert en later terugkomen.",
+    "recordHost": "Sommige DNS-providers willen de naam zonder het domein:",
+    "check": "Nu controleren",
+    "result": {
+      "missing": "Geen record gevonden. Het kan enkele minuten duren voordat een nieuw record zichtbaar is.",
+      "mismatch": "Het record bevat een andere waarde: {{values}}",
+      "error": "De DNS-servers van dit domein antwoordden niet. Probeer het over enkele minuten opnieuw."
+    },
+    "failing": "Het DNS-record is er niet meer. Zet het terug vóór {{date}}. Daarna kan niemand op dit domein nog inloggen met je identiteitsprovider.",
+    "removeTitle": "{{domain}} verwijderen?",
+    "removeDescription": "Mensen op dit domein kunnen niet meer inloggen met je identiteitsprovider. Hun accounts blijven bestaan."
+  },
+  "connection": {
+    "title": "Verbinding",
+    "description": "Nieuwe instellingen worden pas gebruikt nadat een testlogin is gelukt.",
+    "active": "In gebruik",
+    "inactive": "Nog niet in gebruik",
+    "changes": "Wijzigingen om te testen",
+    "name": "Naam",
+    "nameHelp": "Zichtbaar op de inlogknop.",
+    "setUp": "Instellen",
+    "addresses": "Vul deze adressen in bij je provider",
+    "loginUriHelp": "Optioneel. Een tegel in Okta of My Apps kan dan het inloggen starten.",
+    "provider": "Provider",
+    "otherProvider": "Andere (OpenID Connect)",
+    "oktaAddress": "Okta-adres",
+    "entraTenant": "Map-ID (tenant)",
+    "keycloakAddress": "Keycloak-adres",
+    "realm": "Realm",
+    "secretKept": "Laat leeg om het huidige geheim te behouden.",
+    "secretExpiresOn": "Vervaldatum van het clientgeheim",
+    "secretExpiresOnHelp": "Optioneel. De eigenaren krijgen 30, 7 en 1 dagen vooraf een e-mail.",
+    "serverSecretExpiresOnHelp": "Optioneel. De superbeheerders krijgen 30, 7 en 1 dagen vooraf een e-mail.",
+    "advanced": "Geavanceerd",
+    "environment": "Ingesteld door de omgeving of het configuratiebestand van de server.",
+    "saveAndTest": "Opslaan en testen",
+    "draft": "Deze instellingen worden nog niet gebruikt. Test ze en neem ze daarna in gebruik.",
+    "draftOver": "Iedereen logt nog in met de vorige instellingen. Test de nieuwe en neem ze daarna in gebruik.",
+    "tested": "De testlogin is gelukt. Neem deze instellingen in gebruik wanneer je er klaar voor bent.",
+    "test": "Inloggen testen",
+    "activate": "In gebruik nemen",
+    "activated": "De identiteitsprovider is in gebruik",
+    "discard": "Verwerpen",
+    "linkedAccounts": "Gekoppelde accounts: {{total}}",
+    "deleteTitle": "Deze verbinding verwijderen?",
+    "deleteDescription": "Niemand kan nog inloggen met deze identiteitsprovider. De accounts blijven bestaan, met hun andere inlogmethoden."
+  },
+  "test": {
+    "passed": "De testlogin is gelukt",
+    "refused": "De instellingen kloppen, maar deze persoon zou worden geweigerd",
+    "failed": "De testlogin is mislukt",
+    "unfinished": "De testlogin is niet afgerond. Start deze opnieuw.",
+    "account": {
+      "create": "Inloggen zou een account aanmaken voor {{email}}.",
+      "link": "Inloggen zou het bestaande account van {{email}} openen en koppelen.",
+      "open": "Inloggen zou het account van {{email}} openen, dat al gekoppeld is."
+    },
+    "cleaned": "Het wachtwoord, de sessies en de API-tokens van dit account zouden eerst worden verwijderd, omdat het adres nooit is bevestigd.",
+    "membership": {
+      "member": "Deze persoon is al lid van de organisatie.",
+      "joins": "Deze persoon zou lid worden van de organisatie. Rol: {{role}}.",
+      "request": "Een beheerder zou het verzoek om lid te worden moeten goedkeuren."
+    },
+    "roles": {
+      "super_admin": "Deze persoon zou superbeheerder van deze server zijn.",
+      "org_admin": "Deze persoon zou beheerder zijn van de organisatie waarbij hij of zij inlogt."
+    },
+    "claims": "Claims ontvangen van de provider"
+  },
+  "joining": {
+    "title": "Nieuwe leden",
+    "description": "Wat er gebeurt als iemand op een geverifieerd domein voor het eerst inlogt.",
+    "role": "Rol",
+    "mode": "Toegang",
+    "auto": "Wordt meteen lid",
+    "approval": "Een beheerder keurt goed"
+  },
+  "refusals": {
+    "title": "Geweigerde logins",
+    "description": "De laatste 20. De persoon ziet alleen de referentie, om aan jou door te geven.",
+    "empty": "Er is geen login geweigerd.",
+    "reference": "Referentie: {{reference}}",
+    "decide": "Beslissen",
+    "decideTitle": "Van wie is {{email}} nu?",
+    "decideDescription": "Je identiteitsprovider geeft dit adres aan een ander account dan het account dat hier heeft ingelogd.",
+    "samePerson": "Van dezelfde persoon",
+    "samePersonHelp": "Het account is opnieuw aangemaakt bij de provider. Deze persoon krijgt het SolidPing-account terug.",
+    "newPerson": "Van iemand anders",
+    "newPersonHelp": "Deze persoon krijgt een nieuw SolidPing-account. Het vorige blijft bestaan, zonder dit adres.",
+    "decided": "Deze persoon kan nu inloggen"
+  },
+  "fields": {
+    "scopes": "Scopes",
+    "emailClaim": "Claim voor e-mail",
+    "nameClaim": "Claim voor naam",
+    "avatarClaim": "Claim voor avatar",
+    "groupsClaim": "Claim voor groepen",
+    "superAdminGroups": "Groepen van superbeheerders",
+    "orgAdminGroups": "Groepen van organisatiebeheerders"
+  },
+  "help": {
+    "scopes": "OAuth2-scopes, gescheiden door spaties. \"openid\" wordt altijd toegevoegd. Als dit leeg is, wordt het \"openid email profile\".",
+    "emailClaim": "Claim in het ID-token voor het e-mailadres van de gebruiker. Standaard \"email\".",
+    "nameClaim": "Claim in het ID-token voor de weergavenaam van de gebruiker. Standaard \"name\".",
+    "avatarClaim": "Claim in het ID-token voor de avatar-URL van de gebruiker. Standaard \"picture\".",
+    "groupsClaim": "Claim in het ID-token met de groepen van de gebruiker: een array, een tekst of een door spaties gescheiden tekst. Standaard \"groups\".",
+    "superAdminGroups": "Groepen, gescheiden door komma’s, waarvan de leden superbeheerder van de installatie zijn. Wordt bij elke login bijgewerkt. Leeg schakelt dit uit.",
+    "orgAdminGroups": "Groepen, gescheiden door komma’s, waarvan de leden de rol beheerder krijgen in de organisatie waarbij ze inloggen. Leeg schakelt dit uit."
+  },
+  "reasons": {
+    "ISSUER_UNREACHABLE": "De provider is niet bereikbaar vanaf de server.",
+    "ISSUER_PRIVATE_ADDRESS": "De provider staat op een privénetwerk, dat deze server niet aanroept.",
+    "ISSUER_INVALID": "Dit adres antwoordt niet als een OpenID Connect-provider.",
+    "ISSUER_MISMATCH": "De provider noemt een ander adres als issuer.",
+    "SECRET_REFUSED": "De provider heeft het clientgeheim geweigerd. Het is misschien onjuist of verlopen.",
+    "CODE_REFUSED": "De provider weigerde het inloggen af te ronden. Controleer de redirect URI bij de provider.",
+    "TOKEN_INVALID": "Het antwoord van de provider kon niet worden geverifieerd.",
+    "PROVIDER_ERROR": "De provider heeft het inloggen geweigerd.",
+    "EMAIL_MISSING": "De provider stuurde geen e-mailadres. Voeg de claim email toe aan de applicatie.",
+    "EMAIL_NOT_VERIFIED": "Volgens de provider is dit e-mailadres niet geverifieerd.",
+    "INTERNAL": "Er ging iets mis op de server.",
+    "EMAIL_OUTSIDE_DOMAINS": "Dit e-mailadres staat niet op een geverifieerd domein.",
+    "HOSTED_DOMAIN_MISMATCH": "Dit Google-account hoort niet bij een Google Workspace van je geverifieerde domeinen.",
+    "ACCOUNT_PROTECTED": "Dit account kan niet inloggen met de provider van een organisatie.",
+    "OTHER_PERSON": "Dit adres hoorde bij een ander account van de provider.",
+    "DEPROVISIONED": "De provider heeft deze persoon uit de organisatie verwijderd.",
+    "NO_SEAT": "Deze persoon kon geen lid worden: de organisatie heeft geen plaats meer.",
+    "SETTINGS_CHANGED": "De instellingen zijn tijdens het inloggen gewijzigd. Begin opnieuw."
+  },
+  "errors": {
+    "INVALID_DOMAIN": "Vul een domein in zoals acme.com.",
+    "PUBLIC_DOMAIN": "Veel mensen delen dit domein. Vul het domein van je bedrijf in.",
+    "TOO_MANY_DOMAINS": "Je hebt het maximale aantal domeinen bereikt.",
+    "DOMAIN_EXISTS": "Dit domein staat al in de lijst.",
+    "DOMAIN_HELD": "Een andere organisatie heeft dit domein geverifieerd. Je kunt het overnemen zodra haar DNS-record weg is en het jouwe er staat.",
+    "CONNECTION_REQUIRED": "De leden moeten inloggen met deze identiteitsprovider. Hef die verplichting eerst op.",
+    "REQUIRED": "Vul dit veld in.",
+    "INVALID_ISSUER": "Vul een adres in zoals https://sso.acme.com.",
+    "ISSUER_NOT_HTTPS": "Het adres moet beginnen met https://.",
+    "SHARED_ISSUER": "Iedereen kan een account hebben bij deze provider. Gebruik die van je bedrijf.",
+    "TENANT_ID_REQUIRED": "Vul de ID van je tenant in, zoals 0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0.",
+    "TOO_LONG": "Dit is te lang.",
+    "INVALID_NAME": "Vul een naam van hoogstens 100 tekens in."
+  }
+}

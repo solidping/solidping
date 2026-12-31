@@ -693,7 +693,8 @@ func TestSSORequiringTheConnection(t *testing.T) {
 
 	env.ownerToken, _ = env.open("owner-1", "owner@acme.com")["accessToken"].(string)
 	env.must(http.StatusOK, http.MethodPatch, "/settings", `{"requiredSsoProviders":["org"]}`)
-	env.must(http.StatusConflict, http.MethodDelete, idpPath, ``)
+	refused := env.must(http.StatusConflict, http.MethodDelete, idpPath, ``)
+	r.Equal("CONNECTION_REQUIRED", refused["code"])
 
 	status, out := env.call(http.MethodGet, "/checks", password, ``)
 	r.Equal(http.StatusForbidden, status)

@@ -21,6 +21,7 @@ import {
   Mail,
   MessageSquare,
   Settings,
+  ShieldCheck,
   Users,
   Search,
   Server,
@@ -134,6 +135,13 @@ const pages: PageEntry[] = [
     icon: FileChartColumn,
     group: "organization",
     testId: "command-menu-report-schedules",
+  },
+  {
+    titleKey: "identityProvider",
+    path: "/orgs/$org/organization/identity-provider",
+    icon: ShieldCheck,
+    group: "organization",
+    testId: "command-menu-identity-provider",
   },
   {
     titleKey: "command.organizationSettings",
