@@ -5851,7 +5851,9 @@ export function useResendConfirmation() {
 
 export function useConfirmRegistration() {
   return useMutation({
-    mutationFn: (data: { token: string }) =>
+    // The password is the one chosen at sign-up: the server asks for it
+    // (REGISTRATION_PASSWORD_REQUIRED) outside the browser that signed up.
+    mutationFn: (data: { token: string; password?: string }) =>
       // Login-shaped response — the backend mints a full session (refresh
       // token + expiry included) just like password/OAuth login, so both
       // fields must be captured here and passed to setSession, not dropped

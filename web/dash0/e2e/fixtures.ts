@@ -1,6 +1,7 @@
 import {
   test as base,
   expect,
+  type APIRequestContext,
   type Page,
   type BrowserContext,
 } from "@playwright/test";
@@ -41,6 +42,45 @@ export const STATUS_BASE = "/s";
  */
 export function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * registrationToken returns the token of the newest confirmation link mailed to
+ * an address, read where a real user would: from the email, not from the pending
+ * state entry, which only stores sha256(token) (spec 2026-09-25-30). It uses the
+ * test-mode-only listing of the queued jobs.
+ */
+export async function registrationToken(
+  request: APIRequestContext,
+  email: string,
+): Promise<string> {
+  const response = await request.get(`${API_BASE}/api/v1/test/jobs?type=email`);
+  expect(response.status()).toBe(200);
+  const { data: jobs } = (await response.json()) as {
+    data: Array<{
+      createdAt?: string;
+      config: {
+        template?: string;
+        to?: string[];
+        templateData?: { ConfirmURL?: string };
+        sealedTemplateData?: string;
+      };
+    }>;
+  };
+
+  const [job] = jobs
+    .filter((j) => j.config.template === "registration.html" && j.config.to?.includes(email))
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+  expect(job, "the registration confirmation email must have been queued").toBeTruthy();
+  // The link is sealed out of templateData (spec 2026-12-18-14). The side-car
+  // has no master key, so the envelope is a plaintext v3 one
+  // ({"v":3,"alg":..,"data":{..}}) and can be read back here.
+  const sealed = job.config.sealedTemplateData
+    ? (JSON.parse(job.config.sealedTemplateData) as { data?: { ConfirmURL?: string } }).data
+    : undefined;
+  const token = (sealed?.ConfirmURL ?? job.config.templateData?.ConfirmURL)?.split("/").pop();
+  expect(token).toBeTruthy();
+  return token as string;
 }
 
 /**

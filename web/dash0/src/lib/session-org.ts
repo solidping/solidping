@@ -1,6 +1,15 @@
 /** Where the dashboard remembers the org the current session is scoped to. */
 export const SESSION_ORG_KEY = "solidping_org";
 
+/** The last-visited org, else "default" (the prod default org slug). */
+export function lastOrgOrDefault(): string {
+  try {
+    return localStorage.getItem(SESSION_ORG_KEY) || "default";
+  } catch {
+    return "default";
+  }
+}
+
 /**
  * Records the org a login or `/auth/me` response says the session is scoped
  * to, and returns what `auth.org` must become.

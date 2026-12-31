@@ -324,11 +324,6 @@
       "count": 1
     }
   },
-  "src/routes/confirm-registration.$token.tsx": {
-    "testid-local/require-testid-on-interactive": {
-      "count": 1
-    }
-  },
   "src/routes/forgot-password.tsx": {
     "testid-local/require-testid-on-interactive": {
       "count": 5

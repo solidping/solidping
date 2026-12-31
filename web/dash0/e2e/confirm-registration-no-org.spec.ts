@@ -1,4 +1,4 @@
-import { test, expect, API_BASE } from "./fixtures";
+import { test, expect, registrationToken } from "./fixtures";
 
 // Regression e2e for spec 2026-08-29-06: confirming a brand-new
 // email+password registration whose email matches no org's auto-join
@@ -47,45 +47,7 @@ test.describe("Confirm registration with no matching org", () => {
     // "Check your email" success screen renders the address back.
     await expect(page.getByTestId("register-confirmation-message")).toContainText(email, { timeout: 10000 });
 
-    // Fetch the one-shot confirmation token the same way a real user would:
-    // from the confirmation email, not the pending state entry. The entry
-    // only ever stores sha256(token) now (spec 2026-09-25-30), so the
-    // plaintext token can no longer be read back from
-    // /api/v1/test/state-entries — recover it from the queued
-    // "registration.html" email job's ConfirmURL instead (test-mode-only
-    // introspection endpoint, mirrors the backend unit tests'
-    // extractRegistrationConfirmToken helper).
-    const jobsResp = await page.request.get(
-      `${API_BASE}/api/v1/test/jobs?type=email`,
-    );
-    expect(jobsResp.status()).toBe(200);
-    const { data: jobs } = (await jobsResp.json()) as {
-      data: Array<{
-        config: {
-          template?: string;
-          to?: string[];
-          templateData?: { ConfirmURL?: string };
-          sealedTemplateData?: string;
-        };
-      }>;
-    };
-
-    const job = jobs.find(
-      (j) =>
-        j.config.template === "registration.html" &&
-        j.config.to?.includes(email),
-    );
-    expect(job, "the registration confirmation email must have been queued").toBeTruthy();
-    // The link is sealed out of templateData (spec 2026-12-18-14). The
-    // side-car has no master key, so the envelope is a plaintext v3 one
-    // ({"v":3,"alg":..,"data":{..}}) and can be read back here.
-    const sealed = job?.config.sealedTemplateData
-      ? (JSON.parse(job.config.sealedTemplateData) as { data?: { ConfirmURL?: string } }).data
-      : undefined;
-    const confirmURL = sealed?.ConfirmURL ?? job?.config.templateData?.ConfirmURL;
-    expect(confirmURL).toBeTruthy();
-    const token = (confirmURL as string).split("/").pop() as string;
-    expect(token).toBeTruthy();
+    const token = await registrationToken(page.request, email);
 
     await page.goto(`confirm-registration/${token}`);
 

@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { readCachedDemoOrgSlug } from "@/api/public-config";
 import { parseDemoFlag } from "@/lib/demo";
 import { parseLoginNotice, type LoginNotice } from "@/lib/login-destination";
+import { lastOrgOrDefault } from "@/lib/session-org";
 
 export const Route = createFileRoute("/login")({
   // Capture returnTo so it survives the redirect to the org login. The
@@ -35,16 +36,6 @@ export const Route = createFileRoute("/login")({
   component: LoginRedirect,
 });
 
-const ORG_KEY = "solidping_org";
-
-function getStoredOrg(): string | null {
-  try {
-    return localStorage.getItem(ORG_KEY);
-  } catch {
-    return null;
-  }
-}
-
 // Redirect old /login to org-based login. Prefer the last-visited org from
 // localStorage; fall back to "default" (the prod default org slug).
 function LoginRedirect() {
@@ -57,7 +48,7 @@ function LoginRedirect() {
   // redirect that blocked on the network would be a blank screen on the
   // product's front door.
   const cachedDemoOrg = demo ? readCachedDemoOrgSlug(queryClient) : undefined;
-  const org = cachedDemoOrg || getStoredOrg() || "default";
+  const org = cachedDemoOrg || lastOrgOrDefault();
   return (
     <Navigate
       to="/orgs/$org/login"
