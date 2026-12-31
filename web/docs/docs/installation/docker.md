@@ -255,6 +255,30 @@ docker compose up -d
 
 The same tags are published on Docker Hub (`solidping/solidping`).
 
+### Verify where an image comes from {#verify-image}
+
+*Since v0.81.* Each release image carries signed build provenance: a statement,
+signed by GitHub through [Sigstore](https://www.sigstore.dev/), that a workflow
+of the SolidPing repository built it, and from which commit. Check it with the
+[GitHub CLI](https://cli.github.com/), signed in with `gh auth login`:
+
+```bash
+gh attestation verify oci://ghcr.io/solidping/solidping:latest --repo solidping/solidping
+```
+
+The command fails when the image was not built there. A tag can move after the
+check, so to run exactly what you verified, use the digest:
+
+```bash
+DIGEST=$(docker buildx imagetools inspect ghcr.io/solidping/solidping:latest --format '{{.Manifest.Digest}}')
+gh attestation verify "oci://ghcr.io/solidping/solidping@$DIGEST" --repo solidping/solidping
+docker pull "ghcr.io/solidping/solidping@$DIGEST"
+```
+
+It also covers the `-chrome` images and the CLI image
+(`ghcr.io/solidping/solidping/sp`), not `nightly`. It says where an image was
+built, not that it has no vulnerability.
+
 ## Monitor the containers of this host {#monitor-containers}
 
 *Since v0.75.* Mount the Docker socket, add its group to the container, and a

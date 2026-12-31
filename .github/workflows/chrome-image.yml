@@ -116,6 +116,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # Both for the signed build provenance.
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -174,6 +177,7 @@ jobs:
       # On a PR: build both platforms, push nothing (the smoke test above only
       # covers amd64).
       - name: Build and push
+        id: push
         uses: docker/build-push-action@v7.4.0
         with:
           context: .
@@ -183,6 +187,24 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: SOLIDPING_VERSION=${{ needs.version.outputs.version }}
+
+      # Signed build provenance: GitHub signs, with this workflow's identity (no
+      # key to store), that this run built this digest. Every tag and mirror of the
+      # image shares the digest. How users check it: web/docs/docs/installation/docker.md.
+      # Never blocks the release: a signing outage only leaves this image without it.
+      - name: Attest the build provenance
+        id: attest
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/attest@v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+
+      - name: Warn when the provenance is missing
+        if: steps.attest.outcome == 'failure'
+        run: echo "::warning::the image was published without signed build provenance, see the step above"
 
       # Keeps ghcr.io/fclairamb/solidping receiving every tag once the repository
       # belongs to the solidping organization (packages do not follow a transfer).
