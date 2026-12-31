@@ -223,13 +223,13 @@ func (s *Service) ListPoliciesWithCounts(
 	}
 
 	items := make([]*PolicyListItem, 0, len(policies))
-	for _, p := range policies {
+	for _, policy := range policies {
 		items = append(items, &PolicyListItem{
-			Policy:          p,
-			StepCount:       stepCounts[p.UID],
-			UsageCheckCount: checkCounts[p.UID],
-			UsageGroupCount: groupCounts[p.UID],
-			IsDefault:       p.UID == defaultUID,
+			Policy:          policy,
+			StepCount:       stepCounts[policy.UID],
+			UsageCheckCount: checkCounts[policy.UID],
+			UsageGroupCount: groupCounts[policy.UID],
+			IsDefault:       policy.UID == defaultUID,
 		})
 	}
 
