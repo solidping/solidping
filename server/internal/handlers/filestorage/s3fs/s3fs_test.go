@@ -9,7 +9,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -242,49 +241,6 @@ func TestS3FS_DeletePrefix(t *testing.T) {
 	r.Contains(deleteBody.Load(), base+"c1/2026-11-25.vortex")
 
 	_, err = backend.DeletePrefix(t.Context(), orgUID, filestorage.GroupTypeArchives, "../")
-	r.ErrorIs(err, filestorage.ErrInvalidPrefix)
-}
-
-// TestS3FS_ListFiles: the listing returns fileIDs relative to the group, across
-// pages, with their modification time.
-func TestS3FS_ListFiles(t *testing.T) {
-	t.Parallel()
-
-	r := require.New(t)
-	base := "blobs/" + uuid.Nil.String() + "/agent-images/"
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		w.Header().Set("Content-Type", "application/xml")
-
-		name, tail := "abc", "<IsTruncated>true</IsTruncated><NextContinuationToken>next</NextContinuationToken>"
-		if req.URL.Query().Get("continuation-token") == "next" {
-			name, tail = "abc.ok", "<IsTruncated>false</IsTruncated>"
-		}
-
-		_, _ = fmt.Fprintf(w, `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><Name>bucket</Name>%s`+
-			`<Contents><Key>%s%s</Key><LastModified>2026-12-19T10:00:00.000Z</LastModified></Contents>`+
-			`</ListBucketResult>`, tail, req.URL.Query().Get("prefix"), name)
-	}))
-	t.Cleanup(srv.Close)
-
-	loadOpts, s3Opts := s3fs.BuildClientOptions(&filestorage.Config{
-		S3Region: "us-east-1", S3AccessKey: "key", S3SecretKey: "secret",
-		S3Endpoint: srv.URL, S3UsePathStyle: true,
-	})
-
-	awsCfg, err := awsconfig.LoadDefaultConfig(t.Context(), loadOpts...)
-	r.NoError(err)
-
-	backend := s3fs.New("bucket", "blobs", s3.NewFromConfig(awsCfg, s3Opts...))
-	at := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
-
-	files, err := backend.ListFiles(t.Context(), uuid.Nil, filestorage.GroupTypeAgentImages, "blobs/")
-	r.NoError(err)
-	r.Equal([]filestorage.FileInfo{
-		{FileID: "blobs/abc", ModTime: at}, {FileID: "blobs/abc.ok", ModTime: at},
-	}, files, "relative to %s", base)
-
-	_, err = backend.ListFiles(t.Context(), uuid.Nil, filestorage.GroupTypeAgentImages, "../")
 	r.ErrorIs(err, filestorage.ErrInvalidPrefix)
 }
 

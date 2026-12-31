@@ -12,7 +12,6 @@ import (
 	"io"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -83,19 +82,6 @@ type FileStorage interface {
 	// It exists for the blobs that have no `files` row, the archives, which an
 	// org deletion must still reap.
 	DeletePrefix(ctx context.Context, orgUID uuid.UUID, group GroupType, prefix string) (int, error)
-}
-
-// FileInfo is one entry of a Lister listing.
-type FileInfo struct {
-	FileID  string
-	ModTime time.Time
-}
-
-// Lister is implemented by the backends that can list their blobs (S3).
-type Lister interface {
-	// ListFiles returns the blobs of (orgUID, group) whose fileID starts with
-	// prefix, which follows the rules of DeletePrefix.
-	ListFiles(ctx context.Context, orgUID uuid.UUID, group GroupType, prefix string) ([]FileInfo, error)
 }
 
 // Errors returned by storage backends and the factory.

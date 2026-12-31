@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/google/uuid"
 
@@ -68,43 +67,7 @@ func newAgentImageStore(cfg *config.FileStorageConfig) agentregistry.Store {
 		}
 	}
 
-	if lister, ok := backend.(filestorage.Lister); ok {
-		return &sharedAgentImageStore{agentImageStore: agentImageStore{backend: backend}, lister: lister}
-	}
-
 	return &agentImageStore{backend: backend}
-}
-
-// sharedAgentImageStore is the cache on S3, which every replica writes to. It
-// lists its files, so the registry can sweep the blobs its index lost track of.
-type sharedAgentImageStore struct {
-	agentImageStore
-
-	lister filestorage.Lister
-}
-
-func (s *sharedAgentImageStore) Shared() bool { return true }
-
-func (s *sharedAgentImageStore) List(ctx context.Context, dir string) ([]agentregistry.StoredFile, error) {
-	prefix := dir + "/"
-
-	listed, err := s.lister.ListFiles(ctx, uuid.Nil, filestorage.GroupTypeAgentImages, prefix)
-	if err != nil {
-		return nil, fmt.Errorf("list agent image files: %w", err)
-	}
-
-	files := make([]agentregistry.StoredFile, 0, len(listed))
-
-	for i := range listed {
-		name := strings.TrimPrefix(listed[i].FileID, prefix)
-		if name == "" || strings.Contains(name, "/") {
-			continue
-		}
-
-		files = append(files, agentregistry.StoredFile{Name: name, ModTime: listed[i].ModTime})
-	}
-
-	return files, nil
 }
 
 // localAgentImageStore is the cache on the local directory. It also reports
