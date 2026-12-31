@@ -352,9 +352,11 @@ func TestBothAgentsRefuse(t *testing.T) {
 
 	r.Len(e.saved(check.UID), 1)
 	r.Equal(int(models.ResultStatusError), *e.saved(check.UID)[0].Status)
-	r.Nil(e.jobFor(check.UID).StickyWorkerUID)
-	r.Empty(one.claim(), "not due before its next tick")
-	r.Empty(two.claim())
+
+	after := e.jobFor(check.UID)
+	r.Nil(after.StickyWorkerUID)
+	r.Nil(after.LeaseWorkerUID)
+	r.True(after.ScheduledAt.After(time.Now()), "it waits for its next tick")
 }
 
 // The agent a job was kept for let it go, and another one ran it: the job no
