@@ -241,6 +241,12 @@ content it ghosts, doubling half-typed characters and the text caret.
 | `web/docs/static/showcase/03-check-detail.png` | Check detail page |
 | `res/screenshots/checks-list.png`, `check-form.png`, `check-detail.png` | The root README's screenshot table |
 
+`res/screenshots/dashboard.png`, the README's main image, is **not** written by the pipeline: a 24-hour
+history cannot be filmed. It is the real dashboard of a released binary (v0.80.0, 2026-12-31, 1440×1164
+at 2×, scaled to 1800 px wide, dark theme) on a scratch SQLite database: ten checks created through the API in an `Acme`
+org, then 24 hours of results inserted straight into `results`, with the server run as
+`SP_NODE_ROLE=api` so that no worker replaces them.
+
 The `web/docs/static/showcase/` files ship with the docs site and are served at
 `/showcase/<file>` there, e.g.
 <https://docs.solidping.io/showcase/setup-to-first-result.mp4>.
