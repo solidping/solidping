@@ -574,6 +574,12 @@ Définissez `SP_OIDC_ISSUER_URL` sur la valeur `issuer` de ce document de décou
 slash final est optionnel : les fournisseurs ne sont pas d'accord là-dessus (Authentik en
 ajoute un, Keycloak non), et SolidPing utilise la forme que le fournisseur annonce.
 
+*Depuis la v0.81*, un super administrateur peut définir le même fournisseur dans
+**Paramètres du serveur → Fournisseur d'identité**, et le tester avant que quiconque
+l'utilise. Les variables ci-dessous l'emportent sur ce formulaire, champ par champ. Les
+paramètres système `auth.oidc.*` y ont été déplacés : l'API refuse de les écrire. Une
+organisation peut aussi avoir [son propre fournisseur](./identity-provider.md).
+
 | Variable | Défaut | Description |
 |----------|---------|-------------|
 | `SP_OIDC_ENABLED` | `false` | Active la connexion OIDC |
@@ -867,7 +873,7 @@ Les utilisateurs peuvent sécuriser leurs comptes avec l'authentification à deu
 - Quand une [clé maîtresse](/configuration/security) est configurée, le secret TOTP lui-même est **chiffré au repos** avec la clé de données du système. Sans elle, il est stocké en clair, comme les autres secrets couverts par la clé maîtresse.
 - Le code est demandé à chaque connexion : mot de passe, LDAP, et chaque connecteur SSO / OAuth (Google, GitHub, GitLab, Microsoft, Discord, Slack, OIDC, SAML, et l'installation de l'application Slack). Après le retour du fournisseur d'identité, le tableau de bord affiche l'étape du code, et aucune session n'existe tant que le code n'est pas accepté.
 - Les clés d'accès (passkeys) sont la seule connexion qui l'évite, car une passkey est déjà un second facteur.
-- SolidPing ne s'appuie pas sur la MFA propre du fournisseur d'identité (OIDC `amr`, SAML `AuthnContextClassRef`) : un utilisateur qui a activé la 2FA est toujours interrogé.
+- SolidPing ne s'appuie pas sur la MFA propre du fournisseur d'identité (OIDC `amr`, SAML `AuthnContextClassRef`) : un utilisateur qui a activé la 2FA est toujours interrogé, sauf quand l'organisation [indique que son fournisseur demande un second facteur](./identity-provider.md#two-factor-authentication) (depuis la v0.81).
 - Chaque code fonctionne une fois (RFC 6238 §5.2). Après l'acceptation d'un code, à la connexion ou lors de l'activation ou la désactivation de la 2FA, ce code et les précédents sont refusés comme un code erroné, et le refus compte comme une tentative échouée. Pour faire une seconde opération immédiatement, attendez le prochain code.
 - L'activation ou la désactivation de la 2FA envoie un email d'avis à l'adresse du compte.
 - L'activation de la 2FA déconnecte vos autres sessions (depuis la v0.81), qu'une organisation exige la 2FA ou non : elles ont été ouvertes sans le code. La session depuis laquelle vous l'activez continue. Les tokens d'accès personnels continuent de fonctionner.
@@ -886,7 +892,7 @@ Ce que voit un membre sans second facteur :
 - Tout autre point de terminaison de cette organisation répond `403` avec le code `TWO_FACTOR_REQUIRED`, y compris le serveur MCP et le socket de mises à jour en direct. Ce qui reste joignable : `GET /auth/me`, la déconnexion, la configuration TOTP, l'enregistrement d'une passkey, le changement de mot de passe, et le passage à une autre organisation.
 - Le bloc est par organisation : le même membre conserve un accès complet à ses autres organisations qui ne l'exigent pas.
 - Les tokens d'accès personnels et les tokens OAuth (MCP) d'un tel membre sont refusés sur cette organisation aussi. Les tokens d'agent, de heartbeat et de page de statut ne sont pas des identifiants d'utilisateur et continuent de fonctionner.
-- Une connexion via un fournisseur d'identité (OIDC, SAML, LDAP, OAuth) exige quand même un second facteur SolidPing : la MFA propre du fournisseur d'identité n'est pas encore considérée comme fiable pour cela.
+- Une connexion via un fournisseur d'identité (OIDC, SAML, LDAP, OAuth) exige quand même un second facteur SolidPing : la MFA propre du fournisseur d'identité n'est considérée comme fiable que si l'organisation a connecté elle-même le fournisseur et [indique qu'il en demande un](./identity-provider.md#two-factor-authentication) (depuis la v0.81).
 
 Ce que voit un membre qui a un second facteur, sur une session qui ne l'a pas prouvé (depuis la v0.73.0 pour les passkeys, la v0.81 pour les applications authenticateur) :
 
@@ -909,7 +915,7 @@ Chaque organisation se comporte alors comme si son réglage était actif, l'inte
 
 ### Exiger l'authentification unique (SSO) {#requiring-single-sign-on}
 
-*Depuis la v0.81*, un propriétaire ou un administrateur peut exiger que chaque membre d'une organisation se connecte avec votre fournisseur d'identité : **Organisation → Paramètres → Authentification unique (SSO)**. La carte affiche un interrupteur par fournisseur parmi OIDC, SAML et LDAP, et seulement si le serveur en a un de configuré. Si plusieurs sont activés, les membres peuvent utiliser n'importe lequel.
+*Depuis la v0.81*, un propriétaire ou un administrateur peut exiger que chaque membre d'une organisation se connecte avec votre fournisseur d'identité : **Organisation → Fournisseur d'identité → Authentification unique (SSO)**. La carte affiche un interrupteur par fournisseur parmi [celui de l'organisation](./identity-provider.md), et ceux du serveur ([OIDC](#openid-connect-oidc), SAML et [LDAP](#ldap--active-directory)), et seulement ceux qui sont configurés. Si plusieurs sont activés, les membres peuvent utiliser n'importe lequel.
 
 - Activez-le depuis une session ouverte avec ce fournisseur (sinon `409 SSO_REQUIRED_FOR_ACTOR`) : cela prouve qu'il fonctionne, et vous ne pouvez pas perdre votre propre accès.
 - L'effet est immédiat, y compris sur les sessions déjà ouvertes. Une session ouverte autrement (mot de passe, clé d'accès, GitHub, Google...) reçoit `403` avec le code `SSO_REQUIRED` sur cette organisation, et le tableau de bord propose de se reconnecter avec le fournisseur. Rafraîchir la session ou changer d'organisation ne change pas la façon dont elle a été ouverte.
@@ -920,11 +926,11 @@ Chaque organisation se comporte alors comme si son réglage était actif, l'inte
 
 **Les jetons d'API** existants continuent de fonctionner, de même que les autorisations OAuth (MCP). En créer un nouveau, approuver un appareil ou autoriser une application demande une session ouverte par authentification unique (`403 SSO_REQUIRED_FOR_TOKEN`) : un jeton ne peut donc pas en créer un autre. Révoquez les jetons que vous ne voulez pas garder dans **Organisation → Jetons**.
 
-L'authentification unique ne remplace pas le second facteur de SolidPing : une organisation qui exige aussi la double authentification demande les deux. Google et Microsoft ne peuvent pas encore être exigés, car s'y connecter ne prouve pas que le compte appartient à votre entreprise.
+L'authentification unique ne remplace pas le second facteur de SolidPing : une organisation qui [exige aussi la double authentification](#requiring-two-factor-authentication) demande les deux. Les boutons **Google** et **Microsoft** du serveur ne peuvent pas être exigés, car s'y connecter ne prouve pas que le compte appartient à votre entreprise : connectez plutôt [Google Workspace ou Entra ID](./identity-provider.md) à votre organisation.
 
 Pour retirer aussi les personnes qui partent, avec leurs jetons d'API, laissez le fournisseur d'identité [gérer les membres par SCIM](./scim.md).
 
-Par l'API, `requiredSsoProviders` dans `PATCH /api/v1/orgs/{org}/settings` prend une liste parmi `oidc`, `saml` et `ldap` ; une liste vide accepte de nouveau toutes les méthodes de connexion.
+Par l'API, `requiredSsoProviders` dans `PATCH /api/v1/orgs/{org}/settings` prend une liste parmi `org` (le fournisseur de l'organisation), `oidc`, `saml` et `ldap` ; une liste vide accepte de nouveau toutes les méthodes de connexion.
 
 ## Fichier de configuration {#configuration-file}
 
