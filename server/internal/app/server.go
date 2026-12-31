@@ -144,6 +144,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/healthcheck"
 	"github.com/fclairamb/solidping/server/internal/heartbeatpush"
 	"github.com/fclairamb/solidping/server/internal/httpx"
+	"github.com/fclairamb/solidping/server/internal/idp"
 	"github.com/fclairamb/solidping/server/internal/integrations/discord"
 	"github.com/fclairamb/solidping/server/internal/integrations/freebox"
 	integrationk8s "github.com/fclairamb/solidping/server/internal/integrations/kubernetes"
@@ -5128,6 +5129,10 @@ func (s *Server) MaybeAutoMigrateEncryption(ctx context.Context) error {
 		return err
 	}
 
+	if err := s.sealSSOClientSecrets(ctx); err != nil {
+		return err
+	}
+
 	stats, err := credmigrate.Run(ctx, s.dbService, s.services.Credentials, credmigrate.Options{
 		Logger: slog.Default(),
 	})
@@ -5204,6 +5209,26 @@ func (s *Server) maybeMigrate2FAMaterial(ctx context.Context) error {
 			"totpSecretsSealed", stats.SecretsSealed,
 			"recoveryCodeSetsHashed", stats.RecoverySetsHashed,
 			"recoveryCodesHashed", stats.RecoveryCodesHashed)
+	}
+
+	return nil
+}
+
+// sealSSOClientSecrets seals the client secrets of the identity providers, of
+// the server and of the organizations, that are still stored in plaintext.
+func (s *Server) sealSSOClientSecrets(ctx context.Context) error {
+	secrets := idp.Secrets{Org: s.services.Credentials}
+	if s.sysParams != nil {
+		secrets.System = s.sysParams.Sealer()
+	}
+
+	sealed, err := secrets.SealStored(ctx, s.dbService, false)
+	if err != nil {
+		return fmt.Errorf("auto-migrate identity provider secrets: %w", err)
+	}
+
+	if sealed > 0 {
+		slog.InfoContext(ctx, "encrypted plaintext identity provider secrets at startup", "clientSecretsSealed", sealed)
 	}
 
 	return nil
@@ -5320,7 +5345,12 @@ func (s *Server) warnPlaintextSystemSecrets(ctx context.Context) {
 		signingKeys = 0
 	}
 
-	if len(keys) == 0 && orgParams == 0 && tlsKeys == 0 && signingKeys == 0 {
+	ssoSecrets, _, ssoErr := idp.CountSecrets(ctx, s.dbService)
+	if ssoErr != nil {
+		ssoSecrets = 0
+	}
+
+	if len(keys) == 0 && orgParams == 0 && tlsKeys == 0 && signingKeys == 0 && ssoSecrets == 0 {
 		return
 	}
 
@@ -5329,6 +5359,7 @@ func (s *Server) warnPlaintextSystemSecrets(ctx context.Context) {
 		"secretOrgParameters", orgParams,
 		"tlsPrivateKeys", tlsKeys,
 		"signingKeys", signingKeys,
+		"identityProviderSecrets", ssoSecrets,
 		"how_to_fix", "set SP_ENCRYPTION_MASTER_KEY (or SP_ENCRYPTION_MASTER_KEY_FILE) to encrypt them")
 }
 
@@ -5488,13 +5519,20 @@ func (s *Server) warnIfEncryptedRowsExist(ctx context.Context) {
 		}
 	}
 
-	if checkCount == 0 && connCount == 0 && totpSealedCount == 0 && tlsCount == 0 {
+	// Nobody signs in with a provider whose client secret cannot be opened.
+	_, ssoCount, ssoErr := idp.CountSecrets(ctx, s.dbService)
+	if ssoErr != nil {
+		return
+	}
+
+	if checkCount == 0 && connCount == 0 && totpSealedCount == 0 && tlsCount == 0 && ssoCount == 0 {
 		return
 	}
 
 	//nolint:sloglint // startup-only; no request context
 	slog.Warn("encrypted rows present but credentials encryption is disabled — these rows are unreadable",
 		"checks", checkCount, "connections", connCount, "totpSecrets", totpSealedCount, "tlsStorageRows", tlsCount,
+		"identityProviderSecrets", ssoCount,
 		"how_to_fix", "set SP_ENCRYPTION_MASTER_KEY (or SP_ENCRYPTION_MASTER_KEY_FILE) to the original key")
 }
 

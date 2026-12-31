@@ -37,6 +37,7 @@ With a master key set, these values are stored encrypted:
 - check configuration secrets (passwords, tokens, private keys);
 - integration and notification channel credentials;
 - the secret server settings: the signing key ring (`signing_keys` table, v0.73.0+), the SMTP password, the SSO client secrets (Google, GitHub, GitLab, Microsoft, Slack, Discord, OIDC), the Slack signing secret and app token, the Discord bot token, the MS Teams app secret, the LDAP bind password, the PostHog personal API key, the metrics scrape token, and the email inbox configuration (`email.inbox`, which holds its password);
+- the client secret of the [identity provider of an organization](./identity-provider.md) (v0.81+);
 - secret organization parameters (`${param:…}` values). A parameter saved as not secret stays in plaintext, since the API returns its value anyway;
 - the private keys SolidPing generates for itself: the SAML service provider key (`saml.sp_private_key_pem`) and the Web Push VAPID key (`webpush.vapid_private_key`). Their public halves, the SP certificate and the VAPID public key, stay in plaintext;
 - the pending API token of an approved device-authorization request (`device_auth_requests.token_value`) until the device collects it; the row is deleted on first delivery;
@@ -45,7 +46,7 @@ With a master key set, these values are stored encrypted:
 
 Because the master key lives outside the database, a dump of a database encrypted this way does not reveal these secrets.
 
-On startup, `SP_ENCRYPTION_AUTO_MIGRATE` also encrypts the server settings, the two private keys, the secret organization parameters and the TLS assets that are still stored in plaintext. The values stay the same, so signed-in users stay signed in, checks that use `${param:…}` keep running, existing Web Push subscriptions keep receiving notifications, the IdP's copy of the SP certificate stays valid, and issued certificates keep renewing without re-issuance.
+On startup, `SP_ENCRYPTION_AUTO_MIGRATE` also encrypts the server settings, the client secrets of the [identity providers](./identity-provider.md), the two private keys, the secret organization parameters and the TLS assets that are still stored in plaintext. The values stay the same, so signed-in users stay signed in, checks that use `${param:…}` keep running, existing Web Push subscriptions keep receiving notifications, the IdP's copy of the SP certificate stays valid, and issued certificates keep renewing without re-issuance.
 
 The TLS asset migration waits for the fleet, too: while a live monitoring worker on a build that predates this encryption is up, the assets are sealed on the next startup or retry tick after it has been upgraded. Workers on older builds read `tls_storage` directly through certmagic and would treat a sealed row as a corrupt asset and re-issue over it, so sealing stays deferred — with a startup warning — until none is live. Assets written in the meantime stay plaintext and are sealed by the same retry.
 

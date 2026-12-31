@@ -22,6 +22,10 @@ Tables: `org_domains`, `sso_connections`, `sso_identities`, `sso_refusals`
 ([database-model/auth.md](../database-model/auth.md)). A connection without an
 organization is the one of the server.
 
+`idp.Secrets` seals the client secrets under the key of the organization, or of the
+system for the server's. `SealStored` seals at startup, and with
+`solidping encrypt-credentials`, those stored before the server had a master key.
+
 ## Rules that must hold
 
 - **The email is trusted because its domain is verified**, not because the

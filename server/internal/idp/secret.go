@@ -5,7 +5,11 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/uptrace/bun"
+
 	"github.com/fclairamb/solidping/server/internal/crypto/credentials"
+	"github.com/fclairamb/solidping/server/internal/db"
+	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
 const secretKey = "clientSecret"
@@ -91,4 +95,98 @@ func (s Secrets) Open(ctx context.Context, orgUID, sealed string) (string, error
 	}
 
 	return secret, nil
+}
+
+// storedSecret is one client secret in the database.
+type storedSecret struct {
+	uid, orgUID, column, value string
+}
+
+// storedSecrets lists the client secrets of every connection, in use or being
+// prepared.
+func storedSecrets(ctx context.Context, store db.Service) ([]*storedSecret, error) {
+	var connections []*models.SSOConnection
+
+	if err := store.DB().NewSelect().Model(&connections).
+		Column("uid", "organization_uid", "client_secret", "draft_client_secret").
+		Order("uid").Scan(ctx); err != nil {
+		return nil, fmt.Errorf("list the client secrets: %w", err)
+	}
+
+	secrets := make([]*storedSecret, 0, len(connections))
+
+	for _, connection := range connections {
+		for column, value := range map[string]*string{
+			"client_secret": connection.ClientSecret, "draft_client_secret": connection.DraftClientSecret,
+		} {
+			if value != nil && *value != "" {
+				secrets = append(secrets, &storedSecret{connection.UID, connection.OrgUID(), column, *value})
+			}
+		}
+	}
+
+	return secrets, nil
+}
+
+// CountSecrets tells how many client secrets are stored in clear, then how many
+// are sealed.
+func CountSecrets(ctx context.Context, store db.Service) (int, int, error) {
+	secrets, err := storedSecrets(ctx, store)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	sealed := 0
+
+	for _, secret := range secrets {
+		if credentials.RequiresKey(secret.value) {
+			sealed++
+		}
+	}
+
+	return len(secrets) - sealed, sealed, nil
+}
+
+// SealStored seals the client secrets that were stored before the server had a
+// master key. The secrets do not change. It returns how many it sealed, or would
+// seal with dryRun.
+func (s Secrets) SealStored(ctx context.Context, store db.Service, dryRun bool) (int, error) {
+	secrets, err := storedSecrets(ctx, store)
+	if err != nil {
+		return 0, err
+	}
+
+	count := 0
+
+	for _, secret := range secrets {
+		if credentials.RequiresKey(secret.value) || !s.enabled(secret.orgUID) {
+			continue
+		}
+
+		count++
+
+		if dryRun {
+			continue
+		}
+
+		value, err := s.Open(ctx, secret.orgUID, secret.value)
+		if err != nil {
+			return count, err
+		}
+
+		sealed, err := s.Seal(ctx, secret.orgUID, value)
+		if err != nil {
+			return count, err
+		}
+
+		// Nothing to do when somebody saved another secret in the meantime.
+		if _, err := store.DB().NewUpdate().Model((*models.SSOConnection)(nil)).
+			Set("? = ?", bun.Ident(secret.column), sealed).
+			Where("uid = ?", secret.uid).Where("? = ?", bun.Ident(secret.column), secret.value).
+			Exec(ctx); err != nil {
+			return count, fmt.Errorf("store the sealed client secret: %w", err)
+		}
+	}
+
+	return count, nil
 }
