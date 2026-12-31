@@ -120,6 +120,7 @@ const (
 	AccessReviewRowSignInMethodsLdap      AccessReviewRowSignInMethods = "ldap"
 	AccessReviewRowSignInMethodsMicrosoft AccessReviewRowSignInMethods = "microsoft"
 	AccessReviewRowSignInMethodsOidc      AccessReviewRowSignInMethods = "oidc"
+	AccessReviewRowSignInMethodsOrgOidc   AccessReviewRowSignInMethods = "org_oidc"
 	AccessReviewRowSignInMethodsPasskey   AccessReviewRowSignInMethods = "passkey"
 	AccessReviewRowSignInMethodsPassword  AccessReviewRowSignInMethods = "password"
 	AccessReviewRowSignInMethodsSaml      AccessReviewRowSignInMethods = "saml"
@@ -141,6 +142,8 @@ func (e AccessReviewRowSignInMethods) Valid() bool {
 	case AccessReviewRowSignInMethodsMicrosoft:
 		return true
 	case AccessReviewRowSignInMethodsOidc:
+		return true
+	case AccessReviewRowSignInMethodsOrgOidc:
 		return true
 	case AccessReviewRowSignInMethodsPasskey:
 		return true
@@ -2405,9 +2408,11 @@ func (e EntitlementsResponseSource) Valid() bool {
 
 // Defines values for ErrorCode.
 const (
+	ErrorCodeACCOUNTMANAGED          ErrorCode = "ACCOUNT_MANAGED"
 	ErrorCodeCHECKHASACTIVEINCIDENTS ErrorCode = "CHECK_HAS_ACTIVE_INCIDENTS"
 	ErrorCodeCHECKNOTFOUND           ErrorCode = "CHECK_NOT_FOUND"
 	ErrorCodeCONFLICT                ErrorCode = "CONFLICT"
+	ErrorCodeDOMAINMANAGED           ErrorCode = "DOMAIN_MANAGED"
 	ErrorCodeEMAILNOTCONFIRMED       ErrorCode = "EMAIL_NOT_CONFIRMED"
 	ErrorCodeEVIDENCETOKENFORBIDDEN  ErrorCode = "EVIDENCE_TOKEN_FORBIDDEN"
 	ErrorCodeFORBIDDEN               ErrorCode = "FORBIDDEN"
@@ -2421,6 +2426,10 @@ const (
 	ErrorCodeNOTFOUND                ErrorCode = "NOT_FOUND"
 	ErrorCodeNOTOKEN                 ErrorCode = "NO_TOKEN"
 	ErrorCodeORGANIZATIONNOTFOUND    ErrorCode = "ORGANIZATION_NOT_FOUND"
+	ErrorCodeSSOREQUIRED             ErrorCode = "SSO_REQUIRED"
+	ErrorCodeSSOREQUIREDFORACTOR     ErrorCode = "SSO_REQUIRED_FOR_ACTOR"
+	ErrorCodeSSOSESSIONLIMITED       ErrorCode = "SSO_SESSION_LIMITED"
+	ErrorCodeSSOSIGNINREQUIRED       ErrorCode = "SSO_SIGN_IN_REQUIRED"
 	ErrorCodeTEMPLATECANNOTRUN       ErrorCode = "TEMPLATE_CANNOT_RUN"
 	ErrorCodeTEMPLATEHASLINKEDCHECKS ErrorCode = "TEMPLATE_HAS_LINKED_CHECKS"
 	ErrorCodeTEMPLATESHARINGDISABLED ErrorCode = "TEMPLATE_SHARING_DISABLED"
@@ -2433,11 +2442,15 @@ const (
 // Valid indicates whether the value is a known member of the ErrorCode enum.
 func (e ErrorCode) Valid() bool {
 	switch e {
+	case ErrorCodeACCOUNTMANAGED:
+		return true
 	case ErrorCodeCHECKHASACTIVEINCIDENTS:
 		return true
 	case ErrorCodeCHECKNOTFOUND:
 		return true
 	case ErrorCodeCONFLICT:
+		return true
+	case ErrorCodeDOMAINMANAGED:
 		return true
 	case ErrorCodeEMAILNOTCONFIRMED:
 		return true
@@ -2464,6 +2477,14 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeNOTOKEN:
 		return true
 	case ErrorCodeORGANIZATIONNOTFOUND:
+		return true
+	case ErrorCodeSSOREQUIRED:
+		return true
+	case ErrorCodeSSOREQUIREDFORACTOR:
+		return true
+	case ErrorCodeSSOSESSIONLIMITED:
+		return true
+	case ErrorCodeSSOSIGNINREQUIRED:
 		return true
 	case ErrorCodeTEMPLATECANNOTRUN:
 		return true
@@ -2810,14 +2831,17 @@ func (e IdentityProviderSettingsPreset) Valid() bool {
 
 // Defines values for IdentityProviderTestAccount.
 const (
-	IdentityProviderTestAccountCreate IdentityProviderTestAccount = "create"
-	IdentityProviderTestAccountLink   IdentityProviderTestAccount = "link"
-	IdentityProviderTestAccountOpen   IdentityProviderTestAccount = "open"
+	IdentityProviderTestAccountConfirm IdentityProviderTestAccount = "confirm"
+	IdentityProviderTestAccountCreate  IdentityProviderTestAccount = "create"
+	IdentityProviderTestAccountLink    IdentityProviderTestAccount = "link"
+	IdentityProviderTestAccountOpen    IdentityProviderTestAccount = "open"
 )
 
 // Valid indicates whether the value is a known member of the IdentityProviderTestAccount enum.
 func (e IdentityProviderTestAccount) Valid() bool {
 	switch e {
+	case IdentityProviderTestAccountConfirm:
+		return true
 	case IdentityProviderTestAccountCreate:
 		return true
 	case IdentityProviderTestAccountLink:
@@ -3888,6 +3912,30 @@ func (e OrgDomainStatus) Valid() bool {
 	}
 }
 
+// Defines values for OrgDomainAccountsDataRole.
+const (
+	OrgDomainAccountsDataRoleAdmin  OrgDomainAccountsDataRole = "admin"
+	OrgDomainAccountsDataRoleOwner  OrgDomainAccountsDataRole = "owner"
+	OrgDomainAccountsDataRoleUser   OrgDomainAccountsDataRole = "user"
+	OrgDomainAccountsDataRoleViewer OrgDomainAccountsDataRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the OrgDomainAccountsDataRole enum.
+func (e OrgDomainAccountsDataRole) Valid() bool {
+	switch e {
+	case OrgDomainAccountsDataRoleAdmin:
+		return true
+	case OrgDomainAccountsDataRoleOwner:
+		return true
+	case OrgDomainAccountsDataRoleUser:
+		return true
+	case OrgDomainAccountsDataRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrgResultStatus.
 const (
 	OrgResultStatusAbandoned OrgResultStatus = "abandoned"
@@ -4638,6 +4686,63 @@ func (e SigningKeysResponseKeysType) Valid() bool {
 	case SigningKeysResponseKeysTypeLink:
 		return true
 	case SigningKeysResponseKeysTypeSession:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SsoLinkConfirmationLoginAction.
+const (
+	SsoLinkConfirmationLoginActionEmpty       SsoLinkConfirmationLoginAction = ""
+	SsoLinkConfirmationLoginActionNoOrg       SsoLinkConfirmationLoginAction = "noOrg"
+	SsoLinkConfirmationLoginActionOrgChoice   SsoLinkConfirmationLoginAction = "orgChoice"
+	SsoLinkConfirmationLoginActionOrgRedirect SsoLinkConfirmationLoginAction = "orgRedirect"
+)
+
+// Valid indicates whether the value is a known member of the SsoLinkConfirmationLoginAction enum.
+func (e SsoLinkConfirmationLoginAction) Valid() bool {
+	switch e {
+	case SsoLinkConfirmationLoginActionEmpty:
+		return true
+	case SsoLinkConfirmationLoginActionNoOrg:
+		return true
+	case SsoLinkConfirmationLoginActionOrgChoice:
+		return true
+	case SsoLinkConfirmationLoginActionOrgRedirect:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SsoLinkConfirmationRoleChanges.
+const (
+	SsoLinkConfirmationRoleChangesOrgAdminGranted    SsoLinkConfirmationRoleChanges = "org_admin_granted"
+	SsoLinkConfirmationRoleChangesOrgAdminKeptLast   SsoLinkConfirmationRoleChanges = "org_admin_kept_last"
+	SsoLinkConfirmationRoleChangesOrgAdminRevoked    SsoLinkConfirmationRoleChanges = "org_admin_revoked"
+	SsoLinkConfirmationRoleChangesOrgOwnerGranted    SsoLinkConfirmationRoleChanges = "org_owner_granted"
+	SsoLinkConfirmationRoleChangesSuperAdminGranted  SsoLinkConfirmationRoleChanges = "super_admin_granted"
+	SsoLinkConfirmationRoleChangesSuperAdminKeptLast SsoLinkConfirmationRoleChanges = "super_admin_kept_last"
+	SsoLinkConfirmationRoleChangesSuperAdminRevoked  SsoLinkConfirmationRoleChanges = "super_admin_revoked"
+)
+
+// Valid indicates whether the value is a known member of the SsoLinkConfirmationRoleChanges enum.
+func (e SsoLinkConfirmationRoleChanges) Valid() bool {
+	switch e {
+	case SsoLinkConfirmationRoleChangesOrgAdminGranted:
+		return true
+	case SsoLinkConfirmationRoleChangesOrgAdminKeptLast:
+		return true
+	case SsoLinkConfirmationRoleChangesOrgAdminRevoked:
+		return true
+	case SsoLinkConfirmationRoleChangesOrgOwnerGranted:
+		return true
+	case SsoLinkConfirmationRoleChangesSuperAdminGranted:
+		return true
+	case SsoLinkConfirmationRoleChangesSuperAdminKeptLast:
+		return true
+	case SsoLinkConfirmationRoleChangesSuperAdminRevoked:
 		return true
 	default:
 		return false
@@ -10236,6 +10341,9 @@ type Error struct {
 	// Fields Field-level validation errors (present for VALIDATION_ERROR)
 	Fields *[]ValidationErrorField `json:"fields,omitempty"`
 
+	// Provider With `SSO_SIGN_IN_REQUIRED`: what the accounts of this mail domain sign in with. Since v0.81.
+	Provider *AuthProvider `json:"provider,omitempty"`
+
 	// Title Human-readable error description
 	Title string `json:"title"`
 }
@@ -10766,6 +10874,9 @@ type IdentityProvider struct {
 	// Name Shown on the sign-in button.
 	Name string `json:"name"`
 
+	// ProviderTwoFactor The provider asks for a second factor: its sessions meet the two-factor requirement of the organization.
+	ProviderTwoFactor *bool `json:"providerTwoFactor,omitempty"`
+
 	// RedirectUri Redirect URI (callback) to give to the provider.
 	RedirectUri string                    `json:"redirectUri"`
 	Settings    *IdentityProviderSettings `json:"settings,omitempty"`
@@ -10848,7 +10959,7 @@ type IdentityProviderSettingsPreset string
 
 // IdentityProviderTest defines model for IdentityProviderTest.
 type IdentityProviderTest struct {
-	// Account What the sign-in would do with the account.
+	// Account What the sign-in would do with the account. `confirm`: the address is outside the domains of the organization, and its holder confirms the link first.
 	Account *IdentityProviderTestAccount `json:"account,omitempty"`
 
 	// Claims Everything the provider sent.
@@ -10878,7 +10989,7 @@ type IdentityProviderTest struct {
 	Uid    string                       `json:"uid"`
 }
 
-// IdentityProviderTestAccount What the sign-in would do with the account.
+// IdentityProviderTestAccount What the sign-in would do with the account. `confirm`: the address is outside the domains of the organization, and its holder confirms the link first.
 type IdentityProviderTestAccount string
 
 // IdentityProviderTestMembership What it would do in the organization.
@@ -11190,10 +11301,13 @@ type IntegrationIdentitySyncResponse struct {
 // InviteInfoResponse defines model for InviteInfoResponse.
 type InviteInfoResponse struct {
 	// Email Masked email address the invitation was sent to
-	Email   *string                 `json:"email,omitempty"`
-	OrgName *string                 `json:"orgName,omitempty"`
-	OrgSlug *string                 `json:"orgSlug,omitempty"`
-	Role    *InviteInfoResponseRole `json:"role,omitempty"`
+	Email   *string `json:"email,omitempty"`
+	OrgName *string `json:"orgName,omitempty"`
+	OrgSlug *string `json:"orgSlug,omitempty"`
+
+	// Provider What the invited person signs in with instead of choosing a password, when an organization manages the accounts of their mail domain. Since v0.81.
+	Provider *AuthProvider           `json:"provider,omitempty"`
+	Role     *InviteInfoResponseRole `json:"role,omitempty"`
 }
 
 // InviteInfoResponseRole defines model for InviteInfoResponse.Role.
@@ -12462,6 +12576,9 @@ type OrgDomain struct {
 	// LostAt When a failing domain stops being verified.
 	LostAt *time.Time `json:"lostAt,omitempty"`
 
+	// ManagedAt Since when the accounts of the domain only sign in with the identity provider of the organization. Absent when they can use any method.
+	ManagedAt *time.Time `json:"managedAt,omitempty"`
+
 	// Record The DNS record that proves the domain.
 	Record struct {
 		// Host Name relative to the DNS zone, which many providers ask for.
@@ -12487,6 +12604,29 @@ type OrgDomainRecordType string
 
 // OrgDomainStatus `failing` is a verified domain whose record is gone. It still counts until `lostAt`.
 type OrgDomainStatus string
+
+// OrgDomainAccounts defines model for OrgDomainAccounts.
+type OrgDomainAccounts struct {
+	// Data The members with an address of the domain, first the ones who never signed in with the identity provider.
+	Data []struct {
+		Email string                    `json:"email"`
+		Name  *string                   `json:"name,omitempty"`
+		Role  OrgDomainAccountsDataRole `json:"role"`
+
+		// SignedInAt Last sign-in with the identity provider. Absent when they never did.
+		SignedInAt *time.Time         `json:"signedInAt,omitempty"`
+		UserUid    openapi_types.UUID `json:"userUid"`
+	} `json:"data"`
+
+	// Others How many accounts of the domain are not members.
+	Others int `json:"others"`
+
+	// OwnersWithSsoFallback How many owners can sign in while the identity provider is down: with a passkey, or a password and an authenticator app.
+	OwnersWithSsoFallback int `json:"ownersWithSsoFallback"`
+}
+
+// OrgDomainAccountsDataRole defines model for OrgDomainAccounts.Data.Role.
+type OrgDomainAccountsDataRole string
 
 // OrgDomainListResponse defines model for OrgDomainListResponse.
 type OrgDomainListResponse struct {
@@ -13970,6 +14110,61 @@ type SlowBaselineRegion struct {
 	UsualMs int `json:"usualMs"`
 }
 
+// SsoLinkConfirmation defines model for SsoLinkConfirmation.
+type SsoLinkConfirmation struct {
+	AccessToken *string `json:"accessToken,omitempty"`
+
+	// ContinueUrl Path to open next, in place of a session, when a mobile app started the sign-in.
+	ContinueUrl *string `json:"continueUrl,omitempty"`
+	ExpiresIn   *int    `json:"expiresIn,omitempty"`
+
+	// LoginAction Indicates how the frontend should handle the login result
+	LoginAction *SsoLinkConfirmationLoginAction `json:"loginAction,omitempty"`
+
+	// MembershipPending Slug of the org that has not admitted the user yet (org-less session only)
+	MembershipPending *string              `json:"membershipPending,omitempty"`
+	Organization      *OrganizationSummary `json:"organization,omitempty"`
+
+	// Organizations Available organizations for the user
+	Organizations *[]OrganizationMemberSummary `json:"organizations,omitempty"`
+	RefreshToken  *string                      `json:"refreshToken,omitempty"`
+
+	// Requires2Fa The user has TOTP enabled: no session was issued. Send the code
+	// (or a recovery code) with `tempToken` to `/api/v1/auth/2fa/verify`
+	// (or `/api/v1/auth/2fa/recovery`). The response then carries only
+	// this flag and `tempToken`.
+	Requires2Fa *bool `json:"requires2Fa,omitempty"`
+
+	// ReturnTo Where the login was started from. A hint; the dashboard only follows a same-origin path in the session's org.
+	ReturnTo *string `json:"returnTo,omitempty"`
+
+	// RoleChanges Login diagnostics of the OIDC group claim: the roles it granted or revoked during this login (`*_kept_last`: a revoke skipped to keep the last admin). Omitted when nothing changed.
+	RoleChanges *[]SsoLinkConfirmationRoleChanges `json:"roleChanges,omitempty"`
+
+	// TempToken Short-lived 2FA token, only with `requires2Fa`. It is not a bearer token.
+	TempToken *string      `json:"tempToken,omitempty"`
+	User      *UserSummary `json:"user,omitempty"`
+}
+
+// SsoLinkConfirmationLoginAction Indicates how the frontend should handle the login result
+type SsoLinkConfirmationLoginAction string
+
+// SsoLinkConfirmationRoleChanges defines model for SsoLinkConfirmation.RoleChanges.
+type SsoLinkConfirmationRoleChanges string
+
+// SsoLinkResponse defines model for SsoLinkResponse.
+type SsoLinkResponse struct {
+	// Email Address of the account to link.
+	Email        string `json:"email"`
+	Organization struct {
+		Name string `json:"name"`
+		Slug string `json:"slug"`
+	} `json:"organization"`
+
+	// Provider Name of the identity provider.
+	Provider string `json:"provider"`
+}
+
 // SsoLookupRequest defines model for SsoLookupRequest.
 type SsoLookupRequest struct {
 	Email string `json:"email"`
@@ -15084,9 +15279,10 @@ type UpdateEscalationPolicyRequest struct {
 
 // UpdateIdentityProviderRequest defines model for UpdateIdentityProviderRequest.
 type UpdateIdentityProviderRequest struct {
-	JoinMode *UpdateIdentityProviderRequestJoinMode `json:"joinMode,omitempty"`
-	JoinRole *UpdateIdentityProviderRequestJoinRole `json:"joinRole,omitempty"`
-	Name     *string                                `json:"name,omitempty"`
+	JoinMode          *UpdateIdentityProviderRequestJoinMode `json:"joinMode,omitempty"`
+	JoinRole          *UpdateIdentityProviderRequestJoinRole `json:"joinRole,omitempty"`
+	Name              *string                                `json:"name,omitempty"`
+	ProviderTwoFactor *bool                                  `json:"providerTwoFactor,omitempty"`
 
 	// SecretExpiresOn Date of the settings in use, such as `2028-01-31`. An empty string clears it.
 	SecretExpiresOn *string `json:"secretExpiresOn,omitempty"`
@@ -15158,6 +15354,12 @@ type UpdateOncallScheduleRequest struct {
 	StartAt        *time.Time            `json:"startAt,omitempty"`
 	Timezone       *string               `json:"timezone,omitempty"`
 	UserUids       *[]openapi_types.UUID `json:"userUids,omitempty"`
+}
+
+// UpdateOrgDomainRequest defines model for UpdateOrgDomainRequest.
+type UpdateOrgDomainRequest struct {
+	// Managed Whether the accounts of the domain only sign in with the identity provider of the organization.
+	Managed *bool `json:"managed,omitempty"`
 }
 
 // UpdateOrgProfileRequest All fields are optional. An omitted field is left untouched; `logoUrl` additionally accepts an explicit null (or empty string) meaning "clear the logo".
@@ -15558,6 +15760,28 @@ type UserSummary struct {
 	AvatarUrl *string              `json:"avatarUrl,omitempty"`
 	Email     *openapi_types.Email `json:"email,omitempty"`
 
+	// LimitedTo The only organization that this session opens. The identity provider of an organization signed in an account outside its domains: the other organizations and the settings of the account answer 403 with code `SSO_SESSION_LIMITED` until the person signs in another way. Omitted for a session that opens the whole account. Since v0.81.
+	LimitedTo *struct {
+		Organization string `json:"organization"`
+
+		// Provider Name of the identity provider.
+		Provider string `json:"provider"`
+		Slug     string `json:"slug"`
+	} `json:"limitedTo,omitempty"`
+
+	// ManagedBy The organization that manages the accounts of this mail domain. The account signs in with its identity provider, and can neither change its address nor create an organization. Omitted when nobody manages the account. Since v0.81.
+	ManagedBy *struct {
+		// Domain Example: acme.com
+		Domain       string `json:"domain"`
+		Organization string `json:"organization"`
+
+		// Provider Name of the identity provider.
+		Provider string `json:"provider"`
+
+		// Refused True when the session was not opened with that provider: every other request answers 403 `SSO_REQUIRED`, in every organization. Omitted otherwise.
+		Refused *bool `json:"refused,omitempty"`
+	} `json:"managedBy,omitempty"`
+
 	// MustChangeEmail True while mustChangePassword is true and the account still signs in with the published default admin address. The forced password screen then also offers to set a real email through the `email` field of POST /auth/change-password. Omitted when false.
 	MustChangeEmail *bool `json:"mustChangeEmail,omitempty"`
 
@@ -15569,7 +15793,7 @@ type UserSummary struct {
 	Preferences *UserPreferences `json:"preferences,omitempty"`
 	Role        *UserSummaryRole `json:"role,omitempty"`
 
-	// SsoRequired The identity providers to sign in with again, when the organization of this session requires single sign-on and refuses the way the session was opened. The organization's endpoints answer 403 with code SSO_REQUIRED. Omitted when the session is accepted.
+	// SsoRequired The identity providers to sign in with again, when the organization of this session requires single sign-on and refuses the way the session was opened. The organization's endpoints answer 403 with code SSO_REQUIRED. For an account that an organization manages (`managedBy`), every endpoint does but GET /auth/me and the ones that end the session. Omitted when the session is accepted.
 	SsoRequired *[]AuthProvider `json:"ssoRequired,omitempty"`
 
 	// TwoFactorEnrollmentRequired True when the organization of this session requires two-factor authentication and the account has no second factor yet. The session reaches only GET /auth/me, POST /auth/logout, the TOTP setup and passkey registration endpoints, POST /auth/change-password and POST /auth/switch-org; the organization's other endpoints answer 403 with code TWO_FACTOR_REQUIRED. Omitted when false.
@@ -17463,6 +17687,9 @@ type PromoteDiscoveredChecksJSONRequestBody = PromoteChecksRequest
 // AddOrgDomainJSONRequestBody defines body for AddOrgDomain for application/json ContentType.
 type AddOrgDomainJSONRequestBody = AddOrgDomainRequest
 
+// UpdateOrgDomainJSONRequestBody defines body for UpdateOrgDomain for application/json ContentType.
+type UpdateOrgDomainJSONRequestBody = UpdateOrgDomainRequest
+
 // PatchEntitlementsJSONRequestBody defines body for PatchEntitlements for application/json ContentType.
 type PatchEntitlementsJSONRequestBody = SetEntitlementsRequest
 
@@ -18994,8 +19221,9 @@ type ClientInterface interface {
 	// a no-op. Refusals: `400 VALIDATION_ERROR` for a malformed address,
 	// `403 INVALID_CURRENT_PASSWORD` for a missing or wrong password,
 	// `403 FORBIDDEN` for an account without a password (change the email at
-	// the identity provider), `403 DEMO_READ_ONLY` for the shared demo
-	// account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
+	// the identity provider), `403 ACCOUNT_MANAGED` when an organization
+	// manages the mail domain of the current or of the new address,
+	// `403 DEMO_READ_ONLY` for the shared demo account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
 	// `409 CONFLICT` when another account already uses the address. Records
 	// `auth.email_changed` in each of the user's organizations.
 	//
@@ -19038,8 +19266,9 @@ type ClientInterface interface {
 	// a no-op. Refusals: `400 VALIDATION_ERROR` for a malformed address,
 	// `403 INVALID_CURRENT_PASSWORD` for a missing or wrong password,
 	// `403 FORBIDDEN` for an account without a password (change the email at
-	// the identity provider), `403 DEMO_READ_ONLY` for the shared demo
-	// account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
+	// the identity provider), `403 ACCOUNT_MANAGED` when an organization
+	// manages the mail domain of the current or of the new address,
+	// `403 DEMO_READ_ONLY` for the shared demo account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
 	// `409 CONFLICT` when another account already uses the address. Records
 	// `auth.email_changed` in each of the user's organizations.
 	//
@@ -19207,12 +19436,16 @@ type ClientInterface interface {
 
 	// RequestPasswordResetWithBody Request a password reset email
 	//
+	// The holder of an account that signs in with the identity provider of an organization gets an email that says so instead of a link.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /api/v1/auth/request-password-reset (the `RequestPasswordReset` operationId).
 	RequestPasswordResetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RequestPasswordReset Request a password reset email
+	//
+	// The holder of an account that signs in with the identity provider of an organization gets an email that says so instead of a link.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -19260,6 +19493,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/auth/reset-password (the `ResetPassword` operationId).
 	ResetPassword(ctx context.Context, body ResetPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSsoLink Describe the link to confirm
+	//
+	// A member whose address is outside the verified domains of the organization, a contractor for example, confirms once that the person who signed in at the identity provider is them. The callback then sends the browser to the `/d/sso-link` page, which calls this. The credential is the `sp_sso_link` cookie the callback set in the browser that signed in, valid for 15 minutes. Since v0.81.
+	//
+	// Corresponds with GET /api/v1/auth/sso/link (the `GetSsoLink` operationId).
+	GetSsoLink(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConfirmSsoLink Confirm the link
+	//
+	// Links the account of the caller to the person who signed in at the identity provider, and signs them in with it. The caller needs a session of that account, opened another way: an API token is refused with 403 `PAT_FORBIDDEN`, and another account with 403 `FORBIDDEN`. The new session replaces the caller's and only opens the organization (`user.limitedTo`). When a mobile app started the sign-in there is no session in the answer: `continueUrl` ends it in the app. Works once. Since v0.81.
+	//
+	// Corresponds with POST /api/v1/auth/sso/link (the `ConfirmSsoLink` operationId).
+	ConfirmSsoLink(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LookupSsoProviderWithBody Find where an address signs in
 	//
@@ -19435,7 +19682,7 @@ type ClientInterface interface {
 
 	// CreateOrgWithBody Create a new organization
 	//
-	// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization; it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
+	// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization, except the holder of an account that another organization manages (403 `ACCOUNT_MANAGED`); it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -19444,7 +19691,7 @@ type ClientInterface interface {
 
 	// CreateOrg Create a new organization
 	//
-	// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization; it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
+	// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization, except the holder of an account that another organization manages (403 `ACCOUNT_MANAGED`); it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -20582,7 +20829,7 @@ type ClientInterface interface {
 
 	// RemoveOrgDomain Remove a mail domain
 	//
-	// The accounts of the domain stop signing in with the identity provider of the organization, and keep their other methods. Owner only.
+	// The accounts of the domain stop signing in with the identity provider of the organization, and keep their other methods. 409 `DOMAIN_MANAGED` while they are managed. Owner only.
 	//
 	// Corresponds with DELETE /api/v1/orgs/{org}/domains/{domainUid} (the `RemoveOrgDomain` operationId).
 	RemoveOrgDomain(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20593,6 +20840,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/orgs/{org}/domains/{domainUid} (the `GetOrgDomain` operationId).
 	GetOrgDomain(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateOrgDomainWithBody Manage the accounts of a mail domain
+	//
+	// Starts or stops managing the accounts of a verified domain. While managed, they only sign in with the identity provider of the organization, whatever the organization they open. The other sessions are refused at once with 403 `SSO_REQUIRED`, and API tokens keep working. An owner can still sign in with a passkey, or a password and an authenticator app. Each concerned account gets an email. 409 `SSO_REQUIRED_FOR_ACTOR` unless the caller signed in with the identity provider. Since v0.81. Owner only, and not with an API token.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v1/orgs/{org}/domains/{domainUid} (the `UpdateOrgDomain` operationId).
+	UpdateOrgDomainWithBody(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateOrgDomain Manage the accounts of a mail domain
+	//
+	// Starts or stops managing the accounts of a verified domain. While managed, they only sign in with the identity provider of the organization, whatever the organization they open. The other sessions are refused at once with 403 `SSO_REQUIRED`, and API tokens keep working. An owner can still sign in with a passkey, or a password and an authenticator app. Each concerned account gets an email. 409 `SSO_REQUIRED_FOR_ACTOR` unless the caller signed in with the identity provider. Since v0.81. Owner only, and not with an API token.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/v1/orgs/{org}/domains/{domainUid} (the `UpdateOrgDomain` operationId).
+	UpdateOrgDomain(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, body UpdateOrgDomainJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListOrgDomainAccounts List the accounts of a mail domain
+	//
+	// Who is concerned when the organization manages the accounts of the domain. The accounts that are not members are only counted. 409 when the domain is not verified. Owner only.
+	//
+	// Corresponds with GET /api/v1/orgs/{org}/domains/{domainUid}/accounts (the `ListOrgDomainAccounts` operationId).
+	ListOrgDomainAccounts(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CheckOrgDomain Look for the DNS record of a domain
 	//
@@ -20853,7 +21125,7 @@ type ClientInterface interface {
 
 	// DeleteIdentityProvider Delete the identity provider
 	//
-	// The accounts stay, and sign in with their other methods. 409 `CONNECTION_REQUIRED` while the members must sign in with it. Owner only.
+	// The accounts stay, and sign in with their other methods. 409 `CONNECTION_REQUIRED` while the members must sign in with it, and `DOMAIN_MANAGED` while the organization manages the accounts of a domain. Owner only.
 	//
 	// Corresponds with DELETE /api/v1/orgs/{org}/identity-provider (the `DeleteIdentityProvider` operationId).
 	DeleteIdentityProvider(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -24452,8 +24724,9 @@ func (c *Client) GetCurrentUser(ctx context.Context, reqEditors ...RequestEditor
 // a no-op. Refusals: `400 VALIDATION_ERROR` for a malformed address,
 // `403 INVALID_CURRENT_PASSWORD` for a missing or wrong password,
 // `403 FORBIDDEN` for an account without a password (change the email at
-// the identity provider), `403 DEMO_READ_ONLY` for the shared demo
-// account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
+// the identity provider), `403 ACCOUNT_MANAGED` when an organization
+// manages the mail domain of the current or of the new address,
+// `403 DEMO_READ_ONLY` for the shared demo account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
 // `409 CONFLICT` when another account already uses the address. Records
 // `auth.email_changed` in each of the user's organizations.
 //
@@ -24506,8 +24779,9 @@ func (c *Client) UpdateMeWithBody(ctx context.Context, contentType string, body 
 // a no-op. Refusals: `400 VALIDATION_ERROR` for a malformed address,
 // `403 INVALID_CURRENT_PASSWORD` for a missing or wrong password,
 // `403 FORBIDDEN` for an account without a password (change the email at
-// the identity provider), `403 DEMO_READ_ONLY` for the shared demo
-// account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
+// the identity provider), `403 ACCOUNT_MANAGED` when an organization
+// manages the mail domain of the current or of the new address,
+// `403 DEMO_READ_ONLY` for the shared demo account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
 // `409 CONFLICT` when another account already uses the address. Records
 // `auth.email_changed` in each of the user's organizations.
 //
@@ -24835,6 +25109,8 @@ func (c *Client) Register(ctx context.Context, body RegisterJSONRequestBody, req
 
 // RequestPasswordResetWithBody Request a password reset email
 //
+// The holder of an account that signs in with the identity provider of an organization gets an email that says so instead of a link.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /api/v1/auth/request-password-reset (the `RequestPasswordReset` operationId).
@@ -24851,6 +25127,8 @@ func (c *Client) RequestPasswordResetWithBody(ctx context.Context, contentType s
 }
 
 // RequestPasswordReset Request a password reset email
+//
+// The holder of an account that signs in with the identity provider of an organization gets an email that says so instead of a link.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24939,6 +25217,40 @@ func (c *Client) ResetPasswordWithBody(ctx context.Context, contentType string, 
 // Corresponds with POST /api/v1/auth/reset-password (the `ResetPassword` operationId).
 func (c *Client) ResetPassword(ctx context.Context, body ResetPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewResetPasswordRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSsoLink Describe the link to confirm
+//
+// A member whose address is outside the verified domains of the organization, a contractor for example, confirms once that the person who signed in at the identity provider is them. The callback then sends the browser to the `/d/sso-link` page, which calls this. The credential is the `sp_sso_link` cookie the callback set in the browser that signed in, valid for 15 minutes. Since v0.81.
+//
+// Corresponds with GET /api/v1/auth/sso/link (the `GetSsoLink` operationId).
+func (c *Client) GetSsoLink(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSsoLinkRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConfirmSsoLink Confirm the link
+//
+// Links the account of the caller to the person who signed in at the identity provider, and signs them in with it. The caller needs a session of that account, opened another way: an API token is refused with 403 `PAT_FORBIDDEN`, and another account with 403 `FORBIDDEN`. The new session replaces the caller's and only opens the organization (`user.limitedTo`). When a mobile app started the sign-in there is no session in the answer: `continueUrl` ends it in the app. Works once. Since v0.81.
+//
+// Corresponds with POST /api/v1/auth/sso/link (the `ConfirmSsoLink` operationId).
+func (c *Client) ConfirmSsoLink(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConfirmSsoLinkRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -25303,7 +25615,7 @@ func (c *Client) OrgEventFeed(ctx context.Context, secret string, reqEditors ...
 
 // CreateOrgWithBody Create a new organization
 //
-// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization; it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
+// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization, except the holder of an account that another organization manages (403 `ACCOUNT_MANAGED`); it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
 //
 // Takes any type of body and a specified content type.
 //
@@ -25322,7 +25634,7 @@ func (c *Client) CreateOrgWithBody(ctx context.Context, contentType string, body
 
 // CreateOrg Create a new organization
 //
-// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization; it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
+// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization, except the holder of an account that another organization manages (403 `ACCOUNT_MANAGED`); it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -27848,7 +28160,7 @@ func (c *Client) AddOrgDomain(ctx context.Context, org OrgPath, body AddOrgDomai
 
 // RemoveOrgDomain Remove a mail domain
 //
-// The accounts of the domain stop signing in with the identity provider of the organization, and keep their other methods. Owner only.
+// The accounts of the domain stop signing in with the identity provider of the organization, and keep their other methods. 409 `DOMAIN_MANAGED` while they are managed. Owner only.
 //
 // Corresponds with DELETE /api/v1/orgs/{org}/domains/{domainUid} (the `RemoveOrgDomain` operationId).
 func (c *Client) RemoveOrgDomain(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -27870,6 +28182,61 @@ func (c *Client) RemoveOrgDomain(ctx context.Context, org OrgPath, domainUid ope
 // Corresponds with GET /api/v1/orgs/{org}/domains/{domainUid} (the `GetOrgDomain` operationId).
 func (c *Client) GetOrgDomain(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetOrgDomainRequest(c.Server, org, domainUid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateOrgDomainWithBody Manage the accounts of a mail domain
+//
+// Starts or stops managing the accounts of a verified domain. While managed, they only sign in with the identity provider of the organization, whatever the organization they open. The other sessions are refused at once with 403 `SSO_REQUIRED`, and API tokens keep working. An owner can still sign in with a passkey, or a password and an authenticator app. Each concerned account gets an email. 409 `SSO_REQUIRED_FOR_ACTOR` unless the caller signed in with the identity provider. Since v0.81. Owner only, and not with an API token.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v1/orgs/{org}/domains/{domainUid} (the `UpdateOrgDomain` operationId).
+func (c *Client) UpdateOrgDomainWithBody(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateOrgDomainRequestWithBody(c.Server, org, domainUid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateOrgDomain Manage the accounts of a mail domain
+//
+// Starts or stops managing the accounts of a verified domain. While managed, they only sign in with the identity provider of the organization, whatever the organization they open. The other sessions are refused at once with 403 `SSO_REQUIRED`, and API tokens keep working. An owner can still sign in with a passkey, or a password and an authenticator app. Each concerned account gets an email. 409 `SSO_REQUIRED_FOR_ACTOR` unless the caller signed in with the identity provider. Since v0.81. Owner only, and not with an API token.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/v1/orgs/{org}/domains/{domainUid} (the `UpdateOrgDomain` operationId).
+func (c *Client) UpdateOrgDomain(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, body UpdateOrgDomainJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateOrgDomainRequest(c.Server, org, domainUid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListOrgDomainAccounts List the accounts of a mail domain
+//
+// Who is concerned when the organization manages the accounts of the domain. The accounts that are not members are only counted. 409 when the domain is not verified. Owner only.
+//
+// Corresponds with GET /api/v1/orgs/{org}/domains/{domainUid}/accounts (the `ListOrgDomainAccounts` operationId).
+func (c *Client) ListOrgDomainAccounts(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListOrgDomainAccountsRequest(c.Server, org, domainUid)
 	if err != nil {
 		return nil, err
 	}
@@ -28489,7 +28856,7 @@ func (c *Client) DownloadFile(ctx context.Context, org OrgPath, uid FileUidPath,
 
 // DeleteIdentityProvider Delete the identity provider
 //
-// The accounts stay, and sign in with their other methods. 409 `CONNECTION_REQUIRED` while the members must sign in with it. Owner only.
+// The accounts stay, and sign in with their other methods. 409 `CONNECTION_REQUIRED` while the members must sign in with it, and `DOMAIN_MANAGED` while the organization manages the accounts of a domain. Owner only.
 //
 // Corresponds with DELETE /api/v1/orgs/{org}/identity-provider (the `DeleteIdentityProvider` operationId).
 func (c *Client) DeleteIdentityProvider(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -36335,6 +36702,60 @@ func NewResetPasswordRequestWithBody(server string, contentType string, body io.
 	return req, nil
 }
 
+// NewGetSsoLinkRequest constructs an http.Request for the GetSsoLink method
+func NewGetSsoLinkRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/auth/sso/link"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewConfirmSsoLinkRequest constructs an http.Request for the ConfirmSsoLink method
+func NewConfirmSsoLinkRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/auth/sso/link"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewLookupSsoProviderRequest calls the generic LookupSsoProvider builder with application/json body
 func NewLookupSsoProviderRequest(server string, body LookupSsoProviderJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -42939,6 +43360,101 @@ func NewGetOrgDomainRequest(server string, org OrgPath, domainUid openapi_types.
 	}
 
 	operationPath := "/api/v1/orgs/" + pathParam0 + "/domains/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateOrgDomainRequest calls the generic UpdateOrgDomain builder with application/json body
+func NewUpdateOrgDomainRequest(server string, org OrgPath, domainUid openapi_types.UUID, body UpdateOrgDomainJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateOrgDomainRequestWithBody(server, org, domainUid, "application/json", bodyReader)
+}
+
+// NewUpdateOrgDomainRequestWithBody constructs an http.Request for the UpdateOrgDomain method, with any body, and a specified content type
+func NewUpdateOrgDomainRequestWithBody(server string, org OrgPath, domainUid openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "domainUid", domainUid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/orgs/" + pathParam0 + "/domains/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListOrgDomainAccountsRequest constructs an http.Request for the ListOrgDomainAccounts method
+func NewListOrgDomainAccountsRequest(server string, org OrgPath, domainUid openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "domainUid", domainUid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/orgs/" + pathParam0 + "/domains/" + pathParam1 + "/accounts"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -58138,8 +58654,9 @@ type ClientWithResponsesInterface interface {
 	// a no-op. Refusals: `400 VALIDATION_ERROR` for a malformed address,
 	// `403 INVALID_CURRENT_PASSWORD` for a missing or wrong password,
 	// `403 FORBIDDEN` for an account without a password (change the email at
-	// the identity provider), `403 DEMO_READ_ONLY` for the shared demo
-	// account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
+	// the identity provider), `403 ACCOUNT_MANAGED` when an organization
+	// manages the mail domain of the current or of the new address,
+	// `403 DEMO_READ_ONLY` for the shared demo account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
 	// `409 CONFLICT` when another account already uses the address. Records
 	// `auth.email_changed` in each of the user's organizations.
 	//
@@ -58182,8 +58699,9 @@ type ClientWithResponsesInterface interface {
 	// a no-op. Refusals: `400 VALIDATION_ERROR` for a malformed address,
 	// `403 INVALID_CURRENT_PASSWORD` for a missing or wrong password,
 	// `403 FORBIDDEN` for an account without a password (change the email at
-	// the identity provider), `403 DEMO_READ_ONLY` for the shared demo
-	// account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
+	// the identity provider), `403 ACCOUNT_MANAGED` when an organization
+	// manages the mail domain of the current or of the new address,
+	// `403 DEMO_READ_ONLY` for the shared demo account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
 	// `409 CONFLICT` when another account already uses the address. Records
 	// `auth.email_changed` in each of the user's organizations.
 	//
@@ -58361,12 +58879,16 @@ type ClientWithResponsesInterface interface {
 
 	// RequestPasswordResetWithBodyWithResponse Request a password reset email
 	//
+	// The holder of an account that signs in with the identity provider of an organization gets an email that says so instead of a link.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/auth/request-password-reset (the `RequestPasswordReset` operationId).
 	RequestPasswordResetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestPasswordResetResult, error)
 
 	// RequestPasswordResetWithResponse Request a password reset email
+	//
+	// The holder of an account that signs in with the identity provider of an organization gets an email that says so instead of a link.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -58414,6 +58936,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/auth/reset-password (the `ResetPassword` operationId).
 	ResetPasswordWithResponse(ctx context.Context, body ResetPasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ResetPasswordResult, error)
+
+	// GetSsoLinkWithResponse Describe the link to confirm
+	//
+	// A member whose address is outside the verified domains of the organization, a contractor for example, confirms once that the person who signed in at the identity provider is them. The callback then sends the browser to the `/d/sso-link` page, which calls this. The credential is the `sp_sso_link` cookie the callback set in the browser that signed in, valid for 15 minutes. Since v0.81.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/auth/sso/link (the `GetSsoLink` operationId).
+	GetSsoLinkWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSsoLinkResult, error)
+
+	// ConfirmSsoLinkWithResponse Confirm the link
+	//
+	// Links the account of the caller to the person who signed in at the identity provider, and signs them in with it. The caller needs a session of that account, opened another way: an API token is refused with 403 `PAT_FORBIDDEN`, and another account with 403 `FORBIDDEN`. The new session replaces the caller's and only opens the organization (`user.limitedTo`). When a mobile app started the sign-in there is no session in the answer: `continueUrl` ends it in the app. Works once. Since v0.81.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/auth/sso/link (the `ConfirmSsoLink` operationId).
+	ConfirmSsoLinkWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ConfirmSsoLinkResult, error)
 
 	// LookupSsoProviderWithBodyWithResponse Find where an address signs in
 	//
@@ -58617,7 +59157,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateOrgWithBodyWithResponse Create a new organization
 	//
-	// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization; it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
+	// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization, except the holder of an account that another organization manages (403 `ACCOUNT_MANAGED`); it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -58626,7 +59166,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateOrgWithResponse Create a new organization
 	//
-	// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization; it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
+	// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization, except the holder of an account that another organization manages (403 `ACCOUNT_MANAGED`); it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -59896,7 +60436,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveOrgDomainWithResponse Remove a mail domain
 	//
-	// The accounts of the domain stop signing in with the identity provider of the organization, and keep their other methods. Owner only.
+	// The accounts of the domain stop signing in with the identity provider of the organization, and keep their other methods. 409 `DOMAIN_MANAGED` while they are managed. Owner only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -59911,6 +60451,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/orgs/{org}/domains/{domainUid} (the `GetOrgDomain` operationId).
 	GetOrgDomainWithResponse(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetOrgDomainResult, error)
+
+	// UpdateOrgDomainWithBodyWithResponse Manage the accounts of a mail domain
+	//
+	// Starts or stops managing the accounts of a verified domain. While managed, they only sign in with the identity provider of the organization, whatever the organization they open. The other sessions are refused at once with 403 `SSO_REQUIRED`, and API tokens keep working. An owner can still sign in with a passkey, or a password and an authenticator app. Each concerned account gets an email. 409 `SSO_REQUIRED_FOR_ACTOR` unless the caller signed in with the identity provider. Since v0.81. Owner only, and not with an API token.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/orgs/{org}/domains/{domainUid} (the `UpdateOrgDomain` operationId).
+	UpdateOrgDomainWithBodyWithResponse(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateOrgDomainResult, error)
+
+	// UpdateOrgDomainWithResponse Manage the accounts of a mail domain
+	//
+	// Starts or stops managing the accounts of a verified domain. While managed, they only sign in with the identity provider of the organization, whatever the organization they open. The other sessions are refused at once with 403 `SSO_REQUIRED`, and API tokens keep working. An owner can still sign in with a passkey, or a password and an authenticator app. Each concerned account gets an email. 409 `SSO_REQUIRED_FOR_ACTOR` unless the caller signed in with the identity provider. Since v0.81. Owner only, and not with an API token.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/orgs/{org}/domains/{domainUid} (the `UpdateOrgDomain` operationId).
+	UpdateOrgDomainWithResponse(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, body UpdateOrgDomainJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrgDomainResult, error)
+
+	// ListOrgDomainAccountsWithResponse List the accounts of a mail domain
+	//
+	// Who is concerned when the organization manages the accounts of the domain. The accounts that are not members are only counted. 409 when the domain is not verified. Owner only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/orgs/{org}/domains/{domainUid}/accounts (the `ListOrgDomainAccounts` operationId).
+	ListOrgDomainAccountsWithResponse(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListOrgDomainAccountsResult, error)
 
 	// CheckOrgDomainWithResponse Look for the DNS record of a domain
 	//
@@ -60221,7 +60788,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteIdentityProviderWithResponse Delete the identity provider
 	//
-	// The accounts stay, and sign in with their other methods. 409 `CONNECTION_REQUIRED` while the members must sign in with it. Owner only.
+	// The accounts stay, and sign in with their other methods. 409 `CONNECTION_REQUIRED` while the members must sign in with it, and `DOMAIN_MANAGED` while the organization manages the accounts of a domain. Owner only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -64338,6 +64905,8 @@ type ConfirmRegistrationResult struct {
 	JSON200 *LoginResponse
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ValidationError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -64348,6 +64917,11 @@ func (r ConfirmRegistrationResult) GetJSON200() *LoginResponse {
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r ConfirmRegistrationResult) GetJSON400() *ValidationError {
 	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ConfirmRegistrationResult) GetJSON403() *Error {
+	return r.JSON403
 }
 
 // GetBody returns the raw response body bytes
@@ -65502,6 +66076,8 @@ type RegisterResult struct {
 	JSON200 *MessageResponse
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ValidationError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 }
@@ -65514,6 +66090,11 @@ func (r RegisterResult) GetJSON200() *MessageResponse {
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r RegisterResult) GetJSON400() *ValidationError {
 	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RegisterResult) GetJSON403() *Error {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -65660,6 +66241,8 @@ type ResetPasswordResult struct {
 	JSON200 *MessageResponse
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ValidationError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
 	// JSON410 the response for an HTTP 410 `application/json` response
 	JSON410 *Error
 }
@@ -65672,6 +66255,11 @@ func (r ResetPasswordResult) GetJSON200() *MessageResponse {
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r ResetPasswordResult) GetJSON400() *ValidationError {
 	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ResetPasswordResult) GetJSON403() *Error {
+	return r.JSON403
 }
 
 // GetJSON410 returns the response for an HTTP 410 `application/json` response
@@ -65702,6 +66290,116 @@ func (r ResetPasswordResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ResetPasswordResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSsoLinkResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SsoLinkResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSsoLinkResult) GetJSON200() *SsoLinkResponse {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetSsoLinkResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSsoLinkResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSsoLinkResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSsoLinkResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSsoLinkResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ConfirmSsoLinkResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SsoLinkConfirmation
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ConfirmSsoLinkResult) GetJSON200() *SsoLinkConfirmation {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ConfirmSsoLinkResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ConfirmSsoLinkResult) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ConfirmSsoLinkResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ConfirmSsoLinkResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ConfirmSsoLinkResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ConfirmSsoLinkResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ConfirmSsoLinkResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -72828,6 +73526,8 @@ type RemoveOrgDomainResult struct {
 	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -72843,6 +73543,11 @@ func (r RemoveOrgDomainResult) GetJSON403() *Forbidden {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r RemoveOrgDomainResult) GetJSON404() *NotFound {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RemoveOrgDomainResult) GetJSON409() *Conflict {
+	return r.JSON409
 }
 
 // GetBody returns the raw response body bytes
@@ -72930,6 +73635,144 @@ func (r GetOrgDomainResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetOrgDomainResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateOrgDomainResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrgDomain
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateOrgDomainResult) GetJSON200() *OrgDomain {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateOrgDomainResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateOrgDomainResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateOrgDomainResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UpdateOrgDomainResult) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateOrgDomainResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateOrgDomainResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateOrgDomainResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateOrgDomainResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListOrgDomainAccountsResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrgDomainAccounts
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListOrgDomainAccountsResult) GetJSON200() *OrgDomainAccounts {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListOrgDomainAccountsResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListOrgDomainAccountsResult) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListOrgDomainAccountsResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ListOrgDomainAccountsResult) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r ListOrgDomainAccountsResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListOrgDomainAccountsResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListOrgDomainAccountsResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListOrgDomainAccountsResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -91242,8 +92085,9 @@ func (c *ClientWithResponses) GetCurrentUserWithResponse(ctx context.Context, re
 // a no-op. Refusals: `400 VALIDATION_ERROR` for a malformed address,
 // `403 INVALID_CURRENT_PASSWORD` for a missing or wrong password,
 // `403 FORBIDDEN` for an account without a password (change the email at
-// the identity provider), `403 DEMO_READ_ONLY` for the shared demo
-// account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
+// the identity provider), `403 ACCOUNT_MANAGED` when an organization
+// manages the mail domain of the current or of the new address,
+// `403 DEMO_READ_ONLY` for the shared demo account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
 // `409 CONFLICT` when another account already uses the address. Records
 // `auth.email_changed` in each of the user's organizations.
 //
@@ -91292,8 +92136,9 @@ func (c *ClientWithResponses) UpdateMeWithBodyWithResponse(ctx context.Context, 
 // a no-op. Refusals: `400 VALIDATION_ERROR` for a malformed address,
 // `403 INVALID_CURRENT_PASSWORD` for a missing or wrong password,
 // `403 FORBIDDEN` for an account without a password (change the email at
-// the identity provider), `403 DEMO_READ_ONLY` for the shared demo
-// account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
+// the identity provider), `403 ACCOUNT_MANAGED` when an organization
+// manages the mail domain of the current or of the new address,
+// `403 DEMO_READ_ONLY` for the shared demo account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
 // `409 CONFLICT` when another account already uses the address. Records
 // `auth.email_changed` in each of the user's organizations.
 //
@@ -91567,6 +92412,8 @@ func (c *ClientWithResponses) RegisterWithResponse(ctx context.Context, body Reg
 
 // RequestPasswordResetWithBodyWithResponse Request a password reset email
 //
+// The holder of an account that signs in with the identity provider of an organization gets an email that says so instead of a link.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/v1/auth/request-password-reset (the `RequestPasswordReset` operationId).
@@ -91579,6 +92426,8 @@ func (c *ClientWithResponses) RequestPasswordResetWithBodyWithResponse(ctx conte
 }
 
 // RequestPasswordResetWithResponse Request a password reset email
+//
+// The holder of an account that signs in with the identity provider of an organization gets an email that says so instead of a link.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -91655,6 +92504,36 @@ func (c *ClientWithResponses) ResetPasswordWithResponse(ctx context.Context, bod
 		return nil, err
 	}
 	return ParseResetPasswordResult(rsp)
+}
+
+// GetSsoLinkWithResponse Describe the link to confirm
+//
+// A member whose address is outside the verified domains of the organization, a contractor for example, confirms once that the person who signed in at the identity provider is them. The callback then sends the browser to the `/d/sso-link` page, which calls this. The credential is the `sp_sso_link` cookie the callback set in the browser that signed in, valid for 15 minutes. Since v0.81.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/auth/sso/link (the `GetSsoLink` operationId).
+func (c *ClientWithResponses) GetSsoLinkWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSsoLinkResult, error) {
+	rsp, err := c.GetSsoLink(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSsoLinkResult(rsp)
+}
+
+// ConfirmSsoLinkWithResponse Confirm the link
+//
+// Links the account of the caller to the person who signed in at the identity provider, and signs them in with it. The caller needs a session of that account, opened another way: an API token is refused with 403 `PAT_FORBIDDEN`, and another account with 403 `FORBIDDEN`. The new session replaces the caller's and only opens the organization (`user.limitedTo`). When a mobile app started the sign-in there is no session in the answer: `continueUrl` ends it in the app. Works once. Since v0.81.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/auth/sso/link (the `ConfirmSsoLink` operationId).
+func (c *ClientWithResponses) ConfirmSsoLinkWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ConfirmSsoLinkResult, error) {
+	rsp, err := c.ConfirmSsoLink(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConfirmSsoLinkResult(rsp)
 }
 
 // LookupSsoProviderWithBodyWithResponse Find where an address signs in
@@ -91967,7 +92846,7 @@ func (c *ClientWithResponses) OrgEventFeedWithResponse(ctx context.Context, secr
 
 // CreateOrgWithBodyWithResponse Create a new organization
 //
-// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization; it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
+// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization, except the holder of an account that another organization manages (403 `ACCOUNT_MANAGED`); it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -91982,7 +92861,7 @@ func (c *ClientWithResponses) CreateOrgWithBodyWithResponse(ctx context.Context,
 
 // CreateOrgWithResponse Create a new organization
 //
-// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization; it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
+// Creates a new organization, makes the caller its OWNER, and returns a session scoped to the new org. Any authenticated user may create an organization, except the holder of an account that another organization manages (403 `ACCOUNT_MANAGED`); it is always created for the caller (the owner is taken from the access token, never from the request body). A slug freed by a previously deleted organization may be claimed again.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -94085,7 +94964,7 @@ func (c *ClientWithResponses) AddOrgDomainWithResponse(ctx context.Context, org 
 
 // RemoveOrgDomainWithResponse Remove a mail domain
 //
-// The accounts of the domain stop signing in with the identity provider of the organization, and keep their other methods. Owner only.
+// The accounts of the domain stop signing in with the identity provider of the organization, and keep their other methods. 409 `DOMAIN_MANAGED` while they are managed. Owner only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -94111,6 +94990,51 @@ func (c *ClientWithResponses) GetOrgDomainWithResponse(ctx context.Context, org 
 		return nil, err
 	}
 	return ParseGetOrgDomainResult(rsp)
+}
+
+// UpdateOrgDomainWithBodyWithResponse Manage the accounts of a mail domain
+//
+// Starts or stops managing the accounts of a verified domain. While managed, they only sign in with the identity provider of the organization, whatever the organization they open. The other sessions are refused at once with 403 `SSO_REQUIRED`, and API tokens keep working. An owner can still sign in with a passkey, or a password and an authenticator app. Each concerned account gets an email. 409 `SSO_REQUIRED_FOR_ACTOR` unless the caller signed in with the identity provider. Since v0.81. Owner only, and not with an API token.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/orgs/{org}/domains/{domainUid} (the `UpdateOrgDomain` operationId).
+func (c *ClientWithResponses) UpdateOrgDomainWithBodyWithResponse(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateOrgDomainResult, error) {
+	rsp, err := c.UpdateOrgDomainWithBody(ctx, org, domainUid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateOrgDomainResult(rsp)
+}
+
+// UpdateOrgDomainWithResponse Manage the accounts of a mail domain
+//
+// Starts or stops managing the accounts of a verified domain. While managed, they only sign in with the identity provider of the organization, whatever the organization they open. The other sessions are refused at once with 403 `SSO_REQUIRED`, and API tokens keep working. An owner can still sign in with a passkey, or a password and an authenticator app. Each concerned account gets an email. 409 `SSO_REQUIRED_FOR_ACTOR` unless the caller signed in with the identity provider. Since v0.81. Owner only, and not with an API token.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/orgs/{org}/domains/{domainUid} (the `UpdateOrgDomain` operationId).
+func (c *ClientWithResponses) UpdateOrgDomainWithResponse(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, body UpdateOrgDomainJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrgDomainResult, error) {
+	rsp, err := c.UpdateOrgDomain(ctx, org, domainUid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateOrgDomainResult(rsp)
+}
+
+// ListOrgDomainAccountsWithResponse List the accounts of a mail domain
+//
+// Who is concerned when the organization manages the accounts of the domain. The accounts that are not members are only counted. 409 when the domain is not verified. Owner only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/orgs/{org}/domains/{domainUid}/accounts (the `ListOrgDomainAccounts` operationId).
+func (c *ClientWithResponses) ListOrgDomainAccountsWithResponse(ctx context.Context, org OrgPath, domainUid openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListOrgDomainAccountsResult, error) {
+	rsp, err := c.ListOrgDomainAccounts(ctx, org, domainUid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListOrgDomainAccountsResult(rsp)
 }
 
 // CheckOrgDomainWithResponse Look for the DNS record of a domain
@@ -94632,7 +95556,7 @@ func (c *ClientWithResponses) DownloadFileWithResponse(ctx context.Context, org 
 
 // DeleteIdentityProviderWithResponse Delete the identity provider
 //
-// The accounts stay, and sign in with their other methods. 409 `CONNECTION_REQUIRED` while the members must sign in with it. Owner only.
+// The accounts stay, and sign in with their other methods. 409 `CONNECTION_REQUIRED` while the members must sign in with it, and `DOMAIN_MANAGED` while the organization manages the accounts of a domain. Owner only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -100599,8 +101523,12 @@ func ParseConfirmRegistrationResult(rsp *http.Response) (*ConfirmRegistrationRes
 		}
 		response.JSON400 = &dest
 
-	case rsp.StatusCode == 403:
-		break // No content-type
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	}
 
@@ -101452,8 +102380,12 @@ func ParseRegisterResult(rsp *http.Response) (*RegisterResult, error) {
 		}
 		response.JSON400 = &dest
 
-	case rsp.StatusCode == 403:
-		break // No content-type
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -101574,8 +102506,12 @@ func ParseResetPasswordResult(rsp *http.Response) (*ResetPasswordResult, error) 
 		}
 		response.JSON400 = &dest
 
-	case rsp.StatusCode == 403:
-		break // No content-type
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
 		var dest Error
@@ -101583,6 +102519,86 @@ func ParseResetPasswordResult(rsp *http.Response) (*ResetPasswordResult, error) 
 			return nil, err
 		}
 		response.JSON410 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetSsoLinkResult parses an HTTP response from a GetSsoLinkWithResponse call
+func ParseGetSsoLinkResult(rsp *http.Response) (*GetSsoLinkResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSsoLinkResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SsoLinkResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseConfirmSsoLinkResult parses an HTTP response from a ConfirmSsoLinkWithResponse call
+func ParseConfirmSsoLinkResult(rsp *http.Response) (*ConfirmSsoLinkResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ConfirmSsoLinkResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SsoLinkConfirmation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 
@@ -106881,6 +107897,13 @@ func ParseRemoveOrgDomainResult(rsp *http.Response) (*RemoveOrgDomainResult, err
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	}
 
 	return response, nil
@@ -106927,6 +107950,114 @@ func ParseGetOrgDomainResult(rsp *http.Response) (*GetOrgDomainResult, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateOrgDomainResult parses an HTTP response from a UpdateOrgDomainWithResponse call
+func ParseUpdateOrgDomainResult(rsp *http.Response) (*UpdateOrgDomainResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateOrgDomainResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrgDomain
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListOrgDomainAccountsResult parses an HTTP response from a ListOrgDomainAccountsWithResponse call
+func ParseListOrgDomainAccountsResult(rsp *http.Response) (*ListOrgDomainAccountsResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListOrgDomainAccountsResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrgDomainAccounts
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

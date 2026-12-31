@@ -163,11 +163,14 @@ type SSOIdentity struct {
 	ConnectionUID string `bun:"connection_uid,notnull"`
 	UserUID       string `bun:"user_uid,notnull"`
 	// Subject is the sub claim, unique at one issuer only.
-	Subject      string    `bun:"subject,notnull"`
-	Email        string    `bun:"email,notnull"`
-	LastSignInAt time.Time `bun:"last_sign_in_at,notnull"`
-	CreatedAt    time.Time `bun:"created_at,notnull,default:current_timestamp"`
-	UpdatedAt    time.Time `bun:"updated_at,notnull,default:current_timestamp"`
+	Subject string `bun:"subject,notnull"`
+	Email   string `bun:"email,notnull"`
+	// ConfirmedAt is when the holder of the account confirmed the link. Only
+	// such a link opens an account outside the domains of the organization.
+	ConfirmedAt  *time.Time `bun:"confirmed_at"`
+	LastSignInAt time.Time  `bun:"last_sign_in_at,notnull"`
+	CreatedAt    time.Time  `bun:"created_at,notnull,default:current_timestamp"`
+	UpdatedAt    time.Time  `bun:"updated_at,notnull,default:current_timestamp"`
 
 	// Connection is only filled by ListSSOIdentitiesByUsers, without its
 	// settings nor its secret.

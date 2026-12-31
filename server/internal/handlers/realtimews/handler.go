@@ -134,6 +134,10 @@ func (h *Handler) Serve(writer http.ResponseWriter, req *http.Request) error {
 		return h.WriteErrorErr(writer, req, refusal.Status, refusal.Code, refusal.Message, refusal.Err)
 	}
 
+	if refusal := h.authService.SessionLimitGate(ctx, user, claims, orgSlug, true); refusal != nil {
+		return h.WriteErrorErr(writer, req, refusal.Status, refusal.Code, refusal.Message, refusal.Err)
+	}
+
 	// The org-wide two-factor requirement (spec 2026-12-13-10), through the
 	// same predicates as RequireAuth (the passkey step-up of spec 2026-12-20-02
 	// included). Pre-upgrade, like the rotation gate, so an explicit-auth

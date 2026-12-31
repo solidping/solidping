@@ -408,15 +408,15 @@ func (s *Service) CompleteOrgLogin(
 		return nil, err
 	}
 
-	member, pending, err := s.JoinOrgViaLogin(ctx, org, user, opts...)
+	limit, err := s.sessionLimitOf(ctx, user, freshSignIn(resolved.method, false))
+	if err != nil {
+		return nil, err
+	}
+
+	member, pending, err := s.joinAtLogin(ctx, org, user, limit != nil, opts)
 	if err != nil {
 		return nil, fmt.Errorf("failed to ensure membership: %w", err)
 	}
-
-	// Auto-join any *other* org whose pattern matches (unchanged behavior).
-	// It runs before the pending fallback below on purpose: an org this very
-	// login just auto-joined is a membership the session can land on.
-	s.autoJoinMatchingOrgs(ctx, user)
 
 	if pending {
 		return s.completePendingLogin(ctx, org, user, resolved.method)
@@ -446,6 +446,33 @@ func (s *Service) CompleteOrgLogin(
 		RefreshToken: tokens.RefreshToken,
 		ExpiresIn:    tokens.ExpiresIn,
 	}, nil
+}
+
+// joinAtLogin admits the user to the organization, and to the others whose
+// email pattern matches.
+//
+// A limited session (spec 2026-12-31-01) admits to nothing: an invitation made
+// the user a member before the connection could sign them in. Without it, the
+// connection would bring back somebody the organization removed.
+func (s *Service) joinAtLogin(
+	ctx context.Context, org *models.Organization, user *models.User, limited bool, opts []LoginOption,
+) (*models.OrganizationMember, bool, error) {
+	if limited {
+		member, err := s.db.GetMemberByUserAndOrg(ctx, user.UID, org.UID)
+
+		return member, false, err
+	}
+
+	member, pending, err := s.JoinOrgViaLogin(ctx, org, user, opts...)
+	if err != nil {
+		return nil, false, err
+	}
+
+	// It runs before the fallback of a pending login on purpose: an org this very
+	// login just auto-joined is a membership the session can land on.
+	s.autoJoinMatchingOrgs(ctx, user)
+
+	return member, pending, nil
 }
 
 // completePendingLogin is CompleteOrgLogin's tail for a login the target org

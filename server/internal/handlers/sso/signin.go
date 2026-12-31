@@ -19,8 +19,12 @@ import (
 
 // Why somebody the provider signed in is refused here.
 const (
-	// ReasonEmailOutside: the address is not on a verified domain.
+	// ReasonEmailOutside: the address is neither on a verified domain nor the one
+	// of a member.
 	ReasonEmailOutside idp.Reason = "EMAIL_OUTSIDE_DOMAINS"
+	// ReasonManagedElsewhere: another organization manages the account, which
+	// only signs in with its provider.
+	ReasonManagedElsewhere idp.Reason = "MANAGED_ELSEWHERE"
 	// ReasonHostedDomain: a Google account outside the Workspace of the organization.
 	ReasonHostedDomain idp.Reason = "HOSTED_DOMAIN_MISMATCH"
 	// ReasonAccountProtected: a super admin, a service account or the demo user.
@@ -47,9 +51,10 @@ type refusal struct {
 type accountAction string
 
 const (
-	accountCreate accountAction = "create"
-	accountLink   accountAction = "link"
-	accountOpen   accountAction = "open"
+	accountCreate  accountAction = "create"
+	accountLink    accountAction = "link"
+	accountOpen    accountAction = "open"
+	accountConfirm accountAction = "confirm"
 )
 
 // decision is what a sign-in does once it is accepted.
@@ -64,12 +69,17 @@ type decision struct {
 	unverified bool
 	// address is the new address of the account, "" when it does not change.
 	address string
+	// confirm is true when only the holder of the account can link it: the
+	// organization does not own its domain.
+	confirm bool
 }
 
 func (d *decision) action() accountAction {
 	switch {
 	case d.user == nil:
 		return accountCreate
+	case d.confirm:
+		return accountConfirm
 	case d.identity == nil:
 		return accountLink
 	default:
@@ -102,7 +112,7 @@ func (s *Service) decide(
 	ctx context.Context, org *models.Organization, connection *models.SSOConnection,
 	settings *models.SSOSettings, person *idp.Person,
 ) (*decision, *refusal, error) {
-	refused, err := s.checkPerson(ctx, org, settings, person)
+	own, refused, err := s.checkPerson(ctx, org, settings, person)
 	if refused != nil || err != nil {
 		return nil, refused, err
 	}
@@ -112,14 +122,19 @@ func (s *Service) decide(
 	// A sub means nothing at another application: a draft that changes it is
 	// tested as if nobody was linked.
 	if connection.Settings == nil || sameApplication(connection.Settings, settings) {
-		refused, err = s.findLinked(ctx, org, connection, person, decided)
+		refused, err = s.findLinked(ctx, org, connection, person, own, decided)
 		if refused != nil || err != nil {
 			return nil, refused, err
 		}
 	}
 
 	if decided.user == nil {
-		refused, err = s.findByAddress(ctx, connection, settings, person, decided)
+		if own {
+			refused, err = s.findByAddress(ctx, connection, settings, person, decided)
+		} else {
+			refused, err = s.findOutside(ctx, org, person, decided)
+		}
+
 		if refused != nil || err != nil {
 			return nil, refused, err
 		}
@@ -137,30 +152,28 @@ func (s *Service) decide(
 	return decided, nil, err
 }
 
-// checkPerson applies the rules on the address alone. The provider of an
-// organization can assert any address: only its own domains count.
+// checkPerson applies the rules on the address alone, and reports whether it is
+// on a domain of the organization. Its provider can assert any address: it only
+// speaks for the others once their holder agreed (see findOutside).
 func (s *Service) checkPerson(
 	ctx context.Context, org *models.Organization, settings *models.SSOSettings, person *idp.Person,
-) (*refusal, error) {
+) (bool, *refusal, error) {
 	address, err := auth.NormalizeEmail(person.Email)
 	if err != nil {
-		return &refusal{Reason: idp.ReasonEmailMissing, Detail: person.Email}, nil //nolint:nilerr // that is the reason
+		//nolint:nilerr // that is the reason
+		return false, &refusal{Reason: idp.ReasonEmailMissing, Detail: person.Email}, nil
 	}
 
 	person.Email = address
 
 	// Entra ID never says it, and the domain is verified: only a no is a no.
 	if person.EmailCheck == idp.EmailUnverified {
-		return &refusal{Reason: idp.ReasonEmailNotVerified}, nil
+		return false, &refusal{Reason: idp.ReasonEmailNotVerified}, nil
 	}
 
 	own, err := s.onOwnDomain(ctx, org.UID, person.Email)
 	if err != nil {
-		return nil, err
-	}
-
-	if !own {
-		return &refusal{Reason: ReasonEmailOutside, Detail: auth.MailDomain(person.Email)}, nil
+		return false, nil, err
 	}
 
 	// A personal Google account can carry a work address, and keeps it after
@@ -168,21 +181,30 @@ func (s *Service) checkPerson(
 	if isGoogle(settings.Issuer) {
 		hosted, hostedErr := s.onOwnDomain(ctx, org.UID, "@"+person.HostedDomain)
 		if hostedErr != nil {
-			return nil, hostedErr
+			return false, nil, hostedErr
+		}
+
+		if !hosted && !own {
+			return false, outsideDomains(person), nil
 		}
 
 		if !hosted {
-			return &refusal{Reason: ReasonHostedDomain, Detail: person.HostedDomain}, nil
+			return false, &refusal{Reason: ReasonHostedDomain, Detail: person.HostedDomain}, nil
 		}
 	}
 
-	return nil, nil //nolint:nilnil // nothing to refuse
+	return own, nil, nil
 }
 
-// findLinked looks for the account the person signed in to before.
+func outsideDomains(person *idp.Person) *refusal {
+	return &refusal{Reason: ReasonEmailOutside, Detail: auth.MailDomain(person.Email)}
+}
+
+// findLinked looks for the account the person signed in to before. own is true
+// for an address of the organization.
 func (s *Service) findLinked(
 	ctx context.Context, org *models.Organization, connection *models.SSOConnection,
-	person *idp.Person, decided *decision,
+	person *idp.Person, own bool, decided *decision,
 ) (*refusal, error) {
 	identity, err := s.DB.GetSSOIdentity(ctx, connection.UID, person.Subject)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -208,19 +230,31 @@ func (s *Service) findLinked(
 		return refused, nil
 	}
 
-	// The account left the domain: the provider no longer speaks for it. The
-	// placeholder is an account that gave its address up, and gets a new one.
+	// The placeholder is an account that gave its address up, and gets a new one.
 	released := user.Email == db.ReleasedUserEmail(user.UID)
 
-	own, err := s.onOwnDomain(ctx, org.UID, user.Email)
+	mine, err := s.onOwnDomain(ctx, org.UID, user.Email)
 	if err != nil {
 		return nil, err
 	}
 
-	if !own && !released {
-		decided.stale = identity
+	if !mine && !released {
+		// The account left the domain: the provider no longer speaks for it,
+		// unless its holder agreed to the link.
+		if identity.ConfirmedAt == nil {
+			decided.stale = identity
 
-		return nil, nil //nolint:nilnil // nothing to refuse
+			return nil, nil //nolint:nilnil // nothing to refuse
+		}
+
+		// Its address is its own: it never follows the provider.
+		decided.user, decided.identity = user, identity
+
+		return s.checkOutside(ctx, org, user, person)
+	}
+
+	if !own {
+		return outsideDomains(person), nil
 	}
 
 	decided.user, decided.identity = user, identity
@@ -302,10 +336,8 @@ func (s *Service) apply(
 	ctx context.Context, org *models.Organization, connection *models.SSOConnection,
 	person *idp.Person, decided *decision,
 ) (*models.User, error) {
-	if decided.stale != nil {
-		if err := s.DB.DeleteSSOIdentities(ctx, connection.UID, decided.stale.UserUID); err != nil {
-			return nil, fmt.Errorf("drop the old link: %w", err)
-		}
+	if err := s.dropStale(ctx, connection, decided); err != nil {
+		return nil, err
 	}
 
 	user := decided.user
@@ -354,6 +386,18 @@ func (s *Service) apply(
 	return user, nil
 }
 
+func (s *Service) dropStale(ctx context.Context, connection *models.SSOConnection, decided *decision) error {
+	if decided.stale == nil {
+		return nil
+	}
+
+	if err := s.DB.DeleteSSOIdentities(ctx, connection.UID, decided.stale.UserUID); err != nil {
+		return fmt.Errorf("drop the old link: %w", err)
+	}
+
+	return nil
+}
+
 func (s *Service) auditAccount(
 	ctx context.Context, orgUID string, eventType models.EventType, user *models.User, payload models.JSONMap,
 ) {
@@ -369,10 +413,19 @@ type SignInError struct {
 
 func (e *SignInError) Error() string { return "sign-in refused: " + string(e.Reason) }
 
+// signedIn is where a sign-in ends: a session, or a link that its holder has to
+// confirm first.
+type signedIn struct {
+	outcome *auth.ProviderOutcome
+	// link is the token of the link to confirm, "" when there is a session.
+	link string
+}
+
 // signIn finishes a sign-in: the account, the membership and the session.
+// returnTo is where the person wants to land.
 func (s *Service) signIn(
-	ctx context.Context, org *models.Organization, connection *models.SSOConnection, person *idp.Person,
-) (*auth.ProviderOutcome, error) {
+	ctx context.Context, org *models.Organization, connection *models.SSOConnection, person *idp.Person, returnTo string,
+) (*signedIn, error) {
 	if !connection.Active() {
 		return nil, ErrNoConnection
 	}
@@ -389,6 +442,15 @@ func (s *Service) signIn(
 		return nil, s.refuse(ctx, connection, refused.Reason, refused.Detail, person.Email, nil)
 	}
 
+	if decided.confirm {
+		token, askErr := s.askConfirmation(ctx, connection, person, decided.user, returnTo)
+		if askErr != nil {
+			return nil, s.refuse(ctx, connection, idp.ReasonInternal, "", person.Email, askErr)
+		}
+
+		return &signedIn{link: token}, nil
+	}
+
 	user, err := s.apply(ctx, org, connection, person, decided)
 	if err != nil {
 		return nil, s.refuse(ctx, connection, idp.ReasonInternal, "", person.Email, err)
@@ -403,7 +465,7 @@ func (s *Service) signIn(
 		_ = s.refuse(ctx, connection, ReasonNoSeat, "", person.Email, nil)
 	}
 
-	return login.Outcome(org.Slug, user.UID), nil
+	return &signedIn{outcome: login.Outcome(org.Slug, user.UID)}, nil
 }
 
 // refuse records a refused sign-in for whoever manages the connection.

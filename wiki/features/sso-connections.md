@@ -13,6 +13,7 @@ providers (Google, GitHub, SAML, LDAP...) are not connections: see
 | DNS proof, OIDC client, secret sealing, daily job | `server/internal/idp` |
 | Settings, sign-in, test sign-in, refusals | `server/internal/handlers/sso` |
 | Account creation, link, membership, session | `server/internal/handlers/auth` (`sso_account.go`) |
+| Link of a contractor, and what their session opens | `handlers/sso/outside.go`, `handlers/auth/sso_limit.go` |
 | Fake provider for the Go tests | `server/internal/idp/idptest` |
 | Fake provider for the browser tests | `web/dash0/e2e/fake-oidc.ts` |
 | Settings page | `web/dash0/src/components/identity-provider` |
@@ -74,6 +75,30 @@ manages it (`org_oidc:<uid>`).
 
 `providerTwoFactor` on a connection makes its sessions meet the two-factor
 requirement of its own organization, and of no other.
+
+## People from outside the domains
+
+The provider of an organization can send any address. It speaks for the ones on
+its verified domains, and for nobody else without the holder's word.
+
+- **Only a current member can be linked**, because the invitation proved the
+  address. Everybody else gets `EMAIL_OUTSIDE_DOMAINS`, account or not. A sign-in
+  never makes them a member: somebody who was removed stays out.
+- **The holder confirms the link** from a session opened another way
+  (`sso_identities.confirmed_at`). The pending link is in a state entry, and its
+  token only in an HttpOnly cookie: a link sent to somebody else confirms nothing.
+  An account that leaves the domains loses a link that was not confirmed.
+- **The session opens one organization** (`SessionLimitGate`, 403
+  `SSO_SESSION_LIMITED`), and nothing of the account: whoever runs the provider would
+  add a passkey, or see where else the person works. The routes outside
+  `/orgs/:org` are an allowlist (`limitedAccountRoutes`), so a new one starts refused, and
+  `TestEveryAccountRouteIsClosedToALimitedSession` walks the route table.
+- **The limit is worked out at each request**, from the domain of the account and
+  the connection in the session method. A domain that is lost limits the sessions that
+  are open, and a deleted connection ends them.
+- **The command line works**: `/auth/device/consent` stays open, and gives a token of
+  that organization only.
+- An account that another organization manages is refused (`MANAGED_ELSEWHERE`).
 
 ## The connection of the server
 

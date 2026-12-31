@@ -1200,7 +1200,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	orgTeams.DELETE("/:team/links/:entityType/:entityUid", teamsHandler.RemoveLink)
 
 	s.registerSCIMRoutes(api, orgOwnerGroup, scim.NewHandler(scimService, s.config))
-	s.registerSSOConnectionRoutes(api, orgOwnerGroup, api.NewGroup("/system").
+	s.registerSSOConnectionRoutes(api, rootAuthProtected, orgOwnerGroup, api.NewGroup("/system").
 		Use(authMiddleware.RequireAuth, authMiddleware.RequireSuperAdmin))
 
 	// Org membership requests (protected, admin-only checked in handler)

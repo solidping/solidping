@@ -350,6 +350,10 @@ func (s *Service) RequireSSOSessionForToken(ctx context.Context, claims *Claims,
 
 	session := claims.sessionSignIn()
 
+	if err = s.refuseOutsideLimit(ctx, user.UID, org, session); err != nil {
+		return err
+	}
+
 	// A managed account needs an accepted session whatever the org asks.
 	managed, err := s.managedBy(ctx, user)
 	if err != nil {

@@ -364,8 +364,15 @@ func AccountManagedEmailData(baseURL string, managed *ManagedError, notice *Acco
 }
 
 // refuseManagedAddressChange refuses a change of address by the holder of a
-// managed account, and one towards a managed domain.
-func (s *Service) refuseManagedAddressChange(ctx context.Context, user *models.User, address string) error {
+// managed account, one towards a managed domain, and one from a session that
+// only opens an organization.
+func (s *Service) refuseManagedAddressChange(
+	ctx context.Context, user *models.User, claims *Claims, address string,
+) error {
+	if err := s.refuseLimitedChange(ctx, user, claims); err != nil {
+		return err
+	}
+
 	current, err := s.managedBy(ctx, user)
 	if err != nil {
 		return err
@@ -486,8 +493,8 @@ func (s *Service) describeManaged(
 	}
 }
 
-// writeManaged answers a ManagedError or ErrAccountManaged. handled is false
-// for any other error.
+// writeManaged answers a ManagedError, ErrAccountManaged or ErrSSOSessionLimited.
+// handled is false for any other error.
 func writeManaged(
 	handler *base.HandlerBase, writer http.ResponseWriter, req *http.Request, err error,
 ) (bool, error) {
@@ -496,6 +503,11 @@ func writeManaged(
 			ErrorResponse: base.ErrorResponse{Title: managed.Message(), Code: string(base.ErrorCodeSSOSignInRequired)},
 			Provider:      managed.Provider,
 		})
+	}
+
+	if errors.Is(err, ErrSSOSessionLimited) {
+		return true, handler.WriteErrorErr(writer, req, http.StatusForbidden, base.ErrorCodeSSOSessionLimited,
+			SSOSessionLimitedMessage, err)
 	}
 
 	if errors.Is(err, ErrAccountManaged) {

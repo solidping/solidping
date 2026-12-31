@@ -154,7 +154,8 @@ func (h *Handler) failConnection(writer http.ResponseWriter, req *http.Request, 
 	case errors.As(err, &failure):
 		// A test that cannot even start: the provider does not answer any more.
 		return true, h.invalid(writer, fieldIssuer, string(failure.Reason), errors.New(issuerMessage(failure))) //nolint:err113,lll // shown as it is
-	case errors.Is(err, ErrNoConnection), errors.Is(err, ErrTestNotFound), errors.Is(err, ErrRefusalNotFound):
+	case errors.Is(err, ErrNoConnection), errors.Is(err, ErrTestNotFound), errors.Is(err, ErrRefusalNotFound),
+		errors.Is(err, ErrNoLink):
 		return true, h.WriteErrorErr(writer, req, http.StatusNotFound, base.ErrorCodeNotFound, err.Error(), err)
 	case errors.Is(err, ErrConnectionManages):
 		return true, h.WriteErrorErr(writer, req, http.StatusConflict, base.ErrorCodeDomainManaged, err.Error(), err)
@@ -273,7 +274,7 @@ func (h *Handler) Callback(writer http.ResponseWriter, req *http.Request) error 
 			h.svc.refuse(ctx, connection, failure.Reason, failure.Detail, "", err))
 	}
 
-	outcome, err := h.svc.signIn(ctx, org, connection, person)
+	signed, err := h.svc.signIn(ctx, org, connection, person, started.ReturnTo)
 	if err != nil {
 		var refused *SignInError
 		if errors.As(err, &refused) {
@@ -283,7 +284,11 @@ func (h *Handler) Callback(writer http.ResponseWriter, req *http.Request) error 
 		return auth.RedirectSignInError(writer, req, started.ReturnTo, org.Slug, codeNotAvailable, descNotAvailable)
 	}
 
-	return h.svc.Auth.FinishSSO(writer, req, started.ReturnTo, outcome)
+	if signed.link != "" {
+		return askToConfirm(writer, req, signed.link)
+	}
+
+	return h.svc.Auth.FinishSSO(writer, req, started.ReturnTo, signed.outcome)
 }
 
 // refused sends the browser back to the sign-in page. The reason stays in the

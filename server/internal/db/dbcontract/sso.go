@@ -339,6 +339,7 @@ func orgIdentities(t *testing.T, fix *fixture, connection, second *models.SSOCon
 	must.NoError(err)
 	must.Equal(alice.UID, got.UserUID)
 	must.Equal(link.Email, got.Email)
+	must.Nil(got.ConfirmedAt)
 
 	mine, err := svc.ListSSOIdentitiesByUsers(ctx, []string{bob.UID})
 	must.NoError(err)
@@ -348,6 +349,8 @@ func orgIdentities(t *testing.T, fix *fixture, connection, second *models.SSOCon
 	must.Equal(second.OrganizationUID, mine[0].Connection.OrganizationUID)
 	must.Nil(mine[0].Connection.Settings, "never read with the links")
 	must.Equal(models.SignInMethodOrgOIDC, mine[0].SignInMethod())
+
+	confirmedIdentity(t, svc, second, alice)
 
 	none, err := svc.ListSSOIdentitiesByUsers(ctx, nil)
 	must.NoError(err)
@@ -360,6 +363,29 @@ func orgIdentities(t *testing.T, fix *fixture, connection, second *models.SSOCon
 	must.NoError(svc.DeleteSSOIdentities(ctx, second.UID, ""))
 	_, err = svc.GetSSOIdentity(ctx, second.UID, "sub-1")
 	must.ErrorIs(err, sql.ErrNoRows)
+}
+
+// confirmedIdentity checks that a link its holder confirmed stays confirmed at
+// the next sign-in.
+func confirmedIdentity(t *testing.T, svc db.Service, connection *models.SSOConnection, user *models.User) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+
+	confirmed := models.NewSSOIdentity(connection.UID, user.UID, "sub-3", user.Email)
+	confirmed.ConfirmedAt = new(time.Now().Truncate(time.Second))
+	must.NoError(svc.SaveSSOIdentity(ctx, confirmed))
+
+	for range 2 {
+		got, err := svc.GetSSOIdentity(ctx, connection.UID, "sub-3")
+		must.NoError(err)
+		must.NotNil(got.ConfirmedAt)
+		must.WithinDuration(*confirmed.ConfirmedAt, *got.ConfirmedAt, 0)
+
+		got.LastSignInAt = time.Now()
+		must.NoError(svc.SaveSSOIdentity(ctx, got))
+	}
 }
 
 func orgRefusals(t *testing.T, fix *fixture, connection *models.SSOConnection) {

@@ -1808,7 +1808,62 @@ paths:
             type: string
       responses:
         "302":
-          description: Redirect to the dashboard, or to the sign-in page with `error`
+          description: >
+            Redirect to the dashboard, to the page that confirms a link
+            (`/d/sso-link`), or to the sign-in page with `error`
+
+  /api/v1/auth/sso/link:
+    get:
+      tags: [Authentication]
+      summary: Describe the link to confirm
+      description: >
+        A member whose address is outside the verified domains of the organization, a
+        contractor for example, confirms once that the person who signed in at the
+        identity provider is them. The callback then sends the browser to the
+        `/d/sso-link` page, which calls this. The credential is the `sp_sso_link`
+        cookie the callback set in the browser that signed in, valid for 15 minutes.
+        Since v0.81.
+      operationId: getSsoLink
+      security: []
+      responses:
+        "200":
+          description: The link to confirm
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SsoLinkResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Authentication]
+      summary: Confirm the link
+      description: >
+        Links the account of the caller to the person who signed in at the identity
+        provider, and signs them in with it. The caller needs a session of that account,
+        opened another way: an API token is refused with 403 `PAT_FORBIDDEN`, and another
+        account with 403 `FORBIDDEN`. The new session replaces the caller's and only opens
+        the organization (`user.limitedTo`). When a mobile app started the sign-in there is
+        no session in the answer: `continueUrl` ends it in the app. Works once. Since v0.81.
+      operationId: confirmSsoLink
+      responses:
+        "200":
+          description: The session opened with the identity provider
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SsoLinkConfirmation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: >
+            Another account, an API token, or a sign-in that the organization refuses by now:
+            code `SSO_REFUSED`, with the reference of the refusal in `title`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/v1/auth/telegram/login:
     get:
@@ -17264,6 +17319,7 @@ components:
             - SSO_SIGN_IN_REQUIRED
             - ACCOUNT_MANAGED
             - DOMAIN_MANAGED
+            - SSO_SESSION_LIMITED
         detail:
           type: string
           description: Detailed error explanation
@@ -18503,6 +18559,23 @@ components:
                 True when the session was not opened with that provider: every
                 other request answers 403 `SSO_REQUIRED`, in every organization.
                 Omitted otherwise.
+        limitedTo:
+          type: object
+          required: [slug, organization, provider]
+          description: >
+            The only organization that this session opens. The identity provider of an
+            organization signed in an account outside its domains: the other
+            organizations and the settings of the account answer 403 with code
+            `SSO_SESSION_LIMITED` until the person signs in another way. Omitted for a
+            session that opens the whole account. Since v0.81.
+          properties:
+            slug:
+              type: string
+            organization:
+              type: string
+            provider:
+              type: string
+              description: Name of the identity provider.
         preferences:
           $ref: "#/components/schemas/UserPreferences"
 
@@ -27587,8 +27660,11 @@ components:
           type: string
         account:
           type: string
-          enum: [create, link, open]
-          description: What the sign-in would do with the account.
+          enum: [create, link, open, confirm]
+          description: >-
+            What the sign-in would do with the account. `confirm`: the address is
+            outside the domains of the organization, and its holder confirms the
+            link first.
         cleaned:
           type: boolean
           description: >-
@@ -27667,6 +27743,36 @@ components:
         loginUrl:
           type: string
           description: Path that starts the sign-in.
+
+    SsoLinkResponse:
+      type: object
+      required: [organization, provider, email]
+      properties:
+        organization:
+          type: object
+          required: [slug, name]
+          properties:
+            slug:
+              type: string
+            name:
+              type: string
+        provider:
+          type: string
+          description: Name of the identity provider.
+        email:
+          type: string
+          description: Address of the account to link.
+
+    SsoLinkConfirmation:
+      allOf:
+        - $ref: "#/components/schemas/HandoffExchangeResponse"
+        - type: object
+          properties:
+            continueUrl:
+              type: string
+              description: >-
+                Path to open next, in place of a session, when a mobile app started
+                the sign-in.
 
     ScimConnection:
       type: object

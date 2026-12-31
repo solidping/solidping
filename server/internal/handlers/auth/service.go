@@ -471,11 +471,15 @@ type UserInfo struct {
 	// ManagedBy is the organization that manages the account, through its mail
 	// domain (spec 2026-12-31-01). Omitted when nobody does.
 	ManagedBy *ManagedByInfo `json:"managedBy,omitempty"`
+	// LimitedTo is the only organization the session opens (spec 2026-12-31-01).
+	// Omitted when it opens the whole account.
+	LimitedTo *LimitedToInfo `json:"limitedTo,omitempty"`
 }
 
 // sessionUserInfo is newUserInfo for a session bound to org (nil for an
 // org-less one): it adds what the org's single sign-on and two-factor
-// requirements ask of the session, and who manages the account.
+// requirements ask of the session, who manages the account, and what a limited
+// session opens.
 func (s *Service) sessionUserInfo(
 	ctx context.Context, user *models.User, role string, org *models.Organization, signIn sessionSignIn,
 ) *UserInfo {
@@ -501,6 +505,7 @@ func (s *Service) sessionUserInfo(
 	// The organization that manages the account has the last word, on the
 	// organizations that ask for nothing too.
 	s.describeManaged(ctx, user, signIn, info)
+	s.describeLimit(ctx, user, signIn, info)
 
 	return info
 }
@@ -1134,7 +1139,7 @@ func (s *Service) completeLoginAs(
 			ExpiresIn:     int(s.cfg.AccessTokenExpiry.Seconds()),
 			TokenType:     tokenTypeBearer,
 			User:          userInfo,
-			Organizations: orgSummaries,
+			Organizations: shownOrganizations(userInfo, orgSummaries),
 			LoginAction:   loginAction,
 		}, nil
 	}
@@ -1166,7 +1171,7 @@ func (s *Service) completeLoginAs(
 		TokenType:     tokenTypeBearer,
 		User:          userInfo,
 		Organization:  newOrganizationInfo(resolvedOrg),
-		Organizations: orgSummaries,
+		Organizations: shownOrganizations(userInfo, orgSummaries),
 		LoginAction:   loginAction,
 	}, nil
 }
@@ -1244,6 +1249,10 @@ func (s *Service) startSession(
 	// The net under every way to open a session: the paths that can tell the
 	// person check it first.
 	if err := s.refuseManagedActor(ctx, actor, signIn); err != nil {
+		return err
+	}
+
+	if err := s.refuseOutsideLimit(ctx, actor.UID, org, signIn); err != nil {
 		return err
 	}
 
@@ -1868,6 +1877,14 @@ func (s *Service) sessionOfRefreshRow(ctx context.Context, token *models.UserTok
 	// time of this refresh.
 	signIn := signInOf(token)
 
+	if _, err = s.sessionLimitOf(ctx, user, signIn); err != nil {
+		if errors.Is(err, errSSOSessionOver) {
+			return nil, ErrInvalidToken
+		}
+
+		return nil, err
+	}
+
 	accessToken, err := s.generateAccessToken(user.UID, org.Slug, role, token.UID, user.Demo, signIn) //nolint:contextcheck,lll // own context
 	if err != nil {
 		return nil, err
@@ -2102,7 +2119,7 @@ func (s *Service) GetUserInfo(ctx context.Context, claims *Claims) (*MeResponse,
 	passkeys, _ := s.db.ListUserPasskeysByUser(ctx, user.UID)
 	hasPassword := user.PasswordHash != nil && *user.PasswordHash != ""
 
-	return &MeResponse{
+	resp := &MeResponse{
 		User:                      s.sessionUserInfo(ctx, user, role, org, claims.sessionSignIn()),
 		Organization:              newOrganizationInfo(org),
 		Organizations:             orgs,
@@ -2110,7 +2127,9 @@ func (s *Service) GetUserInfo(ctx context.Context, claims *Claims) (*MeResponse,
 		PasskeyCount:              len(passkeys),
 		HasPassword:               hasPassword,
 		PendingMembershipRequests: pending,
-	}, nil
+	}
+
+	return resp.hideOthers(), nil
 }
 
 // getUserInfoNoOrg builds the /auth/me response for a zero-org session (empty
@@ -2147,7 +2166,7 @@ func (s *Service) getUserInfoNoOrg(ctx context.Context, claims *Claims) (*MeResp
 	passkeys, _ := s.db.ListUserPasskeysByUser(ctx, user.UID)
 	hasPassword := user.PasswordHash != nil && *user.PasswordHash != ""
 
-	return &MeResponse{
+	resp := &MeResponse{
 		User:                      s.sessionUserInfo(ctx, user, role, nil, claims.sessionSignIn()),
 		Organization:              nil,
 		Organizations:             orgs,
@@ -2155,7 +2174,9 @@ func (s *Service) getUserInfoNoOrg(ctx context.Context, claims *Claims) (*MeResp
 		PasskeyCount:              len(passkeys),
 		HasPassword:               hasPassword,
 		PendingMembershipRequests: pending,
-	}, nil
+	}
+
+	return resp.hideOthers(), nil
 }
 
 // UpdateProfile updates the current user's profile fields. Every field is
@@ -2490,15 +2511,15 @@ func (s *Service) RevokeToken(ctx context.Context, userUID, tokenUID string) err
 }
 
 // RevokeTokenAs revokes a token of the caller. A personal access token is
-// bound to one org (spec 2026-12-21-02): it may revoke itself and the other
-// tokens of its org, but a token of another org, or of no org, answers
-// ErrTokenNotFound, as someone else's token does.
+// bound to one org (spec 2026-12-21-02), and so is a limited session: it may
+// revoke itself and the other tokens of its org, but a token of another org, or
+// of no org, answers ErrTokenNotFound, as someone else's token does.
 func (s *Service) RevokeTokenAs(ctx context.Context, caller *Claims, tokenUID string) error {
-	if !isPATCaller(ctx, caller) {
+	org, err := s.tokensOrg(ctx, caller)
+	if err == nil && org == nil {
 		return s.revokeToken(ctx, caller.UserUID, tokenUID, "")
 	}
 
-	org, err := s.db.GetOrganizationBySlug(ctx, caller.OrgSlug)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrTokenNotFound
@@ -2688,21 +2709,30 @@ func (s *Service) SwitchOrg(
 }
 
 // GetAllUserTokensAs lists the caller's tokens. A session sees every org; a
-// personal access token sees only the tokens of the org it is bound to (spec
-// 2026-12-21-02), since the others carry where and from what its owner signs
-// in to the orgs it cannot reach.
+// personal access token and a limited session see only the tokens of the org
+// they are bound to (specs 2026-12-21-02 and 2026-12-31-01), since the others
+// carry where and from what the user signs in to the orgs they cannot reach.
 func (s *Service) GetAllUserTokensAs(
 	ctx context.Context, caller *Claims, tokenType string,
 ) (*TokenListResponse, error) {
+	org, err := s.tokensOrg(ctx, caller)
+	if errors.Is(err, sql.ErrNoRows) {
+		return &TokenListResponse{Data: []TokenInfo{}}, nil
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
 	resp, err := s.GetAllUserTokens(ctx, caller.UserUID, tokenType, caller.RefreshUID)
-	if err != nil || !isPATCaller(ctx, caller) {
+	if err != nil || org == nil {
 		return resp, err
 	}
 
 	kept := make([]TokenInfo, 0, len(resp.Data))
 
 	for i := range resp.Data {
-		if resp.Data[i].OrgSlug != "" && resp.Data[i].OrgSlug == caller.OrgSlug {
+		if resp.Data[i].OrgSlug == org.Slug {
 			kept = append(kept, resp.Data[i])
 		}
 	}
@@ -6144,7 +6174,7 @@ func (s *Service) orglessLoginAfter2FA(
 		ExpiresIn:     int(s.cfg.AccessTokenExpiry.Seconds()),
 		TokenType:     tokenTypeBearer,
 		User:          userInfo,
-		Organizations: orgSummaries,
+		Organizations: shownOrganizations(userInfo, orgSummaries),
 	}, nil
 }
 
@@ -6234,13 +6264,15 @@ func (s *Service) completeLoginAfter2FA(
 		return nil, err
 	}
 
+	userInfo := s.sessionUserInfo(ctx, user, role, org, signIn)
+
 	return &LoginResponse{
 		AccessToken:   accessToken,
 		RefreshToken:  refreshTokenValue,
 		ExpiresIn:     int(s.cfg.AccessTokenExpiry.Seconds()),
 		TokenType:     tokenTypeBearer,
-		User:          s.sessionUserInfo(ctx, user, role, org, signIn),
+		User:          userInfo,
 		Organization:  newOrganizationInfo(org),
-		Organizations: orgSummaries,
+		Organizations: shownOrganizations(userInfo, orgSummaries),
 	}, nil
 }

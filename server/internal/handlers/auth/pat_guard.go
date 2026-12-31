@@ -85,6 +85,7 @@ var patForbiddenRoutes = []demoAllowedRoute{
 	{http.MethodPost, ImpersonationPathSwitchOrg},
 	{http.MethodPost, ImpersonationPathOrgs},
 	{http.MethodPost, ImpersonationPathAcceptInvite},
+	{http.MethodPost, ImpersonationPathSSOLink},
 	// Sign-in factors. Each one signs in to every org of the account.
 	{http.MethodPost, ImpersonationPathChangePassword},
 	{http.MethodPost, ImpersonationPath2FASetup},

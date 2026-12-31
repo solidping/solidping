@@ -79,7 +79,7 @@ NULL). Rules in [features/sso-connections.md](../features/sso-connections.md).
 |-------|-------|
 | org_domains | Mail domains proved with a DNS record. One verified row per domain on the server. `managed_at`: its accounts sign in with the connection only |
 | sso_connections | Live and draft settings, sealed client secret, role and mode of the people who join. One row per organization, one for the server |
-| sso_identities | Account linked to a `sub` of the connection. `user_providers` keeps every other provider |
+| sso_identities | Account linked to a `sub` of the connection. `confirmed_at`: its holder confirmed it, for an address outside the domains. `user_providers` keeps every other provider |
 | sso_refusals | Last 20 refused sign-ins of a connection |
 
 ---

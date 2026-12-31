@@ -145,6 +145,18 @@ func (m *AuthMiddleware) accountGate(req *http.Request, claims *auth.Claims, use
 		}
 	}
 
+	// A session opened with the identity provider of an organization, for an
+	// account outside its domains, opens this organization only (same spec). It
+	// is also the routes the requirements below leave open.
+	orgSlug := httpx.Param(req, "org")
+	allowed := auth.IsLimitedSessionRoute(req.Method, httpx.RoutePattern(req), orgSlug != "")
+
+	if refusal := m.authService.SessionLimitGate(req.Context(), user, claims, orgSlug, allowed); refusal != nil {
+		return &authFailure{
+			status: refusal.Status, code: refusal.Code, message: refusal.Message, err: refusal.Err,
+		}
+	}
+
 	return nil
 }
 
@@ -463,6 +475,12 @@ func (m *AuthMiddleware) RequireMCPAuth(next httpx.HandlerFunc) httpx.HandlerFun
 		// The organization that manages the account, as in RequireAuth: an MCP
 		// grant and an API token keep working, a session has to be its own.
 		if refusal := m.authService.ManagedGate(req.Context(), user, claims); refusal != nil {
+			return m.WriteErrorErr(writer, req, refusal.Status, refusal.Code, refusal.Message, refusal.Err)
+		}
+
+		if refusal := m.authService.SessionLimitGate(
+			req.Context(), user, claims, claims.OrgSlug, claims.OrgSlug != "",
+		); refusal != nil {
 			return m.WriteErrorErr(writer, req, refusal.Status, refusal.Code, refusal.Message, refusal.Err)
 		}
 

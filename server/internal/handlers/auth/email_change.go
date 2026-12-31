@@ -296,7 +296,7 @@ func (s *Service) changeOwnEmail(
 
 	// The address of a managed account follows its provider, and nobody gives
 	// themselves an address of a managed domain (spec 2026-12-31-01).
-	if err := s.refuseManagedAddressChange(ctx, user, newEmail); err != nil {
+	if err := s.refuseManagedAddressChange(ctx, user, claims, newEmail); err != nil {
 		return false, err
 	}
 

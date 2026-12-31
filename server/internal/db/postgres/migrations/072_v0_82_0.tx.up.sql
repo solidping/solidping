@@ -69,6 +69,7 @@ create table if not exists sso_identities (
   user_uid        uuid        not null references users(uid) on delete cascade,
   subject         text        not null,
   email           text        not null,
+  confirmed_at    timestamptz,
   last_sign_in_at timestamptz not null default now(),
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now()
@@ -78,6 +79,7 @@ comment on column sso_identities.connection_uid is 'Connection the person signs 
 comment on column sso_identities.user_uid is 'Account the person opens.';
 comment on column sso_identities.subject is 'OIDC sub claim, unique at one issuer only.';
 comment on column sso_identities.email is 'Address the provider gave at the last sign-in.';
+comment on column sso_identities.confirmed_at is 'When the holder of the account confirmed the link, needed outside the verified domains of the organization. NULL for a link the domain vouches for.';
 comment on column sso_identities.last_sign_in_at is 'Last sign-in with the connection.';
 create unique index if not exists uq_sso_identities_subject on sso_identities (connection_uid, subject);
 create unique index if not exists uq_sso_identities_user on sso_identities (connection_uid, user_uid);

@@ -150,7 +150,8 @@ type TestResponse struct {
 
 	Email string `json:"email,omitempty"`
 	Name  string `json:"name,omitempty"`
-	// Account is what the sign-in would do: create, link or open.
+	// Account is what the sign-in would do: create, link, open, or confirm when
+	// the holder of the account has to confirm the link.
 	Account accountAction `json:"account,omitempty"`
 	// Cleaned is true when the account would lose its earlier sign-in methods.
 	Cleaned bool `json:"cleaned,omitempty"`

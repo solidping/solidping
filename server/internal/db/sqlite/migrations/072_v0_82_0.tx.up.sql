@@ -52,6 +52,7 @@ create table if not exists sso_identities (
   user_uid        text not null references users(uid) on delete cascade, -- Account the person opens
   subject         text not null, -- OIDC sub claim, unique at one issuer only
   email           text not null, -- Address the provider gave at the last sign-in
+  confirmed_at    text, -- When the holder of the account confirmed the link, needed outside the verified domains of the organization. NULL for a link the domain vouches for
   last_sign_in_at text not null default (datetime('now')), -- Last sign-in with the connection
   created_at      text not null default (datetime('now')),
   updated_at      text not null default (datetime('now'))

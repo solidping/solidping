@@ -14,7 +14,7 @@ import (
 // issued for one can never be replayed on another.
 // The provider of the server is served the same way to the super admins. Its
 // sign-in stays at /auth/oidc (mountSSORoutes).
-func (s *Server) registerSSOConnectionRoutes(api, owner, superAdmin *httpx.Group) {
+func (s *Server) registerSSOConnectionRoutes(api, account, owner, superAdmin *httpx.Group) {
 	s.sso = sso.NewService(&sso.Options{
 		DB: s.dbService, Jobs: s.services.Jobs, Config: s.config, Auth: s.authService,
 		Resolver:  idp.NewResolver(s.services.EgressGuard),
@@ -39,6 +39,11 @@ func (s *Server) registerSSOConnectionRoutes(api, owner, superAdmin *httpx.Group
 	public.POST("/lookup", handler.Lookup)
 	public.GET("/:uid/login", handler.Login)
 	public.GET("/:uid/callback", handler.Callback)
+
+	// Somebody from outside the domains of the organization confirms the link
+	// of their account, from a session of their own.
+	public.GET("/link", handler.GetLink)
+	account.POST("/sso/link", handler.ConfirmLink)
 }
 
 func registerIdentityProvider(group *httpx.Group, handler *sso.Handler) {

@@ -173,6 +173,12 @@ const (
 	// that organization, named in the provider field of the body. It is not
 	// SSO_REQUIRED, which is about a session that exists.
 	ErrorCodeSSOSignInRequired ErrorCode = "SSO_SIGN_IN_REQUIRED"
+	// ErrorCodeSSOSessionLimited is the 403 a session opened with the identity
+	// provider of an organization gets outside this organization, and on the
+	// settings of the account, when the address of the account is not on a domain
+	// of the organization (spec 2026-12-31-01). limitedTo of GET /auth/me names
+	// the organization.
+	ErrorCodeSSOSessionLimited ErrorCode = "SSO_SESSION_LIMITED"
 	// ErrorCodeAccountManaged is the 403 answered to somebody who changes what
 	// the organization that manages their account decides: its address, or having
 	// an organization of its own.

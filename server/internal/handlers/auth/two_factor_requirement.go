@@ -337,6 +337,9 @@ const (
 	// PathTOTPStepUp proves the authenticator code on the current session and
 	// mints one that carries it (spec 2026-12-29-05).
 	PathTOTPStepUp = "/api/v1/auth/2fa/step-up"
+	// PathSSOLink confirms the link of the account to a person of the identity
+	// provider of an organization (spec 2026-12-31-01).
+	PathSSOLink = ImpersonationPathSSOLink
 )
 
 // twoFactorExemptRoutes is the complete allowlist of the two-factor gate,
@@ -351,6 +354,8 @@ const (
 //     require 2FA (listing them is part of /auth/me).
 //   - the passkey and TOTP step-ups: the way out for a member whose session
 //     did not prove their second factor (specs 2026-12-20-02, 2026-12-29-05).
+//   - the link to an identity provider: the way in to an org that requires it,
+//     for somebody whose session the org refuses.
 //
 //nolint:gochecknoglobals // Effectively a constant table; Go has no const slices.
 var twoFactorExemptRoutes = []rotationExemptRoute{
@@ -367,6 +372,7 @@ var twoFactorExemptRoutes = []rotationExemptRoute{
 	{http.MethodPost, PathPasskeyStepUpBegin},
 	{http.MethodPost, PathPasskeyStepUpFinish},
 	{http.MethodPost, PathTOTPStepUp},
+	{http.MethodPost, PathSSOLink},
 }
 
 // IsTwoFactorEnrollmentExempt reports whether the request may proceed although

@@ -496,6 +496,10 @@ func (h *Handler) CreateToken(writer http.ResponseWriter, req *http.Request) err
 				SSOSessionRequiredMessage, err)
 		}
 
+		if handled, writeErr := writeManaged(&h.HandlerBase, writer, req, err); handled {
+			return writeErr
+		}
+
 		return h.WriteInternalError(writer, req, err)
 	}
 

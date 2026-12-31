@@ -399,6 +399,15 @@ Public:
   `login_hint` and `target_link_uri` from a tile at the provider).
 - `GET /api/v1/auth/sso/:uid/callback`: a refusal goes back to the sign-in page
   with `error=SSO_REFUSED&error_description=<reference>`.
+- `GET /api/v1/auth/sso/link`: `{organization, provider, email}` of the link this
+  browser has to confirm (cookie `sp_sso_link`, 15 minutes).
+
+With a session of the account:
+- `POST /api/v1/auth/sso/link`: links the account and answers like
+  `/auth/handoff/exchange`, or `{continueUrl}` for a mobile app.
+
+`user.limitedTo {slug, organization, provider}` in `/auth/me` and the login answers: the
+session only opens this organization, everything else answers 403 `SSO_SESSION_LIMITED`.
 
 Owners, under `/api/v1/orgs/:org`; super admins have the same
 `identity-provider` routes under `/api/v1/system`, without the domains:

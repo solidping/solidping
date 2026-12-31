@@ -28,6 +28,7 @@ const (
 	ImpersonationPathDeviceConsent       = "/api/v1/auth/device/consent"
 	ImpersonationPathOrgs                = "/api/v1/orgs"
 	ImpersonationPathAcceptInvite        = "/api/v1/auth/accept-invite"
+	ImpersonationPathSSOLink             = "/api/v1/auth/sso/link"
 	ImpersonationPatternOrgTokens        = "/api/v1/orgs/{org}/tokens"
 	ImpersonationPatternEnrollmentToken  = "/api/v1/orgs/{org}/agent-enrollment-tokens"
 	ImpersonationPatternSCIMToken        = "/api/v1/orgs/{org}/scim/tokens"
@@ -91,6 +92,8 @@ var impersonationForbiddenRoutes = []demoAllowedRoute{
 	// Accepting an invitation creates a membership for the target (the admin
 	// joining an org as them) and mints a session (spec 2026-10-16-06).
 	{http.MethodPost, ImpersonationPathAcceptInvite},
+	// Links the target to a person of an identity provider, and mints a session.
+	{http.MethodPost, ImpersonationPathSSOLink},
 	// Credentials.
 	{http.MethodPost, ImpersonationPathChangePassword},
 	// The profile update carries the sign-in email (spec 2026-09-30-08).
