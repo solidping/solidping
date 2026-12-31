@@ -6,6 +6,7 @@ package escalationpolicies_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -129,4 +130,48 @@ func TestCountChecksInheritingOrgDefault(t *testing.T) {
 	count, err := dbSvc.CountChecksInheritingOrgDefault(ctx, org.UID)
 	require.NoError(t, err)
 	require.Equal(t, 2, count, "only checks resolving to no policy of their own are in the blast radius")
+}
+
+func TestListPoliciesWithCountsMarksTheOrgDefault(t *testing.T) {
+	t.Parallel()
+
+	svc, dbSvc, org := newCountsTestEnv(t)
+	ctx := context.Background()
+
+	first := models.NewEscalationPolicy(org.UID, "first")
+	require.NoError(t, dbSvc.CreateEscalationPolicy(ctx, first))
+	second := models.NewEscalationPolicy(org.UID, "second")
+	require.NoError(t, dbSvc.CreateEscalationPolicy(ctx, second))
+
+	items, err := svc.ListPoliciesWithCounts(ctx, org.UID)
+	require.NoError(t, err)
+	require.False(t, findItem(items, first.UID).IsDefault)
+	require.False(t, findItem(items, second.UID).IsDefault)
+
+	require.NoError(t, dbSvc.UpdateOrganization(ctx, org.UID,
+		models.OrganizationUpdate{DefaultEscalationPolicyUID: &second.UID}))
+
+	items, err = svc.ListPoliciesWithCounts(ctx, org.UID)
+	require.NoError(t, err)
+	require.False(t, findItem(items, first.UID).IsDefault)
+	require.True(t, findItem(items, second.UID).IsDefault)
+}
+
+var errOrgRead = errors.New("organization read failed")
+
+type failingOrgReads struct{ db.Service }
+
+func (failingOrgReads) GetOrganization(context.Context, string) (*models.Organization, error) {
+	return nil, errOrgRead
+}
+
+func TestListPoliciesWithCountsFailsWhenTheOrgCannotBeRead(t *testing.T) {
+	t.Parallel()
+
+	_, dbSvc, org := newCountsTestEnv(t)
+
+	items, err := escalationpolicies.NewService(failingOrgReads{dbSvc}).
+		ListPoliciesWithCounts(context.Background(), org.UID)
+	require.ErrorIs(t, err, errOrgRead)
+	require.Nil(t, items)
 }

@@ -1,4 +1,4 @@
-import { test, expect, API_BASE, type Page } from "./fixtures";
+import { test, expect, API_BASE, uniqueStamp, type Page } from "./fixtures";
 
 // End-to-end coverage for the escalation assignment feature (spec
 // 2026-07-19-01): the org-default escalation policy field (with blast-radius
@@ -240,5 +240,110 @@ test.describe("Escalation assignment", () => {
       await deleteCheck(page, token, check.uid);
       await deleteAllPolicies(page, token);
     }
+  });
+});
+
+// Spec 2026-12-31-02: the settings endpoint is admin-only, so the form of a
+// plain member used to read "nothing" although a default policy existed.
+test.describe("Escalation inherit label for a non-admin member", () => {
+  const password = "Strong-Pass-123!";
+
+  async function createUser(page: Page, email: string) {
+    const resp = await page.request.post(`${API_BASE}/api/v1/test/users`, {
+      data: { email, password, name: "Acme Person" },
+    });
+    if (resp.status() !== 201) {
+      test.skip(true, "test user-seed endpoint unavailable (SP_RUNMODE=test?)");
+    }
+  }
+
+  async function login(page: Page, email: string, org?: string) {
+    const resp = await page.request.post(`${API_BASE}/api/v1/auth/login`, {
+      data: { org, email, password },
+    });
+    expect(resp.status()).toBe(200);
+    return (await resp.json()) as { accessToken: string };
+  }
+
+  async function post(page: Page, token: string, path: string, data: unknown) {
+    const resp = await page.request.post(`${API_BASE}/api/v1/${path}`, {
+      ...auth(token),
+      data,
+    });
+    expect(resp.status(), path).toBeLessThan(300);
+    return resp.json();
+  }
+
+  test("sees the default's name and a parent group's policy, without calling /settings", async ({
+    page,
+  }) => {
+    // An organization of its own, with a plain "user" member.
+    const stamp = uniqueStamp();
+    const ownerEmail = `esc-owner-${stamp}@acme.example`;
+    const memberEmail = `esc-member-${stamp}@acme.example`;
+    const org = `esc-${stamp}`;
+    await createUser(page, ownerEmail);
+    await createUser(page, memberEmail);
+    const signup = await login(page, ownerEmail);
+    const owner = (await post(page, signup.accessToken, "orgs", {
+      name: `Acme ${stamp}`,
+      slug: org,
+    })) as { accessToken: string };
+    const token = owner.accessToken;
+    await post(page, token, `orgs/${org}/members`, { email: memberEmail, role: "user" });
+
+    const steps = [{ delaySeconds: 0, targets: [{ type: "all_admins" }] }];
+    const newPolicy = (name: string) =>
+      post(page, token, `orgs/${org}/escalation-policies`, { name, repeatMax: 0, steps });
+    const orgPolicy = await newPolicy(`Acme default ${stamp}`);
+    const groupPolicy = await newPolicy(`Acme platform ${stamp}`);
+    const settings = await page.request.patch(`${API_BASE}/api/v1/orgs/${org}/settings`, {
+      ...auth(token),
+      data: { defaultEscalationPolicyUid: orgPolicy.uid },
+    });
+    expect(settings.status()).toBe(200);
+
+    const parent = await post(page, token, `orgs/${org}/check-groups`, {
+      name: "Platform",
+      slug: `platform-${stamp}`,
+      escalationPolicyUid: groupPolicy.uid,
+    });
+    const child = await post(page, token, `orgs/${org}/check-groups`, {
+      name: "Payments",
+      slug: `payments-${stamp}`,
+      parentUid: parent.uid,
+    });
+    const newCheck = (name: string, checkGroupUid?: string) =>
+      post(page, token, `orgs/${org}/checks`, {
+        name,
+        type: "http",
+        config: { url: "https://example.com" },
+        checkGroupUid,
+      });
+    const bare = await newCheck("Acme bare");
+    const nested = await newCheck("Acme nested", child.uid);
+
+    const session = await login(page, memberEmail, org);
+    await page.addInitScript(
+      ({ accessToken, slug }) => {
+        localStorage.setItem("solidping_session_token", accessToken);
+        localStorage.setItem("solidping_org", slug);
+      },
+      { accessToken: session.accessToken, slug: org },
+    );
+    const settingsRequests: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.endsWith("/settings")) {
+        settingsRequests.push(request.url());
+      }
+    });
+
+    const select = page.getByTestId("escalation-policy-select");
+    await page.goto(`orgs/${org}/checks/${bare.uid}/edit`);
+    await expect(select).toContainText(orgPolicy.name);
+    await page.goto(`orgs/${org}/checks/${nested.uid}/edit`);
+    await expect(select).toContainText(groupPolicy.name);
+    await page.waitForLoadState("networkidle");
+    expect(settingsRequests).toEqual([]);
   });
 });

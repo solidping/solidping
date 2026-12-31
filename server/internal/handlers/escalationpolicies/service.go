@@ -174,6 +174,9 @@ type PolicyListItem struct {
 	StepCount       int
 	UsageCheckCount int
 	UsageGroupCount int
+	// IsDefault is true for the organization's default escalation policy. The
+	// list is how a member learns it: the settings endpoint is admin-only.
+	IsDefault bool
 }
 
 // ListPoliciesWithCounts returns every policy for an org alongside its step
@@ -207,13 +210,26 @@ func (s *Service) ListPoliciesWithCounts(
 		return nil, err
 	}
 
+	// A failed read is an error: "no policy is the default" would be a false
+	// statement to whoever is about to inherit it.
+	org, err := s.db.GetOrganization(ctx, orgUID)
+	if err != nil {
+		return nil, fmt.Errorf("read organization default escalation policy: %w", err)
+	}
+
+	defaultUID := ""
+	if org.DefaultEscalationPolicyUID != nil {
+		defaultUID = *org.DefaultEscalationPolicyUID
+	}
+
 	items := make([]*PolicyListItem, 0, len(policies))
-	for _, p := range policies {
+	for _, policy := range policies {
 		items = append(items, &PolicyListItem{
-			Policy:          p,
-			StepCount:       stepCounts[p.UID],
-			UsageCheckCount: checkCounts[p.UID],
-			UsageGroupCount: groupCounts[p.UID],
+			Policy:          policy,
+			StepCount:       stepCounts[policy.UID],
+			UsageCheckCount: checkCounts[policy.UID],
+			UsageGroupCount: groupCounts[policy.UID],
+			IsDefault:       policy.UID == defaultUID,
 		})
 	}
 

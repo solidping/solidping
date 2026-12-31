@@ -1217,6 +1217,7 @@
     "nothing": "rien",
     "silentSuffixParen": "(silencieuse)",
     "silentSuffixDash": "— silencieuse",
+    "inherit": "Hériter",
     "inheritCurrently": "Hériter — actuellement : {{name}}",
     "policy": "Politique d'escalade",
     "policies": "Politiques",

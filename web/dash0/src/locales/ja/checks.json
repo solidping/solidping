@@ -1190,6 +1190,7 @@
     "nothing": "なし",
     "silentSuffixParen": "（無通知）",
     "silentSuffixDash": ": 無通知",
+    "inherit": "継承",
     "inheritCurrently": "継承: 現在 {{name}}",
     "policy": "エスカレーションポリシー",
     "policies": "ポリシー",

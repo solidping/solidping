@@ -83,6 +83,9 @@ type policyJSON struct {
 	// drive the delete-guard confirmation); nil/omitted on the detail response.
 	UsageCheckCount *int `json:"usageCheckCount,omitempty"`
 	UsageGroupCount *int `json:"usageGroupCount,omitempty"`
+	// IsDefault says whether this is the organization's default policy.
+	// Present only on the list response.
+	IsDefault *bool `json:"isDefault,omitempty"`
 }
 
 func toPolicyJSON(detail *PolicyDetail) policyJSON {
@@ -152,6 +155,8 @@ func (h *Handler) ListPolicies(writer http.ResponseWriter, req *http.Request) er
 		groupCount := item.UsageGroupCount
 		row.UsageCheckCount = &checkCount
 		row.UsageGroupCount = &groupCount
+		isDefault := item.IsDefault
+		row.IsDefault = &isDefault
 		out = append(out, row)
 	}
 

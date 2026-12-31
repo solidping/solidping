@@ -1,17 +1,13 @@
 /**
  * @vitest-environment jsdom
  *
- * Component tests for EscalationSelect's variant="group" generalization
- * (spec 2026-07-20-01): a check-group's own picker has one fewer level in
- * the inherit chain than a check's (no group to resolve through — inherit
- * goes straight to the org default), while variant="check" (the default)
- * keeps its existing group -> org-default resolution unchanged.
- *
- * The org-settings query is admin-only; a non-admin's request errors/returns
- * undefined, and the picker must fall back to an "unknown default" label
- * rather than break.
+ * Component tests for EscalationSelect's "Inherit" label: the chain it names
+ * (group, parent groups, org default) for both variants, and that it claims
+ * "nothing" only when everything is loaded and no level has a policy. The
+ * default comes from the policies list (isDefault), never from the admin-only
+ * org settings.
  */
-import type { PropsWithChildren } from "react";
+import type { ComponentProps, PropsWithChildren } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 // The picker's labels went through i18n; without the real instance every
@@ -53,6 +49,7 @@ const ORG_POLICY: EscalationPolicy = {
   name: "Org Default Policy",
   repeatMax: 0,
   stepCount: 1,
+  isDefault: true,
 };
 
 const GROUP_POLICY: EscalationPolicy = {
@@ -73,132 +70,82 @@ const GROUP: CheckGroup = {
   updatedAt: "",
 };
 
-function setup({
-  policies = [ORG_POLICY, GROUP_POLICY],
-  defaultEscalationPolicyUid,
-  orgSettingsAvailable = true,
-}: {
-  policies?: EscalationPolicy[];
-  defaultEscalationPolicyUid?: string | null;
-  orgSettingsAvailable?: boolean;
-} = {}) {
+const SUB_GROUP: CheckGroup = {
+  ...GROUP,
+  uid: "group-2",
+  slug: "sub-group",
+  parentUid: GROUP.uid,
+  escalationPolicyUid: null,
+};
+
+function setup(policies: EscalationPolicy[] | undefined = [ORG_POLICY, GROUP_POLICY]) {
   mocks.useEscalationPolicies.mockReturnValue({ data: policies });
-  mocks.useOrgSettings.mockReturnValue({
-    data: orgSettingsAvailable
-      ? { defaultEscalationPolicyUid }
-      : undefined,
-  });
   mocks.useCreateEscalationPolicy.mockReturnValue({ mutateAsync: vi.fn() });
 }
 
-describe("EscalationSelect variant='group'", () => {
-  it("resolves inherit straight to the org default (no group level)", () => {
-    setup({ defaultEscalationPolicyUid: ORG_POLICY.uid });
+function label(props: Partial<ComponentProps<typeof EscalationSelect>> = {}) {
+  render(<EscalationSelect org="test" value="" onChange={() => {}} {...props} />);
+  return screen.getByTestId("escalation-policy-select").textContent;
+}
 
-    render(
-      <EscalationSelect
-        org="test"
-        variant="group"
-        value=""
-        onChange={() => {}}
-      />,
-    );
+const INHERITS = (name: string) => `Inherit — currently: ${name}`;
 
-    const trigger = screen.getByTestId("escalation-policy-select");
-    expect(trigger.textContent).toContain("Inherit");
-    expect(trigger.textContent).toContain(ORG_POLICY.name);
+describe("EscalationSelect variant='check'", () => {
+  it("names the org default without reading the org settings", () => {
+    setup();
+    expect(label({ checkGroups: [] })).toBe(INHERITS(ORG_POLICY.name));
+    expect(mocks.useOrgSettings).not.toHaveBeenCalled();
   });
 
-  it('shows "nothing" when no org default is set', () => {
-    setup({ defaultEscalationPolicyUid: null });
-
-    render(
-      <EscalationSelect
-        org="test"
-        variant="group"
-        value=""
-        onChange={() => {}}
-      />,
+  it("names the group's policy, or a parent group's", () => {
+    setup();
+    expect(label({ checkGroupUid: GROUP.uid, checkGroups: [GROUP] })).toBe(
+      INHERITS(GROUP_POLICY.name),
     );
-
-    const trigger = screen.getByTestId("escalation-policy-select");
-    expect(trigger.textContent).toContain("Inherit");
-    expect(trigger.textContent).toContain("nothing");
+    cleanup();
+    expect(label({ checkGroupUid: SUB_GROUP.uid, checkGroups: [GROUP, SUB_GROUP] })).toBe(
+      INHERITS(GROUP_POLICY.name),
+    );
   });
 
-  it("ignores checkGroupUid/checkGroups even if passed by mistake", () => {
-    setup({ defaultEscalationPolicyUid: ORG_POLICY.uid });
-
-    render(
-      <EscalationSelect
-        org="test"
-        variant="group"
-        value=""
-        onChange={() => {}}
-        checkGroupUid={GROUP.uid}
-        checkGroups={[GROUP]}
-      />,
-    );
-
-    // Must resolve to the org default, not the "group's own" policy — a
-    // group being edited has no further group to inherit from.
-    const trigger = screen.getByTestId("escalation-policy-select");
-    expect(trigger.textContent).toContain(ORG_POLICY.name);
-    expect(trigger.textContent).not.toContain(GROUP_POLICY.name);
+  it("marks a silent inherited policy", () => {
+    setup([{ ...ORG_POLICY, stepCount: 0 }]);
+    expect(label()).toContain(`${ORG_POLICY.name} (`);
   });
 
-  it("falls back to an unknown default for a non-admin (org settings query errors)", () => {
-    setup({ orgSettingsAvailable: false });
+  it('says "nothing" when there is no policy at any level', () => {
+    setup([{ ...GROUP_POLICY }]);
+    expect(label()).toBe(INHERITS("nothing"));
+  });
 
-    render(
-      <EscalationSelect
-        org="test"
-        variant="group"
-        value=""
-        onChange={() => {}}
-      />,
-    );
-
-    const trigger = screen.getByTestId("escalation-policy-select");
-    expect(trigger.textContent).toContain("Inherit");
-    expect(trigger.textContent).toContain("nothing");
+  it('reads just "Inherit" while loading or after a failed request', () => {
+    setup();
+    mocks.useEscalationPolicies.mockReturnValue({ data: undefined });
+    expect(label()).toBe("Inherit");
+    cleanup();
+    setup();
+    expect(label({ checkGroupUid: GROUP.uid })).toBe("Inherit");
   });
 });
 
-describe("EscalationSelect variant='check' (regression, default variant)", () => {
-  it("still resolves inherit through the check's group, then the org default", () => {
-    setup({ defaultEscalationPolicyUid: ORG_POLICY.uid });
-
-    render(
-      <EscalationSelect
-        org="test"
-        value=""
-        onChange={() => {}}
-        checkGroupUid={GROUP.uid}
-        checkGroups={[GROUP]}
-      />,
-    );
-
-    const trigger = screen.getByTestId("escalation-policy-select");
-    // The group's own policy wins over the org default for a check.
-    expect(trigger.textContent).toContain(GROUP_POLICY.name);
+describe("EscalationSelect variant='group'", () => {
+  it("shows the parent's policy, walking up from it", () => {
+    setup();
+    expect(
+      label({ variant: "group", parentGroupUid: SUB_GROUP.uid, checkGroups: [GROUP, SUB_GROUP] }),
+    ).toBe(INHERITS(GROUP_POLICY.name));
   });
 
-  it("falls back to the org default when the check's group has no policy", () => {
-    setup({ defaultEscalationPolicyUid: ORG_POLICY.uid });
-    const groupWithoutPolicy: CheckGroup = { ...GROUP, escalationPolicyUid: null };
-
-    render(
-      <EscalationSelect
-        org="test"
-        value=""
-        onChange={() => {}}
-        checkGroupUid={groupWithoutPolicy.uid}
-        checkGroups={[groupWithoutPolicy]}
-      />,
-    );
-
-    const trigger = screen.getByTestId("escalation-policy-select");
-    expect(trigger.textContent).toContain(ORG_POLICY.name);
+  it("shows the default without a parent, ignoring checkGroupUid", () => {
+    setup();
+    expect(
+      label({
+        variant: "group",
+        parentGroupUid: "",
+        checkGroupUid: GROUP.uid,
+        checkGroups: [GROUP],
+      }),
+    ).toBe(INHERITS(ORG_POLICY.name));
+    expect(mocks.useOrgSettings).not.toHaveBeenCalled();
   });
 });
