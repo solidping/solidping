@@ -25,6 +25,13 @@ Opening the server-wide code to each organization as it is would be an account t
 - `user_providers` is unique on `(provider_type, provider_id)`, without the issuer. Two providers that use
   the same `sub` would share one account.
 
+## Who sets it up
+
+An IT administrator, a DevOps engineer or a CTO. They know what an issuer and a redirect URI are. They rarely hold the
+identity provider, the DNS zone and SolidPing at the same time, and they do not turn on something they could not try.
+So the design gives them exact values to copy, a test before anything changes, the real reason of each failure, and
+an answer to "what happens when somebody leaves".
+
 ## Decisions (2026-12-31)
 
 - One OIDC connection per organization, tied to domains the organization proved it owns. SAML later, if
@@ -52,6 +59,11 @@ their own single sign-on and two-factor requirements.
 - `org_domains`: domain, token, `verified_at`, `last_checked_at`, failures, `managed_from`.
 - Proof: a TXT record on `_solidping-challenge.acme.com` holding the token. A new lookup:
   `internal/domainverify` only knows CNAME.
+- The page shows the record as separate fields to copy: type, name (full, and relative to the zone), value. The value
+  never changes nor expires, so the person can send it to whoever runs the DNS and come back later. It says to leave
+  the record in place.
+- "Check now" says what was found: nothing, another value, or the right one. It asks the name servers of the zone, so
+  that a cached "not found" does not make the person wait, and falls back to the usual resolver.
 - Refused: free mail domains (`isFreeMailDomain`) and public suffixes. Exact match: `eu.acme.com` is proved
   on its own. Compare in lower case and in punycode.
 - One organization per domain, enforced by a partial unique index on the verified rows. Another organization
@@ -62,7 +74,20 @@ their own single sign-on and two-factor requirements.
 ### 2. The connection
 
 - `org_sso_connections`: name, issuer, client ID, client secret (sealed like the other credentials), scopes,
-  claim names. Owners only, never with an API token.
+  claim names, date the secret expires, state (draft or active). Written by owners only, never with an API token. The
+  secret is never returned.
+- Choices for Okta, Entra ID, Google Workspace, Keycloak and "other". Each asks only for what differs (Okta address,
+  Entra tenant ID, realm) and builds the issuer. The discovery document is read at once, and its error is shown
+  next to the field: unreachable, private address, issuer that does not match.
+- **Test**: a real sign-in through the draft connection, which nobody else sees. It shows the claims received and what
+  would happen (account linked, created or refused, and why), and changes nothing: no account, no link, no session.
+  A connection becomes active only after a test that succeeded.
+- A new issuer, client ID or secret is tested the same way before it replaces the active one. A wrong secret pasted
+  on a Friday evening changes nothing.
+- A new issuer or client ID drops the links: a `sub` belongs to one issuer, and in Entra ID to one application. The
+  accounts of the domain are linked again by email at the next sign-in.
+- Client secrets expire (after two years at most in Entra ID), and then nobody signs in. The owners get an email 30,
+  7 and 1 days before the date they entered.
 - Discovery, keys, token and userinfo requests go through `internal/egress`, over HTTPS, with a timeout and a
   size limit: the issuer is an address chosen by a customer. The provider cache is per connection.
 - One callback per connection, `/api/v1/auth/sso/{connectionUid}/callback`, so that the answer of one provider
@@ -73,14 +98,18 @@ their own single sign-on and two-factor requirements.
   table in SQLite, as migration 004 did for `ldap`.
 - The email is trusted because its domain is verified, not because the provider says so. Entra ID sends no
   `email_verified`: accept its absence, refuse an explicit `false`.
+- That trust only holds for an issuer that belongs to the organization. `https://accounts.google.com` serves everybody:
+  a personal Google account can carry a work address, and keeps it after the person left. For Google, the `hd` claim
+  must be a verified domain. The issuers of Microsoft that are not one tenant (`common`, `organizations`, `consumers`
+  and the tenant of personal accounts) and the other public ones (GitLab.com, Slack...) are refused.
 
 ### 3. Signing in
 
 - "Single sign-on" on the sign-in page asks for the email and sends the person to the connection of its domain.
   The answer depends on the domain only, never on whether the account exists. The sign-in page of the
   organization shows its connection directly.
-- The first sign-in of an address of a verified domain creates the account and the membership, as `user`,
-  within the seat limit. Over it, a membership request, as today. This is a new rule of `JoinOrgViaLogin`, given as a
+- The first sign-in of an address of a verified domain creates the account and the membership, within the seat limit.
+  Over it, a membership request, as today. This is a new rule of `JoinOrgViaLogin`, given as a
   `LoginOption` like the Slack workspace: it comes after `settleWithoutMembership`, so somebody SCIM removed
   stays out.
 - An existing account of the domain is linked. When its email is not verified, its password, passkeys,
@@ -88,6 +117,18 @@ their own single sign-on and two-factor requirements.
   than "never was": an email change clears `email_verified_at`. The server-wide `findOrCreateUser` links by email
   without looking at it, so it cannot be reused here.
 - Service accounts (AI agents, SCIM) and demo users are never linked.
+- The owner chooses the role of the people who join this way, `viewer` or `user` (default), and whether they join at once
+  (default) or an admin approves. In Entra ID every account of the tenant can use an application unless
+  "Assignment required" is on. Other roles come from SCIM teams, or by hand.
+- The connection has an address that starts a sign-in, `/api/v1/auth/sso/{connectionUid}/login`, for the tile in Okta
+  ("Initiate login URI") or in My Apps. It reads `iss`, `login_hint` and `target_link_uri` (own origin only) and always
+  starts a new request: a callback without our state stays refused.
+- The provider gives somebody a new address (a marriage, a new company name): the link is by `sub`, so they still get
+  in, and their account takes the new address when it is on a verified domain and free.
+- The provider gives an old address to a new person: same email, another `sub`. The sign-in is
+  refused, or the newcomer would open the account of the person who left. An owner then says which case it is: the
+  same person, deleted and created again, and the link is replaced; or somebody else, and the old account gives up the
+  address, so that the newcomer gets a new one.
 - A contractor needs an invitation, which proves their email. They sign in with their usual method, then confirm
   the link to the connection. The connection alone never creates nor links an account outside its domains.
 
@@ -107,10 +148,14 @@ their own single sign-on and two-factor requirements.
 - A switch per domain, for an owner whose session was opened with the connection. Before turning it on, the
   dashboard shows how many accounts are concerned. It names the members only: the others are a count. Super admins,
   service accounts and demo users are not concerned: not counted, not notified, not refused.
+- The list says which members have already signed in with the connection. The others are who would be blocked: a person
+  not assigned in the provider, or a shared address such as `ops@acme.com`.
 - It applies 14 days later. Each person gets an email with the date and the way to move what is theirs to another
   address: change the email of the account, or make a second account owner of a personal organization. An email
   change asks for the password, so the email tells people who only sign in with a provider to set one first, with
-  a password reset. It applies at once when no concerned account belongs to another organization.
+  a password reset. It names the organization and a contact, and the owner reads it before it leaves: an unexpected
+  email about passwords looks like phishing. It applies at once when no concerned account belongs to another
+  organization.
 - From that date, for every account of the domain:
   - A session opened another way is refused, everywhere, including the ones already open
     (403 `SSO_REQUIRED`, with the address of the connection).
@@ -122,8 +167,13 @@ their own single sign-on and two-factor requirements.
 - When SCIM removes or deactivates somebody, their sessions end on every organization. Today `RevokeOrgTokens` only
   ends those of the organization that asks, so a session opened with the connection on another one would live on.
   The API tokens of the other organizations stay.
+- Without SCIM, disabling somebody in the provider only blocks their next sign-in, and a session has no maximum length
+  by default. So a session opened with the connection ends after the session length of its organization, 7 days
+  when none is set, on every organization. The browser then goes through the provider again, without a
+  password if the person is still signed in there. Their API tokens keep working until an admin revokes them.
 - Provider down: the owners of the organization that manages the domain sign in with a passkey, or a password plus an
-  authenticator app. The settings warn when no owner can. A super admin can turn the switch off.
+  authenticator app. The settings warn when no owner can. When all of them are locked out, a super admin turns the
+  switch off, on the hosted service after a new TXT record proves who is asking.
 - Turning it off gives the usual methods back; passwords were kept.
 - The connection cannot be deleted while it manages a domain. Deleting the organization releases its domains.
 
@@ -138,12 +188,25 @@ their own single sign-on and two-factor requirements.
 
 ### 7. The rest
 
-- The routes for domains, connection and switch go in both `patForbiddenRoutes` and `impersonationForbiddenRoutes`, as
-  the SCIM token route did.
-- Audit: domain verified, lost, managed or released; connection created, changed or deleted; account linked.
-- Dashboard: domains and connection in the organization settings, the sign-in page, the emails, every language.
-- Docs page for Okta, Entra ID, Google Workspace and Keycloak. Routes in `openapi.yaml`. The SCIM page says "not on
-  the hosted service": it changes with step 4.
+- One settings page, "Identity provider", with the steps in order and the state of each: domain, connection, test,
+  required for the members, managed domain, SCIM. The "Single sign-on" and "User provisioning" cards move there.
+  Issuer, client ID and redirect URI keep the names the providers use, in every language.
+- The page lists the last 20 refused sign-ins with the reason: no email claim, address outside the domains, secret
+  refused, issuer or `hd` that does not match, no seat left. The person who is refused sees a short message and a
+  reference to give to their administrator, never the details.
+- API: with an owner's API token, one can read everything but the secret, add a domain, check it, and remove one that is
+  not managed. Terraform can then create the domain and its TXT record together (`solidping_org_domain`, and the same
+  in Ansible). Writing the connection and turning the switch on go in `patForbiddenRoutes`: a stolen token could plug
+  another provider. Every write goes in `impersonationForbiddenRoutes`.
+- Audit: domain verified, lost, managed or released; connection created, tested, changed or deleted; account linked,
+  released or given a new address.
+- The code that lists the provider types one by one must learn `org_oidc`, first of all the access review
+  (`accessreview/service.go`), which auditors read.
+- Docs: one section per provider (Okta, Entra ID, Google Workspace, Keycloak) with the menus to open and the values to
+  paste, and three answers at the top: which setup do I need (server-wide provider for a self-hosted server of one
+  company, connection otherwise), what happens when somebody leaves (with and without SCIM), how to get back in when
+  the provider is down. A provider behind a firewall cannot be used from the hosted service: say it.
+- Routes in `openapi.yaml`. The SCIM page says "not on the hosted service": it changes with step 4.
 - `wiki/features/sso.md` and `wiki/database-model/auth.md`.
 
 ## Traps
@@ -165,7 +228,8 @@ their own single sign-on and two-factor requirements.
 
 ## Order
 
-1. Verified domains, the connection, and sign-in for the accounts of the domain.
+1. Verified domains, the connection with its test and its list of refused sign-ins, and sign-in for the accounts of the
+   domain.
 2. Managed accounts.
 3. Contractors, with the session limited to one organization.
 4. SCIM on the hosted service.
@@ -175,7 +239,14 @@ Until step 3, an account outside the domains is refused by the connection.
 ## Acceptance criteria
 
 - [ ] A provider that asserts an email outside the verified domains opens and creates nothing.
+- [ ] A Google account with an address of the domain and no `hd` is refused, and so are the shared Microsoft issuers.
 - [ ] Two connections with the same `sub` open two accounts.
+- [ ] A test shows the claims and the outcome, and leaves no account, link or session.
+- [ ] A wrong new secret does not replace the one that works.
+- [ ] A click on the Okta tile signs in. A callback we did not ask for is refused.
+- [ ] A new person with the address of somebody who left does not open their account.
+- [ ] Each refused sign-in appears in the settings with its reason.
+- [ ] An owner's API token adds and checks a domain, and can write neither the connection nor the switch.
 - [ ] Verifying a domain changes nothing for its accounts.
 - [ ] Once managed, an account of the domain that is not a member is refused with a password, GitHub and a
       passkey, on its other organizations too, open sessions included, and gets in with the connection.
@@ -189,14 +260,21 @@ Until step 3, an account outside the domains is refused by the connection.
 - [ ] On the hosted service, SCIM refuses an address outside the verified domains that is not a member, and refuses
       everything to an organization without a verified domain.
 - [ ] Turning the switch on neither counts, notifies nor blocks a service account.
+- [ ] Without SCIM, the session of somebody disabled in the provider ends within the session length.
 - [ ] Provider down: an owner with a passkey gets in, a member does not.
 - [ ] A domain whose record disappears warns the owners, then stops being managed.
 - [ ] On the hosted service, an issuer on a private address is refused.
 - [ ] An E2E test covers the domain, the connection, the switch and a refused password.
-- [ ] Run against real Okta and Entra ID tenants.
+- [ ] Run against real Okta, Entra ID and Google Workspace tenants, by following the docs only.
 
 ## Open questions
 
+- The provider already asks for a second factor, and SolidPing asks for its own again. Recommended: a box for the
+  owners, "our provider asks for a second factor", that satisfies the two-factor requirement of this organization
+  only, for the sessions of the connection. SolidPing cannot check it: not every provider sends `amr`.
+- Exceptions to a managed domain, for shared addresses or a wall screen? Recommended: none. The list of members who never
+  used the connection shows them beforehand, a kiosk or API token covers most of them, and an exception is a
+  password that outlives the person who knew it.
 - 14 days of notice: right length, or chosen by the owner? Recommended: fixed.
 - A company with several organizations: only the one holding the domain can require the connection. Letting the
   others accept it can wait for a request.
