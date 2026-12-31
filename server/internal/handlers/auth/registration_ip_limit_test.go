@@ -103,7 +103,7 @@ func TestRegisterPendingPerIPLimit(t *testing.T) {
 	// Confirming a registration frees its slot.
 	token := extractRegistrationConfirmToken(t, ctx, dbSvc, "two@acme.com")
 	r.NotEmpty(token)
-	_, err = svc.ConfirmRegistration(ctx, token)
+	_, err = svc.ConfirmRegistration(ctx, proven(token, "supersecret123"))
 	r.NoError(err)
 
 	r.NoError(registerAMinuteLater(ctx, svc, "three@acme.com", limitTestIP))

@@ -1804,6 +1804,8 @@ paths:
         request sends nothing. Confirming a registration frees its slot.
         An address that already has an account gets the same answer, and an
         email saying so instead of a confirmation link.
+        The answer sets an `HttpOnly` cookie, `sign_up`, which lets this browser
+        confirm the registration without the password.
       requestBody:
         required: true
         content:
@@ -1861,6 +1863,14 @@ paths:
       tags: [Authentication]
       summary: Confirm a pending registration with an emailed token
       operationId: confirmRegistration
+      description: |
+        Creates the account and signs it in. The token only proves who reads the
+        mailbox, so the caller must also be the one who signed up: either the
+        browser that did, recognized by its `sign_up` cookie, or anybody who
+        sends the password chosen at sign-up. Otherwise the answer is `403`
+        `REGISTRATION_PASSWORD_REQUIRED`, no account is created and the link
+        keeps working. After 5 passwords for the same sign-up, no more is
+        accepted (`429`): sign up again.
       requestBody:
         required: true
         content:
@@ -1869,7 +1879,15 @@ paths:
               $ref: "#/components/schemas/ConfirmRegistrationRequest"
       responses:
         "403":
-          description: Local password login is switched off (`auth.local_login.enabled`), code `LOCAL_LOGIN_DISABLED`.
+          description: >-
+            `REGISTRATION_PASSWORD_REQUIRED`: this is not the browser that signed
+            up, and `password` is missing or wrong.
+            `LOCAL_LOGIN_DISABLED`: local password login is switched off
+            (`auth.local_login.enabled`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "200":
           description: Registration confirmed; user logged in
           content:
@@ -1878,6 +1896,14 @@ paths:
                 $ref: "#/components/schemas/LoginResponse"
         "400":
           $ref: "#/components/responses/ValidationError"
+        "410":
+          description: Registration link has expired, was replaced or is invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/auth/request-password-reset:
     post:
@@ -16338,6 +16364,7 @@ components:
             - INVALID_ORG
             - INVALID_CREDENTIALS
             - EMAIL_NOT_CONFIRMED
+            - REGISTRATION_PASSWORD_REQUIRED
             - LOCAL_LOGIN_DISABLED
             - CHECK_HAS_ACTIVE_INCIDENTS
             - INVITE_LOGIN_REQUIRED
@@ -18080,6 +18107,12 @@ components:
         token:
           type: string
           description: Registration confirmation token from the emailed link
+        password:
+          type: string
+          description: >
+            The password chosen at sign-up. Needed unless the request carries
+            the `sign_up` cookie that `POST /api/v1/auth/register` left in the
+            browser.
 
     ResendConfirmationRequest:
       type: object

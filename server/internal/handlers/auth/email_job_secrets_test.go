@@ -169,7 +169,7 @@ func TestRegistrationLinkIsSealedInTheEmailJob(t *testing.T) {
 	token := linkToken(t, data["ConfirmURL"])
 	require.NotContains(t, raw, token, "the stored job must not hold the confirmation token")
 
-	resp, err := w.svc.ConfirmRegistration(w.ctx, token)
+	resp, err := w.svc.ConfirmRegistration(w.ctx, proven(token, "supersecret123"))
 	require.NoError(t, err, "the link the job renders works")
 	require.NotEmpty(t, resp.AccessToken)
 }

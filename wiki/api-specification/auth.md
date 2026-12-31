@@ -85,7 +85,28 @@ Send the email of a pending sign-up again (spec 2026-12-25-02). Body: `{ email }
   `429 RATE_LIMITED` with `Retry-After: 60`.
 
 ### POST /api/v1/auth/confirm-registration
-Confirm a registration via email token. Returns access token.
+Confirm a registration via email token. Body: `{ token, password? }`. Returns access token.
+
+The token proves who reads the mailbox, not who chose the password: anybody can
+sign up with any address, and a newer sign-up replaces the older link. So the
+account is created only for whoever signed up (spec 2026-12-31-05):
+- **Same browser:** `/auth/register` answers with an `HttpOnly`, `SameSite=Lax`
+  cookie `sign_up`, limited to this route and living 3 days like the link. The
+  pending entry stores only its hash (`browserNonceHash`). It is set whether or
+  not the address has an account, and not at all when another site started the
+  request (`Sec-Fetch-Site` / `Origin`): that page could post a password of its
+  own from the victim's browser.
+- **Anywhere else** (another device, the CLI, an SDK, an entry older than the
+  cookie): `password`, the one chosen at sign-up. Missing or wrong answers `403
+  REGISTRATION_PASSWORD_REQUIRED`, creates nothing and leaves the link valid.
+- 5 passwords per pending sign-up, all its links together (counter
+  `registration_confirm_rl:<tokenHash>`), then `429 RATE_LIMITED` without
+  `Retry-After`. The browser of the sign-up can still confirm; anybody else has to
+  sign up again.
+- `410 REGISTRATION_EXPIRED` for an unknown, used, replaced or expired link.
+
+The caller never picks a new password here: that would give an account to whoever
+opens a forwarded link.
 
 ### POST /api/v1/auth/request-password-reset
 Request a password reset email.

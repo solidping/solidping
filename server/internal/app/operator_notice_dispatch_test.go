@@ -152,7 +152,9 @@ func signUp(ctx context.Context, t *testing.T, server *Server, email string) *mo
 	// created, so the notice cannot land in a sibling test's job table.
 	server.installOperatorNoticeDispatcher()
 
-	_, err = server.authService.ConfirmRegistration(ctx, token)
+	_, err = server.authService.ConfirmRegistration(ctx, auth.ConfirmRegistrationRequest{
+		Token: token, Password: "supersecret123",
+	})
 	r.NoError(err)
 
 	user, err := server.dbService.GetUserByEmail(ctx, email)

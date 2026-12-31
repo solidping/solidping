@@ -122,7 +122,7 @@ func personalOrgEntryPoints() []signInEntryPoint {
 				})
 				require.NoError(t, err)
 
-				resp, err := f.svc.ConfirmRegistration(ctx, extractRegistrationConfirmToken(t, ctx, f.db, email))
+				resp, err := f.svc.ConfirmRegistration(ctx, proven(extractRegistrationConfirmToken(t, ctx, f.db, email), personalOrgTestPassword))
 				require.NoError(t, err)
 
 				if resp.Organization == nil {

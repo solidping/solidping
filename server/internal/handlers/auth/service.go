@@ -2918,6 +2918,10 @@ type RegisterRequest struct {
 	// trusted-proxy rules, never read from the body. It counts the sign-up
 	// against auth.registration_max_pending_per_ip; empty skips the per-IP limits.
 	ClientIP string `json:"-"`
+	// BrowserNonce is the secret the HTTP handler leaves in the browser that
+	// submits the form, never read from the body. Empty for a client that is not
+	// a browser: its sign-up is confirmed with the password.
+	BrowserNonce string `json:"-"`
 }
 
 // RegisterResponse contains the response after registration.
@@ -3143,24 +3147,40 @@ func pendingRegistrationValue(req *RegisterRequest, passwordHash, token string) 
 		(*stateValue)[keyClientIP] = req.ClientIP
 	}
 
+	if req.BrowserNonce != "" {
+		(*stateValue)[keyBrowserNonceHash] = hashPendingToken(req.BrowserNonce)
+	}
+
 	return stateValue
 }
 
 // ConfirmRegistrationRequest contains the confirmation request data.
 type ConfirmRegistrationRequest struct {
 	Token string `json:"token"`
+	// Password is the one chosen at sign-up, needed outside the browser that
+	// signed up.
+	Password string `json:"password,omitempty"`
+	// BrowserNonce comes from the sign-up cookie, never from the body.
+	BrowserNonce string `json:"-"`
 }
 
 // ConfirmRegistration confirms a registration and creates the user.
 //
+// The token proves that the caller reads the mailbox, not that they chose the
+// password of the pending sign-up: anybody can sign up with any address. So the
+// account is created only for the browser that signed up, or for somebody who
+// knows that password (see proveSignUp).
+//
 //nolint:cyclop,funlen // Registration confirmation requires multiple steps
-func (s *Service) ConfirmRegistration(ctx context.Context, token string) (*LoginResponse, error) {
+func (s *Service) ConfirmRegistration(
+	ctx context.Context, req ConfirmRegistrationRequest,
+) (*LoginResponse, error) {
 	// Registration entries are keyed by email, so a second key,
 	// registration_token:<hash>, names the email of a token: one lookup, no
 	// scan of the pending registrations of the instance. The plaintext token
 	// is never stored (spec 2026-09-25-30). Registrations pending before this
 	// key existed have none and must be re-submitted.
-	tokenHash := hashPendingToken(token)
+	tokenHash := hashPendingToken(req.Token)
 
 	tokenEntry, err := s.db.GetStateEntry(ctx, nil, registrationTokenKeyPrefix+tokenHash)
 	if err != nil {
@@ -3208,6 +3228,10 @@ func (s *Service) ConfirmRegistration(ctx context.Context, token string) (*Login
 		s.dropPendingRegistration(ctx, matchedEntry, tokenHash)
 
 		return nil, ErrEmailAlreadyTaken
+	}
+
+	if proofErr := s.proveSignUp(ctx, val, req); proofErr != nil {
+		return nil, proofErr
 	}
 
 	// Create user

@@ -73,7 +73,10 @@ func GetCommands() []*cli.Command {
 					Name:      "confirm-registration",
 					Usage:     "Confirm a registration with the emailed token",
 					ArgsUsage: "<token>",
-					Action:    authConfirmRegistrationAction,
+					Flags: []cli.Flag{
+						&cli.StringFlag{Name: flagPassword, Aliases: []string{"p"}, Usage: "Password chosen at sign-up"},
+					},
+					Action: authConfirmRegistrationAction,
 				},
 				{
 					Name:  "request-password-reset",

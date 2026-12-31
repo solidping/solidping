@@ -207,7 +207,7 @@ func faultScenarios(t *testing.T, w *faultWorld) map[string]func(arm func()) {
 				Name: "Reg", Email: fmt.Sprintf("reg%d@acme.com", id), Password: "testpass1234",
 			})
 			if err == nil && resp != nil {
-				_, _ = w.svc.ConfirmRegistration(w.ctx, "bogus")
+				_, _ = w.svc.ConfirmRegistration(w.ctx, proven("bogus", "supersecret123"))
 			}
 		},
 		"create-org": func(arm func()) {

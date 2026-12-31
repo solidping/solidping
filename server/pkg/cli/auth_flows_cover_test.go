@@ -115,3 +115,37 @@ func TestAuthLoginSendsUsername(t *testing.T) {
 
 	assert.Equal(t, []string{"alice", "alice@acme.com"}, sent)
 }
+
+// TestAuthConfirmRegistrationSendsThePassword: the CLI holds no sign-up cookie,
+// so the server wants the password chosen at sign-up.
+//
+//nolint:paralleltest // process-global stdio and HOME
+func TestAuthConfirmRegistrationSendsThePassword(t *testing.T) {
+	var sent []map[string]string
+
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/api/v1/auth/confirm-registration", r.URL.Path)
+
+		var body map[string]string
+
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		sent = append(sent, body)
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"title":"Enter the password","code":"REGISTRATION_PASSWORD_REQUIRED"}`))
+	})
+
+	runInvocations(t, "text", handler, [][]string{
+		{"auth", "confirm-registration", "--password", "secret-one", "emailed-token"},
+		{"auth", "confirm-registration", "emailed-token"},
+	})
+
+	if assert.NotEmpty(t, sent) {
+		assert.Equal(t, map[string]string{"token": "emailed-token", "password": "secret-one"}, sent[0])
+	}
+
+	for _, body := range sent {
+		assert.NotEmpty(t, body["password"])
+	}
+}

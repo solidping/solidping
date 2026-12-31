@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -192,7 +193,21 @@ type wire struct {
 }
 
 func wireOf(rec *httptest.ResponseRecorder) wire {
-	return wire{status: rec.Code, header: rec.Header(), body: rec.Body.String()}
+	header := rec.Header().Clone()
+	for i, cookie := range header["Set-Cookie"] {
+		header["Set-Cookie"][i] = nonceValue.ReplaceAllString(cookie, "$1=<nonce>;")
+	}
+
+	return wire{status: rec.Code, header: header, body: rec.Body.String()}
+}
+
+// nonceValue is the random part of a sign-up's answer. A nonce of another size
+// is left as is, so comparing two answers catches it.
+var nonceValue = regexp.MustCompile(`^(` + signUpCookie + `)=[0-9a-f]{64}(?:;|$)`)
+
+// proven is a confirmation sent from anywhere, with the password of the sign-up.
+func proven(token, password string) ConfirmRegistrationRequest {
+	return ConfirmRegistrationRequest{Token: token, Password: password}
 }
 
 func TestLoginOfAPendingSignUp(t *testing.T) {
@@ -216,7 +231,7 @@ func TestLoginOfAPendingSignUp(t *testing.T) {
 
 	r.Equal(wireOf(w.login(t, "nobody@acme.com", "wrong-password")), wireOf(w.login(t, pendingAddress, "wrong-password")))
 
-	_, err = w.svc.ConfirmRegistration(w.ctx, w.confirmTokens(t, "Alice@acme.com")[0])
+	_, err = w.svc.ConfirmRegistration(w.ctx, proven(w.confirmTokens(t, "Alice@acme.com")[0], pendingPassword))
 	r.NoError(err)
 	r.Equal(http.StatusOK, w.login(t, pendingAddress, pendingPassword).Code)
 }
@@ -514,11 +529,17 @@ func TestFirstAndResentLinksBothConfirm(t *testing.T) {
 		return w, first[0], w.newToken(t, pendingAddress, first)
 	}
 
+	confirmWith := func(t *testing.T, w *pendingWorld, token, password string) int {
+		t.Helper()
+
+		return postJSON(w.ctx, t, "/auth/confirm-registration", `{"token":"`+token+`","password":"`+password+`"}`,
+			w.handler.ConfirmRegistration).Code
+	}
+
 	confirm := func(t *testing.T, w *pendingWorld, token string) int {
 		t.Helper()
 
-		return postJSON(w.ctx, t, "/auth/confirm-registration", `{"token":"`+token+`"}`,
-			w.handler.ConfirmRegistration).Code
+		return confirmWith(t, w, token, pendingPassword)
 	}
 
 	t.Run("first link", func(t *testing.T) {
@@ -544,7 +565,8 @@ func TestFirstAndResentLinksBothConfirm(t *testing.T) {
 		w.register(t, strings.ToUpper(pendingAddress), "another-password")
 		require.Equal(t, http.StatusGone, confirm(t, w, first))
 		require.Equal(t, http.StatusGone, confirm(t, w, resent))
-		require.Equal(t, http.StatusOK, confirm(t, w, w.confirmTokens(t, strings.ToUpper(pendingAddress))[0]))
+		require.Equal(t, http.StatusOK, confirmWith(t, w,
+			w.confirmTokens(t, strings.ToUpper(pendingAddress))[0], "another-password"))
 	})
 }
 
@@ -770,7 +792,7 @@ func TestSignUpOverTheMailCapIsNoOracle(t *testing.T) {
 	tokens := w.confirmTokens(t, other)
 	r.Len(tokens, 1)
 
-	_, err := w.svc.ConfirmRegistration(w.ctx, tokens[0])
+	_, err := w.svc.ConfirmRegistration(w.ctx, proven(tokens[0], pendingPassword))
 	r.NoError(err)
 	r.Equal(http.StatusOK, w.login(t, other, pendingPassword).Code)
 }
@@ -799,7 +821,7 @@ func TestResendOverTheSignUpMailCap(t *testing.T) {
 	w.endCooldown(t, pendingAddress)
 	w.resend(t, pendingAddress)
 
-	_, err := w.svc.ConfirmRegistration(w.ctx, w.newToken(t, pendingAddress, known))
+	_, err := w.svc.ConfirmRegistration(w.ctx, proven(w.newToken(t, pendingAddress, known), lastPassword))
 	r.NoError(err)
 	r.Equal(http.StatusOK, w.login(t, pendingAddress, lastPassword).Code)
 }
@@ -843,7 +865,7 @@ func TestLinkSentBeforeKeysWereLowercased(t *testing.T) {
 	_, err = w.db.DeleteStateEntry(w.ctx, nil, registrationKey(typed))
 	r.NoError(err)
 
-	_, err = w.svc.ConfirmRegistration(w.ctx, w.confirmTokens(t, typed)[0])
+	_, err = w.svc.ConfirmRegistration(w.ctx, proven(w.confirmTokens(t, typed)[0], pendingPassword))
 	r.NoError(err)
 
 	gone, err := w.db.GetStateEntry(w.ctx, nil, registrationKeyPrefix+typed)
@@ -908,4 +930,250 @@ func TestResendStoreFailures(t *testing.T) {
 		})
 		requireNothingSent(t, w.db, pendingAddress)
 	})
+}
+
+// browser is one client: it keeps the cookies it is given and sends them back
+// where their path allows.
+type browser struct {
+	w       *pendingWorld
+	cookies []*http.Cookie
+}
+
+func (b *browser) post(
+	t *testing.T, path string, body any, call func(http.ResponseWriter, *http.Request) error, header ...string,
+) *httptest.ResponseRecorder {
+	t.Helper()
+
+	raw, err := json.Marshal(body)
+	require.NoError(t, err)
+
+	req := httptest.NewRequestWithContext(b.w.ctx, http.MethodPost, "/api/v1/auth/"+path, strings.NewReader(string(raw)))
+	for i := 0; i+1 < len(header); i += 2 {
+		req.Header.Set(header[i], header[i+1])
+	}
+
+	for _, cookie := range b.cookies {
+		if strings.HasPrefix(req.URL.Path, cookie.Path) {
+			req.AddCookie(&http.Cookie{Name: cookie.Name, Value: cookie.Value})
+		}
+	}
+
+	rec := httptest.NewRecorder()
+	require.NoError(t, call(rec, req))
+
+	b.cookies = append(rec.Result().Cookies(), b.cookies...) //nolint:bodyclose // a recorder has no connection
+
+	return rec
+}
+
+// signUp signs up and returns the token of the email it caused.
+func (b *browser) signUp(t *testing.T, password string, header ...string) string {
+	t.Helper()
+
+	known := b.w.confirmTokens(t, pendingAddress)
+	rec := b.post(t, "register", RegisterRequest{Email: pendingAddress, Password: password}, b.w.handler.Register, header...)
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	return b.w.newToken(t, pendingAddress, known)
+}
+
+func (b *browser) confirm(t *testing.T, token, password string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	return b.post(t, "confirm-registration", proven(token, password), b.w.handler.ConfirmRegistration)
+}
+
+// requireRefused checks that rec asks for the password, that no account came
+// out of it, and that none of the passwords signs in.
+func (w *pendingWorld) requireRefused(t *testing.T, rec *httptest.ResponseRecorder, pwds ...string) {
+	t.Helper()
+
+	require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+	require.Equal(t, string(base.ErrorCodeRegistrationPasswordRequired), decodeErrorCode(t, rec))
+	require.Empty(t, rec.Header().Values("Set-Cookie"))
+	w.requireNoAccount(t, pwds...)
+}
+
+func (w *pendingWorld) requireNoAccount(t *testing.T, pwds ...string) {
+	t.Helper()
+
+	users, err := w.db.ListUsers(w.ctx)
+	require.NoError(t, err)
+	require.Empty(t, users)
+
+	for _, password := range pwds {
+		require.NotEqual(t, http.StatusOK, w.login(t, pendingAddress, password).Code)
+	}
+}
+
+const (
+	strangerPassword = "stranger-password"
+	ownerPassword    = "owner-password"
+)
+
+// TestConfirmingAStrangersSignUp: the owner of the mailbox opens the link of a
+// sign-up somebody else made with their address (finding N6).
+func TestConfirmingAStrangersSignUp(t *testing.T) {
+	t.Parallel()
+
+	t.Run("the owner never signed up", func(t *testing.T) {
+		t.Parallel()
+
+		w := newPendingWorld(t)
+		token := (&browser{w: w}).signUp(t, strangerPassword)
+
+		w.requireRefused(t, (&browser{w: w}).confirm(t, token, ""), strangerPassword)
+	})
+
+	t.Run("the owner signed up just before", func(t *testing.T) {
+		t.Parallel()
+
+		w := newPendingWorld(t)
+		owner := &browser{w: w}
+		older := owner.signUp(t, ownerPassword)
+		newest := (&browser{w: w}).signUp(t, strangerPassword)
+
+		w.requireRefused(t, owner.confirm(t, newest, ""), strangerPassword, ownerPassword)
+		w.requireRefused(t, owner.confirm(t, newest, ownerPassword), strangerPassword, ownerPassword)
+		require.Equal(t, http.StatusGone, owner.confirm(t, older, ownerPassword).Code)
+
+		// Signing up again takes the address back, in one click.
+		require.Equal(t, http.StatusOK, owner.confirm(t, owner.signUp(t, ownerPassword), "").Code)
+		require.Equal(t, http.StatusOK, w.login(t, pendingAddress, ownerPassword).Code)
+		require.Equal(t, http.StatusUnauthorized, w.login(t, pendingAddress, strangerPassword).Code)
+	})
+
+	// A page of the stranger's posts the form from the owner's own browser.
+	t.Run("submitted by another site", func(t *testing.T) {
+		t.Parallel()
+
+		w := newPendingWorld(t)
+		owner := &browser{w: w}
+		token := owner.signUp(t, strangerPassword, "Sec-Fetch-Site", "cross-site")
+
+		require.Empty(t, owner.cookies)
+		w.requireRefused(t, owner.confirm(t, token, ""), strangerPassword)
+	})
+}
+
+func TestConfirmInTheBrowserOfTheSignUp(t *testing.T) {
+	t.Parallel()
+
+	for name, resent := range map[string]bool{"first link": false, "resent link": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+			w := newPendingWorld(t)
+			alice := &browser{w: w}
+			token := alice.signUp(t, pendingPassword, "Sec-Fetch-Site", "same-origin")
+
+			if resent {
+				known := w.confirmTokens(t, pendingAddress)
+				w.endCooldown(t, pendingAddress)
+				w.resend(t, pendingAddress)
+				token = w.newToken(t, pendingAddress, known)
+			}
+
+			r.Equal(http.StatusOK, alice.confirm(t, token, "").Code)
+			r.Equal(http.StatusOK, w.login(t, pendingAddress, pendingPassword).Code)
+		})
+	}
+}
+
+func TestConfirmFromAnotherDevice(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	w := newPendingWorld(t)
+	token := (&browser{w: w}).signUp(t, pendingPassword)
+	phone := &browser{w: w}
+
+	w.requireRefused(t, phone.confirm(t, token, ""))
+	w.requireRefused(t, phone.confirm(t, token, "wrong-password"))
+
+	r.Equal(http.StatusOK, phone.confirm(t, token, pendingPassword).Code)
+	r.Equal(http.StatusOK, w.login(t, pendingAddress, pendingPassword).Code)
+}
+
+func TestConfirmPasswordAttemptsAreLimited(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	w := newPendingWorld(t)
+	alice := &browser{w: w}
+	token := alice.signUp(t, pendingPassword)
+	phone := &browser{w: w}
+
+	// Opening the link spends nothing.
+	for range confirmPasswordMaxAttempts + 1 {
+		w.requireRefused(t, phone.confirm(t, token, ""))
+	}
+
+	for range confirmPasswordMaxAttempts {
+		w.requireRefused(t, phone.confirm(t, token, "wrong-password"))
+	}
+
+	rec := phone.confirm(t, token, pendingPassword)
+	r.Equal(http.StatusTooManyRequests, rec.Code)
+	r.Equal(string(base.ErrorCodeRateLimited), decodeErrorCode(t, rec))
+	w.requireNoAccount(t, pendingPassword)
+
+	// Another link of the same sign-up brings no new attempts.
+	known := w.confirmTokens(t, pendingAddress)
+	w.endCooldown(t, pendingAddress)
+	w.resend(t, pendingAddress)
+	r.Equal(http.StatusTooManyRequests, phone.confirm(t, w.newToken(t, pendingAddress, known), pendingPassword).Code)
+
+	// The link itself still works where the sign-up was made.
+	r.Equal(http.StatusOK, alice.confirm(t, token, "").Code)
+}
+
+func TestConfirmAttemptCounterFailure(t *testing.T) {
+	t.Parallel()
+	w := newPendingWorld(t)
+	token := (&browser{w: w}).signUp(t, pendingPassword)
+
+	installQueryFault(w.db).during(t, failingSQL(confirmPasswordKeyPrefix), func() {
+		rec := (&browser{w: w}).confirm(t, token, pendingPassword)
+		require.Equal(t, http.StatusInternalServerError, rec.Code)
+	})
+	w.requireNoAccount(t)
+}
+
+// TestConfirmASignUpWithoutANonce: one made before the upgrade, or by a client
+// that is not a browser, is confirmed with its password. A nonce, even an empty
+// one, never matches it.
+func TestConfirmASignUpWithoutANonce(t *testing.T) {
+	t.Parallel()
+	w := newPendingWorld(t)
+	w.register(t, pendingAddress, pendingPassword)
+	token := w.confirmTokens(t, pendingAddress)[0]
+
+	entry, err := w.db.GetStateEntry(w.ctx, nil, registrationKey(pendingAddress))
+	require.NoError(t, err)
+	require.NotContains(t, *entry.Value, keyBrowserNonceHash)
+
+	for _, nonce := range []string{"", "deadbeef"} {
+		client := &browser{w: w, cookies: []*http.Cookie{{Name: signUpCookie, Value: nonce, Path: signUpCookiePath}}}
+		w.requireRefused(t, client.confirm(t, token, ""), pendingPassword)
+	}
+
+	require.Equal(t, http.StatusOK, (&browser{w: w}).confirm(t, token, pendingPassword).Code)
+}
+
+func TestSignUpStoresOnlyTheHashOfItsNonce(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	w := newPendingWorld(t)
+	alice := &browser{w: w}
+	alice.signUp(t, pendingPassword)
+
+	r.Len(alice.cookies, 1)
+	nonce := alice.cookies[0].Value
+
+	entry, err := w.db.GetStateEntry(w.ctx, nil, registrationKey(pendingAddress))
+	r.NoError(err)
+	r.Equal(hashPendingToken(nonce), (*entry.Value)[keyBrowserNonceHash])
+
+	raw, err := json.Marshal(entry.Value)
+	r.NoError(err)
+	r.NotContains(string(raw), nonce)
 }

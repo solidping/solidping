@@ -749,10 +749,16 @@ func (h *Handler) Register(writer http.ResponseWriter, req *http.Request) error 
 	}
 
 	regReq.ClientIP = h.trustedClientIP(req)
+	regReq.BrowserNonce = newSignUpNonce(req)
 
 	resp, err := h.svc.Register(req.Context(), regReq)
 	if err != nil {
 		return h.handleRegistrationError(writer, req, err)
+	}
+
+	// Whether or not the address has an account, so the cookie tells nothing.
+	if regReq.BrowserNonce != "" {
+		setSignUpCookie(writer, req, regReq.BrowserNonce)
 	}
 
 	return h.WriteJSON(writer, http.StatusOK, resp)
@@ -813,7 +819,9 @@ func (h *Handler) ConfirmRegistration(writer http.ResponseWriter, req *http.Requ
 		})
 	}
 
-	resp, err := h.svc.ConfirmRegistration(req.Context(), confirmReq.Token)
+	confirmReq.BrowserNonce = signUpNonce(req)
+
+	resp, err := h.svc.ConfirmRegistration(req.Context(), confirmReq)
 	if err != nil {
 		return h.handleRegistrationError(writer, req, err)
 	}
@@ -1488,6 +1496,12 @@ func (h *Handler) handleRegistrationError(writer http.ResponseWriter, request *h
 	case errors.Is(err, ErrRegistrationExpired):
 		return h.WriteErrorErr(writer, request, http.StatusGone, base.ErrorCodeRegistrationExpired,
 			"Registration link has expired or is invalid", err)
+	case errors.Is(err, ErrRegistrationPasswordRequired):
+		return h.WriteErrorErr(writer, request, http.StatusForbidden, base.ErrorCodeRegistrationPasswordRequired,
+			"Enter the password chosen at sign-up to confirm this address", err)
+	case errors.Is(err, ErrTooManyConfirmPasswords):
+		return h.WriteErrorErr(writer, request, http.StatusTooManyRequests, base.ErrorCodeRateLimited,
+			"Too many wrong passwords for this sign-up. Sign up again to get a new link.", err)
 	case errors.Is(err, ErrInvalidCredentials):
 		return h.WriteErrorErr(writer, request, http.StatusBadRequest, base.ErrorCodeValidationError,
 			err.Error(), err)

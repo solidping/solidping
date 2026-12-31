@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"database/sql"
 	"encoding/hex"
 	"errors"
@@ -23,6 +24,15 @@ const (
 	// keyPendingTokenHash is set on the registration_token entry of a resent
 	// link: the keyTokenHash of the pending sign-up the link belongs to.
 	keyPendingTokenHash = "pendingTokenHash"
+
+	// keyBrowserNonceHash is set on the pending sign-up of a browser: the hash of
+	// the nonce in its signUpCookie.
+	keyBrowserNonceHash = "browserNonceHash"
+
+	// Wrong passwords a pending sign-up takes at confirmation. The count covers
+	// all its links, resent ones included, and lasts as long as they do.
+	confirmPasswordKeyPrefix   = "registration_confirm_rl:"
+	confirmPasswordMaxAttempts = 5
 
 	// Limits of ResendConfirmation. The per-address ones are keyed on the
 	// SHA-256 of the lowercased address, whether or not a sign-up is pending.
@@ -49,6 +59,14 @@ const (
 // ErrEmailNotConfirmed refuses a sign-in whose identifier and password are
 // those of a sign-up still waiting for its email confirmation.
 var ErrEmailNotConfirmed = errors.New("email address not confirmed")
+
+// Refusals of a confirmation that does not come from the browser of the sign-up.
+var (
+	// ErrRegistrationPasswordRequired: the password of the sign-up is missing or wrong.
+	ErrRegistrationPasswordRequired = errors.New("the password chosen at sign-up is required")
+	// ErrTooManyConfirmPasswords: no password is accepted any more for this sign-up.
+	ErrTooManyConfirmPasswords = errors.New("too many wrong passwords for this sign-up")
+)
 
 // ResendConfirmationRequest is the body of POST /auth/resend-confirmation.
 type ResendConfirmationRequest struct {
@@ -147,6 +165,37 @@ func confirmsPendingRegistration(tokenValue, pending models.JSONMap, tokenHash s
 
 	return pendingHash != "" &&
 		(pendingHash == tokenHash || pendingHash == stringFromMap(tokenValue, keyPendingTokenHash))
+}
+
+// proveSignUp checks that a confirmation comes from whoever made the pending
+// sign-up: the same browser, or somebody who knows its password. It never
+// consumes the link.
+func (s *Service) proveSignUp(ctx context.Context, pending models.JSONMap, req ConfirmRegistrationRequest) error {
+	nonceHash := stringFromMap(pending, keyBrowserNonceHash)
+	if nonceHash != "" && req.BrowserNonce != "" &&
+		subtle.ConstantTimeCompare([]byte(nonceHash), []byte(hashPendingToken(req.BrowserNonce))) == 1 {
+		return nil
+	}
+
+	if req.Password == "" {
+		return ErrRegistrationPasswordRequired
+	}
+
+	limited, err := s.bumpCounter(ctx, confirmPasswordKeyPrefix+stringFromMap(pending, keyTokenHash),
+		confirmPasswordMaxAttempts, registrationTTL)
+	if err != nil {
+		return fmt.Errorf("failed to count the confirmation attempts: %w", err)
+	}
+
+	if limited {
+		return ErrTooManyConfirmPasswords
+	}
+
+	if !s.passwordMatches(req.Password, stringFromMap(pending, keyPasswordHash)) {
+		return ErrRegistrationPasswordRequired
+	}
+
+	return nil
 }
 
 // ResendConfirmation sends the email of a pending sign-up again. It returns the

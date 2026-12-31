@@ -205,6 +205,10 @@ const (
 	// address and password are those of a sign-up still waiting for its email
 	// confirmation (spec 2026-12-25-02).
 	ErrorCodeEmailNotConfirmed ErrorCode = "EMAIL_NOT_CONFIRMED"
+	// ErrorCodeRegistrationPasswordRequired accompanies the 403 of a sign-up
+	// confirmation that comes from another browser than the sign-up, without the
+	// password chosen there or with a wrong one (spec 2026-12-31-05).
+	ErrorCodeRegistrationPasswordRequired ErrorCode = "REGISTRATION_PASSWORD_REQUIRED"
 	// ErrorCodePATForbidden accompanies the 403 a personal access token gets
 	// for anything outside its org binding (spec 2026-10-28-01): opening a
 	// session, approving a device grant, or changing a sign-in factor. The
