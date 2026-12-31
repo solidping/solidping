@@ -295,6 +295,16 @@ it: `target_not_in_organization`, `on_call_user_not_in_organization`,
 `target_is_service_account` or `target_lookup_failed`. On-call mentions in
 channel messages and the paging coverage follow the same rule.
 
+A lookup that fails (a database error) is not a refusal. The step pages the
+other targets, queues the next cycle, then retries with only the unread targets
+(`retryTargets` in the job config, default retry budget: 1 min, then 5 min). A
+user or a schedule is never paged unconfirmed; `target_lookup_failed` is
+recorded once the retries are spent. An unreadable channel gets its notification
+job at once, which reads it again, retries, and can only deliver inside the
+organization; under a severity, whose filter needs the channel type, it waits
+for the retry too. Each attempt that settles a target adds its own
+`incident.escalated` event.
+
 ### Ack/unack/comment reach
 
 Two destination classes, and they are NOT the same set. **Channels** are the
