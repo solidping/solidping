@@ -24,7 +24,7 @@ const fixtureShortOrgName = "Acme"
 // changed: a time, like the one production passes, so the preview shows the
 // reader's date format. This year's, so the preview never shows a year.
 func fixtureChangedAt() time.Time {
-	return time.Date(time.Now().Year(), time.July, 5, 10, 0, 0, 0, time.UTC)
+	return time.Date(time.Now().UTC().Year(), time.July, 5, 10, 0, 0, 0, time.UTC)
 }
 
 func registrationFixture(loc i18n.Locale) map[string]any {
