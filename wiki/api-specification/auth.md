@@ -109,7 +109,8 @@ The caller never picks a new password here: that would give an account to whoeve
 opens a forwarded link.
 
 ### POST /api/v1/auth/request-password-reset
-Request a password reset email.
+Request a password reset email. 5 requests per minute per client IP, then
+`429 RATE_LIMITED`. The client IP follows `SP_SERVER_RATE_LIMITING_TRUSTED_PROXIES`.
 
 ### POST /api/v1/auth/reset-password
 Reset password using a reset token.

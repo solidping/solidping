@@ -316,6 +316,22 @@ An unsubscribe link expires. Its landing page then offers to mail a new one to t
 
 `0` turns a budget off. Only an expired link gets a new one: a link that still works can unsubscribe already, so it gets no mail. Over budget, or for a link that still works, the page answers "Check your inbox" all the same and sends nothing.
 
+## Attempt Limits Per Client IP
+
+Two public forms count attempts per client IP, then answer `429 RATE_LIMITED`:
+
+| Form | Limit per client IP |
+|---|---|
+| Unlocking a [password-protected status page](../features/status-pages.md#private-and-password-protected-pages) | 10 wrong passwords per page in 5 minutes. The right password does not count. |
+| Requesting a password reset | 5 requests per minute |
+
+Like the general rate limiter, both take the client IP from `SP_SERVER_RATE_LIMITING_TRUSTED_PROXIES`, the number of reverse proxies in front of the server (default `0`):
+
+- **No proxy:** keep `0`. The address is the one of the connection, and `X-Forwarded-For` is ignored, since anyone can write it.
+- **Behind a reverse proxy:** set the number of proxies, usually `1`. With `0`, every visitor shares the proxy's address: a few wrong passwords then block the unlock form of that page for everyone for up to 5 minutes. The proxy must overwrite or append to `X-Forwarded-For`.
+
+When a request with `X-Forwarded-For` reaches one of these forms while the setting is `0`, the server logs one warning that names it. `GET /api/mgmt/limits` returns the address the server sees for you, as `callerIp`.
+
 ## Super-Admin Impersonation
 
 A super admin can sign in as another user to see exactly what they see: **Server → Users**, then the eye icon on the user's row. It is meant for support and debugging, and it is built so it cannot become an account takeover:
