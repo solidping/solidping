@@ -8,6 +8,7 @@ import { followsServerVersion } from "@/components/shared/agent-version";
 export const LAN_SETTING = "SP_AGENT_ALLOWED_NETWORKS";
 
 type Agent = Pick<AgentInfo, "status" | "lanAccess" | "description">;
+type ReportingAgent = Agent & Pick<AgentInfo, "version">;
 
 /**
  * Whether the operator of an agent still has to choose: the agent reaches every
@@ -53,16 +54,50 @@ export function hasLanMismatch(agents: Agent[]): boolean {
   return new Set(settings).size > 1;
 }
 
+/** The value that gives an agent everything these agents reach together. */
+function widestSetting(agents: Agent[]): string {
+  const settings = agents.map(lanSettingOf).filter((setting) => setting !== undefined);
+  if (settings.includes("all")) return "all";
+  return joinEntries(settings.flatMap((setting) => setting.split(",")));
+}
+
+/** Whether an agent said which networks it reaches, or is old enough not to.
+ * An agent is listed as soon as it enrolls, before its first report. */
+export function hasReportedLanAccess(agent: ReportingAgent): boolean {
+  return Boolean(agent.lanAccess || agent.version);
+}
+
+export interface LanMismatch<T> {
+  /** The value that gives every agent the access of the widest ones. */
+  setting: string;
+  /** The active agents that have another one. */
+  agents: T[];
+}
+
+/**
+ * What to change so that the agents of one location reach the same networks,
+ * undefined when they do. Left out: an agent without the setting (an ESP32
+ * board), and one that has not reported yet.
+ */
+export function lanMismatch<T extends ReportingAgent & Pick<AgentInfo, "online">>(
+  agents: T[],
+): LanMismatch<T> | undefined {
+  const compared = agents.filter(
+    (agent) => agent.status === "active" && hasReportedLanAccess(agent) && lanSettingOf(agent) !== undefined,
+  );
+  if (!hasLanMismatch(compared)) return undefined;
+
+  const online = compared.filter((agent) => agent.online);
+  const setting = widestSetting(online.length > 0 ? online : compared);
+  return { setting, agents: compared.filter((agent) => lanSettingOf(agent) !== setting) };
+}
+
 /** What to propose for a new agent of a location: everything its online agents
  * reach, "" when none is online. */
 export function locationLanSetting(agents: AgentInfo[], region: string): string {
-  const settings = agents
-    .filter((agent) => agent.status === "active" && agent.online && agent.region === region)
-    .map(lanSettingOf)
-    .filter((setting) => setting !== undefined);
-
-  if (settings.includes("all")) return "all";
-  return joinEntries(settings.flatMap((setting) => setting.split(",")));
+  return widestSetting(
+    agents.filter((agent) => agent.status === "active" && agent.online && agent.region === region),
+  );
 }
 
 function isNetwork(entry: string): boolean {

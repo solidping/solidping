@@ -56,10 +56,12 @@ func (h *Handler) handleDescribe(
 // recordAgentReport stores what a describe or claim frame reports besides the
 // description.
 func (h *Handler) recordAgentReport(ctx context.Context, state *connState, frame *agentcrypto.ClientFrame) {
+	// Before the version: the dashboard reads a version without an access as an
+	// older agent, which reaches everything.
+	h.recordLANAccess(ctx, state, frame)
 	h.recordAgentEgress(ctx, state, frame)
 	h.recordAgentPlugins(ctx, state, frame)
 	h.recordAgentCapacityAndStart(ctx, state, frame)
-	h.recordLANAccess(ctx, state, frame)
 }
 
 // dropStaleDescription forgets the description of a SolidPing agent that went

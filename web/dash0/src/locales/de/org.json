@@ -473,7 +473,8 @@
         "retry": "Neues Token erstellen",
         "waitingTitle": "4. Warten auf die Verbindung des Agenten",
         "waitingDescription": "Dies wird automatisch aktualisiert, sobald sich der Agent registriert — kein Neuladen nötig.",
-        "devicePress": "Wenn das Gerät seit mehr als 10 Minuten wartet, drücken Sie einmal seine Taste: Es verbindet sich dann sofort."
+        "devicePress": "Wenn das Gerät seit mehr als 10 Minuten wartet, drücken Sie einmal seine Taste: Es verbindet sich dann sofort.",
+        "checkingNetworks": "Es wird geprüft, welche Netzwerke er erreicht…"
       },
       "setupDevice": {
         "title": "Board einrichten",
@@ -698,7 +699,10 @@
       "agents": "Agenten: {{names}}",
       "setting": "Einstellung für den Agenten, um das aktuelle Verhalten beizubehalten:",
       "mismatchTitle": "Die Agenten dieses Standorts haben unterschiedlichen Zugriff",
-      "mismatch": "Sie teilen sich dessen Checks. Ein Check schlägt daher jedes Mal fehl, wenn er auf einem Agenten läuft, der sein Ziel nicht erreicht. Geben Sie allen dasselbe SP_AGENT_ALLOWED_NETWORKS."
+      "mismatch": "Sie teilen sich dessen Checks. Ein Check kann auf den unten genannten Agenten fehlschlagen, wenn sie sein Ziel nicht erreichen. Setzen Sie diese Einstellung auf jedem von ihnen und starten Sie ihn neu: SolidPing kann sie nicht für Sie ändern.",
+      "mismatchAgents": "Zu ändernde Agenten: {{names}}",
+      "mismatchRunOn": "Oder lassen Sie die Checks Ihres lokalen Netzwerks auf einem einzigen Agenten laufen, mit „{{runOn}}“ in den Einstellungen jedes Checks.",
+      "mismatchBadge": "Unterschiedlicher Netzwerkzugriff"
     }
   },
   "accessRedirect": {

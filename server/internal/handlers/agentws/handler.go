@@ -2234,6 +2234,17 @@ func (h *Handler) handleResult(
 		return
 	}
 
+	if h.handOverRefusedRun(ctx, state, job, frame) {
+		h.touchAgent(ctx, state)
+		_ = wsjson.Write(ctx, conn, agentcrypto.ServerFrame{
+			Type: agentcrypto.MsgTypeAck, ID: frame.ID, NextScheduledAt: job.ScheduledAt,
+		})
+
+		return
+	}
+
+	h.freeStickyJob(ctx, state, job, frame)
+
 	output, metrics, diagnostics := h.maskAgentResult(ctx, job, frame)
 
 	resp, err := h.workersSvc.SubmitResult(ctx, &workers.SubmitResultRequest{

@@ -864,6 +864,15 @@ var (
 		},
 	)
 
+	// AgentRunHandovers counts the runs an agent refused because of its own
+	// network setting that went to another agent of the location.
+	AgentRunHandovers = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "solidping_agent_run_handovers_total",
+			Help: "Check runs refused by an agent's network setting and handed over to another agent",
+		},
+	)
+
 	// AgentLegacySignatureRequests counts agent requests still authenticated
 	// with the legacy v1 signature, by channel ("http" for the signed plain
 	// HTTP calls, "reconnect" for the WebSocket reconnect). The deprecation
@@ -936,6 +945,7 @@ var (
 		AgentLegacySignatureRequests,
 		AuditStreamEventsDelivered, AuditStreamDeliveryFailures, AuditStreamFailing,
 		BrokerConnections, BrokerConnectionsOpened, BrokerSignals, BrokerMessages, BrokerTakeovers,
+		AgentRunHandovers,
 		RegionCheckCapacity,
 		RegionCheckPeakBusy,
 		RegionCheckLoadPeakRatio,

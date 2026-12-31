@@ -33,7 +33,9 @@ import { Stepper } from "@/components/ui/stepper";
 import { KeepChecksOffer, offersToKeepChecks } from "@/components/shared/agent-checks";
 import { AgentInstallOptions } from "@/components/shared/agent-install-options";
 import { DocsLink } from "@/components/shared/docs-link";
-import { slugify } from "@/lib/utils";
+import { LanAccessMismatch } from "@/components/shared/agent-lan-access";
+import { hasReportedLanAccess, lanMismatch, lanSettingOf } from "@/lib/lan-access";
+import { cn, slugify } from "@/lib/utils";
 import {
   useAgents,
   useCreatePrivateRegion,
@@ -890,32 +892,12 @@ function StepWaitForAgent({
 
   if (connectedAgent) {
     return (
-      <Card data-testid="wizard-step-success">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-green-700 dark:text-green-400">
-            <CheckCircle2 className="h-5 w-5" />
-            {t("privateLocations.wizard.step4.successTitle", "Agent connected!")}
-          </CardTitle>
-          <CardDescription>
-            {t("privateLocations.wizard.step4.successDescription", "{{name}} is now enrolled in {{region}}.", {
-              name: connectedAgent.name,
-              region: region.region,
-            })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button asChild data-testid="wizard-create-check">
-            <Link
-              to="/orgs/$org/checks/new"
-              params={{ org }}
-              search={{ ...NEW_CHECK_SEARCH_DEFAULTS, region: [region.region] }}
-            >
-              {t("privateLocations.wizard.step4.nextStep", "Target this location from a check")}
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
+      <AgentConnectedCard
+        org={org}
+        region={region}
+        agent={connectedAgent}
+        others={(agents ?? []).filter((a) => a.region === region.region && a.uid !== connectedAgent.uid)}
+      />
     );
   }
 
@@ -981,5 +963,86 @@ function StepWaitForAgent({
         </CardHeader>
       </Card>
     </>
+  );
+}
+
+// How long a new agent may take to say which networks it reaches: past it, the
+// connection alone is the good news.
+const LAN_REPORT_TIMEOUT_MS = 30_000;
+
+/** The agent is connected. When it reaches other networks than the agents it
+ * shares the checks of the location with, the card says so until it no longer
+ * does: the agents are still polled. */
+function AgentConnectedCard({
+  org,
+  region,
+  agent,
+  others,
+}: {
+  org: string;
+  region: PrivateRegion;
+  agent: AgentInfo;
+  /** The other agents of the location. */
+  others: AgentInfo[];
+}) {
+  const { t } = useTranslation(["org"]);
+
+  const [waitedLongEnough, setWaitedLongEnough] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setWaitedLongEnough(true), LAN_REPORT_TIMEOUT_MS);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  const comparable = others.some((other) => other.status === "active" && lanSettingOf(other) !== undefined);
+  const access = !comparable || lanSettingOf(agent) === undefined
+    ? "same"
+    : !hasReportedLanAccess(agent)
+      ? waitedLongEnough ? "same" : "checking"
+      : lanMismatch([agent, ...others]) ? "different" : "same";
+
+  return (
+    <Card data-testid="wizard-step-success" data-access={access}>
+      <CardHeader>
+        <CardTitle
+          className={cn(
+            "flex items-center gap-2",
+            access === "same" && "text-green-700 dark:text-green-400",
+            access === "different" && "text-status-warning-foreground",
+          )}
+        >
+          {access === "different" ? <AlertTriangle className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
+          {t("privateLocations.wizard.step4.successTitle", "Agent connected!")}
+        </CardTitle>
+        <CardDescription>
+          {t("privateLocations.wizard.step4.successDescription", "{{name}} is now enrolled in {{region}}.", {
+            name: agent.name,
+            region: region.region,
+          })}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {access === "checking" && (
+          <p
+            className="flex items-center gap-2 text-sm text-muted-foreground"
+            role="status"
+            data-testid="wizard-checking-networks"
+          >
+            <Loader2 className="h-4 w-4 animate-spin" />
+            {t("privateLocations.wizard.step4.checkingNetworks")}
+          </p>
+        )}
+        {access === "different" && <LanAccessMismatch agents={[agent, ...others]} />}
+        <Button asChild variant={access === "same" ? "default" : "outline"} data-testid="wizard-create-check">
+          <Link
+            to="/orgs/$org/checks/new"
+            params={{ org }}
+            search={{ ...NEW_CHECK_SEARCH_DEFAULTS, region: [region.region] }}
+          >
+            {t("privateLocations.wizard.step4.nextStep", "Target this location from a check")}
+            <ArrowRight className="ml-2 h-4 w-4" />
+          </Link>
+        </Button>
+      </CardContent>
+    </Card>
   );
 }

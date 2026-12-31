@@ -473,7 +473,8 @@
         "retry": "Nieuw token aanmaken",
         "waitingTitle": "4. Wachten tot de agent verbinding maakt",
         "waitingDescription": "Dit wordt vanzelf bijgewerkt zodra de agent zich aanmeldt: vernieuwen is niet nodig.",
-        "devicePress": "Wacht het apparaat al langer dan 10 minuten? Druk dan één keer op zijn knop: het maakt dan meteen verbinding."
+        "devicePress": "Wacht het apparaat al langer dan 10 minuten? Druk dan één keer op zijn knop: het maakt dan meteen verbinding.",
+        "checkingNetworks": "Controleren welke netwerken hij bereikt…"
       },
       "setupDevice": {
         "title": "Stel het bord in",
@@ -698,7 +699,10 @@
       "agents": "Agents: {{names}}",
       "setting": "Instelling om op de agent toe te voegen om het huidige gedrag te houden:",
       "mismatchTitle": "De agents van deze locatie hebben niet dezelfde toegang",
-      "mismatch": "Ze delen dezelfde checks, dus een check mislukt telkens als hij draait op een agent die het doel niet kan bereiken. Geef ze allemaal dezelfde SP_AGENT_ALLOWED_NETWORKS."
+      "mismatch": "Ze delen dezelfde checks. Een check kan mislukken op de onderstaande agents als ze het doel niet kunnen bereiken. Zet deze instelling op elk van hen en herstart hem daarna: SolidPing kan dit niet voor je wijzigen.",
+      "mismatchAgents": "Te wijzigen agents: {{names}}",
+      "mismatchRunOn": "Of houd de checks van je lokale netwerk op één agent, met \"{{runOn}}\" in de instellingen van elke check.",
+      "mismatchBadge": "Verschillende netwerktoegang"
     }
   },
   "accessRedirect": {
