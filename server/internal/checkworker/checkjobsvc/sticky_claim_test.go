@@ -186,6 +186,42 @@ func runStickyScenario(ctx context.Context, t *testing.T, store stickyStore, pre
 	r.Nil(scn.stickyOf(stickyFresh.UID))
 	r.Nil(scn.stickyOf(stickyLate.UID))
 	r.Equal(other.UID, *scn.stickyOf(keptElsewhere.UID), "another worker's jobs keep their holder")
+
+	// HandOver: only under the lease. The job goes to the other agent at once.
+	moved, err := scn.svc.HandOver(ctx, leaseBy(agentFree.UID, agentHolder.UID), agentHolder.UID)
+	r.NoError(err)
+	r.False(moved, "a worker that does not hold the lease hands nothing over")
+	r.Nil(scn.stickyOf(agentFree.UID))
+
+	moved, err = scn.svc.HandOver(ctx, leaseBy(agentFree.UID, agentOther.UID), agentHolder.UID)
+	r.NoError(err)
+	r.True(moved)
+
+	jobs, _, err = scn.svc.ClaimJobsForAgent(ctx, agentOther.UID, scope, "", 10, time.Minute)
+	r.NoError(err)
+	r.Empty(jobs)
+
+	jobs, _, err = scn.svc.ClaimJobsForAgent(ctx, agentHolder.UID, scope, "", 10, time.Minute)
+	r.NoError(err)
+	r.True(claimedUIDs(jobs)[agentFree.UID])
+
+	// ClearStickyLocation: one private location, never a cloud region.
+	cleared, err = scn.svc.ClearStickyLocation(ctx, scn.org.UID, scn.private)
+	r.NoError(err)
+	r.Equal(2, cleared)
+	r.Equal(other.UID, *scn.stickyOf(keptElsewhere.UID))
+
+	_, err = scn.svc.ClearStickyLocation(ctx, scn.org.UID, "eu-west-1")
+	r.ErrorIs(err, checkjobsvc.ErrNotPrivateLocation)
+
+	// A failed write is reported, not taken for "nothing to do".
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+
+	_, err = scn.svc.HandOver(gone, leaseBy(agentFree.UID, agentHolder.UID), agentOther.UID)
+	r.Error(err)
+	_, err = scn.svc.ClearStickyLocation(gone, scn.org.UID, scn.private)
+	r.Error(err)
 }
 
 //nolint:paralleltest // the in-memory database is shared by the whole scenario

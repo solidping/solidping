@@ -352,6 +352,11 @@ func (s *Service) UpdateAgentConnected(ctx context.Context, uid, serverURL strin
 
 // RevokeAgent marks an agent revoked.
 func (s *Service) RevokeAgent(ctx context.Context, orgUID, uid string) error {
+	// Before the row changes: a job freed too early is only handed over again.
+	if err := db.FreeStickyJobsOfAgent(ctx, s.db, uid); err != nil {
+		return err
+	}
+
 	now := time.Now()
 
 	_, err := s.db.NewUpdate().
@@ -421,6 +426,11 @@ func (s *Service) ListPurgeableRevokedAgents(ctx context.Context, cutoff time.Ti
 // purging an already-revoked row through the API, or the agent_gc sweep
 // collecting one past the retention window.
 func (s *Service) PurgeAgent(ctx context.Context, uid string) error {
+	// Before the row changes: a job freed too early is only handed over again.
+	if err := db.FreeStickyJobsOfAgent(ctx, s.db, uid); err != nil {
+		return err
+	}
+
 	now := time.Now()
 
 	_, err := s.db.NewUpdate().

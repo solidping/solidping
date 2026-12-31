@@ -139,3 +139,23 @@ func RetireAgentWorkerRows(ctx context.Context, idb bun.IDB, agentUIDs []string,
 
 	return nil
 }
+
+// FreeStickyJobsOfAgent frees the check jobs kept for an agent that leaves
+// (check_jobs.sticky_worker_uid, spec 2026-12-31-01), so that the other agents
+// of its location take them at once instead of waiting for it.
+func FreeStickyJobsOfAgent(ctx context.Context, idb bun.IDB, agentUID string) error {
+	holder := idb.NewSelect().
+		Model((*models.Worker)(nil)).
+		Column("uid").
+		Where("slug = ?", agentcrypto.WorkerSlug(agentUID))
+
+	if _, err := idb.NewUpdate().
+		Model((*models.CheckJob)(nil)).
+		Set("sticky_worker_uid = NULL").
+		Where("sticky_worker_uid IN (?)", holder).
+		Exec(ctx); err != nil {
+		return fmt.Errorf("failed to free the jobs kept for the agent: %w", err)
+	}
+
+	return nil
+}

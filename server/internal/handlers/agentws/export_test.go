@@ -6,6 +6,7 @@ import (
 
 	agentcrypto "github.com/fclairamb/solidping/server/internal/agents"
 	"github.com/fclairamb/solidping/server/internal/checkworker/checkjobsvc"
+	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/notifier"
 )
 
@@ -92,3 +93,11 @@ const (
 	NewBootBurst  = newBootBurst
 	NewBootWindow = newBootWindow
 )
+
+// CompareReach reports whether one allows something other does not, and whether
+// it is the wider of the two.
+func CompareReach(one, other *models.AgentLANAccess) (bool, bool) {
+	left, right := reachOf(one), reachOf(other)
+
+	return left.allowsMoreThan(&right), left.width() > right.width()
+}
