@@ -120,7 +120,10 @@ type Incident struct {
 	Details     JSONMap        `bun:"details,type:jsonb,nullzero"`
 	// CheckGroupUID is set on group incidents — NULL keeps the existing per-check semantics.
 	CheckGroupUID *string `bun:"check_group_uid"`
-	// CausedByIncidentUID points to the root-cause incident this one was rolled up under.
+	// CausedByIncidentUID points to the root-cause incident this one was rolled
+	// up under. On an outage that followed a degraded incident of the same check
+	// it points at that incident instead: provenance, not a rollup, so a set
+	// value alone never means "rolled up".
 	CausedByIncidentUID *string `bun:"caused_by_incident_uid"`
 	// PagingSuppressed gates notifications and escalation: TRUE = skip.
 	PagingSuppressed bool `bun:"paging_suppressed,notnull"`

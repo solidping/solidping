@@ -17,6 +17,23 @@ export function incidentKindOf(kind: string | undefined | null): IncidentKind {
     : "check";
 }
 
+/**
+ * Whether `cause` is the degraded incident that `incident`, an outage of the
+ * same check, followed. The API links the two with the same
+ * `causedByIncidentUid` as a rollup, but nothing was held back: the outage is a
+ * root one and paged on its own.
+ */
+export function isDegradedPrecursor(
+  cause: Pick<IncidentDetail, "kind" | "checkUid"> | undefined,
+  incident: Pick<IncidentDetail, "checkUid">,
+): boolean {
+  return (
+    cause?.kind === "degraded" &&
+    !!cause.checkUid &&
+    cause.checkUid === incident.checkUid
+  );
+}
+
 // One place for the per-kind text colour so the kind chip, the incidents
 // list's "ongoing · 8m" text and the design reference never drift apart.
 const KIND_TEXT_CLASS: Record<IncidentKind, string> = {

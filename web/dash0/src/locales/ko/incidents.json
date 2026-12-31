@@ -253,7 +253,8 @@
   "rollup": {
     "causedByActive": "<strong>{{parent}}</strong> 인시던트에 통합되어 있습니다. 근본 원인이 열려 있는 동안 온콜 알림은 보내지 않습니다.",
     "parentLoading": "근본 원인 인시던트",
-    "causedByPast": "이 인시던트는 {{resolvedAt}}까지 {{parent}}에 통합되어 있었고 그때 온콜 알림이 발송되었습니다.",
+    "causedByPast": "이 인시던트는 {{resolvedAt}}까지 <strong>{{parent}}</strong>에 통합되어 있었고 그때 온콜 알림이 발송되었습니다.",
+    "causedByDegraded": "이 체크는 다운되기 전에 성능이 저하된 상태였습니다. <cause>성능 저하 인시던트 보기</cause>.",
     "blastRadiusTitle": "영향 범위 ({{count}}개 영향)",
     "blastRadiusFooter": "이 인시던트가 해결될 때 여전히 다운 상태인 하위 항목에서 온콜 알림이 발송됩니다.",
     "blastRadiusEmpty": "현재 이 인시던트에 통합된 하위 인시던트가 없습니다.",

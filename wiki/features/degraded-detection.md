@@ -140,7 +140,10 @@ deliberate differences from a check outage:
 degraded incident resolves with `resolution_type = "escalated"` and the outage's
 `caused_by_incident_uid` points back at it — provenance, not suppression
 (`paging_suppressed` stays false, and the pointer is only written when rollup has
-not already claimed that column for a real parent). Nothing keyed on `kind` ever
+not already claimed that column for a real parent). Readers of the column must
+tell the two apart by the cause (`kind = degraded`, same check): the dependency
+tree's rolled-up flag and the blast radius ignore it, and the incident page links
+to it as the degraded episode that came before. Nothing keyed on `kind` ever
 has to cope with a kind changing mid-life. When the outage resolves, the
 evaluator simply runs again.
 
