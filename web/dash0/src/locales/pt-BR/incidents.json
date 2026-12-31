@@ -253,7 +253,8 @@
   "rollup": {
     "causedByActive": "Consolidado no incidente <strong>{{parent}}</strong> — o acionamento está suprimido enquanto a causa raiz está aberta.",
     "parentLoading": "o incidente de causa raiz",
-    "causedByPast": "Este incidente foi consolidado sob {{parent}} até {{resolvedAt}}. O acionamento disparou naquele momento.",
+    "causedByPast": "Este incidente foi consolidado sob <strong>{{parent}}</strong> até {{resolvedAt}}. O acionamento disparou naquele momento.",
+    "causedByDegraded": "Este monitor estava degradado antes de ficar indisponível. <cause>Ver o incidente degradado</cause>.",
     "blastRadiusTitle": "Raio de impacto ({{count}} afetados)",
     "blastRadiusFooter": "O acionamento disparará para qualquer monitor filho ainda em baixo quando este incidente for resolvido.",
     "blastRadiusEmpty": "Nenhum incidente filho consolidado sob este no momento.",

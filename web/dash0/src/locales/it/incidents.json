@@ -253,7 +253,8 @@
   "rollup": {
     "causedByActive": "Riportato sotto l'incidente <strong>{{parent}}</strong>: le chiamate in pagina sono sospese finché la causa principale è aperta.",
     "parentLoading": "l'incidente della causa principale",
-    "causedByPast": "Questo incidente è stato riportato sotto {{parent}} fino a {{resolvedAt}}. Le chiamate in pagina sono partite allora.",
+    "causedByPast": "Questo incidente è stato riportato sotto <strong>{{parent}}</strong> fino a {{resolvedAt}}. Le chiamate in pagina sono partite allora.",
+    "causedByDegraded": "Questo controllo aveva prestazioni degradate prima di andare fuori servizio. <cause>Vedi l'incidente di prestazioni degradate</cause>.",
     "blastRadiusTitle": "Raggio d'azione ({{count}} interessati)",
     "blastRadiusFooter": "Le chiamate in pagina partiranno per ogni elemento figlio ancora non disponibile quando questo incidente si risolve.",
     "blastRadiusEmpty": "Nessun incidente figlio attualmente riportato sotto questo.",

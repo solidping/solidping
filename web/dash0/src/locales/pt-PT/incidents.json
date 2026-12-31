@@ -253,7 +253,8 @@
   "rollup": {
     "causedByActive": "Agregado no incidente <strong>{{parent}}</strong> — a chamada está suprimida enquanto a causa raiz estiver aberta.",
     "parentLoading": "o incidente de causa raiz",
-    "causedByPast": "Este incidente foi agregado sob {{parent}} até {{resolvedAt}}. A chamada disparou nessa altura.",
+    "causedByPast": "Este incidente foi agregado sob <strong>{{parent}}</strong> até {{resolvedAt}}. A chamada disparou nessa altura.",
+    "causedByDegraded": "Este monitor estava degradado antes de ficar indisponível. <cause>Ver o incidente degradado</cause>.",
     "blastRadiusTitle": "Raio de impacto ({{count}} afetados)",
     "blastRadiusFooter": "A chamada disparará para qualquer monitor filho ainda em baixo quando este incidente for resolvido.",
     "blastRadiusEmpty": "Nenhum incidente filho agregado sob este neste momento.",

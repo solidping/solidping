@@ -34,7 +34,8 @@ type IncidentFlag struct {
 	// for the check.
 	Open bool
 	// RolledUp is true when that incident is a rollup child
-	// (caused_by_incident_uid set) or paging-suppressed.
+	// (caused_by_incident_uid set) or paging-suppressed. An outage that follows
+	// a degraded incident of the same check is not a rollup child.
 	RolledUp bool
 }
 
