@@ -1217,6 +1217,7 @@
     "nothing": "nada",
     "silentSuffixParen": "(silencioso)",
     "silentSuffixDash": "— silencioso",
+    "inherit": "Herdar",
     "inheritCurrently": "Herdar — atualmente: {{name}}",
     "policy": "Política de escalonamento",
     "policies": "Políticas",

@@ -1217,6 +1217,7 @@
     "nothing": "niente",
     "silentSuffixParen": "(silenzioso)",
     "silentSuffixDash": ": silenzioso",
+    "inherit": "Eredita",
     "inheritCurrently": "Eredita: attualmente {{name}}",
     "policy": "Criterio di escalation",
     "policies": "Criteri",

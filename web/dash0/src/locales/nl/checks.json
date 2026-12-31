@@ -1217,6 +1217,7 @@
     "nothing": "niets",
     "silentSuffixParen": "(stil)",
     "silentSuffixDash": "(stil)",
+    "inherit": "Overnemen",
     "inheritCurrently": "Overnemen, nu: {{name}}",
     "policy": "Escalatiebeleid",
     "policies": "Beleid",

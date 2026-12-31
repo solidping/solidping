@@ -6795,6 +6795,8 @@ export function useUpdateOrgSettings(org: string) {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["org-settings", org] });
+      // The policies list carries which one is the default (isDefault).
+      queryClient.invalidateQueries({ queryKey: ["escalationPolicies", org] });
     },
   });
 }
@@ -7992,6 +7994,8 @@ export interface EscalationPolicy {
   usageCheckCount?: number;
   /** Groups referencing this policy — list response only (delete-guard). */
   usageGroupCount?: number;
+  /** The organization's default policy — list response only. */
+  isDefault?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }

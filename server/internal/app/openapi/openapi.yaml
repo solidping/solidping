@@ -27453,6 +27453,12 @@ components:
           description: >-
             Check groups directly referencing this policy. Present only on the
             list response.
+        isDefault:
+          type: boolean
+          description: >-
+            Whether this is the organization's default escalation policy,
+            readable by every role that can list the policies. Present only on
+            the list response.
         createdAt:
           type: string
           format: date-time

@@ -3485,7 +3485,10 @@ const showSlugFromNameOffer =
                 value={escalationPolicyUid}
                 onChange={setEscalationPolicyUid}
                 checkGroupUid={checkGroupUid}
-                checkGroups={checkGroups}
+                // Includes the groups created in this form, but stays
+                // undefined until the list is loaded: availableGroups turns
+                // that into [], which would read as loaded.
+                checkGroups={checkGroups ? availableGroups : undefined}
                 canCreatePolicy={!user?.isDemo}
               />
             </CardContent>
