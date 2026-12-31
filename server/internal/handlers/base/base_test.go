@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
+	"syscall"
 	"testing"
 	"time"
 
@@ -200,6 +204,11 @@ func TestHandlerBase_WriteInternalErrorTransientIs503(t *testing.T) {
 		"net timeout":    fmt.Errorf("query: %w", &net.OpError{Op: "read", Err: timeoutError{}}),
 		"deadline":       fmt.Errorf("query: %w", context.DeadlineExceeded),
 		"query canceled": fmt.Errorf("query: %w", pgFakeError{code: "57014"}),
+		"admin shutdown": fmt.Errorf("query: %w", pgFakeError{code: "57P01"}),
+		"crash shutdown": fmt.Errorf("query: %w", pgFakeError{code: "57P02"}),
+		"starting up":    fmt.Errorf("query: %w", pgFakeError{code: "57P03"}),
+		"refused":        fmt.Errorf("query: %w", refusedDial()),
+		"bad connection": fmt.Errorf("query: %w", driver.ErrBadConn),
 	}
 
 	for name, cause := range cases {
@@ -219,6 +228,7 @@ func TestHandlerBase_WriteInternalErrorTransientIs503(t *testing.T) {
 
 			r.NoError(json.NewDecoder(rec.Body).Decode(&body))
 			r.Equal("SERVICE_BUSY", body.Code)
+			r.Empty(body.Detail, "the error text can hold the address of the database")
 			r.Equal(0, transport.Len())
 		})
 	}
@@ -247,6 +257,23 @@ func TestTransientDBErrorKind(t *testing.T) {
 	r.Equal(base.TransientKindNetTimeout,
 		base.TransientDBErrorKind(&net.OpError{Op: "read", Err: timeoutError{}}))
 	r.Equal(base.TransientKindQueryCanceled, base.TransientDBErrorKind(pgFakeError{code: "57014"}))
+
+	for _, code := range []string{"57P01", "57P02", "57P03"} {
+		r.Equal(base.TransientKindRestarting, base.TransientDBErrorKind(pgFakeError{code: code}), code)
+	}
+
+	// 57P04 is database_dropped: no retry brings it back.
+	r.Empty(base.TransientDBErrorKind(pgFakeError{code: "57P04"}))
+
+	r.Equal(base.TransientKindBadConn, base.TransientDBErrorKind(driver.ErrBadConn))
+	r.Equal(base.TransientKindConnRefused, base.TransientDBErrorKind(refusedDial()))
+
+	// Another service refused, reached over HTTP: not the database.
+	r.Empty(base.TransientDBErrorKind(&url.Error{Op: "Get", URL: "http://acme.example", Err: refusedDial()}))
+}
+
+func refusedDial() error {
+	return &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 }
 
 type timeoutError struct{}
@@ -346,7 +373,7 @@ func TestHandlerBase_WriteInternalErrorOnEndedContext(t *testing.T) {
 			r.Equal(tc.wantEvents, transport.Len())
 
 			if tc.wantWarn {
-				r.Contains(logs.String(), "Database too slow, answering 503")
+				r.Contains(logs.String(), "Database unavailable or too slow, answering 503")
 			} else {
 				r.Empty(logs.String())
 			}
