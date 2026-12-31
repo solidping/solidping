@@ -421,7 +421,7 @@ func (s *Service) completePendingLogin(
 	// Name the org only when there is a request an admin can act on.
 	pendingOrgSlug := ""
 	if s.loginJoinRequestSuppressedReason(org) == "" &&
-		db.CheckNotDeprovisioned(ctx, s.db, org.UID, user.UID) == nil {
+		db.CheckNotDeprovisioned(ctx, s.db, org.UID, user) == nil {
 		pendingOrgSlug = org.Slug
 	}
 
@@ -595,7 +595,7 @@ func (s *Service) pendingSession(
 func (s *Service) createLoginMembership(
 	ctx context.Context, orgUID string, user *models.User, role models.MemberRole, inviterUID, source string,
 ) (*models.OrganizationMember, error) {
-	if err := db.CheckNotDeprovisioned(ctx, s.db, orgUID, user.UID); err != nil {
+	if err := db.CheckNotDeprovisioned(ctx, s.db, orgUID, user); err != nil {
 		return nil, err
 	}
 
@@ -1155,7 +1155,7 @@ func (s *Service) settleWithoutMembership(
 	// The organization's identity provider took this person's access away over
 	// SCIM (spec 2026-12-30-03): no rule lets them back in, and no admin is
 	// asked to.
-	refused, err := s.deprovisioned(ctx, org.UID, user.UID)
+	refused, err := s.deprovisioned(ctx, org.UID, user)
 
 	return refused, refused, err
 }

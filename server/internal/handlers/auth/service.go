@@ -3356,7 +3356,7 @@ func (s *Service) autoJoinMatchingOrgs(ctx context.Context, user *models.User) {
 		}
 
 		// The org's identity provider removed this person: no auto-join.
-		if err := db.CheckNotDeprovisioned(ctx, s.db, *param.OrganizationUID, userUID); err != nil {
+		if err := db.CheckNotDeprovisioned(ctx, s.db, *param.OrganizationUID, user); err != nil {
 			slog.InfoContext(ctx, "Skipping auto-join, deprovisioned by the identity provider",
 				"orgUID", *param.OrganizationUID, "userUID", userUID, "error", err)
 
@@ -4759,14 +4759,15 @@ func (s *Service) GetInviteInfo(ctx context.Context, token string) (*InviteInfoR
 	}, nil
 }
 
-// checkInviteeNotRemoved refuses an invitation to an account that the identity
-// provider took out of the organization. A new invitee (nil user) has none.
-func (s *Service) checkInviteeNotRemoved(ctx context.Context, user *models.User, orgUID string) error {
+// checkInviteeNotRemoved refuses an invitation to a person that the identity
+// provider took out of the organization. A new invitee (nil user) has no account
+// yet: the invited address tells who they are.
+func (s *Service) checkInviteeNotRemoved(ctx context.Context, user *models.User, address, orgUID string) error {
 	if user == nil {
-		return nil
+		user = &models.User{Email: address}
 	}
 
-	return db.CheckNotDeprovisioned(ctx, s.db, orgUID, user.UID)
+	return db.CheckNotDeprovisioned(ctx, s.db, orgUID, user)
 }
 
 // AcceptInvite accepts an invitation and creates/authenticates the user.
@@ -4814,7 +4815,7 @@ func (s *Service) AcceptInvite(ctx context.Context, req AcceptInviteRequest, cal
 		}
 	}
 
-	if err = s.checkInviteeNotRemoved(ctx, user, matchedOrg.UID); err != nil {
+	if err = s.checkInviteeNotRemoved(ctx, user, inviteEmail, matchedOrg.UID); err != nil {
 		return nil, err
 	}
 

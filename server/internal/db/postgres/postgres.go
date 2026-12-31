@@ -389,17 +389,8 @@ func (s *Service) Initialize(ctx context.Context) error {
 		return migrateErr
 	}
 
-	// Data half of 024's hash-user-tokens section; idempotent, and must run
-	// before anything reads or writes user_tokens (spec 2026-09-25-23).
-	if _, hashErr := db.HashPlaintextUserTokens(ctx, s.db); hashErr != nil {
-		return hashErr
-	}
-
-	// Data half of the hash-tokens-at-rest work (issue #1641): subscriber
-	// confirm/unsubscribe tokens and iCal feed secrets. Idempotent, same
-	// contract as above.
-	if _, hashErr := db.HashPlaintextPresentedTokens(ctx, s.db); hashErr != nil {
-		return hashErr
+	if dataErr := db.RunMigrationDataSteps(ctx, s.db); dataErr != nil {
+		return dataErr
 	}
 
 	// Record what this boot just applied.

@@ -1,6 +1,7 @@
 package models
 
 import (
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -58,4 +59,37 @@ func NewSCIMUser(orgUID, userUID, userName string) *SCIMUser {
 // away. A nil record means that it never managed them.
 func (u *SCIMUser) Deprovisioned() bool {
 	return u != nil && (!u.Active || u.DeletedAt != nil)
+}
+
+// SCIMUserAddress is an address that names a SCIM user: the userName, the email
+// the identity provider sent, or the one of the linked account. It outlives the
+// account, so a removed person is recognized under a new one.
+type SCIMUserAddress struct {
+	bun.BaseModel `bun:"table:scim_user_addresses,alias:scim_user_address"`
+
+	SCIMUserUID     string `bun:"scim_user_uid,pk"`
+	OrganizationUID string `bun:"organization_uid,notnull"`
+	// Address is normalized, see NormalizeSCIMAddress.
+	Address string `bun:"address,pk"`
+}
+
+// NormalizeSCIMAddress is the form two addresses are compared in to tell whether
+// they reach the same person: trimmed, lower case, without the +tag of the local
+// part. Dots stay: ignoring them is specific to one mail provider, and would
+// confuse two people elsewhere. It returns "" for what is not an address, such
+// as an opaque userName.
+func NormalizeSCIMAddress(raw string) string {
+	address := strings.ToLower(strings.TrimSpace(raw))
+
+	at := strings.LastIndex(address, "@")
+	if at <= 0 || at == len(address)-1 || strings.ContainsAny(address, " \t\r\n") {
+		return ""
+	}
+
+	local, domain := address[:at], address[at:]
+	if tag := strings.Index(local, "+"); tag > 0 {
+		local = local[:tag]
+	}
+
+	return local + domain
 }

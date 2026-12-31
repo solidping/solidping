@@ -23,12 +23,12 @@ import (
 const signupMethodSCIM = "scim"
 
 // deprovisioned reports whether the organization's identity provider took the
-// access of this account away: a sign-in then ends without a membership.
-func (s *Service) deprovisioned(ctx context.Context, orgUID, userUID string) (bool, error) {
-	err := db.CheckNotDeprovisioned(ctx, s.db, orgUID, userUID)
+// access of this person away: a sign-in then ends without a membership.
+func (s *Service) deprovisioned(ctx context.Context, orgUID string, user *models.User) (bool, error) {
+	err := db.CheckNotDeprovisioned(ctx, s.db, orgUID, user)
 	if errors.Is(err, db.ErrDeprovisioned) {
 		slog.InfoContext(ctx, "login refused by the org: deprovisioned by its identity provider",
-			"orgUID", orgUID, "userUID", userUID)
+			"orgUID", orgUID, "userUID", user.UID)
 
 		return true, nil
 	}

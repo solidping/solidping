@@ -39,6 +39,11 @@ func (s *Service) GetSCIMUserByAccount(ctx context.Context, orgUID, userUID stri
 	return db.GetSCIMUserByAccountOn(ctx, s.db, orgUID, userUID)
 }
 
+// ListSCIMUsersByAddress lists the SCIM users a normalized address names, removed ones included.
+func (s *Service) ListSCIMUsersByAddress(ctx context.Context, orgUID, address string) ([]*models.SCIMUser, error) {
+	return db.ListSCIMUsersByAddressOn(ctx, s.db, orgUID, address)
+}
+
 // ListSCIMUsers lists the SCIM users that were not deleted, oldest first.
 func (s *Service) ListSCIMUsers(
 	ctx context.Context, orgUID string, filter db.SCIMUserFilter,

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -14,6 +15,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/email"
+	"github.com/fclairamb/solidping/server/internal/handlers/auth"
 )
 
 // SCIM provisioning (spec 2026-12-30-03) through the real routes, with the
@@ -838,4 +840,234 @@ func TestSCIMRemovedPersonCannotSignBackIn(t *testing.T) {
 	member, _, err = env.server.authService.JoinOrgViaLogin(ctx, env.org, other)
 	r.NoError(err)
 	r.NotNil(member)
+}
+
+// scimReturn is an organization that lets in anybody at acme.com, and whose
+// identity provider removed alice@acme.com.
+type scimReturn struct {
+	*scimEnv
+	aliceID string
+	alice   *models.User
+}
+
+func newSCIMReturn(t *testing.T) *scimReturn {
+	t.Helper()
+
+	env := newSCIMEnv(t)
+	id := env.provision("Alice@acme.com")
+
+	alice, err := env.server.dbService.GetUserByEmail(t.Context(), "alice@acme.com")
+	require.NoError(t, err)
+	require.NoError(t, env.server.dbService.SetOrgParameter(
+		t.Context(), env.org.UID, "registration.email_pattern", `(?i)^.*@acme\.com$`, false))
+
+	env.mustSCIM(http.StatusOK, http.MethodPatch, "/Users/"+id, oktaDeactivate)
+
+	return &scimReturn{scimEnv: env, aliceID: id, alice: alice}
+}
+
+func (e *scimReturn) deleteAliceAccount() {
+	e.t.Helper()
+
+	require.NoError(e.t, e.server.authService.DeleteAccount(
+		e.t.Context(), e.alice.UID, auth.DeleteAccountRequest{Email: e.alice.Email}))
+}
+
+// newAccount creates a verified account without going through a sign-up.
+func (e *scimReturn) newAccount(email string) *models.User {
+	e.t.Helper()
+
+	user := models.NewUser(email)
+	now := time.Now()
+	user.EmailVerifiedAt = &now
+	require.NoError(e.t, e.server.dbService.CreateUser(e.t.Context(), user))
+
+	return user
+}
+
+// callAuth sends a request to /api/v1/auth, signed in when the user is not nil.
+func (e *scimReturn) callAuth(path string, user *models.User, body string) (int, map[string]any) {
+	e.t.Helper()
+
+	req, err := http.NewRequestWithContext(
+		e.t.Context(), http.MethodPost, e.ts.URL+"/api/v1/auth"+path, strings.NewReader(body))
+	require.NoError(e.t, err)
+	req.Header.Set("Content-Type", "application/json")
+
+	if user != nil {
+		req.Header.Set("Authorization", "Bearer "+mintTestToken(e.t, e.server, user.UID, "", "", false))
+	}
+
+	resp, err := e.ts.Client().Do(req)
+	require.NoError(e.t, err)
+
+	defer func() { _ = resp.Body.Close() }()
+
+	out := map[string]any{}
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+
+	return resp.StatusCode, out
+}
+
+// TestSCIMRemovedPersonSignsUpAgain: a new account at the address of a removed
+// person joins nothing on its own (spec 2026-12-31-04).
+//
+//nolint:paralleltest // signUp installs the process-wide operator notice dispatcher
+func TestSCIMRemovedPersonSignsUpAgain(t *testing.T) {
+	cases := []struct {
+		name, email   string
+		deleteAccount bool
+		joins         bool
+	}{
+		{name: "same address, after deleting the account", email: "alice@acme.com", deleteAccount: true},
+		{name: "other case, after deleting the account", email: "ALICE@Acme.com", deleteAccount: true},
+		{name: "tagged address", email: "alice+again@acme.com"},
+		{name: "tagged address, after deleting the account", email: "Alice+again@acme.com", deleteAccount: true},
+		{name: "somebody else", email: "carol@acme.com", joins: true},
+		{name: "a dot makes somebody else", email: "al.ice@acme.com", joins: true},
+	}
+
+	for i := range cases {
+		testCase := &cases[i]
+
+		t.Run(testCase.name, func(t *testing.T) {
+			r := require.New(t)
+			env := newSCIMReturn(t)
+
+			if testCase.deleteAccount {
+				env.deleteAliceAccount()
+			}
+
+			// The same rule in an organization that has no identity provider.
+			free := models.NewOrganization("free-org", "Free")
+			r.NoError(env.server.dbService.CreateOrganization(t.Context(), free))
+			r.NoError(env.server.dbService.SetOrgParameter(
+				t.Context(), free.UID, "registration.email_pattern", `(?i)^.*@acme\.com$`, false))
+
+			env.server.config.Auth.RegistrationEmailPattern = ".*"
+			user := signUp(t.Context(), t, env.server, testCase.email)
+			r.NotEqual(env.alice.UID, user.UID)
+
+			_, err := env.server.dbService.GetMemberByUserAndOrg(t.Context(), user.UID, free.UID)
+			r.NoError(err, "no identity provider removed them there")
+
+			if testCase.joins {
+				r.NotNil(env.member(user.Email))
+
+				return
+			}
+
+			r.Nil(env.member(user.Email))
+
+			member, pending, err := env.server.authService.JoinOrgViaLogin(t.Context(), env.org, user)
+			r.NoError(err)
+			r.Nil(member)
+			r.True(pending)
+		})
+	}
+}
+
+// TestSCIMRemovedPersonNewAccountIsRefused: nobody lets the new account in
+// without the identity provider, and the identity provider can.
+func TestSCIMRemovedPersonNewAccountIsRefused(t *testing.T) {
+	t.Parallel()
+
+	env := newSCIMReturn(t)
+	r := require.New(t)
+
+	const code = "MEMBER_DEPROVISIONED"
+
+	invite := func(address string) string {
+		status, out := env.call(http.MethodPost, "/invitations", env.ownerToken,
+			`{"email":"`+address+`","role":"user","expiresIn":"24h"}`)
+		r.Equal(http.StatusCreated, status, out)
+
+		token, _ := out["token"].(string)
+		r.NotEmpty(token)
+
+		return token
+	}
+	accept := func(address string, user *models.User) {
+		status, out := env.callAuth("/accept-invite", user,
+			`{"token":"`+invite(address)+`","name":"Alice","password":"supersecret123"}`)
+		r.Equal(http.StatusConflict, status, out)
+		r.Equal(code, out["code"])
+	}
+
+	env.deleteAliceAccount()
+
+	// No account yet: the invited address tells who it is, and none is created.
+	accept("alice+new@acme.com", nil)
+	_, err := env.server.dbService.GetUserByEmail(t.Context(), "alice+new@acme.com")
+	r.ErrorIs(err, sql.ErrNoRows)
+
+	again := env.newAccount("alice@acme.com")
+	accept("alice@acme.com", again)
+
+	status, out := env.callAuth("/membership-requests", again, `{"orgSlug":"`+env.org.Slug+`"}`)
+	r.Equal(http.StatusConflict, status, out)
+	r.Equal(code, out["code"])
+
+	request := models.NewMembershipRequest(env.org.UID, again.UID, nil)
+	r.NoError(env.server.dbService.CreateMembershipRequest(t.Context(), request))
+	status, out = env.call(http.MethodPost, "/membership-requests/"+request.UID+"/approve", env.ownerToken, `{}`)
+	r.Equal(http.StatusConflict, status, out)
+	r.Equal(code, out["code"])
+
+	status, out = env.call(http.MethodPost, "/members", env.ownerToken, `{"email":"alice@acme.com","role":"user"}`)
+	r.Equal(http.StatusConflict, status, out)
+	r.Equal(code, out["code"])
+	r.Nil(env.member("alice@acme.com"))
+
+	// The identity provider gives the access back: the new account is a member,
+	// and the address is no longer refused.
+	env.mustSCIM(http.StatusOK, http.MethodPatch, "/Users/"+env.aliceID, activate)
+	env.requireRole("alice@acme.com", models.MemberRoleUser)
+
+	other := env.newAccount("alice+phone@acme.com")
+	member, _, err := env.server.authService.JoinOrgViaLogin(t.Context(), env.org, other)
+	r.NoError(err)
+	r.NotNil(member)
+}
+
+// TestSCIMPersonCreatedAgainWithAnotherAccount: deleted then created again at the
+// identity provider, a person has two records, and the active one decides.
+func TestSCIMPersonCreatedAgainWithAnotherAccount(t *testing.T) {
+	t.Parallel()
+
+	env := newSCIMReturn(t)
+	r := require.New(t)
+
+	env.mustSCIM(http.StatusNoContent, http.MethodDelete, "/Users/"+env.aliceID, ``)
+	env.deleteAliceAccount()
+
+	again := env.newAccount("alice+again@acme.com")
+	member, _, err := env.server.authService.JoinOrgViaLogin(t.Context(), env.org, again)
+	r.NoError(err)
+	r.Nil(member)
+
+	r.NotEqual(env.aliceID, env.provision("alice@acme.com"))
+	env.requireRole("alice@acme.com", models.MemberRoleUser)
+
+	member, _, err = env.server.authService.JoinOrgViaLogin(t.Context(), env.org, again)
+	r.NoError(err)
+	r.NotNil(member)
+}
+
+// TestApproveRequestOfADeletedAccount: an account deleted since it asked gets no
+// membership.
+func TestApproveRequestOfADeletedAccount(t *testing.T) {
+	t.Parallel()
+
+	env := newSCIMReturn(t)
+	r := require.New(t)
+
+	carol := env.newAccount("carol@acme.com")
+	request := models.NewMembershipRequest(env.org.UID, carol.UID, nil)
+	r.NoError(env.server.dbService.CreateMembershipRequest(t.Context(), request))
+	r.NoError(env.server.authService.DeleteAccount(
+		t.Context(), carol.UID, auth.DeleteAccountRequest{Email: carol.Email}))
+
+	status, out := env.call(http.MethodPost, "/membership-requests/"+request.UID+"/approve", env.ownerToken, `{}`)
+	r.Equal(http.StatusNotFound, status, out)
 }

@@ -66,7 +66,12 @@ func (s *Service) refuseMembershipRequest(ctx context.Context, org *models.Organ
 		return ErrAlreadyAMember
 	}
 
-	return db.CheckNotDeprovisioned(ctx, s.db, org.UID, userUID)
+	user, err := s.db.GetUser(ctx, userUID)
+	if err != nil {
+		return fmt.Errorf("get the requester: %w", err)
+	}
+
+	return db.CheckNotDeprovisioned(ctx, s.db, org.UID, user)
 }
 
 // CreateMembershipRequest opens (or re-opens) a pending request.
@@ -254,7 +259,17 @@ func (s *Service) ApproveMembershipRequest(
 		return ErrRequestNotFound
 	}
 
-	if err := db.CheckNotDeprovisioned(ctx, s.db, org.UID, request.UserUID); err != nil {
+	requester, err := s.db.GetUser(ctx, request.UserUID)
+	if err != nil {
+		// The requester deleted their account since.
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrRequestNotFound
+		}
+
+		return err
+	}
+
+	if err := db.CheckNotDeprovisioned(ctx, s.db, org.UID, requester); err != nil {
 		return err
 	}
 

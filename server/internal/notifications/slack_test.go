@@ -1624,6 +1624,10 @@ func (m *mockDBService) GetSCIMUserByAccount(_ context.Context, _, _ string) (*m
 	panic("not implemented")
 }
 
+func (m *mockDBService) ListSCIMUsersByAddress(_ context.Context, _, _ string) ([]*models.SCIMUser, error) {
+	panic("not implemented")
+}
+
 func (m *mockDBService) ListSCIMUsers(_ context.Context, _ string, _ db.SCIMUserFilter) ([]*models.SCIMUser, error) {
 	panic("not implemented")
 }
