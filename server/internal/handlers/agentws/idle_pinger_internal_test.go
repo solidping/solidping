@@ -113,8 +113,13 @@ func TestIdleAwarePingerProbesOnlyASilentAgent(t *testing.T) {
 			clientCtx := client.CloseRead(ctx)
 
 			// Busy: a frame every 100ms for longer than the offline delay.
+			// lastFrame is taken before the write: the server hears the frame later,
+			// so the silence measured from it is never too short, whatever the load.
+			var lastFrame time.Time
+
 			busyUntil := time.Now().Add(offlineAfter + window)
 			for time.Now().Before(busyUntil) {
+				lastFrame = time.Now()
 				r.NoError(wsjson.Write(clientCtx, client, agentcrypto.ClientFrame{Type: agentcrypto.MsgTypeClaim}))
 				time.Sleep(100 * time.Millisecond)
 			}
@@ -125,10 +130,9 @@ func TestIdleAwarePingerProbesOnlyASilentAgent(t *testing.T) {
 			// beat the half-window timer is the legacy state machine's business,
 			// and timing-dependent under load.)
 			before := pings.Load()
-			silentSince := time.Now()
 
 			r.Eventually(func() bool { return pings.Load() > before }, 20*time.Second, 10*time.Millisecond)
-			r.GreaterOrEqual(time.Since(silentSince)+150*time.Millisecond, tc.minSilence,
+			r.GreaterOrEqual(time.Since(lastFrame), tc.minSilence,
 				"a ping sent while the phone sleeps would break its connection")
 
 			r.Eventually(func() bool { return pings.Load()-before >= 2 }, 20*time.Second, 10*time.Millisecond,
