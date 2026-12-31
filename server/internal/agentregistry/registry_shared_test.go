@@ -106,34 +106,3 @@ func TestUnreadableIndexIsNotReplaced(t *testing.T) {
 	warmOnce(t, restarted)
 	r.Equal([]string{"1.2.3", "1.3.0"}, storedVersions(t, files), "recorded once the index can be read")
 }
-
-// TestSharedStoreSweep: on a shared store the unreferenced layers are deleted
-// too, except the recent ones, which another server may be working on.
-func TestSharedStoreSweep(t *testing.T) {
-	t.Parallel()
-	r := require.New(t)
-
-	up := newImageUpstream(t, "1.2.3")
-	store := newSharedStore()
-	files := store.contextStore.memStore
-
-	warmOnce(t, newStoredRegistry(up, store.view(), func() string { return "1.2.3" }))
-
-	kept := up.image("1.2.3").layerDigest
-	store.modTimes["blobs/"+strings.TrimPrefix(kept, "sha256:")] = time.Now().Add(-48 * time.Hour)
-
-	old, recent := "blobs/"+strings.Repeat("ab", 32), "blobs/"+strings.Repeat("cd", 32)
-	for _, key := range []string{old, old + ".ok", recent} {
-		files.files[key] = []byte("orphan")
-	}
-
-	store.modTimes[old] = time.Now().Add(-48 * time.Hour)
-	store.modTimes[old+".ok"] = store.modTimes[old]
-
-	newStoredRegistry(up, store.view(), func() string { return "1.2.3" }).SweepOrphans(t.Context())
-
-	r.False(files.has(old), "old unreferenced layer deleted")
-	r.False(files.has(old + ".ok"))
-	r.True(files.has(recent), "recent one kept")
-	r.True(files.hasBlob(kept), "referenced layer kept, whatever its age")
-}

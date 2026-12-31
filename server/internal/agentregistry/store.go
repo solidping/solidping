@@ -97,13 +97,11 @@ const (
 	// leave on the volume: the larger of 512 MiB and a tenth of the volume.
 	minFreeBytes   = 512 << 20
 	minFreeDivisor = 10
-	// staleTempAge is how old a temporary file of the store must be before
-	// the sweep deletes it: older than any download still running.
-	staleTempAge = 2 * blobDownloadTimeout
-	blobsDir     = "blobs"
-	// sharedOrphanAge is how old an unreferenced blob of a shared store must
-	// be before it is swept: another server may be working on it.
-	sharedOrphanAge = time.Hour
+	// sweepMinAge is how old a file of the store must be before the sweep
+	// deletes it: older than any download still running, in this process or in
+	// another replica sharing the store.
+	sweepMinAge = 2 * blobDownloadTimeout
+	blobsDir    = "blobs"
 )
 
 var (
@@ -334,6 +332,30 @@ func (r *Registry) writeIndex(ctx context.Context, body []byte, err error) bool 
 	return true
 }
 
+// readIndex reads the index from the store. A missing or malformed one is
+// empty; an error means the store could not be read, so what it holds is
+// unknown.
+func (r *Registry) readIndex(ctx context.Context) (*storeIndex, error) {
+	index := newStoreIndex()
+
+	body, err := r.readStored(ctx, indexKey)
+	if isNotStored(err) {
+		return index, nil
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	if json.Unmarshal(body, index) != nil || index.Versions == nil {
+		r.logger.WarnContext(ctx, "the agent image index is unreadable, starting from an empty one")
+
+		index = newStoreIndex()
+	}
+
+	return index, nil
+}
+
 // loadIndex returns the store's index, read once: good enough to serve from.
 // A change goes through updateIndex. When the index cannot be read, the empty
 // one returned is not kept, so the next call reads the store again.
@@ -376,18 +398,8 @@ func (r *Registry) freshIndex(ctx context.Context) (*storeIndex, bool) {
 		return r.index, true
 	}
 
-	index := newStoreIndex()
-
-	body, err := r.readStored(ctx, indexKey)
-
-	switch {
-	case err == nil:
-		if json.Unmarshal(body, index) != nil || index.Versions == nil {
-			r.logger.WarnContext(ctx, "the agent image index is unreadable, starting from an empty one")
-
-			index = newStoreIndex()
-		}
-	case !isNotStored(err):
+	index, err := r.readIndex(ctx)
+	if err != nil {
 		r.warnFailure(ctx, "could not read the agent image index", err)
 
 		return nil, false
@@ -670,10 +682,9 @@ func (r *Registry) dropUnused(ctx context.Context) {
 
 // sweepOrphans deletes the blobs no indexed version references (left by a
 // lost or truncated index) and stale temporary files (a crash in the middle
-// of a write). Stores that cannot list are not swept, and nothing is deleted
-// when the index cannot be read. The files are listed before the index is
-// read: a version is recorded before its blobs are downloaded, so the index
-// then knows every listed blob another server is caching.
+// of a write), once older than sweepMinAge. The index is read again from the
+// store: another replica may have written it since. If it cannot be read,
+// nothing is deleted. Stores that cannot list are not swept.
 func (r *Registry) sweepOrphans(ctx context.Context) {
 	lister, ok := r.store.(Lister)
 	if !ok {
@@ -687,35 +698,32 @@ func (r *Registry) sweepOrphans(ctx context.Context) {
 		return
 	}
 
-	index, ok := r.freshIndex(ctx)
-	if !ok {
+	// Read after the listing: a version recorded in between is then known.
+	index, err := r.readIndex(ctx)
+	if err != nil {
+		r.warnFailure(ctx, "could not read the agent image index, not sweeping the cache", err)
+
 		return
 	}
 
-	shared := r.shared()
-
-	r.indexMu.Lock()
-
 	used := map[string]bool{}
+
 	for _, version := range index.Versions {
 		for digest := range version.Blobs {
 			used[strings.TrimPrefix(digest, "sha256:")] = true
 		}
 	}
 
-	r.indexMu.Unlock()
+	// Descending, so blobs/<hex>.ok goes before blobs/<hex>: a sweep cut short
+	// never leaves a blob marked complete without its bytes.
+	slices.SortFunc(files, func(a, b StoredFile) int { return strings.Compare(b.Name, a.Name) })
 
 	deleted := 0
 
 	for i := range files {
 		file := &files[i]
 
-		if strings.HasPrefix(file.Name, ".") {
-			if time.Since(file.ModTime) < staleTempAge {
-				continue
-			}
-		} else if used[strings.TrimSuffix(file.Name, ".ok")] ||
-			(shared && time.Since(file.ModTime) < sharedOrphanAge) {
+		if time.Since(file.ModTime) < sweepMinAge || used[strings.TrimSuffix(file.Name, ".ok")] {
 			continue
 		}
 
