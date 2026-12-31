@@ -3725,9 +3725,8 @@ func (s *Server) serveAppRoot(writer http.ResponseWriter, req *http.Request) err
 		return handlerBase.WriteError(writer, http.StatusNotFound, base.ErrorCodeNotFound, "API route not found")
 	}
 
-	// Redirect root to the operator dashboard
 	if req.URL.Path == "/" {
-		http.Redirect(writer, req, config.DashboardBasePath+"/", http.StatusFound)
+		s.serveHome(writer, req)
 
 		return nil
 	}

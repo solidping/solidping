@@ -6,7 +6,6 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/url"
 	"path"
@@ -20,6 +19,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/handlers/files"
 	"github.com/fclairamb/solidping/server/internal/handlers/statuspageassets"
 	"github.com/fclairamb/solidping/server/internal/handlers/statuspages"
+	"github.com/fclairamb/solidping/server/internal/httpx"
 	"github.com/fclairamb/solidping/server/internal/i18n"
 	"github.com/fclairamb/solidping/server/internal/statuspagecache"
 	"github.com/fclairamb/solidping/server/internal/statuspagekiosk"
@@ -212,12 +212,7 @@ func (s *Server) handlerWithCustomDomains(next http.Handler) http.Handler {
 // (dot-less) custom domain and fell through to the instance's own routing,
 // serving the dashboard under the customer's status hostname.
 func hostOnly(reqHost string) string {
-	host := reqHost
-	if h, _, err := net.SplitHostPort(reqHost); err == nil {
-		host = h
-	}
-
-	return strings.ToLower(strings.TrimSuffix(host, "."))
+	return httpx.HostOnly(reqHost)
 }
 
 // isReservedCustomHost reports whether a host is one of the instance's own
