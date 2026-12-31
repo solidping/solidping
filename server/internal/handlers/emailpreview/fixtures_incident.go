@@ -30,13 +30,13 @@ const (
 // fixtureStartedAt is when every fixture incident started: Jul 5, 10:00 UTC
 // of this year, so the ack link expires on fixtureAckExpiresAt and no preview
 // shows a year.
-func fixtureStartedAt() time.Time {
-	return fixtureAckExpiresAt().Add(-7 * 24 * time.Hour)
+func fixtureStartedAt(loc i18n.Locale) time.Time {
+	return fixtureAckExpiresAt(loc).Add(-7 * 24 * time.Hour)
 }
 
 // fixturePayload is an open check incident on the fixture check, failing from
 // one region of three.
-func fixturePayload(eventType string) *notifications.Payload {
+func fixturePayload(loc i18n.Locale, eventType string) *notifications.Payload {
 	name := fixtureCheckName
 
 	return &notifications.Payload{
@@ -46,7 +46,7 @@ func fixturePayload(eventType string) *notifications.Payload {
 			Config: models.JSONMap{"url": "https://api.acme.com/health"},
 		},
 		Incident: &models.Incident{
-			UID: fixtureIncidentUID, Number: fixtureIncidentNumber, StartedAt: fixtureStartedAt(),
+			UID: fixtureIncidentUID, Number: fixtureIncidentNumber, StartedAt: fixtureStartedAt(loc),
 			FailureCount: 3, RelapseCount: 1,
 			Details: models.JSONMap{"failure_reason": fixtureFailureCause},
 		},
@@ -75,12 +75,12 @@ func render(loc i18n.Locale, payload *notifications.Payload, ackURL string) map[
 // incidentFixture is shared by created/escalated/reopened: they read the same
 // field set.
 func incidentFixture(loc i18n.Locale) map[string]any {
-	return render(loc, fixturePayload(eventCreated), fixtureAckURL)
+	return render(loc, fixturePayload(loc, eventCreated), fixtureAckURL)
 }
 
 // resolvedIncidentFixture is the recovery after 15 minutes: nothing to ack.
 func resolvedIncidentFixture(loc i18n.Locale) map[string]any {
-	payload := fixturePayload(eventCreated)
+	payload := fixturePayload(loc, eventCreated)
 	resolve(payload, 15*time.Minute)
 
 	return render(loc, payload, "")
@@ -89,8 +89,8 @@ func resolvedIncidentFixture(loc i18n.Locale) map[string]any {
 // burnPayload is an SLO burn-rate alert: a burn incident IS an incident (same
 // ack link, same deep links) carrying the three deciding numbers in its
 // details, written the way the burn evaluator writes them.
-func burnPayload(eventType string) *notifications.Payload {
-	payload := fixturePayload(eventType)
+func burnPayload(loc i18n.Locale, eventType string) *notifications.Payload {
+	payload := fixturePayload(loc, eventType)
 	payload.Regions = nil
 	payload.Incident.Kind = models.IncidentKindSLOBurn
 	payload.Incident.Details = models.JSONMap{
@@ -104,7 +104,7 @@ func burnPayload(eventType string) *notifications.Payload {
 		"long_window_seconds":      3600.0,
 		"short_window_seconds":     300.0,
 		"budget_remaining_seconds": 5400.0,
-		"projected_exhaustion_at":  fixtureStartedAt().Add(4*time.Hour + 30*time.Minute).Format(time.RFC3339),
+		"projected_exhaustion_at":  fixtureStartedAt(loc).Add(4*time.Hour + 30*time.Minute).Format(time.RFC3339),
 		"target_pct":               99.9,
 	}
 
@@ -112,13 +112,13 @@ func burnPayload(eventType string) *notifications.Payload {
 }
 
 func burnIncidentFixture(loc i18n.Locale) map[string]any {
-	return render(loc, burnPayload(eventCreated), fixtureAckURL)
+	return render(loc, burnPayload(loc, eventCreated), fixtureAckURL)
 }
 
 // resolvedBurnIncidentFixture is the cleared alert: no ack, and a rate back
 // under the threshold.
 func resolvedBurnIncidentFixture(loc i18n.Locale) map[string]any {
-	payload := burnPayload(eventCreated)
+	payload := burnPayload(loc, eventCreated)
 	payload.Incident.Details["burn_rate_long"] = 1.2
 	resolve(payload, 15*time.Minute)
 
@@ -128,8 +128,8 @@ func resolvedBurnIncidentFixture(loc i18n.Locale) map[string]any {
 // degradedPayload is the degraded-detection notice (spec 2026-09-22-03) with
 // the motivating episode's numbers: 7 failures in 60 probes, 93.8%
 // availability, slow probes too, and a target that is up at this very moment.
-func degradedPayload() *notifications.Payload {
-	payload := fixturePayload(eventCreated)
+func degradedPayload(loc i18n.Locale) *notifications.Payload {
+	payload := fixturePayload(loc, eventCreated)
 	payload.Regions = nil
 	payload.Incident.Kind = models.IncidentKindDegraded
 	payload.Incident.Details = models.JSONMap{
@@ -145,8 +145,8 @@ func degradedPayload() *notifications.Payload {
 		"degraded_slow":             3.0,
 		"degraded_slow_window":      6.0,
 		"slow_threshold_ms":         1000.0,
-		"degraded_window_from":      fixtureStartedAt().Add(-53 * time.Minute).Format(time.RFC3339),
-		"degraded_window_to":        fixtureStartedAt().Format(time.RFC3339),
+		"degraded_window_from":      fixtureStartedAt(loc).Add(-53 * time.Minute).Format(time.RFC3339),
+		"degraded_window_to":        fixtureStartedAt(loc).Format(time.RFC3339),
 		"degraded_currently_up":     true,
 	}
 
@@ -154,13 +154,13 @@ func degradedPayload() *notifications.Payload {
 }
 
 func degradedIncidentFixture(loc i18n.Locale) map[string]any {
-	return render(loc, degradedPayload(), fixtureAckURL)
+	return render(loc, degradedPayload(loc), fixtureAckURL)
 }
 
 // resolvedDegradedIncidentFixture is the cleared half: the pattern stopped, so
 // there is nothing left to acknowledge.
 func resolvedDegradedIncidentFixture(loc i18n.Locale) map[string]any {
-	payload := degradedPayload()
+	payload := degradedPayload(loc)
 	resolve(payload, 53*time.Minute)
 
 	return render(loc, payload, "")
@@ -169,7 +169,7 @@ func resolvedDegradedIncidentFixture(loc i18n.Locale) map[string]any {
 // acknowledgedIncidentFixture is the "somebody took it" half of the lifecycle,
 // from Slack: the incident is still open, but there is no ack link left.
 func acknowledgedIncidentFixture(loc i18n.Locale) map[string]any {
-	payload := fixturePayload("incident.acknowledged")
+	payload := fixturePayload(loc, "incident.acknowledged")
 	acknowledgedAt := payload.Incident.StartedAt.Add(4 * time.Minute)
 	payload.Incident.AcknowledgedAt = &acknowledgedAt
 	payload.Acknowledgment = &notifications.AckInfo{ActorName: fixturePersonName, Via: fixtureChannel}
@@ -180,7 +180,7 @@ func acknowledgedIncidentFixture(loc i18n.Locale) map[string]any {
 // unacknowledgedIncidentFixture is the retraction: open and unowned again, so
 // the ack link IS present. Taking the incident from this mail is the point.
 func unacknowledgedIncidentFixture(loc i18n.Locale) map[string]any {
-	payload := fixturePayload("incident.unacknowledged")
+	payload := fixturePayload(loc, "incident.unacknowledged")
 	payload.Acknowledgment = &notifications.AckInfo{ActorName: fixturePersonName, Via: fixtureChannel}
 
 	return render(loc, payload, fixtureAckURL)
@@ -189,7 +189,7 @@ func unacknowledgedIncidentFixture(loc i18n.Locale) map[string]any {
 // reminderIncidentFixture is the third reminder of an incident open for
 // 1 h 15 min and still unacknowledged (spec 2026-10-12-16).
 func reminderIncidentFixture(loc i18n.Locale) map[string]any {
-	payload := fixturePayload("incident.reminder")
+	payload := fixturePayload(loc, "incident.reminder")
 	payload.ReminderSeq = 3
 
 	return notifications.IncidentEmailViewModel(loc, payload, fixtureAckURL, fixtureUnsubURL,
@@ -200,7 +200,7 @@ func reminderIncidentFixture(loc i18n.Locale) map[string]any {
 // from Slack, so the preview exercises the quote block's wrapping rather than
 // a single short line.
 func commentIncidentFixture(loc i18n.Locale) map[string]any {
-	payload := fixturePayload("incident.comment")
+	payload := fixturePayload(loc, "incident.comment")
 	payload.Comment = &notifications.CommentInfo{
 		AuthorName: "Bob Builder",
 		Source:     fixtureChannel,

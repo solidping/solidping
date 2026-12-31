@@ -146,19 +146,19 @@ var alertsExpectations = map[string]map[string][2]string{
 
 // alertsDates is, per template that shows dates, the fixture instants it
 // prints, so the test can check they are in the reader's zone and language.
-//
-//nolint:gochecknoglobals // read-only test table.
-var alertsDates = map[string][]time.Time{
-	"escalation.html":     {fixtureAlertTime(time.July, 5, 10, 0), fixtureAckExpiresAt()},
-	"region-offline.html": {fixtureAlertTime(time.September, 24, 13, 41)},
-	"region-recovered.html": {
-		fixtureAlertTime(time.September, 24, 13, 41), fixtureAlertTime(time.September, 24, 21, 33),
-	},
-	"usage-cap-reached.html":    {fixtureAlertTime(time.November, 1, 0, 0)},
-	"audit-stream-failing.html": {fixtureAlertTime(time.December, 3, 9, 12)},
-	"audit-stream-recovered.html": {
-		fixtureAlertTime(time.December, 3, 9, 12), fixtureAlertTime(time.December, 4, 14, 40),
-	},
+func alertsDates(loc i18n.Locale) map[string][]time.Time {
+	return map[string][]time.Time{
+		"escalation.html":     {fixtureAlertTime(loc, time.July, 5, 10, 0), fixtureAckExpiresAt(loc)},
+		"region-offline.html": {fixtureAlertTime(loc, time.September, 24, 13, 41)},
+		"region-recovered.html": {
+			fixtureAlertTime(loc, time.September, 24, 13, 41), fixtureAlertTime(loc, time.September, 24, 21, 33),
+		},
+		"usage-cap-reached.html":    {fixtureAlertTime(loc, time.November, 1, 0, 0)},
+		"audit-stream-failing.html": {fixtureAlertTime(loc, time.December, 3, 9, 12)},
+		"audit-stream-recovered.html": {
+			fixtureAlertTime(loc, time.December, 3, 9, 12), fixtureAlertTime(loc, time.December, 4, 14, 40),
+		},
+	}
 }
 
 // TestAlerts_EveryTemplateSpeaksEveryLanguage renders each alert template in
@@ -187,12 +187,13 @@ func TestAlerts_EveryTemplateSpeaksEveryLanguage(t *testing.T) {
 				r.Contains(html, `<html lang="`+lang+`">`)
 				r.NotContains(text, "alerts.", "a raw catalog key leaked")
 
-				for _, when := range alertsDates[tmpl] {
+				dates := alertsDates(loc)[tmpl]
+				for _, when := range dates {
 					r.Contains(text, loc.Date(when), "dates follow the reader")
 				}
 
-				if lang != i18n.LangEnglish && len(alertsDates[tmpl]) > 0 {
-					r.NotContains(text, i18n.English.Date(alertsDates[tmpl][0]))
+				if lang != i18n.LangEnglish && len(dates) > 0 {
+					r.NotContains(text, i18n.English.Date(dates[0]))
 				}
 			})
 		}
@@ -257,7 +258,8 @@ func TestAlerts_RegionOfflineSingularAfterRoundTrip(t *testing.T) {
 	formatter, err := email.NewFormatter()
 	r.NoError(err)
 
-	data := regionsweep.OfflineEmailData(fixtureRegionName, fixtureAlertTime(time.September, 24, 13, 41), 1, 1,
+	data := regionsweep.OfflineEmailData(fixtureRegionName,
+		fixtureAlertTime(i18n.English, time.September, 24, 13, 41), 1, 1,
 		[]regionsweep.NoticeCheck{{Name: "API"}}, "")
 	data[keyOrgName] = fixtureOrgName
 

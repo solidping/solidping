@@ -49,9 +49,9 @@ const (
 
 // fixtureAckExpiresAt is when the fixtures' ack link stops working: the
 // incident started Jul 5, 10:00 UTC and the link lives 7 days
-// (incidentlinks.AckTokenTTL). This year's, so the preview never shows a year.
-func fixtureAckExpiresAt() time.Time {
-	return time.Date(time.Now().Year(), time.July, 12, 10, 0, 0, 0, time.UTC)
+// (incidentlinks.AckTokenTTL). This year's for the reader, so the preview never shows a year.
+func fixtureAckExpiresAt(loc i18n.Locale) time.Time {
+	return time.Date(loc.CurrentYear(), time.July, 12, 10, 0, 0, 0, time.UTC)
 }
 
 // fixtureBuilders maps a shipped template name to the function that returns

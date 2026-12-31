@@ -116,7 +116,7 @@ func uptimeReportPreview() *uptimereport.Data {
 		paris = time.UTC
 	}
 
-	year := time.Now().Year()
+	year := i18n.English.In(paris).CurrentYear()
 	july := time.Date(year, time.July, 1, 0, 0, 0, 0, paris)
 	june := july.AddDate(0, -1, 0)
 

@@ -303,7 +303,7 @@ func TestIncidentTemplatesSurviveTheEmailJob(t *testing.T) {
 
 	loc := i18n.New(i18n.LangFrench, "Europe/Paris")
 
-	relapsed := fixturePayload(eventCreated)
+	relapsed := fixturePayload(loc, eventCreated)
 	relapsed.Incident.RelapseCount = 2
 
 	for _, tc := range []struct {
@@ -396,7 +396,7 @@ func TestIncidentViaPhrases(t *testing.T) {
 				event = "incident.unacknowledged"
 			}
 
-			payload := fixturePayload(event)
+			payload := fixturePayload(loc, event)
 			payload.Acknowledgment = &notifications.AckInfo{ActorName: fixturePersonName, Via: tc.via}
 
 			_, html, text, err := formatter.Format(tc.template, loc, render(loc, payload, fixtureAckURL))
@@ -426,7 +426,7 @@ func TestAnonymousCommentSubject(t *testing.T) {
 		i18n.LangSpanish: "💬 Alguien comentó en el incidente de Production API (#42)",
 	} {
 		loc := i18n.New(lang, "")
-		payload := fixturePayload("incident.comment")
+		payload := fixturePayload(loc, "incident.comment")
 		payload.Comment = &notifications.CommentInfo{Text: "Looking into it.", Source: "web"}
 
 		subject, html, _, err := formatter.Format("incident-comment.html", loc, render(loc, payload, ""))
@@ -457,7 +457,7 @@ func TestCheckDeletedMailSaysClosed(t *testing.T) {
 			r := require.New(t)
 
 			loc := i18n.New(lang, "")
-			payload := fixturePayload(eventCreated)
+			payload := fixturePayload(loc, eventCreated)
 			resolve(payload, 15*time.Minute)
 			deleted := models.ResolutionTypeCheckDeleted
 			payload.Incident.ResolutionType = &deleted
@@ -470,7 +470,7 @@ func TestCheckDeletedMailSaysClosed(t *testing.T) {
 				r.NotContains(html, tc.notBack)
 
 				// Positive control: a recovery does say it came back.
-				recovered := fixturePayload(eventCreated)
+				recovered := fixturePayload(loc, eventCreated)
 				resolve(recovered, 15*time.Minute)
 				_, html, _, err = formatter.Format("incident-resolved.html", loc, render(loc, recovered, ""))
 				r.NoError(err)

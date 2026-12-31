@@ -43,7 +43,7 @@ func TestAlerts_AuditStreamFailingInEveryLanguage(t *testing.T) {
 			loc := i18n.New(lang, alertsZone)
 			data := auditstream.FailingEmailData("Acme SIEM", "webhook",
 				auditstream.RedactURL("https://user:pw@siem.acme.com/collector?token=s3cret"),
-				fixtureAlertTime(time.December, 3, 9, 12), "webhook request failed: status 503: busy", 503, 1000, true,
+				fixtureAlertTime(loc, time.December, 3, 9, 12), "webhook request failed: status 503: busy", 503, 1000, true,
 				0, 2, 9*24*time.Hour, auditStreamFixtureURL)
 			data[keyOrgName] = fixtureOrgName
 
@@ -88,7 +88,7 @@ func TestAlerts_AuditStreamRecoveredReportsLoss(t *testing.T) {
 
 			loc := i18n.New(lang, alertsZone)
 			data := auditstream.RecoveredEmailData("Acme SIEM", "webhook", "",
-				fixtureAlertTime(time.December, 3, 9, 12), fixtureAlertTime(time.December, 4, 14, 40),
+				fixtureAlertTime(loc, time.December, 3, 9, 12), fixtureAlertTime(loc, time.December, 4, 14, 40),
 				1000, true, true, auditStreamFixtureURL)
 			data[keyOrgName] = fixtureOrgName
 

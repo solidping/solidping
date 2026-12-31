@@ -1200,13 +1200,13 @@ func TestAccountMail_DatesInTheReaderZone(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 
-	data := map[string]any{"ChangedAt": fixtureChangedAt(), "OldEmail": "alice@acme.com", "NewEmail": "alice@acme.org"}
-
-	_, html, text := renderAccount(t, "password-changed.html", i18n.New(i18n.LangFrench, "Europe/Paris"), data)
+	paris := i18n.New(i18n.LangFrench, "Europe/Paris")
+	_, html, text := renderAccount(t, "password-changed.html", paris, passwordChangedFixture(paris))
 	r.Contains(text, "modifié le 5 juil., 12:00 CEST.")
 	r.Contains(html, "Modification effectuée le 5 juil., 12:00 CEST.")
 
-	_, _, text = renderAccount(t, "email-changed.html", i18n.New(i18n.LangSpanish, "America/Mexico_City"), data)
+	mexico := i18n.New(i18n.LangSpanish, "America/Mexico_City")
+	_, _, text = renderAccount(t, "email-changed.html", mexico, emailChangedFixture(mexico))
 	r.Contains(text, "el 5 jul, 04:00 CST.")
 }
 
