@@ -76,6 +76,12 @@ func TestLocalAgentImageStoreDiskAndListing(t *testing.T) {
 	files, err = lister.List(ctx, "blobs")
 	r.NoError(err)
 	r.Len(files, 2)
+	r.Equal("abc", files[0].Name)
+	r.Equal("abc.ok", files[1].Name)
+
+	// The S3 store is the same type without the free-space report.
+	_, ok = any(&agentImageStore{}).(agentregistry.Lister)
+	r.True(ok, "the S3 store can list too")
 
 	if _, _, unsupported := diskSpace("."); unsupported != nil {
 		return

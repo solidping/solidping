@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -72,8 +73,7 @@ func newAgentImageStore(cfg *config.FileStorageConfig) agentregistry.Store {
 
 // localAgentImageStore is the cache on the local directory. It also reports
 // the volume's free space, which the registry keeps a margin of so the cache
-// never fills the disk the database lives on, and lists its files, so the
-// registry can sweep the blobs its index lost track of (issue #1573).
+// never fills the disk the database lives on (issue #1573).
 type localAgentImageStore struct {
 	agentImageStore
 
@@ -93,29 +93,25 @@ func (s *localAgentImageStore) FreeSpace(context.Context) (uint64, uint64, error
 	return diskSpace(root)
 }
 
-func (s *localAgentImageStore) List(_ context.Context, dir string) ([]agentregistry.StoredFile, error) {
-	entries, err := os.ReadDir(filepath.Join(s.dir, filepath.FromSlash(dir)))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
+// List lets the registry sweep the blobs its index lost track of, on S3 as on
+// the local directory.
+func (s *agentImageStore) List(ctx context.Context, dir string) ([]agentregistry.StoredFile, error) {
+	prefix := dir + "/"
 
+	stored, err := s.backend.ListPrefix(ctx, uuid.Nil, filestorage.GroupTypeAgentImages, prefix)
 	if err != nil {
 		return nil, fmt.Errorf("list agent image files: %w", err)
 	}
 
-	files := make([]agentregistry.StoredFile, 0, len(entries))
+	files := make([]agentregistry.StoredFile, 0, len(stored))
 
-	for _, entry := range entries {
-		if !entry.Type().IsRegular() {
+	for i := range stored {
+		name := strings.TrimPrefix(stored[i].FileID, prefix)
+		if strings.Contains(name, "/") {
 			continue
 		}
 
-		info, err := entry.Info()
-		if err != nil {
-			continue
-		}
-
-		files = append(files, agentregistry.StoredFile{Name: entry.Name(), ModTime: info.ModTime()})
+		files = append(files, agentregistry.StoredFile{Name: name, ModTime: stored[i].ModTime})
 	}
 
 	return files, nil
