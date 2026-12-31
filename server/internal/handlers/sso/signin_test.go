@@ -26,11 +26,10 @@ func TestGoogleNeedsTheWorkspace(t *testing.T) {
 	acme, other := models.NewOrganization("acme", "Acme"), models.NewOrganization("other", "Other")
 	now := time.Now()
 
-	for name, org := range map[string]*models.Organization{"acme.com": acme, "acme.org": acme, "other.com": other} {
-		if org.Slug != "acme" || name == "acme.com" {
-			r.NoError(store.CreateOrganization(ctx, org))
-		}
+	r.NoError(store.CreateOrganization(ctx, acme))
+	r.NoError(store.CreateOrganization(ctx, other))
 
+	for name, org := range map[string]*models.Organization{"acme.com": acme, "acme.org": acme, "other.com": other} {
 		domain := models.NewOrgDomain(org.UID, name, "token-"+name)
 		domain.VerifiedAt = &now
 		r.NoError(store.SaveOrgDomain(ctx, domain))
