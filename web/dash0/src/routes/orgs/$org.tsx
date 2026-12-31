@@ -77,6 +77,7 @@ import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FeedbackDialog } from "@/components/feedback/FeedbackDialog";
 import { useFeedback } from "@/components/feedback/useFeedback";
 import { LiveEventsProvider } from "@/contexts/LiveEventsContext";
+import { useBackToCheckSearch } from "@/lib/check-view";
 import { canRenderBareOutlet, isOrgPublicRoute } from "@/lib/org-public-routes";
 import { demoFlagFromLocation } from "@/lib/demo";
 import { readCachedDemoOrgSlug, useBugReportEnabled } from "@/api/public-config";
@@ -295,6 +296,7 @@ function Breadcrumbs({ org }: { org: string }) {
   const isNotificationDetail = routeIds.has("/orgs/$org/notifications/$notificationUid");
 
   // Checks section
+  const backToCheckSearch = useBackToCheckSearch();
   const { data: check } = useCheck(org, params.checkUid ?? "");
   // Check-groups section — the route param is `uid`, shared with on-call and
   // escalation-policies, so gate on the section flag like those do.
@@ -529,7 +531,7 @@ function Breadcrumbs({ org }: { org: string }) {
           <>
             <BreadcrumbSeparator />
             {isCheckEdit || isCheckResult || isCheckBadges || isCheckHistory ? (
-              <Link to="/orgs/$org/checks/$checkUid" params={{ org, checkUid }} search={{ graphPeriod: undefined, graphFull: undefined, region: undefined }} className={linkClass}>
+              <Link to="/orgs/$org/checks/$checkUid" params={{ org, checkUid }} search={backToCheckSearch} className={linkClass}>
                 {checkName}
               </Link>
             ) : (

@@ -198,6 +198,8 @@ export function EvaluationCard({
               // `?region=` over would scope the beat's prev/next neighbours to
               // a region it is not in and strand the reader.
               search={{ region: undefined }}
+              // Same check: Back still returns to the view it was opened from.
+              state
               className="inline-flex items-center gap-1 text-primary hover:underline"
               data-testid="evaluation-open-signal"
             >
