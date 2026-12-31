@@ -74,6 +74,11 @@
       "signInAgainBody": "Log voor je veiligheid opnieuw in om dit te wijzigen. Je laatste login is meer dan 10 minuten geleden.",
       "signInAgain": "Opnieuw inloggen"
     },
+    "ssoEnrollment": {
+      "body": "{{org}} vereist single sign-on. Log eerst in met de identiteitsprovider en stel daarna je tweede factor in.",
+      "bodyUnnamed": "Een organisatie die je kunt beheren vereist single sign-on. Log eerst in met de identiteitsprovider van die organisatie en stel daarna je tweede factor in.",
+      "signIn": "Inloggen met de identiteitsprovider"
+    },
     "enrollRequired": {
       "message": "{{org}} vereist tweestapsverificatie. Stel hieronder een authenticator-app of een passkey in om de organisatie te blijven gebruiken.",
       "signOut": "Uitloggen"

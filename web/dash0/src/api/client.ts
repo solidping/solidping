@@ -196,6 +196,11 @@ interface FetchOptions extends RequestInit {
    * POST /auth/change-password returning INVALID_CURRENT_PASSWORD. Without
    * this, mistyping your current password would log you out. */
   suppress401Handling?: boolean;
+  /** Leave a 403 / SSO_REQUIRED to the caller instead of routing to the single
+   * sign-on screen of the current org. For the endpoints that add a second
+   * factor: the org that refuses is in `ApiError.orgSlug`, and often another
+   * one (spec 2026-12-31-03). */
+  suppressSSORedirect?: boolean;
   /** Internal: set on the single retry attempt after a refresh-and-retry, so
    * a second 401 clears/redirects instead of looping back into another
    * refresh. Callers should never set this themselves. */
@@ -278,6 +283,8 @@ export class ApiError extends Error {
     public retryAfter?: number,
     /** Field-level errors from a VALIDATION_ERROR response (e.g. slug conflicts), if any. */
     public fields?: ApiErrorField[],
+    /** The org a refused second-factor enrollment has to sign in to, if any. */
+    public orgSlug?: string,
     /** The way in of an account its organization holds to its identity provider (SSO_SIGN_IN_REQUIRED). */
     public provider?: SSOProvider
   ) {
@@ -612,6 +619,7 @@ async function fetchWithAuth(
     skipAuth: boolean;
     suppress401Redirect: boolean;
     suppress401Handling: boolean;
+    suppressSSORedirect: boolean;
     hadSession: boolean;
     sentToken: string | null;
   };
@@ -620,6 +628,7 @@ async function fetchWithAuth(
     skipAuth = false,
     suppress401Redirect = false,
     suppress401Handling = false,
+    suppressSSORedirect = false,
     ...fetchOptions
   } = options;
 
@@ -684,7 +693,17 @@ async function fetchWithAuth(
     }
   }
 
-  return { response, flags: { skipAuth, suppress401Redirect, suppress401Handling, hadSession, sentToken } };
+  return {
+    response,
+    flags: {
+      skipAuth,
+      suppress401Redirect,
+      suppress401Handling,
+      suppressSSORedirect,
+      hadSession,
+      sentToken,
+    },
+  };
 }
 
 /** True when a JSON `Content-Type` header value denotes a JSON media type
@@ -711,12 +730,14 @@ export async function handleResponse<T>(
     skipAuth,
     suppress401Redirect,
     suppress401Handling = false,
+    suppressSSORedirect = false,
     hadSession: hadSessionBeforeRequest,
     sentToken,
   }: {
     skipAuth: boolean;
     suppress401Redirect: boolean;
     suppress401Handling?: boolean;
+    suppressSSORedirect?: boolean;
     hadSession?: boolean;
     sentToken?: string | null;
   }
@@ -778,7 +799,7 @@ export async function handleResponse<T>(
     }
 
     // The org requires single sign-on and this session was opened another way.
-    if (response.status === 403 && error.code === SSO_REQUIRED_CODE) {
+    if (response.status === 403 && error.code === SSO_REQUIRED_CODE && !suppressSSORedirect) {
       redirectToSSORequired();
     }
 
@@ -834,6 +855,7 @@ export async function handleResponse<T>(
       response.status,
       undefined,
       error.fields,
+      error.orgSlug,
       error.provider
     );
   }

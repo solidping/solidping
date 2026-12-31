@@ -3002,6 +3002,10 @@ type RegisterRequest struct {
 	// trusted-proxy rules, never read from the body. It counts the sign-up
 	// against auth.registration_max_pending_per_ip; empty skips the per-IP limits.
 	ClientIP string `json:"-"`
+	// BrowserNonce is the secret the HTTP handler leaves in the browser that
+	// submits the form, never read from the body. Empty for a client that is not
+	// a browser: its sign-up is confirmed with the password.
+	BrowserNonce string `json:"-"`
 }
 
 // RegisterResponse contains the response after registration.
@@ -3231,24 +3235,40 @@ func pendingRegistrationValue(req *RegisterRequest, passwordHash, token string) 
 		(*stateValue)[keyClientIP] = req.ClientIP
 	}
 
+	if req.BrowserNonce != "" {
+		(*stateValue)[keyBrowserNonceHash] = hashPendingToken(req.BrowserNonce)
+	}
+
 	return stateValue
 }
 
 // ConfirmRegistrationRequest contains the confirmation request data.
 type ConfirmRegistrationRequest struct {
 	Token string `json:"token"`
+	// Password is the one chosen at sign-up, needed outside the browser that
+	// signed up.
+	Password string `json:"password,omitempty"`
+	// BrowserNonce comes from the sign-up cookie, never from the body.
+	BrowserNonce string `json:"-"`
 }
 
 // ConfirmRegistration confirms a registration and creates the user.
 //
+// The token proves that the caller reads the mailbox, not that they chose the
+// password of the pending sign-up: anybody can sign up with any address. So the
+// account is created only for the browser that signed up, or for somebody who
+// knows that password (see proveSignUp).
+//
 //nolint:cyclop,funlen // Registration confirmation requires multiple steps
-func (s *Service) ConfirmRegistration(ctx context.Context, token string) (*LoginResponse, error) {
+func (s *Service) ConfirmRegistration(
+	ctx context.Context, req ConfirmRegistrationRequest,
+) (*LoginResponse, error) {
 	// Registration entries are keyed by email, so a second key,
 	// registration_token:<hash>, names the email of a token: one lookup, no
 	// scan of the pending registrations of the instance. The plaintext token
 	// is never stored (spec 2026-09-25-30). Registrations pending before this
 	// key existed have none and must be re-submitted.
-	tokenHash := hashPendingToken(token)
+	tokenHash := hashPendingToken(req.Token)
 
 	tokenEntry, err := s.db.GetStateEntry(ctx, nil, registrationTokenKeyPrefix+tokenHash)
 	if err != nil {
@@ -3296,6 +3316,10 @@ func (s *Service) ConfirmRegistration(ctx context.Context, token string) (*Login
 		s.dropPendingRegistration(ctx, matchedEntry, tokenHash)
 
 		return nil, ErrEmailAlreadyTaken
+	}
+
+	if proofErr := s.proveSignUp(ctx, val, req); proofErr != nil {
+		return nil, proofErr
 	}
 
 	// Create user
@@ -3444,7 +3468,7 @@ func (s *Service) autoJoinMatchingOrgs(ctx context.Context, user *models.User) {
 		}
 
 		// The org's identity provider removed this person: no auto-join.
-		if err := db.CheckNotDeprovisioned(ctx, s.db, *param.OrganizationUID, userUID); err != nil {
+		if err := db.CheckNotDeprovisioned(ctx, s.db, *param.OrganizationUID, user); err != nil {
 			slog.InfoContext(ctx, "Skipping auto-join, deprovisioned by the identity provider",
 				"orgUID", *param.OrganizationUID, "userUID", userUID, "error", err)
 
@@ -3533,9 +3557,9 @@ func (s *Service) resetProviderLabel(ctx context.Context, user *models.User, loc
 // Always returns success to the caller (anti-enumeration); the only error
 // path the handler must surface is ErrRateLimited so it can map to 429.
 //
-// remoteAddr is the request's client IP (best-effort — passed through from
-// the handler). Used solely for the per-IP rate limit; an empty string
-// disables that check.
+// remoteAddr is the request's client IP, resolved by the handler with the
+// trusted-proxy rules (never a raw forwarding header). Used solely for the
+// per-IP rate limit; an empty string disables that check.
 func (s *Service) RequestPasswordReset(
 	ctx context.Context, req RequestPasswordResetRequest, remoteAddr string,
 ) (*RequestPasswordResetResponse, error) {
@@ -4902,14 +4926,15 @@ func (s *Service) GetInviteInfo(ctx context.Context, token string) (*InviteInfoR
 	return info, nil
 }
 
-// checkInviteeNotRemoved refuses an invitation to an account that the identity
-// provider took out of the organization. A new invitee (nil user) has none.
-func (s *Service) checkInviteeNotRemoved(ctx context.Context, user *models.User, orgUID string) error {
+// checkInviteeNotRemoved refuses an invitation to a person that the identity
+// provider took out of the organization. A new invitee (nil user) has no account
+// yet: the invited address tells who they are.
+func (s *Service) checkInviteeNotRemoved(ctx context.Context, user *models.User, address, orgUID string) error {
 	if user == nil {
-		return nil
+		user = &models.User{Email: address}
 	}
 
-	return db.CheckNotDeprovisioned(ctx, s.db, orgUID, user.UID)
+	return db.CheckNotDeprovisioned(ctx, s.db, orgUID, user)
 }
 
 // AcceptInvite accepts an invitation and creates/authenticates the user.
@@ -4962,7 +4987,7 @@ func (s *Service) AcceptInvite(ctx context.Context, req AcceptInviteRequest, cal
 		}
 	}
 
-	if err = s.checkInviteeNotRemoved(ctx, user, matchedOrg.UID); err != nil {
+	if err = s.checkInviteeNotRemoved(ctx, user, inviteEmail, matchedOrg.UID); err != nil {
 		return nil, err
 	}
 
@@ -5824,6 +5849,10 @@ func (s *Service) Setup2FA(ctx context.Context, userUID string, req Setup2FARequ
 		return nil, ErrTwoFAAlreadyEnabled
 	}
 
+	if err = s.requireSSOForFactor(ctx, user, callerClaims(ctx)); err != nil {
+		return nil, err
+	}
+
 	if err = s.reauthenticateForFactor(ctx, user, req.CurrentPassword); err != nil {
 		return nil, err
 	}
@@ -5865,17 +5894,12 @@ func (s *Service) Setup2FA(ctx context.Context, userUID string, req Setup2FARequ
 	}, nil
 }
 
-// Confirm2FA validates the TOTP code, enables 2FA, and returns recovery codes.
-// setupToken must be the one Setup2FA returned with the pending secret: it is
-// what proves the re-authentication.
-//
-// The caller's session is marked as having proved a second factor and the
-// user's other sessions end, as after a password change: they were opened
-// without the factor, and one of them may be why the user enrolls (spec
-// 2026-12-29-05).
-func (s *Service) Confirm2FA(
+// checkTOTPEnrollment returns the caller's account when it may turn 2FA on now:
+// a setup is pending, the session may add a factor, and the setup token and the
+// code match the pending secret. It uses the code up.
+func (s *Service) checkTOTPEnrollment(
 	ctx context.Context, caller *Claims, req Confirm2FARequest,
-) (*Confirm2FAResponse, error) {
+) (*models.User, error) {
 	userUID := caller.UserUID
 
 	user, err := s.db.GetUser(ctx, userUID)
@@ -5895,6 +5919,11 @@ func (s *Service) Confirm2FA(
 		return nil, ErrTwoFANotEnabled
 	}
 
+	// Again: the requirement may have been turned on since Setup2FA.
+	if err = s.requireSSOForFactor(ctx, user, caller); err != nil {
+		return nil, err
+	}
+
 	secret, err := s.openTOTPSecret(ctx, *user.TOTPSecret)
 	if err != nil {
 		return nil, err
@@ -5905,6 +5934,27 @@ func (s *Service) Confirm2FA(
 	}
 
 	if err = s.consumeTOTPCode(ctx, userUID, req.Code, secret); err != nil {
+		return nil, err
+	}
+
+	return user, nil
+}
+
+// Confirm2FA validates the TOTP code, enables 2FA, and returns recovery codes.
+// setupToken must be the one Setup2FA returned with the pending secret: it is
+// what proves the re-authentication.
+//
+// The caller's session is marked as having proved a second factor and the
+// user's other sessions end, as after a password change: they were opened
+// without the factor, and one of them may be why the user enrolls (spec
+// 2026-12-29-05).
+func (s *Service) Confirm2FA(
+	ctx context.Context, caller *Claims, req Confirm2FARequest,
+) (*Confirm2FAResponse, error) {
+	userUID := caller.UserUID
+
+	user, err := s.checkTOTPEnrollment(ctx, caller, req)
+	if err != nil {
 		return nil, err
 	}
 

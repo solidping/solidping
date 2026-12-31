@@ -60,6 +60,12 @@ func TestInstallEgressGuard_ReflectsDBSystemParameter(t *testing.T) {
 	r.NoError(server.InitializeSystemConfig(ctx, cfg))
 	r.NotNil(server.Services().EgressGuard)
 	r.False(server.Services().EgressGuard.AllowsPrivate())
+	r.Same(server.Services().EgressGuard, server.Services().WebPushOptions.Guard,
+		"every caller of webpush.Send takes the policy from the Web Push options")
+
+	// The options keep the policy when they are built after it.
+	server.InitializeWebPush(ctx)
+	r.Same(server.Services().EgressGuard, server.Services().WebPushOptions.Guard)
 	r.Error(notifications.ValidateSenderURL(ctx, server.Services().EgressGuard, loopbackURL),
 		"SaaS default must still deny a loopback sender URL")
 

@@ -10,6 +10,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
+	"github.com/fclairamb/solidping/server/internal/senderurl"
 	"github.com/fclairamb/solidping/server/internal/webpush"
 )
 
@@ -58,7 +59,11 @@ func (s *WebPushSender) Send(ctx context.Context, jctx *jobdef.JobContext, paylo
 	opts := jctx.Services.WebPushOptions
 	msg := buildWebPushMessage(payload)
 
-	var goneEndpoints []string
+	var (
+		goneEndpoints []string
+		refusedErr    error
+		delivered     int
+	)
 
 	for i := range subs {
 		subJSON, marshalErr := json.Marshal(subs[i])
@@ -81,21 +86,42 @@ func (s *WebPushSender) Send(ctx context.Context, jctx *jobdef.JobContext, paylo
 			// Non-fatal: log and continue for the remaining subscriptions.
 			slog.WarnContext(ctx, "webpush: send failed; skipping subscription",
 				"endpoint", subs[i].Endpoint, "error", sendErr)
+
+			if senderurl.IsRefused(sendErr) {
+				refusedErr = sendErr
+			}
+		default:
+			delivered++
 		}
 	}
 
-	if len(goneEndpoints) > 0 {
-		pruneSubscriptions(payload.Integration, goneEndpoints)
+	s.pruneGone(ctx, payload.Integration, goneEndpoints)
 
-		if s.UpdateChannel != nil {
-			if updateErr := s.UpdateChannel(ctx, payload.Integration); updateErr != nil {
-				slog.WarnContext(ctx, "webpush: failed to persist pruned subscriptions",
-					"error", updateErr)
-			}
-		}
+	// A refused address is a permanent failure of the configuration: report it
+	// when no browser got the push, as the other senders do.
+	if delivered == 0 && refusedErr != nil {
+		return refusedErr
 	}
 
 	return nil
+}
+
+// pruneGone removes the subscriptions the push service no longer knows from
+// the integration, and persists it.
+func (s *WebPushSender) pruneGone(ctx context.Context, integration *models.Integration, goneEndpoints []string) {
+	if len(goneEndpoints) == 0 {
+		return
+	}
+
+	pruneSubscriptions(integration, goneEndpoints)
+
+	if s.UpdateChannel == nil {
+		return
+	}
+
+	if err := s.UpdateChannel(ctx, integration); err != nil {
+		slog.WarnContext(ctx, "webpush: failed to persist pruned subscriptions", "error", err)
+	}
 }
 
 // buildWebPushMessage returns the push of an incident event.

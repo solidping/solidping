@@ -98,11 +98,11 @@ func scimUsers(t *testing.T, fix *fixture, org *models.Organization, account *mo
 	_, err = svc.GetSCIMUser(ctx, org.UID, "not-a-uid")
 	must.ErrorIs(err, sql.ErrNoRows)
 
-	must.NoError(db.CheckNotDeprovisioned(ctx, svc, org.UID, account.UID))
+	must.NoError(db.CheckNotDeprovisioned(ctx, svc, org.UID, account))
 
 	user.Active = false
 	must.NoError(svc.SaveSCIMUser(ctx, user))
-	must.ErrorIs(db.CheckNotDeprovisioned(ctx, svc, org.UID, account.UID), db.ErrDeprovisioned)
+	must.ErrorIs(db.CheckNotDeprovisioned(ctx, svc, org.UID, account), db.ErrDeprovisioned)
 
 	got, err := svc.GetSCIMUser(ctx, org.UID, user.UID)
 	must.NoError(err)
@@ -114,11 +114,11 @@ func scimUsers(t *testing.T, fix *fixture, org *models.Organization, account *mo
 
 	_, err = svc.GetSCIMUser(ctx, org.UID, user.UID)
 	must.ErrorIs(err, sql.ErrNoRows)
-	must.ErrorIs(db.CheckNotDeprovisioned(ctx, svc, org.UID, account.UID), db.ErrDeprovisioned)
+	must.ErrorIs(db.CheckNotDeprovisioned(ctx, svc, org.UID, account), db.ErrDeprovisioned)
 
 	user.DeletedAt = nil
 	must.NoError(svc.SaveSCIMUser(ctx, user))
-	must.NoError(db.CheckNotDeprovisioned(ctx, svc, org.UID, account.UID))
+	must.NoError(db.CheckNotDeprovisioned(ctx, svc, org.UID, account))
 
 	return user
 }
@@ -211,4 +211,140 @@ func scimAccount(t *testing.T, fix *fixture, org *models.Organization, person *m
 	must.Equal(models.TokenTypeSCIM, token.Type)
 
 	return service
+}
+
+const (
+	bobLogin = "bob.login@acme.com"
+	bobMail  = "bob.mail@acme.com"
+	bobNew   = "bob.new@acme.com"
+)
+
+// runSCIMAddresses pins what recognizes a removed person under a new account
+// (spec 2026-12-31-04).
+func runSCIMAddresses(t *testing.T, fix *fixture) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+
+	org := models.NewOrganization("scim-addresses", "SCIM addresses")
+	must.NoError(svc.CreateOrganization(ctx, org))
+
+	account := models.NewUser("Bob.Login@acme.com")
+	must.NoError(svc.CreateUser(ctx, account))
+
+	record := models.NewSCIMUser(org.UID, account.UID, "Bob+upn@acme.com")
+	record.Attributes.Email = bobMail
+	must.NoError(svc.SaveSCIMUser(ctx, record))
+	must.Equal([]string{bobLogin, bobMail, "bob@acme.com"}, scimAddressesOf(t, fix, record))
+
+	// While the person is active, an address they lost names them no more, and an
+	// opaque userName is no address.
+	record.UserName = "00u2bob"
+	must.NoError(svc.SaveSCIMUser(ctx, record))
+	must.Equal([]string{bobLogin, bobMail}, scimAddressesOf(t, fix, record))
+	must.NoError(checkSCIMAddress(t, fix, org.UID, bobMail))
+
+	// Once removed, every address stays.
+	record.Active, record.Attributes.Email = false, ""
+	must.NoError(svc.SaveSCIMUser(ctx, record))
+
+	for _, address := range []string{bobMail, " BOB.mail+x@ACME.com ", bobLogin} {
+		must.ErrorIs(checkSCIMAddress(t, fix, org.UID, address), db.ErrDeprovisioned, address)
+		must.NoError(checkSCIMAddress(t, fix, fix.org.UID, address), "another organization")
+	}
+
+	for _, address := range []string{"", record.UserName, "bobmail@acme.com", "bob@acme.com"} {
+		must.NoError(checkSCIMAddress(t, fix, org.UID, address), address)
+	}
+
+	scimAddressBackfill(t, fix, record)
+	scimAddressAfterDeletion(t, fix, record)
+	scimAddressPrecedence(t, fix, org)
+
+	// Disconnecting forgets the people the identity provider removed.
+	must.NoError(svc.DisconnectSCIM(ctx, org.UID))
+	must.Empty(scimAddressesOf(t, fix, record))
+	must.NoError(checkSCIMAddress(t, fix, org.UID, bobLogin))
+}
+
+// checkSCIMAddress runs the check for somebody who has no account yet.
+func checkSCIMAddress(t *testing.T, fix *fixture, orgUID, address string) error {
+	t.Helper()
+
+	return db.CheckNotDeprovisioned(t.Context(), fix.svc, orgUID, &models.User{Email: address})
+}
+
+func scimAddressesOf(t *testing.T, fix *fixture, record *models.SCIMUser) []string {
+	t.Helper()
+
+	var addresses []string
+
+	require.NoError(t, fix.svc.DB().NewSelect().Model((*models.SCIMUserAddress)(nil)).Column("address").
+		Where("scim_user_uid = ?", record.UID).Order("address").Scan(t.Context(), &addresses))
+
+	return addresses
+}
+
+// scimAddressBackfill: a record saved before the addresses were kept gets them,
+// and the second run changes nothing.
+func scimAddressBackfill(t *testing.T, fix *fixture, record *models.SCIMUser) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+
+	_, err := fix.svc.DB().NewDelete().Model((*models.SCIMUserAddress)(nil)).
+		Where("scim_user_uid = ?", record.UID).Exec(ctx)
+	must.NoError(err)
+	must.NoError(checkSCIMAddress(t, fix, record.OrganizationUID, bobLogin))
+
+	for range 2 {
+		must.NoError(db.BackfillSCIMAddresses(ctx, fix.svc.DB()))
+		must.Equal([]string{bobLogin}, scimAddressesOf(t, fix, record))
+	}
+
+	must.ErrorIs(checkSCIMAddress(t, fix, record.OrganizationUID, bobLogin), db.ErrDeprovisioned)
+}
+
+// scimAddressAfterDeletion: the address an account had when it was deleted is
+// kept, and its placeholder is not.
+func scimAddressAfterDeletion(t *testing.T, fix *fixture, record *models.SCIMUser) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	changed := bobNew
+
+	must.NoError(fix.svc.UpdateUser(ctx, record.UserUID, &models.UserUpdate{Email: &changed}))
+	must.NoError(fix.svc.AnonymizeUser(ctx, record.UserUID, time.Now()))
+	must.NoError(fix.svc.SaveSCIMUser(ctx, record))
+	must.Equal([]string{bobLogin, bobNew}, scimAddressesOf(t, fix, record))
+}
+
+// scimAddressPrecedence: an active record wins over a removed one with the same
+// address, except over the own record of a removed account.
+func scimAddressPrecedence(t *testing.T, fix *fixture, org *models.Organization) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+
+	again := models.NewUser(bobNew)
+	must.NoError(svc.CreateUser(ctx, again))
+	must.ErrorIs(db.CheckNotDeprovisioned(ctx, svc, org.UID, again), db.ErrDeprovisioned)
+
+	must.NoError(svc.SaveSCIMUser(ctx, models.NewSCIMUser(org.UID, again.UID, bobNew)))
+	must.NoError(db.CheckNotDeprovisioned(ctx, svc, org.UID, again))
+	must.NoError(checkSCIMAddress(t, fix, org.UID, bobNew))
+
+	removed := models.NewUser("bob.new+taken@acme.com")
+	must.NoError(svc.CreateUser(ctx, removed))
+
+	record := models.NewSCIMUser(org.UID, removed.UID, "00u3")
+	record.Active = false
+	must.NoError(svc.SaveSCIMUser(ctx, record))
+	must.ErrorIs(db.CheckNotDeprovisioned(ctx, svc, org.UID, removed), db.ErrDeprovisioned)
 }

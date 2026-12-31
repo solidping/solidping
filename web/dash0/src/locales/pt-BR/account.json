@@ -74,6 +74,11 @@
       "signInAgainBody": "Por sua segurança, entre novamente para fazer esta alteração. Sua última entrada tem mais de 10 minutos.",
       "signInAgain": "Entrar novamente"
     },
+    "ssoEnrollment": {
+      "body": "{{org}} exige logon único. Entre primeiro com o provedor de identidade e depois configure seu segundo fator.",
+      "bodyUnnamed": "Uma organização que você pode gerenciar exige logon único. Entre primeiro com o provedor de identidade dela e depois configure seu segundo fator.",
+      "signIn": "Entrar com o provedor de identidade"
+    },
     "enrollRequired": {
       "message": "{{org}} exige autenticação de dois fatores. Configure um app autenticador ou uma chave de acesso abaixo para continuar usando.",
       "signOut": "Sair"

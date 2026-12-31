@@ -2,6 +2,7 @@
 --
 --   SECTION: agent-boots   agent_boots, check_jobs.lease_boot_id / revoked_lease_token (spec 2026-12-30-01)
 --   SECTION: scim          users.service_account_*, user_tokens type scim, scim_users, teams.scim_* (spec 2026-12-30-03)
+--   SECTION: scim-addresses   scim_user_addresses (spec 2026-12-31-04)
 
 -- ==========================================================================
 -- SECTION: agent-boots
@@ -75,3 +76,21 @@ alter table teams add column if not exists scim_role text;
 comment on column teams.scim_managed is 'Whether the identity provider manages the name and the members of the team over SCIM.';
 comment on column teams.scim_external_id is 'Identifier of the group at the identity provider. NULL when it sent none, or for a team managed here.';
 comment on column teams.scim_role is 'Organization role the members of a SCIM team get: viewer, user or admin. NULL when the team gives none.';
+
+-- ==========================================================================
+-- SECTION: scim-addresses
+-- ==========================================================================
+-- The rows of the existing scim_users are added by the server right after the
+-- migrations (BackfillSCIMAddresses).
+create table if not exists scim_user_addresses (
+  scim_user_uid    uuid not null references scim_users(uid) on delete cascade,
+  organization_uid uuid not null references organizations(uid) on delete cascade,
+  address          text not null,
+  primary key (scim_user_uid, address)
+);
+comment on table scim_user_addresses is 'Addresses that name a person of scim_users. They outlive the account, so a removed person is recognized under a new one.';
+comment on column scim_user_addresses.scim_user_uid is 'Person the address names.';
+comment on column scim_user_addresses.organization_uid is 'Organization of the person.';
+comment on column scim_user_addresses.address is 'Lower case address without the +tag: SCIM userName, SCIM email or email of the linked account.';
+create index if not exists idx_scim_user_addresses_org_address
+  on scim_user_addresses (organization_uid, address);

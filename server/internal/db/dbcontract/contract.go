@@ -110,6 +110,7 @@ func Run(t *testing.T, svc db.Service) {
 		{"system_audit_streams", runSystemAuditStreams},
 		{"member_by_invalid_uid", runMemberByInvalidUID},
 		{"scim", runSCIM},
+		{"scim_addresses", runSCIMAddresses},
 		{"sso", runSSO},
 	}
 

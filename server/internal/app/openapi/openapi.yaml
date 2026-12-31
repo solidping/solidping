@@ -1985,6 +1985,8 @@ paths:
         request sends nothing. Confirming a registration frees its slot.
         An address that already has an account gets the same answer, and an
         email saying so instead of a confirmation link.
+        The answer sets an `HttpOnly` cookie, `sign_up`, which lets this browser
+        confirm the registration without the password.
       requestBody:
         required: true
         content:
@@ -2050,6 +2052,14 @@ paths:
       tags: [Authentication]
       summary: Confirm a pending registration with an emailed token
       operationId: confirmRegistration
+      description: |
+        Creates the account and signs it in. The token only proves who reads the
+        mailbox, so the caller must also be the one who signed up: either the
+        browser that did, recognized by its `sign_up` cookie, or anybody who
+        sends the password chosen at sign-up. Otherwise the answer is `403`
+        `REGISTRATION_PASSWORD_REQUIRED`, no account is created and the link
+        keeps working. After 5 passwords for the same sign-up, no more is
+        accepted (`429`): sign up again.
       requestBody:
         required: true
         content:
@@ -2059,6 +2069,8 @@ paths:
       responses:
         "403":
           description: >-
+            `REGISTRATION_PASSWORD_REQUIRED`: this is not the browser that signed
+            up, and `password` is missing or wrong.
             `LOCAL_LOGIN_DISABLED`: local password login is switched off
             (`auth.local_login.enabled`). `SSO_SIGN_IN_REQUIRED`: an organization
             manages the accounts of this mail domain, which sign in with its
@@ -2075,6 +2087,14 @@ paths:
                 $ref: "#/components/schemas/LoginResponse"
         "400":
           $ref: "#/components/responses/ValidationError"
+        "410":
+          description: Registration link has expired, was replaced or is invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/auth/request-password-reset:
     post:
@@ -2245,11 +2265,15 @@ paths:
           description: >
             The account has no password and the session's sign-in is more than
             10 minutes old (error code `REAUTHENTICATION_REQUIRED`), or the
-            credential may not change sign-in factors.
+            credential may not change sign-in factors, or a second factor
+            would open an organization that refuses this session: the account
+            owns an organization requiring single sign-on (or is a super admin
+            while one does), and must sign in with its provider first (error
+            code `SSO_REQUIRED`).
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/SecondFactorRefusal"
         "409":
           $ref: "#/components/responses/Conflict"
         "429":
@@ -2297,6 +2321,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          description: >
+            The requirement was turned on since the enrollment started: the
+            account owns an organization requiring single sign-on (or is a
+            super admin while one does) that does not accept this session
+            (error code `SSO_REQUIRED`). Or the credential may not change
+            sign-in factors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecondFactorRefusal"
         "409":
           $ref: "#/components/responses/Conflict"
 
@@ -2400,13 +2435,78 @@ paths:
           description: >
             The account has no password and the session's sign-in is more than
             10 minutes old (error code `REAUTHENTICATION_REQUIRED`), or the
-            credential may not change sign-in factors.
+            credential may not change sign-in factors, or a second factor
+            would open an organization that refuses this session: the account
+            owns an organization requiring single sign-on (or is a super admin
+            while one does), and must sign in with its provider first (error
+            code `SSO_REQUIRED`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecondFactorRefusal"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: WebAuthn is not configured on this server.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/auth/passkeys/register/finish:
+    post:
+      tags: [Authentication]
+      summary: Finish registering a passkey
+      description: >
+        Checks the credential the authenticator created against the sealed
+        `session` of `/api/v1/auth/passkeys/register/begin`, and stores the
+        passkey. A notice email is sent to the account's address.
+      operationId: finishPasskeyRegistration
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasskeyRegisterFinishRequest"
+      responses:
+        "200":
+          description: The passkey was added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [passkey]
+                properties:
+                  passkey:
+                    $ref: "#/components/schemas/Passkey"
+        "401":
+          description: >
+            Not authenticated, the ceremony expired (error code
+            `PASSKEY_SESSION_EXPIRED`), or the credential does not verify
+            (error code `PASSKEY_VERIFICATION_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: >
+            The requirement was turned on since the enrollment started: the
+            account owns an organization requiring single sign-on (or is a
+            super admin while one does) that does not accept this session
+            (error code `SSO_REQUIRED`). Or the credential may not change
+            sign-in factors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecondFactorRefusal"
+        "422":
+          description: Invalid JSON, or `session` or `credential` is missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "503":
           description: WebAuthn is not configured on this server.
           content:
@@ -17309,6 +17409,7 @@ components:
             - INVALID_ORG
             - INVALID_CREDENTIALS
             - EMAIL_NOT_CONFIRMED
+            - REGISTRATION_PASSWORD_REQUIRED
             - LOCAL_LOGIN_DISABLED
             - CHECK_HAS_ACTIVE_INCIDENTS
             - INVITE_LOGIN_REQUIRED
@@ -19105,6 +19206,12 @@ components:
         token:
           type: string
           description: Registration confirmation token from the emailed link
+        password:
+          type: string
+          description: >
+            The password chosen at sign-up. Needed unless the request carries
+            the `sign_up` cookie that `POST /api/v1/auth/register` left in the
+            browser.
 
     ResendConfirmationRequest:
       type: object
@@ -19209,6 +19316,58 @@ components:
         expiresIn:
           type: integer
           description: Lifetime of `accessToken` in seconds.
+
+    SecondFactorRefusal:
+      allOf:
+        - $ref: "#/components/schemas/Error"
+        - type: object
+          properties:
+            orgSlug:
+              type: string
+              description: >
+                With `SSO_REQUIRED`, the organization whose provider to sign in
+                with. It is not always the one of the session. Absent when the
+                requirements could not be read.
+
+    PasskeyRegisterFinishRequest:
+      type: object
+      required: [session, credential]
+      properties:
+        session:
+          type: string
+          description: The `session` returned by `/api/v1/auth/passkeys/register/begin`.
+        credential:
+          type: object
+          description: The PublicKeyCredential, as `toJSON()` serializes it.
+        name:
+          type: string
+          description: Display name. Empty names it after the authenticator.
+
+    Passkey:
+      type: object
+      required: [uid, name, createdAt]
+      properties:
+        uid:
+          type: string
+          format: uuid
+        name:
+          type: string
+        aaguidLabel:
+          type: string
+          description: Name of the authenticator model, when known.
+        transports:
+          type: array
+          items:
+            type: string
+        backupState:
+          type: boolean
+          description: Whether the passkey is synced by its provider.
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
 
     PasskeyRegisterBeginRequest:
       type: object

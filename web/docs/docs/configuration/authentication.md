@@ -27,6 +27,8 @@ SP_AUTH_REGISTRATION_EMAIL_PATTERN=@(yourcompany|partner)\.com$
 
 A sign-up creates the account only once the link in the confirmation email is opened. The link works for 3 days.
 
+- In the browser that signed up, opening the link is enough. In another browser or on another device, the page asks for the password chosen at sign-up. Someone else may have signed up with your address: without that password, no account is created.
+- After 5 wrong passwords the sign-up accepts no more. Sign up again to get a new link.
 - Signing in before that answers `403 EMAIL_NOT_CONFIRMED`, and the sign-in page offers to send the email again. So does the page shown after signing up.
 - "Send it again" mails an address at most once a minute and 5 times in 24 hours. The links already sent keep working.
 - Signing up mails an address at most 5 times in 24 hours, whether or not it has an account and whatever the per-IP limit below. Past that, the sign-up page answers as usual but no email leaves. "Send it again" has its own count, so it still works.
@@ -909,7 +911,7 @@ Each organization then behaves as if its setting were on, the switch is shown lo
 - It is per organization: the same member keeps their access to their other organizations.
 - Turning it on or off is recorded in the organization's audit log (`org.sso_requirement.enabled` / `.disabled`).
 
-**When the identity provider is down**, owners (and super admins) can still sign in with a passkey, or with a password and an authenticator app. A password alone is not enough, and admins and other members have to wait. The settings page warns you when no owner has either: set one up before you need it. The password half only works while [local login](#turning-local-login-off) is on.
+**When the identity provider is down**, owners (and super admins) can still sign in with a passkey, or with a password and an authenticator app. A password alone is not enough, and admins and other members have to wait. The settings page warns you when no owner has either: set one up before you need it. An owner must set it up from a single sign-on session: a session opened with the password alone cannot add an authenticator app or a passkey (`403 SSO_REQUIRED`). The password half only works while [local login](#turning-local-login-off) is on.
 
 **API tokens** that already exist keep working, and so do the OAuth (MCP) grants. Creating a new one, approving a device or authorizing an application needs a single sign-on session (`403 SSO_REQUIRED_FOR_TOKEN`), so a token cannot create another one. Revoke the tokens you do not want to keep from **Organization → Tokens**.
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -16,6 +15,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
 	"github.com/fclairamb/solidping/server/internal/webpush"
+	"github.com/fclairamb/solidping/server/internal/webpush/webpushtest"
 )
 
 // escalationWebpushTestVAPIDKeys generates a throwaway VAPID keypair.
@@ -75,11 +75,10 @@ func TestSendWebPush_Success(t *testing.T) {
 
 	// Mock push service — returns 201 Created.
 	requestCount := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		requestCount++
 		w.WriteHeader(http.StatusCreated)
-	}))
-	defer srv.Close()
+	})
 
 	pub, priv := escalationWebpushTestVAPIDKeys(t)
 
@@ -119,6 +118,7 @@ func TestSendWebPush_Success(t *testing.T) {
 				VAPIDPublicKey:  pub,
 				VAPIDPrivateKey: priv,
 				Subject:         "mailto:test@example.com",
+				Guard:           guard,
 			},
 		},
 	}
@@ -147,10 +147,9 @@ func TestSendWebPush_Gone410_PrunesContact(t *testing.T) {
 	require.NoError(t, dbSvc.CreateOrganizationMember(ctx, member))
 
 	// Mock push service — returns 410 Gone.
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusGone)
-	}))
-	defer srv.Close()
+	})
 
 	pub, priv := escalationWebpushTestVAPIDKeys(t)
 
@@ -188,6 +187,7 @@ func TestSendWebPush_Gone410_PrunesContact(t *testing.T) {
 				VAPIDPublicKey:  pub,
 				VAPIDPrivateKey: priv,
 				Subject:         "mailto:test@example.com",
+				Guard:           guard,
 			},
 		},
 	}

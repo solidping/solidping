@@ -118,9 +118,16 @@ func TestCLICoverage_RegisterConfirm(t *testing.T) {
 	token := registrationConfirmTokenFromQueue(ctx, t, ts, newEmail)
 	r.NotEmpty(token, "precondition: the registration confirmation email must have been queued")
 
-	confirmResp, err := apiClient.ConfirmRegistrationWithResponse(ctx, client.ConfirmRegistrationJSONRequestBody{
+	// This client keeps no cookie: the password proves that it signed up.
+	refused, err := apiClient.ConfirmRegistrationWithResponse(ctx, client.ConfirmRegistrationJSONRequestBody{
 		Token: token,
 	})
+	r.NoError(err)
+	r.Equal(403, refused.StatusCode())
+	r.Contains(string(refused.Body), "REGISTRATION_PASSWORD_REQUIRED")
+
+	confirmResp, err := apiClient.ConfirmRegistrationWithBodyWithResponse(ctx, "application/json",
+		strings.NewReader(`{"token":"`+token+`","password":"`+newPass+`"}`))
 	r.NoError(err)
 	r.Equal(200, confirmResp.StatusCode())
 	r.NotNil(confirmResp.JSON200)

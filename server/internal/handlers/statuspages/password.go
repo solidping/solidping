@@ -174,13 +174,21 @@ func (s *Service) Unlock(
 	// Rate limit BEFORE the (deliberately expensive) hash comparison: an
 	// argon2id verify is the most expensive thing on this endpoint, so an
 	// unthrottled unlock is a CPU-exhaustion lever as much as a guessing one.
-	if !s.unlockLimiter.allow(clientIP, page.UID) {
+	//
+	// The slot is taken here, not after a wrong answer, so that parallel
+	// requests cannot all pass the check together.
+	giveBack, allowed := s.unlockLimiter.take(clientIP, page.UID)
+	if !allowed {
 		return nil, ErrTooManyUnlockAttempts
 	}
 
 	if !passwords.Verify(password, *page.PasswordHash) {
 		return nil, ErrWrongPassword
 	}
+
+	// Only wrong passwords spend the budget: visitors behind one address (an
+	// office, an undeclared proxy) must not lock the page by reading it.
+	giveBack()
 
 	return &UnlockResult{
 		PageUID: page.UID,
@@ -207,12 +215,9 @@ func newUnlockRateLimiter() *unlockRateLimiter {
 	return &unlockRateLimiter{windows: make(map[string]*unlockWindowState)}
 }
 
-// allow records an attempt and reports whether it is within the window budget.
-func (l *unlockRateLimiter) allow(clientIP, pageUID string) bool {
-	if l == nil {
-		return true
-	}
-
+// take reserves one attempt of the window budget and reports whether there was
+// one left. The returned function, never nil, gives that attempt back.
+func (l *unlockRateLimiter) take(clientIP, pageUID string) (func(), bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -230,9 +235,21 @@ func (l *unlockRateLimiter) allow(clientIP, pageUID string) bool {
 		l.windows[key] = state
 	}
 
+	// A refused attempt is not counted: it never gives anything back, so it
+	// would keep the budget spent after the pending ones are returned.
+	if state.count >= unlockAttemptsPerWindow {
+		return func() {}, false
+	}
+
 	state.count++
 
-	return state.count <= unlockAttemptsPerWindow
+	// Bound to this window: if it expires meanwhile, the next one is untouched.
+	return func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+
+		state.count--
+	}, true
 }
 
 // sweep drops expired windows. Caller holds the lock.

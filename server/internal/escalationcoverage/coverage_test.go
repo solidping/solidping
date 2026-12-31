@@ -122,6 +122,64 @@ func TestCompute_OrgDefaultScheduleMember(t *testing.T) {
 	require.Equal(t, escalationcoverage.CoveredByNone, f.coverage(t, f.admin).CoveredBy)
 }
 
+// The step job pages nobody outside the organization, so neither a schedule of
+// another one nor a user who is not a member counts as covered.
+func TestCompute_OutsideTheOrganization(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+
+	other := models.NewOrganization("other", "Other")
+	require.NoError(t, f.db.CreateOrganization(ctx, other))
+
+	sched := models.NewOnCallSchedule(other.UID, "foreign", "UTC", models.RotationTypeDaily)
+	require.NoError(t, f.db.CreateOnCallSchedule(ctx, sched))
+	require.NoError(t, f.db.ReplaceOnCallScheduleUsers(ctx, sched.UID, []string{f.member.UID}))
+	f.setDefault(t, f.policy(t, models.EscalationTargetSchedule, &sched.UID))
+	require.Equal(t, escalationcoverage.CoveredByNone, f.coverage(t, f.member).CoveredBy)
+
+	stranger := models.NewUser("stranger@other.test")
+	require.NoError(t, f.db.CreateUser(ctx, stranger))
+	f.setDefault(t, f.policy(t, models.EscalationTargetUser, &stranger.UID))
+
+	got := f.coverage(t, stranger)
+	require.Equal(t, escalationcoverage.CoveredByNone, got.CoveredBy)
+	require.Equal(t, 2, got.PolicyCount)
+}
+
+var errLookup = errors.New("lookup unavailable")
+
+// failingLookups fails the lookups that say what belongs to the organization.
+type failingLookups struct{ db.Service }
+
+func (failingLookups) GetMemberByUserAndOrg(context.Context, string, string) (*models.OrganizationMember, error) {
+	return nil, errLookup
+}
+
+func (failingLookups) GetOnCallSchedule(context.Context, string, string) (*models.OnCallSchedule, error) {
+	return nil, errLookup
+}
+
+func TestCompute_LookupFailures(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+
+	_, err := escalationcoverage.Compute(ctx, failingLookups{f.db}, f.org.UID, f.member.UID)
+	require.ErrorIs(t, err, errLookup)
+	require.ErrorContains(t, err, "get member")
+
+	sched := models.NewOnCallSchedule(f.org.UID, "primary", "UTC", models.RotationTypeDaily)
+	require.NoError(t, f.db.CreateOnCallSchedule(ctx, sched))
+	f.policy(t, models.EscalationTargetSchedule, &sched.UID)
+
+	_, err = escalationcoverage.Compute(ctx, failingLookups{f.db}, f.org.UID, f.member.UID)
+	require.ErrorIs(t, err, errLookup)
+	require.ErrorContains(t, err, "get schedule")
+}
+
 func TestCompute_PolicyOnlyOnOneCheck(t *testing.T) {
 	t.Parallel()
 

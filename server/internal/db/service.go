@@ -1412,6 +1412,9 @@ type Service interface {
 	GetSCIMUser(ctx context.Context, orgUID, uid string) (*models.SCIMUser, error)
 	// GetSCIMUserByAccount returns the SCIM user linked to an account, deleted ones included.
 	GetSCIMUserByAccount(ctx context.Context, orgUID, userUID string) (*models.SCIMUser, error)
+	// ListSCIMUsersByAddress lists the SCIM users a normalized address names,
+	// deactivated and deleted ones included.
+	ListSCIMUsersByAddress(ctx context.Context, orgUID, address string) ([]*models.SCIMUser, error)
 	// ListSCIMUsers lists the SCIM users that were not deleted, oldest first.
 	ListSCIMUsers(ctx context.Context, orgUID string, filter SCIMUserFilter) ([]*models.SCIMUser, error)
 	// SCIMRolesOfMember lists the roles given by the SCIM teams of an account.

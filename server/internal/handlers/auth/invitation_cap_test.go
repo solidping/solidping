@@ -256,10 +256,10 @@ func TestConfirmRegistrationByTokenKey(t *testing.T) {
 	token := extractRegistrationConfirmToken(t, ctx, dbSvc, "conf@acme.com")
 	r.NotEmpty(token)
 
-	_, err := svc.ConfirmRegistration(ctx, "0000")
+	_, err := svc.ConfirmRegistration(ctx, proven("0000", "supersecret123"))
 	r.ErrorIs(err, ErrRegistrationExpired)
 
-	_, err = svc.ConfirmRegistration(ctx, token)
+	_, err = svc.ConfirmRegistration(ctx, proven(token, "supersecret123"))
 	r.NoError(err)
 
 	// Confirming frees the IP slot and drops the keys.
@@ -267,7 +267,7 @@ func TestConfirmRegistrationByTokenKey(t *testing.T) {
 	r.NoError(err)
 	r.Empty(left)
 
-	_, err = svc.ConfirmRegistration(ctx, token)
+	_, err = svc.ConfirmRegistration(ctx, proven(token, "supersecret123"))
 	r.ErrorIs(err, ErrRegistrationExpired)
 }
 

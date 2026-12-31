@@ -32,7 +32,6 @@ GET /api/v1/auth/oidc/login
 GET /api/v1/auth/passkeys
 POST /api/v1/auth/passkeys/login/begin
 POST /api/v1/auth/passkeys/login/finish
-POST /api/v1/auth/passkeys/register/finish
 DELETE /api/v1/auth/passkeys/{uid}
 PATCH /api/v1/auth/passkeys/{uid}
 POST /api/v1/auth/saml/acs

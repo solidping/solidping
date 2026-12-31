@@ -14,6 +14,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/egress"
+	"github.com/fclairamb/solidping/server/internal/handlers/auth"
 	"github.com/fclairamb/solidping/server/internal/idp"
 	"github.com/fclairamb/solidping/server/internal/idp/idptest"
 )
@@ -499,6 +500,19 @@ func TestSSOSignInRefusals(t *testing.T) {
 			prepare: func(env *ssoConnection) {
 				id := env.provision("bob@acme.com")
 				env.mustSCIM(http.StatusOK, http.MethodPatch, "/Users/"+id, oktaDeactivate)
+			},
+			want: "DEPROVISIONED",
+		},
+		"somebody SCIM removed, whose account is gone": {
+			claims: person("bob-1", "bob@acme.com"),
+			prepare: func(env *ssoConnection) {
+				id := env.provision("bob@acme.com")
+				env.mustSCIM(http.StatusOK, http.MethodPatch, "/Users/"+id, oktaDeactivate)
+
+				bob, err := env.server.dbService.GetUserByEmail(env.t.Context(), "bob@acme.com")
+				require.NoError(env.t, err)
+				require.NoError(env.t, env.server.authService.DeleteAccount(
+					env.t.Context(), bob.UID, auth.DeleteAccountRequest{Email: bob.Email}))
 			},
 			want: "DEPROVISIONED",
 		},

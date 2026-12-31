@@ -207,6 +207,10 @@ func (s *PasskeyService) BeginRegistration(
 		return nil, fmt.Errorf("load user: %w", err)
 	}
 
+	if err = s.authSvc.requireSSOForFactor(ctx, user, callerClaims(ctx)); err != nil {
+		return nil, err
+	}
+
 	if err = s.authSvc.reauthenticateForFactor(ctx, user, currentPassword); err != nil {
 		return nil, err
 	}
@@ -266,6 +270,11 @@ func (s *PasskeyService) FinishRegistration(
 	user, err := s.dbSvc.GetUser(ctx, claims.UserUID)
 	if err != nil {
 		return nil, fmt.Errorf("load user from session: %w", err)
+	}
+
+	// Again: the requirement may have been turned on since BeginRegistration.
+	if err = s.authSvc.requireSSOForFactor(ctx, user, callerClaims(ctx)); err != nil {
+		return nil, err
 	}
 
 	parsed, err := protocol.ParseCredentialCreationResponseBytes(credentialJSON)

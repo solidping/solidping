@@ -74,6 +74,11 @@
       "signInAgainBody": "보안을 위해 이 변경을 적용하려면 다시 로그인하세요. 마지막 로그인이 10분 이상 지났습니다.",
       "signInAgain": "다시 로그인"
     },
+    "ssoEnrollment": {
+      "body": "{{org}}에는 Single Sign-On이 필요합니다. 먼저 ID 공급자로 로그인한 다음 두 번째 인증 수단을 설정하세요.",
+      "bodyUnnamed": "관리할 수 있는 조직에 Single Sign-On이 필요합니다. 먼저 해당 ID 공급자로 로그인한 다음 두 번째 인증 수단을 설정하세요.",
+      "signIn": "ID 공급자로 로그인"
+    },
     "enrollRequired": {
       "message": "{{org}}에서 2단계 인증이 필요합니다. 계속 사용하려면 아래에서 인증 앱 또는 패스키를 설정하세요.",
       "signOut": "로그아웃"

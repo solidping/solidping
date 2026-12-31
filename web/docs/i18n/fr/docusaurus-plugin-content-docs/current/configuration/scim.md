@@ -62,6 +62,7 @@ Un jeton n'expire pas, sauf si vous choisissez une date. Un jeton expiré est re
 - L'adresse email doit être vérifiée dans SolidPing pour qu'un compte existant soit relié. Sinon, le fournisseur d'identité reçoit une erreur qui le dit. Sur [un domaine que vous avez vérifié](./identity-provider.md#1-prove-your-domain), le compte est relié quand même : son mot de passe, ses clés d'accès et ses jetons sont d'abord supprimés, au cas où quelqu'un d'autre l'aurait créé.
 - SCIM ne modifie jamais l'adresse email, le nom ou le mot de passe d'un compte, et n'en supprime jamais : la personne peut appartenir à d'autres organisations. Un nouveau compte n'a pas de mot de passe.
 - Une personne retirée ainsi ne peut pas revenir par une invitation, une demande d'adhésion, le [motif d'email](./authentication.md#restricting-registration) ou un espace Slack lié. Seul le fournisseur d'identité peut la réadmettre.
+- Un nouveau compte n'y change rien : SolidPing compare aussi les adresses, sans tenir compte de la casse ni de la partie `+tag` (`alice+new@acme.com` est `alice@acme.com`). Il compare l'adresse et le `userName` envoyés par le fournisseur d'identité, et l'adresse du compte, que cette fiche conserve même après que la personne a [supprimé son compte](../features/account-data.md#delete-your-account).
 - Un administrateur peut toujours retirer un membre à la main, mais le fournisseur d'identité le remet dès qu'il renvoie cette personne.
 - Les super administrateurs du serveur accèdent à toutes les organisations, quoi que dise SCIM.
 

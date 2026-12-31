@@ -336,6 +336,78 @@ test.describe("Federated login handoff", () => {
       await expect(page.getByTestId("app-sidebar")).toBeVisible({ timeout: 15000 });
     });
 
+    // Spec 2026-12-31-03: the second factor opens the org with a password when the
+    // provider is down, so a password session of its owner cannot enroll one,
+    // from any org. The refusal leads to the sign-in of the org that refuses.
+    test("an owner sets up the second factor from a single sign-on session only", async ({ page }) => {
+      const stamp = uniqueStamp();
+      const member = await seedMemberOfOwnOrg(page, stamp);
+      identity = { sub: `e2e-enroll-${stamp}`, email: member.email };
+      const password = "Strong-Pass-123!";
+
+      // A second org of the same owner, which accepts any sign-in.
+      const login = await page.request.post(`${API_BASE}/api/v1/auth/login`, {
+        data: { email: member.email, password, org: member.slug },
+      });
+      const { accessToken } = (await login.json()) as { accessToken: string };
+      const openSlug = `open-${stamp}`;
+      const created = await page.request.post(`${API_BASE}/api/v1/orgs`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        data: { name: `Open Org ${stamp}`, slug: openSlug },
+      });
+      expect(created.status()).toBe(201);
+
+      // The first one requires the provider, turned on from a session it opened.
+      const home = `${DASH_BASE}/orgs/${member.slug}/checks`;
+      await page.goto(
+        `${API_BASE}/api/v1/auth/oidc/login?org=${member.slug}&redirect_uri=${encodeURIComponent(home)}`,
+      );
+      await page.waitForURL(new RegExp(`${escapeRegExp(home)}$`), { timeout: 20000 });
+      const oidcToken = await page.evaluate(() => localStorage.getItem("solidping_session_token"));
+      const required = await page.request.patch(`${API_BASE}/api/v1/orgs/${member.slug}/settings`, {
+        headers: { Authorization: `Bearer ${oidcToken}` },
+        data: { requiredSsoProviders: ["oidc"] },
+      });
+      expect(required.status()).toBe(200);
+
+      // A password session on the other org.
+      await page.evaluate(() => localStorage.clear());
+      await page.goto(`${DASH_BASE}/orgs/${openSlug}/login`);
+      await page.getByTestId("login-email").fill(member.email);
+      await page.getByTestId("login-password").fill(password);
+      await page.getByTestId("login-submit").click();
+      await expect(page.getByTestId("app-sidebar")).toBeVisible({ timeout: 15000 });
+      const security = `${DASH_BASE}/orgs/${openSlug}/account/security`;
+      await page.goto(security);
+
+      const refused = page.getByTestId("sso-enrollment-required");
+      await page.getByTestId("passkey-add-button").click();
+      await page.getByTestId("passkey-current-password").fill(password);
+      await page.getByTestId("passkey-reauth-continue").click();
+      await expect(refused).toContainText("requires single sign-on");
+      await page.getByTestId("passkey-reauth-cancel").click();
+
+      await page.getByTestId("2fa-enable-button").click();
+      await page.getByTestId("2fa-current-password").fill(password);
+      await page.getByTestId("2fa-reauth-continue").click();
+      await expect(refused).toContainText(`SSO Member Org ${stamp} requires single sign-on`);
+      await expect(page).toHaveURL(new RegExp(`${escapeRegExp(security)}$`));
+      await expect(page.getByTestId("2fa-manual-secret")).toHaveCount(0);
+
+      // The action leads to the org that refuses, and back to its security page.
+      await page.getByTestId("sso-enrollment-sign-in").click();
+      await expect(page).toHaveURL(new RegExp(`/sso-required\\?org=${member.slug}`));
+      await page.getByTestId("sso-required-sign-in").click();
+      await page.getByTestId(/^login-oauth-oidc/).first().click({ timeout: 20000 });
+      await page.waitForURL(new RegExp(`/orgs/${member.slug}/account/security`), { timeout: 20000 });
+
+      // From there the setup hands out the secret.
+      await page.getByTestId("2fa-enable-button").click();
+      await page.getByTestId("2fa-current-password").fill(password);
+      await page.getByTestId("2fa-reauth-continue").click();
+      await expect(page.getByTestId("2fa-manual-secret")).toBeVisible();
+    });
+
     // Spec 2026-12-22-01. Any app can start this login with a challenge of its
     // own, so the page asks before an app receives anything.
     test.describe("started by a mobile app", () => {

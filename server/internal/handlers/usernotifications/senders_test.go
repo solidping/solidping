@@ -3,7 +3,6 @@ package usernotifications
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	webpushgo "github.com/SherClockHolmes/webpush-go"
@@ -13,6 +12,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/defaults"
 	"github.com/fclairamb/solidping/server/internal/email"
 	"github.com/fclairamb/solidping/server/internal/webpush"
+	"github.com/fclairamb/solidping/server/internal/webpush/webpushtest"
 )
 
 // capturingSender is a fake email.Sender that records the last message
@@ -129,11 +129,10 @@ func TestDispatchTestRoute_WebPush_Success(t *testing.T) {
 	r := require.New(t)
 
 	requestReceived := false
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		requestReceived = true
 		w.WriteHeader(http.StatusCreated)
-	}))
-	defer srv.Close()
+	})
 
 	pub, priv := sendersTestVAPIDKeys(t)
 
@@ -141,6 +140,7 @@ func TestDispatchTestRoute_WebPush_Success(t *testing.T) {
 		VAPIDPublicKey:  pub,
 		VAPIDPrivateKey: priv,
 		Subject:         "mailto:test@example.com",
+		Guard:           guard,
 	}
 
 	contactValue := sendersTestSubJSON(t, srv.URL)

@@ -305,7 +305,7 @@ func (s *Service) AddMember(
 		return nil, ErrAlreadyMember
 	}
 
-	if err := db.CheckNotDeprovisioned(ctx, s.db, org.UID, user.UID); err != nil {
+	if err := db.CheckNotDeprovisioned(ctx, s.db, org.UID, user); err != nil {
 		return nil, err
 	}
 

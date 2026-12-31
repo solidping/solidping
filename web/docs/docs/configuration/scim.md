@@ -62,6 +62,7 @@ A token has no end date unless you choose one. An expired token is refused and s
 - The email address must be verified in SolidPing before an existing account is linked. Otherwise the identity provider gets an error that says so. On [a domain you verified](./identity-provider.md#1-prove-your-domain), the account is linked anyway: its password, its passkeys and its tokens are removed first, in case somebody else had created it.
 - SCIM never changes the email address, the name or the password of an account, and never deletes one: the person may belong to other organizations. A new account has no password.
 - A person removed this way cannot come back through an invitation, a membership request, the [email pattern](./authentication.md#restricting-registration) or a linked Slack workspace. Only the identity provider can let them back in.
+- A new account does not change that: SolidPing also compares the addresses, whatever their case and without the `+tag` part (`alice+new@acme.com` is `alice@acme.com`). It compares the address and the `userName` the identity provider sent, and the address of the account, which this record keeps even after the person [deletes their account](../features/account-data.md#delete-your-account).
 - An admin can still remove a member by hand, but the identity provider puts them back the next time it sends that person.
 - Super admins of the server reach every organization, whatever SCIM says.
 

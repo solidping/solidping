@@ -95,9 +95,11 @@ func TestEscalationEmail_SeedAddressIsAFailedPage(t *testing.T) {
 	seed := defaults.Email
 	r.NoError(world.env.db.UpdateUser(t.Context(), world.user.UID, &models.UserUpdate{Email: &seed}))
 
+	world.user.Email = seed
+
 	page := func() int {
 		return newRun().pageUser(
-			t.Context(), world.env.jctx, slog.Default(), world.env.incident, &world.user.UID, nil)
+			t.Context(), world.env.jctx, slog.Default(), world.env.incident, world.user, nil)
 	}
 
 	r.Equal(1, page(), "positive control: counted when the sender accepts it")

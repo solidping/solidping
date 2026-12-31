@@ -13,6 +13,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/audit"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/escalationtarget"
 )
 
 // Service errors.
@@ -27,7 +28,8 @@ var (
 	ErrRepeatMaxNegative      = errors.New("repeat_max must be >= 0")
 	ErrDelayNegative          = errors.New("step delay must be >= 0")
 	ErrDelayTooLarge          = errors.New("step delay must be <= 86400 seconds (24h)")
-	ErrTargetIsServiceAccount = errors.New("a service account cannot be an escalation target")
+	ErrTargetIsServiceAccount = escalationtarget.ErrServiceAccount
+	ErrTargetNotInOrg         = escalationtarget.ErrNotInOrganization
 )
 
 // Service exposes the escalation-policy operations.
@@ -90,7 +92,7 @@ func (s *Service) CreatePolicy(ctx context.Context, input *CreatePolicyInput) (*
 		}
 	}
 
-	if err := s.rejectServiceAccountTargets(ctx, input.Steps); err != nil {
+	if err := s.checkTargets(ctx, input.OrganizationUID, input.Steps); err != nil {
 		return nil, err
 	}
 
@@ -301,8 +303,8 @@ func (s *Service) UpdatePolicy(
 	}
 
 	if input.Steps != nil {
-		if agentErr := s.rejectServiceAccountTargets(ctx, *input.Steps); agentErr != nil {
-			return nil, agentErr
+		if targetErr := s.checkTargets(ctx, orgUID, *input.Steps); targetErr != nil {
+			return nil, targetErr
 		}
 	}
 
@@ -520,19 +522,20 @@ func validateStep(step *StepInput) error {
 	return nil
 }
 
-// rejectServiceAccountTargets refuses a user target whose user is a service account
-// (an AI agent, an identity provider): it is no one to page (spec 2026-12-11-12), as on-call rosters do.
-func (s *Service) rejectServiceAccountTargets(ctx context.Context, steps []StepInput) error {
+// checkTargets refuses any target the organization may not page, naming the
+// step and the target (both counted from 1). See escalationtarget.Check.
+func (s *Service) checkTargets(ctx context.Context, orgUID string, steps []StepInput) error {
 	for i := range steps {
 		for j := range steps[i].Targets {
 			target := &steps[i].Targets[j]
-			if target.Type != models.EscalationTargetUser {
-				continue
+
+			err := escalationtarget.Check(ctx, s.db, orgUID, target.Type, target.UID)
+			if errors.Is(err, ErrTargetIsServiceAccount) {
+				return ErrTargetIsServiceAccount
 			}
 
-			// An unknown user is not this check's business: it stays accepted as before.
-			if user, err := s.db.GetUser(ctx, target.UID); err == nil && user.IsServiceAccount() {
-				return ErrTargetIsServiceAccount
+			if err != nil {
+				return fmt.Errorf("step %d, target %d: %w", i+1, j+1, err)
 			}
 		}
 	}

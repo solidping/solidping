@@ -275,7 +275,7 @@ func (s *OIDCOAuthService) grantOrgAdmin(
 
 	if member == nil {
 		// Deprovisioned over SCIM: the group claim does not bring them back.
-		if refused, checkErr := s.authService.deprovisioned(ctx, org.UID, user.UID); refused || checkErr != nil {
+		if refused, checkErr := s.authService.deprovisioned(ctx, org.UID, user); refused || checkErr != nil {
 			return "", checkErr
 		}
 

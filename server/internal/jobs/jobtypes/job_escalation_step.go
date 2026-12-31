@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/url"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -18,6 +20,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/email"
 	"github.com/fclairamb/solidping/server/internal/entitlements"
 	"github.com/fclairamb/solidping/server/internal/escalationcoverage"
+	"github.com/fclairamb/solidping/server/internal/escalationtarget"
 	"github.com/fclairamb/solidping/server/internal/i18n"
 	"github.com/fclairamb/solidping/server/internal/i18n/recipient"
 	"github.com/fclairamb/solidping/server/internal/incidentlinks"
@@ -61,6 +64,26 @@ type EscalationStepJobConfig struct {
 	// repeat_max > 0. Stamped at scheduling time so the job runner doesn't
 	// have to re-walk the policy to figure out where it is.
 	IsLastStep bool `json:"isLastStep,omitempty"`
+	// RetryTargets, set on the retry of a step only, lists the policy target
+	// rows whose lookup failed: the other ones were settled by the first
+	// attempt and must not be paged again.
+	RetryTargets []string `json:"retryTargets,omitempty"`
+	// SentContacts carries sentPhones to that retry, so a contact reached
+	// through another target of the step is not messaged twice.
+	SentContacts []string `json:"sentContacts,omitempty"`
+	// NextCycle, set on the retry of a last step only, is the next cycle that an
+	// earlier attempt could not queue in full. Without RetryTargets next to it
+	// everybody was settled: the retry queues the cycle and pages nobody.
+	NextCycle *EscalationNextCycle `json:"nextCycle,omitempty"`
+}
+
+// EscalationNextCycle is how far the scheduling of a repeat cycle got.
+type EscalationNextCycle struct {
+	// StartAt is fixed by the first attempt, so that the steps queued by a
+	// retry keep their distance to the ones already queued.
+	StartAt time.Time `json:"startAt"`
+	// QueuedSteps lists the steps already queued, not to be queued again.
+	QueuedSteps []string `json:"queuedSteps,omitempty"`
 }
 
 // EscalationStepJobDefinition is the factory for escalation-step jobs.
@@ -88,7 +111,16 @@ func (d *EscalationStepJobDefinition) CreateJobRun(config json.RawMessage) (jobd
 		return nil, ErrMissingStepUID
 	}
 
-	return &EscalationStepJobRun{config: cfg}, nil
+	run := &EscalationStepJobRun{config: cfg}
+
+	if len(cfg.SentContacts) > 0 {
+		run.sentPhones = make(map[string]bool, len(cfg.SentContacts))
+		for _, key := range cfg.SentContacts {
+			run.sentPhones[key] = true
+		}
+	}
+
+	return run, nil
 }
 
 // EscalationStepJobRun executes one rung of an escalation policy.
@@ -117,6 +149,11 @@ type EscalationStepJobRun struct {
 // have killed this row), resolves the step's targets, fans out to
 // notification jobs, and on the last step of a repeat-eligible policy
 // schedules the next cycle.
+//
+// A target whose lookup fails does not hold the others back: they are paged,
+// the next cycle is scheduled, and only then does the job ask for a retry,
+// which addresses the missing targets alone, plus whatever part of the next
+// cycle could not be queued (see retryUnfinished).
 func (r *EscalationStepJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) error {
 	log := jctx.Logger.With(
 		"incidentUid", r.config.IncidentUID,
@@ -134,17 +171,17 @@ func (r *EscalationStepJobRun) Run(ctx context.Context, jctx *jobdef.JobContext)
 	}
 
 	if err != nil {
-		return fmt.Errorf("load escalation step: %w", err)
+		return retryFailedLoad(fmt.Errorf("load escalation step: %w", err))
 	}
 
 	policy, err := jctx.DBService.GetEscalationPolicy(ctx, "", step.PolicyUID)
 	if err != nil {
-		return fmt.Errorf("load policy %s: %w", step.PolicyUID, err)
+		return retryFailedLoad(fmt.Errorf("load policy %s: %w", step.PolicyUID, err))
 	}
 
 	incident, err := jctx.DBService.GetIncident(ctx, policy.OrganizationUID, r.config.IncidentUID)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrIncidentNotFound, err)
+		return retryFailedLoad(fmt.Errorf("%w: %w", ErrIncidentNotFound, err))
 	}
 
 	pagingNow := time.Now()
@@ -158,10 +195,38 @@ func (r *EscalationStepJobRun) Run(ctx context.Context, jctx *jobdef.JobContext)
 		return nil
 	}
 
+	lookupFailed, err := r.pageStep(ctx, jctx, log, incident, policy, step)
+	if err != nil {
+		return err
+	}
+
+	var unqueued *EscalationNextCycle
+
+	if r.config.IsLastStep {
+		if unqueued, err = r.scheduleNextCycle(ctx, jctx, log, incident, policy); err != nil {
+			log.WarnContext(ctx, "failed to schedule next escalation cycle", "error", err)
+		}
+	}
+
+	return r.retryUnfinished(lookupFailed, unqueued)
+}
+
+// pageStep pages the targets this attempt owes and returns the target rows
+// that could not be read. An error means that nobody was paged.
+func (r *EscalationStepJobRun) pageStep(
+	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
+	incident *models.Incident, policy *models.EscalationPolicy, step *models.EscalationPolicyStep,
+) ([]string, error) {
+	if r.config.NextCycle != nil && len(r.config.RetryTargets) == 0 {
+		return nil, nil
+	}
+
 	targets, err := jctx.DBService.ListEscalationPolicyTargets(ctx, []string{step.UID})
 	if err != nil {
-		return fmt.Errorf("list targets: %w", err)
+		return nil, retryFailedLoad(fmt.Errorf("list targets: %w", err))
 	}
+
+	targets = r.targetsOfAttempt(targets)
 
 	// Resolve the severity channel-set, if any. nil means "no severity
 	// filter; deliver via the target's own channel(s) as before". An
@@ -172,15 +237,79 @@ func (r *EscalationStepJobRun) Run(ctx context.Context, jctx *jobdef.JobContext)
 
 	stats := r.fanOutWithSeverity(ctx, jctx, log, incident, targets, channelFilter)
 
-	r.emitEscalatedEvent(ctx, jctx, log, incident, policy, step, len(targets), stats)
-
-	if r.config.IsLastStep {
-		if err := r.scheduleNextCycle(ctx, jctx, log, incident, policy); err != nil {
-			log.WarnContext(ctx, "failed to schedule next escalation cycle", "error", err)
-		}
+	// The targets left for the retry are counted by its own event. An attempt
+	// that settled nothing has nothing to tell.
+	if settled := len(targets) - len(stats.LookupFailed); settled > 0 || len(targets) == 0 {
+		r.emitEscalatedEvent(ctx, jctx, log, incident, policy, step, settled, stats)
 	}
 
-	return nil
+	return stats.LookupFailed, nil
+}
+
+// errTargetLookupsFailed makes the step job retry the targets it could not
+// read. It never carries the cause, which skipTarget and the logs have.
+var errTargetLookupsFailed = errors.New("some escalation targets could not be read")
+
+// errNextCycleNotQueued makes the step job retry the scheduling of the next
+// cycle. Like errTargetLookupsFailed, it leaves the cause to the logs.
+var errNextCycleNotQueued = errors.New("the next escalation cycle could not be queued")
+
+// retryFailedLoad asks for a retry when what the step needs could not be read:
+// nobody was paged yet. A row that no longer exists does not come back.
+func retryFailedLoad(err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+
+	return jobdef.NewRetryableError(err)
+}
+
+// targetsOfAttempt narrows the step's targets to the ones a retry still owes.
+func (r *EscalationStepJobRun) targetsOfAttempt(
+	targets []*models.EscalationPolicyTarget,
+) []*models.EscalationPolicyTarget {
+	if len(r.config.RetryTargets) == 0 {
+		return targets
+	}
+
+	return slices.DeleteFunc(targets, func(target *models.EscalationPolicyTarget) bool {
+		return !slices.Contains(r.config.RetryTargets, target.UID)
+	})
+}
+
+// retryUnfinished returns the error whose retry addresses only what this
+// attempt could not do: the given target rows, and the steps of the next cycle
+// still to queue. It returns nil when nothing is left. Once the next cycle is
+// queued the retry is no longer the last step, so it is queued once.
+func (r *EscalationStepJobRun) retryUnfinished(targetUIDs []string, unqueued *EscalationNextCycle) error {
+	var cause error
+
+	switch {
+	case len(targetUIDs) > 0:
+		cause = errTargetLookupsFailed
+	case unqueued != nil:
+		cause = errNextCycleNotQueued
+	default:
+		return nil
+	}
+
+	next := r.config
+	next.IsLastStep = unqueued != nil
+	next.NextCycle = unqueued
+	next.RetryTargets = targetUIDs
+	next.SentContacts = slices.Sorted(maps.Keys(r.sentPhones))
+
+	patch, err := json.Marshal(&next)
+	if err != nil {
+		return fmt.Errorf("marshal escalation step config: %w", err)
+	}
+
+	return &jobdef.RetryableError{Err: cause, Config: patch}
+}
+
+// isLastAttempt tells whether the worker would refuse to retry this run.
+func isLastAttempt(jctx *jobdef.JobContext) bool {
+	return jctx.Job != nil && jctx.Job.RetryCount >= jobsvc.RetryPolicyForJob(jctx.Job).MaxRetries
 }
 
 // incidentNeedsPaging is the belt-and-braces guard: even if the cancel
@@ -214,6 +343,9 @@ type fanOutStats struct {
 	// Paged lists the targets that were actually paged (skipped ones are
 	// excluded), with names captured at fire time.
 	Paged []models.JSONMap
+	// LookupFailed lists the target rows that could not be read, neither paged
+	// nor skipped: the retry of the step takes them.
+	LookupFailed []string
 }
 
 // fanOut dispatches each target. `connection` targets enqueue a
@@ -240,106 +372,232 @@ func (r *EscalationStepJobRun) fanOutWithSeverity(
 	stats := fanOutStats{}
 
 	for _, target := range targets {
-		switch target.TargetType {
-		case models.EscalationTargetConnection:
-			if !r.connectionPassesSeverityFilter(ctx, jctx, log, target, filter) {
-				stats.Skipped++
+		// First, so that nothing below reads or names a target from elsewhere.
+		resolved, err := resolveTarget(ctx, jctx, incident.OrganizationUID, target)
 
-				continue
-			}
-			if target.TargetUID != nil && r.enqueueNotificationFor(ctx, jctx, log, incident, *target.TargetUID) {
-				stats.NotificationJobs++
-				stats.Paged = append(stats.Paged, r.integrationTarget(ctx, jctx, *target.TargetUID))
-			} else {
-				stats.Skipped++
-			}
-		case models.EscalationTargetUser:
-			if !severityAllowsPersonTargets(filter) {
-				log.InfoContext(ctx, "severity skipped user target — no person channel in set",
-					"targetUID", target.TargetUID)
-				stats.Skipped++
-
-				continue
-			}
-			stats.DirectEmails += r.pageUser(ctx, jctx, log, incident, target.TargetUID, filter)
-			stats.Paged = append(stats.Paged, r.userTarget(ctx, jctx, target.TargetUID))
-		case models.EscalationTargetSchedule:
-			if !severityAllowsPersonTargets(filter) {
-				log.InfoContext(ctx, "severity skipped schedule target — no person channel in set",
-					"targetUID", target.TargetUID)
-				stats.Skipped++
-
-				continue
-			}
-			stats.DirectEmails += r.pageSchedule(ctx, jctx, log, incident, target.TargetUID, filter)
-			stats.Paged = append(stats.Paged, r.scheduleTarget(ctx, jctx, incident.OrganizationUID, target.TargetUID))
-		case models.EscalationTargetAllAdmins:
-			if !severityAllowsPersonTargets(filter) {
-				log.InfoContext(ctx, "severity skipped all-admins target — no person channel in set")
-				stats.Skipped++
-
-				continue
-			}
-			stats.DirectEmails += r.pageAllAdmins(ctx, jctx, log, incident, filter)
-			stats.Paged = append(stats.Paged, models.JSONMap{keyTargetType: "all_admins"})
+		switch {
+		case err == nil:
+			r.pageTarget(ctx, jctx, log, incident, target, resolved, filter, &stats)
+		case isTargetRefusal(err):
+			r.skipTarget(ctx, jctx, log, incident, target, err)
+			stats.Skipped++
+		default:
+			r.handleFailedLookup(ctx, jctx, log, incident, target, filter, err, &stats)
 		}
 	}
 
 	return stats
 }
 
+// handleFailedLookup deals with a target that could not be read, which says
+// nothing about whether it is valid.
+//
+// A channel gets its notification job anyway: that job reads the incident in
+// the channel's organization, so it can only deliver to one of ours, and it
+// retries on its own. Under a severity the channel's type decides whether it
+// may be paged at all, so there it waits for the retry of the step like a user
+// or a schedule, which are never paged unconfirmed. Once the retries are spent
+// the target is recorded as skipped.
+func (r *EscalationStepJobRun) handleFailedLookup(
+	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
+	incident *models.Incident, target *models.EscalationPolicyTarget,
+	filter map[string]bool, cause error, stats *fanOutStats,
+) {
+	if target.TargetType == models.EscalationTargetConnection && filter == nil {
+		if r.enqueueNotificationFor(ctx, jctx, log, incident, *target.TargetUID, nil) {
+			stats.NotificationJobs++
+			// Unconfirmed, so unnamed.
+			stats.Paged = append(stats.Paged, models.JSONMap{keyTargetType: "integration", keyTargetUID: *target.TargetUID})
+
+			return
+		}
+	} else if !isLastAttempt(jctx) {
+		log.WarnContext(ctx, "escalation target lookup failed, will retry",
+			"targetType", string(target.TargetType), "targetUID", target.TargetUID, "error", cause)
+		stats.LookupFailed = append(stats.LookupFailed, target.UID)
+
+		return
+	}
+
+	r.skipTarget(ctx, jctx, log, incident, target, cause)
+	stats.Skipped++
+}
+
+// pageTarget pages one confirmed target, unless the severity excludes it.
+func (r *EscalationStepJobRun) pageTarget(
+	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
+	incident *models.Incident, target *models.EscalationPolicyTarget, resolved *resolvedTarget,
+	filter map[string]bool, stats *fanOutStats,
+) {
+	if target.TargetType == models.EscalationTargetConnection {
+		if r.connectionPassesSeverityFilter(ctx, log, resolved.Channel, filter) &&
+			r.enqueueNotificationFor(ctx, jctx, log, incident, resolved.Channel.UID, resolved.Channel) {
+			stats.NotificationJobs++
+			stats.Paged = append(stats.Paged, integrationEntry(resolved.Channel))
+		} else {
+			stats.Skipped++
+		}
+
+		return
+	}
+
+	if !severityAllowsPersonTargets(filter) {
+		log.InfoContext(ctx, "severity skipped person target: no person channel in set",
+			"targetType", string(target.TargetType), "targetUID", target.TargetUID)
+		stats.Skipped++
+
+		return
+	}
+
+	switch target.TargetType {
+	case models.EscalationTargetUser:
+		stats.DirectEmails += r.pageUser(ctx, jctx, log, incident, resolved.User, filter)
+		stats.Paged = append(stats.Paged, userEntry(resolved.User))
+	case models.EscalationTargetSchedule:
+		if resolved.onCall == nil {
+			r.recordNobodyOnCall(ctx, jctx, log, incident, resolved)
+		} else {
+			stats.DirectEmails += r.pageSchedule(ctx, jctx, log, incident, resolved.onCall, filter)
+		}
+
+		stats.Paged = append(stats.Paged, scheduleEntry(resolved.Schedule, resolved.onCall))
+	case models.EscalationTargetAllAdmins:
+		stats.DirectEmails += r.pageAllAdmins(ctx, jctx, log, incident, resolved.members, filter)
+		stats.Paged = append(stats.Paged, models.JSONMap{keyTargetType: "all_admins"})
+	case models.EscalationTargetConnection:
+		// Paged above.
+	}
+}
+
+// Reasons a target is skipped before anything is sent, stored as the skip
+// reason of the audit row and the reason of the escalation_failed event.
+const (
+	skipReasonTargetNotInOrg     = "target_not_in_organization"
+	skipReasonOnCallUserNotInOrg = "on_call_user_not_in_organization"
+	skipReasonTargetServiceAcct  = "target_is_service_account"
+	skipReasonTargetLookupFailed = "target_lookup_failed"
+)
+
+// errOnCallUserNotInOrg is returned when a schedule of the organization puts
+// on call somebody the organization may not page (a member who left since).
+var errOnCallUserNotInOrg = errors.New("the person on call is not a member of this organization")
+
+// resolvedTarget is a target confirmed to be the organization's, with
+// everything needed to page and name it: a later lookup could fail, or answer
+// differently.
+type resolvedTarget struct {
+	escalationtarget.Target
+
+	// onCall is the member a schedule puts on call, nil when it puts nobody;
+	// onCallErr then says why.
+	onCall    *models.User
+	onCallErr error
+	// members are the organization's, for all_admins.
+	members []*models.OrganizationMember
+}
+
+// resolveTarget applies the rule of the policy API again when the step fires:
+// it covers the policies stored before the rule and a member who left since.
+// The person a schedule resolves to must pass it too. An error that is not a
+// refusal (isTargetRefusal) is a failed lookup.
+func resolveTarget(
+	ctx context.Context, jctx *jobdef.JobContext, orgUID string, target *models.EscalationPolicyTarget,
+) (*resolvedTarget, error) {
+	uid := ""
+	if target.TargetUID != nil {
+		uid = *target.TargetUID
+	}
+
+	found, err := escalationtarget.Resolve(ctx, jctx.DBService, orgUID, target.TargetType, uid)
+	if err != nil {
+		return nil, err
+	}
+
+	resolved := &resolvedTarget{Target: found}
+
+	switch target.TargetType {
+	case models.EscalationTargetSchedule:
+		resolved.onCall, err = resolveOnCallMember(ctx, jctx, orgUID, uid, mentionResolveTime(jctx))
+		if err != nil && !isTargetRefusal(err) && !jobdef.IsRetryable(err) {
+			resolved.onCallErr, err = err, nil
+		}
+	case models.EscalationTargetAllAdmins:
+		resolved.members, err = jctx.DBService.ListMembersByOrg(ctx, orgUID)
+	case models.EscalationTargetUser, models.EscalationTargetConnection:
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	return resolved, nil
+}
+
+// isTargetRefusal tells a target the organization may not page from one that
+// could not be read.
+func isTargetRefusal(err error) bool {
+	return errors.Is(err, escalationtarget.ErrNotInOrganization) ||
+		errors.Is(err, escalationtarget.ErrServiceAccount) ||
+		errors.Is(err, errOnCallUserNotInOrg)
+}
+
+// skipTarget records a target refused or never read: an escalation_failed
+// event and a skipped audit row, neither naming the target.
+func (r *EscalationStepJobRun) skipTarget(
+	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
+	incident *models.Incident, target *models.EscalationPolicyTarget, cause error,
+) {
+	reason, detail := skipReasonTargetLookupFailed, "the target could not be read"
+
+	switch {
+	case errors.Is(cause, escalationtarget.ErrNotInOrganization):
+		reason, detail = skipReasonTargetNotInOrg, escalationtarget.ErrNotInOrganization.Error()
+	case errors.Is(cause, errOnCallUserNotInOrg):
+		reason, detail = skipReasonOnCallUserNotInOrg, errOnCallUserNotInOrg.Error()
+	case errors.Is(cause, escalationtarget.ErrServiceAccount):
+		reason, detail = skipReasonTargetServiceAcct, escalationtarget.ErrServiceAccount.Error()
+	}
+
+	log.WarnContext(ctx, "escalation target skipped",
+		"targetType", string(target.TargetType), "targetUID", target.TargetUID, "reason", reason, "error", cause)
+	r.emitEscalationFailed(ctx, jctx, incident, reason, detail)
+
+	source := models.IncidentNotificationSourceEscalationUser
+
+	switch target.TargetType {
+	case models.EscalationTargetSchedule:
+		source = models.IncidentNotificationSourceEscalationSchedule
+	case models.EscalationTargetConnection:
+		source = models.IncidentNotificationSourceEscalationConnection
+	case models.EscalationTargetAllAdmins:
+		source = models.IncidentNotificationSourceEscalationAllAdmins
+	case models.EscalationTargetUser:
+	}
+
+	r.auditSkip(ctx, jctx, log, incident, source, reason)
+}
+
 // maxEscalatedTargets caps the targets listed in an incident.escalated payload.
 const (
 	maxEscalatedTargets = 20
 	keyTargetType       = "type"
+	keyTargetUID        = "uid"
+	keyTargetName       = "name"
 )
 
-func (r *EscalationStepJobRun) integrationTarget(
-	ctx context.Context, jctx *jobdef.JobContext, uid string,
-) models.JSONMap {
-	tgt := models.JSONMap{keyTargetType: "integration", "uid": uid}
-	if conn, err := jctx.DBService.GetChannel(ctx, uid); err == nil && conn != nil {
-		tgt["name"] = conn.Name
-	}
-
-	return tgt
+func integrationEntry(channel *models.Integration) models.JSONMap {
+	return models.JSONMap{keyTargetType: "integration", keyTargetUID: channel.UID, keyTargetName: channel.Name}
 }
 
-func (r *EscalationStepJobRun) userTarget(
-	ctx context.Context, jctx *jobdef.JobContext, uid *string,
-) models.JSONMap {
-	tgt := models.JSONMap{keyTargetType: "user"}
-	if uid == nil {
-		return tgt
-	}
-	tgt["uid"] = *uid
-	if user, err := jctx.DBService.GetUser(ctx, *uid); err == nil && user != nil {
-		tgt["name"] = user.Name
-	}
-
-	return tgt
+func userEntry(user *models.User) models.JSONMap {
+	return models.JSONMap{keyTargetType: "user", keyTargetUID: user.UID, keyTargetName: user.Name}
 }
 
-func (r *EscalationStepJobRun) scheduleTarget(
-	ctx context.Context, jctx *jobdef.JobContext, orgUID string, uid *string,
-) models.JSONMap {
-	tgt := models.JSONMap{keyTargetType: "schedule"}
-	if uid == nil {
-		return tgt
-	}
-	tgt["uid"] = *uid
-	if sched, err := jctx.DBService.GetOnCallSchedule(ctx, orgUID, *uid); err == nil && sched != nil {
-		tgt["name"] = sched.Name
-	}
-	if jctx.Services != nil {
-		now := time.Now()
-		if jctx.Services.Clock != nil {
-			now = jctx.Services.Clock.Now()
-		}
-		if user, err := resolveOnCallUser(ctx, jctx, *uid, now); err == nil && user != nil {
-			tgt["on_call_user_uid"] = user.UID
-			tgt["on_call_user_name"] = user.Name
-		}
+func scheduleEntry(schedule *models.OnCallSchedule, onCall *models.User) models.JSONMap {
+	tgt := models.JSONMap{keyTargetType: "schedule", keyTargetUID: schedule.UID, keyTargetName: schedule.Name}
+	if onCall != nil {
+		tgt["on_call_user_uid"] = onCall.UID
+		tgt["on_call_user_name"] = onCall.Name
 	}
 
 	return tgt
@@ -377,21 +635,10 @@ func (r *EscalationStepJobRun) resolveSeverityChannels(
 // type is in the allowed set. A twilio connection has no severity token of
 // its own, so it passes when the severity requests SMS or voice.
 func (r *EscalationStepJobRun) connectionPassesSeverityFilter(
-	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
-	target *models.EscalationPolicyTarget, filter map[string]bool,
+	ctx context.Context, log *slog.Logger, conn *models.Integration, filter map[string]bool,
 ) bool {
 	if filter == nil {
 		return true
-	}
-	if target.TargetUID == nil {
-		return false
-	}
-	conn, err := jctx.DBService.GetChannel(ctx, *target.TargetUID)
-	if err != nil {
-		log.WarnContext(ctx, "severity filter: channel lookup failed; skipping target",
-			"connectionUID", *target.TargetUID, "error", err)
-
-		return false
 	}
 
 	// A phone connection's type string ("twilio") is not a severity token; it
@@ -404,14 +651,14 @@ func (r *EscalationStepJobRun) connectionPassesSeverityFilter(
 		}
 
 		log.InfoContext(ctx, "severity skipped phone connection — neither sms nor voice in set",
-			"connectionUID", *target.TargetUID, "channelType", string(conn.Type))
+			"connectionUID", conn.UID, "channelType", string(conn.Type))
 
 		return false
 	}
 
 	if !filter[string(conn.Type)] {
 		log.InfoContext(ctx, "severity skipped connection target — channel type not in set",
-			"connectionUID", *target.TargetUID, "channelType", string(conn.Type))
+			"connectionUID", conn.UID, "channelType", string(conn.Type))
 
 		return false
 	}
@@ -501,10 +748,11 @@ func severityAllowsDiscord(filter map[string]bool) bool {
 }
 
 // enqueueNotificationFor queues a notification job for the
-// incident.escalated event on this connection. Returns true on success.
+// incident.escalated event on this connection. conn is nil when it could not
+// be read. Returns true on success.
 func (r *EscalationStepJobRun) enqueueNotificationFor(
 	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
-	incident *models.Incident, connectionUID string,
+	incident *models.Incident, connectionUID string, conn *models.Integration,
 ) bool {
 	stepUID := r.config.StepUID
 	repeatIndex := r.config.RepeatIndex
@@ -517,7 +765,7 @@ func (r *EscalationStepJobRun) enqueueNotificationFor(
 		// humans THIS step pages, not whoever step 1 happens to name.
 		StepUID:     stepUID,
 		RepeatIndex: repeatIndex,
-	}, nil, models.IncidentNotificationSourceEscalationConnection, &stepUID, &repeatIndex)
+	}, conn, models.IncidentNotificationSourceEscalationConnection, &stepUID, &repeatIndex)
 }
 
 // pageUser fans out over a user's notification routes. Falls back to a direct
@@ -525,15 +773,9 @@ func (r *EscalationStepJobRun) enqueueNotificationFor(
 // have not visited Account → Notifications yet).
 func (r *EscalationStepJobRun) pageUser(
 	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
-	incident *models.Incident, userUID *string, filter map[string]bool,
+	incident *models.Incident, user *models.User, filter map[string]bool,
 ) int {
-	if userUID == nil {
-		log.WarnContext(ctx, "pageUser: nil userUID")
-
-		return 0
-	}
-
-	routes, err := jctx.DBService.ListUserContactsWithRoutes(ctx, *userUID, incident.OrganizationUID)
+	routes, err := jctx.DBService.ListUserContactsWithRoutes(ctx, user.UID, incident.OrganizationUID)
 	if err != nil || len(routes) == 0 {
 		// Fallback: no routes in DB yet — email directly as V1 did, but only
 		// when the severity permits email (a sms/voice-only severity must not
@@ -542,16 +784,8 @@ func (r *EscalationStepJobRun) pageUser(
 			return 0
 		}
 
-		user, userErr := jctx.DBService.GetUser(ctx, *userUID)
-		if userErr != nil {
-			log.WarnContext(ctx, "escalation user target not found",
-				"userUid", *userUID, "error", userErr)
-
-			return 0
-		}
-
 		return r.sendEscalationEmail(
-			ctx, jctx, log, incident, user.Email, *userUID,
+			ctx, jctx, log, incident, user.Email, user.UID,
 			models.IncidentNotificationSourceEscalationUser, recipient.ForUser(user),
 		)
 	}
@@ -1366,48 +1600,24 @@ func postSlackDM(ctx context.Context, accessToken, slackUserID, text string) err
 //nolint:gochecknoglobals // test seam for the Slack API endpoint
 var slackDMBaseURL = slackclient.SlackAPIBaseURL
 
-// pageSchedule resolves who is on call right now and pages them via
-// email. Empty schedules emit `incident.escalation_failed` (logged) but
-// do not abort subsequent steps.
+// recordNobodyOnCall records a schedule that resolved to nobody (empty rota,
+// not started yet) as a soft failure: the other targets and steps continue.
+func (r *EscalationStepJobRun) recordNobodyOnCall(
+	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
+	incident *models.Incident, resolved *resolvedTarget,
+) {
+	log.WarnContext(ctx, "on-call schedule resolution failed",
+		"scheduleUid", resolved.Schedule.UID, "error", resolved.onCallErr)
+	r.emitEscalationFailed(ctx, jctx, incident, "schedule_resolve_failed", resolved.onCallErr.Error())
+	r.auditSkip(ctx, jctx, log, incident,
+		models.IncidentNotificationSourceEscalationSchedule, "schedule_resolve_failed")
+}
+
+// pageSchedule pages the member a schedule puts on call right now.
 func (r *EscalationStepJobRun) pageSchedule(
 	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
-	incident *models.Incident, scheduleUID *string, filter map[string]bool,
+	incident *models.Incident, user *models.User, filter map[string]bool,
 ) int {
-	if scheduleUID == nil {
-		return 0
-	}
-
-	resolver := jctx.Services
-	if resolver == nil {
-		return 0
-	}
-
-	resolveNow := time.Now()
-	if jctx.Services != nil && jctx.Services.Clock != nil {
-		resolveNow = jctx.Services.Clock.Now()
-	}
-
-	user, err := resolveOnCallUser(ctx, jctx, *scheduleUID, resolveNow)
-	if err != nil {
-		log.WarnContext(ctx, "on-call schedule resolution failed",
-			"scheduleUid", *scheduleUID, "error", err)
-		r.emitEscalationFailed(ctx, jctx, incident, "schedule_resolve_failed", err.Error())
-
-		// Audit: record a skipped row for this schedule target.
-		stepUID := r.config.StepUID
-		repeatIndex := r.config.RepeatIndex
-		n := models.NewSkippedIncidentNotification(
-			incident.OrganizationUID, incident.UID, string(models.EventTypeIncidentEscalated),
-			models.IncidentNotificationSourceEscalationSchedule, "schedule_resolve_failed",
-			&stepUID, &repeatIndex,
-		)
-		if auditErr := jctx.DBService.CreateIncidentNotification(ctx, n); auditErr != nil {
-			log.WarnContext(ctx, "failed to create skipped notification audit row", "error", auditErr)
-		}
-
-		return 0
-	}
-
 	// Walk all enabled notification routes for the on-call user so that
 	// webpush (and any future contact type) is also paged.
 	routes, routesErr := jctx.DBService.ListUserContactsWithRoutes(ctx, user.UID, incident.OrganizationUID)
@@ -1445,18 +1655,11 @@ func (r *EscalationStepJobRun) pageSchedule(
 	return sent
 }
 
-// pageAllAdmins emails every admin member of the incident's org.
+// pageAllAdmins pages the admins among the members of the incident's org.
 func (r *EscalationStepJobRun) pageAllAdmins(
 	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
-	incident *models.Incident, filter map[string]bool,
+	incident *models.Incident, members []*models.OrganizationMember, filter map[string]bool,
 ) int {
-	members, err := jctx.DBService.ListMembersByOrg(ctx, incident.OrganizationUID)
-	if err != nil {
-		log.WarnContext(ctx, "list org members failed", "error", err)
-
-		return 0
-	}
-
 	admins, count, before := 0, 0, r.attempts
 	for _, member := range members {
 		if !member.Role.AtLeast(models.MemberRoleAdmin) || member.User == nil {
@@ -1484,11 +1687,19 @@ func (r *EscalationStepJobRun) auditAdminsSkip(
 	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
 	incident *models.Incident, reason string,
 ) {
+	r.auditSkip(ctx, jctx, log, incident, models.IncidentNotificationSourceEscalationAllAdmins, reason)
+}
+
+// auditSkip records a skipped audit row for a target that paged nobody.
+func (r *EscalationStepJobRun) auditSkip(
+	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
+	incident *models.Incident, source, reason string,
+) {
 	stepUID := r.config.StepUID
 	repeatIndex := r.config.RepeatIndex
 	n := models.NewSkippedIncidentNotification(
 		incident.OrganizationUID, incident.UID, string(models.EventTypeIncidentEscalated),
-		models.IncidentNotificationSourceEscalationAllAdmins, reason,
+		source, reason,
 		&stepUID, &repeatIndex,
 	)
 	if auditErr := jctx.DBService.CreateIncidentNotification(ctx, n); auditErr != nil {
@@ -1813,33 +2024,43 @@ func (r *EscalationStepJobRun) emitEscalationFailed(
 }
 
 // scheduleNextCycle schedules the next repeat cycle's steps if the
-// policy still has repeats remaining.
+// policy still has repeats remaining, continuing where an earlier attempt
+// stopped. On error it also returns how far it got, for the retry.
 func (r *EscalationStepJobRun) scheduleNextCycle(
 	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
 	incident *models.Incident, policy *models.EscalationPolicy,
-) error {
+) (*EscalationNextCycle, error) {
 	if policy.RepeatMax == 0 || r.config.RepeatIndex >= policy.RepeatMax {
-		return nil
+		return nil, nil //nolint:nilnil // no next cycle, nothing left to queue
 	}
 	if policy.RepeatAfterSeconds == nil {
-		return nil
+		return nil, nil //nolint:nilnil // no next cycle, nothing left to queue
+	}
+
+	cycle := r.config.NextCycle
+	if cycle == nil {
+		scheduleNow := time.Now()
+		if jctx.Services != nil && jctx.Services.Clock != nil {
+			scheduleNow = jctx.Services.Clock.Now()
+		}
+
+		cycle = &EscalationNextCycle{
+			StartAt: scheduleNow.Add(time.Duration(*policy.RepeatAfterSeconds) * time.Second),
+		}
 	}
 
 	steps, err := jctx.DBService.ListEscalationPolicySteps(ctx, policy.UID)
 	if err != nil {
-		return err
+		return cycle, err
 	}
 
-	scheduleNow := time.Now()
-	if jctx.Services != nil && jctx.Services.Clock != nil {
-		scheduleNow = jctx.Services.Clock.Now()
+	if err := queueCycle(
+		ctx, jctx.Services.Jobs, incident, policy, steps, cycle, r.config.RepeatIndex+1, log,
+	); err != nil {
+		return cycle, err
 	}
 
-	startAt := scheduleNow.Add(time.Duration(*policy.RepeatAfterSeconds) * time.Second)
-
-	return ScheduleEscalationCycle(
-		ctx, jctx.Services.Jobs, incident, policy, steps, startAt, r.config.RepeatIndex+1, log,
-	)
+	return nil, nil //nolint:nilnil // fully queued, nothing left to queue
 }
 
 // emitEscalatedEvent records what fired for the incident timeline.
@@ -1892,16 +2113,27 @@ func ScheduleEscalationCycle(
 	steps []*models.EscalationPolicyStep, startAt time.Time, repeatIndex int,
 	log *slog.Logger,
 ) error {
-	if len(steps) == 0 {
-		return nil
-	}
+	return queueCycle(ctx, jobs, incident, policy, steps, &EscalationNextCycle{StartAt: startAt}, repeatIndex, log)
+}
 
-	cumulative := startAt
+// queueCycle queues the steps of a cycle that are not queued yet, and adds
+// each one to cycle.QueuedSteps. It stops at the first that is refused.
+func queueCycle(
+	ctx context.Context, jobs jobsvc.Service,
+	incident *models.Incident, policy *models.EscalationPolicy,
+	steps []*models.EscalationPolicyStep, cycle *EscalationNextCycle, repeatIndex int,
+	log *slog.Logger,
+) error {
+	cumulative := cycle.StartAt
 
 	for i, step := range steps {
 		cumulative = cumulative.Add(time.Duration(step.DelaySeconds) * time.Second)
 		fireAt := cumulative
 		isLast := i == len(steps)-1
+
+		if slices.Contains(cycle.QueuedSteps, step.UID) {
+			continue
+		}
 
 		cfg, err := json.Marshal(EscalationStepJobConfig{
 			IncidentUID: incident.UID,
@@ -1923,6 +2155,8 @@ func ScheduleEscalationCycle(
 
 			return err
 		}
+
+		cycle.QueuedSteps = append(cycle.QueuedSteps, step.UID)
 	}
 
 	return nil
@@ -1949,8 +2183,33 @@ func resolveOnCallUser(
 	return nil, ErrOnCallResolverNotWired
 }
 
+// resolveOnCallMember is resolveOnCallUser for a schedule already known to be
+// one of orgUID's. It answers errOnCallUserNotInOrg when the person on call is
+// not somebody the organization may page, and a RetryableError when that could
+// not be read (a resolver answers its own failed lookups the same way).
+func resolveOnCallMember(
+	ctx context.Context, jctx *jobdef.JobContext, orgUID, scheduleUID string, at time.Time,
+) (*models.User, error) {
+	user, err := resolveOnCallUser(ctx, jctx, scheduleUID, at)
+	if err != nil {
+		return nil, err
+	}
+
+	err = escalationtarget.Check(ctx, jctx.DBService, orgUID, models.EscalationTargetUser, user.UID)
+	if errors.Is(err, escalationtarget.ErrNotInOrganization) || errors.Is(err, escalationtarget.ErrServiceAccount) {
+		return nil, errOnCallUserNotInOrg
+	}
+
+	if err != nil {
+		return nil, jobdef.NewRetryableError(err)
+	}
+
+	return user, nil
+}
+
 // OnCallResolverFn is the signature the escalation runtime calls for
-// schedule-typed targets.
+// schedule-typed targets. A failed lookup is a jobdef.RetryableError, so the
+// step retries it; any other error means that nobody is on call.
 type OnCallResolverFn func(
 	ctx context.Context, jctx *jobdef.JobContext, scheduleUID string, at time.Time,
 ) (*models.User, error)

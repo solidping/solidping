@@ -25,6 +25,10 @@ func AnonymizedUserEmail(userUID string) string {
 // email replaced by {@link AnonymizedUserEmail}, username, name, avatar, password
 // hash, 2FA material, preferences and signup attribution cleared, deleted_at set.
 //
+// An organization whose identity provider manages the person over SCIM keeps the
+// address on its own record: without it, somebody it removed could come back
+// with a new account (see CheckNotDeprovisioned).
+//
 // The row itself stays so that incidents, comments and audit events that name
 // the user keep a valid foreign key: they now point at an anonymous account.
 func AnonymizeUser(ctx context.Context, idb bun.IDB, userUID string, now time.Time) error {
@@ -64,6 +68,10 @@ func AnonymizeUser(ctx context.Context, idb bun.IDB, userUID string, now time.Ti
 			Set("deleted_at = ?", now).
 			Exec(ctx); err != nil {
 			return fmt.Errorf("delete memberships: %w", err)
+		}
+
+		if err := keepSCIMAddressOfAccount(ctx, tx, userUID); err != nil {
+			return err
 		}
 
 		if _, err := tx.NewUpdate().

@@ -251,7 +251,9 @@ the request arrived over TLS, and valid for 12 hours. Host-only is what makes
 it work on a custom domain without minting a cookie for `solidping.io`.
 
 Wrong password: `401 STATUS_PAGE_LOCKED`. Attempts are rate-limited per
-(client IP, page) — 10 per 5 minutes, then `429 RATE_LIMITED`.
+(client IP, page) — 10 wrong passwords per 5 minutes, then `429 RATE_LIMITED`.
+The right password does not use the budget. The client IP follows
+`SP_SERVER_RATE_LIMITING_TRUSTED_PROXIES`.
 
 The cookie is signed with a key derived from the stored password hash, so
 **changing or clearing the password invalidates every outstanding unlock

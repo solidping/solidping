@@ -246,6 +246,31 @@ describe("handleResponse — forced password rotation", () => {
     expect(there.href).toBe("");
   });
 
+  it("leaves SSO_REQUIRED and its org to a caller that asked for it", async () => {
+    const location = stubWindow(`${DASH_BASE}/orgs/acme/account/security`);
+    const response = new Response(
+      JSON.stringify({ title: "Refused", code: "SSO_REQUIRED", orgSlug: "globex" }),
+      { status: 403, headers: { "Content-Type": "application/json" } },
+    );
+
+    await expect(
+      handleResponse(response, { ...opts, suppressSSORedirect: true }),
+    ).rejects.toMatchObject({ code: "SSO_REQUIRED", orgSlug: "globex" });
+    expect(location.href).toBe("");
+  });
+
+  it("keeps the way in of an account that an organization manages", async () => {
+    const provider = { name: "Acme SSO", type: "org", loginUrl: "/api/v1/auth/sso/c1/login" };
+    const response = new Response(
+      JSON.stringify({ title: "Refused", code: "SSO_SIGN_IN_REQUIRED", provider }),
+      { status: 403, headers: { "Content-Type": "application/json" } },
+    );
+
+    const refusal = await handleResponse(response, opts).catch((err: unknown) => err);
+    expect(refusal).toMatchObject({ code: "SSO_SIGN_IN_REQUIRED", provider });
+    expect(refusal).toHaveProperty("orgSlug", undefined);
+  });
+
   it("does not redirect when already on the rotation screen", async () => {
     const basepath = import.meta.env.VITE_BASE_URL || "";
     const location = stubWindow(`${basepath}/change-password`);

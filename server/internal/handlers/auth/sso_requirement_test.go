@@ -437,3 +437,327 @@ func TestSSORequirementAcrossSignInSteps(t *testing.T) {
 		r.Equal(http.StatusOK, status)
 	}
 }
+
+// The enrollment of the second factor that ownerFallback asks for (spec
+// 2026-12-31-03).
+
+// enrollAnswer is the answer of any of the four routes that add a second factor.
+type enrollAnswer struct {
+	Code       string `json:"code"`
+	Title      string `json:"title"`
+	OrgSlug    string `json:"orgSlug"`
+	Secret     string `json:"secret"`
+	SetupToken string `json:"setupToken"`
+	auth.RegisterBeginResponse
+}
+
+func (w *ssoWorld) enroll(path, bearer string, body any) (int, *enrollAnswer) {
+	w.t.Helper()
+
+	rec := w.do(http.MethodPost, "/api/v1/auth/"+path, bearer, body)
+
+	var answer enrollAnswer
+	require.NoError(w.t, json.Unmarshal(rec.Body.Bytes(), &answer), rec.Body.String())
+
+	return rec.Code, &answer
+}
+
+func (w *ssoWorld) setupTOTP(bearer string) (int, *enrollAnswer) {
+	w.t.Helper()
+
+	return w.enroll("2fa/setup", bearer, map[string]any{"currentPassword": stepUpPassword})
+}
+
+// confirmTOTP confirms the setup with the current code.
+func (w *ssoWorld) confirmTOTP(bearer string, setup *enrollAnswer) (int, *enrollAnswer) {
+	w.t.Helper()
+
+	code, err := totp.GenerateCode(setup.Secret, time.Now())
+	require.NoError(w.t, err)
+
+	return w.enroll("2fa/confirm", bearer, map[string]any{"code": code, "setupToken": setup.SetupToken})
+}
+
+func (w *ssoWorld) beginPasskey(bearer string) (int, *enrollAnswer) {
+	w.t.Helper()
+
+	return w.enroll("passkeys/register/begin", bearer, map[string]any{"currentPassword": stepUpPassword})
+}
+
+func (w *ssoWorld) finishPasskey(bearer string, begin *enrollAnswer) (int, *enrollAnswer) {
+	w.t.Helper()
+
+	credential := newSoftAuthenticator(w.t).register(w.t, begin.Options.Response.Challenge.String())
+
+	return w.enroll("passkeys/register/finish", bearer,
+		map[string]any{"session": begin.Session, "credential": json.RawMessage(credential)})
+}
+
+func (w *ssoWorld) requireRefusal(status int, answer *enrollAnswer, org *models.Organization) {
+	w.t.Helper()
+	require.Equal(w.t, http.StatusForbidden, status)
+	require.Equal(w.t, ssoRequiredCode, answer.Code)
+	require.Equal(w.t, org.Slug, answer.OrgSlug)
+	require.Empty(w.t, answer.Secret)
+	require.Empty(w.t, answer.Session)
+}
+
+// requireNoFactor checks that the account has no second factor, pending or not.
+func (w *ssoWorld) requireNoFactor(user *models.User) {
+	w.t.Helper()
+
+	stored, err := w.dbSvc.GetUser(w.t.Context(), user.UID)
+	require.NoError(w.t, err)
+	require.False(w.t, stored.TOTPEnabled)
+	require.False(w.t, w.svc.HasSecondFactor(w.t.Context(), stored))
+}
+
+func (w *ssoWorld) requireOrgRefuses(bearer string) {
+	w.t.Helper()
+
+	status, code := w.checks(w.relaxed.Slug, bearer)
+	require.Equal(w.t, http.StatusForbidden, status)
+	require.Equal(w.t, ssoRequiredCode, code)
+}
+
+// superAdmin seeds a super admin who is not a member of the relaxed org.
+func (w *ssoWorld) superAdmin() *models.User {
+	w.t.Helper()
+
+	root := w.user("root@acme.com", models.MemberRoleUser)
+	member, err := w.dbSvc.GetMemberByUserAndOrg(w.t.Context(), root.UID, w.relaxed.UID)
+	require.NoError(w.t, err)
+	require.NoError(w.t, w.dbSvc.DeleteOrganizationMember(w.t.Context(), member.UID))
+
+	enabled := true
+	require.NoError(w.t, w.dbSvc.UpdateUser(w.t.Context(), root.UID, &models.UserUpdate{SuperAdmin: &enabled}))
+
+	return root
+}
+
+// TestSSOEnrollmentFromPasswordSession is the finding: the refused session of an
+// owner or a super admin must not enroll the factor that would let it in.
+func TestSSOEnrollmentFromPasswordSession(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		user func(w *ssoWorld) (*models.User, string)
+	}{
+		{"owner", func(w *ssoWorld) (*models.User, string) { return w.owner, w.relaxed.Slug }},
+		{"super admin outside the org", func(w *ssoWorld) (*models.User, string) {
+			return w.superAdmin(), w.strict.Slug
+		}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			w := newSSOWorld(t)
+			w.requireProviders("oidc")
+			user, org := test.user(w)
+			session := w.passwordLogin(org, user)
+			w.requireOrgRefuses(session.AccessToken)
+
+			status, answer := w.setupTOTP(session.AccessToken)
+			w.requireRefusal(status, answer, w.relaxed)
+			require.Contains(t, answer.Title, "sign in with Acme ID first")
+
+			status, answer = w.beginPasskey(session.AccessToken)
+			w.requireRefusal(status, answer, w.relaxed)
+
+			w.requireNoFactor(user)
+			w.requireOrgRefuses(session.AccessToken)
+		})
+	}
+}
+
+// TestSSOEnrollmentRequiredMeanwhile: the requirement is checked again when the
+// enrollment finishes.
+func TestSSOEnrollmentRequiredMeanwhile(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	w := newSSOWorld(t)
+	bearer := w.passwordLogin(w.relaxed.Slug, w.owner).AccessToken
+
+	status, setup := w.setupTOTP(bearer)
+	r.Equal(http.StatusOK, status)
+	status, begin := w.beginPasskey(bearer)
+	r.Equal(http.StatusOK, status)
+
+	w.requireProviders("oidc")
+
+	status, answer := w.confirmTOTP(bearer, setup)
+	w.requireRefusal(status, answer, w.relaxed)
+	status, answer = w.finishPasskey(bearer, begin)
+	w.requireRefusal(status, answer, w.relaxed)
+
+	// The session of somebody else, accepted or not concerned, does not finish it.
+	other := w.ssoLogin(w.user("other@acme.com", models.MemberRoleOwner), "oidc")
+	status, answer = w.finishPasskey(other.AccessToken, begin)
+	w.requireRefusal(status, answer, w.relaxed)
+
+	w.requireNoFactor(w.owner)
+	w.requireOrgRefuses(bearer)
+
+	// Positive control: an accepted session of the owner finishes both.
+	oidc := w.ssoLogin(w.owner, "oidc").AccessToken
+	status, _ = w.finishPasskey(oidc, begin)
+	r.Equal(http.StatusOK, status)
+	status, _ = w.confirmTOTP(oidc, setup)
+	r.Equal(http.StatusOK, status)
+}
+
+// TestSSOEnrollmentEveryOrgMustAccept: the provider of one org does not open
+// another one of the same owner. A deleted org asks for nothing.
+func TestSSOEnrollmentEveryOrgMustAccept(t *testing.T) {
+	t.Parallel()
+
+	for _, super := range []bool{false, true} {
+		name := "owner of both"
+		if super {
+			name = "super admin"
+		}
+
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+			w := newSSOWorld(t)
+			w.requireProviders("oidc")
+
+			second := models.NewOrganization("second", "Second")
+			r.NoError(w.dbSvc.CreateOrganization(t.Context(), second))
+			r.NoError(w.dbSvc.SetOrgParameter(
+				t.Context(), second.UID, models.ParamKeyAuthRequiredSSOProviders, "ldap", false))
+
+			user := w.owner
+			if super {
+				user = w.user("root@acme.com", models.MemberRoleUser)
+				r.NoError(w.dbSvc.UpdateUser(t.Context(), user.UID, &models.UserUpdate{SuperAdmin: &super}))
+			} else {
+				r.NoError(w.dbSvc.CreateOrganizationMember(t.Context(),
+					models.NewOrganizationMember(second.UID, user.UID, models.MemberRoleOwner)))
+			}
+
+			oidc := w.ssoLogin(user, "oidc").AccessToken
+			status, answer := w.setupTOTP(oidc)
+			w.requireRefusal(status, answer, second)
+
+			ldap := w.ssoLogin(user, "ldap").AccessToken
+			status, answer = w.beginPasskey(ldap)
+			w.requireRefusal(status, answer, w.relaxed)
+
+			r.NoError(w.dbSvc.DeleteOrganization(t.Context(), second.UID))
+
+			status, _ = w.setupTOTP(oidc)
+			r.Equal(http.StatusOK, status)
+		})
+	}
+}
+
+// TestSSOEnrollmentUnreadableFailsClosed: a requirement that cannot be read
+// refuses, even a session opened with the provider.
+func TestSSOEnrollmentUnreadableFailsClosed(t *testing.T) {
+	t.Parallel()
+	w := newSSOWorld(t)
+	oidc := w.ssoLogin(w.owner, "oidc").AccessToken
+	w.requireProviders("carrier-pigeon")
+
+	status, answer := w.setupTOTP(oidc)
+	w.requireRefusal(status, answer, w.relaxed)
+	require.Contains(t, answer.Title, "its identity provider")
+}
+
+// TestSSOEnrollmentKeepsTheFallback: the factor enrolled from a single sign-on
+// session, or before the requirement, opens the org with the password, and that
+// session can add another one.
+func TestSSOEnrollmentKeepsTheFallback(t *testing.T) {
+	t.Parallel()
+
+	for _, before := range []bool{false, true} {
+		name := "enrolled from single sign-on"
+		if before {
+			name = "enrolled before the requirement"
+		}
+
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+			w := newSSOWorld(t)
+
+			var bearer string
+			if before {
+				bearer = w.passwordLogin(w.relaxed.Slug, w.owner).AccessToken
+			} else {
+				w.requireProviders("oidc")
+				bearer = w.ssoLogin(w.owner, "oidc").AccessToken
+			}
+
+			status, setup := w.setupTOTP(bearer)
+			r.Equal(http.StatusOK, status)
+			status, _ = w.confirmTOTP(bearer, setup)
+			r.Equal(http.StatusOK, status)
+
+			w.requireProviders("oidc")
+
+			login, err := w.svc.Login(t.Context(), w.relaxed.Slug, w.owner.Email, stepUpPassword, auth.Context{})
+			r.NoError(err)
+			r.True(login.Requires2FA)
+
+			// The next code: each one works once.
+			code, err := totp.GenerateCode(setup.Secret, time.Now().Add(30*time.Second))
+			r.NoError(err)
+			verified, err := w.svc.Verify2FA(t.Context(), login.TempToken, code, auth.Context{})
+			r.NoError(err)
+
+			status, _ = w.checks(w.relaxed.Slug, verified.AccessToken)
+			r.Equal(http.StatusOK, status)
+
+			status, begin := w.beginPasskey(verified.AccessToken)
+			r.Equal(http.StatusOK, status)
+			status, _ = w.finishPasskey(verified.AccessToken, begin)
+			r.Equal(http.StatusOK, status)
+		})
+	}
+}
+
+// TestSSOEnrollmentUnconcerned: whoever the fallback does not let in enrolls
+// from a password session as before.
+func TestSSOEnrollmentUnconcerned(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		role     models.MemberRole
+		required string
+	}{
+		{"plain member", models.MemberRoleUser, "oidc"},
+		{"admin", models.MemberRoleAdmin, "oidc"},
+		{"owner, nothing required", models.MemberRoleOwner, ""},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+			w := newSSOWorld(t)
+			user := w.user("someone@acme.com", test.role)
+
+			if test.required != "" {
+				w.requireProviders(test.required)
+			}
+
+			bearer := w.passwordLogin(w.relaxed.Slug, user).AccessToken
+
+			status, begin := w.beginPasskey(bearer)
+			r.Equal(http.StatusOK, status)
+			status, _ = w.finishPasskey(bearer, begin)
+			r.Equal(http.StatusOK, status)
+
+			status, setup := w.setupTOTP(bearer)
+			r.Equal(http.StatusOK, status)
+			status, _ = w.confirmTOTP(bearer, setup)
+			r.Equal(http.StatusOK, status)
+		})
+	}
+}

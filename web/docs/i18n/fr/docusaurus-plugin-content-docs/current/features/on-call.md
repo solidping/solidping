@@ -46,6 +46,8 @@ Chaque étape attend un délai configurable, puis notifie une ou plusieurs **cib
 | `connection` | Une connexion de notification (canal Slack, webhook, etc.) |
 | `all_admins` | Tous les administrateurs de l'organisation |
 
+Une cible doit appartenir à l'organisation de la politique : un utilisateur doit en être membre, un planning ou une intégration doit être le sien. L'enregistrement d'étapes avec une autre cible est refusé, en nommant l'étape et la cible. Une cible qui cesse d'être valide ensuite, comme un membre parti (nommé directement, ou d'astreinte via un planning), est ignorée quand l'étape se déclenche : l'incident en garde la trace, et les autres cibles et étapes continuent.
+
 ### Répétitions {#repeats}
 
 Une politique peut **répéter** l'ensemble de sa séquence un nombre configurable de fois, avec un délai entre les répétitions — utile pour un comportement du type « continuer à paguer jusqu'à ce que quelqu'un prenne en charge ».

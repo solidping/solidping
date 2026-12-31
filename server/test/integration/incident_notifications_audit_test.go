@@ -328,6 +328,8 @@ func TestAuditEscalationUserSend(t *testing.T) {
 	// Create a user to page.
 	user := models.NewUser("oncall@example.com")
 	r.NoError(s.dbSvc.CreateUser(ctx, user))
+	r.NoError(s.dbSvc.CreateOrganizationMember(ctx,
+		models.NewOrganizationMember(s.org.UID, user.UID, models.MemberRoleUser)))
 
 	// Create an escalation policy with a user target, delay 0.
 	policy := models.NewEscalationPolicy(s.org.UID, "Pager Policy")

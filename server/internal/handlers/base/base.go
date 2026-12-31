@@ -231,6 +231,10 @@ const (
 	// address and password are those of a sign-up still waiting for its email
 	// confirmation (spec 2026-12-25-02).
 	ErrorCodeEmailNotConfirmed ErrorCode = "EMAIL_NOT_CONFIRMED"
+	// ErrorCodeRegistrationPasswordRequired accompanies the 403 of a sign-up
+	// confirmation that comes from another browser than the sign-up, without the
+	// password chosen there or with a wrong one (spec 2026-12-31-05).
+	ErrorCodeRegistrationPasswordRequired ErrorCode = "REGISTRATION_PASSWORD_REQUIRED"
 	// ErrorCodePATForbidden accompanies the 403 a personal access token gets
 	// for anything outside its org binding (spec 2026-10-28-01): opening a
 	// session, approving a device grant, or changing a sign-in factor. The
@@ -275,6 +279,16 @@ type HandlerBase struct {
 // NewHandlerBase creates a new HandlerBase with the given configuration.
 func NewHandlerBase(cfg *config.Config) HandlerBase {
 	return HandlerBase{cfg: cfg}
+}
+
+// TrustedProxies returns the number of trusted reverse-proxy hops, read live
+// from the configuration. 0, trust no forwarding header, without one.
+func (h *HandlerBase) TrustedProxies() int {
+	if h.cfg == nil {
+		return 0
+	}
+
+	return h.cfg.Server.RateLimiting.TrustedProxies
 }
 
 // ErrorResponse represents a standard error response.
@@ -454,10 +468,11 @@ func (h *HandlerBase) log() *slog.Logger {
 // metadata). It follows X-Forwarded-For -> X-Real-IP -> RemoteAddr, trusting
 // proxy headers unconditionally.
 //
-// This is NOT suitable for security-sensitive decisions (e.g. rate limiting)
-// since any client can spoof these headers unless a trusted proxy strips or
-// overwrites them first. See the
-// proxy-trust-gated variant, ExtractTrustedClientIP.
+// This is NOT suitable for anything that counts or refuses requests (rate
+// limits, attempt budgets): any client can spoof these headers unless a trusted
+// proxy strips or overwrites them first, and the RemoteAddr fallback keeps its
+// port, so every connection looks like a new address. Use
+// ExtractTrustedClientIP there.
 func ExtractRemoteAddr(req *http.Request) string {
 	// Try X-Forwarded-For header first (common in reverse proxy setups)
 	if xff := req.Header.Get("X-Forwarded-For"); xff != "" {

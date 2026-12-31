@@ -2,6 +2,7 @@
 --
 --   SECTION: agent-boots   agent_boots, check_jobs.lease_boot_id / revoked_lease_token (spec 2026-12-30-01)
 --   SECTION: scim          users.service_account_*, user_tokens type scim, scim_users, teams.scim_* (spec 2026-12-30-03)
+--   SECTION: scim-addresses   scim_user_addresses (spec 2026-12-31-04)
 
 -- ==========================================================================
 -- SECTION: agent-boots
@@ -116,3 +117,19 @@ alter table teams add column scim_external_id text;
 -- scim_role: organization role the members of a SCIM team get: viewer, user or
 -- admin. NULL when the team gives none.
 alter table teams add column scim_role text;
+
+-- ==========================================================================
+-- SECTION: scim-addresses
+-- ==========================================================================
+-- scim_user_addresses: addresses that name a person of scim_users. They outlive the
+-- account, so a removed person is recognized under a new one.
+-- The rows of the existing scim_users are added by the server right after the
+-- migrations (BackfillSCIMAddresses).
+create table if not exists scim_user_addresses (
+  scim_user_uid    text not null references scim_users(uid) on delete cascade, -- Person the address names
+  organization_uid text not null references organizations(uid) on delete cascade, -- Organization of the person
+  address          text not null, -- Lower case address without the +tag: SCIM userName, SCIM email or email of the linked account
+  primary key (scim_user_uid, address)
+);
+create index if not exists idx_scim_user_addresses_org_address
+  on scim_user_addresses (organization_uid, address);

@@ -7,8 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	neturl "net/url"
+	"strings"
+	"time"
 
 	webpushgo "github.com/SherClockHolmes/webpush-go"
+
+	"github.com/fclairamb/solidping/server/internal/egress"
+	"github.com/fclairamb/solidping/server/internal/httpclientpool"
+	"github.com/fclairamb/solidping/server/internal/senderurl"
 )
 
 // ErrSubscriptionGone is returned when the push service reports the
@@ -48,7 +55,13 @@ type Options struct {
 	VAPIDPrivateKey string
 	// Subject is the VAPID subject — a mailto: or URL string as required by the spec.
 	Subject string
+	// Guard is the process's outbound-connection policy: a subscription's
+	// endpoint is a free URL sent by the browser. nil means "no policy".
+	Guard *egress.Guard
 }
+
+// sendTimeout bounds one push, from the connection to the end of the answer.
+const sendTimeout = 30 * time.Second
 
 const (
 	// smallRecordSize is the size every body is padded to when the payload fits.
@@ -69,9 +82,21 @@ func recordSize(payloadLen int) uint32 {
 	return 0
 }
 
+// validateEndpoint refuses an endpoint that is not https, which no browser hands
+// out, and one the egress policy refuses.
+func validateEndpoint(ctx context.Context, guard *egress.Guard, endpoint string) error {
+	parsed, err := neturl.Parse(endpoint)
+	if err == nil && !strings.EqualFold(parsed.Scheme, "https") {
+		return fmt.Errorf("%w: a push endpoint must be https", senderurl.ErrInvalid)
+	}
+
+	return senderurl.Validate(ctx, guard, endpoint)
+}
+
 // Send encrypts msg and POSTs it to the push service endpoint encoded in
 // subscriptionJSON (a JSON-serialized PushSubscription from the browser).
-// Returns ErrSubscriptionGone for 404/410 responses.
+// Returns ErrSubscriptionGone for 404/410 responses, and an error matching
+// senderurl.IsRefused, permanent, for an endpoint that may not be contacted.
 func Send(ctx context.Context, opts Options, subscriptionJSON string, msg *Message) error {
 	payload, err := json.Marshal(msg)
 	if err != nil {
@@ -84,12 +109,17 @@ func Send(ctx context.Context, opts Options, subscriptionJSON string, msg *Messa
 		return fmt.Errorf("webpush: parse subscription: %w", parseErr)
 	}
 
+	if urlErr := validateEndpoint(ctx, opts.Guard, sub.Endpoint); urlErr != nil {
+		return fmt.Errorf("webpush: %w", urlErr)
+	}
+
 	urgency := webpushgo.UrgencyNormal
 	if msg.Urgent {
 		urgency = webpushgo.UrgencyHigh
 	}
 
 	resp, sendErr := webpushgo.SendNotificationWithContext(ctx, payload, sub, &webpushgo.Options{
+		HTTPClient:      httpclientpool.NewGuardedClient(sendTimeout, opts.Guard),
 		VAPIDPublicKey:  opts.VAPIDPublicKey,
 		VAPIDPrivateKey: opts.VAPIDPrivateKey,
 		Subscriber:      opts.Subject,
@@ -98,7 +128,7 @@ func Send(ctx context.Context, opts Options, subscriptionJSON string, msg *Messa
 		RecordSize:      recordSize(len(payload)),
 	})
 	if sendErr != nil {
-		return fmt.Errorf("webpush: send: %w", sendErr)
+		return fmt.Errorf("webpush: send: %w", httpclientpool.RedactURLError(sendErr))
 	}
 	defer func() { _ = resp.Body.Close() }()
 

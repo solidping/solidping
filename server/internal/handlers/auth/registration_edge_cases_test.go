@@ -182,7 +182,7 @@ func TestConfirmRegistrationOfAStalePendingEntry(t *testing.T) {
 			w := newRegistrationWorld(t, nil)
 			tt.spoil(t, w)
 
-			resp, err := w.svc.ConfirmRegistration(w.ctx, w.token)
+			resp, err := w.svc.ConfirmRegistration(w.ctx, proven(w.token, regPassword))
 			require.ErrorIs(t, err, tt.want)
 			require.Nil(t, resp)
 			require.Equal(t, tt.user, w.registered(t) != nil)
@@ -208,11 +208,11 @@ func TestConfirmRegistrationOfAStalePendingEntry(t *testing.T) {
 		newer := w.register(t)
 		r.NotEqual(w.token, newer)
 
-		_, err := w.svc.ConfirmRegistration(w.ctx, w.token)
+		_, err := w.svc.ConfirmRegistration(w.ctx, proven(w.token, regPassword))
 		r.ErrorIs(err, ErrRegistrationExpired)
 		r.Nil(w.registered(t))
 
-		resp, err := w.svc.ConfirmRegistration(w.ctx, newer)
+		resp, err := w.svc.ConfirmRegistration(w.ctx, proven(newer, regPassword))
 		r.NoError(err)
 		r.Equal(regEmail, resp.User.Email)
 	})
@@ -259,7 +259,7 @@ func TestConfirmRegistrationSurfacesStoreFailures(t *testing.T) {
 			)
 
 			w.fault.during(t, tt.fault, func() {
-				resp, err = w.svc.ConfirmRegistration(w.ctx, w.token)
+				resp, err = w.svc.ConfirmRegistration(w.ctx, proven(w.token, regPassword))
 			})
 			require.ErrorIs(t, err, context.Canceled)
 			require.ErrorContains(t, err, tt.wantMsg)
@@ -271,7 +271,7 @@ func TestConfirmRegistrationSurfacesStoreFailures(t *testing.T) {
 			}
 
 			// Nothing was consumed: the same link works once the store is back.
-			resp, err = w.svc.ConfirmRegistration(w.ctx, w.token)
+			resp, err = w.svc.ConfirmRegistration(w.ctx, proven(w.token, regPassword))
 			require.NoError(t, err)
 			require.Equal(t, w.org.Slug, resp.Organization.Slug)
 		})
@@ -324,7 +324,7 @@ func TestAutoJoinSkipsOrganizationsItCannotUse(t *testing.T) {
 				err  error
 			)
 
-			confirm := func() { resp, err = w.svc.ConfirmRegistration(w.ctx, w.token) }
+			confirm := func() { resp, err = w.svc.ConfirmRegistration(w.ctx, proven(w.token, regPassword)) }
 			if tt.fault != nil {
 				w.fault.during(t, *tt.fault, confirm)
 			} else {

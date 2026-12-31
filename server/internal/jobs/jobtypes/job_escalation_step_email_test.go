@@ -118,6 +118,7 @@ func seedEscalationUser(t *testing.T, env *phoneTestEnv, address, locale, timezo
 	user := models.NewUser(address)
 	user.Preferences = &models.UserPreferences{Locale: locale, Timezone: timezone}
 	require.NoError(t, env.db.CreateUser(t.Context(), user))
+	joinOrg(t, env.db, env.org.UID, user, models.MemberRoleUser)
 
 	return user
 }
@@ -177,7 +178,7 @@ func TestEscalationEmail_UserTargetSpeaksTheirLanguage(t *testing.T) {
 	env := setupPhoneEnv(t, false, "")
 	user := seedEscalationUser(t, env, "ana@acme.com", "es", "Europe/Madrid")
 
-	r.Equal(1, newRun().pageUser(t.Context(), env.jctx, slog.Default(), env.incident, &user.UID, nil))
+	r.Equal(1, newRun().pageUser(t.Context(), env.jctx, slog.Default(), env.incident, user, nil))
 
 	msg := env.emails.lastMessage()
 	r.Equal([]string{"ana@acme.com"}, msg.Recipients.To)
@@ -231,10 +232,7 @@ func TestEscalationEmail_OnCallUserSpeaksTheirLanguage(t *testing.T) {
 	env := setupPhoneEnv(t, false, "")
 
 	noRoute := seedEscalationUser(t, env, "jonas@acme.com", "de", "Europe/Berlin")
-	noRouteSchedule := "schedule-email-locale-no-route"
-	registerOnCall(t, noRouteSchedule, noRoute)
-
-	r.Equal(1, newRun().pageSchedule(t.Context(), env.jctx, slog.Default(), env.incident, &noRouteSchedule, nil))
+	r.Equal(1, newRun().pageSchedule(t.Context(), env.jctx, slog.Default(), env.incident, noRoute, nil))
 
 	msg := env.emails.lastMessage()
 	r.Equal([]string{"jonas@acme.com"}, msg.Recipients.To)
@@ -245,10 +243,7 @@ func TestEscalationEmail_OnCallUserSpeaksTheirLanguage(t *testing.T) {
 	routedOff := seedEscalationUser(t, env, "lea@acme.com", "fr", "Europe/Paris")
 	disabledPhoneRoute(t, env, routedOff)
 
-	routedOffSchedule := "schedule-email-locale-routes-off"
-	registerOnCall(t, routedOffSchedule, routedOff)
-
-	r.Equal(1, newRun().pageSchedule(t.Context(), env.jctx, slog.Default(), env.incident, &routedOffSchedule, nil))
+	r.Equal(1, newRun().pageSchedule(t.Context(), env.jctx, slog.Default(), env.incident, routedOff, nil))
 
 	msg = env.emails.lastMessage()
 	r.Equal([]string{"lea@acme.com"}, msg.Recipients.To)
@@ -267,10 +262,9 @@ func TestEscalationEmail_AdminFallbackSpeaksTheirLanguage(t *testing.T) {
 	env := setupPhoneEnv(t, false, "")
 
 	admin := seedEscalationUser(t, env, "ana@acme.com", "es", "Europe/Madrid")
-	r.NoError(env.db.CreateOrganizationMember(t.Context(),
-		models.NewOrganizationMember(env.org.UID, admin.UID, models.MemberRoleAdmin)))
+	setRole(t, env, admin, models.MemberRoleAdmin)
 
-	r.Equal(1, newRun().pageAllAdmins(t.Context(), env.jctx, slog.Default(), env.incident, nil))
+	r.Equal(1, newRun().pageAllAdmins(t.Context(), env.jctx, slog.Default(), env.incident, orgMembers(t, env), nil))
 
 	msg := env.emails.lastMessage()
 	r.Equal([]string{"ana@acme.com"}, msg.Recipients.To)
@@ -280,6 +274,6 @@ func TestEscalationEmail_AdminFallbackSpeaksTheirLanguage(t *testing.T) {
 
 	// Same admin, a route that is switched off: still the fallback, still Spanish.
 	disabledPhoneRoute(t, env, admin)
-	r.Equal(1, newRun().pageAllAdmins(t.Context(), env.jctx, slog.Default(), env.incident, nil))
+	r.Equal(1, newRun().pageAllAdmins(t.Context(), env.jctx, slog.Default(), env.incident, orgMembers(t, env), nil))
 	r.Equal("es", env.emails.lastMessage().Locale)
 }

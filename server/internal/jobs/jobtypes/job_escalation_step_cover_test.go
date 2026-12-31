@@ -39,6 +39,7 @@ func newEscalationFixture(t *testing.T, repeatMax int, repeatAfter *int) *escala
 
 	user := models.NewUser("alice@acme.com")
 	require.NoError(t, env.db.CreateUser(ctx, user))
+	joinOrg(t, env.db, env.org.UID, user, models.MemberRoleUser)
 
 	channel := models.NewIntegration(env.org.UID, models.ConnectionTypeWebhook, "acme hook")
 	channel.Enabled = true
@@ -200,12 +201,13 @@ func TestEscalationStepRunFansOutAndRepeats(t *testing.T) {
 	require.NoError(t, f.env.db.UpdateEscalationPolicy(context.Background(), f.policy.UID,
 		&models.EscalationPolicyUpdate{RepeatAfterSeconds: f.policy.RepeatAfterSeconds}))
 
+	schedule := seedSchedule(t, f.env.db, f.env.org.UID, "nobody")
 	step := f.setStep(t, nil,
 		models.NewEscalationPolicyTarget("", models.EscalationTargetConnection, uidPtr(f.channel.UID), 0),
 		models.NewEscalationPolicyTarget("", models.EscalationTargetConnection, nil, 1),
 		models.NewEscalationPolicyTarget("", models.EscalationTargetUser, uidPtr(f.user.UID), 2),
 		models.NewEscalationPolicyTarget("", models.EscalationTargetUser, nil, 3),
-		models.NewEscalationPolicyTarget("", models.EscalationTargetSchedule, uidPtr("sched-1"), 4),
+		models.NewEscalationPolicyTarget("", models.EscalationTargetSchedule, &schedule.UID, 4),
 		models.NewEscalationPolicyTarget("", models.EscalationTargetSchedule, nil, 5),
 		models.NewEscalationPolicyTarget("", models.EscalationTargetAllAdmins, nil, 6),
 	)
@@ -218,7 +220,7 @@ func TestEscalationStepRunFansOutAndRepeats(t *testing.T) {
 
 	types := f.eventTypes(t)
 	r.Contains(types, models.EventTypeIncidentEscalated)
-	r.Contains(types, models.EventTypeIncidentEscalationFailed, "the unwired on-call resolver is a soft failure")
+	r.Contains(types, models.EventTypeIncidentEscalationFailed, "an unresolvable schedule is a soft failure")
 
 	// Last cycle: repeat budget is exhausted, nothing more is queued.
 	r.NoError(f.run(step.UID, 2, true))
@@ -228,11 +230,15 @@ func TestEscalationStepRunFansOutAndRepeats(t *testing.T) {
 func TestEscalationStepSeverityFilter(t *testing.T) {
 	t.Parallel()
 
-	targets := func(f *escalationFixture) []*models.EscalationPolicyTarget {
+	targets := func(t *testing.T, f *escalationFixture) []*models.EscalationPolicyTarget {
+		t.Helper()
+
+		schedule := seedSchedule(t, f.env.db, f.env.org.UID, "nobody")
+
 		return []*models.EscalationPolicyTarget{
 			models.NewEscalationPolicyTarget("", models.EscalationTargetConnection, uidPtr(f.channel.UID), 0),
 			models.NewEscalationPolicyTarget("", models.EscalationTargetUser, uidPtr(f.user.UID), 1),
-			models.NewEscalationPolicyTarget("", models.EscalationTargetSchedule, uidPtr("s"), 2),
+			models.NewEscalationPolicyTarget("", models.EscalationTargetSchedule, &schedule.UID, 2),
 			models.NewEscalationPolicyTarget("", models.EscalationTargetAllAdmins, nil, 3),
 		}
 	}
@@ -259,7 +265,7 @@ func TestEscalationStepSeverityFilter(t *testing.T) {
 			sev := models.NewSeverity(f.env.org.UID, "sev-"+tt.channels[0], "Sev", tt.channels, false)
 			r.NoError(f.env.db.CreateSeverity(ctx, sev))
 
-			step := f.setStep(t, &sev.UID, targets(f)...)
+			step := f.setStep(t, &sev.UID, targets(t, f)...)
 			r.NoError(f.run(step.UID, 0, false))
 
 			r.Equal(tt.wantNotifs, f.jobCount(t, jobdef.JobTypeNotification))
@@ -297,23 +303,16 @@ func TestEscalationStepSeverityFilter(t *testing.T) {
 		run := newRun()
 		log := slog.Default()
 
-		withUID := func(uid *string) *models.EscalationPolicyTarget {
-			return &models.EscalationPolicyTarget{TargetType: models.EscalationTargetConnection, TargetUID: uid}
-		}
-
-		r.True(run.connectionPassesSeverityFilter(ctx, f.env.jctx, log, withUID(nil), nil))
-		r.False(run.connectionPassesSeverityFilter(ctx, f.env.jctx, log, withUID(nil), map[string]bool{"email": true}))
-		r.False(run.connectionPassesSeverityFilter(ctx, f.env.jctx, log, withUID(uidPtr("ghost")),
-			map[string]bool{"email": true}))
+		r.True(run.connectionPassesSeverityFilter(ctx, log, f.channel, nil))
 
 		twilio := models.NewIntegration(f.env.org.UID, models.ConnectionTypeTwilio, "acme phone")
 		r.NoError(f.env.db.CreateChannel(ctx, twilio))
 
-		r.True(run.connectionPassesSeverityFilter(ctx, f.env.jctx, log, withUID(&twilio.UID),
+		r.True(run.connectionPassesSeverityFilter(ctx, log, twilio,
 			map[string]bool{channelTokenSMS: true}))
-		r.True(run.connectionPassesSeverityFilter(ctx, f.env.jctx, log, withUID(&twilio.UID),
+		r.True(run.connectionPassesSeverityFilter(ctx, log, twilio,
 			map[string]bool{channelTokenVoice: true}))
-		r.False(run.connectionPassesSeverityFilter(ctx, f.env.jctx, log, withUID(&twilio.UID),
+		r.False(run.connectionPassesSeverityFilter(ctx, log, twilio,
 			map[string]bool{"email": true}))
 	})
 }
@@ -337,8 +336,10 @@ func TestEscalationStepScheduleNextCycleNoOps(t *testing.T) {
 			t.Parallel()
 
 			run := &EscalationStepJobRun{config: EscalationStepJobConfig{RepeatIndex: tt.index}}
-			require.NoError(t, run.scheduleNextCycle(
-				context.Background(), &jobdef.JobContext{}, slog.Default(), &models.Incident{}, &tt.policy))
+			unqueued, err := run.scheduleNextCycle(
+				context.Background(), &jobdef.JobContext{}, slog.Default(), &models.Incident{}, &tt.policy)
+			require.NoError(t, err)
+			require.Nil(t, unqueued)
 		})
 	}
 }
@@ -452,6 +453,15 @@ func TestSeverityAllowsMatrix(t *testing.T) {
 	}
 }
 
+func orgMembers(t *testing.T, env *phoneTestEnv) []*models.OrganizationMember {
+	t.Helper()
+
+	members, err := env.db.ListMembersByOrg(t.Context(), env.org.UID)
+	require.NoError(t, err)
+
+	return members
+}
+
 func TestEscalationPageAllAdmins(t *testing.T) {
 	t.Parallel()
 
@@ -476,10 +486,9 @@ func TestEscalationPageAllAdmins(t *testing.T) {
 			ctx := context.Background()
 
 			f := newEscalationFixture(t, 0, nil)
-			r.NoError(f.env.db.CreateOrganizationMember(ctx,
-				models.NewOrganizationMember(f.env.org.UID, f.user.UID, tt.role)))
+			setRole(t, f.env, f.user, tt.role)
 
-			sent := newRun().pageAllAdmins(ctx, f.env.jctx, slog.Default(), f.env.incident, tt.filter)
+			sent := newRun().pageAllAdmins(ctx, f.env.jctx, slog.Default(), f.env.incident, orgMembers(t, f.env), tt.filter)
 			r.Equal(tt.wantEmails, sent)
 			r.Equal(tt.wantEmails, f.env.emails.sends())
 		})

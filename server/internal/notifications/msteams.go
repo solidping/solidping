@@ -54,10 +54,15 @@ var (
 type MSTeamsSender struct{}
 
 // Send sends a notification to Microsoft Teams.
-func (s *MSTeamsSender) Send(ctx context.Context, _ *jobdef.JobContext, payload *Payload) error {
+func (s *MSTeamsSender) Send(ctx context.Context, jctx *jobdef.JobContext, payload *Payload) error {
 	settings, err := s.parseSettings(payload)
 	if err != nil {
 		return err
+	}
+
+	guard := egressGuardFrom(jctx)
+	if urlErr := ValidateSenderURL(ctx, guard, settings.WebhookURL); urlErr != nil {
+		return urlErr
 	}
 
 	msg := s.buildMessage(payload)
@@ -75,7 +80,7 @@ func (s *MSTeamsSender) Send(ctx context.Context, _ *jobdef.JobContext, payload 
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", productName)
 
-	client := httpclientpool.NewClient(msTeamsTimeout)
+	client := httpclientpool.NewGuardedClient(msTeamsTimeout, guard)
 
 	resp, err := client.Do(req)
 	if err != nil {

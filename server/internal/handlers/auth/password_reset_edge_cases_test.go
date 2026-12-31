@@ -1,7 +1,12 @@
 package auth
 
 import (
+	"bytes"
 	"context"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +16,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/signingkeys"
 )
 
@@ -303,4 +309,99 @@ func TestNoMailIsQueuedForAnAddressThatIsNotOne(t *testing.T) {
 
 	// Control: the queue works for a deliverable address.
 	r.NotEmpty(w.requestLink(t))
+}
+
+// postResetRequest asks for a reset through the HTTP handler. The address is
+// unknown, so only the per-IP limit can refuse.
+func postResetRequest(ctx context.Context, t *testing.T, handler *Handler, remoteAddr, forwardedFor string) int {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/v1/auth/request-password-reset",
+		strings.NewReader(`{"email":"nobody@acme.com"}`))
+	req.RemoteAddr = remoteAddr
+
+	if forwardedFor != "" {
+		req.Header.Set("X-Forwarded-For", forwardedFor)
+	}
+
+	rec := httptest.NewRecorder()
+	require.NoError(t, handler.RequestPasswordReset(rec, req))
+
+	return rec.Code
+}
+
+// TestPasswordResetLimitCannotBeDodged pins spec 2026-12-31-07: neither a
+// forwarding header nor a source port buys a fresh budget.
+func TestPasswordResetLimitCannotBeDodged(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		request func(i int) (remoteAddr, forwardedFor string)
+	}{
+		{"a different X-Forwarded-For each time", func(i int) (string, string) {
+			return "192.0.2.10:5555", fmt.Sprintf("203.0.113.%d", i)
+		}},
+		{"a different source port each time", func(i int) (string, string) {
+			return fmt.Sprintf("192.0.2.10:%d", 5000+i), ""
+		}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			w := newResetWorld(t)
+			handler := NewHandler(w.svc, w.svc.fullCfg)
+
+			for i := range passwordResetMaxPerIP {
+				remoteAddr, forwardedFor := tc.request(i)
+				r.Equal(http.StatusOK, postResetRequest(w.ctx, t, handler, remoteAddr, forwardedFor))
+			}
+
+			remoteAddr, forwardedFor := tc.request(passwordResetMaxPerIP)
+			r.Equal(http.StatusTooManyRequests, postResetRequest(w.ctx, t, handler, remoteAddr, forwardedFor))
+		})
+	}
+}
+
+// TestPasswordResetLimitBehindADeclaredProxy is the positive control: with the
+// proxy declared, its clients have separate budgets.
+func TestPasswordResetLimitBehindADeclaredProxy(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	const proxy = "192.0.2.10:5555"
+
+	w := newResetWorld(t)
+	w.svc.fullCfg.Server.RateLimiting.TrustedProxies = 1
+	handler := NewHandler(w.svc, w.svc.fullCfg)
+
+	for range passwordResetMaxPerIP {
+		r.Equal(http.StatusOK, postResetRequest(w.ctx, t, handler, proxy, "203.0.113.1"))
+	}
+
+	r.Equal(http.StatusTooManyRequests, postResetRequest(w.ctx, t, handler, proxy, "203.0.113.1"))
+	r.Equal(http.StatusOK, postResetRequest(w.ctx, t, handler, proxy, "203.0.113.2"))
+}
+
+// TestPasswordResetWarnsAboutAnUndeclaredProxy checks the route reports it.
+func TestPasswordResetWarnsAboutAnUndeclaredProxy(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	var logs bytes.Buffer
+
+	w := newResetWorld(t)
+	handler := NewHandler(w.svc, w.svc.fullCfg)
+	r.Same(base.ProcessProxyWarning(), handler.proxyWarning, "one warning per process, whatever the limit")
+	handler.proxyWarning = base.NewUndeclaredProxyWarning(slog.New(slog.NewTextHandler(&logs, nil)))
+
+	postResetRequest(w.ctx, t, handler, "192.0.2.10:5555", "")
+	r.Empty(logs.String())
+
+	postResetRequest(w.ctx, t, handler, "192.0.2.10:5555", "203.0.113.1")
+	postResetRequest(w.ctx, t, handler, "192.0.2.10:5555", "203.0.113.2")
+	r.Equal(1, strings.Count(logs.String(), "SP_SERVER_RATE_LIMITING_TRUSTED_PROXIES"))
 }

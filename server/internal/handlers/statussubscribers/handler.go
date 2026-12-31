@@ -73,12 +73,7 @@ func (h *Handler) baseURL() string {
 // clientIP resolves the caller's IP with the rate limiter's trusted-proxy
 // rules, never the spoofable raw X-Forwarded-For.
 func (h *Handler) clientIP(req *http.Request) string {
-	trusted := 0
-	if h.cfg != nil {
-		trusted = h.cfg.Server.RateLimiting.TrustedProxies
-	}
-
-	return base.ExtractTrustedClientIP(req, trusted)
+	return base.ExtractTrustedClientIP(req, h.TrustedProxies())
 }
 
 // Subscribe handles POST /api/v1/orgs/:org/status-pages/:statusPageUid/subscribers.

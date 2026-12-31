@@ -587,3 +587,27 @@ func TestSSOProviderTwoFactor(t *testing.T) {
 	status, out = env.request(http.MethodGet, checks, token, nil)
 	r.Equal(http.StatusForbidden, status, out)
 }
+
+// An organization that requires its own provider does not let the password of an
+// owner add the second factor that would get past it (spec 2026-12-31-03).
+func TestSSORequiredConnectionProtectsTheSecondFactor(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	env := newManagedEnv(t)
+
+	const setup = authPath + "/2fa/setup"
+
+	status, out := env.request(http.MethodPatch, "/api/v1/orgs/"+env.org.Slug+"/settings", env.ownerToken,
+		map[string][]string{"requiredSsoProviders": {"org"}})
+	r.Equal(http.StatusOK, status, out)
+
+	status, out = env.request(http.MethodPost, setup, env.password, map[string]string{})
+	r.Equal(http.StatusForbidden, status, out)
+	r.Equal("SSO_REQUIRED", out["code"])
+	r.Equal(env.org.Slug, out["orgSlug"])
+	r.Contains(out["title"], "Acme SSO")
+
+	status, out = env.request(http.MethodPost, setup, env.ownerToken, map[string]string{})
+	r.Equal(http.StatusOK, status, out)
+	r.NotEmpty(out["setupToken"])
+}

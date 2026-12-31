@@ -283,6 +283,33 @@ Other direct channels of a step are not retried. An `all_admins` target writes
 `no_admins` only when the org has no admin, `admins_unreachable` when nothing
 could be tried.
 
+### Escalation targets stay inside the organization
+
+`escalationtarget.Check` is the one rule: a user target is a current member and
+not a service account, a schedule or channel is the organization's own. The
+policy API applies it to every step it saves (a missing and a foreign target get
+the same `VALIDATION_ERROR`), the step job again before each target, and the
+person a schedule resolves to must pass it too. A refused target gets a
+`skipped` audit row and an `incident.escalation_failed` event, neither naming
+it: `target_not_in_organization`, `on_call_user_not_in_organization`,
+`target_is_service_account` or `target_lookup_failed`. On-call mentions in
+channel messages and the paging coverage follow the same rule.
+
+A lookup that fails (a database error) is not a refusal. The step pages the
+other targets, queues the next cycle, then retries with only the unread targets
+(`retryTargets` in the job config, default retry budget: 1 min, then 5 min). A
+user or a schedule is never paged unconfirmed; `target_lookup_failed` is
+recorded once the retries are spent. An unreadable channel gets its notification
+job at once, which reads it again, retries, and can only deliver inside the
+organization; under a severity, whose filter needs the channel type, it waits
+for the retry too. Each attempt that settles a target adds its own
+`incident.escalated` event.
+
+A next cycle that cannot be queued, or only in part, goes into the same retry
+(`nextCycle` in the job config: the planned start and the steps already queued).
+The retry queues the missing steps at the times first planned and pages nobody
+again. If its retries run out, the job ends `failed` and the escalation stops.
+
 ### Ack/unack/comment reach
 
 Two destination classes, and they are NOT the same set. **Channels** are the

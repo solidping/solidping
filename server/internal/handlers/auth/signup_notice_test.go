@@ -86,7 +86,7 @@ func TestSignupRaisesAUserRegisteredNotice(t *testing.T) {
 	token := extractRegistrationConfirmToken(t, ctx, f.db, email)
 	r.NotEmpty(token, "precondition: the registration token must have been stored")
 
-	_, err = f.svc.ConfirmRegistration(ctx, token)
+	_, err = f.svc.ConfirmRegistration(ctx, proven(token, "supersecret123"))
 	r.NoError(err)
 
 	raised := notices.all()

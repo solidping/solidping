@@ -74,6 +74,11 @@
       "signInAgainBody": "Per la tua sicurezza, accedi di nuovo per effettuare questa modifica. Il tuo ultimo accesso risale a più di 10 minuti fa.",
       "signInAgain": "Accedi di nuovo"
     },
+    "ssoEnrollment": {
+      "body": "{{org}} richiede il Single Sign-On. Accedi prima con il suo provider di identità, poi configura il secondo fattore.",
+      "bodyUnnamed": "Un'organizzazione che puoi gestire richiede il Single Sign-On. Accedi prima con il suo provider di identità, poi configura il secondo fattore.",
+      "signIn": "Accedi con il provider di identità"
+    },
     "enrollRequired": {
       "message": "{{org}} richiede l'autenticazione a due fattori. Configura qui sotto un'app di autenticazione o una chiave d'accesso per continuare a usarlo.",
       "signOut": "Esci"

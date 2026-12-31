@@ -74,6 +74,11 @@
       "signInAgainBody": "Dla Twojego bezpieczeństwa zaloguj się ponownie, aby wprowadzić tę zmianę. Od Twojego ostatniego logowania minęło więcej niż 10 minut.",
       "signInAgain": "Zaloguj się ponownie"
     },
+    "ssoEnrollment": {
+      "body": "{{org}} wymaga logowania jednokrotnego. Najpierw zaloguj się przez dostawcę tożsamości, a potem skonfiguruj drugi składnik.",
+      "bodyUnnamed": "Organizacja, którą możesz zarządzać, wymaga logowania jednokrotnego. Najpierw zaloguj się przez jej dostawcę tożsamości, a potem skonfiguruj drugi składnik.",
+      "signIn": "Zaloguj się przez dostawcę tożsamości"
+    },
     "enrollRequired": {
       "message": "{{org}} wymaga uwierzytelniania dwuskładnikowego. Skonfiguruj poniżej aplikację uwierzytelniającą lub klucz dostępu, aby dalej z niego korzystać.",
       "signOut": "Wyloguj się"

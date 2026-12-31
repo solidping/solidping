@@ -123,14 +123,14 @@ func TestRegisterAntiEnumeration_Postgres(t *testing.T) {
 		r.NotEmpty(token, "precondition: a confirmation email must have been queued")
 		r.Equal(hashPendingToken(token), storedHash, "stored hash must be sha256(token)")
 
-		_, err = svc.ConfirmRegistration(ctx, token)
+		_, err = svc.ConfirmRegistration(ctx, proven(token, "supersecret123"))
 		r.NoError(err)
 
 		user, err := dbSvc.GetUserByEmail(ctx, email)
 		r.NoError(err)
 		r.NotNil(user)
 
-		_, err = svc.ConfirmRegistration(ctx, token)
+		_, err = svc.ConfirmRegistration(ctx, proven(token, "supersecret123"))
 		r.ErrorIs(err, ErrRegistrationExpired, "a consumed token must not confirm twice")
 	})
 
@@ -192,9 +192,9 @@ func TestRegisterAntiEnumeration_Postgres(t *testing.T) {
 		tokens := w.confirmTokens(t, address)
 		r.Len(tokens, 2, "concurrent resends send one email")
 
-		_, err := svc.ConfirmRegistration(w.ctx, w.newToken(t, address, first))
+		_, err := svc.ConfirmRegistration(w.ctx, proven(w.newToken(t, address, first), pendingPassword))
 		r.NoError(err)
-		_, err = svc.ConfirmRegistration(w.ctx, first[0])
+		_, err = svc.ConfirmRegistration(w.ctx, proven(first[0], pendingPassword))
 		r.ErrorIs(err, ErrRegistrationExpired)
 	})
 
@@ -202,7 +202,7 @@ func TestRegisterAntiEnumeration_Postgres(t *testing.T) {
 		r := require.New(t)
 		ctx := t.Context()
 
-		_, errUnknown := svc.ConfirmRegistration(ctx, "pg-a-token-that-was-never-issued")
+		_, errUnknown := svc.ConfirmRegistration(ctx, proven("pg-a-token-that-was-never-issued", "supersecret123"))
 		r.ErrorIs(errUnknown, ErrRegistrationExpired)
 
 		const knownToken = "pg-expired-registration-token"
@@ -219,7 +219,7 @@ func TestRegisterAntiEnumeration_Postgres(t *testing.T) {
 		r.NoError(dbSvc.SetStateEntry(ctx, nil,
 			registrationKeyPrefix+"pg-expired-reg@example.com", stateValue, &alreadyExpired))
 
-		_, errExpired := svc.ConfirmRegistration(ctx, knownToken)
+		_, errExpired := svc.ConfirmRegistration(ctx, proven(knownToken, "supersecret123"))
 		r.ErrorIs(errExpired, ErrRegistrationExpired)
 		r.Equal(errUnknown, errExpired, "an expired entry and an unknown token must be indistinguishable")
 	})

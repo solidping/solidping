@@ -140,11 +140,14 @@ func (s *Service) decide(
 		}
 	}
 
-	if decided.user == nil {
-		return decided, nil, nil
+	// Without an account yet, the address tells whether SCIM removed the person:
+	// a new account does not bring them back.
+	candidate := decided.user
+	if candidate == nil {
+		candidate = &models.User{Email: person.Email}
 	}
 
-	err = db.CheckNotDeprovisioned(ctx, s.DB, org.UID, decided.user.UID)
+	err = db.CheckNotDeprovisioned(ctx, s.DB, org.UID, candidate)
 	if errors.Is(err, db.ErrDeprovisioned) {
 		return nil, &refusal{Reason: ReasonDeprovisioned, account: true}, nil
 	}

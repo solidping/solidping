@@ -10,6 +10,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
+	"github.com/fclairamb/solidping/server/internal/senderurl"
 )
 
 // Payload contains all data needed to send a notification.
@@ -164,9 +165,11 @@ func webhookURLWithLegacyFallback(url string, settings models.JSONMap) string {
 	return ""
 }
 
-// IsNetworkError checks if an error is network-related (retryable).
+// IsNetworkError checks if an error is network-related (retryable). A refused
+// address is not, even when the refusal came while connecting, wrapped in the
+// *url.Error that the net.Error test below would match.
 func IsNetworkError(err error) bool {
-	if err == nil {
+	if err == nil || senderurl.IsRefused(err) {
 		return false
 	}
 

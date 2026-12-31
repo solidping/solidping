@@ -2,7 +2,6 @@ package integrations_test
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	webpushgo "github.com/SherClockHolmes/webpush-go"
@@ -15,6 +14,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
 	"github.com/fclairamb/solidping/server/internal/handlers/integrations"
 	"github.com/fclairamb/solidping/server/internal/webpush"
+	"github.com/fclairamb/solidping/server/internal/webpush/webpushtest"
 )
 
 func webPushSub(endpoint string) map[string]any {
@@ -47,15 +47,13 @@ func TestTestIntegration_WebPush(t *testing.T) {
 	org := models.NewOrganization("webpush-org", "Webpush Org")
 	r.NoError(dbSvc.CreateOrganization(ctx, org))
 
-	good := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	good, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusCreated)
-	}))
-	defer good.Close()
+	})
 
-	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	bad, _ := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusGone)
-	}))
-	defer bad.Close()
+	})
 
 	create := func(svc *integrations.Service, name string, subs any) string {
 		settings := map[string]any{}
@@ -77,7 +75,7 @@ func TestTestIntegration_WebPush(t *testing.T) {
 	r.Error(err)
 
 	reg := &services.Registry{WebPushOptions: webpush.Options{
-		VAPIDPublicKey: pub, VAPIDPrivateKey: priv, Subject: "mailto:test@acme.com",
+		VAPIDPublicKey: pub, VAPIDPrivateKey: priv, Subject: "mailto:test@acme.com", Guard: guard,
 	}}
 	svc := integrations.NewService(dbSvc, creds, reg, &config.Config{})
 

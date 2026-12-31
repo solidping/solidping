@@ -18,6 +18,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/egress"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
+	"github.com/fclairamb/solidping/server/internal/senderurl"
 )
 
 // MQTT settings keys, shared with the integration handlers' save-time
@@ -541,7 +542,7 @@ func parseBrokerURL(ctx context.Context, guard *egress.Guard, raw string) (*netu
 		return nil, fmt.Errorf("%w: put the username and password in their own fields", ErrMQTTBrokerURLInvalid)
 	}
 
-	if err := checkSenderHost(ctx, guard, parsed.Hostname(), ErrMQTTBrokerURLInvalid); err != nil {
+	if err := senderurl.CheckHost(ctx, guard, parsed.Hostname(), ErrMQTTBrokerURLInvalid); err != nil {
 		return nil, err
 	}
 

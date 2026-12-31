@@ -86,7 +86,8 @@ func logOAuthTokenExchangeFailure(req *http.Request, provider string, err error)
 // Handler provides HTTP handlers for authentication endpoints.
 type Handler struct {
 	base.HandlerBase
-	svc *Service
+	svc          *Service
+	proxyWarning *base.UndeclaredProxyWarning
 }
 
 // LoginRequest represents a login request body.
@@ -118,8 +119,9 @@ type LogoutRequest struct {
 // NewHandler creates a new authentication handler.
 func NewHandler(service *Service, cfg *config.Config) *Handler {
 	return &Handler{
-		HandlerBase: base.NewHandlerBase(cfg),
-		svc:         service,
+		HandlerBase:  base.NewHandlerBase(cfg),
+		svc:          service,
+		proxyWarning: base.ProcessProxyWarning(),
 	}
 }
 
@@ -761,10 +763,16 @@ func (h *Handler) Register(writer http.ResponseWriter, req *http.Request) error 
 	}
 
 	regReq.ClientIP = h.trustedClientIP(req)
+	regReq.BrowserNonce = newSignUpNonce(req)
 
 	resp, err := h.svc.Register(req.Context(), regReq)
 	if err != nil {
 		return h.handleRegistrationError(writer, req, err)
+	}
+
+	// Whether or not the address has an account, so the cookie tells nothing.
+	if regReq.BrowserNonce != "" {
+		setSignUpCookie(writer, req, regReq.BrowserNonce)
 	}
 
 	return h.WriteJSON(writer, http.StatusOK, resp)
@@ -825,7 +833,9 @@ func (h *Handler) ConfirmRegistration(writer http.ResponseWriter, req *http.Requ
 		})
 	}
 
-	resp, err := h.svc.ConfirmRegistration(req.Context(), confirmReq.Token)
+	confirmReq.BrowserNonce = signUpNonce(req)
+
+	resp, err := h.svc.ConfirmRegistration(req.Context(), confirmReq)
 	if err != nil {
 		return h.handleRegistrationError(writer, req, err)
 	}
@@ -856,7 +866,9 @@ func (h *Handler) RequestPasswordReset(writer http.ResponseWriter, req *http.Req
 		})
 	}
 
-	resp, err := h.svc.RequestPasswordReset(req.Context(), resetReq, base.ExtractRemoteAddr(req))
+	h.proxyWarning.Check(req.Context(), req, h.svc.fullCfg.Server.RateLimiting.TrustedProxies)
+
+	resp, err := h.svc.RequestPasswordReset(req.Context(), resetReq, h.trustedClientIP(req))
 	if err != nil {
 		if errors.Is(err, ErrRateLimited) {
 			return h.WriteError(writer, http.StatusTooManyRequests, base.ErrorCodeRateLimited,
@@ -1512,6 +1524,12 @@ func (h *Handler) handleRegistrationError(writer http.ResponseWriter, request *h
 	case errors.Is(err, ErrRegistrationExpired):
 		return h.WriteErrorErr(writer, request, http.StatusGone, base.ErrorCodeRegistrationExpired,
 			"Registration link has expired or is invalid", err)
+	case errors.Is(err, ErrRegistrationPasswordRequired):
+		return h.WriteErrorErr(writer, request, http.StatusForbidden, base.ErrorCodeRegistrationPasswordRequired,
+			"Enter the password chosen at sign-up to confirm this address", err)
+	case errors.Is(err, ErrTooManyConfirmPasswords):
+		return h.WriteErrorErr(writer, request, http.StatusTooManyRequests, base.ErrorCodeRateLimited,
+			"Too many wrong passwords for this sign-up. Sign up again to get a new link.", err)
 	case errors.Is(err, ErrInvalidCredentials):
 		return h.WriteErrorErr(writer, request, http.StatusBadRequest, base.ErrorCodeValidationError,
 			err.Error(), err)
@@ -1773,6 +1791,10 @@ func (h *Handler) Disable2FA(writer http.ResponseWriter, req *http.Request) erro
 
 // handle2FAError handles errors from 2FA endpoints.
 func (h *Handler) handle2FAError(writer http.ResponseWriter, request *http.Request, err error) error {
+	if handled, writeErr := writeSSOEnrollmentError(&h.HandlerBase, writer, err); handled {
+		return writeErr
+	}
+
 	if handled, writeErr := writeManaged(&h.HandlerBase, writer, request, err); handled {
 		return writeErr
 	}

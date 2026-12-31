@@ -74,6 +74,11 @@
       "signInAgainBody": "For your security, sign in again to make this change. Your last sign-in is more than 10 minutes old.",
       "signInAgain": "Sign in again"
     },
+    "ssoEnrollment": {
+      "body": "{{org}} requires single sign-on. Sign in with its identity provider first, then set up your second factor.",
+      "bodyUnnamed": "An organization you can manage requires single sign-on. Sign in with its identity provider first, then set up your second factor.",
+      "signIn": "Sign in with the identity provider"
+    },
     "enrollRequired": {
       "message": "{{org}} requires two-factor authentication. Set up an authenticator app or a passkey below to keep using it.",
       "signOut": "Sign out"

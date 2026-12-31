@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -127,14 +129,26 @@ func authConfirmRegistrationAction(ctx context.Context, cmd *cli.Command) error 
 		return cli.Exit(msgTokenArgRequired, 5)
 	}
 
+	// The CLI holds no sign-up cookie, so the server always wants the password.
+	password := cmd.String(flagPassword)
+	if password == "" {
+		if password, err = readPassword("Password chosen at sign-up: "); err != nil {
+			return err
+		}
+	}
+
+	// A raw body: the generated client only gets the password field at its next
+	// regeneration (wiki/conventions/generated-client.md).
+	body, _ := json.Marshal(map[string]string{ //nolint:errchkjson // strings always encode
+		"token": token, "password": password,
+	})
+
 	apiClient, err := publicAPIClient(cliCtx)
 	if err != nil {
 		return cliCtx.HandleError("Failed to create client", err)
 	}
 
-	resp, err := apiClient.ConfirmRegistrationWithResponse(ctx, client.ConfirmRegistrationJSONRequestBody{
-		Token: token,
-	})
+	resp, err := apiClient.ConfirmRegistrationWithBodyWithResponse(ctx, "application/json", bytes.NewReader(body))
 	if err != nil {
 		return cliCtx.HandleError("Failed to confirm registration", err)
 	}

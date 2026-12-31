@@ -46,6 +46,8 @@ Each step waits a configurable delay, then notifies one or more **targets** in p
 | `connection` | A notification connection (Slack channel, webhook, etc.) |
 | `all_admins` | Every administrator in the organization |
 
+A target must belong to the policy's organization: a user must be a current member, and a schedule or an integration must be one of its own. Saving steps with any other target is refused, naming the step and the target. A target that stops being valid later, such as a member who left (named directly, or on call through a schedule), is skipped when the step fires: the incident records it, and the other targets and steps continue.
+
 ### Repeats
 
 A policy can **repeat** its whole sequence a configurable number of times, with a delay between repeats — useful for "keep paging until someone acknowledges" behavior.

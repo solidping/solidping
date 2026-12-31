@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -267,4 +268,31 @@ func TestMSTeamsSender_Reminder(t *testing.T) {
 	}
 
 	r.Equal("Still down after 1 h 15 min, not acknowledged (reminder 3)", facts[fieldLabelStatus])
+}
+
+func TestMSTeamsSender_EgressPolicy(t *testing.T) {
+	t.Parallel()
+
+	testSenderEgress(t, senderEgressCase{
+		sender:  &MSTeamsSender{},
+		payload: func(baseURL string) *Payload { return msTeamsPayload(eventTypeIncidentCreated, baseURL) },
+		start: func(t *testing.T) (string, func() int) {
+			t.Helper()
+
+			fake, url := newMSTeamsFake(t, http.StatusAccepted)
+
+			t.Cleanup(func() {
+				for i := range fake.bodies {
+					assert.Contains(t, string(fake.bodies[i]), "API health")
+				}
+			})
+
+			return url, func() int {
+				fake.mu.Lock()
+				defer fake.mu.Unlock()
+
+				return len(fake.bodies)
+			}
+		},
+	})
 }

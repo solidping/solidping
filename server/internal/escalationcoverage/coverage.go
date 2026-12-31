@@ -6,6 +6,8 @@ package escalationcoverage
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -47,7 +49,17 @@ func Compute(ctx context.Context, dbSvc db.Service, orgUID, userUID string) (*Pa
 		return nil, err
 	}
 
-	return org.Paging(userUID, memberIsAdmin(ctx, dbSvc, orgUID, userUID)), nil
+	member, err := dbSvc.GetMemberByUserAndOrg(ctx, userUID, orgUID)
+	if errors.Is(err, sql.ErrNoRows) {
+		// A step only pages members (escalationtarget.Check).
+		return &Paging{CoveredBy: CoveredByNone, PolicyCount: len(org.Policies)}, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("get member: %w", err)
+	}
+
+	return org.Paging(userUID, member.Role.AtLeast(models.MemberRoleAdmin)), nil
 }
 
 // ComputeAll evaluates the coverage of every member of orgUID, keyed by user
@@ -158,6 +170,16 @@ func (o *Org) loadSteps(ctx context.Context, dbSvc db.Service) error {
 			continue
 		}
 
+		// A deleted schedule, or one of another organization, pages nobody.
+		_, err := dbSvc.GetOnCallSchedule(ctx, o.Organization.UID, *target.TargetUID)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+
+		if err != nil {
+			return fmt.Errorf("get schedule: %w", err)
+		}
+
 		users, err := dbSvc.ListOnCallScheduleUsers(ctx, *target.TargetUID)
 		if err != nil {
 			return fmt.Errorf("list schedule users: %w", err)
@@ -242,17 +264,6 @@ func assignedPolicies(ctx context.Context, dbSvc db.Service, orgUID string) (map
 	}
 
 	return total, nil
-}
-
-// memberIsAdmin is false for a non-member or a failed lookup: such a user
-// cannot be reached through all_admins.
-func memberIsAdmin(ctx context.Context, dbSvc db.Service, orgUID, userUID string) bool {
-	member, err := dbSvc.GetMemberByUserAndOrg(ctx, userUID, orgUID)
-	if err != nil || member == nil {
-		return false
-	}
-
-	return member.Role.AtLeast(models.MemberRoleAdmin)
 }
 
 // targetMatcher decides whether a policy target reaches one member. It mirrors

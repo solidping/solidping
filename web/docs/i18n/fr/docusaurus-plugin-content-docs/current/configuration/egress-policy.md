@@ -175,6 +175,9 @@ y est construite et appliquée à la place.
 | matrix | `homeserverUrl` |
 | Google Chat | `webhook_url` |
 | Mattermost | `webhook_url` |
+| Microsoft Teams (webhook) | `webhook_url` |
+| Zulip | `site_url` |
+| Web Push | l'`endpoint` de l'abonnement du navigateur, qui doit être en `https` |
 | Webhook de page de statut / abonné Slack | l'URL de livraison |
 | webhook (fan-out de publication de page de statut) | `url`, à chaque changement de publication |
 
@@ -194,6 +197,12 @@ seconde vérification des redirections (voir les limites plus bas) :
    rebinding entre les deux vérifications ci-dessus ne peut pas passer. Cela
    attrape aussi une ligne enregistrée avant que cette validation n'existe, ou
    pendant que la politique autorisait les cibles privées avant d'être durcie.
+
+Les adresses de Microsoft Teams, Zulip et Web Push ne sont vérifiées qu'à la
+livraison.
+
+Ces livraisons se connectent directement : elles n'utilisent pas `HTTP_PROXY` /
+`HTTPS_PROXY`, quelle que soit la politique.
 
 Les redirections sont suivies, et chaque saut passe par le même transport gardé,
 de sorte qu'un récepteur public répondant `307` vers une adresse interne

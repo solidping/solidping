@@ -2,6 +2,7 @@
 alter table teams drop column scim_role;
 alter table teams drop column scim_external_id;
 alter table teams drop column scim_managed;
+drop table if exists scim_user_addresses;
 drop table if exists scim_users;
 -- The wider type check of user_tokens stays, and so does
 -- service_account_organization_uid: SQLite cannot drop a column that carries a

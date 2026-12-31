@@ -3,7 +3,6 @@ package webpush_test
 import (
 	"crypto/rand"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -12,6 +11,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/sysparamseal"
 	"github.com/fclairamb/solidping/server/internal/webpush"
+	"github.com/fclairamb/solidping/server/internal/webpush/webpushtest"
 )
 
 // Spec 2026-11-26-06: the VAPID private key is sealed in app_settings when a
@@ -39,12 +39,11 @@ func sealedDB(t *testing.T, raw db.Service, masterKey []byte) db.Service {
 func sendWith(t *testing.T, pub, priv string) {
 	t.Helper()
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusCreated)
-	}))
-	defer srv.Close()
+	})
 
-	opts := webpush.Options{VAPIDPublicKey: pub, VAPIDPrivateKey: priv, Subject: "mailto:ops@acme.test"}
+	opts := webpush.Options{VAPIDPublicKey: pub, VAPIDPrivateKey: priv, Subject: "mailto:ops@acme.test", Guard: guard}
 	require.NoError(t, webpush.Send(t.Context(), opts, fakeSubscription(t, srv.URL), &webpush.Message{Title: "t"}))
 }
 

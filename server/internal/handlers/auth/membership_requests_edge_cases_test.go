@@ -174,6 +174,8 @@ func TestMembershipRequestSurfacesStoreFailures(t *testing.T) {
 		canceled bool
 		fault    sqlFault
 	}{
+		{"reading the requester", false, failingSQL(`FROM "users"`)},
+		{"reading the people the identity provider removed", false, failingSQL(`FROM "scim_users"`)},
 		{"looking the earlier request up", false, failingSQL(`FROM "membership_requests"`)},
 		{"creating the request", false, failingSQL(`INSERT INTO "membership_requests"`)},
 		{"reopening a canceled request", true, failingSQL(`UPDATE "membership_requests"`)},
@@ -230,7 +232,9 @@ func TestMembershipRequestNotifiesAdminsOnly(t *testing.T) {
 	})
 
 	failures := map[string]sqlFault{
-		"requester cannot be read": failingSQL(`FROM "users"`),
+		// The first read of the requester is the check against the people the
+		// identity provider removed.
+		"requester cannot be read": failingSQL(`FROM "users"`).after(1),
 		// The first membership read is the "already a member" check.
 		"admins cannot be listed": failingSQL(`FROM "organization_members"`).after(1),
 	}

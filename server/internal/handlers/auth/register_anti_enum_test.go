@@ -61,7 +61,7 @@ func TestRegisterStoresHashedTokenNotPlaintext(t *testing.T) {
 	r.Equal(hashPendingToken(token), storedHash, "stored hash must be sha256(token)")
 
 	// Confirming with the real token succeeds and creates the account.
-	resp, err := svc.ConfirmRegistration(ctx, token)
+	resp, err := svc.ConfirmRegistration(ctx, proven(token, "supersecret123"))
 	r.NoError(err)
 	r.NotNil(resp)
 
@@ -72,7 +72,7 @@ func TestRegisterStoresHashedTokenNotPlaintext(t *testing.T) {
 	// The entry is single-use: a second confirmation with the same token
 	// gets the same generic "expired/invalid" error as any other unknown
 	// token — not a distinct "already confirmed" signal.
-	_, err = svc.ConfirmRegistration(ctx, token)
+	_, err = svc.ConfirmRegistration(ctx, proven(token, "supersecret123"))
 	r.ErrorIs(err, ErrRegistrationExpired)
 }
 
@@ -87,7 +87,7 @@ func TestConfirmRegistrationUnknownAndWrongTokenSameGenericError(t *testing.T) {
 
 	svc, dbSvc, ctx := setupAuthTestServiceWithConfig(t, "https://example.com")
 
-	_, errNeverIssued := svc.ConfirmRegistration(ctx, "a-token-that-was-never-issued")
+	_, errNeverIssued := svc.ConfirmRegistration(ctx, proven("a-token-that-was-never-issued", "supersecret123"))
 	r.ErrorIs(errNeverIssued, ErrRegistrationExpired)
 
 	// A real pending entry exists, but we present the wrong token for it.
@@ -101,7 +101,7 @@ func TestConfirmRegistrationUnknownAndWrongTokenSameGenericError(t *testing.T) {
 	r.NoError(err)
 	r.Len(entries, 1)
 
-	_, errWrongToken := svc.ConfirmRegistration(ctx, "definitely-not-the-real-token")
+	_, errWrongToken := svc.ConfirmRegistration(ctx, proven("definitely-not-the-real-token", "supersecret123"))
 	r.ErrorIs(errWrongToken, ErrRegistrationExpired)
 	r.Equal(errNeverIssued, errWrongToken, "an unknown token and a wrong token for a real entry must be indistinguishable")
 }
@@ -130,7 +130,7 @@ func TestConfirmRegistrationExpiredEntrySameGenericError(t *testing.T) {
 	r.NoError(dbSvc.SetStateEntry(ctx, nil,
 		registrationKeyPrefix+"expired-reg@example.com", stateValue, &alreadyExpired))
 
-	_, err = svc.ConfirmRegistration(ctx, knownToken)
+	_, err = svc.ConfirmRegistration(ctx, proven(knownToken, "supersecret123"))
 	r.ErrorIs(err, ErrRegistrationExpired)
 }
 
@@ -232,5 +232,31 @@ func TestRegisterHandlerTakenEmailIsByteIdenticalToNewSignup(t *testing.T) {
 	r.Equal(http.StatusOK, takenRec.Code, "a taken email must not surface as an error status")
 	r.Equal(newRec.Code, takenRec.Code)
 	r.JSONEq(newRec.Body.String(), takenRec.Body.String(), "the two response bodies must be identical")
-	r.Equal(newRec.Header().Get("Content-Type"), takenRec.Header().Get("Content-Type"))
+	r.Equal(wireOf(newRec).header, wireOf(takenRec).header, "same headers, and cookies apart from their nonce")
+
+	nonces := make([]string, 0, 2)
+
+	for _, rec := range []*httptest.ResponseRecorder{takenRec, newRec} {
+		cookies := rec.Result().Cookies()
+		r.Len(cookies, 1)
+
+		cookie := cookies[0]
+		r.Equal(signUpCookie, cookie.Name)
+		r.Equal("/api/v1/auth/confirm-registration", cookie.Path)
+		r.Equal(int(registrationTTL.Seconds()), cookie.MaxAge)
+		r.True(cookie.HttpOnly)
+		r.False(cookie.Secure, "plain HTTP, like the other cookies")
+		r.Equal(http.SameSiteLaxMode, cookie.SameSite)
+		r.Len(cookie.Value, 64)
+
+		nonces = append(nonces, cookie.Value)
+	}
+
+	r.NotEqual(nonces[0], nonces[1])
+
+	overTLS := httptest.NewRequestWithContext(ctx, http.MethodPost, "https://example.com/api/v1/auth/register",
+		strings.NewReader(`{"email":"tls@example.com","password":"supersecret123"}`))
+	rec := httptest.NewRecorder()
+	r.NoError(handler.Register(rec, overTLS))
+	r.Contains(rec.Header().Get("Set-Cookie"), "; Secure")
 }

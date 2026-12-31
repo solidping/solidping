@@ -147,7 +147,7 @@ func (r *NotificationJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) e
 	// 1. Load connection
 	connection, err := jctx.DBService.GetChannel(ctx, r.config.ConnectionUID)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrConnectionNotFound, err)
+		return retryFailedLoad(fmt.Errorf("%w: %w", ErrConnectionNotFound, err))
 	}
 
 	// Decrypt and merge any encrypted settings (slack tokens, webhook
@@ -169,7 +169,7 @@ func (r *NotificationJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) e
 	// 2. Load incident
 	incident, err := jctx.DBService.GetIncident(ctx, connection.OrganizationUID, r.config.IncidentUID)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrIncidentNotFound, err)
+		return retryFailedLoad(fmt.Errorf("%w: %w", ErrIncidentNotFound, err))
 	}
 
 	// 3. Load check. An incident closed because its check was deleted (spec
@@ -184,7 +184,7 @@ func (r *NotificationJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) e
 			return jobdef.NewPermanentError(err)
 		}
 
-		return err
+		return retryFailedLoad(err)
 	}
 
 	// 3b. An integration type the operator forbids never sends, and retrying

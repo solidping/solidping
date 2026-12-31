@@ -1978,11 +1978,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	// schedule-target steps can find who is paged at fire time. The
 	// indirection avoids an import cycle between jobtypes and
 	// oncallschedules; jobtypes only knows the function shape.
-	jobtypes.SetOnCallResolver(func(
-		ctx context.Context, _ *jobdef.JobContext, scheduleUID string, at time.Time,
-	) (*models.User, error) {
-		return onCallService.Resolve(ctx, scheduleUID, at)
-	})
+	jobtypes.SetOnCallResolver(newOnCallResolver(onCallService))
 
 	// Escalation policies (authentication required)
 	escalationService := escalationpolicies.NewService(s.dbService)
@@ -4956,6 +4952,7 @@ func (s *Server) InitializeWebPush(ctx context.Context) {
 		VAPIDPublicKey:  pub,
 		VAPIDPrivateKey: priv,
 		Subject:         cfg.WebPush.Subject,
+		Guard:           s.services.EgressGuard,
 	}
 }
 
@@ -5036,6 +5033,9 @@ func (s *Server) installEgressGuard(ctx context.Context, cfg *config.Config) {
 	}
 
 	s.services.EgressGuard = egress.New(cfg.EgressAllowsPrivateTargets())
+	// The Web Push options were built before the guard, by Initialize. Every
+	// caller of webpush.Send reads its options from here.
+	s.services.WebPushOptions.Guard = s.services.EgressGuard
 
 	slog.Log(ctx, cfg.EgressPolicyLogLevel(), "Egress policy for notification sender URLs",
 		"allow_private_targets", s.services.EgressGuard.AllowsPrivate(),

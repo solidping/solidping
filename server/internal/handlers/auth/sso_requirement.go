@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -275,6 +276,122 @@ func (s *Service) ownerFallback(
 	return err == nil && member != nil && member.Role == models.MemberRoleOwner
 }
 
+// SSOEnrollmentError refuses adding a second factor from a session that an org
+// requiring single sign-on does not accept, to an account that ownerFallback
+// would then let into that org (spec 2026-12-31-03). It answers SSO_REQUIRED.
+type SSOEnrollmentError struct {
+	// OrgSlug names the org that refuses the session, "" when the requirements
+	// could not be read.
+	OrgSlug   string
+	providers []ProviderInfo
+}
+
+func (e *SSOEnrollmentError) Error() string {
+	return "An organization this account can administer requires single sign-on: sign in with " +
+		ssoProviderNames(e.providers) + " first, then set up the second factor."
+}
+
+// requireSSOForFactor refuses adding a second factor to user from the session
+// of claims when the factor would open, through ownerFallback, an org that
+// refuses this session. Otherwise the password alone would be enough: the
+// refused session would enroll the factor it lacks.
+//
+// Every such org must accept the session, or the provider of one would open
+// another. A session of somebody else, a delegated credential and missing
+// claims prove nothing. A failed read refuses, like ssoGate.
+func (s *Service) requireSSOForFactor(ctx context.Context, user *models.User, claims *Claims) error {
+	session := claims.sessionSignIn()
+	if session.delegated || (claims != nil && claims.UserUID != user.UID) {
+		session = sessionSignIn{}
+	}
+
+	orgs, err := s.ownerFallbackOrgs(ctx, user)
+	if err != nil {
+		if !ctxerr.CallerCanceled(ctx, err) {
+			slog.WarnContext(ctx, "Failed to list the orgs whose single sign-on requirement protects an account",
+				"userUID", user.UID, "error", err)
+		}
+
+		return &SSOEnrollmentError{}
+	}
+
+	for _, org := range orgs {
+		if outcome := s.ssoGate(ctx, user, org.UID, session); outcome.refused {
+			return &SSOEnrollmentError{OrgSlug: org.Slug, providers: outcome.providers}
+		}
+	}
+
+	return nil
+}
+
+// ownerFallbackOrgs lists the orgs ownerFallback could let the user into: the
+// ones they own, or every org with a requirement for a super admin.
+func (s *Service) ownerFallbackOrgs(ctx context.Context, user *models.User) ([]*models.Organization, error) {
+	if user.SuperAdmin {
+		return s.orgsWithSSORequirement(ctx)
+	}
+
+	members, err := s.db.ListMembersByUser(ctx, user.UID)
+	if err != nil {
+		return nil, fmt.Errorf("list memberships: %w", err)
+	}
+
+	orgs := make([]*models.Organization, 0, len(members))
+
+	for _, member := range members {
+		if member.Role == models.MemberRoleOwner && member.Organization != nil && member.Organization.DeletedAt == nil {
+			orgs = append(orgs, member.Organization)
+		}
+	}
+
+	return orgs, nil
+}
+
+func (s *Service) orgsWithSSORequirement(ctx context.Context) ([]*models.Organization, error) {
+	params, err := s.db.ListOrgParametersByKey(ctx, models.ParamKeyAuthRequiredSSOProviders)
+	if err != nil {
+		return nil, err
+	}
+
+	orgs := make([]*models.Organization, 0, len(params))
+
+	for _, param := range params {
+		org, orgErr := s.db.GetOrganization(ctx, *param.OrganizationUID)
+		if errors.Is(orgErr, sql.ErrNoRows) {
+			continue // A deleted org keeps its parameters, and nobody can use it.
+		}
+
+		if orgErr != nil {
+			return nil, fmt.Errorf("load an org requiring single sign-on: %w", orgErr)
+		}
+
+		orgs = append(orgs, org)
+	}
+
+	return orgs, nil
+}
+
+// ssoEnrollmentRefusal is the 403 body of an SSOEnrollmentError. The org is not
+// always the one of the session, and the dashboard has to offer its provider.
+type ssoEnrollmentRefusal struct {
+	base.ErrorResponse
+	OrgSlug string `json:"orgSlug,omitempty"`
+}
+
+// writeSSOEnrollmentError answers an SSOEnrollmentError. It reports false when
+// err is not one, so the caller falls through to its own mapping.
+func writeSSOEnrollmentError(handler *base.HandlerBase, writer http.ResponseWriter, err error) (bool, error) {
+	var refusal *SSOEnrollmentError
+	if !errors.As(err, &refusal) {
+		return false, nil
+	}
+
+	return true, handler.WriteJSON(writer, http.StatusForbidden, ssoEnrollmentRefusal{
+		ErrorResponse: base.ErrorResponse{Title: refusal.Error(), Code: string(base.ErrorCodeSSORequired)},
+		OrgSlug:       refusal.OrgSlug,
+	})
+}
+
 // OrgGateForSlug applies the sign-in requirements of the org named by its slug
 // to a request made with claims by user: single sign-on, then two-factor
 // authentication. nil lets it in, and so does an unknown slug: the org
@@ -313,18 +430,22 @@ func (s *Service) ssoRefusalForSlug(
 // ssoRequiredMessage is the human half of SSO_REQUIRED. It names the way in,
 // for a client that only shows the JSON body.
 func ssoRequiredMessage(providers []ProviderInfo) string {
+	return "This organization requires single sign-on: sign in again with " + ssoProviderNames(providers) + ". " +
+		"An owner can also sign in with a password and two-factor authentication, or a passkey."
+}
+
+// ssoProviderNames names the providers in a message, whatever is known of them.
+func ssoProviderNames(providers []ProviderInfo) string {
+	if len(providers) == 0 {
+		return "its identity provider"
+	}
+
 	names := make([]string, 0, len(providers))
 	for i := range providers {
 		names = append(names, providers[i].Name)
 	}
 
-	with := "its identity provider"
-	if len(names) > 0 {
-		with = strings.Join(names, " or ")
-	}
-
-	return "This organization requires single sign-on: sign in again with " + with + ". " +
-		"An owner can also sign in with a password and two-factor authentication, or a passkey."
+	return strings.Join(names, " or ")
 }
 
 // RequireSSOSessionForToken refuses creating an API token for an org that

@@ -7,8 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
 	"github.com/fclairamb/solidping/server/internal/handlers/escalationpolicies"
@@ -185,9 +187,13 @@ func TestServiceCreatePolicyRejectsAgent(t *testing.T) {
 	agent := models.NewUser("agent-x@agents.solidping.invalid")
 	agent.AgentIntegrationUID = &integration.UID
 	r.NoError(dbSvc.CreateUser(t.Context(), agent))
+	r.NoError(dbSvc.CreateOrganizationMember(t.Context(),
+		models.NewOrganizationMember(org.UID, agent.UID, models.MemberRoleViewer)))
 
 	person := models.NewUser("person@acme.test")
 	r.NoError(dbSvc.CreateUser(t.Context(), person))
+	r.NoError(dbSvc.CreateOrganizationMember(t.Context(),
+		models.NewOrganizationMember(org.UID, person.UID, models.MemberRoleUser)))
 
 	steps := func(userUID string) []escalationpolicies.StepInput {
 		return []escalationpolicies.StepInput{{
@@ -212,4 +218,145 @@ func TestServiceCreatePolicyRejectsAgent(t *testing.T) {
 	_, err = svc.UpdatePolicy(t.Context(), org.UID, policy.UID,
 		&escalationpolicies.UpdatePolicyInput{Steps: &agentSteps})
 	r.ErrorIs(err, escalationpolicies.ErrTargetIsServiceAccount)
+}
+
+// orgTargets is one target of each type that names something, all of one
+// organization.
+type orgTargets struct {
+	user     *models.User
+	schedule *models.OnCallSchedule
+	channel  *models.Integration
+}
+
+func seedOrgTargets(t *testing.T, dbSvc db.Service, orgUID string) *orgTargets {
+	t.Helper()
+
+	ctx := t.Context()
+
+	user := models.NewUser("user-" + orgUID + "@acme.test")
+	require.NoError(t, dbSvc.CreateUser(ctx, user))
+	require.NoError(t, dbSvc.CreateOrganizationMember(ctx,
+		models.NewOrganizationMember(orgUID, user.UID, models.MemberRoleUser)))
+
+	schedule := models.NewOnCallSchedule(orgUID, "rota", "UTC", models.RotationTypeDaily)
+	require.NoError(t, dbSvc.CreateOnCallSchedule(ctx, schedule))
+
+	channel := models.NewIntegration(orgUID, models.ConnectionTypeWebhook, "hook")
+	require.NoError(t, dbSvc.CreateChannel(ctx, channel))
+
+	return &orgTargets{user: user, schedule: schedule, channel: channel}
+}
+
+// TestServiceRejectsTargetsOutsideOrganization: a target of another
+// organization and one that does not exist get the same answer, on create as on
+// update, so it never says that a UID exists somewhere else.
+func TestServiceRejectsTargetsOutsideOrganization(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	svc, dbSvc, org := newAuditTestService(t)
+
+	other := models.NewOrganization("other", "Other")
+	r.NoError(dbSvc.CreateOrganization(t.Context(), other))
+
+	own := seedOrgTargets(t, dbSvc, org.UID)
+	foreign := seedOrgTargets(t, dbSvc, other.UID)
+
+	// The refused target is the second one of the second step.
+	steps := func(target escalationpolicies.TargetInput) []escalationpolicies.StepInput {
+		return []escalationpolicies.StepInput{
+			{Targets: []escalationpolicies.TargetInput{
+				{Type: models.EscalationTargetUser, UID: own.user.UID},
+				{Type: models.EscalationTargetSchedule, UID: own.schedule.UID},
+				{Type: models.EscalationTargetConnection, UID: own.channel.UID},
+			}},
+			{Targets: []escalationpolicies.TargetInput{{Type: models.EscalationTargetAllAdmins}, target}},
+		}
+	}
+
+	policy, err := svc.CreatePolicy(t.Context(), &escalationpolicies.CreatePolicyInput{
+		OrganizationUID: org.UID, Name: "own",
+		Steps: steps(escalationpolicies.TargetInput{Type: models.EscalationTargetUser, UID: own.user.UID}),
+	})
+	r.NoError(err, "positive control: the organization's own targets are accepted")
+
+	tests := []struct {
+		name   string
+		target escalationpolicies.TargetInput
+	}{
+		{"foreign user", escalationpolicies.TargetInput{Type: models.EscalationTargetUser, UID: foreign.user.UID}},
+		{"foreign schedule", escalationpolicies.TargetInput{
+			Type: models.EscalationTargetSchedule, UID: foreign.schedule.UID,
+		}},
+		{"foreign channel", escalationpolicies.TargetInput{
+			Type: models.EscalationTargetConnection, UID: foreign.channel.UID,
+		}},
+		{"unknown user", escalationpolicies.TargetInput{Type: models.EscalationTargetUser, UID: uuid.NewString()}},
+		{"unknown schedule", escalationpolicies.TargetInput{
+			Type: models.EscalationTargetSchedule, UID: uuid.NewString(),
+		}},
+		{"unknown channel", escalationpolicies.TargetInput{
+			Type: models.EscalationTargetConnection, UID: uuid.NewString(),
+		}},
+	}
+
+	const want = "step 2, target 2: target not found in this organization"
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+			bad := steps(tt.target)
+
+			_, err := svc.CreatePolicy(t.Context(), &escalationpolicies.CreatePolicyInput{
+				OrganizationUID: org.UID, Name: tt.name, Steps: bad,
+			})
+			r.ErrorIs(err, escalationpolicies.ErrTargetNotInOrg)
+			r.EqualError(err, want)
+
+			_, err = svc.UpdatePolicy(t.Context(), org.UID, policy.UID,
+				&escalationpolicies.UpdatePolicyInput{Steps: &bad})
+			r.ErrorIs(err, escalationpolicies.ErrTargetNotInOrg)
+			r.EqualError(err, want)
+
+			detail, err := svc.GetPolicy(t.Context(), org.UID, policy.UID)
+			r.NoError(err)
+			r.Len(detail.Steps, 2, "the refused update changed nothing")
+			r.Equal(own.user.UID, *detail.Steps[1].Targets[1].TargetUID)
+		})
+	}
+}
+
+// TestServiceUpdateKeepsStaleTargets: a member leaving does not lock the rest
+// of the policy, but steps sent again must be valid.
+func TestServiceUpdateKeepsStaleTargets(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	svc, dbSvc, org := newAuditTestService(t)
+	ctx := t.Context()
+
+	own := seedOrgTargets(t, dbSvc, org.UID)
+	steps := []escalationpolicies.StepInput{{
+		Targets: []escalationpolicies.TargetInput{{Type: models.EscalationTargetUser, UID: own.user.UID}},
+	}}
+
+	policy, err := svc.CreatePolicy(ctx, &escalationpolicies.CreatePolicyInput{
+		OrganizationUID: org.UID, Name: "primary", Steps: steps,
+	})
+	r.NoError(err)
+
+	member, err := dbSvc.GetMemberByUserAndOrg(ctx, own.user.UID, org.UID)
+	r.NoError(err)
+	r.NoError(dbSvc.DeleteOrganizationMember(ctx, member.UID))
+
+	name := "renamed"
+	detail, err := svc.UpdatePolicy(ctx, org.UID, policy.UID, &escalationpolicies.UpdatePolicyInput{Name: &name})
+	r.NoError(err)
+	r.Equal(name, detail.Policy.Name)
+	r.Len(detail.Steps[0].Targets, 1, "the stale target is kept")
+
+	_, err = svc.UpdatePolicy(ctx, org.UID, policy.UID, &escalationpolicies.UpdatePolicyInput{Steps: &steps})
+	r.ErrorIs(err, escalationpolicies.ErrTargetNotInOrg)
 }

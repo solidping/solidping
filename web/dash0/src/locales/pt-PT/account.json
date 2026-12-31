@@ -74,6 +74,11 @@
       "signInAgainBody": "Por sua segurança, inicie sessão novamente para efetuar esta alteração. O seu último início de sessão tem mais de 10 minutos.",
       "signInAgain": "Iniciar sessão novamente"
     },
+    "ssoEnrollment": {
+      "body": "{{org}} exige início de sessão único. Inicie sessão primeiro com o fornecedor de identidade e depois configure o seu segundo fator.",
+      "bodyUnnamed": "Uma organização que pode gerir exige início de sessão único. Inicie sessão primeiro com o respetivo fornecedor de identidade e depois configure o seu segundo fator.",
+      "signIn": "Iniciar sessão com o fornecedor de identidade"
+    },
     "enrollRequired": {
       "message": "{{org}} exige autenticação de dois fatores. Configure uma aplicação autenticadora ou uma chave de acesso abaixo para continuar a utilizá-la.",
       "signOut": "Terminar sessão"

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/webpush"
+	"github.com/fclairamb/solidping/server/internal/webpush/webpushtest"
 )
 
 // realVAPIDKeys generates a throwaway VAPID keypair for tests.
@@ -52,18 +52,18 @@ func TestSend_Success(t *testing.T) {
 
 	pub, priv := realVAPIDKeys(t)
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, r *http.Request) {
 		// Verify VAPID Authorization header is present (use assert, not require in handler).
 		assert.NotEmpty(t, r.Header.Get("Authorization"), "Authorization header must be set")
 		assert.Equal(t, "application/octet-stream", r.Header.Get("Content-Type"))
 		w.WriteHeader(http.StatusCreated)
-	}))
-	defer srv.Close()
+	})
 
 	opts := webpush.Options{
 		VAPIDPublicKey:  pub,
 		VAPIDPrivateKey: priv,
 		Subject:         "mailto:test@example.com",
+		Guard:           guard,
 	}
 
 	msg := webpush.Message{Title: "Test", Body: "body", URL: "https://example.com"}
@@ -76,15 +76,15 @@ func TestSend_Gone410(t *testing.T) {
 
 	pub, priv := realVAPIDKeys(t)
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusGone)
-	}))
-	defer srv.Close()
+	})
 
 	opts := webpush.Options{
 		VAPIDPublicKey:  pub,
 		VAPIDPrivateKey: priv,
 		Subject:         "mailto:test@example.com",
+		Guard:           guard,
 	}
 
 	msg := webpush.Message{Title: "Test", Body: "body"}
@@ -97,15 +97,15 @@ func TestSend_NotFound404(t *testing.T) {
 
 	pub, priv := realVAPIDKeys(t)
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
-	}))
-	defer srv.Close()
+	})
 
 	opts := webpush.Options{
 		VAPIDPublicKey:  pub,
 		VAPIDPrivateKey: priv,
 		Subject:         "mailto:test@example.com",
+		Guard:           guard,
 	}
 
 	msg := webpush.Message{Title: "Test", Body: "body"}
@@ -118,15 +118,15 @@ func TestSend_ServerError500(t *testing.T) {
 
 	pub, priv := realVAPIDKeys(t)
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
-	}))
-	defer srv.Close()
+	})
 
 	opts := webpush.Options{
 		VAPIDPublicKey:  pub,
 		VAPIDPrivateKey: priv,
 		Subject:         "mailto:test@example.com",
+		Guard:           guard,
 	}
 
 	msg := webpush.Message{Title: "Test", Body: "body"}
@@ -150,14 +150,13 @@ func TestSend_Urgency(t *testing.T) {
 			pub, priv := realVAPIDKeys(t)
 			got := make(chan string, 1)
 
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			srv, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, r *http.Request) {
 				got <- r.Header.Get("Urgency")
 
 				w.WriteHeader(http.StatusCreated)
-			}))
-			defer srv.Close()
+			})
 
-			opts := webpush.Options{VAPIDPublicKey: pub, VAPIDPrivateKey: priv, Subject: "mailto:test@example.com"}
+			opts := webpush.Options{VAPIDPublicKey: pub, VAPIDPrivateKey: priv, Subject: "mailto:test@example.com", Guard: guard}
 			msg := webpush.Message{Title: "Test", Urgent: tt.urgent}
 
 			require.NoError(t, webpush.Send(t.Context(), opts, fakeSubscription(t, srv.URL), &msg))
@@ -193,15 +192,14 @@ func TestSend_BodySize(t *testing.T) {
 			pub, priv := realVAPIDKeys(t)
 			got := make(chan int, 1)
 
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			srv, guard := webpushtest.NewServer(t, func(w http.ResponseWriter, r *http.Request) {
 				body, _ := io.ReadAll(r.Body)
 				got <- len(body)
 
 				w.WriteHeader(http.StatusCreated)
-			}))
-			defer srv.Close()
+			})
 
-			opts := webpush.Options{VAPIDPublicKey: pub, VAPIDPrivateKey: priv, Subject: "mailto:test@example.com"}
+			opts := webpush.Options{VAPIDPublicKey: pub, VAPIDPrivateKey: priv, Subject: "mailto:test@example.com", Guard: guard}
 			msg := webpush.Message{Body: strings.Repeat("a", tt.payloadLen-len(envelope))}
 
 			require.NoError(t, webpush.Send(t.Context(), opts, fakeSubscription(t, srv.URL), &msg))

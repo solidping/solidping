@@ -6,15 +6,19 @@ import { requiredProvider } from "@/lib/oauth-error";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, KeyRound, Loader2 } from "lucide-react";
 import { AuthSplitLayout } from "@/components/layout/auth-split-layout";
-import type { SSOProvider } from "@/api/client";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
+import { ApiError, type SSOProvider } from "@/api/client";
 import { useConfirmRegistration } from "@/api/hooks";
 import { ProviderSignIn } from "@/components/auth/provider-sign-in";
 import {
   applyConfirmRegistrationHandoff,
   ConfirmRegistrationSessionError,
 } from "@/lib/confirm-registration-handoff";
+import { lastOrgOrDefault } from "@/lib/session-org";
 
 export const Route = createFileRoute("/confirm-registration/$token")({
   component: ConfirmRegistrationPage,
@@ -35,13 +39,22 @@ function ConfirmRegistrationPage() {
   // log in rather than imply confirmation itself failed (spec
   // 2026-08-29-06).
   const [accountCreatedNoSession, setAccountCreatedNoSession] = useState(false);
+  // The server does not recognize the browser of the sign-up, so it wants the
+  // password chosen there: anybody can sign up with this address, and opening
+  // the link must not give them the account (spec 2026-12-31-05).
+  const [passwordStep, setPasswordStep] = useState<"off" | "ask" | "locked">("off");
+  const [password, setPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const askPassword = passwordStep !== "off" && !error && !confirmed;
   // Keep the tab title in step with the card's title.
   useDocumentTitle(
     error
       ? (accountCreatedNoSession ? t("confirm.sessionFailed") : t("confirm.failed"))
       : confirmed
         ? t("confirm.confirmed")
-        : t("confirm.verifying"),
+        : askPassword
+          ? t("confirm.passwordTitle")
+          : t("confirm.verifying"),
   );
   // Guards against StrictMode's dev double-invoke of this effect (mount →
   // cleanup → remount, synchronously, before `confirmRegistration.isPending`
@@ -54,12 +67,9 @@ function ConfirmRegistrationPage() {
   // navigation to a different token still fires.
   const firedTokenRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    if (!token || firedTokenRef.current === token) return;
-    firedTokenRef.current = token;
-
+  const confirm = (chosenPassword?: string) =>
     confirmRegistration
-      .mutateAsync({ token })
+      .mutateAsync({ token, password: chosenPassword })
       .then((data) => {
         const target = applyConfirmRegistrationHandoff(data);
         setConfirmed(true);
@@ -72,15 +82,43 @@ function ConfirmRegistrationPage() {
         }, 1500);
       })
       .catch((err) => {
+        const refusal = err instanceof ApiError ? err : undefined;
+        const provider = requiredProvider(err);
         if (err instanceof ConfirmRegistrationSessionError) {
           setAccountCreatedNoSession(true);
           setError(t("confirm.sessionFailedMessage"));
+        } else if (provider) {
+          // No password confirms this sign-up any more, typed here or not.
+          setRequiredSso(provider);
+          setError(err.message || t("confirm.failedMessage"));
+        } else if (refusal?.code === "REGISTRATION_PASSWORD_REQUIRED") {
+          setPasswordStep("ask");
+          setPassword("");
+          setPasswordError(chosenPassword ? t("confirm.passwordWrong") : null);
+        } else if (chosenPassword && refusal?.status === 429 && !refusal.retryAfter) {
+          // No Retry-After: not the server's request limit, but the attempts
+          // of this sign-up, which never come back.
+          setPasswordStep("locked");
+          setPasswordError(t("confirm.passwordLocked"));
+        } else if (chosenPassword && refusal?.status !== 410 && refusal?.status !== 409) {
+          // The link is still good: keep the form.
+          setPasswordError(err.message || t("confirm.failedMessage"));
         } else {
-          setRequiredSso(requiredProvider(err));
           setError(err.message || t("confirm.failedMessage"));
         }
       });
+
+  useEffect(() => {
+    if (!token || firedTokenRef.current === token) return;
+    firedTokenRef.current = token;
+    void confirm();
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handlePasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordError(null);
+    void confirm(password);
+  };
 
   return (
     <AuthSplitLayout>
@@ -106,6 +144,15 @@ function ConfirmRegistrationPage() {
               </div>
               <CardTitle className="text-2xl">{t("confirm.confirmed")}</CardTitle>
             </>
+          ) : askPassword ? (
+            <>
+              <div className="flex justify-center mb-4">
+                <KeyRound className="h-12 w-12 text-primary" />
+              </div>
+              <CardTitle className="text-2xl" asChild>
+                <h1>{t("confirm.passwordTitle")}</h1>
+              </CardTitle>
+            </>
           ) : (
             <>
               <div className="flex justify-center mb-4">
@@ -129,6 +176,7 @@ function ConfirmRegistrationPage() {
                   to="/login"
                   search={{ returnTo: undefined }}
                   className="text-primary underline underline-offset-4 hover:underline text-sm"
+                  data-testid="confirm-sign-in-link"
                 >
                   {t("signIn")}
                 </Link>
@@ -138,7 +186,63 @@ function ConfirmRegistrationPage() {
           {confirmed && (
             <p className="text-muted-foreground">{t("confirm.redirecting")}</p>
           )}
-          {!error && !confirmed && (
+          {askPassword && (
+            <div className="space-y-6 text-left">
+              {passwordError && (
+                <Alert variant="destructive" data-testid="confirm-password-error">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{passwordError}</AlertDescription>
+                </Alert>
+              )}
+              {passwordStep === "ask" && (
+                <form
+                  onSubmit={handlePasswordSubmit}
+                  className="space-y-4"
+                  data-testid="confirm-password-form"
+                >
+                  <p className="text-sm text-muted-foreground">{t("confirm.passwordIntro")}</p>
+                  <div className="space-y-2">
+                    <Label htmlFor="password">{t("confirm.passwordLabel")}</Label>
+                    <PasswordInput
+                      id="password"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      disabled={confirmRegistration.isPending}
+                      data-testid="confirm-password-input"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    className="w-full"
+                    disabled={confirmRegistration.isPending}
+                    data-testid="confirm-password-submit"
+                  >
+                    {confirmRegistration.isPending && (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    )}
+                    {t("confirm.passwordSubmit")}
+                  </Button>
+                </form>
+              )}
+              <div className="space-y-3 border-t pt-4">
+                <p className="text-sm text-muted-foreground" data-testid="confirm-not-yours">
+                  {t("confirm.passwordNotYours")}
+                </p>
+                <Button asChild variant="outline" className="w-full" data-testid="confirm-sign-up-again">
+                  <Link
+                    to="/orgs/$org/register"
+                    params={{ org: lastOrgOrDefault() }}
+                    data-testid="confirm-sign-up-again"
+                  >
+                    {t("confirm.signUpAgain")}
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          )}
+          {!error && !confirmed && !askPassword && (
             <p className="text-muted-foreground">{t("confirm.verifying")}</p>
           )}
         </CardContent>

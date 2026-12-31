@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -409,4 +410,47 @@ func TestZulipSender_MissingStreamErrors(t *testing.T) {
 
 	err := sender.Send(context.Background(), &jobdef.JobContext{}, payload)
 	r.ErrorIs(err, ErrZulipStreamNotConfigured)
+}
+
+func TestZulipSender_EgressPolicy(t *testing.T) {
+	t.Parallel()
+
+	testSenderEgress(t, senderEgressCase{
+		sender: &ZulipSender{},
+		payload: func(baseURL string) *Payload {
+			return zulipPayload(eventTypeIncidentCreated, 42, zulipSettingsMap(baseURL))
+		},
+		start: func(t *testing.T) (string, func() int) {
+			t.Helper()
+
+			fake, addr := newZulipFake(t, http.StatusOK)
+
+			t.Cleanup(func() {
+				for i := range fake.bodies {
+					assert.Contains(t, string(fake.bodies[i]), "type=stream")
+				}
+			})
+
+			return addr, func() int {
+				fake.mu.Lock()
+				defer fake.mu.Unlock()
+
+				return len(fake.requests)
+			}
+		},
+	})
+}
+
+// TestZulipSender_TransportErrorHidesTheURL: only the origin of the site stays
+// in the error, which the integration page shows.
+func TestZulipSender_TransportErrorHidesTheURL(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	err := (&ZulipSender{}).Send(ctx, &jobdef.JobContext{},
+		zulipPayload(eventTypeIncidentCreated, 42, zulipSettingsMap("https://zulip.acme.test/s3cr3t")))
+	require.ErrorIs(t, err, context.Canceled)
+	require.NotContains(t, err.Error(), "s3cr3t")
 }

@@ -74,6 +74,11 @@
       "signInAgainBody": "Por seguridad, vuelve a iniciar sesión para hacer este cambio. Tu último inicio de sesión fue hace más de 10 minutos.",
       "signInAgain": "Volver a iniciar sesión"
     },
+    "ssoEnrollment": {
+      "body": "{{org}} requiere inicio de sesión único. Inicia sesión primero con su proveedor de identidad y después configura tu segundo factor.",
+      "bodyUnnamed": "Una organización que puedes gestionar requiere inicio de sesión único. Inicia sesión primero con su proveedor de identidad y después configura tu segundo factor.",
+      "signIn": "Iniciar sesión con el proveedor de identidad"
+    },
     "enrollRequired": {
       "message": "{{org}} exige la verificación en dos pasos. Configura abajo una aplicación de autenticación o una llave de acceso para seguir usándola.",
       "signOut": "Cerrar sesión"
