@@ -215,6 +215,10 @@ export const EVENT_TYPE_REGISTRY: Record<string, { emoji: string; tone: string }
   // Enforced single sign-on (spec 2026-12-30-02), same reading.
   "org.sso_requirement.enabled": { emoji: "🛡️", tone: TONE_EMERALD },
   "org.sso_requirement.disabled": { emoji: "🔕", tone: TONE_AMBER },
+  // The identity provider of the organization over SCIM (spec 2026-12-30-03).
+  "org.scim.token_created": { emoji: "🔑", tone: TONE_AMBER },
+  "org.scim.token_revoked": { emoji: "🔑", tone: TONE_AMBER },
+  "org.scim.disconnected": { emoji: "🔌", tone: TONE_AMBER },
   // An admin marked the periodic access review done (spec 2026-12-13-11).
   "org.access_review.completed": { emoji: "✅", tone: TONE_EMERALD },
   // A member exported the audit log (spec 2026-12-13-12).
@@ -487,6 +491,9 @@ export const EVENT_TYPE_MARKS: Record<string, EventMark> = {
   "org.two_factor_requirement.disabled": { icon: ShieldOff, tone: MARK_WARNING },
   "org.sso_requirement.enabled": { icon: ShieldCheck, tone: MARK_QUIET },
   "org.sso_requirement.disabled": { icon: ShieldOff, tone: MARK_WARNING },
+  "org.scim.token_created": { icon: KeyRound, tone: MARK_WARNING },
+  "org.scim.token_revoked": { icon: KeyRound, tone: MARK_WARNING },
+  "org.scim.disconnected": { icon: Unplug, tone: MARK_WARNING },
   "org.access_review.completed": { icon: ShieldCheck, tone: MARK_QUIET },
   "org.audit_log.exported": { icon: ShieldCheck, tone: MARK_QUIET },
   "org.evidence_pack.generated": { icon: ShieldCheck, tone: MARK_QUIET },
@@ -892,6 +899,31 @@ export function getEventMember(event: {
     role: str(p?.role),
   };
   return detail.name || detail.email || detail.role ? detail : undefined;
+}
+
+// EventTeamMember is who came in a team or left it.
+export interface EventTeamMember {
+  /** "Alice (alice@acme.com)", or the part that is known. */
+  who: string;
+  change: "added" | "removed";
+}
+
+// getEventTeamMember reads a team.members_changed row: the person's name
+// (targetUserName, resolved by the API from payload.userUid) and the email
+// recorded with the event. Undefined for other event types and for a row that
+// names nobody (recorded before v0.81, the account since deleted).
+export function getEventTeamMember(event: {
+  eventType?: string;
+  payload?: Record<string, unknown>;
+  targetUserName?: string;
+}): EventTeamMember | undefined {
+  if (event.eventType !== "team.members_changed") return undefined;
+  const change = event.payload?.action;
+  if (change !== "added" && change !== "removed") return undefined;
+  const email = typeof event.payload?.email === "string" ? event.payload.email : "";
+  const name = event.targetUserName ?? "";
+  const who = name && email ? `${name} (${email})` : name || email;
+  return who ? { who, change } : undefined;
 }
 
 // EventPublicationRef is what a statuspage.incident.* event put on a status

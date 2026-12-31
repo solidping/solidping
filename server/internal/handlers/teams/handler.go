@@ -92,7 +92,7 @@ func (h *Handler) Delete(writer http.ResponseWriter, req *http.Request) error {
 // AddMember puts a member of the organization in the team.
 func (h *Handler) AddMember(writer http.ResponseWriter, req *http.Request) error {
 	res, err := h.svc.AddMember(req.Context(),
-		httpx.Param(req, paramOrg), httpx.Param(req, paramTeam), httpx.Param(req, "userUid"))
+		httpx.Param(req, paramOrg), httpx.Param(req, paramTeam), httpx.Param(req, keyUserUID))
 	if err != nil {
 		return h.handleError(writer, req, err)
 	}
@@ -103,7 +103,7 @@ func (h *Handler) AddMember(writer http.ResponseWriter, req *http.Request) error
 // RemoveMember takes a user out of the team.
 func (h *Handler) RemoveMember(writer http.ResponseWriter, req *http.Request) error {
 	err := h.svc.RemoveMember(req.Context(),
-		httpx.Param(req, paramOrg), httpx.Param(req, paramTeam), httpx.Param(req, "userUid"))
+		httpx.Param(req, paramOrg), httpx.Param(req, paramTeam), httpx.Param(req, keyUserUID))
 	if err != nil {
 		return h.handleError(writer, req, err)
 	}
@@ -131,7 +131,7 @@ func (h *Handler) SetLink(writer http.ResponseWriter, req *http.Request) error {
 // RemoveLink takes the team's right on an entity away.
 func (h *Handler) RemoveLink(writer http.ResponseWriter, req *http.Request) error {
 	err := h.svc.RemoveLink(req.Context(), httpx.Param(req, paramOrg), httpx.Param(req, paramTeam),
-		httpx.Param(req, "entityType"), httpx.Param(req, "entityUid"))
+		httpx.Param(req, keyEntityType), httpx.Param(req, keyEntityUID))
 	if err != nil {
 		return h.handleError(writer, req, err)
 	}
@@ -148,10 +148,6 @@ func (h *Handler) invalidJSON(writer http.ResponseWriter) error {
 }
 
 func (h *Handler) handleError(writer http.ResponseWriter, req *http.Request, err error) error {
-	field := func(name, message string) error {
-		return h.WriteValidationError(writer, message, []base.ValidationErrorField{{Name: name, Message: message}})
-	}
-
 	switch {
 	case errors.Is(err, ErrOrganizationNotFound):
 		return h.WriteErrorErr(writer, req, http.StatusNotFound,
@@ -163,22 +159,42 @@ func (h *Handler) handleError(writer http.ResponseWriter, req *http.Request, err
 	case errors.Is(err, ErrLinkNotFound):
 		return h.WriteErrorErr(writer, req, http.StatusNotFound, base.ErrorCodeNotFound,
 			"This team has no right on this entity", err)
-	case errors.Is(err, ErrNameRequired):
-		return field("name", "Name is required")
-	case errors.Is(err, ErrInvalidSlug):
-		return field("slug", "Slug must start with a lowercase letter, be 3-100 characters, "+
-			"and contain only lowercase letters, digits, or hyphens. UUIDs are not allowed.")
-	case errors.Is(err, ErrSlugConflict):
-		return field("slug", "A team with this slug already exists in this organization")
-	case errors.Is(err, ErrNotAMember):
-		return field("userUid", "This user is not a member of the organization")
-	case errors.Is(err, ErrInvalidEntityType):
-		return field("entityType", "Entity type must be check_group")
-	case errors.Is(err, ErrInvalidAccess):
-		return field("access", "Access must be view or edit")
-	case errors.Is(err, ErrEntityNotFound):
-		return field("entityUid", "No such entity in this organization")
+	case errors.Is(err, ErrManagedBySCIM):
+		return h.WriteErrorErr(writer, req, http.StatusConflict, base.ErrorCodeTeamManagedBySCIM,
+			"The identity provider of this organization manages this team. Change it there.", err)
 	default:
+		if name, message := invalidField(err); name != "" {
+			return h.WriteValidationError(writer, message, []base.ValidationErrorField{{Name: name, Message: message}})
+		}
+
 		return h.WriteInternalError(writer, req, err)
+	}
+}
+
+// invalidField names the field a validation error is about, and says what is
+// wrong. The name is empty for any other error.
+func invalidField(err error) (string, string) {
+	switch {
+	case errors.Is(err, ErrNameRequired):
+		return "name", "Name is required"
+	case errors.Is(err, ErrInvalidSlug):
+		return "slug", "Slug must start with a lowercase letter, be 3-100 characters, " +
+			"and contain only lowercase letters, digits, or hyphens. UUIDs are not allowed."
+	case errors.Is(err, ErrSlugConflict):
+		return "slug", "A team with this slug already exists in this organization"
+	case errors.Is(err, ErrNotAMember):
+		return keyUserUID, "This user is not a member of the organization"
+	case errors.Is(err, ErrRoleNeedsSCIM):
+		return "role", "Only a team managed by the identity provider can give a role"
+	case errors.Is(err, ErrInvalidRole):
+		return "role", "Role must be viewer, user, admin or empty"
+	case errors.Is(err, ErrInvalidEntityType):
+		return keyEntityType, "Entity type must be check_group"
+	case errors.Is(err, ErrInvalidAccess):
+		return "access", "Access must be view or edit"
+	case errors.Is(err, ErrEntityNotFound):
+		return keyEntityUID, "No such entity in this organization"
+	default:
+		return "", ""
 	}
 }

@@ -56,6 +56,12 @@ Every change is recorded in the [audit log](./audit-log.md) as a `team.*` event:
 Deleting a team removes its members and its rights at once. Deleting a check group
 removes the rights teams had on it.
 
+## Teams from your identity provider
+
+*Since v0.81*, a group sent by your identity provider [over SCIM](../configuration/scim.md)
+becomes a team marked **Identity provider**. Its name and its members change only
+there. You still choose its rights, and the organization role it gives to its members.
+
 ## In the API
 
 Checks and check groups carry `canEdit`, which says whether the caller may change

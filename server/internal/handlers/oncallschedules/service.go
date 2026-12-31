@@ -128,8 +128,8 @@ func (s *Service) requireMembers(ctx context.Context, orgUID string, userUIDs []
 			return err
 		}
 
-		// An AI agent's service account is no one to page (spec 2026-12-11-12).
-		if user, errUser := s.db.GetUser(ctx, member.UserUID); errUser == nil && user.IsAgent() {
+		// A service account is no one to page (spec 2026-12-11-12).
+		if user, errUser := s.db.GetUser(ctx, member.UserUID); errUser == nil && user.IsServiceAccount() {
 			return ErrUserNotInOrganization
 		}
 	}

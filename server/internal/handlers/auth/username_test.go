@@ -242,8 +242,8 @@ func TestLoginRefusalHashesTwice(t *testing.T) {
 
 	hashed, verified = 0, 0
 	_, _, err := f.svc.checkLoginCredentials(ctx, emailChangeOrg, agent.Email, "submitted", agent, false)
-	require.ErrorIs(t, err, ErrAgentAccount)
-	require.Equal(t, ErrAgentAccount, f.svc.refusePendingRegistration(ctx, agent.Email, "submitted", err))
+	require.ErrorIs(t, err, ErrServiceAccount)
+	require.Equal(t, ErrServiceAccount, f.svc.refusePendingRegistration(ctx, agent.Email, "submitted", err))
 	require.Equal(t, 2, hashed+verified)
 }
 

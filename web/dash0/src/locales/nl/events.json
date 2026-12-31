@@ -105,6 +105,9 @@
     "org.two_factor_requirement.disabled": "Verplichte tweestapsverificatie uitgeschakeld",
     "org.sso_requirement.enabled": "Verplichte single sign-on ingeschakeld",
     "org.sso_requirement.disabled": "Verplichte single sign-on uitgeschakeld",
+    "org.scim.token_created": "SCIM-token aangemaakt",
+    "org.scim.token_revoked": "SCIM-token ingetrokken",
+    "org.scim.disconnected": "Identiteitsprovider losgekoppeld",
     "org.access_review.completed": "Toegangscontrole afgerond",
     "org.audit_log.exported": "Auditlog geëxporteerd",
     "org.evidence_pack.generated": "Bewijspakket gegenereerd",
@@ -150,6 +153,10 @@
     "admin": "Beheerder",
     "user": "Gebruiker",
     "viewer": "Lezer"
+  },
+  "teamMember": {
+    "added": "Toegevoegd: {{who}}",
+    "removed": "Verwijderd: {{who}}"
   },
   "links": {
     "check": "Check",

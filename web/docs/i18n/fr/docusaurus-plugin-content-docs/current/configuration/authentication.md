@@ -922,6 +922,8 @@ Chaque organisation se comporte alors comme si son réglage était actif, l'inte
 
 L'authentification unique ne remplace pas le second facteur de SolidPing : une organisation qui exige aussi la double authentification demande les deux. Google et Microsoft ne peuvent pas encore être exigés, car s'y connecter ne prouve pas que le compte appartient à votre entreprise.
 
+Pour retirer aussi les personnes qui partent, avec leurs jetons d'API, laissez le fournisseur d'identité [gérer les membres par SCIM](./scim.md).
+
 Par l'API, `requiredSsoProviders` dans `PATCH /api/v1/orgs/{org}/settings` prend une liste parmi `oidc`, `saml` et `ldap` ; une liste vide accepte de nouveau toutes les méthodes de connexion.
 
 ## Fichier de configuration {#configuration-file}

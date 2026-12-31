@@ -117,6 +117,9 @@ var patForbiddenRoutes = []demoAllowedRoute{
 	{http.MethodPatch, ImpersonationPatternNotificationRoute},
 	{http.MethodPost, ImpersonationPatternContactVerify},
 	{http.MethodPost, ImpersonationPatternContactVerifyConfirm},
+	// The SCIM token creates members and gives them their role: its holder can
+	// make themselves an admin of the organization.
+	{http.MethodPost, ImpersonationPatternSCIMToken},
 	// Impersonation mints a token acting as someone else.
 	{http.MethodPost, ImpersonationPatternImpersonate},
 	// Deleting the account erases every credential of the owner: a token

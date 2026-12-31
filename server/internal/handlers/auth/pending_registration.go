@@ -295,8 +295,8 @@ func (s *Service) sendConfirmationEmail(
 // with its address. It is in the account's language, never the one the sign-up
 // sent, and carries no token.
 func (s *Service) sendAccountExistsEmail(ctx context.Context, user *models.User) {
-	// An AI agent reads no email and has no password.
-	if user.IsAgent() {
+	// A service account reads no email and has no password.
+	if user.IsServiceAccount() {
 		return
 	}
 

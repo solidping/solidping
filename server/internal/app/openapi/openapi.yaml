@@ -13814,6 +13814,118 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/orgs/{org}/scim:
+    get:
+      tags: [Organizations]
+      summary: Get the SCIM connection
+      description: >
+        The identity provider that manages the members and the teams of the
+        organization over SCIM 2.0, and the address to give it. Since v0.81.
+        Owner only.
+      operationId: getScimConnection
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      responses:
+        "200":
+          description: SCIM connection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScimConnection"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Organizations]
+      summary: Disconnect SCIM
+      description: >
+        Revokes every SCIM token. The members and the teams stay, and are
+        managed by hand again. Owner only.
+      operationId: deleteScimConnection
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      responses:
+        "204":
+          description: Disconnected
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/orgs/{org}/scim/tokens:
+    post:
+      tags: [Organizations]
+      summary: Create a SCIM token
+      description: >
+        Creates a token for the identity provider. The first one connects it.
+        The others keep working until they are revoked, so that a token can be
+        replaced without a cut. The value is returned once. Needs the session of
+        an owner, an API token is refused. Self-hosted servers only: the hosted
+        service answers 403 SCIM_UNAVAILABLE.
+      operationId: createScimToken
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateScimTokenRequest"
+      responses:
+        "201":
+          description: Token created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedScimToken"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/orgs/{org}/scim/tokens/{tokenUid}:
+    delete:
+      tags: [Organizations]
+      summary: Revoke a SCIM token
+      description: >
+        The token stops working at once. The identity provider stays connected,
+        even without any token left. Owner only.
+      operationId: revokeScimToken
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: tokenUid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Token revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/orgs/{org}/teams:
     get:
       tags: [Teams]
@@ -13904,7 +14016,11 @@ paths:
     patch:
       tags: [Teams]
       summary: Update a team
-      description: Renames a team, changes its slug or its description. Admin only.
+      description: >
+        Renames a team, changes its slug or its description. A team managed
+        over SCIM keeps the name its identity provider gives it (409
+        TEAM_MANAGED_BY_SCIM), and is the only one that can give a role. Admin
+        only.
       operationId: updateTeam
       security:
         - bearerAuth: []
@@ -21707,7 +21823,9 @@ components:
             receive the `auth.login_failed` rows against their own account.
             On a `member.*` row, the display name of the member the event is
             about (`payload.target_uid`), for every reader; absent when that
-            user has no name or no longer exists.
+            user has no name or no longer exists. On a `team.members_changed`
+            row, the display name of the person who came in the team or left it
+            (`payload.userUid`).
         createdAt:
           type: string
           format: date-time
@@ -26023,7 +26141,7 @@ components:
       description: >
         A named list of members of the organization, linked to entities with a
         right (spec 2026-12-08-03).
-      required: [uid, slug, name, members, links, createdAt, updatedAt]
+      required: [uid, slug, name, managedByScim, members, links, createdAt, updatedAt]
       properties:
         uid:
           type: string
@@ -26034,6 +26152,18 @@ components:
           type: string
         description:
           type: string
+        managedByScim:
+          type: boolean
+          description: >
+            True when the identity provider of the organization manages the name
+            and the members of the team over SCIM. They cannot be changed here
+            then.
+        role:
+          type: string
+          enum: [viewer, user, admin]
+          description: >
+            The organization role the members get, on a team managed over SCIM.
+            Absent when the team gives none.
         members:
           type: array
           items:
@@ -26100,6 +26230,80 @@ components:
           items:
             $ref: "#/components/schemas/Team"
 
+    ScimConnection:
+      type: object
+      required: [available, enabled, baseUrl, users, groups, tokens]
+      properties:
+        available:
+          type: boolean
+          description: False on the hosted service, where SCIM cannot be used.
+        enabled:
+          type: boolean
+          description: >-
+            True from the first token until the disconnection, also when every
+            token was revoked.
+        baseUrl:
+          type: string
+          description: The address to give to the identity provider.
+        createdAt:
+          type: string
+          format: date-time
+        users:
+          type: integer
+          description: The people the identity provider gives access to.
+        groups:
+          type: integer
+          description: The teams the identity provider manages.
+        tokens:
+          type: array
+          description: The tokens that were not revoked, newest first, the expired ones included.
+          items:
+            $ref: "#/components/schemas/ScimToken"
+
+    ScimToken:
+      type: object
+      required: [uid, name, createdAt]
+      properties:
+        uid:
+          type: string
+          format: uuid
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the token stops working. Absent when it never expires.
+        lastUsedAt:
+          type: string
+          format: date-time
+          description: The last request made with the token, to the minute.
+
+    CreateScimTokenRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          description: Tells the tokens apart, for example by identity provider or by year.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the token stops working. Never when absent.
+
+    CreatedScimToken:
+      description: The new token with its value, returned once.
+      allOf:
+        - $ref: "#/components/schemas/ScimToken"
+        - type: object
+          required: [token]
+          properties:
+            token:
+              type: string
+
     CreateTeamRequest:
       type: object
       required: [name]
@@ -26122,6 +26326,12 @@ components:
         description:
           type: string
           description: An empty string clears it.
+        role:
+          type: string
+          enum: ["", viewer, user, admin]
+          description: >
+            The organization role the members of a team managed over SCIM get.
+            An empty string takes it away.
 
     SetTeamLinkRequest:
       type: object
@@ -27698,7 +27908,7 @@ components:
         roleSource:
           type: string
           nullable: true
-          description: Who granted the role (`oidc_group`), null for a local grant.
+          description: Who granted the role (`oidc_group` or `scim`), null for a local grant.
         signInMethods:
           type: array
           items:

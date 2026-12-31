@@ -105,6 +105,9 @@
     "org.two_factor_requirement.disabled": "Two-Factor Requirement Disabled",
     "org.sso_requirement.enabled": "Single Sign-On Requirement Enabled",
     "org.sso_requirement.disabled": "Single Sign-On Requirement Disabled",
+    "org.scim.token_created": "SCIM Token Created",
+    "org.scim.token_revoked": "SCIM Token Revoked",
+    "org.scim.disconnected": "Identity Provider Disconnected",
     "org.access_review.completed": "Access Review Completed",
     "org.audit_log.exported": "Audit Log Exported",
     "org.evidence_pack.generated": "Evidence Pack Generated",
@@ -150,6 +153,10 @@
     "admin": "Admin",
     "user": "User",
     "viewer": "Viewer"
+  },
+  "teamMember": {
+    "added": "Added: {{who}}",
+    "removed": "Removed: {{who}}"
   },
   "links": {
     "check": "Check",

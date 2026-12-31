@@ -44,14 +44,21 @@ func (a TeamAccess) Valid() bool {
 
 // Team is a named list of members of one organization.
 type Team struct {
-	UID             string     `bun:"uid,pk,type:varchar(36)"`
-	OrganizationUID string     `bun:"organization_uid,notnull"`
-	Slug            string     `bun:"slug,notnull"`
-	Name            string     `bun:"name,notnull"`
-	Description     *string    `bun:"description"`
-	CreatedAt       time.Time  `bun:"created_at,notnull,default:current_timestamp"`
-	UpdatedAt       time.Time  `bun:"updated_at,notnull,default:current_timestamp"`
-	DeletedAt       *time.Time `bun:"deleted_at"`
+	UID             string  `bun:"uid,pk,type:varchar(36)"`
+	OrganizationUID string  `bun:"organization_uid,notnull"`
+	Slug            string  `bun:"slug,notnull"`
+	Name            string  `bun:"name,notnull"`
+	Description     *string `bun:"description"`
+	// SCIMManaged marks a team whose name and members the organization's
+	// identity provider manages (spec 2026-12-30-03).
+	SCIMManaged    bool    `bun:"scim_managed,notnull"`
+	SCIMExternalID *string `bun:"scim_external_id"`
+	// SCIMRole is the organization role the members of a SCIM team get
+	// (viewer, user or admin); nil when the team gives none.
+	SCIMRole  *MemberRole `bun:"scim_role"`
+	CreatedAt time.Time   `bun:"created_at,notnull,default:current_timestamp"`
+	UpdatedAt time.Time   `bun:"updated_at,notnull,default:current_timestamp"`
+	DeletedAt *time.Time  `bun:"deleted_at"`
 }
 
 // NewTeam builds a team with a generated UID.
@@ -73,6 +80,9 @@ type TeamUpdate struct {
 	Name        *string
 	Slug        *string
 	Description *string
+	// SCIMExternalID and SCIMRole: an empty value clears the column.
+	SCIMExternalID *string
+	SCIMRole       *MemberRole
 }
 
 // TeamMember is one user in a team.

@@ -25,6 +25,10 @@ func Query(ctx context.Context, db *bun.DB) (*models.UsageCounts, error) {
 	return QueryAt(ctx, db, time.Now())
 }
 
+// peopleClause leaves out the service accounts (an AI agent, an identity
+// provider): they are not people.
+const peopleClause = "deleted_at IS NULL AND service_account_type IS NULL AND agent_integration_uid IS NULL"
+
 // QueryAt is Query with the windows (7 days, 30 days, 24 hours) ending at now.
 func QueryAt(ctx context.Context, db *bun.DB, now time.Time) (*models.UsageCounts, error) {
 	counts := &models.UsageCounts{}
@@ -34,12 +38,13 @@ func QueryAt(ctx context.Context, db *bun.DB, now time.Time) (*models.UsageCount
 		model any
 		dest  *int
 		name  string
+		where string
 	}{
-		{(*models.User)(nil), &counts.Users, "users"},
-		{(*models.Organization)(nil), &counts.Orgs, "organizations"},
-		{(*models.StatusPage)(nil), &counts.StatusPages, "status pages"},
+		{(*models.User)(nil), &counts.Users, "users", peopleClause},
+		{(*models.Organization)(nil), &counts.Orgs, "organizations", "deleted_at IS NULL"},
+		{(*models.StatusPage)(nil), &counts.StatusPages, "status pages", "deleted_at IS NULL"},
 	} {
-		n, err := db.NewSelect().Model(item.model).Where("deleted_at IS NULL").Count(ctx)
+		n, err := db.NewSelect().Model(item.model).Where(item.where).Count(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("count %s: %w", item.name, err)
 		}

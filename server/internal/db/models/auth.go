@@ -134,16 +134,51 @@ type User struct {
 	// AI agent (A2A) integration (spec 2026-12-11-12): no password, refused
 	// at every login path, viewer of the integration's org, hidden from the
 	// members list. Its tokens are scoped PATs created from the integration.
-	AgentIntegrationUID *string    `bun:"agent_integration_uid"`
-	LastActiveAt        *time.Time `bun:"last_active_at"`
-	CreatedAt           time.Time  `bun:"created_at,notnull,default:current_timestamp"`
-	UpdatedAt           time.Time  `bun:"updated_at,notnull,default:current_timestamp"`
-	DeletedAt           *time.Time `bun:"deleted_at"`
+	AgentIntegrationUID *string `bun:"agent_integration_uid"`
+	// ServiceAccountType is set when this user is a service account other than
+	// an AI agent's: ServiceAccountSCIM (spec 2026-12-30-03). Like an agent it
+	// has no password and is refused at every login path. It has no membership
+	// either, so no list, picker or seat count of the organization sees it.
+	ServiceAccountType *string `bun:"service_account_type"`
+	// ServiceAccountOrganizationUID is the organization it works for.
+	ServiceAccountOrganizationUID *string    `bun:"service_account_organization_uid"`
+	LastActiveAt                  *time.Time `bun:"last_active_at"`
+	CreatedAt                     time.Time  `bun:"created_at,notnull,default:current_timestamp"`
+	UpdatedAt                     time.Time  `bun:"updated_at,notnull,default:current_timestamp"`
+	DeletedAt                     *time.Time `bun:"deleted_at"`
+}
+
+// ServiceAccountSCIM is the service account of the identity provider of an
+// organization. It holds the tokens the provider calls the SCIM endpoints with,
+// and is the author of what the provider changes.
+const ServiceAccountSCIM = "scim"
+
+// serviceAccountEmailDomain never resolves (RFC 2606): no email ever leaves for
+// a service account.
+const serviceAccountEmailDomain = "service-accounts.solidping.invalid"
+
+// NewServiceAccount builds a service account of an organization. The audit log
+// shows name as the author of its changes.
+func NewServiceAccount(orgUID, accountType, name string) *User {
+	user := NewUser("")
+	user.Email = accountType + "-" + user.UID + "@" + serviceAccountEmailDomain
+	user.Name = name
+	user.ServiceAccountType = &accountType
+	user.ServiceAccountOrganizationUID = &orgUID
+
+	return user
 }
 
 // IsAgent reports whether the user is the service account of an AI agent.
 func (u *User) IsAgent() bool {
 	return u != nil && u.AgentIntegrationUID != nil
+}
+
+// IsServiceAccount reports whether nobody is behind the user: the account of an
+// AI agent, or of the identity provider of an organization. It cannot sign in,
+// be invited, or be paged.
+func (u *User) IsServiceAccount() bool {
+	return u.IsAgent() || (u != nil && u.ServiceAccountType != nil)
 }
 
 // UsernameOrEmpty returns the sign-in username, "" when the user has none.
@@ -472,6 +507,12 @@ type OrganizationMemberUpdate struct {
 // org-admin group claim (organization_members.role_source).
 const MemberRoleSourceOIDCGroup = "oidc_group"
 
+// MemberRoleSourceSCIM marks a membership role given over SCIM (spec
+// 2026-12-30-03): the default role of a member the identity provider created,
+// or the role of their groups. The groups change it; a role set by hand is
+// never lowered.
+const MemberRoleSourceSCIM = "scim"
+
 // TokenType represents the type of user token.
 type TokenType string
 
@@ -486,6 +527,10 @@ const (
 	// delete. Each redemption endpoint validates its own type, so the three
 	// types can never be exchanged for one another.
 	TokenTypeOAuthRefresh TokenType = "oauth_refresh"
+	// TokenTypeSCIM is a token of the identity provider of an organization
+	// (spec 2026-12-30-03), owned by its service account. Only the SCIM
+	// endpoints of that organization accept it.
+	TokenTypeSCIM TokenType = "scim"
 )
 
 // UserToken represents an authentication token (PAT, session refresh token,

@@ -199,6 +199,17 @@ var demoUnauthenticatedRoutes = map[string]string{
 	"POST /api/v1/agent/tasks/{uid}/finish":    "deported-agent key, not a user session",
 	"POST /api/v1/agent/tasks/{uid}/fail":      "deported-agent key, not a user session",
 
+	// SCIM provisioning (spec 2026-12-30-03): the identity provider of the
+	// organization calls it with its own token.
+	"POST /api/v1/orgs/{org}/scim/v2/Users":         "SCIM token, not a user session",
+	"PUT /api/v1/orgs/{org}/scim/v2/Users/{id}":     "SCIM token, not a user session",
+	"PATCH /api/v1/orgs/{org}/scim/v2/Users/{id}":   "SCIM token, not a user session",
+	"DELETE /api/v1/orgs/{org}/scim/v2/Users/{id}":  "SCIM token, not a user session",
+	"POST /api/v1/orgs/{org}/scim/v2/Groups":        "SCIM token, not a user session",
+	"PUT /api/v1/orgs/{org}/scim/v2/Groups/{id}":    "SCIM token, not a user session",
+	"PATCH /api/v1/orgs/{org}/scim/v2/Groups/{id}":  "SCIM token, not a user session",
+	"DELETE /api/v1/orgs/{org}/scim/v2/Groups/{id}": "SCIM token, not a user session",
+
 	// Called by SolidPing servers to reach a phone. The device token in the path
 	// is the credential, as in a browser's push endpoint.
 	"POST /api/v1/push/apns/{environment}/{token}": "iPhone push relay, unguessable device token",

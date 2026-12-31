@@ -173,6 +173,17 @@ var viewerSelfScopedRoutes = map[string]string{
 var viewerPublicOrgRoutes = map[string]string{
 	"POST /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers": "public status-page subscribe; " +
 		"anyone on the internet may already call it",
+	// SCIM provisioning (spec 2026-12-30-03): the caller is the identity
+	// provider, with its own token. A session, a viewer's or an owner's, gets a
+	// 401 (TestSCIMRefusesSessions).
+	"POST /api/v1/orgs/{org}/scim/v2/Users":         "SCIM token, not a user session",
+	"PUT /api/v1/orgs/{org}/scim/v2/Users/{id}":     "SCIM token, not a user session",
+	"PATCH /api/v1/orgs/{org}/scim/v2/Users/{id}":   "SCIM token, not a user session",
+	"DELETE /api/v1/orgs/{org}/scim/v2/Users/{id}":  "SCIM token, not a user session",
+	"POST /api/v1/orgs/{org}/scim/v2/Groups":        "SCIM token, not a user session",
+	"PUT /api/v1/orgs/{org}/scim/v2/Groups/{id}":    "SCIM token, not a user session",
+	"PATCH /api/v1/orgs/{org}/scim/v2/Groups/{id}":  "SCIM token, not a user session",
+	"DELETE /api/v1/orgs/{org}/scim/v2/Groups/{id}": "SCIM token, not a user session",
 }
 
 // viewerStricterGateFragments are the denials that are NOT the write floor but

@@ -1394,6 +1394,32 @@ type Service interface {
 	GetCheckConnection(ctx context.Context, checkUID, connectionUID string) (*models.CheckConnection, error)
 	ListCheckConnectionsWithSettings(ctx context.Context, checkUID string) ([]*models.CheckConnection, error)
 
+	// SCIM provisioning (spec 2026-12-30-03).
+
+	// GetSCIMAccount returns the service account of the identity provider of an
+	// organization, sql.ErrNoRows when none is connected.
+	GetSCIMAccount(ctx context.Context, orgUID string) (*models.User, error)
+	// GetServiceAccount returns a service account, deleted ones included:
+	// the audit log keeps naming the author of a change. A person is
+	// sql.ErrNoRows.
+	GetServiceAccount(ctx context.Context, uid string) (*models.User, error)
+	// DisconnectSCIM deletes the service account of the identity provider and
+	// its tokens. The members stay, their roles and the teams become managed by hand.
+	DisconnectSCIM(ctx context.Context, orgUID string) error
+	// SaveSCIMUser inserts a SCIM user, or updates every field of the existing one.
+	SaveSCIMUser(ctx context.Context, user *models.SCIMUser) error
+	// GetSCIMUser returns a SCIM user that was not deleted.
+	GetSCIMUser(ctx context.Context, orgUID, uid string) (*models.SCIMUser, error)
+	// GetSCIMUserByAccount returns the SCIM user linked to an account, deleted ones included.
+	GetSCIMUserByAccount(ctx context.Context, orgUID, userUID string) (*models.SCIMUser, error)
+	// ListSCIMUsers lists the SCIM users that were not deleted, oldest first.
+	ListSCIMUsers(ctx context.Context, orgUID string, filter SCIMUserFilter) ([]*models.SCIMUser, error)
+	// SCIMRolesOfMember lists the roles given by the SCIM teams of an account.
+	SCIMRolesOfMember(ctx context.Context, orgUID, userUID string) ([]models.MemberRole, error)
+	// RemoveUserFromTeams takes an account out of the teams of an organization,
+	// and returns the teams it left.
+	RemoveUserFromTeams(ctx context.Context, orgUID, userUID string) ([]*models.Team, error)
+
 	// Teams (spec 2026-12-08-03): named lists of organization members, linked
 	// to entities with a view or edit right that only adds to the org role.
 	CreateTeam(ctx context.Context, team *models.Team) error

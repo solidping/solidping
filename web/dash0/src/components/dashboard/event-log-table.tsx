@@ -25,6 +25,7 @@ import {
   getEventPublication,
   getEventRowStripe,
   getEventSampleError,
+  getEventTeamMember,
 } from "@/components/dashboard/event-display";
 import { DurationAgo } from "@/components/shared/relative-time";
 import {
@@ -143,6 +144,16 @@ function getEventDetail(
     return (
       <span data-testid="event-detail-member">
         {[who, roles].filter(Boolean).join(" · ")}
+      </span>
+    );
+  }
+
+  // team.members_changed: who came in the team or left it.
+  const teamMember = getEventTeamMember(event);
+  if (teamMember) {
+    return (
+      <span data-testid="event-detail-team-member">
+        {t(`teamMember.${teamMember.change}`, { who: teamMember.who })}
       </span>
     );
   }

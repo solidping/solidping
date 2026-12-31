@@ -404,9 +404,15 @@ func actorUIDs(events []*models.Event) []string {
 }
 
 // memberTargetUID is the user a member.* event is about (its audit target), or
-// "" for any other event and for rows without one (an invitation has no user
-// yet).
+// the one who came in or left the team of a team.members_changed event. It is ""
+// for any other event and for rows without one (an invitation has no user yet).
 func memberTargetUID(evt *models.Event) string {
+	if evt.EventType == models.EventTypeTeamMembersChanged {
+		uid, _ := evt.Payload["userUid"].(string)
+
+		return uid
+	}
+
 	if !strings.HasPrefix(string(evt.EventType), "member.") {
 		return ""
 	}
@@ -442,6 +448,12 @@ func (s *Service) resolveUsers(ctx context.Context, uids []string) map[string]ac
 		}
 
 		user, err := s.db.GetUser(ctx, uid)
+		if err != nil || user == nil {
+			// A service account keeps its name after it was deleted: it is not
+			// personal data, and it says who made the change.
+			user, err = s.db.GetServiceAccount(ctx, uid)
+		}
+
 		if err != nil || user == nil {
 			// A deleted user leaves an unresolvable actor_uid. The row still
 			// belongs in the trail — an audit log that erases entries when the

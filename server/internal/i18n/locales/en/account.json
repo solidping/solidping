@@ -227,5 +227,21 @@
     "title": "Two-factor authentication is now required",
     "body": "{org} now requires two-factor authentication for all its members. Until you set up an authenticator app or a passkey, you cannot use this organization on SolidPing.",
     "cta": "Set up two-factor authentication"
+  },
+  "scimMemberRemoved": {
+    "subject": "{person} left {org} but is still on call",
+    "preheader": "Replace them so that alerts reach somebody.",
+    "title": "A person removed by your identity provider is still on call",
+    "body": "Your identity provider removed {person} from {org}. These still count on them, so their alerts may reach nobody:",
+    "schedule": "On-call schedule: {name}",
+    "policy": "Escalation policy: {name}",
+    "cta": "Review on-call schedules"
+  },
+  "scimRemovalRefused": {
+    "subject": "{person} could not be removed from {org}",
+    "preheader": "They are its last owner or admin.",
+    "title": "Your identity provider could not remove a person",
+    "body": "Your identity provider tried to remove {person} from {org}. SolidPing refused, because they are its last owner or admin: nobody could manage the organization any more. Give this role to somebody else, then remove them again from your identity provider.",
+    "cta": "Open the members"
   }
 }

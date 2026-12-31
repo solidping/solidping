@@ -30,6 +30,7 @@ const (
 	ImpersonationPathAcceptInvite        = "/api/v1/auth/accept-invite"
 	ImpersonationPatternOrgTokens        = "/api/v1/orgs/{org}/tokens"
 	ImpersonationPatternEnrollmentToken  = "/api/v1/orgs/{org}/agent-enrollment-tokens"
+	ImpersonationPatternSCIMToken        = "/api/v1/orgs/{org}/scim/tokens"
 	ImpersonationPatternImpersonate      = "/api/v1/system/users/{uid}/impersonate"
 	ImpersonationPatternDiscordLink      = "/api/v1/orgs/{org}/users/me/discord/link-start"
 	ImpersonationPatternDiscordConnect   = "/api/v1/orgs/{org}/users/me/discord/connect"
@@ -62,6 +63,9 @@ var impersonationForbiddenRoutes = []demoAllowedRoute{
 	{http.MethodPost, ImpersonationPathSwitchOrg},
 	// Org creation mints an owner session for the creator.
 	{http.MethodPost, ImpersonationPathOrgs},
+	// The SCIM token creates members and gives them their role: its holder can
+	// make themselves an admin of the organization.
+	{http.MethodPost, ImpersonationPatternSCIMToken},
 	// Accepting an invitation creates a membership for the target (the admin
 	// joining an org as them) and mints a session (spec 2026-10-16-06).
 	{http.MethodPost, ImpersonationPathAcceptInvite},

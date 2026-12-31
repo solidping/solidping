@@ -99,6 +99,14 @@ func UpdateTeamOn(ctx context.Context, idb bun.IDB, uid string, update *models.T
 		}
 	}
 
+	if update.SCIMExternalID != nil {
+		query = query.Set("scim_external_id = NULLIF(?, '')", *update.SCIMExternalID)
+	}
+
+	if update.SCIMRole != nil {
+		query = query.Set("scim_role = NULLIF(?, '')", string(*update.SCIMRole))
+	}
+
 	_, err := query.Exec(ctx)
 
 	return err

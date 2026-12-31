@@ -109,6 +109,15 @@ function TeamsIndexPage() {
                           >
                             {team.name}
                           </Link>
+                          {team.managedByScim && (
+                            <Badge
+                              variant="outline"
+                              className="ml-2 font-normal"
+                              data-testid="team-row-scim"
+                            >
+                              {t("teams.scim.badge")}
+                            </Badge>
+                          )}
                           {team.description && (
                             <p className="truncate text-xs text-muted-foreground">
                               {team.description}
@@ -152,16 +161,18 @@ function TeamsIndexPage() {
                             <Pencil className="h-4 w-4" />
                           </Link>
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-destructive hover:text-destructive"
-                          aria-label={t("common:delete")}
-                          data-testid="team-row-delete"
-                          onClick={() => setPendingDelete(team)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        {!team.managedByScim && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive hover:text-destructive"
+                            aria-label={t("common:delete")}
+                            data-testid="team-row-delete"
+                            onClick={() => setPendingDelete(team)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

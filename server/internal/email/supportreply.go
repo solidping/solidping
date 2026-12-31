@@ -57,6 +57,7 @@ const (
 	TemplatePasskeyAdded            = "passkey-added.html"
 	TemplateTOTPEnabled             = "totp-enabled.html"
 	TemplateTwoFactorRequired       = "two-factor-required.html"
+	TemplateSCIMMemberRemoved       = "scim-member-removed.html"
 	TemplateTOTPDisabled            = "totp-disabled.html"
 	TemplateDiscordLinked           = "discord-linked.html"
 	TemplateTelegramLinked          = "telegram-linked.html"
@@ -169,6 +170,7 @@ var supportReplyableTemplates = map[string]bool{
 	TemplatePasskeyAdded:            false,
 	TemplateTOTPEnabled:             false,
 	TemplateTwoFactorRequired:       false,
+	TemplateSCIMMemberRemoved:       false,
 	TemplateTOTPDisabled:            false,
 	TemplateDiscordLinked:           false,
 	TemplateTelegramLinked:          false,
