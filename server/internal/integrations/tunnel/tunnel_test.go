@@ -2,7 +2,8 @@ package tunnel_test
 
 import (
 	"context"
-	"errors"
+	"database/sql"
+	"fmt"
 	"io"
 	"net"
 	"testing"
@@ -21,7 +22,7 @@ import (
 
 const orgUID = "org-1"
 
-var errNoSuchCheck = errors.New("no such check")
+var errNoSuchCheck = fmt.Errorf("no such check: %w", sql.ErrNoRows)
 
 // rowLoader serves tunnel check rows by uid.
 type rowLoader map[string]*models.Check
@@ -321,4 +322,30 @@ func TestSOCKS5HopResolvesAllowedEnvReference(t *testing.T) {
 	_, err = tunnel.LoadHop(t.Context(), nil, nil, check)
 	require.Error(t, err)
 	require.True(t, tunnel.IsTunnelError(err))
+}
+
+// A failed read of a hop is not a missing check: the error says so and keeps
+// its cause.
+func TestLoadChainKeepsAFailedRead(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	loader := failingLoader{err: io.ErrUnexpectedEOF}
+	_, err := tunnel.LoadChain(t.Context(), loader, nil, nil, orgUID, "bastion")
+
+	r.ErrorIs(err, sshtunnel.ErrCheckUnread)
+	r.ErrorIs(err, io.ErrUnexpectedEOF)
+	r.NotErrorIs(err, sshtunnel.ErrCheckNotFound)
+	r.True(tunnel.IsTunnelError(err))
+
+	_, err = tunnel.LoadChain(t.Context(), rowLoader{}, nil, nil, orgUID, "bastion")
+	r.ErrorIs(err, sshtunnel.ErrCheckNotFound)
+	r.NotErrorIs(err, sshtunnel.ErrCheckUnread)
+}
+
+// failingLoader fails every read like a database outage would.
+type failingLoader struct{ err error }
+
+func (l failingLoader) GetCheck(context.Context, string, string) (*models.Check, error) {
+	return nil, l.err
 }

@@ -96,7 +96,7 @@ func (s ParamStore) LoadPreviousDEK(ctx context.Context, orgUID string) ([]byte,
 func (s ParamStore) loadKey(ctx context.Context, orgUID, key string) ([]byte, bool, error) {
 	value, found, err := s.Load(ctx, orgUID, key)
 	if err != nil {
-		return nil, false, fmt.Errorf("get org dek: %w", err)
+		return nil, false, fmt.Errorf("%w: %w", ErrDEKUnread, err)
 	}
 
 	if !found || len(value) == 0 {
