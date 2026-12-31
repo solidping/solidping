@@ -1190,6 +1190,7 @@
     "nothing": "无",
     "silentSuffixParen": "（静默）",
     "silentSuffixDash": "· 静默",
+    "inherit": "继承",
     "inheritCurrently": "继承（当前：{{name}}）",
     "policy": "告警升级策略",
     "policies": "策略",
