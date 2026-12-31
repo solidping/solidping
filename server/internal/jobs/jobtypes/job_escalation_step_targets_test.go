@@ -154,7 +154,7 @@ func skippedBySource(t *testing.T, e *escEnv) map[string]string {
 }
 
 // eventPayloads returns the payloads of the incident's events of one type,
-// and all of its events as one JSON text to search names in.
+// and the payloads of all of them as one JSON text to search names in.
 func eventPayloads(t *testing.T, e *escEnv, eventType models.EventType) ([]models.JSONMap, string) {
 	t.Helper()
 
@@ -165,13 +165,17 @@ func eventPayloads(t *testing.T, e *escEnv, eventType models.EventType) ([]model
 
 	var payloads []models.JSONMap
 
+	all := make([]models.JSONMap, 0, len(events))
+
 	for _, event := range events {
+		all = append(all, event.Payload)
+
 		if event.EventType == eventType {
 			payloads = append(payloads, event.Payload)
 		}
 	}
 
-	raw, err := json.Marshal(events)
+	raw, err := json.Marshal(all)
 	require.NoError(t, err)
 
 	return payloads, string(raw)

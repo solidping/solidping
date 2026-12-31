@@ -201,12 +201,13 @@ func TestEscalationStepRunFansOutAndRepeats(t *testing.T) {
 	require.NoError(t, f.env.db.UpdateEscalationPolicy(context.Background(), f.policy.UID,
 		&models.EscalationPolicyUpdate{RepeatAfterSeconds: f.policy.RepeatAfterSeconds}))
 
+	schedule := seedSchedule(t, f.env.db, f.env.org.UID, "nobody")
 	step := f.setStep(t, nil,
 		models.NewEscalationPolicyTarget("", models.EscalationTargetConnection, uidPtr(f.channel.UID), 0),
 		models.NewEscalationPolicyTarget("", models.EscalationTargetConnection, nil, 1),
 		models.NewEscalationPolicyTarget("", models.EscalationTargetUser, uidPtr(f.user.UID), 2),
 		models.NewEscalationPolicyTarget("", models.EscalationTargetUser, nil, 3),
-		models.NewEscalationPolicyTarget("", models.EscalationTargetSchedule, uidPtr(seedSchedule(t, f.env.db, f.env.org.UID, "nobody").UID), 4),
+		models.NewEscalationPolicyTarget("", models.EscalationTargetSchedule, &schedule.UID, 4),
 		models.NewEscalationPolicyTarget("", models.EscalationTargetSchedule, nil, 5),
 		models.NewEscalationPolicyTarget("", models.EscalationTargetAllAdmins, nil, 6),
 	)

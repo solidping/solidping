@@ -112,7 +112,8 @@ func (f *mentionFixture) addUser(ctx context.Context, t *testing.T, email, name 
 	user := models.NewUser(email)
 	user.Name = name
 	require.NoError(t, f.dbSvc.CreateUser(ctx, user))
-	joinOrg(t, f.dbSvc, f.org.UID, user, models.MemberRoleUser)
+	require.NoError(t, f.dbSvc.CreateOrganizationMember(ctx,
+		models.NewOrganizationMember(f.org.UID, user.UID, models.MemberRoleUser)))
 
 	return user
 }
