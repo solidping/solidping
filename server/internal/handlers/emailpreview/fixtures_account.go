@@ -141,6 +141,15 @@ func orgDomainFixture(_ i18n.Locale) map[string]any {
 	return data
 }
 
+func accountManagedFixture(_ i18n.Locale) map[string]any {
+	return auth.AccountManagedEmailData("https://solidping.example", &auth.ManagedError{
+		Domain: "acme.com", OrgName: fixtureShortOrgName,
+		Provider: auth.ProviderInfo{
+			Name: "Okta", LoginURL: auth.ConnectionLoginPath("4be3a2a5-1f0e-4a55-9b1b-6f1f7f3f2c11"),
+		},
+	}, &auth.AccountManagedNotice{Owner: true, Contact: fixtureUserEmail})
+}
+
 func ssoSecretFixture(_ i18n.Locale) map[string]any {
 	data := idp.SecretEmailData("Okta", fixtureChangedAt().Add(30*24*time.Hour))
 	data[keyOrgName] = fixtureShortOrgName

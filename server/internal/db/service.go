@@ -1446,6 +1446,9 @@ type Service interface {
 	GetSSOConnectionByUID(ctx context.Context, uid string) (*models.SSOConnection, error)
 	// ListSuperAdmins lists the live super admins by email.
 	ListSuperAdmins(ctx context.Context) ([]*models.User, error)
+	// ListUsersByMailDomain lists the live accounts whose address is on one of
+	// these domains, by email.
+	ListUsersByMailDomain(ctx context.Context, names []string) ([]*models.User, error)
 	// ListActiveSSOConnections lists the connections people can sign in with.
 	ListActiveSSOConnections(ctx context.Context) ([]*models.SSOConnection, error)
 	// SaveSSOConnection inserts a connection, or updates every field that can change.

@@ -266,5 +266,21 @@
     "body": "Het clientgeheim van {provider} verloopt op {date}. Daarna kan niemand meer inloggen met {provider}.",
     "fix": "Maak een nieuw clientgeheim in uw identiteitsprovider en voer het in de instellingen in. Het huidige blijft in gebruik tot u het nieuwe hebt getest en geactiveerd.",
     "cta": "Instellingen van de identiteitsprovider openen"
+  },
+  "accountManaged": {
+    "subject": "{org} beheert nu je SolidPing-account",
+    "preheader": "Log vanaf nu in met {provider}.",
+    "title": "Log in met {provider}",
+    "body": "{org} beheert nu de SolidPing-accounts van {domain}, ook die van jou. Vanaf nu log je in met {provider}: een wachtwoord of een andere inlogknop opent je account niet meer.",
+    "kept": "Je organisaties, je instellingen en je API-tokens blijven zoals ze zijn.",
+    "contact": "{person} heeft dit ingeschakeld en kan je vragen beantwoorden.",
+    "cta": "Inloggen met {provider}",
+    "owner": "Als eigenaar van {org} kun je ook inloggen met een wachtwoord en tweestapsverificatie, of met een passkey, bijvoorbeeld wanneer {provider} niet werkt."
+  },
+  "accountManagedReset": {
+    "subject": "Log bij SolidPing in met {provider}",
+    "preheader": "Een wachtwoord opent je account niet.",
+    "body": "Je hebt een nieuw SolidPing-wachtwoord aangevraagd. {org} beheert de accounts van {domain}, dus die van jou open je met {provider} en niet met een wachtwoord.",
+    "ignore": "Heb je dit niet aangevraagd? Dan kun je deze e-mail negeren. Er verandert niets."
   }
 }

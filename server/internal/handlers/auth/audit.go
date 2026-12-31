@@ -31,6 +31,9 @@ const (
 // already list the org's members.
 const (
 	auditReasonInvalidCredentials = "invalid_credentials"
+	// auditReasonSSORequired: the password was right, and the organization that
+	// manages the account does not accept it.
+	auditReasonSSORequired = "sso_required"
 )
 
 // auditActorCtx derives the audit context for an auth operation.

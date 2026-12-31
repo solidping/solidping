@@ -139,9 +139,11 @@ func (s *Service) capConnectionSession(ctx context.Context, signIn sessionSignIn
 	return expiresAt
 }
 
-// CreateSSOUser creates the account of somebody a provider signed in for the
+// CreateSSOUser creates the account of somebody a connection signed in for the
 // first time. The address is verified: that is what the provider vouches for.
-func (s *Service) CreateSSOUser(ctx context.Context, address, name, avatarURL string) (*models.User, error) {
+func (s *Service) CreateSSOUser(
+	ctx context.Context, connection *models.SSOConnection, address, name, avatarURL string,
+) (*models.User, error) {
 	address, err := normalizeEmail(address)
 	if err != nil {
 		return nil, err
@@ -153,7 +155,12 @@ func (s *Service) CreateSSOUser(ctx context.Context, address, name, avatarURL st
 	verifiedAt := user.CreatedAt
 	user.EmailVerifiedAt = &verifiedAt
 
-	if err := createUserAndCapture(ctx, s.db, user, signupMethodOIDC); err != nil {
+	method := signupMethodOIDC
+	if connection.OrgUID() != "" {
+		method = signupMethodOrgOIDC
+	}
+
+	if err := createUserAndCapture(ctx, s.db, user, method); err != nil {
 		return nil, fmt.Errorf("failed to create user: %w", err)
 	}
 

@@ -294,6 +294,12 @@ func (s *Service) changeOwnEmail(
 		return false, ErrEmailChangeDemo
 	}
 
+	// The address of a managed account follows its provider, and nobody gives
+	// themselves an address of a managed domain (spec 2026-12-31-01).
+	if err := s.refuseManagedAddressChange(ctx, user, newEmail); err != nil {
+		return false, err
+	}
+
 	if user.PasswordHash == nil || *user.PasswordHash == "" {
 		return false, ErrEmailChangeNoPassword
 	}

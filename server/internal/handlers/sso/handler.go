@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/fclairamb/solidping/server/internal/config"
+	"github.com/fclairamb/solidping/server/internal/handlers/auth"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/httpx"
 )
@@ -85,6 +86,27 @@ func (h *Handler) CheckDomain(writer http.ResponseWriter, req *http.Request) err
 	return h.answer(writer, req, http.StatusOK, domain, err)
 }
 
+// ListDomainAccounts serves GET /orgs/:org/domains/:domainUid/accounts.
+func (h *Handler) ListDomainAccounts(writer http.ResponseWriter, req *http.Request) error {
+	accounts, err := h.svc.ListDomainAccounts(
+		req.Context(), httpx.Param(req, paramOrg), httpx.Param(req, paramDomainUID))
+
+	return h.answer(writer, req, http.StatusOK, accounts, err)
+}
+
+// UpdateDomain serves PATCH /orgs/:org/domains/:domainUid.
+func (h *Handler) UpdateDomain(writer http.ResponseWriter, req *http.Request) error {
+	var body UpdateDomainRequest
+	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, messageInvalidJSON)
+	}
+
+	domain, err := h.svc.UpdateDomain(
+		req.Context(), httpx.Param(req, paramOrg), httpx.Param(req, paramDomainUID), &body)
+
+	return h.answer(writer, req, http.StatusOK, domain, err)
+}
+
 // RemoveDomain serves DELETE /orgs/:org/domains/:domainUid.
 func (h *Handler) RemoveDomain(writer http.ResponseWriter, req *http.Request) error {
 	return h.done(writer, req,
@@ -118,6 +140,13 @@ func (h *Handler) fail(writer http.ResponseWriter, req *http.Request, err error)
 		return h.invalid(writer, fieldDomain, "TOO_MANY_DOMAINS", err)
 	case errors.Is(err, ErrDomainExists):
 		return h.WriteErrorErr(writer, req, http.StatusConflict, base.ErrorCodeConflict, err.Error(), err)
+	case errors.Is(err, ErrDomainNotVerified), errors.Is(err, ErrManagingNeedsConnection):
+		return h.WriteErrorErr(writer, req, http.StatusConflict, base.ErrorCodeConflict, err.Error(), err)
+	case errors.Is(err, ErrDomainManaged):
+		return h.WriteErrorErr(writer, req, http.StatusConflict, base.ErrorCodeDomainManaged, err.Error(), err)
+	case errors.Is(err, auth.ErrSSORequiredForActor):
+		return h.WriteErrorErr(writer, req, http.StatusConflict, base.ErrorCodeSSORequiredForActor,
+			"Sign in with the identity provider of the organization first", err)
 	case errors.Is(err, ErrDomainHeld):
 		return h.WriteErrorErr(writer, req, http.StatusConflict, base.ErrorCodeDomainHeld, err.Error(), err)
 	default:

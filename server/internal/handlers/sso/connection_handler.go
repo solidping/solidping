@@ -156,6 +156,8 @@ func (h *Handler) failConnection(writer http.ResponseWriter, req *http.Request, 
 		return true, h.invalid(writer, fieldIssuer, string(failure.Reason), errors.New(issuerMessage(failure))) //nolint:err113,lll // shown as it is
 	case errors.Is(err, ErrNoConnection), errors.Is(err, ErrTestNotFound), errors.Is(err, ErrRefusalNotFound):
 		return true, h.WriteErrorErr(writer, req, http.StatusNotFound, base.ErrorCodeNotFound, err.Error(), err)
+	case errors.Is(err, ErrConnectionManages):
+		return true, h.WriteErrorErr(writer, req, http.StatusConflict, base.ErrorCodeDomainManaged, err.Error(), err)
 	case errors.Is(err, ErrConnectionRequired):
 		return true, h.WriteErrorErr(
 			writer, req, http.StatusConflict, base.ErrorCodeConnectionRequired, err.Error(), err)

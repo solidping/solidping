@@ -328,7 +328,8 @@ func ssoRequiredMessage(providers []ProviderInfo) string {
 }
 
 // RequireSSOSessionForToken refuses creating an API token for an org that
-// requires single sign-on unless the caller's session is accepted there. The
+// requires single sign-on, or for a managed account, unless the caller's
+// session is accepted there. The
 // org is the one the token is for, which the device consent page lets the user
 // choose, and an API token cannot create another one: tokens keep working once
 // issued, so they must all come from an accepted session.
@@ -338,12 +339,7 @@ func (s *Service) RequireSSOSessionForToken(ctx context.Context, claims *Claims,
 		return nil //nolint:nilerr // CreatePAT answers for an org that cannot be loaded.
 	}
 
-	required, err := s.orgRequiredSSOProviders(ctx, org.UID)
-	if err == nil && len(required) == 0 {
-		return nil
-	}
-
-	if err != nil || claims == nil {
+	if claims == nil {
 		return ErrSSOSessionRequired
 	}
 
@@ -353,7 +349,23 @@ func (s *Service) RequireSSOSessionForToken(ctx context.Context, claims *Claims,
 	}
 
 	session := claims.sessionSignIn()
-	if session.delegated || s.ssoGate(ctx, user, org.UID, session).refused {
+
+	// A managed account needs an accepted session whatever the org asks.
+	managed, err := s.managedBy(ctx, user)
+	if err != nil {
+		return err
+	}
+
+	if managed != nil && (session.delegated || s.refuseManaged(ctx, user, session) != nil) {
+		return ErrSSOSessionRequired
+	}
+
+	required, err := s.orgRequiredSSOProviders(ctx, org.UID)
+	if err == nil && len(required) == 0 {
+		return nil
+	}
+
+	if err != nil || session.delegated || s.ssoGate(ctx, user, org.UID, session).refused {
 		return ErrSSOSessionRequired
 	}
 
@@ -412,17 +424,24 @@ func (s *Service) getOrgSSOSettings(ctx context.Context, orgUID string) (*SSOReq
 		return nil, fmt.Errorf("list members: %w", err)
 	}
 
-	settings := &SSORequirementSettings{
+	return &SSORequirementSettings{
 		RequiredSSOProviders: required, AvailableSSOProviders: s.availableSSOProviders(ctx, orgUID),
-	}
+		OwnersWithSSOFallback: s.OwnersWithSSOFallback(ctx, members),
+	}, nil
+}
+
+// OwnersWithSSOFallback counts the owners among the members who could still
+// sign in with the provider down.
+func (s *Service) OwnersWithSSOFallback(ctx context.Context, members []*models.OrganizationMember) int {
+	count := 0
 
 	for _, member := range members {
 		if member.Role == models.MemberRoleOwner && s.canUseOwnerFallback(ctx, member.User) {
-			settings.OwnersWithSSOFallback++
+			count++
 		}
 	}
 
-	return settings, nil
+	return count
 }
 
 // canUseOwnerFallback reports whether the user could sign in through

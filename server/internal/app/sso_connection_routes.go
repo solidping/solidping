@@ -27,6 +27,8 @@ func (s *Server) registerSSOConnectionRoutes(api, owner, superAdmin *httpx.Group
 	owner.POST("/domains", handler.AddDomain)
 	owner.GET("/domains/:domainUid", handler.GetDomain)
 	owner.POST("/domains/:domainUid/check", handler.CheckDomain)
+	owner.GET("/domains/:domainUid/accounts", handler.ListDomainAccounts)
+	owner.PATCH("/domains/:domainUid", handler.UpdateDomain)
 	owner.DELETE("/domains/:domainUid", handler.RemoveDomain)
 
 	registerIdentityProvider(owner, handler)

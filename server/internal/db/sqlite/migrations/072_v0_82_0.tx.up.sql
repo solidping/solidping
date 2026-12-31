@@ -37,6 +37,7 @@ create table if not exists sso_connections (
   secret_reminded_at  text, -- Last email saying that the live secret expires. NULL when none was sent for this secret
   join_role           text not null default 'user' check (join_role in ('viewer', 'user')), -- Role of the people who join the organization by signing in. Not used for the server
   join_mode           text not null default 'auto' check (join_mode in ('auto', 'approval')), -- First sign-in of a person of a verified domain: auto (they join) or approval (they ask an admin). Not used for the server
+  provider_two_factor boolean not null default false, -- The provider asks for a second factor: signing in with it meets the two-factor requirement of the organization. Declared by an owner. Not used for the server
   created_at          text not null default (datetime('now')),
   updated_at          text not null default (datetime('now'))
 );

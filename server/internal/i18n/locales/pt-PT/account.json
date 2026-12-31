@@ -266,5 +266,21 @@
     "body": "O client secret de {provider} expira em {date}. Depois disso, ninguém pode iniciar sessão com {provider}.",
     "fix": "Crie um novo client secret no seu fornecedor de identidade e introduza-o nas definições. O atual continua em utilização até testar e ativar o novo.",
     "cta": "Abrir as definições do fornecedor de identidade"
+  },
+  "accountManaged": {
+    "subject": "{org} passa a gerir a sua conta do SolidPing",
+    "preheader": "A partir de agora, inicie sessão com {provider}.",
+    "title": "Inicie sessão com {provider}",
+    "body": "{org} passa a gerir as contas do SolidPing de {domain}, incluindo a sua. A partir de agora inicia sessão com {provider}: uma palavra-passe ou outro botão de início de sessão já não abre a sua conta.",
+    "kept": "As suas organizações, as suas definições e os seus tokens de API não mudam.",
+    "contact": "{person} ativou esta gestão e pode responder às suas perguntas.",
+    "cta": "Iniciar sessão com {provider}",
+    "owner": "Como proprietário de {org}, também pode iniciar sessão com uma palavra-passe e autenticação de dois fatores, ou com uma chave de acesso, por exemplo se {provider} estiver em baixo."
+  },
+  "accountManagedReset": {
+    "subject": "Inicie sessão no SolidPing com {provider}",
+    "preheader": "Uma palavra-passe não abre a sua conta.",
+    "body": "Pediu uma nova palavra-passe do SolidPing. {org} gere as contas de {domain}, pelo que a sua se abre com {provider} e não com uma palavra-passe.",
+    "ignore": "Se não fez este pedido, pode ignorar este e-mail. Nada será alterado."
   }
 }

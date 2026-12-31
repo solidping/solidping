@@ -2213,6 +2213,7 @@ func (s *Service) queueLifecycleNotifications(
 		models.EventTypeOrgSCIMTokenCreated, models.EventTypeOrgSCIMTokenRevoked,
 		models.EventTypeOrgSCIMDisconnected,
 		models.EventTypeOrgDomainVerified, models.EventTypeOrgDomainLost, models.EventTypeOrgDomainRemoved,
+		models.EventTypeOrgDomainManaged, models.EventTypeOrgDomainUnmanaged,
 		models.EventTypeSSOConnectionTested, models.EventTypeSSOConnectionActivated,
 		models.EventTypeSSOConnectionUpdated, models.EventTypeSSOConnectionDeleted,
 		models.EventTypeOrgSSOAccountLinked, models.EventTypeOrgSSOAccountRenamed,

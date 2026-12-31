@@ -113,6 +113,41 @@ type authFailure struct {
 	err     error
 }
 
+// accountGate refuses what the account cannot do whatever the organization: a
+// service account, an evidence token outside its API, and a session that the
+// organization that manages the account does not accept.
+func (m *AuthMiddleware) accountGate(req *http.Request, claims *auth.Claims, user *models.User) *authFailure {
+	// A service account holds tokens for its own endpoints only (an AI agent for
+	// MCP, spec 2026-12-11-12, an identity provider for SCIM, spec 2026-12-30-03),
+	// and those never reach REST: any other credential naming it is refused.
+	if user.IsServiceAccount() {
+		return &authFailure{
+			status: http.StatusUnauthorized, code: base.ErrorCodeInvalidToken,
+			message: auth.MCPCredentialRESTMessage,
+		}
+	}
+
+	// An evidence token reads the evidence API and nothing else, while its
+	// creator is an admin of its organization (spec 2026-12-16-33).
+	if failure := m.evidenceGate(req, claims, user); failure != nil {
+		return failure
+	}
+
+	// An organization can manage the accounts of its mail domain (spec
+	// 2026-12-31-01): a session that did not come from its identity provider is
+	// refused on every organization, and without one too. First, because nothing
+	// the gates below ask for would open that session.
+	if !auth.IsManagedExempt(req.Method, req.URL.Path) {
+		if refusal := m.authService.ManagedGate(req.Context(), user, claims); refusal != nil {
+			return &authFailure{
+				status: refusal.Status, code: refusal.Code, message: refusal.Message, err: refusal.Err,
+			}
+		}
+	}
+
+	return nil
+}
+
 // authenticate validates the request's credential and runs every gate
 // RequireAuth enforces. On success it returns the request whose context carries
 // the claims, the user and the audit actor; on failure, what to answer.
@@ -155,19 +190,7 @@ func (m *AuthMiddleware) authenticate(req *http.Request) (*http.Request, *authFa
 		}
 	}
 
-	// A service account holds tokens for its own endpoints only (an AI agent for
-	// MCP, spec 2026-12-11-12, an identity provider for SCIM, spec 2026-12-30-03),
-	// and those never reach REST: any other credential naming it is refused.
-	if user.IsServiceAccount() {
-		return nil, &authFailure{
-			status: http.StatusUnauthorized, code: base.ErrorCodeInvalidToken,
-			message: auth.MCPCredentialRESTMessage,
-		}
-	}
-
-	// An evidence token reads the evidence API and nothing else, while its
-	// creator is an admin of its organization (spec 2026-12-16-33).
-	if failure := m.evidenceGate(req, claims, user); failure != nil {
+	if failure := m.accountGate(req, claims, user); failure != nil {
 		return nil, failure
 	}
 
@@ -177,7 +200,7 @@ func (m *AuthMiddleware) authenticate(req *http.Request) (*http.Request, *authFa
 	// check here covers them all rather than each login form growing its
 	// own. The credential is valid; what is denied is using it for
 	// anything but the rotation.
-	if auth.PasswordRotationRequired(user) &&
+	if auth.PasswordRotationRequired(user, claims.SignInMethod) &&
 		!auth.IsPasswordRotationExempt(req.Method, req.URL.Path) {
 		return nil, &authFailure{
 			status: http.StatusForbidden, code: base.ErrorCodePasswordChangeRequired,
@@ -437,12 +460,18 @@ func (m *AuthMiddleware) RequireMCPAuth(next httpx.HandlerFunc) httpx.HandlerFun
 			return m.writeMCPChallenge(writer, meta, base.ErrorCodeInvalidToken, "Invalid or expired token")
 		}
 
+		// The organization that manages the account, as in RequireAuth: an MCP
+		// grant and an API token keep working, a session has to be its own.
+		if refusal := m.authService.ManagedGate(req.Context(), user, claims); refusal != nil {
+			return m.WriteErrorErr(writer, req, refusal.Status, refusal.Code, refusal.Message, refusal.Err)
+		}
+
 		// A pending rotation blocks the MCP resource server too. No route
 		// under /mcp is on the allowlist, so this is an unconditional deny —
 		// but it is written through the same predicate as RequireAuth so the
 		// two can never disagree about what "flagged" means. 403, not the 401
 		// challenge: re-authenticating changes nothing, only rotating does.
-		if auth.PasswordRotationRequired(user) &&
+		if auth.PasswordRotationRequired(user, claims.SignInMethod) &&
 			!auth.IsPasswordRotationExempt(req.Method, req.URL.Path) {
 			return m.WriteError(writer, http.StatusForbidden,
 				base.ErrorCodePasswordChangeRequired, auth.PasswordRotationMessage)

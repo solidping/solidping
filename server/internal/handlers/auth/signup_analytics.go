@@ -26,8 +26,10 @@ const (
 	signupMethodDiscord   = "discord"
 	SignupMethodSlack     = "slack"
 	signupMethodOIDC      = "oidc"
-	signupMethodSAML      = "saml"
-	signupMethodLDAP      = "ldap"
+	// signupMethodOrgOIDC is the identity provider of an organization.
+	signupMethodOrgOIDC = AuthMethodOrgOIDC
+	signupMethodSAML    = "saml"
+	signupMethodLDAP    = "ldap"
 	// signupMethodTelegram only ever labels a login: Sign in with Telegram
 	// never creates an account (Telegram returns no email address).
 	signupMethodTelegram = "telegram"
@@ -54,6 +56,14 @@ const signupMethodSlack = SignupMethodSlack
 func createUserAndCapture(
 	ctx context.Context, dbSvc db.Service, user *models.User, method string,
 ) error {
+	// Only the provider of the organization that manages a domain creates
+	// accounts on it (spec 2026-12-31-01).
+	if method != signupMethodOrgOIDC && method != signupMethodSCIM {
+		if err := RefuseManagedAddress(ctx, dbSvc, user.Email); err != nil {
+			return err
+		}
+	}
+
 	if err := dbSvc.CreateUser(ctx, user); err != nil {
 		return err
 	}

@@ -266,5 +266,21 @@
     "body": "O client secret de {provider} expira em {date}. Depois disso, ninguém consegue entrar com {provider}.",
     "fix": "Crie um novo client secret no seu provedor de identidade e informe-o nas configurações. O atual continua em uso até você testar e ativar o novo.",
     "cta": "Abrir as configurações do provedor de identidade"
+  },
+  "accountManaged": {
+    "subject": "{org} agora gerencia sua conta do SolidPing",
+    "preheader": "A partir de agora, entre com {provider}.",
+    "title": "Entre com {provider}",
+    "body": "{org} agora gerencia as contas do SolidPing de {domain}, incluindo a sua. A partir de agora você entra com {provider}: uma senha ou outro botão de login não abre mais sua conta.",
+    "kept": "Suas organizações, suas configurações e seus tokens de API continuam como estão.",
+    "contact": "{person} ativou esse gerenciamento e pode responder às suas perguntas.",
+    "cta": "Entrar com {provider}",
+    "owner": "Como proprietário de {org}, você também pode entrar com uma senha e autenticação de dois fatores, ou com uma chave de acesso, por exemplo se {provider} estiver fora do ar."
+  },
+  "accountManagedReset": {
+    "subject": "Entre no SolidPing com {provider}",
+    "preheader": "Uma senha não abre sua conta.",
+    "body": "Você pediu uma nova senha do SolidPing. {org} gerencia as contas de {domain}, então a sua se abre com {provider}, e não com uma senha.",
+    "ignore": "Se você não fez esta solicitação, pode ignorar este e-mail. Nada será alterado."
   }
 }

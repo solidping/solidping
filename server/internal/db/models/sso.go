@@ -115,8 +115,12 @@ type SSOConnection struct {
 	SecretRemindedAt  *time.Time   `bun:"secret_reminded_at"`
 	JoinRole          MemberRole   `bun:"join_role,notnull"`
 	JoinMode          SSOJoinMode  `bun:"join_mode,notnull"`
-	CreatedAt         time.Time    `bun:"created_at,notnull,default:current_timestamp"`
-	UpdatedAt         time.Time    `bun:"updated_at,notnull,default:current_timestamp"`
+	// ProviderTwoFactor is an owner declaring that the provider asks for a
+	// second factor: its sign-ins then meet the two-factor requirement of the
+	// organization.
+	ProviderTwoFactor bool      `bun:"provider_two_factor,notnull"`
+	CreatedAt         time.Time `bun:"created_at,notnull,default:current_timestamp"`
+	UpdatedAt         time.Time `bun:"updated_at,notnull,default:current_timestamp"`
 }
 
 // NewSSOConnection builds a connection nobody can sign in with yet. An empty

@@ -266,5 +266,21 @@
     "body": "Il client secret di {provider} scade il {date}. Dopo, nessuno potrà accedere con {provider}.",
     "fix": "Crea un nuovo client secret nel tuo provider di identità, poi inseriscilo nelle impostazioni. Quello attuale resta in uso finché non hai testato e attivato il nuovo.",
     "cta": "Apri le impostazioni del provider di identità"
+  },
+  "accountManaged": {
+    "subject": "{org} gestisce ora il tuo account SolidPing",
+    "preheader": "D'ora in poi accedi con {provider}.",
+    "title": "Accedi con {provider}",
+    "body": "{org} gestisce ora gli account SolidPing di {domain}, compreso il tuo. D'ora in poi accedi con {provider}: una password o un altro pulsante di accesso non apre più il tuo account.",
+    "kept": "Le tue organizzazioni, le tue impostazioni e i tuoi token API non cambiano.",
+    "contact": "{person} ha attivato questa gestione e può rispondere alle tue domande.",
+    "cta": "Accedi con {provider}",
+    "owner": "Come proprietario di {org} puoi accedere anche con una password e l'autenticazione a due fattori, o con una chiave d'accesso, ad esempio se {provider} non funziona."
+  },
+  "accountManagedReset": {
+    "subject": "Accedi a SolidPing con {provider}",
+    "preheader": "Una password non apre il tuo account.",
+    "body": "Hai chiesto una nuova password di SolidPing. {org} gestisce gli account di {domain}, quindi il tuo si apre con {provider} e non con una password.",
+    "ignore": "Se non hai fatto tu questa richiesta, puoi ignorare questa email. Non cambierà nulla."
   }
 }

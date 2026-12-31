@@ -167,6 +167,16 @@ const (
 	// from anything but a session the organization accepts. It is not
 	// SSO_REQUIRED: the token may be for another organization than the session's.
 	ErrorCodeSSORequiredForToken ErrorCode = "SSO_REQUIRED_FOR_TOKEN"
+	// ErrorCodeSSOSignInRequired is the 403 a refused sign-in, sign-up or
+	// invitation gets when an organization manages the domain of the address
+	// (spec 2026-12-31-01): the account signs in with the identity provider of
+	// that organization, named in the provider field of the body. It is not
+	// SSO_REQUIRED, which is about a session that exists.
+	ErrorCodeSSOSignInRequired ErrorCode = "SSO_SIGN_IN_REQUIRED"
+	// ErrorCodeAccountManaged is the 403 answered to somebody who changes what
+	// the organization that manages their account decides: its address, or having
+	// an organization of its own.
+	ErrorCodeAccountManaged ErrorCode = "ACCOUNT_MANAGED"
 	// ErrorCodeMemberDeprovisioned is the 409 answered when somebody the
 	// organization's identity provider removed over SCIM would become a member
 	// again (spec 2026-12-30-03): it has to give them access back itself.
@@ -181,6 +191,10 @@ const (
 	// ErrorCodeDomainHeld is the 409 answered when another organization still
 	// proves the mail domain that this one tries to verify.
 	ErrorCodeDomainHeld ErrorCode = "DOMAIN_HELD"
+	// ErrorCodeDomainManaged is the 409 answered to somebody who removes a mail
+	// domain, or the connection its accounts sign in with, while the
+	// organization manages them.
+	ErrorCodeDomainManaged ErrorCode = "DOMAIN_MANAGED"
 	// ErrorCodeConnectionRequired is the 409 answered when an organization
 	// deletes the identity provider that its members must sign in with.
 	ErrorCodeConnectionRequired ErrorCode = "CONNECTION_REQUIRED"

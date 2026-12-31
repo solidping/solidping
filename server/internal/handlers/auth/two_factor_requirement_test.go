@@ -409,7 +409,8 @@ func TestTwoFactorChecksOnCanceledRequest(t *testing.T) {
 
 	r.False(w.svc.HasSecondFactor(canceled, user), "no second factor")
 	r.True(w.svc.OrgRequiresTwoFactor(canceled, w.org.UID), "the org requires one")
-	r.Equal(twoFactorGateEnroll, w.svc.twoFactorGate(canceled, user, w.org.UID, true), "the session is refused")
+	r.Equal(twoFactorGateEnroll, w.svc.twoFactorGate(canceled, user, w.org.UID, sessionSignIn{mfa: true}),
+		"the session is refused")
 	r.NotContains(logs.String(), passkeyWarning)
 	r.NotContains(logs.String(), orgWarning)
 

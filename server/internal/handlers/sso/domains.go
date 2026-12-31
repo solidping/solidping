@@ -76,6 +76,9 @@ type DomainResponse struct {
 	VerifiedAt      *time.Time             `json:"verifiedAt,omitempty"`
 	LastCheckedAt   *time.Time             `json:"lastCheckedAt,omitempty"`
 	LastCheckResult *models.OrgDomainCheck `json:"lastCheckResult,omitempty"`
+	// ManagedAt is when the organization started to manage the accounts of the
+	// domain, absent when it does not.
+	ManagedAt *time.Time `json:"managedAt,omitempty"`
 	// LostAt is when a failing domain stops being verified.
 	LostAt    *time.Time `json:"lostAt,omitempty"`
 	CreatedAt time.Time  `json:"createdAt"`
@@ -95,8 +98,8 @@ func domainResponse(domain *models.OrgDomain) *DomainResponse {
 		Record: DomainRecord{
 			Type: "TXT", Name: idp.RecordName(domain.Domain), Host: idp.RecordHost(domain.Domain), Value: domain.Token,
 		},
-		VerifiedAt: domain.VerifiedAt, LastCheckedAt: domain.LastCheckedAt, LastCheckResult: domain.LastCheckResult,
-		CreatedAt: domain.CreatedAt,
+		VerifiedAt: domain.VerifiedAt, ManagedAt: domain.ManagedAt, LastCheckedAt: domain.LastCheckedAt,
+		LastCheckResult: domain.LastCheckResult, CreatedAt: domain.CreatedAt,
 	}
 
 	switch {
@@ -261,7 +264,7 @@ func (s *Service) CheckDomain(ctx context.Context, orgSlug, uid string) (*Domain
 	}
 
 	if verified {
-		recordDomain(ctx, s.DB, models.EventTypeOrgDomainVerified, domain)
+		recordDomain(ctx, s.DB, models.EventTypeOrgDomainVerified, domain, nil)
 	}
 
 	resp := domainResponse(domain)
@@ -310,17 +313,28 @@ func (s *Service) RemoveDomain(ctx context.Context, orgSlug, uid string) error {
 		return err
 	}
 
+	if domain.ManagedAt != nil {
+		return ErrDomainManaged
+	}
+
 	if err = s.DB.DeleteOrgDomain(ctx, domain.UID); err != nil {
 		return err
 	}
 
-	recordDomain(ctx, s.DB, models.EventTypeOrgDomainRemoved, domain)
+	recordDomain(ctx, s.DB, models.EventTypeOrgDomainRemoved, domain, nil)
 
 	return nil
 }
 
-func recordDomain(ctx context.Context, store db.Service, eventType models.EventType, domain *models.OrgDomain) {
+func recordDomain(
+	ctx context.Context, store db.Service, eventType models.EventType, domain *models.OrgDomain, payload models.JSONMap,
+) {
+	if payload == nil {
+		payload = models.JSONMap{}
+	}
+
+	payload[auditKeyDomain] = domain.Domain
+
 	audit.Record(ctx, store, domain.OrganizationUID, eventType,
-		audit.Target{Type: auditTargetDomain, UID: domain.UID, Name: domain.Domain},
-		models.JSONMap{auditKeyDomain: domain.Domain})
+		audit.Target{Type: auditTargetDomain, UID: domain.UID, Name: domain.Domain}, payload)
 }

@@ -74,7 +74,7 @@ func (s *Service) liveSettings(connection *models.SSOConnection) *models.SSOSett
 func (s *Service) describeServer(connection *models.SSOConnection, resp *ConnectionResponse) {
 	resp.Settings = s.liveSettings(connection)
 	resp.Active = resp.Settings != nil
-	resp.JoinRole, resp.JoinMode, resp.LoginURI = "", "", ""
+	resp.JoinRole, resp.JoinMode, resp.ProviderTwoFactor, resp.LoginURI = "", "", nil, ""
 	resp.RedirectURI = auth.ServerCallbackURL(s.Config.Server.BaseURL)
 	resp.Environment = systemconfig.ApplyOIDCEnvironment(&config.OIDCOAuthConfig{})
 
@@ -166,6 +166,10 @@ func (s *Service) dropParameters(ctx context.Context) {
 }
 
 func checkServerUpdate(req *UpdateConnectionRequest) error {
+	if req.ProviderTwoFactor != nil {
+		return &FieldError{"providerTwoFactor", "NOT_SUPPORTED", "each organization decides what its provider stands for"}
+	}
+
 	if req.JoinRole != nil || req.JoinMode != nil {
 		return &FieldError{fieldJoinMode, "NOT_SUPPORTED", "each organization decides who joins it"}
 	}

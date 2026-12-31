@@ -1339,6 +1339,8 @@ paths:
             sign-up still waiting for its email confirmation.
             `LOCAL_LOGIN_DISABLED`: local password login is switched off
             (`auth.local_login.enabled`).
+            `SSO_SIGN_IN_REQUIRED`: an organization manages the accounts of this
+            mail domain, which sign in with its identity provider (`provider`).
           content:
             application/json:
               schema:
@@ -1545,8 +1547,9 @@ paths:
         a no-op. Refusals: `400 VALIDATION_ERROR` for a malformed address,
         `403 INVALID_CURRENT_PASSWORD` for a missing or wrong password,
         `403 FORBIDDEN` for an account without a password (change the email at
-        the identity provider), `403 DEMO_READ_ONLY` for the shared demo
-        account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
+        the identity provider), `403 ACCOUNT_MANAGED` when an organization
+        manages the mail domain of the current or of the new address,
+        `403 DEMO_READ_ONLY` for the shared demo account, `403 IMPERSONATION_FORBIDDEN` for an impersonation token, and
         `409 CONFLICT` when another account already uses the address. Records
         `auth.email_changed` in each of the user's organizations.
 
@@ -1935,7 +1938,15 @@ paths:
               $ref: "#/components/schemas/RegisterRequest"
       responses:
         "403":
-          description: Local password login is switched off (`auth.local_login.enabled`), code `LOCAL_LOGIN_DISABLED`.
+          description: >-
+            `LOCAL_LOGIN_DISABLED`: local password login is switched off
+            (`auth.local_login.enabled`). `SSO_SIGN_IN_REQUIRED`: an organization
+            manages the accounts of this mail domain, which sign in with its
+            identity provider (`provider`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "200":
           description: Registration accepted; confirmation email sent
           content:
@@ -1992,7 +2003,15 @@ paths:
               $ref: "#/components/schemas/ConfirmRegistrationRequest"
       responses:
         "403":
-          description: Local password login is switched off (`auth.local_login.enabled`), code `LOCAL_LOGIN_DISABLED`.
+          description: >-
+            `LOCAL_LOGIN_DISABLED`: local password login is switched off
+            (`auth.local_login.enabled`). `SSO_SIGN_IN_REQUIRED`: an organization
+            manages the accounts of this mail domain, which sign in with its
+            identity provider (`provider`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "200":
           description: Registration confirmed; user logged in
           content:
@@ -2006,6 +2025,9 @@ paths:
     post:
       tags: [Authentication]
       summary: Request a password reset email
+      description: >
+        The holder of an account that signs in with the identity provider of an
+        organization gets an email that says so instead of a link.
       operationId: requestPasswordReset
       requestBody:
         required: true
@@ -2038,7 +2060,15 @@ paths:
               $ref: "#/components/schemas/ResetPasswordRequest"
       responses:
         "403":
-          description: Local password login is switched off (`auth.local_login.enabled`), code `LOCAL_LOGIN_DISABLED`.
+          description: >-
+            `LOCAL_LOGIN_DISABLED`: local password login is switched off
+            (`auth.local_login.enabled`). `SSO_SIGN_IN_REQUIRED`: an organization
+            manages the accounts of this mail domain, which sign in with its
+            identity provider (`provider`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "200":
           description: Password reset
           content:
@@ -2503,6 +2533,9 @@ paths:
             `IMPERSONATION_FORBIDDEN` under impersonation.
             `LOCAL_LOGIN_DISABLED`: local login is off and the acceptance would
             create or use a password (sign in with SSO, then accept).
+            `SSO_SIGN_IN_REQUIRED`: an organization manages the accounts of this
+            mail domain (sign in with its identity provider, `provider`, then
+            accept).
           content:
             application/json:
               schema:
@@ -13550,7 +13583,8 @@ paths:
       description: >-
         Creates a new organization, makes the caller its OWNER, and returns a
         session scoped to the new org. Any authenticated user may create an
-        organization; it is always created for the caller (the owner is taken
+        organization, except the holder of an account that another organization
+        manages (403 `ACCOUNT_MANAGED`); it is always created for the caller (the owner is taken
         from the access token, never from the request body). A slug freed by a
         previously deleted organization may be claimed again.
       operationId: createOrg
@@ -14029,12 +14063,56 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Organizations]
+      summary: Manage the accounts of a mail domain
+      description: >
+        Starts or stops managing the accounts of a verified domain. While managed, they
+        only sign in with the identity provider of the organization, whatever the
+        organization they open. The other sessions are refused at once with 403
+        `SSO_REQUIRED`, and API tokens keep working. An owner can still sign in with a
+        passkey, or a password and an authenticator app. Each concerned account gets an
+        email. 409 `SSO_REQUIRED_FOR_ACTOR` unless the caller signed in with the identity
+        provider. Since v0.81. Owner only, and not with an API token.
+      operationId: updateOrgDomain
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: domainUid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOrgDomainRequest"
+      responses:
+        "200":
+          description: Domain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgDomain"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
     delete:
       tags: [Organizations]
       summary: Remove a mail domain
       description: >
         The accounts of the domain stop signing in with the identity provider of the
-        organization, and keep their other methods. Owner only.
+        organization, and keep their other methods. 409 `DOMAIN_MANAGED` while they are
+        managed. Owner only.
       operationId: removeOrgDomain
       security:
         - bearerAuth: []
@@ -14055,6 +14133,43 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/orgs/{org}/domains/{domainUid}/accounts:
+    get:
+      tags: [Organizations]
+      summary: List the accounts of a mail domain
+      description: >
+        Who is concerned when the organization manages the accounts of the domain. The
+        accounts that are not members are only counted. 409 when the domain is not
+        verified. Owner only.
+      operationId: listOrgDomainAccounts
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: domainUid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgDomainAccounts"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /api/v1/orgs/{org}/domains/{domainUid}/check:
     post:
@@ -14187,7 +14302,9 @@ paths:
       summary: Delete the identity provider
       description: >
         The accounts stay, and sign in with their other methods. 409
-        `CONNECTION_REQUIRED` while the members must sign in with it. Owner only.
+        `CONNECTION_REQUIRED` while the members must sign in with it, and
+        `DOMAIN_MANAGED` while the organization manages the accounts of a domain. Owner
+        only.
       operationId: deleteIdentityProvider
       security:
         - bearerAuth: []
@@ -17142,9 +17259,20 @@ components:
             - INVITE_LOGIN_REQUIRED
             - INVITE_EMAIL_MISMATCH
             - EVIDENCE_TOKEN_FORBIDDEN
+            - SSO_REQUIRED
+            - SSO_REQUIRED_FOR_ACTOR
+            - SSO_SIGN_IN_REQUIRED
+            - ACCOUNT_MANAGED
+            - DOMAIN_MANAGED
         detail:
           type: string
           description: Detailed error explanation
+        provider:
+          allOf:
+            - $ref: "#/components/schemas/AuthProvider"
+          description: >
+            With `SSO_SIGN_IN_REQUIRED`: what the accounts of this mail domain
+            sign in with. Since v0.81.
         fields:
           type: array
           description: Field-level validation errors (present for VALIDATION_ERROR)
@@ -18349,7 +18477,26 @@ components:
             The identity providers to sign in with again, when the organization
             of this session requires single sign-on and refuses the way the
             session was opened. The organization's endpoints answer 403 with
-            code SSO_REQUIRED. Omitted when the session is accepted.
+            code SSO_REQUIRED. For an account that an organization manages
+            (`managedBy`), every endpoint does but GET /auth/me and the ones that
+            end the session. Omitted when the session is accepted.
+        managedBy:
+          type: object
+          required: [domain, organization, provider]
+          description: >
+            The organization that manages the accounts of this mail domain. The
+            account signs in with its identity provider, and can neither change
+            its address nor create an organization. Omitted when nobody manages
+            the account. Since v0.81.
+          properties:
+            domain:
+              type: string
+              example: acme.com
+            organization:
+              type: string
+            provider:
+              type: string
+              description: Name of the identity provider.
         preferences:
           $ref: "#/components/schemas/UserPreferences"
 
@@ -19032,6 +19179,13 @@ components:
         email:
           type: string
           description: Masked email address the invitation was sent to
+        provider:
+          allOf:
+            - $ref: "#/components/schemas/AuthProvider"
+          description: >-
+            What the invited person signs in with instead of choosing a password,
+            when an organization manages the accounts of their mail domain. Since
+            v0.81.
 
     AuthProvider:
       type: object
@@ -27172,6 +27326,12 @@ components:
           items:
             type: string
           description: The values of the record, after a check that did not find the expected one.
+        managedAt:
+          type: string
+          format: date-time
+          description: >-
+            Since when the accounts of the domain only sign in with the identity
+            provider of the organization. Absent when they can use any method.
         createdAt:
           type: string
           format: date-time
@@ -27192,6 +27352,51 @@ components:
         domain:
           type: string
           example: acme.com
+
+    UpdateOrgDomainRequest:
+      type: object
+      properties:
+        managed:
+          type: boolean
+          description: >-
+            Whether the accounts of the domain only sign in with the identity
+            provider of the organization.
+
+    OrgDomainAccounts:
+      type: object
+      required: [data, others, ownersWithSsoFallback]
+      properties:
+        data:
+          type: array
+          description: >-
+            The members with an address of the domain, first the ones who never
+            signed in with the identity provider.
+          items:
+            type: object
+            required: [userUid, email, role]
+            properties:
+              userUid:
+                type: string
+                format: uuid
+              email:
+                type: string
+              name:
+                type: string
+              role:
+                type: string
+                enum: [owner, admin, user, viewer]
+              signedInAt:
+                type: string
+                format: date-time
+                description: Last sign-in with the identity provider. Absent when they never did.
+        others:
+          type: integer
+          description: How many accounts of the domain are not members.
+        ownersWithSsoFallback:
+          type: integer
+          description: >-
+            How many owners can sign in while the identity provider is down: with
+            a passkey, or a password and an authenticator app.
 
     IdentityProviderSettings:
       type: object
@@ -27281,6 +27486,11 @@ components:
           type: string
           enum: [auto, approval]
           description: "`approval` asks an admin instead of letting them join at once."
+        providerTwoFactor:
+          type: boolean
+          description: >-
+            The provider asks for a second factor: its sessions meet the
+            two-factor requirement of the organization.
         redirectUri:
           type: string
           description: Redirect URI (callback) to give to the provider.
@@ -27320,6 +27530,8 @@ components:
         joinMode:
           type: string
           enum: [auto, approval]
+        providerTwoFactor:
+          type: boolean
 
     IdentityProviderDraftRequest:
       type: object

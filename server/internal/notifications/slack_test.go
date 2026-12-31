@@ -1648,6 +1648,10 @@ func (m *mockDBService) ListSuperAdmins(_ context.Context) ([]*models.User, erro
 	panic("not implemented")
 }
 
+func (m *mockDBService) ListUsersByMailDomain(_ context.Context, _ []string) ([]*models.User, error) {
+	panic("not implemented")
+}
+
 func (m *mockDBService) ListActiveSSOConnections(_ context.Context) ([]*models.SSOConnection, error) {
 	panic("not implemented")
 }

@@ -81,16 +81,31 @@ func (s *Service) ProvisionAccount(ctx context.Context, address, name string) (*
 }
 
 // RevokeOrgTokens deletes every token of the account on one organization: API
-// tokens, sessions and OAuth grants. The API tokens leave the cache at once, so
-// access ends with the call.
+// tokens, sessions and OAuth grants. When that organization manages the account,
+// the sessions on the other organizations end too: whoever leaves the company
+// may not keep one open. The API tokens of the other organizations stay. The API
+// tokens leave the cache at once, so access ends with the call.
 func (s *Service) RevokeOrgTokens(ctx context.Context, orgUID, userUID string) error {
 	tokens, err := s.db.ListUserTokens(ctx, userUID)
 	if err != nil {
 		return fmt.Errorf("failed to list tokens: %w", err)
 	}
 
+	user, err := s.db.GetUser(ctx, userUID)
+	if err != nil {
+		return fmt.Errorf("failed to load the user: %w", err)
+	}
+
+	managed, err := s.managedBy(ctx, user)
+	if err != nil {
+		return err
+	}
+
+	allSessions := managed != nil && managed.OrganizationUID == orgUID
+
 	for _, token := range tokens {
-		if token.OrganizationUID == nil || *token.OrganizationUID != orgUID {
+		onOrg := token.OrganizationUID != nil && *token.OrganizationUID == orgUID
+		if !onOrg && (!allSessions || token.Type != models.TokenTypeRefresh) {
 			continue
 		}
 

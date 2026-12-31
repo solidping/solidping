@@ -381,7 +381,7 @@ func (s *OIDCOAuthService) openAccount(
 
 	user := found.User
 	if user == nil {
-		if user, err = s.authService.CreateSSOUser(ctx, person.Email, person.Name, person.AvatarURL); err != nil {
+		if user, err = s.authService.CreateSSOUser(ctx, connection, person.Email, person.Name, person.AvatarURL); err != nil {
 			return nil, err
 		}
 	}

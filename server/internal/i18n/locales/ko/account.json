@@ -266,5 +266,21 @@
     "body": "{provider}의 클라이언트 시크릿이 {date}에 만료됩니다. 그 이후에는 아무도 {provider}(으)로 로그인할 수 없습니다.",
     "fix": "ID 공급자에서 새 클라이언트 시크릿을 만든 다음 설정에 입력하세요. 새 시크릿을 테스트하고 활성화할 때까지 현재 시크릿이 계속 사용됩니다.",
     "cta": "ID 공급자 설정 열기"
+  },
+  "accountManaged": {
+    "subject": "이제 {org}에서 SolidPing 계정을 관리합니다",
+    "preheader": "이제부터 {provider}(으)로 로그인하세요.",
+    "title": "{provider}(으)로 로그인하세요",
+    "body": "이제 {org}에서 {domain}의 SolidPing 계정을 관리하며, 회원님의 계정도 포함됩니다. 이제부터 {provider}(으)로 로그인합니다. 비밀번호나 다른 로그인 버튼으로는 더 이상 계정을 열 수 없습니다.",
+    "kept": "조직, 설정, API 토큰은 그대로 유지됩니다.",
+    "contact": "{person} 님이 이 기능을 켰으며 질문에 답변해 드릴 수 있습니다.",
+    "cta": "{provider}(으)로 로그인",
+    "owner": "{org}의 소유자는 {provider}이(가) 작동하지 않는 경우 등에 비밀번호와 2단계 인증 또는 패스키로도 로그인할 수 있습니다."
+  },
+  "accountManagedReset": {
+    "subject": "{provider}(으)로 SolidPing에 로그인하세요",
+    "preheader": "비밀번호로는 계정을 열 수 없습니다.",
+    "body": "SolidPing의 새 비밀번호를 요청하셨습니다. {org}에서 {domain}의 계정을 관리하므로 회원님의 계정은 비밀번호가 아니라 {provider}(으)로 열립니다.",
+    "ignore": "요청하지 않으셨다면 이 메일은 무시하셔도 괜찮습니다. 아무것도 바뀌지 않습니다."
   }
 }

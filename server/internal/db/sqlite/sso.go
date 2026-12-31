@@ -65,6 +65,12 @@ func (s *Service) ListSuperAdmins(ctx context.Context) ([]*models.User, error) {
 	return db.ListSuperAdminsOn(ctx, s.db)
 }
 
+// ListUsersByMailDomain lists the live accounts whose address is on one of
+// these domains, by email.
+func (s *Service) ListUsersByMailDomain(ctx context.Context, names []string) ([]*models.User, error) {
+	return db.ListUsersByMailDomainOn(ctx, s.db, names)
+}
+
 // ListActiveSSOConnections lists the connections people can sign in with.
 func (s *Service) ListActiveSSOConnections(ctx context.Context) ([]*models.SSOConnection, error) {
 	return db.ListActiveSSOConnectionsOn(ctx, s.db)

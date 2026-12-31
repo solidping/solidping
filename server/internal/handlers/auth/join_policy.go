@@ -402,6 +402,12 @@ func (s *Service) CompleteOrgLogin(
 ) (*ProviderLoginResult, error) {
 	resolved := resolveLoginOptions(opts)
 
+	// Before anything is joined: a provider that is not the one of the
+	// organization that manages the account opens nothing.
+	if err := s.refuseManaged(ctx, user, freshSignIn(resolved.method, false)); err != nil {
+		return nil, err
+	}
+
 	member, pending, err := s.JoinOrgViaLogin(ctx, org, user, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to ensure membership: %w", err)

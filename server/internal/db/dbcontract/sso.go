@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,8 +30,49 @@ func runSSO(t *testing.T, fix *fixture) {
 	must.NoError(svc.CreateOrganization(ctx, other))
 
 	orgDomains(t, fix, org, other)
+	mailDomainUsers(t, fix)
 	orgConnections(t, fix, org, other)
 	serverConnection(t, fix)
+}
+
+// mailDomainUsers pins which accounts are on a mail domain.
+func mailDomainUsers(t *testing.T, fix *fixture) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+
+	for _, address := range []string{
+		"bob@mail-domain.test", "Alice@Mail-Domain.test", "eve@sub.mail-domain.test", "eve@evilmail-domain.test",
+		"eve@mail-domain.test.evil.test", "eve@mailxdomain.test", "zoe@mail_domain.test", "li@müller.test",
+	} {
+		must.NoError(svc.CreateUser(ctx, models.NewUser(address)))
+	}
+
+	gone := models.NewUser("gone@mail-domain.test")
+	must.NoError(svc.CreateUser(ctx, gone))
+	must.NoError(svc.DeleteUser(ctx, gone.UID))
+
+	list := func(names ...string) []string {
+		users, err := svc.ListUsersByMailDomain(ctx, names)
+		must.NoError(err)
+
+		addresses := make([]string, 0, len(users))
+		for _, user := range users {
+			addresses = append(addresses, strings.ToLower(user.Email))
+		}
+
+		slices.Sort(addresses)
+
+		return addresses
+	}
+
+	must.Equal([]string{"alice@mail-domain.test", "bob@mail-domain.test"}, list("mail-domain.test"))
+	must.Equal([]string{"zoe@mail_domain.test"}, list("mail_domain.test"))
+	must.Equal([]string{"li@müller.test"}, list("xn--mller-kva.test", "müller.test"))
+	must.Empty(list())
+	must.Empty(list("nobody.test"))
 }
 
 // serverConnection pins the connection without an organization.
@@ -227,6 +269,7 @@ func orgConnections(t *testing.T, fix *fixture, org, other *models.Organization)
 	secret := "sealed"
 	connection.Settings, connection.ClientSecret, connection.DraftSettings = connection.DraftSettings, &secret, nil
 	connection.JoinRole, connection.JoinMode = models.MemberRoleViewer, models.SSOJoinApproval
+	connection.ProviderTwoFactor = true
 	must.NoError(svc.SaveSSOConnection(ctx, connection))
 
 	got, err = svc.GetSSOConnectionByUID(ctx, connection.UID)
@@ -235,6 +278,7 @@ func orgConnections(t *testing.T, fix *fixture, org, other *models.Organization)
 	must.Nil(got.DraftSettings)
 	must.Equal(models.MemberRoleViewer, got.JoinRole)
 	must.Equal(models.SSOJoinApproval, got.JoinMode)
+	must.True(got.ProviderTwoFactor)
 
 	_, err = svc.GetSSOConnectionByUID(ctx, "not-a-uid")
 	must.ErrorIs(err, sql.ErrNoRows)

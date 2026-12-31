@@ -79,6 +79,7 @@ var impersonationForbiddenRoutes = []demoAllowedRoute{
 	{http.MethodPost, ImpersonationPatternOrgDomains},
 	{http.MethodPost, ImpersonationPatternOrgDomainCheck},
 	{http.MethodDelete, ImpersonationPatternOrgDomain},
+	{http.MethodPatch, ImpersonationPatternOrgDomain},
 	{http.MethodPost, ImpersonationPatternIdentityProvider},
 	{http.MethodPatch, ImpersonationPatternIdentityProvider},
 	{http.MethodDelete, ImpersonationPatternIdentityProvider},

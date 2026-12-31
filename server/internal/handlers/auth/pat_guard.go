@@ -122,7 +122,7 @@ var patForbiddenRoutes = []demoAllowedRoute{
 	{http.MethodPost, ImpersonationPatternSCIMToken},
 	// Whoever writes the identity provider of an organization signs in to the
 	// accounts of its domains: a stolen token could plug another one. It can
-	// still read it, and manage the domains.
+	// still read it, add a domain, check it, and remove one that is not managed.
 	{http.MethodPost, ImpersonationPatternIdentityProvider},
 	{http.MethodPatch, ImpersonationPatternIdentityProvider},
 	{http.MethodDelete, ImpersonationPatternIdentityProvider},
@@ -131,6 +131,7 @@ var patForbiddenRoutes = []demoAllowedRoute{
 	{http.MethodPost, ImpersonationPatternIDPTest},
 	{http.MethodPost, ImpersonationPatternIDPActivate},
 	{http.MethodPost, ImpersonationPatternIDPRefusal},
+	{http.MethodPatch, ImpersonationPatternOrgDomain},
 	// Impersonation mints a token acting as someone else.
 	{http.MethodPost, ImpersonationPatternImpersonate},
 	// Deleting the account erases every credential of the owner: a token

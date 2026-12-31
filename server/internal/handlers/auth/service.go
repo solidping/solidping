@@ -468,19 +468,28 @@ type UserInfo struct {
 	// dashboard asks to sign in again with one instead of tripping
 	// SSO_REQUIRED. Omitted when the session is accepted.
 	SSORequired []ProviderInfo `json:"ssoRequired,omitempty"`
+	// ManagedBy is the organization that manages the account, through its mail
+	// domain (spec 2026-12-31-01). Omitted when nobody does.
+	ManagedBy *ManagedByInfo `json:"managedBy,omitempty"`
 }
 
 // sessionUserInfo is newUserInfo for a session bound to org (nil for an
 // org-less one): it adds what the org's single sign-on and two-factor
-// requirements ask of the session.
+// requirements ask of the session, and who manages the account.
 func (s *Service) sessionUserInfo(
 	ctx context.Context, user *models.User, role string, org *models.Organization, signIn sessionSignIn,
 ) *UserInfo {
 	info := newUserInfo(user, role)
-	if info != nil && org != nil {
+	if info == nil {
+		return nil
+	}
+
+	info.MustChangePassword = PasswordRotationRequired(user, signIn.method)
+
+	if org != nil {
 		info.SSORequired = s.ssoGate(ctx, user, org.UID, signIn).providers
 
-		switch s.twoFactorGate(ctx, user, org.UID, signIn.mfa) {
+		switch s.twoFactorGate(ctx, user, org.UID, signIn) {
 		case twoFactorGateEnroll:
 			info.TwoFactorEnrollmentRequired = true
 		case twoFactorGateStepUp:
@@ -488,6 +497,10 @@ func (s *Service) sessionUserInfo(
 		case twoFactorGateOpen:
 		}
 	}
+
+	// The organization that manages the account has the last word, on the
+	// organizations that ask for nothing too.
+	s.describeManaged(ctx, user, signIn, info)
 
 	return info
 }
@@ -941,7 +954,15 @@ func (s *Service) Login(
 		// named in the request must not learn that the address has one.
 		s.recordLoginFailed(auditActorCtx(ctx, "", authContext), orgSlug, identifier, auditReasonInvalidCredentials)
 
-		return nil, s.refusePendingRegistration(ctx, identifier, password, err)
+		return nil, s.refusePendingRegistration(ctx, identifier, password, s.offerManagedSignIn(ctx, identifier, err))
+	}
+
+	// The code of the authenticator is asked for next: an owner of the
+	// organization that manages the account gets that far.
+	if err = s.refuseManaged(ctx, user, freshSignIn(authMethod, user.TOTPEnabled)); err != nil {
+		s.recordLoginFailed(auditActorCtx(ctx, "", authContext), orgSlug, identifier, auditReasonSSORequired)
+
+		return nil, err
 	}
 
 	// Resolve organization treating orgSlug as a preference
@@ -1062,12 +1083,6 @@ func (s *Service) completeLogin(
 	method string,
 	authContext Context,
 ) (*LoginResponse, error) {
-	if err := refuseServiceAccount(user); err != nil {
-		return nil, err
-	}
-
-	now := time.Now()
-
 	// A completed login is a primary sign-in. It proved a second factor only
 	// when it was a passkey: the TOTP users of every other method finish in
 	// completeLoginAfter2FA. The session minted after an org deletion is not a
@@ -1077,8 +1092,33 @@ func (s *Service) completeLogin(
 		signIn = callerSignIn(ctx)
 	}
 
+	return s.completeLoginAs(ctx, user, resolvedOrg, role, loginAction, orgSummaries, method, signIn, authContext)
+}
+
+// completeLoginAs is completeLogin for a session whose sign-in is known.
+func (s *Service) completeLoginAs(
+	ctx context.Context,
+	user *models.User,
+	resolvedOrg *models.Organization,
+	role string,
+	loginAction LoginAction,
+	orgSummaries []OrganizationSummary,
+	method string,
+	signIn sessionSignIn,
+	authContext Context,
+) (*LoginResponse, error) {
+	if err := refuseServiceAccount(user); err != nil {
+		return nil, err
+	}
+
+	now := time.Now()
+
 	if updateErr := s.db.UpdateUser(ctx, user.UID, &models.UserUpdate{LastActiveAt: &now}); updateErr != nil {
 		slog.ErrorContext(ctx, "Failed to update user last_active_at", "error", updateErr, "userUID", user.UID)
+	}
+
+	if err := s.refuseManaged(ctx, user, signIn); err != nil {
+		return nil, err
 	}
 
 	userInfo := s.sessionUserInfo(ctx, user, role, resolvedOrg, signIn)
@@ -1199,8 +1239,16 @@ func (s *Service) startSession(
 		return ErrPATForbidden
 	}
 
+	signIn := signInOf(refreshToken)
+
+	// The net under every way to open a session: the paths that can tell the
+	// person check it first.
+	if err := s.refuseManagedActor(ctx, actor, signIn); err != nil {
+		return err
+	}
+
 	if refreshToken.ExpiresAt != nil {
-		expiresAt := s.capConnectionSession(ctx, signInOf(refreshToken), *refreshToken.ExpiresAt)
+		expiresAt := s.capConnectionSession(ctx, signIn, *refreshToken.ExpiresAt)
 		refreshToken.ExpiresAt = &expiresAt
 	}
 
@@ -2100,7 +2148,7 @@ func (s *Service) getUserInfoNoOrg(ctx context.Context, claims *Claims) (*MeResp
 	hasPassword := user.PasswordHash != nil && *user.PasswordHash != ""
 
 	return &MeResponse{
-		User:                      newUserInfo(user, role),
+		User:                      s.sessionUserInfo(ctx, user, role, nil, claims.sessionSignIn()),
 		Organization:              nil,
 		Organizations:             orgs,
 		TOTPEnabled:               user.TOTPEnabled,
@@ -3011,6 +3059,10 @@ func (s *Service) Register(ctx context.Context, req RegisterRequest) (*RegisterR
 		return nil, err
 	}
 
+	if err = RefuseManagedAddress(ctx, s.db, address); err != nil {
+		return nil, err
+	}
+
 	req.Email = address
 
 	// A taken address spends the minute and a slot like a real sign-up: an IP
@@ -3415,6 +3467,38 @@ type ResetPasswordResponse struct {
 	Message string `json:"message"`
 }
 
+// resetIPExceeded counts a password reset request against its client address,
+// and reports whether there were too many. Best effort.
+func (s *Service) resetIPExceeded(ctx context.Context, remoteAddr string) bool {
+	if remoteAddr == "" {
+		return false
+	}
+
+	exceeded, err := s.bumpResetIPCounter(ctx, remoteAddr)
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to track password-reset IP counter", "error", err)
+	}
+
+	return err == nil && exceeded
+}
+
+// resetProviderLabel names the providers linked to an account without a
+// password, "" when there is none.
+func (s *Service) resetProviderLabel(ctx context.Context, user *models.User, loc i18n.Locale) string {
+	labels, err := s.providerLabels(ctx, user.UID)
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to list user providers for password reset", "error", err, "userUID", user.UID)
+
+		return ""
+	}
+
+	if len(labels) == 0 {
+		return ""
+	}
+
+	return loc.ListOr(labels)
+}
+
 // RequestPasswordReset creates a password reset token and sends a reset email.
 // Always returns success to the caller (anti-enumeration); the only error
 // path the handler must surface is ErrRateLimited so it can map to 429.
@@ -3432,13 +3516,8 @@ func (s *Service) RequestPasswordReset(
 	// Per-IP rate limit. We always check this first so abusers paying no
 	// attention to the success-shaped response also can't drive load on
 	// the user lookup or state-entry write.
-	if remoteAddr != "" {
-		exceeded, err := s.bumpResetIPCounter(ctx, remoteAddr)
-		if err != nil {
-			slog.WarnContext(ctx, "Failed to track password-reset IP counter", "error", err)
-		} else if exceeded {
-			return nil, ErrRateLimited
-		}
+	if s.resetIPExceeded(ctx, remoteAddr) {
+		return nil, ErrRateLimited
 	}
 
 	// Look up user by email — return success even if not found (anti-enumeration).
@@ -3451,6 +3530,10 @@ func (s *Service) RequestPasswordReset(
 	hasPassword := user.PasswordHash != nil && *user.PasswordHash != ""
 	loc := recipient.ForUser(user)
 
+	if managed, managedErr := s.answerManagedReset(ctx, user); managedErr != nil || managed {
+		return successMsg, managedErr
+	}
+
 	// An SSO-only user (no password hash) still has a recoverable account
 	// as long as they have at least one linked provider — the reset link
 	// lets them set a password without losing their existing SSO login.
@@ -3459,19 +3542,9 @@ func (s *Service) RequestPasswordReset(
 	var ssoProviderLabel string
 
 	if !hasPassword {
-		labels, err := s.providerLabels(ctx, user.UID)
-		if err != nil {
-			slog.WarnContext(ctx, "Failed to list user providers for password reset",
-				"error", err, "userUID", user.UID)
-
+		if ssoProviderLabel = s.resetProviderLabel(ctx, user, loc); ssoProviderLabel == "" {
 			return successMsg, nil
 		}
-
-		if len(labels) == 0 {
-			return successMsg, nil
-		}
-
-		ssoProviderLabel = loc.ListOr(labels)
 	}
 
 	// Per-user cap: drop silently above the limit. Returning success keeps
@@ -3758,6 +3831,16 @@ func (s *Service) ResetPassword(ctx context.Context, req ResetPasswordRequest) (
 	// learns the account cannot be reset instead of believing they changed it.
 	if user.Demo {
 		return nil, ErrDemoAccountNotResettable
+	}
+
+	// The link may be older than the management of the domain.
+	managed, err := s.managedSignIn(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+
+	if managed != nil {
+		return nil, managed
 	}
 
 	hash, err := passwords.Hash(req.Password)
@@ -4182,6 +4265,10 @@ func (s *Service) CreateOrg(
 func (s *Service) createOrgForUser(
 	ctx context.Context, userUID string, req CreateOrgRequest, autoPersonalOwner *string,
 ) (*models.Organization, error) {
+	if err := s.refuseManagedOrg(ctx, userUID); err != nil {
+		return nil, err
+	}
+
 	slug := req.Slug
 
 	if slug == "" {
@@ -4422,6 +4509,9 @@ type InviteInfoResponse struct {
 	OrgSlug string `json:"orgSlug"`
 	Role    string `json:"role"`
 	Email   string `json:"email"`
+	// Provider is what the invited person signs in with instead of picking a
+	// password, when an organization manages their mail domain.
+	Provider *ProviderInfo `json:"provider,omitempty"`
 }
 
 // AcceptInviteRequest contains the request data for accepting an invitation.
@@ -4763,13 +4853,23 @@ func (s *Service) GetInviteInfo(ctx context.Context, token string) (*InviteInfoR
 	}
 
 	val := *entry.Value
+	invited := stringFromMap(val, "email")
 
-	return &InviteInfoResponse{
+	info := &InviteInfoResponse{
 		OrgName: org.Name,
 		OrgSlug: org.Slug,
 		Role:    stringFromMap(val, "role"),
-		Email:   maskEmail(stringFromMap(val, "email")),
-	}, nil
+		Email:   maskEmail(invited),
+	}
+
+	err = RefuseManagedAddress(ctx, s.db, invited)
+	if managed, ok := errors.AsType[*ManagedError](err); ok {
+		info.Provider = &managed.Provider
+	} else if err != nil {
+		return nil, err
+	}
+
+	return info, nil
 }
 
 // checkInviteeNotRemoved refuses an invitation to an account that the identity
@@ -4815,6 +4915,11 @@ func (s *Service) AcceptInvite(ctx context.Context, req AcceptInviteRequest, cal
 	}
 
 	if err = refuseServiceAccount(user); err != nil {
+		return nil, err
+	}
+
+	signIn := inviteSignIn(ctx, callerUID)
+	if err = s.refuseManagedInvite(ctx, user, inviteEmail, signIn); err != nil {
 		return nil, err
 	}
 
@@ -4917,13 +5022,6 @@ func (s *Service) AcceptInvite(ctx context.Context, req AcceptInviteRequest, cal
 	createdWith[keyMethod] = AuthMethodInvitation
 	refreshToken.Properties = models.JSONMap{keyCreatedWith: createdWith}
 
-	// Accepting from a signed-in session keeps that session's sign-in time;
-	// accepting while signed out signs in.
-	signIn := freshSignIn(AuthMethodInvitation, false)
-	if callerUID != "" {
-		signIn = callerSignIn(ctx)
-	}
-
 	stampSignIn(refreshToken, signIn)
 
 	if err = s.startSession(
@@ -4951,6 +5049,17 @@ func (s *Service) AcceptInvite(ctx context.Context, req AcceptInviteRequest, cal
 		Organization:  newOrganizationInfo(matchedOrg),
 		Organizations: orgSummaries,
 	}, nil
+}
+
+// inviteSignIn is the sign-in of the session an accepted invitation opens:
+// accepting from a signed-in session keeps that session's, accepting while
+// signed out signs in.
+func inviteSignIn(ctx context.Context, callerUID string) sessionSignIn {
+	if callerUID != "" {
+		return callerSignIn(ctx)
+	}
+
+	return freshSignIn(AuthMethodInvitation, false)
 }
 
 // checkInviteSeat enforces the org's MaxUsers cap on an invitation, before
@@ -6059,7 +6168,9 @@ func (s *Service) completeLoginAfter2FA(
 		slog.ErrorContext(ctx, "Failed to update user last_active_at", "error", updateErr, "userUID", user.UID)
 	}
 
-	userInfo := newUserInfo(user, role)
+	if err := s.refuseManaged(ctx, user, signIn); err != nil {
+		return nil, err
+	}
 
 	// Every OTHER login shape carries the caller's full organization list:
 	// completeLogin gets it from resolveOrgPreference (password, LDAP, OAuth,
@@ -6083,6 +6194,8 @@ func (s *Service) completeLoginAfter2FA(
 	}
 
 	if orgSlug == "" {
+		userInfo := s.sessionUserInfo(ctx, user, role, nil, signIn)
+
 		return s.orglessLoginAfter2FA(user, role, userInfo, orgSummaries, signIn) //nolint:contextcheck // own context
 	}
 

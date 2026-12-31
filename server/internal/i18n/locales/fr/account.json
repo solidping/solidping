@@ -266,5 +266,21 @@
     "body": "Le secret client de {provider} expire le {date}. Ensuite, plus personne ne pourra se connecter avec {provider}.",
     "fix": "Créez un nouveau secret client chez votre fournisseur d'identité, puis saisissez-le dans les réglages. L'actuel reste utilisé tant que vous n'avez pas testé et activé le nouveau.",
     "cta": "Ouvrir les réglages du fournisseur d'identité"
+  },
+  "accountManaged": {
+    "subject": "{org} gère désormais votre compte SolidPing",
+    "preheader": "Connectez-vous désormais avec {provider}.",
+    "title": "Connectez-vous avec {provider}",
+    "body": "{org} gère désormais les comptes SolidPing de {domain}, dont le vôtre. Vous vous connectez maintenant avec {provider} : un mot de passe ou un autre bouton de connexion n'ouvre plus votre compte.",
+    "kept": "Vos organisations, vos réglages et vos jetons d'API ne changent pas.",
+    "contact": "{person} a activé cette gestion et peut répondre à vos questions.",
+    "cta": "Se connecter avec {provider}",
+    "owner": "En tant que propriétaire de {org}, vous pouvez aussi vous connecter avec un mot de passe et l'authentification à deux facteurs, ou avec une clé d'accès, par exemple si {provider} est en panne."
+  },
+  "accountManagedReset": {
+    "subject": "Connectez-vous à SolidPing avec {provider}",
+    "preheader": "Un mot de passe n'ouvre pas votre compte.",
+    "body": "Vous avez demandé un nouveau mot de passe SolidPing. {org} gère les comptes de {domain} : le vôtre s'ouvre donc avec {provider}, et non avec un mot de passe.",
+    "ignore": "Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail. Rien ne changera."
   }
 }

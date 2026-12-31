@@ -400,6 +400,12 @@ const (
 	EventTypeOrgDomainLost EventType = "org.domain.lost"
 	// EventTypeOrgDomainRemoved records an owner removing a domain.
 	EventTypeOrgDomainRemoved EventType = "org.domain.removed"
+	// EventTypeOrgDomainManaged records an owner making the accounts of a domain
+	// sign in with the identity provider of the organization only. Payload:
+	// domain and accounts, how many are concerned.
+	EventTypeOrgDomainManaged EventType = "org.domain.managed"
+	// EventTypeOrgDomainUnmanaged records the end of it. Payload: domain.
+	EventTypeOrgDomainUnmanaged EventType = "org.domain.unmanaged"
 	// EventTypeSSOConnectionTested records the outcome of a test sign-in
 	// with the identity provider of the organization. Payload: ok and reason.
 	EventTypeSSOConnectionTested EventType = "org.sso_connection.tested"

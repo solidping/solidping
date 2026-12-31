@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -86,6 +87,10 @@ type ConnectionResponse struct {
 	// JoinRole and JoinMode are absent for the server.
 	JoinRole models.MemberRole  `json:"joinRole,omitempty"`
 	JoinMode models.SSOJoinMode `json:"joinMode,omitempty"`
+	// ProviderTwoFactor means that the provider asks for a second factor: its
+	// sign-ins meet the two-factor requirement of the organization. Absent for
+	// the server.
+	ProviderTwoFactor *bool `json:"providerTwoFactor,omitempty"`
 	// RedirectURI and LoginURI are the addresses to give to the provider. The
 	// server has no LoginURI: a tile cannot say which organization to open.
 	RedirectURI string `json:"redirectUri"`
@@ -115,6 +120,8 @@ type UpdateConnectionRequest struct {
 	SecretExpiresOn *string             `json:"secretExpiresOn"`
 	JoinRole        *models.MemberRole  `json:"joinRole"`
 	JoinMode        *models.SSOJoinMode `json:"joinMode"`
+	// ProviderTwoFactor declares that the provider asks for a second factor.
+	ProviderTwoFactor *bool `json:"providerTwoFactor"`
 }
 
 func (s *Service) connectionResponse(
@@ -127,7 +134,7 @@ func (s *Service) connectionResponse(
 
 	resp := &ConnectionResponse{
 		UID: connection.UID, Name: connection.Name, Active: connection.Active(), Settings: connection.Settings,
-		JoinRole: connection.JoinRole, JoinMode: connection.JoinMode,
+		JoinRole: connection.JoinRole, JoinMode: connection.JoinMode, ProviderTwoFactor: &connection.ProviderTwoFactor,
 		RedirectURI:    s.callbackURL(connection.UID),
 		LoginURI:       s.Config.Server.BaseURL + auth.ConnectionLoginPath(connection.UID),
 		LinkedAccounts: len(identities), CreatedAt: connection.CreatedAt, UpdatedAt: connection.UpdatedAt,
@@ -418,6 +425,11 @@ func applyUpdate(connection *models.SSOConnection, req *UpdateConnectionRequest)
 		changed = append(changed, fieldSecretExpires)
 	}
 
+	if req.ProviderTwoFactor != nil && *req.ProviderTwoFactor != connection.ProviderTwoFactor {
+		connection.ProviderTwoFactor = *req.ProviderTwoFactor
+		changed = append(changed, "providerTwoFactor")
+	}
+
 	joins, err := applyJoins(connection, req)
 
 	return append(changed, joins...), err
@@ -503,6 +515,15 @@ func (s *Service) checkDeletion(ctx context.Context, org *models.Organization) e
 
 	if required {
 		return ErrConnectionRequired
+	}
+
+	domains, err := s.DB.ListOrgDomains(ctx, org.UID)
+	if err != nil {
+		return err
+	}
+
+	if slices.ContainsFunc(domains, func(domain *models.OrgDomain) bool { return domain.ManagedAt != nil }) {
+		return ErrConnectionManages
 	}
 
 	return nil

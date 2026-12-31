@@ -266,5 +266,21 @@
     "body": "Das Client-Secret von {provider} läuft am {date} ab. Danach kann sich niemand mehr mit {provider} anmelden.",
     "fix": "Erstellen Sie in Ihrem Identitätsanbieter ein neues Client-Secret und geben Sie es in den Einstellungen ein. Das aktuelle bleibt in Gebrauch, bis Sie das neue getestet und aktiviert haben.",
     "cta": "Einstellungen des Identitätsanbieters öffnen"
+  },
+  "accountManaged": {
+    "subject": "{org} verwaltet jetzt Ihr SolidPing-Konto",
+    "preheader": "Melden Sie sich ab jetzt mit {provider} an.",
+    "title": "Melden Sie sich mit {provider} an",
+    "body": "{org} verwaltet jetzt die SolidPing-Konten von {domain}, auch Ihres. Ab jetzt melden Sie sich mit {provider} an: Ein Passwort oder eine andere Anmeldeschaltfläche öffnet Ihr Konto nicht mehr.",
+    "kept": "Ihre Organisationen, Ihre Einstellungen und Ihre API-Tokens bleiben unverändert.",
+    "contact": "{person} hat dies aktiviert und kann Ihre Fragen beantworten.",
+    "cta": "Mit {provider} anmelden",
+    "owner": "Als Inhaber von {org} können Sie sich auch mit einem Passwort und Zwei-Faktor-Authentifizierung oder mit einem Passkey anmelden, zum Beispiel wenn {provider} ausfällt."
+  },
+  "accountManagedReset": {
+    "subject": "Melden Sie sich bei SolidPing mit {provider} an",
+    "preheader": "Ein Passwort öffnet Ihr Konto nicht.",
+    "body": "Sie haben ein neues SolidPing-Passwort angefordert. {org} verwaltet die Konten von {domain}. Ihres öffnen Sie deshalb mit {provider} und nicht mit einem Passwort.",
+    "ignore": "Wenn Sie dies nicht angefordert haben, können Sie diese E-Mail ignorieren. Es ändert sich nichts."
   }
 }

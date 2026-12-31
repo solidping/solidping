@@ -60,6 +60,7 @@ const (
 	TemplateSCIMMemberRemoved       = "scim-member-removed.html"
 	TemplateOrgDomain               = "org-domain.html"
 	TemplateSSOSecret               = "sso-secret.html"
+	TemplateAccountManaged          = "account-managed.html"
 	TemplateTOTPDisabled            = "totp-disabled.html"
 	TemplateDiscordLinked           = "discord-linked.html"
 	TemplateTelegramLinked          = "telegram-linked.html"
@@ -175,6 +176,7 @@ var supportReplyableTemplates = map[string]bool{
 	TemplateSCIMMemberRemoved:       false,
 	TemplateOrgDomain:               false,
 	TemplateSSOSecret:               false,
+	TemplateAccountManaged:          false,
 	TemplateTOTPDisabled:            false,
 	TemplateDiscordLinked:           false,
 	TemplateTelegramLinked:          false,

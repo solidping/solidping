@@ -3,7 +3,9 @@ package db
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/uptrace/bun"
 
@@ -160,6 +162,33 @@ func ListSuperAdminsOn(ctx context.Context, idb bun.IDB) ([]*models.User, error)
 	return users, err
 }
 
+// ListUsersByMailDomainOn lists the live accounts whose address is on one of
+// these domains, by email.
+func ListUsersByMailDomainOn(ctx context.Context, idb bun.IDB, names []string) ([]*models.User, error) {
+	var users []*models.User
+
+	if len(names) == 0 {
+		return users, nil
+	}
+
+	err := idb.NewSelect().
+		Model(&users).
+		Where("deleted_at IS NULL").
+		WhereGroup(" AND ", func(query *bun.SelectQuery) *bun.SelectQuery {
+			for _, name := range names {
+				// A LIKE pattern would read the _ of a name as any character.
+				suffix := "@" + strings.ToLower(name)
+				query = query.WhereOr("substr(lower(email), length(email) - ?) = ?", utf8.RuneCountInString(suffix)-1, suffix)
+			}
+
+			return query
+		}).
+		Order("email ASC").
+		Scan(ctx)
+
+	return users, err
+}
+
 // ListActiveSSOConnectionsOn lists the connections people can sign in with.
 func ListActiveSSOConnectionsOn(ctx context.Context, idb bun.IDB) ([]*models.SSOConnection, error) {
 	var connections []*models.SSOConnection
@@ -191,6 +220,7 @@ func SaveSSOConnectionOn(ctx context.Context, idb bun.IDB, connection *models.SS
 		Set("secret_reminded_at = EXCLUDED.secret_reminded_at").
 		Set("join_role = EXCLUDED.join_role").
 		Set("join_mode = EXCLUDED.join_mode").
+		Set("provider_two_factor = EXCLUDED.provider_two_factor").
 		Set("updated_at = EXCLUDED.updated_at").
 		Exec(ctx)
 

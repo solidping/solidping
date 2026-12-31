@@ -44,6 +44,7 @@ create table if not exists sso_connections (
   secret_reminded_at  timestamptz,
   join_role           text        not null default 'user' check (join_role in ('viewer', 'user')),
   join_mode           text        not null default 'auto' check (join_mode in ('auto', 'approval')),
+  provider_two_factor boolean     not null default false,
   created_at          timestamptz not null default now(),
   updated_at          timestamptz not null default now()
 );
@@ -58,6 +59,7 @@ comment on column sso_connections.draft_tested_at is 'Last test sign-in that suc
 comment on column sso_connections.secret_reminded_at is 'Last email saying that the live secret expires. NULL when none was sent for this secret.';
 comment on column sso_connections.join_role is 'Role of the people who join the organization by signing in: viewer or user. Not used for the server.';
 comment on column sso_connections.join_mode is 'What the first sign-in of a person of a verified domain does: auto (they join) or approval (they ask an admin). Not used for the server.';
+comment on column sso_connections.provider_two_factor is 'The provider asks for a second factor: signing in with it meets the two-factor requirement of the organization. Declared by an owner, SolidPing cannot check it. Not used for the server.';
 create unique index if not exists uq_sso_connections_org on sso_connections (organization_uid);
 create unique index if not exists uq_sso_connections_server on sso_connections ((organization_uid is null)) where organization_uid is null;
 

@@ -395,7 +395,7 @@ type LookupResponse struct {
 // Lookup finds the connection of the domain of an address. The answer depends
 // on the domain only, never on whether the account exists.
 func (s *Service) Lookup(ctx context.Context, address string) (*LookupResponse, error) {
-	domain, err := s.DB.GetVerifiedOrgDomain(ctx, emailDomain(address))
+	domain, err := s.DB.GetVerifiedOrgDomain(ctx, auth.MailDomain(address))
 	if err != nil {
 		return nil, ErrNoConnection
 	}

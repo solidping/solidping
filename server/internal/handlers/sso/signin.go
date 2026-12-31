@@ -13,7 +13,6 @@ import (
 	"github.com/fclairamb/solidping/server/internal/audit"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
-	"github.com/fclairamb/solidping/server/internal/domainverify"
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
 	"github.com/fclairamb/solidping/server/internal/idp"
 )
@@ -78,23 +77,9 @@ func (d *decision) action() accountAction {
 	}
 }
 
-func emailDomain(address string) string {
-	at := strings.LastIndex(address, "@")
-	if at < 0 {
-		return ""
-	}
-
-	name, err := domainverify.Normalize(address[at+1:])
-	if err != nil {
-		return ""
-	}
-
-	return name
-}
-
 // onOwnDomain reports whether the address is on a domain the organization proved.
 func (s *Service) onOwnDomain(ctx context.Context, orgUID, address string) (bool, error) {
-	name := emailDomain(address)
+	name := auth.MailDomain(address)
 	if name == "" {
 		return false, nil
 	}
@@ -175,7 +160,7 @@ func (s *Service) checkPerson(
 	}
 
 	if !own {
-		return &refusal{Reason: ReasonEmailOutside, Detail: emailDomain(person.Email)}, nil
+		return &refusal{Reason: ReasonEmailOutside, Detail: auth.MailDomain(person.Email)}, nil
 	}
 
 	// A personal Google account can carry a work address, and keeps it after
@@ -345,7 +330,7 @@ func (s *Service) apply(
 
 	switch {
 	case created:
-		account, err := s.Auth.CreateSSOUser(ctx, person.Email, person.Name, "")
+		account, err := s.Auth.CreateSSOUser(ctx, connection, person.Email, person.Name, "")
 		if err != nil {
 			return nil, err
 		}

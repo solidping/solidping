@@ -266,5 +266,21 @@
     "body": "Sekret klienta {provider} wygasa {date}. Potem nikt nie zaloguje się przez {provider}.",
     "fix": "Utwórz nowy sekret klienta u dostawcy tożsamości, a następnie wpisz go w ustawieniach. Obecny pozostaje w użyciu, dopóki nie przetestujesz i nie aktywujesz nowego.",
     "cta": "Otwórz ustawienia dostawcy tożsamości"
+  },
+  "accountManaged": {
+    "subject": "{org} zarządza teraz Twoim kontem SolidPing",
+    "preheader": "Od teraz loguj się przez {provider}.",
+    "title": "Zaloguj się przez {provider}",
+    "body": "{org} zarządza teraz kontami SolidPing w domenie {domain}, w tym Twoim. Od teraz logujesz się przez {provider}: hasło ani inny przycisk logowania nie otwiera już Twojego konta.",
+    "kept": "Twoje organizacje, ustawienia i tokeny API pozostają bez zmian.",
+    "contact": "Zarządzanie włączyła osoba: {person}. Może odpowiedzieć na Twoje pytania.",
+    "cta": "Zaloguj się przez {provider}",
+    "owner": "Jako właściciel {org} możesz też logować się hasłem z uwierzytelnianiem dwuskładnikowym lub kluczem dostępu (passkey), na przykład gdy {provider} nie działa."
+  },
+  "accountManagedReset": {
+    "subject": "Zaloguj się do SolidPing przez {provider}",
+    "preheader": "Hasło nie otwiera Twojego konta.",
+    "body": "Poproszono o nowe hasło do SolidPing. {org} zarządza kontami w domenie {domain}, więc Twoje konto otwiera się przez {provider}, a nie hasłem.",
+    "ignore": "Jeśli to nie Twoja prośba, możesz zignorować tę wiadomość. Nic się nie zmieni."
   }
 }
