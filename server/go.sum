@@ -181,8 +181,8 @@ github.com/docker/go-connections v0.8.2 h1:9d9DEokx5W7qlr0shkFXIxEA7+TTD+llwzcyk
 github.com/docker/go-connections v0.8.2/go.mod h1:no1qkHdjq7kLMGUXYAduOhYPSJxxvgWBh7ogVvptn3Q=
 github.com/docker/go-units v0.5.0 h1:69rxXcBk27SvSaaxTtLh/8llcHD8vYHT7WSdRZ/jvr4=
 github.com/docker/go-units v0.5.0/go.mod h1:fgPhTUdO+D/Jk86RDLlptpiXQzgHJF7gydDDbaIK4Dk=
-github.com/dop251/goja v0.0.0-20261230221936-7d7fc5d13c9e h1:jbFvakj9XcIzf+wed/eSjrXKiuTtGxpBexIXpo4Km3U=
-github.com/dop251/goja v0.0.0-20261230221936-7d7fc5d13c9e/go.mod h1:ZaV6lqklXZPjpirFUQxR/hRDHNY+nl5JQF4b2is8JZ4=
+github.com/dop251/goja v0.0.0-20261231123138-920737dd7ef2 h1:g3QaJ8tNftkpshrD4i6fpH27pcBKJ9rs66iCVDEOZxU=
+github.com/dop251/goja v0.0.0-20261231123138-920737dd7ef2/go.mod h1:ZaV6lqklXZPjpirFUQxR/hRDHNY+nl5JQF4b2is8JZ4=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=
 github.com/dustin/go-humanize v1.1.0/go.mod h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI=
 github.com/eapache/go-resiliency v1.7.0 h1:n3NRTnBn5N0Cbi/IeOHuQn9s2UwVUH7Ga0ZWcP+9JTA=
