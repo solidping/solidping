@@ -1,0 +1,167 @@
+---
+model: opus
+effort: xhigh
+---
+
+# Give each organization its own identity provider, and let it manage the accounts of its domain
+
+**Status:** backlog, direction agreed on 2026-12-31. Move it to `specs/todos/` to start.
+Follows `specs/done/2026/12/2026-12-30-02-org-enforced-sso.md`. Prerequisite of SCIM on the
+hosted service (solidping/solidping#1912).
+
+## Problem
+
+OIDC, SAML and LDAP are configured once for the whole server. That fits a self-hosted server used by
+one company. On the hosted service, a customer cannot connect their own provider, so they can neither
+require it nor cut somebody's access from it.
+
+Opening the server-wide code to each organization as it is would be an account takeover:
+
+- An account is global and found by email. Whoever runs an identity provider can make it assert any
+  email, so an organization could sign in to the account of anybody, in every organization of that person.
+- `user_providers` is unique on `(provider_type, provider_id)`, without the issuer. Two providers that use
+  the same `sub` would share one account.
+
+## Decisions (2026-12-31)
+
+- One OIDC connection per organization, tied to domains the organization proved it owns. SAML later, if
+  somebody needs it. The server-wide providers do not change.
+- Once an organization **manages** a domain, every account of that domain signs in through its
+  provider, in every organization, whether or not the account is a member.
+- What a session opens depends on the email of the account:
+
+| Account | Sign-in | What the session opens |
+|---|---|---|
+| On a verified domain of the organization | The connection; the only way in once the domain is managed | The whole account |
+| Outside it (a contractor) | The connection for this organization, their usual method elsewhere | This organization only |
+
+- Verifying a domain and managing its accounts are two steps: the first never locks anybody out.
+- Available on every plan and self-hosted (default taken from SCIM, still to be confirmed).
+
+Why the whole account for the first row: whoever controls the mail of a domain can already reset the
+passwords of its accounts. A second factor of the account is still asked, and the other organizations keep
+their own single sign-on and two-factor requirements.
+
+## Proposal
+
+### 1. Verified domains
+
+- `org_domains`: domain, token, `verified_at`, `last_checked_at`, failures, `managed_from`.
+- Proof: a TXT record on `_solidping-challenge.acme.com` holding the token. A new lookup:
+  `internal/domainverify` only knows CNAME.
+- Refused: free mail domains (`isFreeMailDomain`) and public suffixes. Exact match: `eu.acme.com` is proved
+  on its own. Compare in lower case and in punycode.
+- One organization per domain, enforced by a partial unique index on the verified rows. Another organization
+  can take the domain only when its own record is found and the first one is gone.
+- Checked again every day. Three days of failures: the owners get an email. Fourteen days: the domain is no
+  longer verified nor managed, and its accounts go back to the usual methods.
+
+### 2. The connection
+
+- `org_sso_connections`: name, issuer, client ID, client secret (sealed like the other credentials), scopes,
+  claim names. Owners only, never with an API token.
+- Discovery, keys, token and userinfo requests go through `internal/egress`, over HTTPS, with a timeout and a
+  size limit: the issuer is an address chosen by a customer. The provider cache is per connection.
+- One callback per connection, `/api/v1/auth/sso/{connectionUid}/callback`, so that the answer of one provider
+  can never be read as the answer of another. The state carries the connection. PKCE and a nonce.
+- `user_providers` gets a nullable `connection_uid`: unique on `(connection_uid, provider_id)` when it is set,
+  on `(provider_type, provider_id)` otherwise.
+- The email is trusted because its domain is verified, not because the provider says so. Entra ID sends no
+  `email_verified`: accept its absence, refuse an explicit `false`.
+
+### 3. Signing in
+
+- "Single sign-on" on the sign-in page asks for the email and sends the person to the connection of its domain.
+  The answer depends on the domain only, never on whether the account exists. The sign-in page of the
+  organization shows its connection directly.
+- The first sign-in of an address of a verified domain creates the account and the membership, as `user`,
+  within the seat limit. Over it, a membership request, as today.
+- An existing account of the domain is linked. When its email was never verified, its password, passkeys,
+  provider links, sessions and API tokens are dropped first: somebody else may have created it.
+- A contractor needs an invitation, which proves their email. They sign in with their usual method, then confirm
+  the link to the connection. The connection alone never creates nor links an account outside its domains.
+
+### 4. What a session opens
+
+- The session records its connection next to `Claims.SignInMethod` (new method `org_oidc`), and keeps it like
+  the method: refresh, organization switch, two-factor steps, handoff, mobile app.
+- Outside the domain, `OrgGateForSlug` refuses every other organization (403 `SSO_SESSION_LIMITED`), and the
+  account routes are refused as `patForbiddenRoutes` does for API tokens: password, email, passkeys, two-factor,
+  providers, account export and deletion. The rule is evaluated on each request, so losing the domain narrows the
+  open sessions.
+- `requiredSsoProviders` accepts `org`, the organization's own connection. `oidc` keeps meaning the server's.
+
+### 5. Managing the accounts of a domain
+
+- A switch per domain, for an owner whose session was opened with the connection. Before turning it on, the
+  dashboard shows how many accounts are concerned. It names the members only: the others are a count.
+- It applies 14 days later. Each person gets an email with the date and the way to move what is theirs to another
+  address: change the email of the account, or make a second account owner of a personal organization. It applies
+  at once when no concerned account belongs to another organization.
+- From that date, for every account of the domain:
+  - A session opened another way is refused, everywhere, including the ones already open
+    (403 `SSO_REQUIRED`, with the address of the connection).
+  - Password, provider and passkey sign-in, sign-up, password reset and invitations with a password are refused, and
+    offer the connection instead.
+  - The email cannot be changed by the person, and no account can take an address of the domain by an email change.
+  - Existing API tokens keep working, as in the requirement of an organization. Creating one needs an accepted
+    session.
+- Provider down: the owners of the organization that manages the domain sign in with a passkey, or a password plus an
+  authenticator app. The settings warn when no owner can. A super admin can turn the switch off.
+- Turning it off gives the usual methods back; passwords were kept.
+- The connection cannot be deleted while it manages a domain. Deleting the organization releases its domains.
+
+### 6. The rest
+
+- Audit: domain verified, lost, managed or released; connection created, changed or deleted; account linked.
+- Dashboard: domains and connection in the organization settings, the sign-in page, the emails, every language.
+- Docs page for Okta, Entra ID, Google Workspace and Keycloak. Routes in `openapi.yaml`.
+- `wiki/features/sso.md` and `wiki/database-model/auth.md`.
+
+## Traps
+
+- **Super admins.** A connection never links, signs in nor manages a super admin's account, whatever its domain:
+  the provider of a customer would open the whole server. The server's group claims (`super_admin_groups`,
+  `org_admin_groups`) never read a token of a connection.
+- **`oidc` is not `org_oidc`.** Reusing the method would let the provider of one organization satisfy the
+  requirement of another.
+- **`CompleteOrgLogin` joins other organizations** by email pattern, and falls back to a personal one. Neither may
+  happen in a session limited to one organization.
+- **Every way in.** Password, LDAP, passkey, each provider, sign-up, invitation, password reset, device and app
+  sign-in, MCP authorization, impersonation. Check the managed domain where a session is used, next to
+  `OrgGateForSlug`, and not in each connector. Routes without an organization need it too.
+
+## Order
+
+1. Verified domains, the connection, and sign-in for the accounts of the domain.
+2. Managed accounts.
+3. Contractors, with the session limited to one organization.
+4. SCIM on the hosted service, limited to the verified domains and to people who accepted an invitation.
+
+Until step 3, an account outside the domains is refused by the connection.
+
+## Acceptance criteria
+
+- [ ] A provider that asserts an email outside the verified domains opens and creates nothing.
+- [ ] Two connections with the same `sub` open two accounts.
+- [ ] Verifying a domain changes nothing for its accounts.
+- [ ] Once managed, an account of the domain that is not a member is refused with a password, GitHub and a
+      passkey, on its other organizations too, open sessions included, and gets in with the connection.
+- [ ] That session opens the other organizations of the account, except those with a requirement it does not meet.
+- [ ] The session of a contractor opens no other organization and no account route, after a refresh and an
+      organization switch too.
+- [ ] A super admin whose email is on a managed domain is neither managed nor signed in by the connection.
+- [ ] An account created on the domain without a verified email loses its password and tokens when linked.
+- [ ] Provider down: an owner with a passkey gets in, a member does not.
+- [ ] A domain whose record disappears warns the owners, then stops being managed.
+- [ ] On the hosted service, an issuer on a private address is refused.
+- [ ] An E2E test covers the domain, the connection, the switch and a refused password.
+- [ ] Run against real Okta and Entra ID tenants.
+
+## Open questions
+
+- 14 days of notice: right length, or chosen by the owner? Recommended: fixed.
+- A company with several organizations: only the one holding the domain can require the connection. Letting the
+  others accept it can wait for a request.
+- The person who leaves loses the personal organization they kept under their work address. The notice covers those
+  who were there before; for later ones, recommended: no personal organization is created for a managed account.
