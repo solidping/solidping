@@ -139,7 +139,9 @@ func authConfirmRegistrationAction(ctx context.Context, cmd *cli.Command) error 
 
 	// A raw body: the generated client only gets the password field at its next
 	// regeneration (wiki/conventions/generated-client.md).
-	body, _ := json.Marshal(map[string]string{"token": token, "password": password}) // cannot fail on strings
+	body, _ := json.Marshal(map[string]string{ //nolint:errchkjson // strings always encode
+		"token": token, "password": password,
+	})
 
 	apiClient, err := publicAPIClient(cliCtx)
 	if err != nil {

@@ -247,7 +247,8 @@ func TestSignupCarriesPreferences(t *testing.T) {
 		_, err = f.svc.Register(ctx, RegisterRequest{Email: "plain@acme.com", Password: "supersecret123"})
 		r.NoError(err)
 
-		_, err = f.svc.ConfirmRegistration(ctx, proven(extractRegistrationConfirmToken(t, ctx, f.db, "plain@acme.com"), "supersecret123"))
+		_, err = f.svc.ConfirmRegistration(ctx, proven(
+			extractRegistrationConfirmToken(t, ctx, f.db, "plain@acme.com"), "supersecret123"))
 		r.NoError(err)
 
 		plain, err := f.db.GetUserByEmail(ctx, "plain@acme.com")

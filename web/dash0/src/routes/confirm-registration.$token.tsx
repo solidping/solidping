@@ -5,7 +5,7 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, KeyRound, Loader2 } from "lucide-react";
 import { AuthSplitLayout } from "@/components/layout/auth-split-layout";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -136,9 +136,14 @@ function ConfirmRegistrationPage() {
               <CardTitle className="text-2xl">{t("confirm.confirmed")}</CardTitle>
             </>
           ) : askPassword ? (
-            <CardTitle className="text-2xl" asChild>
-              <h1>{t("confirm.passwordTitle")}</h1>
-            </CardTitle>
+            <>
+              <div className="flex justify-center mb-4">
+                <KeyRound className="h-12 w-12 text-primary" />
+              </div>
+              <CardTitle className="text-2xl" asChild>
+                <h1>{t("confirm.passwordTitle")}</h1>
+              </CardTitle>
+            </>
           ) : (
             <>
               <div className="flex justify-center mb-4">

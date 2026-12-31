@@ -237,7 +237,7 @@ func TestRegisterHandlerTakenEmailIsByteIdenticalToNewSignup(t *testing.T) {
 	nonces := make([]string, 0, 2)
 
 	for _, rec := range []*httptest.ResponseRecorder{takenRec, newRec} {
-		cookies := rec.Result().Cookies() //nolint:bodyclose // a recorder has no connection
+		cookies := rec.Result().Cookies()
 		r.Len(cookies, 1)
 
 		cookie := cookies[0]

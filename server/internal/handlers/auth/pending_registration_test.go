@@ -961,7 +961,7 @@ func (b *browser) post(
 	rec := httptest.NewRecorder()
 	require.NoError(t, call(rec, req))
 
-	b.cookies = append(rec.Result().Cookies(), b.cookies...) //nolint:bodyclose // a recorder has no connection
+	b.cookies = append(rec.Result().Cookies(), b.cookies...)
 
 	return rec
 }
@@ -971,7 +971,8 @@ func (b *browser) signUp(t *testing.T, password string, header ...string) string
 	t.Helper()
 
 	known := b.w.confirmTokens(t, pendingAddress)
-	rec := b.post(t, "register", RegisterRequest{Email: pendingAddress, Password: password}, b.w.handler.Register, header...)
+	form := RegisterRequest{Email: pendingAddress, Password: password}
+	rec := b.post(t, "register", form, b.w.handler.Register, header...)
 	require.Equal(t, http.StatusOK, rec.Code)
 
 	return b.w.newToken(t, pendingAddress, known)
