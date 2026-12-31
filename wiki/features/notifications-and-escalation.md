@@ -283,6 +283,18 @@ Other direct channels of a step are not retried. An `all_admins` target writes
 `no_admins` only when the org has no admin, `admins_unreachable` when nothing
 could be tried.
 
+### Escalation targets stay inside the organization
+
+`escalationtarget.Check` is the one rule: a user target is a current member and
+not a service account, a schedule or channel is the organization's own. The
+policy API applies it to every step it saves (a missing and a foreign target get
+the same `VALIDATION_ERROR`), the step job again before each target, and the
+person a schedule resolves to must pass it too. A refused target gets a
+`skipped` audit row and an `incident.escalation_failed` event, neither naming
+it: `target_not_in_organization`, `on_call_user_not_in_organization`,
+`target_is_service_account` or `target_lookup_failed`. On-call mentions in
+channel messages and the paging coverage follow the same rule.
+
 ### Ack/unack/comment reach
 
 Two destination classes, and they are NOT the same set. **Channels** are the
