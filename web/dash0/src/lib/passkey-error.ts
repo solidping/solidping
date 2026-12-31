@@ -20,6 +20,14 @@ import { WebAuthnError } from "@simplewebauthn/browser";
 
 export type PasskeyErrorKind = "cancelled" | "domainMismatch" | "failed" | "other";
 
+/**
+ * Whether the ceremony ended because its abort signal fired, which
+ * @simplewebauthn/browser does to the running ceremony when another starts.
+ */
+export function isPasskeyAbort(err: unknown): boolean {
+  return err instanceof WebAuthnError && err.code === "ERROR_CEREMONY_ABORTED";
+}
+
 export function classifyPasskeyError(err: unknown): PasskeyErrorKind {
   if (err instanceof Error && err.name === "NotAllowedError") return "cancelled";
   if (err instanceof WebAuthnError) {

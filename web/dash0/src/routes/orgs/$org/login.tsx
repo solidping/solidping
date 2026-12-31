@@ -56,7 +56,7 @@ import {
   browserSupportsWebAuthnAutofill,
 } from "@simplewebauthn/browser";
 import { beginPasskeyLogin, finishPasskeyLogin } from "@/api/passkeys";
-import { classifyPasskeyError } from "@/lib/passkey-error";
+import { classifyPasskeyError, isPasskeyAbort } from "@/lib/passkey-error";
 import {
   isOAuthAuthorizeReturnTo,
   isSSOLinkReturnTo,
@@ -642,6 +642,8 @@ function LoginPage() {
         routeResult(result);
       } catch (err) {
         if (cancelled) return;
+        // The passkey button replaced this ceremony with its own: intended.
+        if (explicitPasskeyLoginStarted.current && isPasskeyAbort(err)) return;
         const kind = classifyPasskeyError(err);
         // Conditional UI is best-effort; log only in dev console. Stay quiet on
         // user-cancel and on a domain mismatch (a misconfigured RP ID would
