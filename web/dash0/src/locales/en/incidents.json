@@ -253,7 +253,8 @@
   "rollup": {
     "causedByActive": "Rolled up under <strong>{{parent}}</strong> incident — paging is suppressed while the root cause is open.",
     "parentLoading": "the root-cause incident",
-    "causedByPast": "This incident was rolled up under {{parent}} until {{resolvedAt}}. Paging fired then.",
+    "causedByPast": "This incident was rolled up under <strong>{{parent}}</strong> until {{resolvedAt}}. Paging fired then.",
+    "causedByDegraded": "This check was degraded before it went down. <cause>See the degraded incident</cause>.",
     "blastRadiusTitle": "Blast radius ({{count}} affected)",
     "blastRadiusFooter": "Paging will fire on any child still down when this incident resolves.",
     "blastRadiusEmpty": "No child incidents currently rolled up under this one.",
