@@ -3,7 +3,9 @@ package heartbeat
 import (
 	"context"
 	"crypto/subtle"
+	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -276,18 +278,28 @@ func (s *Service) Receive(ctx context.Context, req *Request) error {
 	return s.recordBeat(ctx, org, check, req)
 }
 
-// resolveCheck maps <org>/<identifier> to a live heartbeat check.
+// resolveCheck maps <org>/<identifier> to a live heartbeat check. "Not found" is
+// only for a row that is not there: a sender that is told so while the database
+// is away believes its URL is wrong, and does not retry.
 func (s *Service) resolveCheck(
 	ctx context.Context, orgSlug, identifier string,
 ) (*models.Organization, *models.Check, error) {
 	org, err := s.db.GetOrganizationBySlug(ctx, orgSlug)
-	if err != nil {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil, ErrOrganizationNotFound
 	}
 
+	if err != nil {
+		return nil, nil, fmt.Errorf("get organization: %w", err)
+	}
+
 	check, err := s.db.GetCheckByUidOrSlug(ctx, org.UID, identifier)
-	if err != nil || check == nil {
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && check == nil) {
 		return nil, nil, ErrCheckNotFound
+	}
+
+	if err != nil {
+		return nil, nil, fmt.Errorf("get check: %w", err)
 	}
 
 	if checkerdef.CheckType(check.Type) != checkerdef.CheckTypeHeartbeat {

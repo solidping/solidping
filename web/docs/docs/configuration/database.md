@@ -99,6 +99,8 @@ A query that waits longer than `SP_DB_READ_TIMEOUT` (default `10s`) for Postgres
 SP_DB_READ_TIMEOUT=30s
 ```
 
+A Postgres that restarts, or refuses connections, gets the same 503: a client that retries on 5xx, a heartbeat sender for example, can send its request again.
+
 A request has a budget of its own (30 seconds by default). When it runs out, the API answers **504 `REQUEST_TIMEOUT`**. *Since v0.79*, the server logs one `Request timed out, answering 504` line for it, which says what the request was waiting for:
 
 - `statements_running` is the number of SQL statements that were running, or waiting for a connection. `statement_operation`, `statement_table` and `statement_elapsed` describe the oldest one. With `0`, the request was waiting for something other than the database.

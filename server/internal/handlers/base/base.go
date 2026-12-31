@@ -419,7 +419,8 @@ func (h *HandlerBase) WriteErrorErr(
 //
 // Two kinds of error are not server faults and answer otherwise: the echo of
 // the request's own context having ended (504 or 499, see EndedContextStatus;
-// middleware.RequestTimeout logs the 504), and a slow database (503).
+// middleware.RequestTimeout logs the 504), and a slow or restarting database
+// (503).
 func (h *HandlerBase) WriteInternalError(writer http.ResponseWriter, req *http.Request, err error) error {
 	switch EndedContextStatus(req.Context(), err) {
 	case http.StatusGatewayTimeout:
@@ -431,15 +432,17 @@ func (h *HandlerBase) WriteInternalError(writer http.ResponseWriter, req *http.R
 	}
 
 	if kind := TransientDBErrorKind(err); kind != "" {
-		h.log().WarnContext(req.Context(), "Database too slow, answering 503", "kind", kind, "path", req.URL.Path)
+		h.log().WarnContext(req.Context(), "Database unavailable or too slow, answering 503",
+			"kind", kind, "path", req.URL.Path)
 		writer.Header().Set("Retry-After", strconv.Itoa(transientRetryAfterSeconds))
 
-		return h.writeJSONError(
+		// No detail: the text of a connection error holds the address of the
+		// database, and this also answers unauthenticated endpoints.
+		return h.WriteError(
 			writer,
 			http.StatusServiceUnavailable,
 			ErrorCodeServiceBusy,
 			"The service is busy, please try again in a few seconds",
-			err,
 		)
 	}
 
