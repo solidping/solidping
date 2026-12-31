@@ -243,3 +243,58 @@ func TestOrgSettingsSessionMaxDurationRoundTrip(t *testing.T) {
 	r.NoError(err)
 	r.Nil(settings.SessionMaxDurationSeconds)
 }
+
+// TestConnectionSessionEnds: without SCIM, nothing tells that somebody was
+// disabled at the provider. A session opened with the connection of an
+// organization ends 7 days after the sign-in even when it is used every day, or
+// after the session length of that organization.
+func TestConnectionSessionEnds(t *testing.T) {
+	t.Parallel()
+
+	day := 24 * time.Hour
+
+	for name, test := range map[string]struct {
+		length time.Duration // of the organization, none when zero
+		method func(connection *models.SSOConnection) string
+		want   time.Duration // after the sign-in, the idle window when zero
+	}{
+		"by default":                {want: 7 * day},
+		"a shorter length":          {length: 12 * time.Hour, want: 12 * time.Hour},
+		"a longer length":           {length: 9 * day, want: 9 * day},
+		"another way of signing in": {method: func(*models.SSOConnection) string { return "password" }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+			svc, dbSvc, ctx := setupAuthTestService(t)
+
+			org := models.NewOrganization("acme", "Acme")
+			r.NoError(dbSvc.CreateOrganization(ctx, org))
+
+			connection := models.NewSSOConnection(org.UID, "Acme SSO")
+			r.NoError(dbSvc.SaveSSOConnection(ctx, connection))
+
+			if test.length > 0 {
+				r.NoError(dbSvc.SetOrgParameter(ctx, org.UID, string(systemconfig.KeySessionMaxDuration),
+					int(test.length.Seconds()), false))
+			}
+
+			method := AuthMethodOrgOIDC + ":" + connection.UID
+			if test.method != nil {
+				method = test.method(connection)
+			}
+
+			// The session was opened 5 days ago, and is used now.
+			signedIn, idle := time.Now().Add(-5*day), time.Now().Add(30*day)
+			got := svc.capConnectionSession(ctx, sessionSignIn{at: signedIn.Unix(), method: method}, idle)
+
+			if test.want == 0 {
+				r.Equal(idle, got)
+
+				return
+			}
+
+			r.WithinDuration(signedIn.Add(test.want), got, time.Second)
+		})
+	}
+}

@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -12,6 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/egress"
+	"github.com/fclairamb/solidping/server/internal/idp"
 	"github.com/fclairamb/solidping/server/internal/idp/idptest"
 )
 
@@ -742,4 +745,51 @@ func TestSSOConnectionIsForOwners(t *testing.T) {
 
 	status, _ := env.call(http.MethodGet, idpPath, token, ``)
 	require.Equal(t, http.StatusForbidden, status)
+}
+
+// The groups of the provider of an organization give no role on the server, nor
+// in the organization: only the provider of the server has such settings.
+func TestSSOGroupsOfAnOrganizationGiveNoRole(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	env := newSSOConnection(t)
+
+	draft := env.must(http.StatusOK, http.MethodPut, idpPath+"/draft",
+		`{"settings":{"preset":"okta","issuer":"`+env.provider.Issuer()+`","clientId":"`+idptest.ClientID+`",`+
+			`"groupsClaim":"groups","superAdminGroups":"admins","orgAdminGroups":"admins"}}`)
+	r.NotContains(fmt.Sprint(draft), "admins")
+
+	claims := person("alice-1", "alice@acme.com")
+	claims["groups"] = []string{"admins"}
+	env.provider.SignInAs(claims)
+
+	r.NotContains(env.test(), "roles")
+	env.must(http.StatusOK, http.MethodPost, idpPath+"/activate", ``)
+
+	alice := userUID(env.session(env.signIn("")))
+	user, err := env.server.dbService.GetUser(t.Context(), alice)
+	r.NoError(err)
+	r.False(user.SuperAdmin)
+
+	member, err := env.server.dbService.GetMemberByUserAndOrg(t.Context(), alice, env.org.UID)
+	r.NoError(err)
+	r.Equal(models.MemberRoleUser, member.Role)
+}
+
+// A server that refuses private targets does not call a provider on its own
+// network for an organization. The hosted service is one.
+func TestSSOProviderOnAPrivateNetwork(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	env := newSSOConnection(t)
+	env.server.sso.Providers = idp.NewClient(egress.New(false))
+
+	for _, issuer := range []string{"https://10.0.0.5", "https://127.0.0.1:1/realms/acme", "https://[::1]:1"} {
+		out := env.must(http.StatusUnprocessableEntity, http.MethodPut, idpPath+"/draft", draftBody(issuer, "secret"))
+		fields, _ := out["fields"].([]any)
+		r.Len(fields, 1)
+
+		field, _ := fields[0].(map[string]any)
+		r.Equal("ISSUER_PRIVATE_ADDRESS", field["code"], issuer)
+	}
 }

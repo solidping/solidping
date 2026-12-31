@@ -296,6 +296,15 @@ func TestSSOManagedAccountSignsInWithTheConnection(t *testing.T) {
 	status, _ = env.request(http.MethodGet, "/api/v1/orgs/hobby/checks", token, nil)
 	r.Equal(http.StatusOK, status)
 
+	// It does not stand for the provider that another organization requires.
+	r.NoError(env.server.dbService.SetOrgParameter(
+		t.Context(), env.hobby.UID, models.ParamKeyAuthRequiredSSOProviders, "saml", false))
+	status, out = env.request(http.MethodGet, "/api/v1/orgs/hobby/checks", token, nil)
+	r.Equal(http.StatusForbidden, status)
+	r.Equal("SSO_REQUIRED", out["code"])
+	r.NoError(env.server.dbService.SetOrgParameter(
+		t.Context(), env.hobby.UID, models.ParamKeyAuthRequiredSSOProviders, "", false))
+
 	// Everything is back once nobody manages the account.
 	env.manage(false)
 	env.signInWithPassword("bob@acme.com", "")

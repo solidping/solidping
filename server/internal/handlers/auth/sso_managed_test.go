@@ -4,6 +4,7 @@ package auth_test
 // authenticator. The others are in internal/app/sso_managed_api_test.go.
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
+	"github.com/fclairamb/solidping/server/internal/handlers/base"
 )
 
 // managedWorld is a stepUpWorld whose "strict" org has a provider, and manages
@@ -187,4 +189,54 @@ func TestManagedAccountSkipsPasswordRotation(t *testing.T) {
 	r.NoError(err)
 	status, code := w.checks(w.relaxed.Slug, login.AccessToken)
 	r.Equal(http.StatusOK, status, code)
+}
+
+// TestRequiringTheConnectionWithAWayIn: whoever keeps a way in can require the
+// connection from a session that it did not open, which a super admin has to: the
+// connection never signs one in.
+func TestRequiringTheConnectionWithAWayIn(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		role       models.MemberRole
+		superAdmin bool
+		method     string
+		mfa        bool
+		allowed    bool
+	}{
+		"owner, passkey":             {models.MemberRoleOwner, false, "passkey", true, true},
+		"owner, password and code":   {models.MemberRoleOwner, false, "password", true, true},
+		"owner, password alone":      {models.MemberRoleOwner, false, "password", false, false},
+		"admin, passkey":             {models.MemberRoleAdmin, false, "passkey", true, false},
+		"super admin, passkey":       {models.MemberRoleUser, true, "passkey", true, true},
+		"super admin, password only": {models.MemberRoleUser, true, "password", false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+			w := newManagedWorld(t)
+			user, _ := w.member("alice@acme.com", false)
+			r.NoError(w.dbSvc.UpdateUser(t.Context(), user.UID, &models.UserUpdate{SuperAdmin: &test.superAdmin}))
+
+			member, err := w.dbSvc.GetMemberByUserAndOrg(t.Context(), user.UID, w.strict.UID)
+			r.NoError(err)
+			r.NoError(w.dbSvc.UpdateOrganizationMember(
+				t.Context(), member.UID, models.OrganizationMemberUpdate{Role: &test.role}))
+
+			ctx := context.WithValue(t.Context(), base.ContextKeyClaims,
+				&auth.Claims{UserUID: user.UID, SignInMethod: test.method, MFA: test.mfa})
+			required := []string{"org"}
+			settings, err := w.svc.UpdateOrgSettings(ctx, w.strict.Slug,
+				auth.UpdateOrgSettingsRequest{RequiredSSOProviders: &required})
+
+			if !test.allowed {
+				r.ErrorIs(err, auth.ErrSSORequiredForActor)
+
+				return
+			}
+
+			r.NoError(err)
+			r.Equal(required, settings.RequiredSSOProviders)
+		})
+	}
 }
