@@ -251,9 +251,7 @@ func TestSocketSupervisor_ReconnectsAfterRunContextError(t *testing.T) {
 	defer cancel()
 
 	// Shrink the backoff so the reconnect happens quickly in the test.
-	origBackoff := reconnectBackoff
-	reconnectBackoff = 10 * time.Millisecond
-	defer func() { reconnectBackoff = origBackoff }()
+	sup.reconnectBackoff = 10 * time.Millisecond
 
 	done := make(chan struct{})
 

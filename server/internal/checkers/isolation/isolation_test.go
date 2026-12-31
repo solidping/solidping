@@ -254,7 +254,7 @@ func TestExecuteFailures(t *testing.T) {
 	}{
 		{"panic", 20 * time.Second, checkerdef.StatusError, "panic: acme library bug"},
 		{"exit", 20 * time.Second, checkerdef.StatusError, "exited unexpectedly"},
-		{"memory", 60 * time.Second, checkerdef.StatusError, "memory limit"},
+		{"memory", 60 * time.Second, checkerdef.StatusError, memoryDeath},
 		{"hang", 200 * time.Millisecond, checkerdef.StatusTimeout, "did not report in time"},
 	}
 
@@ -265,7 +265,7 @@ func TestExecuteFailures(t *testing.T) {
 			r := require.New(t)
 			result := execute(t.Context(), t, kindPlain, &testConfig{Mode: tt.mode}, tt.timeout)
 			r.Equal(tt.want, result.Status, "%v", result.Output)
-			r.Contains(result.Output[checkerdef.OutputKeyError], tt.message)
+			r.Regexp(tt.message, result.Output[checkerdef.OutputKeyError])
 
 			if tt.want == checkerdef.StatusError {
 				r.Contains(result.Output[checkerdef.OutputKeyError], "the server's reply made the check fail")

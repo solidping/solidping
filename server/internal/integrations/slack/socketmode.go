@@ -14,13 +14,11 @@ import (
 	"github.com/fclairamb/solidping/server/internal/config"
 )
 
-// reconnectBackoff is how long the supervisor waits before re-dialing Slack
+// defaultReconnectBackoff is how long the supervisor waits before re-dialing Slack
 // after a connection error / clean disconnect. Slack's Socket Mode endpoint
 // itself reconnects automatically inside slack-go's Run loop; this backoff
 // only applies when Run() returns an error.
-//
-//nolint:gochecknoglobals // overridden by tests to keep the reconnect loop fast.
-var reconnectBackoff = 5 * time.Second
+const defaultReconnectBackoff = 5 * time.Second
 
 // Sentinel errors. Kept as package-level vars so they're addressable for
 // errors.Is and so err113 (no dynamic errors) is satisfied for status reporting.
@@ -54,6 +52,9 @@ type SlackSocketSupervisor struct { //nolint:revive // prefix is intentional dis
 	// dialClient lets tests inject a fake socketmode client (e.g. pointed at
 	// a httptest server). The default factory uses the real Slack endpoint.
 	dialClient func(appToken string) socketModeRunner
+
+	// reconnectBackoff is defaultReconnectBackoff, except in tests.
+	reconnectBackoff time.Duration
 
 	mu        sync.RWMutex
 	connected bool
@@ -94,9 +95,10 @@ func NewSlackSocketSupervisor(svc *Service, cfg *config.Config, log *slog.Logger
 	}
 
 	sup := &SlackSocketSupervisor{
-		svc: svc,
-		cfg: cfg,
-		log: log.With("component", "slack.SlackSocketSupervisor"),
+		svc:              svc,
+		cfg:              cfg,
+		log:              log.With("component", "slack.SlackSocketSupervisor"),
+		reconnectBackoff: defaultReconnectBackoff,
 	}
 	sup.dialClient = sup.defaultDialClient
 
@@ -170,7 +172,7 @@ func (s *SlackSocketSupervisor) Run(ctx context.Context) error {
 			s.recordError(errAppTokenMissing)
 			s.log.WarnContext(ctx, "Slack Socket Mode disabled: app_token is empty")
 
-			if !sleepOrDoneSocket(ctx, reconnectBackoff) {
+			if !sleepOrDoneSocket(ctx, s.reconnectBackoff) {
 				return ctx.Err()
 			}
 
@@ -182,7 +184,7 @@ func (s *SlackSocketSupervisor) Run(ctx context.Context) error {
 
 		s.setConnected(false)
 
-		if !sleepOrDoneSocket(ctx, reconnectBackoff) {
+		if !sleepOrDoneSocket(ctx, s.reconnectBackoff) {
 			return ctx.Err()
 		}
 	}
