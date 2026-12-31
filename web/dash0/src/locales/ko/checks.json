@@ -1190,6 +1190,7 @@
     "nothing": "없음",
     "silentSuffixParen": "(무음)",
     "silentSuffixDash": "- 무음",
+    "inherit": "상속",
     "inheritCurrently": "상속 - 현재: {{name}}",
     "policy": "에스컬레이션 정책",
     "policies": "정책",

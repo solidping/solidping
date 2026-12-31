@@ -466,7 +466,8 @@
         "retry": "签发新令牌",
         "waitingTitle": "4. 等待代理连接",
         "waitingDescription": "代理注册后会自动更新，无需刷新。",
-        "devicePress": "如果设备已等待超过 10 分钟，请按一下它的按钮，它会立即连接。"
+        "devicePress": "如果设备已等待超过 10 分钟，请按一下它的按钮，它会立即连接。",
+        "checkingNetworks": "正在检查它可以访问哪些网络…"
       },
       "setupDevice": {
         "title": "设置开发板",
@@ -687,7 +688,10 @@
       "agents": "代理：{{names}}",
       "setting": "为保持当前行为而需在代理上添加的设置：",
       "mismatchTitle": "此位置的代理访问范围不同",
-      "mismatch": "它们共用同一组检查，因此检查每次在无法访问其目标的代理上运行时都会失败。请为所有代理设置相同的 SP_AGENT_ALLOWED_NETWORKS。"
+      "mismatch": "它们共用同一组检查。当下列代理无法访问检查目标时，检查可能会在这些代理上失败。请在每个代理上设置此值，然后重启它：SolidPing 无法替您更改。",
+      "mismatchAgents": "需要更改的代理：{{names}}",
+      "mismatchRunOn": "或者在每个检查的设置中使用“{{runOn}}”，让本地网络的检查只在一个代理上运行。",
+      "mismatchBadge": "网络访问范围不同"
     }
   },
   "accessRedirect": {

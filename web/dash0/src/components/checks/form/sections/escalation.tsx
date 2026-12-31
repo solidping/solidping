@@ -15,11 +15,11 @@ import {
 import {
   useEscalationPolicies,
   useCreateEscalationPolicy,
-  useOrgSettings,
   type CheckGroup,
   type EscalationPolicy,
 } from "@/api/hooks";
 import { canOfferSilentEscalationShortcut } from "@/lib/demo";
+import { resolveInheritedEscalation } from "@/lib/inherited-escalation";
 
 // Sentinels for the two non-UID options. "" (empty escalationPolicyUid) is the
 // inherit state; Radix Select needs a non-empty value string, so we map it to
@@ -45,15 +45,16 @@ interface EscalationSelectProps {
   /** Current escalationPolicyUid: "" = inherit, or a policy UID. */
   value: string;
   onChange: (value: string) => void;
-  /** The check's currently-selected group (for the inherit resolution). */
+  /** The check's currently-selected group. Read by variant="check" only. */
   checkGroupUid?: string;
+  /** The group's currently-selected parent. Read by variant="group" only. */
+  parentGroupUid?: string;
+  /** Every check group; undefined while not loaded. */
   checkGroups?: CheckGroup[];
   /**
-   * "check" (default): inherit resolves check's group → org default → none.
-   * "group": this picker is editing a GROUP's own policy, which has no
-   * further group to inherit from — inherit resolves straight to the org
-   * default, skipping the group-resolution step. `checkGroupUid`/
-   * `checkGroups` are ignored in this variant.
+   * "check" (default): inherit resolves check's group → that group's parents →
+   * org default → none. "group": this picker is editing a GROUP's own policy,
+   * so the same chain starts at `parentGroupUid`.
    */
   variant?: "check" | "group";
   /**
@@ -81,16 +82,13 @@ export function EscalationSelect({
   value,
   onChange,
   checkGroupUid,
+  parentGroupUid,
   checkGroups,
   variant = "check",
   canCreatePolicy = true,
 }: EscalationSelectProps) {
   const { t } = useTranslation("checks");
   const { data: policies } = useEscalationPolicies(org);
-  // Org settings is admin-only; a non-admin editing a check simply won't see
-  // the org-default half of the inherit label (the query errors and we treat
-  // the default as unknown). The picker stays fully functional.
-  const { data: orgSettings } = useOrgSettings(org);
   const createPolicy = useCreateEscalationPolicy(org);
 
   const policyByUid = useMemo(() => {
@@ -99,23 +97,27 @@ export function EscalationSelect({
     return map;
   }, [policies]);
 
-  // Resolve what "Inherit" currently means. For a check, the group's policy
-  // wins, then the org default, then nothing — mirrors the server resolver
-  // (minus the check's own policy, which is what this picker overrides). For
-  // a group itself, there is no further group to resolve through: inherit
-  // goes straight to the org default.
-  const group =
-    variant === "check" && checkGroupUid
-      ? checkGroups?.find((g) => g.uid === checkGroupUid)
-      : undefined;
-  const inheritedUid =
-    (group?.escalationPolicyUid ?? undefined) ||
-    (orgSettings?.defaultEscalationPolicyUid ?? undefined) ||
-    undefined;
-  const inheritedPolicy = inheritedUid ? policyByUid.get(inheritedUid) : undefined;
-  const inheritedName = inheritedPolicy
-    ? `${inheritedPolicy.name}${isSilent(inheritedPolicy) ? ` ${t("escalation.silentSuffixParen")}` : ""}`
-    : t("escalation.nothing");
+  // What "Inherit" currently means: the server's precedence, minus the check's
+  // (or group's) own policy, which is what this picker overrides. Never claim
+  // "nothing" without having read every level: unknown is just "Inherit".
+  const inherited = resolveInheritedEscalation(
+    policies,
+    checkGroups,
+    variant === "group" ? parentGroupUid : checkGroupUid,
+  );
+  let inheritLabel = t("escalation.inherit");
+  if (inherited.kind === "none") {
+    inheritLabel = t("escalation.inheritCurrently", {
+      name: t("escalation.nothing"),
+    });
+  } else if (inherited.kind === "policy") {
+    const suffix = isSilent(inherited.policy)
+      ? ` ${t("escalation.silentSuffixParen")}`
+      : "";
+    inheritLabel = t("escalation.inheritCurrently", {
+      name: `${inherited.policy.name}${suffix}`,
+    });
+  }
 
   const selected = value ? policyByUid.get(value) : undefined;
   const selectValue = value ? value : INHERIT;
@@ -186,7 +188,7 @@ export function EscalationSelect({
   // label ourselves so it always reflects current state.
   const currentLabel =
     selectValue === INHERIT
-      ? t("escalation.inheritCurrently", { name: inheritedName })
+      ? inheritLabel
       : selected
         ? `${selected.name}${isSilent(selected) ? ` ${t("escalation.silentSuffixDash")}` : ""}`
         : undefined;
@@ -203,7 +205,7 @@ export function EscalationSelect({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={INHERIT} data-testid="escalation-option-inherit">
-            {t("escalation.inheritCurrently", { name: inheritedName })}
+            {inheritLabel}
           </SelectItem>
           {(policies ?? []).length > 0 && (
             <SelectGroup>

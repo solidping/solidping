@@ -44,10 +44,13 @@ type CheckJob struct {
 	// process of the same agent connected: it tells the late result of that
 	// lease from one that outlived its lease.
 	RevokedLeaseToken *string `bun:"revoked_lease_token"`
-	// StickyWorkerUID is the worker that holds the kept connection of a
-	// broker check (an `mqtt` check with shareConnection, spec 2026-12-13-07).
-	// While it is set, only that worker may claim the job until scheduled_at
-	// plus the lease margin. NULL for every other job.
+	// StickyWorkerUID is the worker the job is kept for: the one that holds
+	// the kept connection of a broker check (an `mqtt` check with
+	// shareConnection, spec 2026-12-13-07), or, in a private location, the
+	// agent that got a run another agent refused because of its own network
+	// setting (spec 2026-12-31-01). While it is set, only that worker may claim
+	// the job until scheduled_at plus the lease margin. NULL for every other
+	// job.
 	StickyWorkerUID *string `bun:"sticky_worker_uid"`
 	// AgentUID copies Check.AgentUID: only this agent may claim the job. Nil:
 	// any agent of the region (spec 2026-12-28-01).

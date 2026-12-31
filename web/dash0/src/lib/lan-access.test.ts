@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { AgentInfo } from "@/api/hooks";
-import { hasLanMismatch, lanSettingOf, locationLanSetting, needsLanSetting, normalizeLanSetting, refusesPublic } from "./lan-access";
+import {
+  hasLanMismatch, hasReportedLanAccess, lanMismatch, lanSettingOf, locationLanSetting, needsLanSetting, normalizeLanSetting, refusesPublic,
+} from "./lan-access";
 
 type Access = AgentInfo["lanAccess"];
 
@@ -58,6 +60,69 @@ describe("the access of a location", () => {
     expect(hasLanMismatch([agent(list("10.0.0.0/8", "fd00::/8")), agent(list("fd00::/8", "10.0.0.0/8"))])).toBe(false);
     expect(hasLanMismatch([agent(mode("all")), agent(list("public"))])).toBe(true);
     expect(hasLanMismatch([agent(mode("all")), agent(list("public"), { status: "revoked" })])).toBe(false);
+  });
+});
+
+describe("lanMismatch", () => {
+  const named = (name: string, access: Access, over: Partial<AgentInfo> = {}) =>
+    agent(access, { uid: name, name, version: "0.80.0", ...over });
+  const change = (...agents: AgentInfo[]) => {
+    const mismatch = lanMismatch(agents);
+    return mismatch && { setting: mismatch.setting, names: mismatch.agents.map((a) => a.name) };
+  };
+
+  it("names the agents that reach less, whichever came first", () => {
+    const wide = named("wide", mode("all"));
+    const narrow = named("narrow", list("public"));
+    expect(change(wide, narrow)).toEqual({ setting: "all", names: ["narrow"] });
+    expect(change(narrow, wide)).toEqual({ setting: "all", names: ["narrow"] });
+  });
+
+  it("says nothing for one agent, or the same access in another order", () => {
+    expect(change()).toBeUndefined();
+    expect(change(named("alone", list("public")))).toBeUndefined();
+    expect(
+      change(named("a", list("public", "10.0.0.0/8")), named("b", list("10.0.0.0/8", "public"))),
+    ).toBeUndefined();
+  });
+
+  it("joins what three agents reach", () => {
+    expect(
+      change(
+        named("a", list("public")),
+        named("b", list("public", "10.0.0.0/8")),
+        named("c", list("192.168.1.0/24", "public", "10.0.0.0/8")),
+      ),
+    ).toEqual({ setting: "public,10.0.0.0/8,192.168.1.0/24", names: ["a", "b"] });
+  });
+
+  it("leaves out a revoked agent and an ESP32 board", () => {
+    const wide = named("wide", mode("all"));
+    expect(change(wide, named("gone", list("public"), { status: "revoked" }))).toBeUndefined();
+    expect(change(named("lan", list("private")), named("board", null, board))).toBeUndefined();
+  });
+
+  it("reads an older agent as one that reaches everything", () => {
+    const older = named("older", null);
+    expect(change(older, named("wide", mode("all")))).toBeUndefined();
+    expect(change(older, named("narrow", list("public")))).toEqual({ setting: "all", names: ["narrow"] });
+  });
+
+  it("waits for the report of an agent that just enrolled", () => {
+    const enrolled = named("new", null, { version: null });
+    expect(hasReportedLanAccess(enrolled)).toBe(false);
+    expect(hasReportedLanAccess(named("older", null))).toBe(true);
+    expect(change(named("lan", list("public")), enrolled)).toBeUndefined();
+  });
+
+  it("builds the value from the online agents, or from all of them when none is", () => {
+    const off = { online: false };
+    expect(change(named("lan", list("private")), named("away", mode("all"), off))).toEqual({
+      setting: "private", names: ["away"],
+    });
+    expect(change(named("lan", list("private"), off), named("away", mode("all"), off))).toEqual({
+      setting: "all", names: ["lan"],
+    });
   });
 });
 

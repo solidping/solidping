@@ -1271,6 +1271,7 @@
     "nothing": "ничего",
     "silentSuffixParen": "(без уведомлений)",
     "silentSuffixDash": ": без уведомлений",
+    "inherit": "Наследуется",
     "inheritCurrently": "Наследуется. Сейчас: {{name}}",
     "policy": "Политика эскалации",
     "policies": "Политики",

@@ -533,9 +533,36 @@ is not a check and is never filtered.
 **The report.** `lanAccess {mode, networks}` on `describe`, or on the claim frame
 of a server without it, stored in `workers.agent_lan_access`
 ([`agentws/lan_access.go`](../../server/internal/handlers/agentws/lan_access.go)).
-It is informational: no server frame carries it back. `NULL` means "not
-reported". The dashboard warns for `default-all` and for a SolidPing agent that
-does not report it, and when the agents of one location differ.
+No server frame carries it back. `NULL` means "not reported". It is stored before
+the version, because the dashboard reads a version without an access as an older
+agent, which reaches everything, and neither of them as an agent that has not
+reported yet. The dashboard warns for `default-all` and for a SolidPing agent that
+does not report it. When the agents of one location differ (`lanMismatch`,
+`web/dash0/src/lib/lan-access.ts`), the location page, the last step of the wizard
+and a badge in the list of locations say so.
+
+**A refused run** (spec `2026-12-31-01`). A result with `egress_denied: true` says
+nothing about the target, so `handleResult` first tries to hand the run over
+([`agentws/hand_over.go`](../../server/internal/handlers/agentws/hand_over.go)):
+
+- Only for an organization's agent that still holds the lease, and a job without a
+  chosen agent, not in a multi-step run, that does not look at its agent's machine.
+- Only once: a job still kept for an agent (`sticky_worker_uid`) is not handed over
+  again. Otherwise an agent that is online but claims nothing (no free slot) would
+  get it back forever, with no result saved.
+- To an online agent of the same location that can run the job and whose reported
+  access allows something the first one's does not (`NULL` counts as `all`), the
+  widest first ([`network_reach.go`](../../server/internal/handlers/agentws/network_reach.go)).
+- `checkjobsvc.HandOver` frees the lease without rescheduling and sets
+  `check_jobs.sticky_worker_uid`. Nothing is saved, and "Capture now" and "Run now"
+  requests stay pending. The express hint of "Run now" tells the other agent at once.
+- The job stays with that agent. Another one may claim it one lease margin (30 s)
+  after it is due and after it was handed over. If that one runs it, or the refusal
+  cannot be handed over (saved as an Error, as before), the job is free again.
+- The jobs of a location are freed when one of its agents reports another access,
+  and those of an agent when it is revoked or deleted.
+
+Counted by `solidping_agent_run_handovers_total`, and logged at DEBUG.
 
 ### IPv6 egress
 
