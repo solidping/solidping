@@ -164,6 +164,9 @@ there instead.
 | matrix | `homeserverUrl` |
 | Google Chat | `webhook_url` |
 | Mattermost | `webhook_url` |
+| Microsoft Teams (webhook) | `webhook_url` |
+| Zulip | `site_url` |
+| Web Push | the `endpoint` of the browser's subscription, which must be `https` |
 | Status page webhook / Slack subscriber | the delivery URL |
 | webhook (status-page publication fan-out) | `url`, on every publication change |
 
@@ -183,6 +186,12 @@ check (see limits below):
    checks above cannot slip through. This also catches a row saved before
    this validation existed, or while the policy allowed private targets and
    was tightened afterwards.
+
+Microsoft Teams, Zulip and Web Push addresses are only checked at delivery
+time.
+
+These deliveries connect directly: they do not use `HTTP_PROXY` /
+`HTTPS_PROXY`, under any policy.
 
 Redirects are followed, and every hop is dialed through the same guarded
 transport, so a public receiver answering `307` to an internal address gets
