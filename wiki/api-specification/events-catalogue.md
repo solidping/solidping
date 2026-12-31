@@ -195,6 +195,23 @@ The identity provider's changes over SCIM carry `source: "scim"` on the
 identity provider (`actorType: service`). `org.scim.token_created`,
 `org.scim.token_revoked` and `org.scim.disconnected` record the connection itself.
 
+### `org.domain.*`, `org.sso_connection.*`, `org.sso_account.*`
+
+The identity provider of an organization (spec 2026-12-31-01).
+
+- `org.domain.verified`, `org.domain.lost` and `org.domain.removed` carry
+  `domain`. `lost` is written by the daily check, or when another organization
+  proves the same domain, with a `reason`.
+- `org.sso_connection.tested` carries `ok` and, for a failure, `reason`.
+  `activated` puts the tested settings in service, `updated` is a change that
+  needs no test (`changed` lists the fields), `deleted` ends the connection.
+  The connection of the server itself writes none of them: it belongs to no
+  organization.
+- `org.sso_account.linked` is an account tied to a person of the provider,
+  `renamed` an account that took the address the provider gave (`email`,
+  `previous_email`), `released` an owner settling a second person who came with
+  the same address (`decision`: `same_person` or `new_person`).
+
 `team.members_changed` says who came in or left: `action` (`added` or `removed`),
 `userUid` and `email`; the API resolves the name as `targetUserName`. A person SCIM
 deactivates leaves every team, with one event per team.

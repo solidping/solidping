@@ -126,18 +126,26 @@ func (p *Provider) RotateSecret(secret string) {
 func (p *Provider) Visit(authorizeURL string) *url.URL {
 	p.t.Helper()
 
-	browser := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-
 	req, err := http.NewRequestWithContext(p.t.Context(), http.MethodGet, authorizeURL, nil)
 	require.NoError(p.t, err)
 
-	resp, err := browser.Do(req)
+	resp, err := p.server.Client().Do(req)
 	require.NoError(p.t, err)
-	require.NoError(p.t, resp.Body.Close())
-	require.Equal(p.t, http.StatusFound, resp.StatusCode, "the provider refused %s", authorizeURL)
 
-	callback, err := resp.Location()
+	defer func() { _ = resp.Body.Close() }()
+
+	require.Equal(p.t, http.StatusOK, resp.StatusCode, "the provider refused %s", authorizeURL)
+
+	var granted struct {
+		Code string `json:"code"`
+	}
+	require.NoError(p.t, json.NewDecoder(resp.Body).Decode(&granted))
+
+	asked := req.URL.Query()
+	callback, err := url.Parse(asked.Get("redirect_uri"))
 	require.NoError(p.t, err)
+
+	callback.RawQuery = url.Values{"code": {granted.Code}, "state": {asked.Get("state")}}.Encode()
 
 	return callback
 }
@@ -162,17 +170,11 @@ func (p *Provider) keys(writer http.ResponseWriter, _ *http.Request) {
 	}})
 }
 
+// authorize answers the code instead of redirecting with it: Visit does.
 func (p *Provider) authorize(writer http.ResponseWriter, req *http.Request) {
 	query := req.URL.Query()
 	if query.Get("client_id") != ClientID || query.Get("code_challenge_method") != "S256" {
 		http.Error(writer, "unknown application, or no PKCE", http.StatusBadRequest)
-
-		return
-	}
-
-	target, err := url.Parse(query.Get("redirect_uri"))
-	if err != nil {
-		http.Error(writer, "bad redirect_uri", http.StatusBadRequest)
 
 		return
 	}
@@ -183,8 +185,7 @@ func (p *Provider) authorize(writer http.ResponseWriter, req *http.Request) {
 	p.codes[code] = query
 	p.mutex.Unlock()
 
-	target.RawQuery = url.Values{"code": {code}, "state": {query.Get("state")}}.Encode()
-	http.Redirect(writer, req, target.String(), http.StatusFound)
+	answer(writer, http.StatusOK, map[string]any{"code": code})
 }
 
 func (p *Provider) token(writer http.ResponseWriter, req *http.Request) {
