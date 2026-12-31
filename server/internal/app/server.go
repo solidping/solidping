@@ -1972,11 +1972,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	// schedule-target steps can find who is paged at fire time. The
 	// indirection avoids an import cycle between jobtypes and
 	// oncallschedules; jobtypes only knows the function shape.
-	jobtypes.SetOnCallResolver(func(
-		ctx context.Context, _ *jobdef.JobContext, scheduleUID string, at time.Time,
-	) (*models.User, error) {
-		return onCallService.Resolve(ctx, scheduleUID, at)
-	})
+	jobtypes.SetOnCallResolver(newOnCallResolver(onCallService))
 
 	// Escalation policies (authentication required)
 	escalationService := escalationpolicies.NewService(s.dbService)

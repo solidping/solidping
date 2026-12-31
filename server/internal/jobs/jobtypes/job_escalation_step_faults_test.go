@@ -68,6 +68,11 @@ func TestEscalationStep_StoreFailures(t *testing.T) {
 	}{
 		{name: "control: nothing fails", emails: 1, notifications: 1, nextCycles: 1, events: 1},
 		{
+			name:    "step lookup fails",
+			fail:    func(*repeatingEscalation) []string { return []string{`FROM "escalation_policy_steps"`} },
+			wantErr: "load escalation step",
+		},
+		{
 			name:    "policy lookup fails",
 			fail:    func(*repeatingEscalation) []string { return []string{`FROM "escalation_policies"`} },
 			wantErr: "load policy",
@@ -78,8 +83,9 @@ func TestEscalationStep_StoreFailures(t *testing.T) {
 			wantErr: "list targets",
 		},
 		{
-			name:          "user lookup fails: the channel is still paged",
+			name:          "user lookup fails: the channel is still paged, the user is left for a retry",
 			fail:          func(*repeatingEscalation) []string { return []string{`FROM "users"`} },
+			wantErr:       errTargetLookupsFailed.Error(),
 			notifications: 1, nextCycles: 1, events: 1,
 		},
 		{
@@ -132,7 +138,7 @@ func TestEscalationStep_StoreFailures(t *testing.T) {
 				r.NoError(err)
 			} else {
 				r.ErrorContains(err, tt.wantErr)
-				r.ErrorIs(err, context.Canceled)
+				r.True(jobdef.IsRetryable(err), "a failed read is worth a retry")
 			}
 
 			r.Equal(tt.emails, world.env.emails.sends())
@@ -229,28 +235,6 @@ func TestEscalationStep_WithoutEmailSender(t *testing.T) {
 	r.NoError(err)
 	r.Zero(audits)
 	r.Equal(1, world.jobCount(t, jobdef.JobTypeNotification))
-}
-
-// An "all admins" target whose member listing fails pages nobody and does not
-// fail the step.
-func TestEscalationStep_AllAdminsListingFails(t *testing.T) {
-	t.Parallel()
-
-	r := require.New(t)
-	fixture := newEscalationFixture(t, 0, nil)
-
-	setRole(t, fixture.env, fixture.user, models.MemberRoleAdmin)
-
-	step := fixture.setStep(t, nil,
-		models.NewEscalationPolicyTarget("", models.EscalationTargetAllAdmins, nil, 0))
-
-	r.NoError(fixture.run(step.UID, 0, false))
-	r.Equal(1, fixture.env.emails.sends(), "positive control: the admin is emailed")
-
-	fault := failQueries(fixture.env.db.DB(), `FROM "organization_members"`)
-	r.NoError(fixture.run(step.UID, 1, false))
-	fault.requireFired(t)
-	r.Equal(1, fixture.env.emails.sends(), "no second email")
 }
 
 func TestScheduleEscalationCycle_StopsAtTheFirstRefusedStep(t *testing.T) {

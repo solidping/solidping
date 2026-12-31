@@ -18,6 +18,8 @@ type queryFault struct {
 	fragments []string
 	hits      atomic.Int64
 	disarmed  atomic.Bool
+	// limit, when positive, is how many queries fail before it heals.
+	limit int64
 }
 
 // failQueries installs a queryFault on the database. Install it after the
@@ -41,7 +43,9 @@ func (f *queryFault) BeforeQuery(ctx context.Context, event *bun.QueryEvent) con
 		}
 	}
 
-	f.hits.Add(1)
+	if hits := f.hits.Add(1); f.limit > 0 && hits > f.limit {
+		return ctx
+	}
 
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()

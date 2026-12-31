@@ -228,6 +228,12 @@ func queueNotificationWithAudit(
 		if connErr != nil {
 			log.WarnContext(ctx, "failed to load connection for audit row",
 				"connectionUid", cfg.ConnectionUID, "error", connErr)
+		} else if conn.OrganizationUID != incident.OrganizationUID {
+			// Its job could only fail, and the audit row would name it.
+			log.WarnContext(ctx, "connection of another organization: not notified",
+				"connectionUid", cfg.ConnectionUID)
+
+			return false
 		}
 	}
 

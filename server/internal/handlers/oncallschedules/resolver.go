@@ -23,16 +23,7 @@ func (s *Service) Resolve(ctx context.Context, scheduleUID string, instant time.
 	}
 
 	if err != nil {
-		// The org-scoped fetch returns sql.ErrNoRows if scoping fails. Try
-		// secret-style fetch as a no-org fallback.
-		schedule, err = s.fetchScheduleAnyOrg(ctx, scheduleUID)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	if schedule == nil {
-		return nil, ErrScheduleNotFound
+		return nil, err
 	}
 
 	if instant.Before(schedule.StartAt) {
@@ -48,20 +39,19 @@ func (s *Service) Resolve(ctx context.Context, scheduleUID string, instant time.
 	return s.resolveRotation(ctx, schedule, instant)
 }
 
-// fetchScheduleAnyOrg pulls a schedule by UID without an org scope, used
-// internally when the resolver doesn't have one (e.g., escalation worker
-// looking up by uid alone).
-func (s *Service) fetchScheduleAnyOrg(ctx context.Context, scheduleUID string) (*models.OnCallSchedule, error) {
-	overrides, err := s.db.ListOnCallScheduleOverrides(ctx, scheduleUID, nil, nil)
-	if err != nil {
-		return nil, err
+// IsLookupFailure tells an error of Resolve that comes from a failed read, worth
+// retrying, from an answer: the schedule puts nobody on call.
+func IsLookupFailure(err error) bool {
+	for _, answer := range []error{
+		ErrScheduleNotFound, ErrScheduleHasNoUsers, ErrScheduleNotYetActive,
+		ErrRotationOutOfBounds, ErrInvalidHandoffTime, ErrInvalidTimezone, sql.ErrNoRows,
+	} {
+		if errors.Is(err, answer) {
+			return false
+		}
 	}
 
-	if len(overrides) == 0 {
-		return nil, ErrScheduleNotFound
-	}
-
-	return s.db.GetOnCallSchedule(ctx, "", scheduleUID)
+	return err != nil
 }
 
 func (s *Service) resolveOverride(
@@ -116,7 +106,7 @@ func (s *Service) resolveRotation(
 
 	loc, err := time.LoadLocation(schedule.Timezone)
 	if err != nil {
-		return nil, fmt.Errorf("load timezone: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrInvalidTimezone, err)
 	}
 
 	periodIndex, err := computePeriodIndex(schedule, instant, loc)

@@ -243,6 +243,8 @@ func TestNotificationJob_MissingPieces(t *testing.T) {
 		arrange func(t *testing.T, env *notificationEnv) (string, string)
 		fail    []string
 		want    error
+		// retryable: a failed read is worth another try, a missing piece is not.
+		retryable bool
 	}{
 		{
 			name:    "unknown connection",
@@ -260,7 +262,23 @@ func TestNotificationJob_MissingPieces(t *testing.T) {
 				return env.webhook.UID, env.incident.UID
 			},
 			fail: []string{`FROM "checks"`},
-			want: ErrCheckNotFound,
+			want: ErrCheckNotFound, retryable: true,
+		},
+		{
+			name: "connection cannot be loaded",
+			arrange: func(_ *testing.T, env *notificationEnv) (string, string) {
+				return env.webhook.UID, env.incident.UID
+			},
+			fail: []string{`FROM "integrations"`},
+			want: ErrConnectionNotFound, retryable: true,
+		},
+		{
+			name: "incident cannot be loaded",
+			arrange: func(_ *testing.T, env *notificationEnv) (string, string) {
+				return env.webhook.UID, env.incident.UID
+			},
+			fail: []string{`FROM "incidents"`},
+			want: ErrIncidentNotFound, retryable: true,
 		},
 		{
 			// A data-source integration has no sender.
@@ -311,7 +329,7 @@ func TestNotificationJob_MissingPieces(t *testing.T) {
 			}
 
 			r.ErrorIs(err, tt.want)
-			r.False(jobdef.IsRetryable(err))
+			r.Equal(tt.retryable, jobdef.IsRetryable(err))
 			r.Zero(env.received.Load(), "nothing is sent")
 
 			status, _, _ := env.audit(t)

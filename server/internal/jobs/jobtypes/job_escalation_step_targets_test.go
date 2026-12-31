@@ -343,10 +343,6 @@ func TestEscalationStep_SkipsMemberWhoLeft(t *testing.T) {
 	}
 
 	r.Equal(2, named, "only the first run lists targets")
-
-	// The rota can hand over between the check and the page: paging checks again.
-	r.Zero(newRun().pageSchedule(t.Context(), e.jctx, slog.Default(), e.incident, &schedule.UID, nil))
-	r.Equal(2, e.sender.calls())
 }
 
 // A service account stored as a target is no one to page either.
@@ -372,38 +368,6 @@ func TestEscalationStep_SkipsServiceAccount(t *testing.T) {
 	}, skippedBySource(t, e))
 }
 
-// A lookup that fails says so, instead of calling a valid target a stranger,
-// and does not cost the other targets their page.
-func TestEscalationStep_TargetLookupFailure(t *testing.T) {
-	t.Parallel()
-
-	r := require.New(t)
-	e := newEscEnv(t)
-	ana := e.user(t, "ana@acme.com")
-
-	channel := models.NewIntegration(e.org.UID, models.ConnectionTypeWebhook, "Own Hook")
-	channel.Enabled = true
-	r.NoError(e.db.CreateChannel(t.Context(), channel))
-
-	schedule := seedSchedule(t, e.db, e.org.UID, "Own Rota")
-	registerOnCall(t, schedule.UID, ana)
-
-	fault := failQueries(e.db.DB(), `FROM "organization_members"`)
-	e.runStep(t,
-		userTargetOf(ana),
-		targetTo(models.EscalationTargetSchedule, schedule.UID),
-		targetTo(models.EscalationTargetConnection, channel.UID),
-	)
-	fault.requireFired(t)
-
-	r.Zero(e.sender.calls())
-	r.Equal(1, notificationJobs(t, e), "the channel is still paged")
-	r.Equal(map[string]string{
-		models.IncidentNotificationSourceEscalationUser:     skipReasonTargetLookupFailed,
-		models.IncidentNotificationSourceEscalationSchedule: "schedule_resolve_failed",
-	}, skippedBySource(t, e))
-}
-
 // A job queued for a channel of another organization before the step checked
 // its targets cannot deliver: the incident is read in the channel's organization.
 func TestNotificationJob_ForeignChannelNeverDelivers(t *testing.T) {
@@ -416,7 +380,10 @@ func TestNotificationJob_ForeignChannelNeverDelivers(t *testing.T) {
 		ConnectionUID: foreign.channel.UID, IncidentUID: e.incident.UID,
 		EventType: string(models.EventTypeIncidentEscalated),
 	}}
-	require.ErrorIs(t, run.Run(t.Context(), e.jctx), ErrIncidentNotFound)
+
+	err := run.Run(t.Context(), e.jctx)
+	require.ErrorIs(t, err, ErrIncidentNotFound)
+	require.False(t, jobdef.IsRetryable(err))
 }
 
 // A channel message names the people the step pages, so never a stranger.

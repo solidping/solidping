@@ -26,65 +26,83 @@ var (
 	ErrServiceAccount = errors.New("a service account cannot be an escalation target")
 )
 
+// Target is what a target UID resolved to: the one field of its type is set,
+// none for all_admins.
+type Target struct {
+	User     *models.User
+	Schedule *models.OnCallSchedule
+	Channel  *models.Integration
+}
+
 // Check returns nil when orgUID may page the target: a current member who is
 // not a service account, or a live schedule or channel of the organization.
 // An error other than the two above is a failed lookup.
 func Check(
 	ctx context.Context, dbSvc db.Service, orgUID string, targetType models.EscalationTargetType, uid string,
 ) error {
+	_, err := Resolve(ctx, dbSvc, orgUID, targetType, uid)
+
+	return err
+}
+
+// Resolve is Check for a caller that needs the target itself. The rows it
+// returns are confirmed to be the organization's.
+func Resolve(
+	ctx context.Context, dbSvc db.Service, orgUID string, targetType models.EscalationTargetType, uid string,
+) (Target, error) {
 	if targetType == models.EscalationTargetAllAdmins {
-		return nil
+		return Target{}, nil
 	}
 
 	// The columns are uuid-typed on Postgres, where anything else is a query error.
 	if _, err := uuid.Parse(uid); err != nil {
-		return ErrNotInOrganization
+		return Target{}, ErrNotInOrganization
 	}
 
-	var err error
+	var (
+		target Target
+		err    error
+	)
 
 	switch targetType {
 	case models.EscalationTargetUser:
-		err = checkUser(ctx, dbSvc, orgUID, uid)
+		target.User, err = resolveUser(ctx, dbSvc, orgUID, uid)
 	case models.EscalationTargetSchedule:
-		_, err = dbSvc.GetOnCallSchedule(ctx, orgUID, uid)
+		target.Schedule, err = dbSvc.GetOnCallSchedule(ctx, orgUID, uid)
 	case models.EscalationTargetConnection:
-		var channel *models.Integration
-
-		channel, err = dbSvc.GetChannel(ctx, uid)
-		if err == nil && channel.OrganizationUID != orgUID {
+		target.Channel, err = dbSvc.GetChannel(ctx, uid)
+		if err == nil && target.Channel.OrganizationUID != orgUID {
 			err = sql.ErrNoRows // answered exactly like a missing one
 		}
 	case models.EscalationTargetAllAdmins:
 		// Names nobody: answered above.
 	}
 
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrNotInOrganization
+	switch {
+	case err == nil:
+		return target, nil
+	case errors.Is(err, sql.ErrNoRows):
+		return Target{}, ErrNotInOrganization
+	default:
+		return Target{}, fmt.Errorf("check %s target: %w", targetType, err)
 	}
-
-	if err != nil {
-		return fmt.Errorf("check %s target: %w", targetType, err)
-	}
-
-	return nil
 }
 
-// checkUser looks the membership up first: a service account of another
+// resolveUser looks the membership up first: a service account of another
 // organization is answered like any other stranger.
-func checkUser(ctx context.Context, dbSvc db.Service, orgUID, userUID string) error {
+func resolveUser(ctx context.Context, dbSvc db.Service, orgUID, userUID string) (*models.User, error) {
 	if _, err := dbSvc.GetMemberByUserAndOrg(ctx, userUID, orgUID); err != nil {
-		return err
+		return nil, err
 	}
 
 	user, err := dbSvc.GetUser(ctx, userUID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	if user.IsServiceAccount() {
-		return ErrServiceAccount
+		return nil, ErrServiceAccount
 	}
 
-	return nil
+	return user, nil
 }

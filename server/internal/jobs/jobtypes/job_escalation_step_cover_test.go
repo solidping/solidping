@@ -303,23 +303,16 @@ func TestEscalationStepSeverityFilter(t *testing.T) {
 		run := newRun()
 		log := slog.Default()
 
-		withUID := func(uid *string) *models.EscalationPolicyTarget {
-			return &models.EscalationPolicyTarget{TargetType: models.EscalationTargetConnection, TargetUID: uid}
-		}
-
-		r.True(run.connectionPassesSeverityFilter(ctx, f.env.jctx, log, withUID(nil), nil))
-		r.False(run.connectionPassesSeverityFilter(ctx, f.env.jctx, log, withUID(nil), map[string]bool{"email": true}))
-		r.False(run.connectionPassesSeverityFilter(ctx, f.env.jctx, log, withUID(uidPtr("ghost")),
-			map[string]bool{"email": true}))
+		r.True(run.connectionPassesSeverityFilter(ctx, log, f.channel, nil))
 
 		twilio := models.NewIntegration(f.env.org.UID, models.ConnectionTypeTwilio, "acme phone")
 		r.NoError(f.env.db.CreateChannel(ctx, twilio))
 
-		r.True(run.connectionPassesSeverityFilter(ctx, f.env.jctx, log, withUID(&twilio.UID),
+		r.True(run.connectionPassesSeverityFilter(ctx, log, twilio,
 			map[string]bool{channelTokenSMS: true}))
-		r.True(run.connectionPassesSeverityFilter(ctx, f.env.jctx, log, withUID(&twilio.UID),
+		r.True(run.connectionPassesSeverityFilter(ctx, log, twilio,
 			map[string]bool{channelTokenVoice: true}))
-		r.False(run.connectionPassesSeverityFilter(ctx, f.env.jctx, log, withUID(&twilio.UID),
+		r.False(run.connectionPassesSeverityFilter(ctx, log, twilio,
 			map[string]bool{"email": true}))
 	})
 }
@@ -458,6 +451,15 @@ func TestSeverityAllowsMatrix(t *testing.T) {
 	}
 }
 
+func orgMembers(t *testing.T, env *phoneTestEnv) []*models.OrganizationMember {
+	t.Helper()
+
+	members, err := env.db.ListMembersByOrg(t.Context(), env.org.UID)
+	require.NoError(t, err)
+
+	return members
+}
+
 func TestEscalationPageAllAdmins(t *testing.T) {
 	t.Parallel()
 
@@ -484,7 +486,7 @@ func TestEscalationPageAllAdmins(t *testing.T) {
 			f := newEscalationFixture(t, 0, nil)
 			setRole(t, f.env, f.user, tt.role)
 
-			sent := newRun().pageAllAdmins(ctx, f.env.jctx, slog.Default(), f.env.incident, tt.filter)
+			sent := newRun().pageAllAdmins(ctx, f.env.jctx, slog.Default(), f.env.incident, orgMembers(t, f.env), tt.filter)
 			r.Equal(tt.wantEmails, sent)
 			r.Equal(tt.wantEmails, f.env.emails.sends())
 		})

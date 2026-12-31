@@ -41,11 +41,16 @@ func registerOnCall(t *testing.T, scheduleUID string, user *models.User) {
 		SetOnCallResolver(func(
 			_ context.Context, _ *jobdef.JobContext, uid string, _ time.Time,
 		) (*models.User, error) {
-			if v, ok := testOnCallRegistry.Load(uid); ok {
-				return v.(*models.User), nil //nolint:forcetypeassert // only *models.User is ever stored
-			}
+			v, _ := testOnCallRegistry.Load(uid)
 
-			return nil, errScheduleUnknown
+			switch v := v.(type) {
+			case *models.User:
+				return v, nil
+			case error:
+				return nil, v
+			default:
+				return nil, errScheduleUnknown
+			}
 		})
 	})
 
