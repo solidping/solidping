@@ -66,7 +66,7 @@ export function SSOEnrollmentAlert({ error }: { error: ApiError }) {
             : t("account:security.ssoEnrollment.bodyUnnamed")}
         </p>
         {org && (
-          <Button size="sm" variant="outline" asChild>
+          <Button size="sm" variant="outline" asChild data-testid="sso-enrollment-sign-in">
             <Link
               to="/sso-required"
               search={{ org, returnTo: `${basepath}/orgs/${org}/account/security` }}

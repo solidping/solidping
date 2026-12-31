@@ -5717,17 +5717,12 @@ func (s *Service) Setup2FA(ctx context.Context, userUID string, req Setup2FARequ
 	}, nil
 }
 
-// Confirm2FA validates the TOTP code, enables 2FA, and returns recovery codes.
-// setupToken must be the one Setup2FA returned with the pending secret: it is
-// what proves the re-authentication.
-//
-// The caller's session is marked as having proved a second factor and the
-// user's other sessions end, as after a password change: they were opened
-// without the factor, and one of them may be why the user enrolls (spec
-// 2026-12-29-05).
-func (s *Service) Confirm2FA(
+// checkTOTPEnrollment returns the caller's account when it may turn 2FA on now:
+// a setup is pending, the session may add a factor, and the setup token and the
+// code match the pending secret. It uses the code up.
+func (s *Service) checkTOTPEnrollment(
 	ctx context.Context, caller *Claims, req Confirm2FARequest,
-) (*Confirm2FAResponse, error) {
+) (*models.User, error) {
 	userUID := caller.UserUID
 
 	user, err := s.db.GetUser(ctx, userUID)
@@ -5762,6 +5757,27 @@ func (s *Service) Confirm2FA(
 	}
 
 	if err = s.consumeTOTPCode(ctx, userUID, req.Code, secret); err != nil {
+		return nil, err
+	}
+
+	return user, nil
+}
+
+// Confirm2FA validates the TOTP code, enables 2FA, and returns recovery codes.
+// setupToken must be the one Setup2FA returned with the pending secret: it is
+// what proves the re-authentication.
+//
+// The caller's session is marked as having proved a second factor and the
+// user's other sessions end, as after a password change: they were opened
+// without the factor, and one of them may be why the user enrolls (spec
+// 2026-12-29-05).
+func (s *Service) Confirm2FA(
+	ctx context.Context, caller *Claims, req Confirm2FARequest,
+) (*Confirm2FAResponse, error) {
+	userUID := caller.UserUID
+
+	user, err := s.checkTOTPEnrollment(ctx, caller, req)
+	if err != nil {
 		return nil, err
 	}
 
