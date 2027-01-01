@@ -391,7 +391,7 @@ Status pages are managed per organization from the dashboard (**Settings → Sta
 | Enabled | Toggle public visibility |
 | Default | Mark one page as the org's default |
 | Show Availability | Display overall and per-day uptime percentages |
-| Show Response Time | Display per-check response-time history |
+| Show Response Time | Display per-check response-time history, folded under each availability bar (see [Response-time charts](#response-time-charts)) |
 | Show Recent Updates | Display the Recent updates timeline (and its Show older updates control) on the public page |
 | Show Past Incidents | Let visitors expand the past-incident history on the public page |
 | History Days | Size of the lookback window (default 90 days) |
@@ -435,6 +435,14 @@ By default, planned maintenance does not count as downtime on a status page. Pro
 This works for past windows too: every result recorded during a window is tagged when it is written, so a page reads the right numbers as soon as it is upgraded. To count maintenance like any other probe, turn off **Exclude planned maintenance** in the page's display options, or send `settings.availability.excludeMaintenance: false` through the API.
 
 This page setting is independent of the organization's **Exclude planned maintenance** setting, which drives the dashboard, badges and the uptime report email (see [Maintenance windows](./maintenance-windows.md#dashboard-availability)). SLOs have their own `excludeMaintenance` option.
+
+### Response-time charts
+
+Since v0.82, when a page shows both availability and response times, each
+component shows its availability bar and a **Response Time** button. The chart
+opens under the bar when a visitor presses the button, so a page with many
+components stays short. With **Show Availability** off, the charts are always
+open.
 
 ### Region names on the chart
 
