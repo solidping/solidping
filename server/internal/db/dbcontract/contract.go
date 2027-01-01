@@ -97,6 +97,7 @@ func Run(t *testing.T, svc db.Service) {
 		{"incident_notifications", runIncidentNotifications},
 		{"publications_and_status_updates", runPublicationsAndStatusUpdates},
 		{"publication_impacts", runPublicationImpacts},
+		{"publication_audience", runPublicationAudience},
 		{"check_updates_and_filters", runCheckUpdatesAndFilters},
 		{"slo_and_status_page_updates", runSLOAndStatusPageUpdates},
 		{"state_entries", runStateEntries},

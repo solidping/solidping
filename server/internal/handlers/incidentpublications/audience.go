@@ -19,10 +19,25 @@ const openingPageSize = 200
 //   - the publication has no component, or its impacts could not be read (a
 //     message too many beats a missed outage);
 //   - it opened without a component: everybody got the opening, so everybody
-//     gets the rest, whatever is added later.
+//     gets the rest, whatever is added later;
+//   - a component it affected was deleted: who followed it is not known any more.
 func (s *Service) audience(ctx context.Context, pub *models.IncidentPublication, impacts *impactView) []string {
 	uids := impacts.affected()
 	if len(uids) == 0 {
+		return nil
+	}
+
+	// Read after the impacts: a deletion removes its rows and sets the mark in
+	// one transaction, so rows that are missing above imply the mark here.
+	current, err := s.db.GetIncidentPublication(ctx, pub.OrganizationUID, pub.UID)
+	if err != nil {
+		s.logLoadFailure(ctx, "subscribers: failed to read the audience of a publication", err,
+			"publicationUid", pub.UID)
+
+		return nil
+	}
+
+	if current.AudienceEveryone {
 		return nil
 	}
 

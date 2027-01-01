@@ -156,6 +156,7 @@ probe's output could be written into.
 | resolved_at | timestamptz | When it was closed |
 | notify_window_start | timestamptz | Storm-cap window start. **Internal, never public** |
 | notify_window_count | integer | Subscriber fan-out waves sent inside that window |
+| audience_everyone | boolean | Set when a component the publication affected is deleted, in the same transaction: its impact rows cascade, so the next messages go to every subscriber of the page. **Internal, never public** |
 
 **Foreign Keys**:
 - `organization_uid` → organizations(uid)

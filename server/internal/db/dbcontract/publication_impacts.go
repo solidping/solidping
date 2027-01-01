@@ -1,6 +1,7 @@
 package dbcontract
 
 import (
+	"database/sql"
 	"testing"
 	"time"
 
@@ -241,4 +242,98 @@ func runPublicationImpactsResolve(t *testing.T, fix *fixture, pageUID, resourceU
 	rows, err = svc.ListPublicationImpacts(ctx, fix.org.UID, pub.UID)
 	must.NoError(err)
 	must.Len(rows, 2, "nothing written by the failed calls")
+}
+
+// runPublicationAudience covers audience_everyone (spec 2027-01-01-07): deleting
+// a component marks the publications it was affected by, in the transaction that
+// takes its impact rows away, whichever method deletes it.
+func runPublicationAudience(t *testing.T, fix *fixture) {
+	t.Helper()
+
+	svc := fix.svc
+
+	deletions := map[string]func(t *testing.T, sectionUID, resourceUID string){
+		"DeleteStatusPageResource": func(t *testing.T, sectionUID, resourceUID string) {
+			t.Helper()
+
+			must := require.New(t)
+			must.ErrorIs(svc.DeleteStatusPageResource(t.Context(), uuid.NewString(), resourceUID), sql.ErrNoRows)
+			must.NoError(svc.DeleteStatusPageResource(t.Context(), sectionUID, resourceUID))
+		},
+		"CreateStatusPageResources": func(t *testing.T, sectionUID, resourceUID string) {
+			t.Helper()
+
+			recreated := models.NewStatusPageResource(sectionUID, fix.check.UID, 0)
+			require.NoError(t, svc.CreateStatusPageResources(t.Context(), sectionUID, []string{resourceUID},
+				[]*models.StatusPageResource{recreated}))
+		},
+	}
+
+	for name, remove := range deletions {
+		t.Run(name, func(t *testing.T) { runAudienceDeletion(t, fix, remove) })
+	}
+}
+
+func runAudienceDeletion(t *testing.T, fix *fixture, remove func(t *testing.T, sectionUID, resourceUID string)) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+	slug := "audience-" + uuid.NewString()[:8]
+
+	checkB := models.NewCheck(fix.org.UID, slug, "http")
+	must.NoError(svc.CreateCheck(ctx, checkB))
+
+	page := models.NewStatusPage(fix.org.UID, "Audience", slug)
+	section := models.NewStatusPageSection(page.UID, "Core", "core", 0)
+	gone := models.NewStatusPageResource(section.UID, fix.check.UID, 0)
+	kept := models.NewStatusPageResource(section.UID, checkB.UID, 1)
+	must.NoError(svc.CreateStatusPageWithDefaultSection(ctx, page, section, []*models.StatusPageResource{gone, kept}))
+
+	now := time.Now().UTC().Truncate(time.Second)
+	publish := func(impact models.ComponentImpact, resources ...*models.StatusPageResource) string {
+		pub := models.NewIncidentPublication(fix.org.UID, page.UID, "Trouble", now)
+		must.NoError(svc.CreateIncidentPublication(ctx, pub))
+
+		for _, resource := range resources {
+			row := models.NewIncidentPublicationImpact(fix.org.UID, pub.UID, resource.UID, impact, now)
+			_, err := svc.DB().NewInsert().Model(row).Exec(ctx)
+			must.NoError(err)
+		}
+
+		return pub.UID
+	}
+	everyone := func(uid string) bool {
+		pub, err := svc.GetIncidentPublication(ctx, fix.org.UID, uid)
+		must.NoError(err)
+
+		return pub.AudienceEveryone
+	}
+
+	both := publish(models.ComponentImpactMajor, gone, kept)
+	resolved := publish(models.ComponentImpactDegraded, gone)
+	other := publish(models.ComponentImpactMajor, kept)
+	unaffected := publish(models.ComponentImpactOperational, gone)
+
+	state := models.PublicationStateResolved
+	must.NoError(svc.UpdateIncidentPublication(ctx, resolved, &models.IncidentPublicationUpdate{
+		PublicState: &state, ResolvedAt: &now,
+	}))
+
+	// A deletion that is rolled back marks nothing.
+	must.Error(svc.CreateStatusPageResources(ctx, section.UID, []string{gone.UID},
+		[]*models.StatusPageResource{models.NewStatusPageResource(uuid.NewString(), checkB.UID, 0)}))
+	must.False(everyone(both))
+
+	remove(t, section.UID, gone.UID)
+
+	must.True(everyone(both))
+	must.True(everyone(resolved), "a relapse sends again")
+	must.False(everyone(other), "another component")
+	must.False(everyone(unaffected), "operational is not affected")
+
+	rows, err := svc.ListPublicationImpacts(ctx, fix.org.UID, both)
+	must.NoError(err)
+	must.Len(rows, 1, "the rows of the component went with it")
 }

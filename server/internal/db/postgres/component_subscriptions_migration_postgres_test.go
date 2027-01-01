@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -40,6 +41,11 @@ func TestComponentSubscriptionsMigrationPostgres(t *testing.T) {
 		values (gen_random_uuid(), ?, ?, 'alice@acme.com', 'c1', 'u1', 'page')`, org.UID, page.UID)
 	r.NoError(err)
 
+	pubUID := uuid.NewString()
+	_, err = svc.db.ExecContext(ctx, `insert into incident_publications
+		(uid, organization_uid, status_page_uid, public_title) values (?, ?, ?, 'Trouble')`, pubUID, org.UID, page.UID)
+	r.NoError(err)
+
 	run("072_v0_82_0.tx.up.sql")
 
 	subs, err := svc.ListSubscribers(ctx, page.UID)
@@ -49,4 +55,8 @@ func TestComponentSubscriptionsMigrationPostgres(t *testing.T) {
 
 	_, err = svc.db.ExecContext(ctx, `update status_page_subscriber set component_uids = 'null'::jsonb`)
 	r.Error(err, "the JSON value null would follow nothing")
+
+	pub, err := svc.GetIncidentPublication(ctx, org.UID, pubUID)
+	r.NoError(err)
+	r.False(pub.AudienceEveryone)
 }

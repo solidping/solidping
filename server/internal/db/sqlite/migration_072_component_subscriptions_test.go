@@ -34,6 +34,8 @@ func TestMigration072KeepsWholePageSubscribers(t *testing.T) {
 		`insert into status_page_subscriber
 			(uid, organization_uid, status_page_uid, email, confirm_token, unsubscribe_token, scope)
 			values ('sub-1','org-1','page-1','alice@acme.com','c1','u1','page')`,
+		`insert into incident_publications (uid, organization_uid, status_page_uid, public_title)
+			values ('pub-1','org-1','page-1','Trouble')`,
 	} {
 		_, err = conn.ExecContext(ctx, stmt)
 		r.NoError(err, stmt)
@@ -47,6 +49,10 @@ func TestMigration072KeepsWholePageSubscribers(t *testing.T) {
 		`select count(*) from status_page_subscriber where component_uids is null`).Scan(&following))
 	r.Equal(1, following)
 
+	r.NoError(conn.QueryRowContext(ctx,
+		`select count(*) from incident_publications where audience_everyone = 0`).Scan(&following))
+	r.Equal(1, following)
+
 	_, err = conn.ExecContext(ctx, `update status_page_subscriber set component_uids = 'null'`)
 	r.Error(err, "the JSON value null would follow nothing")
 	_, err = conn.ExecContext(ctx, `update status_page_subscriber set component_uids = '["a"]'`)
@@ -54,5 +60,7 @@ func TestMigration072KeepsWholePageSubscribers(t *testing.T) {
 
 	execMigrationFile(ctx, t, conn, "072_v0_82_0.tx.down.sql")
 	r.NoError(conn.QueryRowContext(ctx, `select count(*) from status_page_subscriber`).Scan(&following))
+	r.Equal(1, following)
+	r.NoError(conn.QueryRowContext(ctx, `select count(*) from incident_publications`).Scan(&following))
 	r.Equal(1, following)
 }

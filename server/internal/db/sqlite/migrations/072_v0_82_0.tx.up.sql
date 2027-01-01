@@ -82,3 +82,6 @@ create index if not exists sso_refusals_connection_idx on sso_refusals (connecti
 -- leaves its UID in the list, which is ignored.
 alter table status_page_subscriber add column component_uids text
   check (component_uids is null or (scope = 'page' and json_type(component_uids) = 'array'));
+-- audience_everyone: set when a component the publication affected was deleted: its impact rows are gone with it, so
+-- the next messages go to every subscriber of the page instead of the followers of the components left.
+alter table incident_publications add column audience_everyone integer not null default 0;

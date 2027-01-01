@@ -13,12 +13,16 @@ import (
 	"github.com/fclairamb/solidping/server/internal/handlers/incidentpublications"
 )
 
-// audienceDB fails, when told to, the two reads that decide who receives a
+// audienceDB fails, when told to, the three reads that decide who receives a
 // message.
 type audienceDB struct {
 	db.Service
 
 	impactsErr, updatesErr error
+
+	// pubErr fails the read of a publication that follows the one of its impacts.
+	pubErr      error
+	impactsRead bool
 }
 
 func (a *audienceDB) ListPublicationImpacts(
@@ -28,7 +32,19 @@ func (a *audienceDB) ListPublicationImpacts(
 		return nil, a.impactsErr
 	}
 
+	a.impactsRead = true
+
 	return a.Service.ListPublicationImpacts(ctx, orgUID, pubUID)
+}
+
+func (a *audienceDB) GetIncidentPublication(
+	ctx context.Context, orgUID, uid string,
+) (*models.IncidentPublication, error) {
+	if a.pubErr != nil && a.impactsRead {
+		return nil, a.pubErr
+	}
+
+	return a.Service.GetIncidentPublication(ctx, orgUID, uid)
 }
 
 func (a *audienceDB) ListStatusUpdates(
@@ -56,6 +72,12 @@ func newAudienceSetup(t *testing.T) *audienceSetup {
 	require.NoError(t, err)
 	require.NoError(t, dbSvc.Initialize(t.Context()))
 	t.Cleanup(func() { _ = dbSvc.Close() })
+
+	return newAudienceSetupOn(t, dbSvc)
+}
+
+func newAudienceSetupOn(t *testing.T, dbSvc db.Service) *audienceSetup {
+	t.Helper()
 
 	faulty := &audienceDB{Service: dbSvc}
 	s := &audienceSetup{
@@ -190,7 +212,10 @@ func TestAudienceThatCannotBeRead(t *testing.T) {
 	s.db.impactsErr, s.db.updatesErr = nil, errInjected
 	r.Empty(s.update(pub, "identified"))
 
-	s.db.updatesErr = nil
+	s.db.updatesErr, s.db.pubErr, s.db.impactsRead = nil, errInjected, false
+	r.Empty(s.update(pub, "identified"))
+
+	s.db.pubErr = nil
 	r.Equal([]string{api.UID}, s.update(pub, "identified"))
 }
 

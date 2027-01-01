@@ -171,9 +171,13 @@ type IncidentPublication struct {
 	// bookkeeping — never serialized publicly.
 	NotifyWindowStart *time.Time `bun:"notify_window_start"`
 	NotifyWindowCount int        `bun:"notify_window_count,notnull"`
-	CreatedAt         time.Time  `bun:"created_at,notnull,default:current_timestamp"`
-	UpdatedAt         time.Time  `bun:"updated_at,notnull,default:current_timestamp"`
-	DeletedAt         *time.Time `bun:"deleted_at"`
+	// AudienceEveryone is set when a component the publication affected is
+	// deleted: its impact rows go with it, so its followers can no longer be
+	// told apart and the next messages go to every subscriber of the page.
+	AudienceEveryone bool       `bun:"audience_everyone,notnull"`
+	CreatedAt        time.Time  `bun:"created_at,notnull,default:current_timestamp"`
+	UpdatedAt        time.Time  `bun:"updated_at,notnull,default:current_timestamp"`
+	DeletedAt        *time.Time `bun:"deleted_at"`
 }
 
 // NewIncidentPublication builds a publication row with a generated UID, opening

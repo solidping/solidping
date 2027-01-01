@@ -4701,11 +4701,7 @@ func (s *Store) CreateStatusPageResources(
 ) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		if len(dropUIDs) > 0 {
-			if _, err := tx.NewDelete().
-				Model((*models.StatusPageResource)(nil)).
-				Where("section_uid = ?", sectionUID).
-				Where("uid IN (?)", bun.List(dropUIDs)).
-				Exec(ctx); err != nil {
+			if _, err := deleteComponents(ctx, tx, sectionUID, dropUIDs); err != nil {
 				return err
 			}
 		}
@@ -5019,25 +5015,18 @@ func (s *Store) UpdateStatusPageResourceMembers(
 // DeleteStatusPageResource hard-deletes a resource, scoped to its section.
 // It returns sql.ErrNoRows when no resource of that UID lives in the section.
 func (s *Store) DeleteStatusPageResource(ctx context.Context, sectionUID, uid string) error {
-	res, err := s.db.NewDelete().
-		Model((*models.StatusPageResource)(nil)).
-		Where("uid = ?", uid).
-		Where("section_uid = ?", sectionUID).
-		Exec(ctx)
-	if err != nil {
-		return err
-	}
+	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		affected, err := deleteComponents(ctx, tx, sectionUID, []string{uid})
+		if err != nil {
+			return err
+		}
 
-	affected, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
+		if affected == 0 {
+			return sql.ErrNoRows
+		}
 
-	if affected == 0 {
-		return sql.ErrNoRows
-	}
-
-	return nil
+		return nil
+	})
 }
 
 // CheckGroup operations

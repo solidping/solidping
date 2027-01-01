@@ -1274,7 +1274,9 @@ some components get a message when it is about one of them:
 
 A message about no component goes to everybody: a general announcement, an
 incident opened without a component, a window without checks, or an update about
-a check the page does not show. Set the checks of a maintenance window before you
+a check the page does not show. When a component an incident has affected is
+removed from the page, or replaced, the rest of that incident goes to everybody
+too. Set the checks of a maintenance window before you
 turn **Notify subscribers** on through the API: the announcement is addressed
 when the window is saved.
 
