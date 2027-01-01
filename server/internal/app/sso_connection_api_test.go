@@ -12,6 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/egress"
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
@@ -93,10 +94,10 @@ func draftBody(issuer, secret string) string {
 		`"clientSecret":"` + secret + `"}`
 }
 
-func newSSOConnection(t *testing.T) *ssoConnection {
+func newSSOConnection(t *testing.T, configure ...func(*config.Config)) *ssoConnection {
 	t.Helper()
 
-	env := &ssoConnection{ssoEnv: newSSOEnv(t), provider: idptest.New(t)}
+	env := &ssoConnection{ssoEnv: newSSOEnv(t, configure...), provider: idptest.New(t)}
 	env.server.config.Server.BaseURL = env.ts.URL
 	env.verifyDomain("acme.com")
 

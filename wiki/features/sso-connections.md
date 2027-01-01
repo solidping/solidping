@@ -97,6 +97,11 @@ its verified domains, and for nobody else without the holder's word.
   add a passkey, or see where else the person works. The routes outside
   `/orgs/:org` are an allowlist (`limitedAccountRoutes`), so a new one starts refused, and
   `TestEveryAccountRouteIsClosedToALimitedSession` walks the route table.
+- **It links no Discord or Telegram account** (`limitedOrgForbiddenRoutes`), since both
+  sign in to the whole account. Telegram is refused with Sign in with Telegram off too:
+  a chat linked today signs in the day it is turned on. `reauthenticateForFactor` refuses a
+  limited session too, for the routes that add a factor through it. The Telegram link
+  calls it only while Sign in with Telegram is on, so the list is what covers the rest.
 - **The limit is worked out at each request**, from the domain of the account and
   the connection in the session method. A domain that is lost limits the sessions that
   are open, and a deleted connection ends them.

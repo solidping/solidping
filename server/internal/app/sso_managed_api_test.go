@@ -12,6 +12,7 @@ import (
 	"github.com/pquerna/otp/totp"
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/email"
 	"github.com/fclairamb/solidping/server/internal/utils/passwords"
@@ -36,10 +37,10 @@ type managedEnv struct {
 	hobby    *models.Organization
 }
 
-func newManagedEnv(t *testing.T) *managedEnv {
+func newManagedEnv(t *testing.T, configure ...func(*config.Config)) *managedEnv {
 	t.Helper()
 
-	env := &managedEnv{ssoConnection: newSSOConnection(t)}
+	env := &managedEnv{ssoConnection: newSSOConnection(t, configure...)}
 	env.server.config.Auth.RegistrationEmailPattern = ".*"
 
 	domains, _ := env.must(http.StatusOK, http.MethodGet, "/domains", ``)["data"].([]any)
