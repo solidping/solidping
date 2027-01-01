@@ -545,12 +545,15 @@ func TestLoad_ArchiveEnabled(t *testing.T) {
 	cfg, err := Load()
 	r.NoError(err)
 	r.False(cfg.Archive.Enabled, "the archive must be off by default")
+	r.Zero(cfg.Archive.RetentionDays, "archives are kept forever by default")
 
 	t.Setenv("SP_ARCHIVE_ENABLED", "true")
+	t.Setenv(EnvArchiveRetentionDays, "365")
 
 	cfg, err = Load()
 	r.NoError(err)
 	r.True(cfg.Archive.Enabled)
+	r.Equal(365, cfg.Archive.RetentionDays)
 }
 
 // TestApplyProfilerEnv confirms SP_PROFILER_BLOCK_RATE / _MUTEX_FRACTION land on

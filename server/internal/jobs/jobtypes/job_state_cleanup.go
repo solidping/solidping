@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/fclairamb/solidping/server/internal/archive"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/attachments"
 	"github.com/fclairamb/solidping/server/internal/handlers/files"
@@ -68,6 +69,7 @@ func (r *StateCleanupJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) e
 	sweepOrphanIncidentAttachments(ctx, jctx)
 	sweepOrphanCheckAttachments(ctx, jctx)
 	sweepExpiredReportFiles(ctx, jctx)
+	sweepExpiredArchives(ctx, jctx)
 	sweepOrphanedPublications(ctx, jctx)
 	sweepMissingAggregationJobs(ctx, jctx)
 	sweepDeletedOrganizations(ctx, jctx)
@@ -258,6 +260,57 @@ func sweepExpiredReportFiles(ctx context.Context, jctx *jobdef.JobContext) {
 
 	if purged > 0 {
 		log.InfoContext(ctx, "Purged expired report files", "count", purged)
+	}
+}
+
+// archiveSweepBatch bounds how many archive files one run deletes, all
+// organizations together: turning the retention on over a long history is
+// spread over several runs.
+const archiveSweepBatch = 5000
+
+// sweepExpiredArchives deletes the result archives (Vortex files) of the days
+// older than archive.retention_days. They have no `files` row, so they are
+// found by listing the storage. A retention of 0 or less keeps them forever.
+// Best-effort, like the other sweeps.
+func sweepExpiredArchives(ctx context.Context, jctx *jobdef.JobContext) {
+	if jctx.AppConfig == nil || jctx.AppConfig.Archive.RetentionDays <= 0 {
+		return
+	}
+
+	log := jctx.Logger
+	before := time.Now().UTC().AddDate(0, 0, -jctx.AppConfig.Archive.RetentionDays)
+
+	storage, err := filestorage.NewFileStorage(archive.StorageConfig(&jctx.AppConfig.FileStorage))
+	if err != nil {
+		log.WarnContext(ctx, "Failed to open the storage of expired archives", "error", err)
+
+		return
+	}
+
+	orgs, err := jctx.DBService.ListOrganizations(ctx)
+	if err != nil {
+		log.WarnContext(ctx, "Failed to list organizations for the archive retention", "error", err)
+
+		return
+	}
+
+	deleted := 0
+
+	for _, org := range orgs {
+		if deleted >= archiveSweepBatch {
+			break
+		}
+
+		count, delErr := archive.DeleteExpired(ctx, storage, org.UID, before, archiveSweepBatch-deleted)
+		deleted += count
+
+		if delErr != nil {
+			log.WarnContext(ctx, "Failed to delete expired archives", "orgUID", org.UID, "error", delErr)
+		}
+	}
+
+	if deleted > 0 {
+		log.InfoContext(ctx, "Deleted expired archives", "count", deleted)
 	}
 }
 

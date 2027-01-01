@@ -217,6 +217,8 @@ func manualReaderServerEnvVars() []string { //nolint:funlen // a flat list of na
 		EnvAppFeedbackMaxStorageBytes,
 		EnvAppFeedbackAnonScreenshotsPerHour,
 		EnvAppFeedbackRetentionDays,
+		// archive.retention_days is snake_case too.
+		EnvArchiveRetentionDays,
 		// applyCheckersEnv — both keys have a snake_case segment, so koanf's
 		// env loader cannot reach them (see BrowserCheckerConfig).
 		"SP_CHECKERS_BROWSER_CDP_URL",

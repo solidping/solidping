@@ -21,8 +21,9 @@ L'archive est **désactivée par défaut**. Lorsqu'elle est désactivée, rien n
 | Variable | Clé de config | Défaut | Description |
 |---|---|---|---|
 | `SP_ARCHIVE_ENABLED` | `archive.enabled` | `false` | Archiver les lignes supprimées par une compaction |
+| `SP_ARCHIVE_RETENTION_DAYS` | `archive.retention_days` | `0` | Nombre de jours de conservation des fichiers d'archive. `0` les conserve indéfiniment : voir [Rétention](#retention) |
 
-Il n'y a aucun autre réglage : l'archive va vers le backend configuré par
+Il n'y a aucun réglage de stockage : l'archive va vers le backend configuré par
 `SP_FILESTORAGE_*`, répertoire local ou bucket S3, sous la même racine ou
 le même préfixe que les autres blobs.
 
@@ -109,6 +110,21 @@ entre-temps, surveillez donc ces métriques :
 | `solidping_archive_rows_total` | `tier` | Lignes archivées |
 | `solidping_archive_bytes_total` | `tier` | Octets de fichiers d'archive écrits |
 | `solidping_archive_failures_total` | `tier` | Archivages échoués (la compaction a conservé les lignes) |
+
+## Rétention {#retention}
+
+Par défaut, les fichiers d'archive ne sont jamais supprimés et l'archive grossit avec
+vos checks. Définissez `SP_ARCHIVE_RETENTION_DAYS` pour supprimer les fichiers des jours
+plus anciens que ce nombre de jours :
+
+```bash
+SP_ARCHIVE_RETENTION_DAYS=365
+```
+
+Un nettoyage s'exécute toutes les deux heures et supprime jusqu'à 5 000 fichiers à chaque
+fois : un long historique demande donc plusieurs passages. La suppression est définitive :
+ces résultats individuels sont perdus, seuls les résumés restent en base. Le réglage
+s'applique aussi aux fichiers existants lorsque `SP_ARCHIVE_ENABLED` vaut `false`.
 
 ## Suppression d'une organisation {#deleting-an-organization}
 
