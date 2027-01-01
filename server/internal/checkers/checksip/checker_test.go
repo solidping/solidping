@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
 func TestSIPChecker_Type(t *testing.T) {
@@ -493,15 +494,9 @@ func TestSIPChecker_Execute_Options_Refused(t *testing.T) {
 
 	r := require.New(t)
 
-	// Bind a TCP listener then close it to get a refused/closed port.
-	var lc net.ListenConfig
-
-	ln, err := lc.Listen(context.Background(), "tcp", "127.0.0.1:0")
-	r.NoError(err)
-	_, port := hostPort(t, ln.Addr().String())
-	r.NoError(ln.Close())
-
-	cfg := &SIPConfig{Host: "127.0.0.1", Port: port, Transport: "tcp", Mode: "options", Timeout: 2 * time.Second}
+	cfg := &SIPConfig{
+		Host: "127.0.0.1", Port: testsupport.ClosedPort, Transport: "tcp", Mode: "options", Timeout: 2 * time.Second,
+	}
 	res := runExecute(t, cfg)
 	r.Equal(checkerdef.StatusDown, res.Status)
 }

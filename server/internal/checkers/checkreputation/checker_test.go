@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkreputation/config"
 	"github.com/fclairamb/solidping/server/internal/egress"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 	"github.com/fclairamb/solidping/server/internal/version"
 )
 
@@ -201,13 +201,7 @@ func TestWebRiskConnectionRefused(t *testing.T) {
 
 	r := require.New(t)
 
-	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
-	r.NoError(err)
-
-	base := "http://" + listener.Addr().String()
-	r.NoError(listener.Close())
-
-	result := run(t.Context(), t, &ReputationChecker{webRiskURL: base}, webRiskConfig())
+	result := run(t.Context(), t, &ReputationChecker{webRiskURL: "http://" + testsupport.ClosedAddr}, webRiskConfig())
 	r.Equal(checkerdef.StatusWarning, result.Status)
 }
 

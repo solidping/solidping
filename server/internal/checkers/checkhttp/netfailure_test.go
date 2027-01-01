@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
 // TestHTTP500CarriesNoNetworkFailureMarker is THE negative of this feature.
@@ -352,22 +353,9 @@ func TestRedirectChainStillDropsAStallOnTheSecondHop(t *testing.T) {
 func TestRedirectToAClosedPortCarriesTheSecondHopsAddress(t *testing.T) {
 	t.Parallel()
 
-	var listenConfig net.ListenConfig
-
-	closed, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-
-	deadPort := tcpPort(t, closed)
-
-	if closeErr := closed.Close(); closeErr != nil {
-		t.Fatalf("close: %v", closeErr)
-	}
-
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
 		http.Redirect(writer, req,
-			fmt.Sprintf("http://127.0.0.1:%d/next", deadPort), http.StatusFound)
+			fmt.Sprintf("http://%s/next", testsupport.ClosedAddr), http.StatusFound)
 	}))
 	defer server.Close()
 
@@ -391,9 +379,9 @@ func TestRedirectToAClosedPortCarriesTheSecondHopsAddress(t *testing.T) {
 		t.Fatalf("class = %q, want %q", failure.Class, checkerdef.NetFailureConnectionRefused)
 	}
 
-	if failure.Port != deadPort {
+	if failure.Port != testsupport.ClosedPort {
 		t.Fatalf("marker port = %d, want the failing hop's %d (the first hop answered fine)",
-			failure.Port, deadPort)
+			failure.Port, testsupport.ClosedPort)
 	}
 }
 

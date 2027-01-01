@@ -1,7 +1,6 @@
 package checkvnc
 
 import (
-	"context"
 	"fmt"
 	"net"
 	"testing"
@@ -10,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
 func boolPtr(b bool) *bool { return &b }
@@ -226,14 +226,7 @@ func TestConnectionRefused(t *testing.T) {
 
 	r := require.New(t)
 
-	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
-	r.NoError(err)
-
-	addr, ok := ln.Addr().(*net.TCPAddr)
-	r.True(ok)
-	r.NoError(ln.Close())
-
-	result := runCheck(t, &VNCConfig{Host: "127.0.0.1", Port: addr.Port})
+	result := runCheck(t, &VNCConfig{Host: "127.0.0.1", Port: testsupport.ClosedPort})
 	r.Equal(checkerdef.StatusDown, result.Status)
 	r.Equal(string(FailureConnection), result.Output["failure_code"])
 }

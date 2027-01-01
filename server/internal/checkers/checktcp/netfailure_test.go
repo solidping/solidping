@@ -9,29 +9,8 @@ import (
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
-
-// closedPort binds and immediately releases a loopback port, so a connect to it
-// is refused rather than dropped. Racy in theory, deterministic in practice on
-// a loopback interface, and the alternative (a hard-coded port) is worse.
-func closedPort(t *testing.T) int {
-	t.Helper()
-
-	var listenConfig net.ListenConfig
-
-	listener, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-
-	port := tcpPort(t, listener)
-
-	if closeErr := listener.Close(); closeErr != nil {
-		t.Fatalf("close: %v", closeErr)
-	}
-
-	return port
-}
 
 // TestRefusedConnectionCarriesANetworkFailureMarker is the trigger's
 // foundation: without this marker the incident pipeline can never decide to
@@ -39,7 +18,7 @@ func closedPort(t *testing.T) int {
 func TestRefusedConnectionCarriesANetworkFailureMarker(t *testing.T) {
 	t.Parallel()
 
-	port := closedPort(t)
+	const port = testsupport.ClosedPort
 
 	checker := &TCPChecker{}
 	cfg := &TCPConfig{Host: "127.0.0.1", Port: port, Timeout: 2 * time.Second}
