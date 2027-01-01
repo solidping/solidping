@@ -20,6 +20,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/entitlements"
 	"github.com/fclairamb/solidping/server/internal/escalationcoverage"
 	"github.com/fclairamb/solidping/server/internal/escalationtarget"
+	"github.com/fclairamb/solidping/server/internal/heartbeattext"
 	"github.com/fclairamb/solidping/server/internal/i18n"
 	"github.com/fclairamb/solidping/server/internal/i18n/recipient"
 	"github.com/fclairamb/solidping/server/internal/incidentlinks"
@@ -1842,7 +1843,7 @@ func buildEscalationEmailViewModel(
 		IncidentURL:    escalationIncidentURL(baseURL, orgSlug, incident),
 		StartedAt:      incident.StartedAt,
 		FailureCount:   incident.FailureCount,
-		FailureReason:  incident.FailureReason(),
+		FailureReason:  heartbeattext.IncidentReason(loc, incident),
 		AckExpiresAt:   incident.StartedAt.Add(incidentlinks.AckTokenTTL),
 		DashboardURL:   escalationDashboardRootURL(baseURL),
 		DocsURL:        escalationDocsURL(),

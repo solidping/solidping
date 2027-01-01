@@ -246,5 +246,15 @@
     "newUsualTitle": "{check} hat eine neue übliche Antwortzeit: {now} (vorher {before})",
     "newUsualText": "Die übliche Antwortzeit liegt jetzt bei {now} (vorher {before}), daher wurde die Beeinträchtigungsphase geschlossen.",
     "historyKept": "Die erfassten Fehler und langsamen Antworten bleiben im Verlauf des Checks erhalten: Nur das Muster hat aufgehört."
+  },
+  "heartbeat": {
+    "expected": "Erwartet: {at}.",
+    "nothingAt": "Bis {time} nichts empfangen, nach {grace} Toleranz.",
+    "nothingBy": "Nichts empfangen bis {at}, nach {grace} Toleranz.",
+    "nothingNoGrace": "Nichts empfangen.",
+    "tooLong": "Der Lauf begann {at} und war nach {limit} nicht beendet.",
+    "last": "Letztes Signal: {at}.",
+    "never": "Es wurde nie ein Signal empfangen.",
+    "next": "Nächstes Signal erwartet: {at}."
   }
 }

@@ -246,5 +246,15 @@
     "newUsualTitle": "{check}의 평소 응답 시간이 바뀌었습니다: {now} (이전 {before})",
     "newUsualText": "평소 응답 시간이 이제 {now}(이전 {before})이므로 성능 저하 에피소드를 종료했습니다.",
     "historyKept": "기록된 실패와 느린 응답은 체크 기록에 그대로 남습니다. 패턴만 멈췄습니다."
+  },
+  "heartbeat": {
+    "expected": "예상 시각: {at}.",
+    "nothingAt": "유예 시간 {grace} 후인 {time}까지 아무것도 받지 못했습니다.",
+    "nothingBy": "유예 시간 {grace} 후인 {at}까지 아무것도 받지 못했습니다.",
+    "nothingNoGrace": "아무것도 받지 못했습니다.",
+    "tooLong": "실행이 {at}에 시작되었고 {limit} 후에도 완료되지 않았습니다.",
+    "last": "마지막 신호: {at}.",
+    "never": "신호를 받은 적이 없습니다.",
+    "next": "다음 예상 신호: {at}."
   }
 }

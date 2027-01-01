@@ -246,5 +246,15 @@
     "newUsualTitle": "{check} 的平时响应时间已变为 {now}（之前为 {before}）",
     "newUsualText": "平时响应时间现为 {now}（之前为 {before}），因此本次降级已结束。",
     "historyKept": "已记录的失败和慢响应仍保留在监控历史中，只是这种间歇模式已结束。"
+  },
+  "heartbeat": {
+    "expected": "预期时间：{at}。",
+    "nothingAt": "到 {time} 仍未收到信号，已超过 {grace} 的宽限时间。",
+    "nothingBy": "到 {at} 仍未收到信号，已超过 {grace} 的宽限时间。",
+    "nothingNoGrace": "未收到信号。",
+    "tooLong": "任务于 {at} 开始，{limit}后仍未完成。",
+    "last": "上次信号：{at}。",
+    "never": "从未收到过信号。",
+    "next": "下次预期信号：{at}。"
   }
 }

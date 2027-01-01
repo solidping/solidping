@@ -29,12 +29,23 @@
       "dec": "декабрь"
     }
   },
+  "weekdays": {
+    "mon": "понедельник",
+    "tue": "вторник",
+    "wed": "среда",
+    "thu": "четверг",
+    "fri": "пятница",
+    "sat": "суббота",
+    "sun": "воскресенье"
+  },
   "date": {
     "dateTime": "{day} {month}, {time} {zone}",
     "dateTimeYear": "{day} {month} {year}, {time} {zone}",
     "day": "{day} {month}",
     "dayYear": "{day} {month} {year}",
-    "month": "{month} {year}"
+    "month": "{month} {year}",
+    "weekdayTime": "{weekday}, {day} {month}, {time}",
+    "weekdayTimeYear": "{weekday}, {day} {month} {year}, {time}"
   },
   "duration": {
     "days": "{n} д",
