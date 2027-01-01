@@ -321,6 +321,14 @@ func (e *PassiveEvaluator) evaluate(ctx context.Context, job *models.CheckJob, w
 		evalCtx, cancel := submitContext(ctx)
 		defer cancel()
 
+		// A signal received before the check carried its last one: reading it
+		// records it.
+		if job.Check.LastBeatAt == nil {
+			if _, err := lastPassiveSignal(evalCtx, e.backend, job); err != nil {
+				return err
+			}
+		}
+
 		return evaluator.EvaluateDeadline(evalCtx, job, workerUID, now)
 	}
 

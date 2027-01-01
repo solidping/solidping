@@ -376,7 +376,7 @@ func (s *Service) recordBeat(
 		CreatedAt: now,
 	}
 
-	if err := s.applyResultScript(ctx, check, result); err != nil {
+	if err = s.applyResultScript(ctx, check, result); err != nil {
 		return err
 	}
 
@@ -386,17 +386,29 @@ func (s *Service) recordBeat(
 
 	s.tagMaintenance(ctx, check.UID, result)
 
-	if err := s.saveBeat(ctx, result); err != nil {
+	retracted, err := s.saveBeat(ctx, result)
+	if err != nil {
 		return err
 	}
 
+	s.processBeat(ctx, check, result, retracted)
+
+	return nil
+}
+
+// processBeat is what follows the record of a beat: its live hint and its
+// incidents.
+func (s *Service) processBeat(
+	ctx context.Context, check *models.Check, result *models.Result, retracted []string,
+) {
 	// Skip incident processing for non-terminal statuses
-	if checkerStatus == checkerdef.StatusRunning {
+	if *result.Status == int(checkerdef.StatusRunning) {
 		// Live hint: the result is persisted even though incident processing
 		// is skipped — ProcessCheckResult publishes for every other status.
-		s.rt.Publish(ctx, org.UID, check.UID, realtime.KindResultAdded)
+		s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindResultAdded)
+		s.withdrawIncidents(ctx, check, result, retracted)
 
-		return nil
+		return
 	}
 
 	// Process incidents (may trigger recovery or creation)
@@ -405,7 +417,24 @@ func (s *Service) recordBeat(
 		_ = err
 	}
 
-	return nil
+	// A warning neither opens nor closes an incident.
+	if *result.Status == int(checkerdef.StatusWarning) {
+		s.withdrawIncidents(ctx, check, result, retracted)
+	}
+}
+
+// withdrawIncidents closes the incident of a missed row that this beat proved
+// wrong, when the beat itself closes nothing. An evaluation that has not opened
+// it yet finds its row gone.
+func (s *Service) withdrawIncidents(
+	ctx context.Context, check *models.Check, result *models.Result, retracted []string,
+) {
+	for _, missedUID := range retracted {
+		if err := s.incidentSvc.WithdrawIncident(ctx, check, missedUID, result); err != nil {
+			slog.WarnContext(ctx, "Failed to withdraw the incident of a heartbeat received in time",
+				"check_uid", check.UID, "error", err)
+		}
+	}
 }
 
 // applyAnnotation folds a beat annotation into the two places it belongs:

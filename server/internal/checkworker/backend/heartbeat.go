@@ -87,8 +87,10 @@ func (b *DirectBackend) EvaluateDeadline(
 	}
 
 	job.Check = check
-	b.processIncidents(ctx, job, missed)
-	b.replayNewerSignal(ctx, job, missed)
+	if err = b.settleMissed(ctx, job, missed); err != nil {
+		slog.WarnContext(ctx, "Failed to process a missed heartbeat for incidents",
+			"error", err, "check_uid", job.CheckUID)
+	}
 
 	return b.releaseAfterResult(ctx, job, workerUID, &SubmitResultRequest{NextScheduledAt: dueAt})
 }
@@ -197,16 +199,17 @@ func missedRow(
 	return result, nil
 }
 
-// resumeDeadline opens the incident of a missed row that an evaluation wrote
-// before it was cut short. checks.last_result_at tells: the incident pipeline
-// is what moves it.
+// resumeDeadline finishes an evaluation that was cut short after its
+// transaction. checks.last_result_at tells whether the incident of its row was
+// processed: the incident pipeline is what moves it. When it was, a signal
+// received meanwhile may still have found no incident to close.
 func (b *DirectBackend) resumeDeadline(ctx context.Context, job *models.CheckJob) error {
 	newest, err := b.LastEvaluation(ctx, job.OrganizationUID, job.CheckUID)
 	if err != nil {
 		return fmt.Errorf("read the newest result: %w", err)
 	}
 
-	if newest == nil || newest.Output[heartbeatschedule.KeyDeadlineAt] == nil {
+	if newest == nil {
 		return nil
 	}
 
@@ -215,33 +218,110 @@ func (b *DirectBackend) resumeDeadline(ctx context.Context, job *models.CheckJob
 		return fmt.Errorf("read the check: %w", err)
 	}
 
-	if check.LastResultAt != nil && !check.LastResultAt.Before(newest.PeriodStart) {
-		return nil
+	resumed := *job
+	resumed.Check = check
+
+	signal := newest
+
+	if newest.Output[heartbeatschedule.KeyDeadlineAt] != nil {
+		if check.LastResultAt == nil || check.LastResultAt.Before(newest.PeriodStart) {
+			if err = b.settleMissed(ctx, &resumed, newest); err != nil {
+				return fmt.Errorf("resume the evaluation: %w", err)
+			}
+
+			return nil
+		}
+
+		if signal, err = b.signalSince(ctx, job, newest); err != nil {
+			return err
+		}
 	}
 
-	if err = b.incidentSvc.ProcessCheckResult(ctx, check, newest); err != nil {
-		return fmt.Errorf("resume the evaluation: %w", err)
+	if signal != nil && signal.Status != nil && *signal.Status == int(models.ResultStatusUp) &&
+		!signal.Maintenance && check.Status == models.CheckStatusDown {
+		b.processIncidents(ctx, &resumed, signal)
 	}
 
 	return nil
 }
 
-// replayNewerSignal handles a signal recorded while the incident of a missed
-// row was being opened: it found no incident to close. Going through it again
-// closes the one that opened since.
-func (b *DirectBackend) replayNewerSignal(ctx context.Context, job *models.CheckJob, missed *models.Result) {
+// settleMissed opens the incident of a missed row, then lets a signal recorded
+// since the evaluation have the last word: that signal may have been processed
+// before the incident was there to close.
+//
+// A signal received before the deadline deletes the row (heartbeat.saveBeat).
+// Then nothing opens, and an incident that opened at that very moment closes.
+func (b *DirectBackend) settleMissed(ctx context.Context, job *models.CheckJob, missed *models.Result) error {
+	stands, err := b.missedStands(ctx, missed)
+	if err != nil || !stands {
+		return err
+	}
+
+	if err = b.incidentSvc.ProcessCheckResult(ctx, job.Check, missed); err != nil {
+		return fmt.Errorf("process the missed row: %w", err)
+	}
+
+	signal, err := b.signalSince(ctx, job, missed)
+	if err != nil || signal == nil || signal.Status == nil {
+		return err
+	}
+
+	// A run that starts and a warning close nothing by themselves.
+	if status := models.ResultStatus(*signal.Status); status != models.ResultStatusRunning &&
+		status != models.ResultStatusWarning {
+		b.processIncidents(ctx, job, signal)
+
+		return nil
+	}
+
+	if stands, err = b.missedStands(ctx, missed); err != nil || stands {
+		return err
+	}
+
+	if err = b.incidentSvc.WithdrawIncident(ctx, job.Check, missed.UID, signal); err != nil {
+		return fmt.Errorf("withdraw the incident: %w", err)
+	}
+
+	return nil
+}
+
+// missedStands reports whether a missed row is still there.
+func (b *DirectBackend) missedStands(ctx context.Context, missed *models.Result) (bool, error) {
+	stands, err := b.dbService.DB().NewSelect().
+		Model((*models.Result)(nil)).
+		Where("organization_uid = ?", missed.OrganizationUID).
+		Where("check_uid = ?", missed.CheckUID).
+		Where("uid = ?", missed.UID).
+		Exists(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read the missed row: %w", err)
+	}
+
+	return stands, nil
+}
+
+// signalSince is the newest signal when it was recorded after the evaluation
+// that wrote a missed row, nil otherwise. It does not compare times: a signal
+// is timed when it arrives, before it is recorded.
+func (b *DirectBackend) signalSince(
+	ctx context.Context, job *models.CheckJob, missed *models.Result,
+) (*models.Result, error) {
+	// The check first: a signal recorded between the two reads is then not taken
+	// for an older one. It is processed after this, and closes what it has to.
+	check, err := b.dbService.GetCheck(ctx, job.OrganizationUID, job.CheckUID)
+	if err != nil {
+		return nil, fmt.Errorf("read the check: %w", err)
+	}
+
 	signals, err := b.LastSignals(ctx, job.OrganizationUID, []string{job.CheckUID})
 	if err != nil {
-		slog.WarnContext(ctx, "Failed to read the last signal", "error", err, "check_uid", job.CheckUID)
-
-		return
+		return nil, fmt.Errorf("read the last signal: %w", err)
 	}
 
 	signal := signals[job.CheckUID]
-	if signal == nil || signal.Status == nil || *signal.Status == int(models.ResultStatusRunning) ||
-		!signal.PeriodStart.After(missed.PeriodStart) {
-		return
+	if !heartbeatschedule.SignalSince(missed, signal, check.LastBeatAt) {
+		return nil, nil //nolint:nilnil // documented "no signal since" answer
 	}
 
-	b.processIncidents(ctx, job, signal)
+	return signal, nil
 }

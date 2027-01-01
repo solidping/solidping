@@ -2,11 +2,14 @@ package checkworker
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"log/slog"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"github.com/uptrace/bun"
 
@@ -487,32 +490,6 @@ func TestHeartbeatDeadline_DisabledThenEnabled(t *testing.T) {
 	requireSameTime(t, env.at(9, 3, 15), env.live(t).ExpectedAt)
 }
 
-// A late signal lands while the incident of the missed row is being opened.
-func TestHeartbeatDeadline_SignalWhileTheIncidentOpens(t *testing.T) {
-	t.Parallel()
-
-	base, _ := newPassiveEvalEnv(t)
-	env := newDeadlineEnv(t, base, nil)
-	env.evaluate(t)
-
-	env.goTo(env.at(5, 3, 46))
-	env.beat(t, "up")
-
-	// The missed row was written a minute earlier, before the signal.
-	env.clock = clock.NewFake(env.at(5, 3, 45))
-	env.evaluator.now = env.clock.Now
-
-	require.NoError(t, db.WithHeartbeatLock(env.ctx, env.db.DB(), env.check.UID,
-		func(ctx context.Context, tx bun.Tx, live *models.Check) error {
-			live.ExpectedAt = ptrTo(env.at(5, 3, 15))
-
-			return db.SetHeartbeatState(ctx, tx, live.UID, &live.HeartbeatState)
-		}))
-
-	env.evaluate(t)
-	env.requireIncidents(t, 1, false)
-}
-
 // The regression of the long periods, with the real aggregation job: the raw
 // rows of a 7-day heartbeat are gone after 24 hours.
 func TestPassiveEvaluator_LongPeriodSurvivesTheRollup(t *testing.T) {
@@ -671,7 +648,14 @@ func TestHeartbeatDeadline_ConcurrentSignal_Postgres(t *testing.T) {
 		testsupport.PostgresInitFailed(t, initErr)
 	}
 
-	raceSignalAndEvaluation(t, newPassiveEvalEnvOn(t, dbSvc))
+	base := newPassiveEvalEnvOn(t, dbSvc)
+	raceSignalAndEvaluation(t, base)
+
+	// One after the other: the evaluator takes every job that is due.
+	for _, tt := range signalsInTime() {
+		t.Log(tt.name)
+		tt.run(t, base)
+	}
 }
 
 // raceSignalAndEvaluation runs both at once, for 20 occurrences. The signal is
@@ -717,32 +701,464 @@ func raceSignalAndEvaluation(t *testing.T, base *passiveEvalEnv) {
 		live := env.live(t)
 		requireSameTime(t, env.at(5, hour+1, 0), live.ExpectedAt)
 
-		// The evaluation may have come first, with its own clock a second later.
-		// Then its row is there before the signal, never after it.
-		for _, row := range env.missed(t) {
-			raw, _ := row.Output["expectedAt"].(string)
-			expected, err := time.Parse(time.RFC3339, raw)
-			require.NoError(t, err)
-			require.False(t, answeredBy(t, env, expected), "a missed row for an occurrence that was met")
-		}
+		// Whichever came first, the occurrence was met.
+		require.Empty(t, env.missed(t), "hour %d: a missed row for an occurrence that was met", hour)
+
+		active, err := env.db.FindActiveIncidentByCheckUID(env.ctx, env.check.UID)
+		require.True(t, errors.Is(err, sql.ErrNoRows) || active == nil, "hour %d: an incident stayed open", hour)
+		require.Equal(t, models.CheckStatusUp, live.Status)
 	}
 }
 
-// answeredBy tells whether a signal was recorded as the answer to an
-// occurrence.
-func answeredBy(t *testing.T, env *deadlineEnv, occurrence time.Time) bool {
+// pausedDB runs a hook right after the incident pipeline of the evaluator read
+// that no incident is open, and before it opens one.
+type pausedDB struct {
+	db.Service
+	hook func()
+}
+
+func (p *pausedDB) FindActiveIncidentByCheckUID(ctx context.Context, checkUID string) (*models.Incident, error) {
+	incident, err := p.Service.FindActiveIncidentByCheckUID(ctx, checkUID)
+
+	if hook := p.hook; hook != nil {
+		p.hook = nil
+		hook()
+	}
+
+	return incident, err
+}
+
+// whileTheIncidentOpens makes the evaluator run hook in the middle of its next
+// incident.
+func (env *deadlineEnv) whileTheIncidentOpens(t *testing.T, hook func()) {
 	t.Helper()
 
-	var rows []*models.Result
-	require.NoError(t, env.db.DB().NewSelect().Model(&rows).
-		Where("check_uid = ?", env.check.UID).Where("worker_uid IS NULL").Scan(env.ctx))
+	paused := *env.passiveEvalEnv
+	paused.db = &pausedDB{Service: env.db, hook: hook}
+	env.evaluator = paused.evaluator(t, "jobs-node-a")
+	env.evaluator.now = env.clock.Now
+}
 
-	for _, row := range rows {
-		raw, _ := row.Output["expectedAt"].(string)
-		if at, err := time.Parse(time.RFC3339, raw); err == nil && at.Equal(occurrence) {
-			return true
+func TestHeartbeatDeadline_SignalInTimeRecordedAfterTheEvaluation(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range signalsInTime() {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			base, _ := newPassiveEvalEnv(t)
+			tt.run(t, base)
+		})
+	}
+}
+
+// signalInTime is a beat that arrives one second before the deadline and is
+// recorded after the evaluation of that deadline.
+type signalInTime struct {
+	name   string
+	status string
+	script string
+	start  bool // a run started at 3:15, whose limit is the deadline
+	want   models.CheckStatus
+	// during: the beat is entirely processed while the incident opens, instead
+	// of after.
+	during bool
+}
+
+func signalsInTime() []signalInTime {
+	signals := []signalInTime{
+		{name: "up", status: "up", want: models.CheckStatusUp},
+		{name: "start of a run", status: "running", want: models.CheckStatusUp},
+		{name: "failure", status: "down", want: models.CheckStatusDown},
+		{
+			name: "warning of a script", status: "up", script: `return { status: "warning" };`,
+			want: models.CheckStatusWarning,
+		},
+		{name: "end of a run", status: "up", start: true, want: models.CheckStatusUp},
+	}
+
+	out := make([]signalInTime, 0, 2*len(signals))
+
+	for _, signal := range signals {
+		after, during := signal, signal
+		after.name += ", after the incident"
+		during.name += ", while the incident opens"
+		during.during = true
+		out = append(out, after, during)
+	}
+
+	return out
+}
+
+func (tt *signalInTime) run(t *testing.T, base *passiveEvalEnv) {
+	t.Helper()
+
+	// The evaluator takes every job that is due.
+	_, err := base.db.DB().NewDelete().Model((*models.CheckJob)(nil)).Where("1 = 1").Exec(base.ctx)
+	require.NoError(t, err)
+
+	env := newDeadlineEnv(t, base, func(check *models.Check) {
+		slug := "backup-" + uuid.NewString()[:8]
+		check.Slug, check.Name = &slug, &slug
+
+		if tt.script != "" {
+			check.Config[checkerdef.ResultScriptConfigKey] = tt.script
+		}
+	})
+	env.evaluate(t)
+
+	deadline := env.at(5, 3, 45)
+
+	if tt.start {
+		env.goTo(env.at(5, 3, 15))
+		env.beat(t, "running")
+
+		deadline = env.at(5, 4, 15)
+	}
+
+	env.goTo(deadline.Add(-time.Second))
+
+	if tt.during {
+		env.whileTheIncidentOpens(t, func() { env.beat(t, tt.status) })
+	}
+
+	env.evaluator.now = func() time.Time { return deadline }
+	env.evaluate(t)
+
+	if !tt.during {
+		env.requireIncidents(t, 1, true)
+		env.beat(t, tt.status)
+	}
+
+	require.Empty(t, env.missed(t), "a missed row for an occurrence that was met")
+
+	active, err := env.db.FindActiveIncidentByCheckUID(env.ctx, env.check.UID)
+	if tt.want == models.CheckStatusDown {
+		require.NoError(t, err)
+		require.NotNil(t, active)
+	} else {
+		require.True(t, errors.Is(err, sql.ErrNoRows) || active == nil, "an incident stayed open")
+	}
+
+	live := env.live(t)
+	require.Equal(t, tt.want, live.Status)
+	requireSameTime(t, env.at(6, 3, 15), live.ExpectedAt)
+	requireSameTime(t, deadline.Add(-time.Second), live.LastBeatAt)
+
+	signals, err := env.db.GetLastSignalForChecks(env.ctx, env.org.UID, []string{env.check.UID})
+	require.NoError(t, err)
+	require.Equal(t, env.at(5, 3, 15).Format(time.RFC3339), signals[env.check.UID].Output["expectedAt"])
+}
+
+// Two signals cross: the one in time is recorded last, after a late one.
+func TestHeartbeatDeadline_SignalInTimeRecordedAfterALateOne(t *testing.T) {
+	t.Parallel()
+
+	base, _ := newPassiveEvalEnv(t)
+	env := newDeadlineEnv(t, base, nil)
+	env.evaluate(t)
+
+	env.goTo(env.at(5, 3, 45))
+	env.evaluate(t)
+	env.goTo(env.at(5, 3, 46))
+	env.beat(t, "up")
+	require.Len(t, env.missed(t), 1, "late: the missed row stays")
+
+	env.beats.SetClock(clock.NewFake(env.at(5, 3, 44)))
+	env.beat(t, "up")
+	require.Empty(t, env.missed(t))
+	env.requireIncidents(t, 1, false)
+	requireSameTime(t, env.at(5, 3, 46), env.live(t).LastBeatAt)
+	requireSameTime(t, env.at(6, 3, 15), env.live(t).ExpectedAt)
+}
+
+// A late signal is processed while the incident of the missed row opens: it
+// finds nothing to close. It may even be timed before that row, when the
+// evaluation runs a little after the deadline.
+func TestHeartbeatDeadline_LateSignalWhileTheIncidentOpens(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		status string
+		late   time.Duration
+		open   bool
+	}{
+		{"up", 500 * time.Millisecond, false},
+		{"up", 2 * time.Second, false},
+		{"running", 500 * time.Millisecond, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.status+" "+tt.late.String(), func(t *testing.T) {
+			t.Parallel()
+
+			base, _ := newPassiveEvalEnv(t)
+			env := newDeadlineEnv(t, base, nil)
+			env.evaluate(t)
+
+			deadline := env.at(5, 3, 45)
+			env.goTo(deadline.Add(tt.late))
+			env.whileTheIncidentOpens(t, func() { env.beat(t, tt.status) })
+			env.evaluator.now = func() time.Time { return deadline.Add(time.Second) }
+			env.evaluate(t)
+
+			require.Len(t, env.missed(t), 1, "it was late")
+			env.requireIncidents(t, 1, tt.open)
+		})
+	}
+}
+
+// The evaluator stopped after its incident opened, before it looked at the
+// signal that was processed just before.
+func TestHeartbeatDeadline_CrashBeforeTheSignalIsReplayed(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		signal time.Duration // after the deadline
+		missed int
+	}{
+		{"in time", -time.Second, 0},
+		{"late, before the evaluation", 500 * time.Millisecond, 1},
+		{"late, after the evaluation", 2 * time.Second, 1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			base, ctx := newPassiveEvalEnv(t)
+			env := newDeadlineEnv(t, base, nil)
+			env.evaluate(t)
+
+			deadline := env.at(5, 3, 45)
+			env.evaluator.now = func() time.Time { return deadline.Add(time.Second) }
+			env.evaluate(t)
+			env.requireIncidents(t, 1, true)
+			incident, err := env.db.FindActiveIncidentByCheckUID(ctx, env.check.UID)
+			require.NoError(t, err)
+
+			env.goTo(deadline.Add(tt.signal))
+			env.beat(t, "up")
+
+			// As if the incident had opened after the signal was processed.
+			state := models.IncidentStateActive
+			require.NoError(t, env.db.UpdateIncident(ctx, incident.UID,
+				&models.IncidentUpdate{State: &state, ClearResolvedAt: true}))
+			require.NoError(t, env.db.UpdateCheckStatusAndClocks(
+				ctx, env.check.UID, models.CheckStatusDown, 1, nil, models.IncidentClockUpdate{}))
+			env.requireIncidents(t, 1, true)
+
+			env.evaluator.now = func() time.Time { return deadline.Add(time.Minute) }
+			env.evaluate(t)
+			env.requireIncidents(t, 1, false)
+			require.Equal(t, models.CheckStatusUp, env.live(t).Status)
+			require.Len(t, env.missed(t), tt.missed)
+		})
+	}
+}
+
+// A result script decides on a beat before the schedule does.
+func TestHeartbeatDeadline_ResultScript(t *testing.T) {
+	t.Parallel()
+
+	settings := map[string]models.HeartbeatSettings{
+		"cron":             weekdayBackup(),
+		"period and grace": {GraceSeconds: ptrTo(1800)},
+	}
+
+	for name, setting := range settings {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			base, ctx := newPassiveEvalEnv(t)
+			env := newDeadlineEnv(t, base, func(check *models.Check) {
+				check.HeartbeatSettings = setting
+				check.Period = timeutils.Duration(24 * time.Hour)
+				check.Config[checkerdef.ResultScriptConfigKey] = `return { status: value.rows > 0 ? "up" : "down" };`
+			})
+
+			send := func(rows int) {
+				require.NoError(t, env.beats.ReceiveHeartbeat(ctx, env.org.Slug, *env.check.Slug, "secret-token",
+					"up", "", 0, "test", "", "POST", map[string]any{"rows": rows}))
+			}
+
+			env.goTo(env.at(5, 3, 15))
+			send(1)
+			env.requireIncidents(t, 0, false)
+
+			// The job says it is fine, the script says it is not: at once.
+			env.goTo(env.at(6, 3, 20))
+			send(0)
+			env.requireIncidents(t, 1, true)
+			require.Equal(t, int(models.ResultStatusDown), *env.live(t).LastBeatStatus)
+
+			// It answered: nothing is missed at 3:45, nor until the next one.
+			for _, at := range []time.Time{env.at(6, 3, 45), env.at(6, 3, 50), env.at(7, 3, 44)} {
+				env.goTo(at)
+				env.evaluate(t)
+				require.Empty(t, env.missed(t))
+			}
+
+			// The other way: a beat the script accepts closes it at once.
+			send(2)
+			env.requireIncidents(t, 1, false)
+
+			env.goTo(env.at(7, 3, 50))
+			env.evaluate(t)
+			require.Empty(t, env.missed(t))
+			require.Equal(t, models.CheckStatusUp, env.live(t).Status)
+		})
+	}
+}
+
+// A signal received before the upgrade counts for a check that has just been
+// given a grace time.
+func TestHeartbeatDeadline_FillsTheLastSignal(t *testing.T) {
+	t.Parallel()
+
+	base, _ := newPassiveEvalEnv(t)
+	env := newDeadlineEnv(t, base, func(check *models.Check) {
+		check.Period = timeutils.Duration(time.Hour)
+		check.HeartbeatSettings = models.HeartbeatSettings{GraceSeconds: ptrTo(600)}
+	})
+	env.signal(t, env.check, models.ResultStatusUp, env.at(5, 0, 0))
+
+	env.goTo(env.at(5, 0, 30))
+	env.evaluate(t)
+	require.Empty(t, env.missed(t))
+	requireSameTime(t, env.at(5, 0, 0), env.live(t).LastBeatAt)
+	requireSameTime(t, env.at(5, 1, 10), env.job(t, env.check.UID).ScheduledAt)
+}
+
+// Without a cron and a grace time, a beat sent by a job leads to the evaluation
+// row of always.
+func TestPassiveEvaluator_PlainHeartbeatWithARealBeat(t *testing.T) {
+	t.Parallel()
+
+	base, ctx := newPassiveEvalEnv(t)
+	env := newDeadlineEnv(t, base, func(check *models.Check) {
+		check.Period = timeutils.Duration(time.Hour)
+		check.HeartbeatSettings = models.HeartbeatSettings{}
+	})
+
+	sentAt := env.clock.Now()
+	env.beat(t, "up")
+
+	signals, err := env.db.GetLastSignalForChecks(ctx, env.org.UID, []string{env.check.UID})
+	require.NoError(t, err)
+	signal := signals[env.check.UID]
+	require.NotNil(t, signal)
+	require.NotContains(t, signal.Output, "expectedAt")
+
+	env.goTo(sentAt.Add(30 * time.Minute))
+	env.evaluate(t)
+	env.goTo(sentAt.Add(61 * time.Minute))
+	env.evaluate(t)
+
+	rows := env.missed(t)
+	require.Len(t, rows, 2, "one row per evaluation")
+
+	wanted := []models.ResultStatus{models.ResultStatusUp, models.ResultStatusDown}
+	for i, row := range rows {
+		require.Equal(t, int(wanted[i]), *row.Status)
+		require.Nil(t, row.Region)
+		require.Equal(t, signal.UID, row.Output["lastSignalResultUid"])
+
+		raw, _ := row.Output["lastSignalAt"].(string)
+		at, err := time.Parse(time.RFC3339, raw)
+		require.NoError(t, err)
+		requireSameTime(t, sentAt, &at)
+
+		require.Equal(t, true, row.Output["evaluation"])
+		require.NotEmpty(t, row.Output["message"])
+
+		for _, key := range []string{"expectedAt", "deadlineAt", "nextExpectedAt", "timezone"} {
+			require.NotContains(t, row.Output, key)
 		}
 	}
 
-	return false
+	require.Nil(t, env.live(t).ExpectedAt)
+}
+
+// Any query of the beat or of the evaluation fails, once. The sender sends its
+// beat again, the next claim evaluates again, and the occurrence that was met
+// leaves no missed row, nor an incident after the next good beat.
+func TestHeartbeatDeadline_SignalInTimeWithADatabaseFault(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []string{"up", "running"} {
+		for _, failing := range []string{"beat", "evaluation"} {
+			t.Run(status+", failing "+failing, func(t *testing.T) {
+				t.Parallel()
+
+				var checks []func()
+
+				testsupport.SweepFresh(t, func() (*testsupport.FaultHook, func()) {
+					base, ctx := newPassiveEvalEnv(t)
+					env := newDeadlineEnv(t, base, nil)
+					env.evaluate(t)
+
+					deadline := env.at(5, 3, 45)
+					env.goTo(deadline.Add(-time.Second))
+
+					beat := func() error {
+						return env.beats.ReceiveHeartbeat(
+							ctx, env.org.Slug, *env.check.Slug, "secret-token", status, "", 0, "test", "", "POST", nil)
+					}
+					sendUntilAccepted := func() {
+						if beat() != nil {
+							require.NoError(t, beat())
+						}
+					}
+
+					if failing == "evaluation" {
+						env.whileTheIncidentOpens(t, sendUntilAccepted)
+					}
+
+					env.evaluator.now = func() time.Time { return deadline }
+					env.makeDue(t, env.check)
+
+					operation := sendUntilAccepted
+
+					if failing == "beat" {
+						env.evaluate(t)
+					} else {
+						operation = func() { _, _, _ = env.evaluator.RunOnce(ctx) }
+					}
+
+					checks = append(checks, func() {
+						// A lease left by the failure runs out.
+						_, err := env.db.DB().NewUpdate().Model((*models.CheckJob)(nil)).
+							Set("lease_expires_at = NULL").Set("lease_worker_uid = NULL").
+							Where("check_uid = ?", env.check.UID).Exec(ctx)
+						require.NoError(t, err)
+
+						env.evaluate(t)
+
+						if env.live(t).LastBeatAt == nil {
+							sendUntilAccepted()
+						}
+
+						require.Empty(t, env.missed(t))
+
+						env.goTo(env.at(6, 3, 15))
+						env.beat(t, "up")
+
+						active, err := env.db.FindActiveIncidentByCheckUID(ctx, env.check.UID)
+						require.True(t, errors.Is(err, sql.ErrNoRows) || active == nil)
+						require.Equal(t, models.CheckStatusUp, env.live(t).Status)
+					})
+
+					return testsupport.InstallFaults(env.db.DB()), operation
+				})
+
+				require.Greater(t, len(checks), 10)
+
+				for _, check := range checks {
+					check()
+				}
+			})
+		}
+	}
 }

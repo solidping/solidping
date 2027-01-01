@@ -98,6 +98,43 @@ func InsertResult(ctx context.Context, idb bun.IDB, result *models.Result) error
 	return nil
 }
 
+// EvaluationsSince returns the raw rows an evaluator wrote for a check after an
+// instant, oldest first.
+func EvaluationsSince(
+	ctx context.Context, idb bun.IDB, check *models.Check, since time.Time,
+) ([]*models.Result, error) {
+	var rows []*models.Result
+
+	if err := idb.NewSelect().
+		Model(&rows).
+		Where("organization_uid = ?", check.OrganizationUID).
+		Where("check_uid = ?", check.UID).
+		Where("period_type = ?", models.PeriodTypeRaw).
+		Where("period_start > ?", since.UTC()).
+		Where("worker_uid IS NOT NULL").
+		Order("period_start ASC").
+		Scan(ctx); err != nil {
+		return nil, fmt.Errorf("list evaluations: %w", err)
+	}
+
+	return rows, nil
+}
+
+// DeleteResults deletes raw rows of a check.
+func DeleteResults(ctx context.Context, idb bun.IDB, check *models.Check, uids []string) error {
+	if _, err := idb.NewDelete().
+		Model((*models.Result)(nil)).
+		Where("organization_uid = ?", check.OrganizationUID).
+		Where("check_uid = ?", check.UID).
+		Where("period_type = ?", models.PeriodTypeRaw).
+		Where("uid IN (?)", bun.List(uids)).
+		Exec(ctx); err != nil {
+		return fmt.Errorf("delete results: %w", err)
+	}
+
+	return nil
+}
+
 // FillLastSignal records the newest raw signal of a check that has none
 // recorded yet. It never replaces one.
 func FillLastSignal(ctx context.Context, idb bun.IDB, checkUID string, signalAt time.Time, status int) error {
