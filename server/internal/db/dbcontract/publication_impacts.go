@@ -274,23 +274,35 @@ func runPublicationAudience(t *testing.T, fix *fixture) {
 	}
 }
 
+// audiencePage is a page that shows two components, returned last.
+func audiencePage(t *testing.T, fix *fixture) (
+	*models.StatusPage, *models.StatusPageSection, *models.StatusPageResource, *models.StatusPageResource,
+) {
+	t.Helper()
+
+	must := require.New(t)
+	slug := "audience-" + uuid.NewString()[:8]
+
+	check := models.NewCheck(fix.org.UID, slug, "http")
+	must.NoError(fix.svc.CreateCheck(t.Context(), check))
+
+	page := models.NewStatusPage(fix.org.UID, "Audience", slug)
+	section := models.NewStatusPageSection(page.UID, "Core", "core", 0)
+	first := models.NewStatusPageResource(section.UID, fix.check.UID, 0)
+	second := models.NewStatusPageResource(section.UID, check.UID, 1)
+	must.NoError(fix.svc.CreateStatusPageWithDefaultSection(t.Context(), page, section,
+		[]*models.StatusPageResource{first, second}))
+
+	return page, section, first, second
+}
+
 func runAudienceDeletion(t *testing.T, fix *fixture, remove func(t *testing.T, sectionUID, resourceUID string)) {
 	t.Helper()
 
 	ctx := t.Context()
 	must := require.New(t)
 	svc := fix.svc
-	slug := "audience-" + uuid.NewString()[:8]
-
-	checkB := models.NewCheck(fix.org.UID, slug, "http")
-	must.NoError(svc.CreateCheck(ctx, checkB))
-
-	page := models.NewStatusPage(fix.org.UID, "Audience", slug)
-	section := models.NewStatusPageSection(page.UID, "Core", "core", 0)
-	gone := models.NewStatusPageResource(section.UID, fix.check.UID, 0)
-	kept := models.NewStatusPageResource(section.UID, checkB.UID, 1)
-	must.NoError(svc.CreateStatusPageWithDefaultSection(ctx, page, section, []*models.StatusPageResource{gone, kept}))
-
+	page, section, gone, kept := audiencePage(t, fix)
 	now := time.Now().UTC().Truncate(time.Second)
 	publish := func(impact models.ComponentImpact, resources ...*models.StatusPageResource) string {
 		pub := models.NewIncidentPublication(fix.org.UID, page.UID, "Trouble", now)
@@ -323,7 +335,7 @@ func runAudienceDeletion(t *testing.T, fix *fixture, remove func(t *testing.T, s
 
 	// A deletion that is rolled back marks nothing.
 	must.Error(svc.CreateStatusPageResources(ctx, section.UID, []string{gone.UID},
-		[]*models.StatusPageResource{models.NewStatusPageResource(uuid.NewString(), checkB.UID, 0)}))
+		[]*models.StatusPageResource{models.NewStatusPageResource(uuid.NewString(), fix.check.UID, 0)}))
 	must.False(everyone(both))
 
 	remove(t, section.UID, gone.UID)

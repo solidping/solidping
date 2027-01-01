@@ -140,7 +140,7 @@ test.describe("Maintenance windows published on status pages", () => {
       await page.getByTestId("mw-submit-button").click();
 
       await page.waitForURL(/\/maintenance-windows\/[^/]+\/edit$/);
-      await expect(page.getByText(toast)).toBeVisible();
+      await expect(page.locator("[data-sonner-toaster]")).toContainText(toast);
       await expect(page.getByTestId("mw-title-input")).toHaveValue(title);
 
       // Saving there finishes the same window.
