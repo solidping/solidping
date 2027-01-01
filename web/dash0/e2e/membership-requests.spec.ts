@@ -71,6 +71,21 @@ test.describe("Membership requests", () => {
       "data-result",
       "no-match",
     );
+
+    // Like the server, the preview matches up to the end of the address: a
+    // longer domain that starts with the organization's is another domain.
+    await page.locator("#emailPattern").fill(".+@acme\\.com");
+    await test.fill("alice@acme.com");
+    await expect(page.getByTestId("email-pattern-test-result")).toHaveAttribute(
+      "data-result",
+      "match",
+    );
+
+    await test.fill("eve@acme.com.evilco.example");
+    await expect(page.getByTestId("email-pattern-test-result")).toHaveAttribute(
+      "data-result",
+      "no-match",
+    );
   });
 
   test("?tab=requests on the members page redirects to the requests route", async ({
