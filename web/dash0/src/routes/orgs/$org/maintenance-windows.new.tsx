@@ -32,14 +32,16 @@ function MaintenanceWindowNewPage() {
       }
       onSubmit={async ({ window, checkUids, checkGroupUids }) => {
         setSubmitting(true);
+        const hasChecks = checkUids.length > 0 || checkGroupUids.length > 0;
+        // The announcement goes to the subscribers that follow what the
+        // window covers, so it waits until the checks are set below.
+        const notifyLater = hasChecks && window.notifySubscribers === true;
+        let createdUid: string | undefined;
         try {
-          const hasChecks = checkUids.length > 0 || checkGroupUids.length > 0;
-          // The announcement goes to the subscribers that follow what the
-          // window covers, so it waits until the checks are set below.
-          const notifyLater = hasChecks && window.notifySubscribers === true;
           const created = await createWindow.mutateAsync(
             notifyLater ? { ...window, notifySubscribers: false } : window,
           );
+          createdUid = created.uid;
           // Two-step create: associate checks with a follow-up PUT now that we
           // have the new UID.
           if (hasChecks) {
@@ -69,9 +71,27 @@ function MaintenanceWindowNewPage() {
             params: { org, maintenanceWindowUid: created.uid },
           });
         } catch (err) {
-          toast.error(
-            err instanceof ApiError ? err.message : t("toast.createFailed"),
-          );
+          const reason = err instanceof ApiError ? err.message : undefined;
+          if (createdUid) {
+            // The window exists: submitting this form again would create, and
+            // maybe announce, a second one. Its edit page takes over, and
+            // replaces this page so that Back does not return to the form.
+            toast.warning(
+              t(
+                notifyLater
+                  ? "toast.createdNotAnnounced"
+                  : "toast.createdWithoutChecks",
+              ),
+              { description: reason },
+            );
+            navigate({
+              to: "/orgs/$org/maintenance-windows/$maintenanceWindowUid/edit",
+              params: { org, maintenanceWindowUid: createdUid },
+              replace: true,
+            });
+          } else {
+            toast.error(reason ?? t("toast.createFailed"));
+          }
         } finally {
           setSubmitting(false);
         }

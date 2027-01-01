@@ -134,6 +134,8 @@
     "updated": "Finestra di manutenzione aggiornata",
     "deleted": "Finestra di manutenzione eliminata",
     "createFailed": "Impossibile creare la finestra di manutenzione",
+    "createdNotAnnounced": "La finestra di manutenzione è stata creata, ma il suo annuncio non è stato confermato. Verifica la finestra qui sotto, poi salvala.",
+    "createdWithoutChecks": "La finestra di manutenzione è stata creata, ma i suoi controlli non sono stati confermati. Verifica la finestra qui sotto, poi salvala.",
     "updateFailed": "Impossibile aggiornare la finestra di manutenzione",
     "ended": "Finestra di manutenzione terminata",
     "endFailed": "Impossibile terminare la finestra di manutenzione",

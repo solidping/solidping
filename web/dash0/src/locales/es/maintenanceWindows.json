@@ -134,6 +134,8 @@
     "updated": "Ventana de mantenimiento actualizada",
     "deleted": "Ventana de mantenimiento eliminada",
     "createFailed": "No se pudo crear la ventana de mantenimiento",
+    "createdNotAnnounced": "La ventana de mantenimiento se creó, pero no se confirmó su anuncio. Revisa la ventana a continuación y guárdala.",
+    "createdWithoutChecks": "La ventana de mantenimiento se creó, pero no se confirmaron sus comprobaciones. Revisa la ventana a continuación y guárdala.",
     "updateFailed": "No se pudo actualizar la ventana de mantenimiento",
     "ended": "Ventana de mantenimiento finalizada",
     "endFailed": "No se pudo finalizar la ventana de mantenimiento",

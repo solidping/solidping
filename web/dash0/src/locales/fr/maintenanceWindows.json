@@ -134,6 +134,8 @@
     "updated": "Fenêtre de maintenance mise à jour",
     "deleted": "Fenêtre de maintenance supprimée",
     "createFailed": "Échec de la création de la fenêtre de maintenance",
+    "createdNotAnnounced": "La fenêtre de maintenance a été créée, mais son annonce n'a pas été confirmée. Vérifiez la fenêtre ci-dessous, puis enregistrez-la.",
+    "createdWithoutChecks": "La fenêtre de maintenance a été créée, mais ses contrôles n'ont pas été confirmés. Vérifiez la fenêtre ci-dessous, puis enregistrez-la.",
     "updateFailed": "Échec de la mise à jour de la fenêtre de maintenance",
     "ended": "Fenêtre de maintenance terminée",
     "endFailed": "Échec de la fin de la fenêtre de maintenance",

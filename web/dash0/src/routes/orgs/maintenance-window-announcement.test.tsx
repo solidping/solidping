@@ -10,10 +10,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import "@/i18n";
 
-const { calls, form, formMock } = vi.hoisted(() => {
+const { calls, failing, form, formMock, navigate, toast } = vi.hoisted(() => {
   const captured: { submit?: (values: object) => Promise<void> } = {};
   return {
     calls: [] as unknown[][],
+    /** The call that fails, by its first element. */
+    failing: { step: "" },
+    navigate: vi.fn(),
+    toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
     form: captured,
     formMock: (props: { onSubmit: (values: object) => Promise<void> }) => {
       captured.submit = props.onSubmit;
@@ -27,8 +31,9 @@ vi.mock("@tanstack/react-router", () => ({
     options,
     useParams: () => ({ org: "acme", maintenanceWindowUid: "w1" }),
   }),
-  useNavigate: () => () => {},
+  useNavigate: () => navigate,
 }));
+vi.mock("sonner", () => ({ toast }));
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useQueryClient: () => ({ invalidateQueries: () => {} }),
@@ -37,6 +42,7 @@ vi.mock("@/api/client", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   apiFetch: async (path: string, init: { method: string; body: string }) => {
     calls.push([init.method, path.split("/").pop(), JSON.parse(init.body)]);
+    if (failing.step === init.method) throw new Error("offline");
   },
 }));
 vi.mock("@/api/hooks", () => {
@@ -44,6 +50,7 @@ vi.mock("@/api/hooks", () => {
     isPending: false,
     mutateAsync: async (body: unknown) => {
       calls.push([name, body]);
+      if (failing.step === name) throw new Error("offline");
       return { uid: "w1" };
     },
   });
@@ -77,6 +84,8 @@ const noChecks = { checkUids: [], checkGroupUids: [] };
 afterEach(() => {
   cleanup();
   calls.length = 0;
+  failing.step = "";
+  vi.clearAllMocks();
 });
 
 describe("a maintenance window is announced once its checks are set", () => {
@@ -114,5 +123,41 @@ describe("a maintenance window is announced once its checks are set", () => {
       ["checks", checks],
       ["update", { notifySubscribers: true }],
     ]);
+  });
+});
+
+describe("a window that exists is never created twice", () => {
+  const edit = {
+    to: "/orgs/$org/maintenance-windows/$maintenanceWindowUid/edit",
+    params: { org: "acme", maintenanceWindowUid: "w1" },
+    replace: true,
+  };
+
+  it.each([
+    ["PUT", true, /announcement was not confirmed/],
+    ["PATCH", true, /announcement was not confirmed/],
+    ["PUT", false, /checks were not confirmed/],
+  ])(
+    "when %s fails (notify: %s), its edit page opens",
+    async (step, notifySubscribers, message) => {
+      failing.step = step;
+      await submit(NEW, { window: { title: "DB", notifySubscribers }, ...checks });
+      expect(navigate.mock.calls).toEqual([[edit]]);
+      expect(toast.warning).toHaveBeenCalledWith(
+        expect.stringMatching(message),
+        expect.anything(),
+      );
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    },
+  );
+
+  it("when the create itself fails, the form stays open", async () => {
+    failing.step = "create";
+    await submit(NEW, { window: { title: "DB" }, ...checks });
+    expect(calls).toHaveLength(1);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledOnce();
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 });
