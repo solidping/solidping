@@ -33,10 +33,16 @@ function MaintenanceWindowNewPage() {
       onSubmit={async ({ window, checkUids, checkGroupUids }) => {
         setSubmitting(true);
         try {
-          const created = await createWindow.mutateAsync(window);
+          const hasChecks = checkUids.length > 0 || checkGroupUids.length > 0;
+          // The announcement goes to the subscribers that follow what the
+          // window covers, so it waits until the checks are set below.
+          const notifyLater = hasChecks && window.notifySubscribers === true;
+          const created = await createWindow.mutateAsync(
+            notifyLater ? { ...window, notifySubscribers: false } : window,
+          );
           // Two-step create: associate checks with a follow-up PUT now that we
           // have the new UID.
-          if (checkUids.length || checkGroupUids.length) {
+          if (hasChecks) {
             await apiFetch<void>(
               `/api/v1/orgs/${org}/maintenance-windows/${created.uid}/checks`,
               {
@@ -47,6 +53,15 @@ function MaintenanceWindowNewPage() {
             queryClient.invalidateQueries({
               queryKey: ["maintenanceWindowChecks", org, created.uid],
             });
+          }
+          if (notifyLater) {
+            await apiFetch<void>(
+              `/api/v1/orgs/${org}/maintenance-windows/${created.uid}`,
+              {
+                method: "PATCH",
+                body: JSON.stringify({ notifySubscribers: true }),
+              },
+            );
           }
           toast.success(t("toast.created"));
           navigate({

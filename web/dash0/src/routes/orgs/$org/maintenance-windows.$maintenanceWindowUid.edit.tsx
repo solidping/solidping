@@ -105,8 +105,10 @@ function MaintenanceWindowEditPage() {
         }
         onSubmit={async ({ window: payload, checkUids, checkGroupUids }) => {
           try {
-            await updateWindow.mutateAsync(payload);
+            // The checks first: saving the window may announce it, to the
+            // subscribers that follow what it covers.
             await setChecks.mutateAsync({ checkUids, checkGroupUids });
+            await updateWindow.mutateAsync(payload);
             toast.success(t("toast.updated"));
             navigate({
               to: "/orgs/$org/maintenance-windows/$maintenanceWindowUid",

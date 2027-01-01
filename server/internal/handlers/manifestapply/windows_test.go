@@ -1,13 +1,16 @@
 package manifestapply_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/checks"
+	"github.com/fclairamb/solidping/server/internal/handlers/statusupdates"
 )
 
 // TestApplyOpenEndedWindowIdempotent pins issue #1877: a manifest window
@@ -56,4 +59,76 @@ func TestApplyOpenEndedWindowIdempotent(t *testing.T) {
 	r.NoError(err)
 	r.Len(exported.MaintenanceWindows, 1)
 	r.Nil(exported.MaintenanceWindows[0].EndAt)
+}
+
+// coverageNotifier records how many checks the window had when it was announced.
+type coverageNotifier struct {
+	dbSvc  db.Service
+	window func() string
+	counts chan int
+}
+
+func (c *coverageNotifier) NotifyStatusUpdate(ctx context.Context, _ *statusupdates.SubscriberUpdateEvent) {
+	attached, err := c.dbSvc.ListMaintenanceWindowChecks(ctx, c.window())
+	if err != nil {
+		attached = nil
+	}
+
+	c.counts <- len(attached)
+}
+
+// TestApplyAnnouncesWindowWithItsChecks: the announcement goes to the followers
+// of what the window covers, so the checks are set before it is sent, on a
+// create and on an update.
+func TestApplyAnnouncesWindowWithItsChecks(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	e := setup(t)
+
+	yes := true
+	quiet := window("quiet")
+	loud := window("loud", "api")
+	loud.NotifySubscribers = &yes
+	loud.StatusPages, quiet.StatusPages = []string{"public"}, []string{"public"}
+
+	doc := manifest("prod")
+	doc.Checks = []checks.ExportCheck{check("api")}
+	doc.StatusPages = []checks.ExportStatusPage{page("public")}
+	doc.MaintenanceWindows = []checks.ExportMaintenanceWindow{loud}
+
+	announced := "loud"
+	recorder := &coverageNotifier{dbSvc: e.db, counts: make(chan int, 4), window: func() string {
+		for _, row := range e.windows(t) {
+			if row.Slug != nil && *row.Slug == announced {
+				return row.UID
+			}
+		}
+
+		return ""
+	}}
+	e.windowsSvc.SetSubscriberNotifier(recorder)
+
+	wait := func() int {
+		select {
+		case count := <-recorder.counts:
+			return count
+		case <-time.After(10 * time.Second):
+			r.Fail("no announcement")
+
+			return 0
+		}
+	}
+
+	e.mustApply(t, doc, checks.ApplyOptions{})
+	r.Equal(1, wait())
+
+	doc.MaintenanceWindows = append(doc.MaintenanceWindows, quiet)
+	e.mustApply(t, doc, checks.ApplyOptions{})
+	r.Empty(recorder.counts)
+
+	announced = "quiet"
+	doc.MaintenanceWindows[1].Checks = []string{"api"}
+	doc.MaintenanceWindows[1].NotifySubscribers = &yes
+	e.mustApply(t, doc, checks.ApplyOptions{})
+	r.Equal(1, wait())
 }

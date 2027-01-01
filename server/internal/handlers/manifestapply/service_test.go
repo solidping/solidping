@@ -28,8 +28,10 @@ const orgSlug = "acme"
 
 type env struct {
 	svc *manifestapply.Service
-	db  db.Service
-	org *models.Organization
+
+	windowsSvc *maintenancewindows.Service
+	db         db.Service
+	org        *models.Organization
 }
 
 func setup(t *testing.T) *env {
@@ -53,12 +55,13 @@ func setup(t *testing.T) *env {
 	checksSvc := checks.NewService(dbSvc, notifier.NewLocalEventNotifier(), creds, ent)
 	checksSvc.SetEnvRefAllow(secretref.AllowEnvNames("ACME_NTFY_TOKEN", "ACME_WEBHOOK_URL"))
 
+	windowsSvc := maintenancewindows.NewService(dbSvc)
 	svc := manifestapply.NewService(dbSvc, checksSvc,
 		integrations.NewService(dbSvc, creds, nil, cfg),
-		maintenancewindows.NewService(dbSvc),
+		windowsSvc,
 		statuspages.NewService(dbSvc, cfg, ent))
 
-	return &env{svc: svc, db: dbSvc, org: org}
+	return &env{svc: svc, windowsSvc: windowsSvc, db: dbSvc, org: org}
 }
 
 func check(slug string) checks.ExportCheck {
