@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"html"
 	"net/http"
 	"regexp"
@@ -9,6 +10,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/handlers/statuspages"
 	"github.com/fclairamb/solidping/server/internal/i18n"
+	"github.com/fclairamb/solidping/server/internal/statuspagelock"
 )
 
 // Open Graph / Twitter Card constants for status0 link previews.
@@ -291,21 +293,39 @@ func (s *Server) status0MetaForPath(req *http.Request, reqPath string) (ogMetada
 func (s *Server) status0PageForPath(
 	req *http.Request, reqPath string,
 ) (statuspages.StatusPageResponse, string, bool) {
-	if s.statusPagesService == nil {
-		return statuspages.StatusPageResponse{}, "", false
-	}
+	page, org, err := s.status0LookupPath(req, reqPath)
 
+	return page, org, err == nil
+}
+
+// errNotStatusPagePath means that a shell path names no status page.
+var errNotStatusPagePath = errors.New("not a status page path")
+
+// status0LookupPath is status0PageForPath with the reason of a failure.
+func (s *Server) status0LookupPath(
+	req *http.Request, reqPath string,
+) (statuspages.StatusPageResponse, string, error) {
 	org, slug, ok := statusPagePathParts(reqPath)
-	if !ok {
-		return statuspages.StatusPageResponse{}, "", false
+	if !ok || s.statusPagesService == nil {
+		return statuspages.StatusPageResponse{}, "", errNotStatusPagePath
 	}
 
 	page, err := s.lookupPublicStatusPage(req, org, slug)
 	if err != nil {
-		return statuspages.StatusPageResponse{}, "", false
+		return statuspages.StatusPageResponse{}, "", err
 	}
 
-	return page, org, true
+	return page, org, nil
+}
+
+// isStatus0PageHidden reports whether a lookup failed because visitors may not
+// see the page: missing, disabled, private and password pages alike, so the
+// answer does not tell them apart. Any other failure (the database is down) is
+// not one: a noindex then would drop a public page from search engines.
+func isStatus0PageHidden(err error) bool {
+	return errors.Is(err, statuspages.ErrStatusPageNotFound) ||
+		errors.Is(err, statuspages.ErrOrganizationNotFound) ||
+		errors.Is(err, statuspagelock.ErrLocked)
 }
 
 // status0MetaForPage builds the Open Graph metadata of a resolved page.

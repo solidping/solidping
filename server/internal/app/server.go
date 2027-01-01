@@ -615,6 +615,7 @@ func NewServer(ctx context.Context, cfg *config.Config) (*Server, error) {
 	checksSvc.SetEnvRefAllow(cfg.EnvRefAllowed)
 	checksSvc.SetLocalSocketAllowlist(cfg.Checkers.UnixSocketPaths)
 	checksSvc.SetDockerSocketAllowlist(cfg.Checkers.DockerSocketPaths)
+	checksSvc.SetRealtime(svcList.Realtime)
 	checksSvc.SetTaskCanceler(svcList.WorkerTasks)
 	// The demo cleanup and private-location monitor deletes notify like a
 	// user's DELETE does (spec 2026-10-08-02).
@@ -1378,6 +1379,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	checksService.SetEnvRefAllow(s.config.EnvRefAllowed)
 	checksService.SetLocalSocketAllowlist(s.config.Checkers.UnixSocketPaths)
 	checksService.SetDockerSocketAllowlist(s.config.Checkers.DockerSocketPaths)
+	checksService.SetRealtime(s.services.Realtime)
 	checksService.SetTaskCanceler(s.services.WorkerTasks)
 	// Sharing check templates (spec 2026-12-17-32): the operator switch, and
 	// the egress policy a template URL is fetched under (installed after
@@ -3129,7 +3131,8 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	mainGroup.GET("/openapi.yaml", s.serveOpenAPISpec(openAPIFiles, "openapi/openapi.yaml"))
 	mainGroup.GET("/openapi", s.serveFile(openAPIFiles, "openapi/index.html"))
 
-	// robots.txt: indexable on solidping.io only, Disallow everywhere else.
+	// robots.txt: the public status pages are open on every host, the rest on
+	// solidping.io only.
 	mainGroup.GET("/robots.txt", s.serveRobotsTxt)
 
 	// Read-only agent image registry at the host root (spec 2026-11-22-04).
@@ -3723,9 +3726,8 @@ func (s *Server) serveAppRoot(writer http.ResponseWriter, req *http.Request) err
 		return handlerBase.WriteError(writer, http.StatusNotFound, base.ErrorCodeNotFound, "API route not found")
 	}
 
-	// Redirect root to the operator dashboard
 	if req.URL.Path == "/" {
-		http.Redirect(writer, req, config.DashboardBasePath+"/", http.StatusFound)
+		s.serveHome(writer, req)
 
 		return nil
 	}
@@ -4134,10 +4136,13 @@ func (s *Server) serveStatus0Static(writer http.ResponseWriter, req *http.Reques
 		return nil
 	}
 
-	if page, orgSlug, ok := s.status0PageForPath(req, reqPath); ok {
+	page, orgSlug, err := s.status0LookupPath(req, reqPath)
+	if err == nil {
 		meta := status0MetaForPage(req, &page, orgSlug)
 		doc := injectStatus0Meta(string(data), &meta)
 		data = []byte(injectStatus0NoScript(req, doc, &page, orgSlug))
+	} else if isStatus0PageHidden(err) {
+		writer.Header().Set(headerRobotsTag, "noindex")
 	}
 
 	// The status-page policy (spec 2026-09-25-28): first-party fetches only,

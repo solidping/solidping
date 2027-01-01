@@ -3,6 +3,7 @@ package realtime
 import (
 	"errors"
 	"log/slog"
+	"slices"
 	"sort"
 	"sync"
 
@@ -126,7 +127,7 @@ func (h *Hub) Subscribe(orgUID string) (*Subscriber, error) {
 	sub := &Subscriber{
 		org:           orgUID,
 		maxScopes:     h.maxSubscriptions,
-		subscriptions: make(map[Scope]struct{}),
+		subscriptions: make(map[Scope]kindFilter),
 		dirty:         make(map[Scope]map[Kind]struct{}),
 		signal:        make(chan struct{}, 1),
 	}
@@ -238,6 +239,12 @@ var collectionEntityForKind = map[Kind]Entity{
 	KindIncidents: EntityIncidents,
 	KindEvents:    EntityEvents,
 	KindJobs:      EntityJobs,
+
+	KindResultAdded:        EntityChecks,
+	KindCheckCreated:       EntityChecks,
+	KindCheckDeleted:       EntityChecks,
+	KindCheckUpdated:       EntityChecks,
+	KindCheckStatusChanged: EntityChecks,
 }
 
 // checkAttributableKinds are the kinds that also apply to a specific check
@@ -248,6 +255,77 @@ var checkAttributableKinds = map[Kind]struct{}{
 	KindResults:   {},
 	KindChecks:    {},
 	KindIncidents: {},
+
+	KindResultAdded:        {},
+	KindCheckCreated:       {},
+	KindCheckDeleted:       {},
+	KindCheckUpdated:       {},
+	KindCheckStatusChanged: {},
+}
+
+// watches reports whether hints of this kind concern the scope's entity.
+func (s Scope) watches(kind Kind) bool {
+	if s.Entity == EntityCheck {
+		_, attributable := checkAttributableKinds[kind]
+
+		return attributable
+	}
+
+	entity, known := collectionEntityForKind[kind]
+
+	return known && entity == s.Entity
+}
+
+// CanFilter reports whether a subscription to the scope may ask for this kind.
+// KindChecks is not one of them: it only stands for the precise check kinds
+// where no filter was given. KindResults is accepted, and deprecated.
+func (s Scope) CanFilter(kind Kind) bool {
+	return kind != KindChecks && s.watches(kind)
+}
+
+// kindFilter is the set of kinds a subscription asked for. Empty means that it
+// asked for none by name, and receives every kind but those that replace a
+// legacy one.
+type kindFilter map[Kind]struct{}
+
+func (f kindFilter) accepts(kind Kind) bool {
+	if len(f) == 0 {
+		_, precise := legacyKind(kind)
+
+		return !precise
+	}
+
+	_, wanted := f[kind]
+
+	return wanted
+}
+
+// withPreciseKinds completes a hint from a replica older than the precise kinds,
+// which only says KindChecks or KindResults, so that filtered subscriptions hear
+// it while the replicas of a deployment are being replaced. KindChecks meant a
+// new status or a new config: it counts as both.
+func withPreciseKinds(kinds []Kind) []Kind {
+	completed := slices.Clone(kinds)
+
+	if onlyLegacy(kinds, KindChecks) {
+		completed = append(completed, KindCheckUpdated, KindCheckStatusChanged)
+	}
+
+	if onlyLegacy(kinds, KindResults) {
+		completed = append(completed, KindResultAdded)
+	}
+
+	return completed
+}
+
+// onlyLegacy reports whether kinds holds a legacy kind and none of the kinds
+// that replace it.
+func onlyLegacy(kinds []Kind, legacy Kind) bool {
+	return slices.Contains(kinds, legacy) && !slices.ContainsFunc(kinds, func(kind Kind) bool {
+		replaced, precise := legacyKind(kind)
+
+		return precise && replaced == legacy
+	})
 }
 
 // dispatch decodes a bus payload and merges its kinds into every matching
@@ -267,6 +345,8 @@ func (h *Hub) dispatch(payload string) {
 	for _, name := range hint.Kinds {
 		kinds = append(kinds, Kind(name))
 	}
+
+	kinds = withPreciseKinds(kinds)
 
 	wildcard := IsWildcardCheckUids(hint.CheckUids)
 	checkUIDSet := make(map[string]struct{}, len(hint.CheckUids))
@@ -323,7 +403,7 @@ type Subscriber struct {
 	maxScopes int // <=0 means unlimited
 
 	mu            sync.Mutex
-	subscriptions map[Scope]struct{}
+	subscriptions map[Scope]kindFilter
 	dirty         map[Scope]map[Kind]struct{}
 	resync        bool
 	closed        bool
@@ -341,17 +421,18 @@ func (s *Subscriber) Signal() <-chan struct{} { return s.signal }
 // AddScope subscribes the connection to a scope, enforcing the per-connection
 // subscription cap. Re-adding an already-subscribed scope is idempotent (not
 // an error) — replay-on-reconnect relies on this.
-func (s *Subscriber) AddScope(scope Scope) error {
+//
+// kinds narrows the subscription to those kinds; without any, it receives what
+// every client received before filters existed. The last call for a scope wins.
+func (s *Subscriber) AddScope(scope Scope, kinds ...Kind) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if _, already := s.subscriptions[scope]; already {
-		return nil
-	}
-	if s.maxScopes > 0 && len(s.subscriptions) >= s.maxScopes {
+	_, already := s.subscriptions[scope]
+	if !already && s.maxScopes > 0 && len(s.subscriptions) >= s.maxScopes {
 		return ErrTooManySubscriptions
 	}
-	s.subscriptions[scope] = struct{}{}
+	s.subscriptions[scope] = kindSet(kinds)
 
 	return nil
 }
@@ -417,41 +498,24 @@ func (s *Subscriber) Take() ([]ScopedUpdate, bool, bool) {
 // offerHint routes a decoded hint's kinds to this subscriber's matching
 // scopes: each kind's collection entity (if subscribed) and, for
 // check-attributable kinds, the `check` scope of any uid in checkUIDs (or
-// every subscribed `check` scope when wildcard is set). Returns true if
-// anything was offered (used for the delivered-count metric).
+// every subscribed `check` scope when wildcard is set). A scope with a kind
+// filter only takes the kinds it asked for. Returns true if anything was
+// offered (used for the delivered-count metric).
 func (s *Subscriber) offerHint(kinds []Kind, wildcard bool, checkUIDs map[string]struct{}) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if len(s.subscriptions) == 0 {
-		return false // default-silent: no scopes, no delivery.
-	}
-
 	offered := false
-	for _, kind := range kinds {
-		if entity, ok := collectionEntityForKind[kind]; ok {
-			scope := Scope{Entity: entity}
-			if _, subscribed := s.subscriptions[scope]; subscribed {
-				s.addDirty(scope, kind)
-				offered = true
+	// No subscription, no delivery: the default-silent guarantee.
+	for scope, filter := range s.subscriptions {
+		if scope.Entity == EntityCheck && !wildcard {
+			if _, matches := checkUIDs[scope.UID]; !matches {
+				continue
 			}
 		}
 
-		if _, attributable := checkAttributableKinds[kind]; !attributable {
-			continue
-		}
-
-		for scope := range s.subscriptions {
-			if scope.Entity != EntityCheck {
-				continue
-			}
-			if wildcard {
-				s.addDirty(scope, kind)
-				offered = true
-
-				continue
-			}
-			if _, matches := checkUIDs[scope.UID]; matches {
+		for _, kind := range kinds {
+			if scope.watches(kind) && filter.accepts(kind) {
 				s.addDirty(scope, kind)
 				offered = true
 			}

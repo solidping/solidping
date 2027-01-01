@@ -42,6 +42,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/jmap"
 	"github.com/fclairamb/solidping/server/internal/listingtask"
 	"github.com/fclairamb/solidping/server/internal/notifier"
+	"github.com/fclairamb/solidping/server/internal/realtime"
 	"github.com/fclairamb/solidping/server/internal/regionquorum"
 	"github.com/fclairamb/solidping/server/internal/regions"
 	"github.com/fclairamb/solidping/server/internal/sealing"
@@ -724,6 +725,9 @@ type Service struct {
 	egressGuard func() *egress.Guard
 	// templateFetchTLS is the TLS config of the template fetcher; tests only.
 	templateFetchTLS *tls.Config
+	// rt tells open dashboards and displays that a check was created, edited or
+	// deleted. nil = not wired: nothing is announced. See SetRealtime.
+	rt *realtime.Publisher
 }
 
 // StatusPageReconciler re-materializes the org's selector-driven status page
@@ -735,6 +739,18 @@ type Service struct {
 // page-view backstop picks that up.
 type StatusPageReconciler interface {
 	ReconcileOrgSelectors(ctx context.Context, orgUID string)
+}
+
+// SetRealtime wires the live hint publisher. Without it, clients see a created,
+// edited or deleted check at their next full read.
+func (s *Service) SetRealtime(rt *realtime.Publisher) {
+	s.rt = rt
+}
+
+// announce sends the live hint of a check write. Coalesced, so that an import
+// or a bulk edit of hundreds of checks is a few messages and not one per check.
+func (s *Service) announce(ctx context.Context, check *models.Check, kind realtime.Kind) {
+	s.rt.Publish(ctx, check.OrganizationUID, check.UID, kind)
 }
 
 // SetStatusPageReconciler wires the status page selector reconciler. Optional:
@@ -2993,6 +3009,8 @@ func (s *Service) writeCheckUpdate(
 		}
 	}
 
+	s.announce(ctx, check, realtime.KindCheckUpdated)
+
 	// Fetch updated check
 	updatedCheck, err := s.db.GetCheck(ctx, check.OrganizationUID, check.UID)
 	if err != nil {
@@ -3070,6 +3088,8 @@ func (s *Service) RotateHeartbeatToken(ctx context.Context, orgSlug, identifier 
 	if err := s.db.UpdateCheck(ctx, check.UID, &models.CheckUpdate{Config: &newConfig}); err != nil {
 		return CheckResponse{}, fmt.Errorf("failed to update check: %w", err)
 	}
+
+	s.announce(ctx, check, realtime.KindCheckUpdated)
 
 	return s.GetCheck(ctx, orgSlug, check.UID, GetCheckOptions{})
 }
@@ -3438,6 +3458,8 @@ func (s *Service) deleteCheckRow(ctx context.Context, org *models.Organization, 
 	if err := s.db.DeleteCheck(ctx, check.UID); err != nil {
 		return fmt.Errorf("failed to delete check: %w", err)
 	}
+
+	s.announce(ctx, check, realtime.KindCheckDeleted)
 
 	s.notifyCheckDeletedIncidents(ctx, org.UID, check, activeIncidents)
 
@@ -4507,6 +4529,10 @@ func (s *Service) emitEvent(
 			"check_type":             check.Type,
 		})
 	event.CheckUID = &check.UID
+
+	if eventType == models.EventTypeCheckCreated {
+		s.announce(ctx, check, realtime.KindCheckCreated)
+	}
 
 	// A created check is version 1 of its history (spec 2026-10-03-06);
 	// check.updated is emitted with its version by the DB layer.

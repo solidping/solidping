@@ -67,7 +67,7 @@ func (s *Service) SaveHealthyResult(
 
 	state.Apply(check)
 
-	s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindResults)
+	s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindResultAdded)
 	s.queueAIRepair(ctx, check, result)
 
 	return true, nil

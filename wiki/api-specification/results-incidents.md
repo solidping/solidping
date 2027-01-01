@@ -269,6 +269,15 @@ handshake, message table, close codes — documented in prose at
   Server replies `subscribed` (idempotent on duplicates), then `update`
   frames (`{"entity":...,"uid":...,"kinds":[...]}`) as matching hints arrive,
   plus a `resync` after any bus transport gap.
+- A `check`/`checks` subscribe can carry `"kinds"` (`created`, `updated`,
+  `deleted`, `status_changed`, `result_added`, and the deprecated `results`):
+  only those hints arrive, each under the name that was asked for, and the ack
+  echoes the filter. The publisher sends each precise kind together with the
+  older one (`checks`, or `results` for `result_added`), which is what unfiltered
+  subscriptions and older replicas get. `status_changed` also covers a newest
+  result whose status differs from the one before in its region while the
+  check's own status stays. To drop `results`: no client may subscribe without
+  `kinds` any more.
 - Same delivery philosophy as v1: best-effort, hint-only (no data over the
   socket), coalesced high-volume kinds (≤1/org/sec/instance; a burst over 64
   distinct check uids in one window collapses to a wildcard), immediate

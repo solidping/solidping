@@ -162,7 +162,12 @@ func regionChecksServiceFor(jctx *jobdef.JobContext) *checks.Service {
 		entSvc = jctx.Services.Entitlements
 	}
 
-	return checks.NewService(jctx.DBService, eventNotifier, creds, entSvc)
+	checksSvc := checks.NewService(jctx.DBService, eventNotifier, creds, entSvc)
+	if jctx.Services != nil {
+		checksSvc.SetRealtime(jctx.Services.Realtime)
+	}
+
+	return checksSvc
 }
 
 // logWatchdogReport writes the run's findings to the log unconditionally —
