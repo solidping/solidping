@@ -29,12 +29,12 @@ func newPendingOrg() *pendingOrg {
 
 // merge folds kinds and a check uid ("" for org-level kinds) into the pending
 // state, collapsing checkUids to the wildcard once CollapseCheckUids is
-// exceeded. A precise check kind brings KindChecks along (see KindChecks).
+// exceeded. A precise kind brings its legacy one along (see legacyKind).
 func (p *pendingOrg) merge(kinds []Kind, checkUID string) {
 	for _, k := range kinds {
 		p.kinds[k] = struct{}{}
-		if isPreciseCheckKind(k) {
-			p.kinds[KindChecks] = struct{}{}
+		if legacy, precise := legacyKind(k); precise {
+			p.kinds[legacy] = struct{}{}
 		}
 	}
 	if p.collapsed || checkUID == "" {

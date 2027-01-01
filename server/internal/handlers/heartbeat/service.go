@@ -385,7 +385,7 @@ func (s *Service) recordBeat(
 	if checkerStatus == checkerdef.StatusRunning {
 		// Live hint: the result is persisted even though incident processing
 		// is skipped — ProcessCheckResult publishes for every other status.
-		s.rt.Publish(ctx, org.UID, check.UID, realtime.KindResults)
+		s.rt.Publish(ctx, org.UID, check.UID, realtime.KindResultAdded)
 
 		return nil
 	}

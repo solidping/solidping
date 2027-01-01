@@ -32,13 +32,13 @@ d'onglets de tableau de bord ou d'abonnements ouverts. Les déploiements SQLite 
 le même comportement via des canaux internes au processus.
 
 Chaque client décide ce qu'un hint vaut la peine de refetcher. La **liste des contrôles** du
-tableau de bord se rafraîchit immédiatement sur une transition de statut (`checks`), mais pas à
-chaque résultat individuel (`results`) — une organisation active écrit des résultats en continu, et
+tableau de bord se rafraîchit immédiatement sur une transition de statut (`status_changed`), mais pas à
+chaque résultat individuel (`result_added`) — une organisation active écrit des résultats en continu, et
 refetcher toute la liste à chaque résultat coûte bien plus que ça ne rapporte. Le détail par
 exécution sur cette page (la cellule de latence, « last checked ») se rafraîchit plutôt via le
 polling propre de la page toutes les 10 secondes, tandis que les vues dérivées des résultats
 (historique des résultats d'un contrôle et graphiques de disponibilité) se rafraîchissent toujours
-directement sur le hint `results`.
+directement sur le hint `result_added`.
 
 Les genres à fort volume (results, jobs) sont regroupés côté serveur à environ un hint par
 organisation par seconde par instance au plus ; les transitions de statut et les événements de
@@ -65,33 +65,39 @@ contrôle plutôt que de refetcher à l'activité de chaque autre contrôle.
 
 ### Choisir les genres reçus {#choose-the-kinds-you-receive}
 
-*Since v0.81.* Ajoutez `kinds` à un abonnement `check` ou `checks` pour ne recevoir que ces
+*Since v0.82.* Ajoutez `kinds` à un abonnement `check` ou `checks` pour ne recevoir que ces
 changements :
 
 ```json
-{"type":"subscribe","entity":"checks","kinds":["created","deleted","config","status"]}
+{"type":"subscribe","entity":"checks","kinds":["created","updated","deleted","status_changed"]}
 ```
 
 | Genre | Envoyé quand |
 |---|---|
 | `created` | Un contrôle est ajouté, à la main, par un import ou par copie. |
+| `updated` | Un contrôle est modifié, renommé, mis en pause ou repris. |
 | `deleted` | Un contrôle est supprimé. |
-| `config` | Un contrôle est modifié, renommé, mis en pause ou repris. |
-| `status` | Le statut d'un contrôle change, ou son dernier résultat a un autre statut que le précédent (un contrôle qui reste en panne et passe de `down` à `error`). |
-| `results` | Un contrôle s'est exécuté, que quelque chose ait changé ou non. |
+| `status_changed` | Le statut d'un contrôle change, ou son dernier résultat a un autre statut que le précédent (un contrôle qui reste en panne et passe de `down` à `error`). |
+| `result_added` | Un nouveau résultat est enregistré, que quelque chose ait changé ou non. |
 | `incidents` | Un incident du contrôle a changé. Seulement pour un abonnement `check`. |
+| `results` | Obsolète : l'ancien nom de `result_added`. |
 
 Avec les quatre premiers genres, un client qui montre l'état courant (un écran mural, une icône de
 barre de menus) ne reçoit que des pings tant qu'aucun contrôle ne change, quel que soit le nombre
 d'exécutions. Ajoutez un abonnement `incidents` séparé pour suivre les incidents.
 
-L'accusé reprend le filtre : `{"type":"subscribed","entity":"checks","kinds":["config","created","deleted","status"]}`.
-Un serveur antérieur à la v0.81 ignore `kinds`, acquitte sans lui et envoie tous les hints. Un genre
+L'accusé reprend le filtre : `{"type":"subscribed","entity":"checks","kinds":["created","deleted","status_changed","updated"]}`.
+Un serveur antérieur à la v0.82 ignore `kinds`, acquitte sans lui et envoie tous les hints. Un genre
 que le périmètre n'a pas est refusé avec `VALIDATION_ERROR`. S'abonner de nouveau au même périmètre
 remplace son filtre.
 
-Sans `kinds`, un abonnement reçoit `results` pour une exécution et `checks` pour tout autre
-changement, jamais les quatre genres précis.
+Sans `kinds`, un abonnement reçoit `results` pour un nouveau résultat et `checks` pour tout autre
+changement, jamais les genres qui les remplacent.
+
+:::warning `results` est obsolète
+Une version ultérieure supprimera `results`. D'ici là, il est envoyé aux abonnements qui le demandent
+et à ceux sans `kinds`. Envoyez `kinds`, et demandez `result_added` si vous suivez les résultats.
+:::
 
 Un hint est indicatif : un client qui filtre doit quand même tout relire de temps en temps, une fois
 par heure suffit.
@@ -102,7 +108,7 @@ Le serveur répond :
 |---|---|
 | `{"type":"hello","protocol":2}` | Authentification acceptée. |
 | `{"type":"subscribed","entity":...,"uid":...,"kinds":[...]}` | Accusé d'abonnement, avec le filtre `kinds` s'il y en a un (les abonnements dupliqués sont idempotents — toujours acquittés, jamais une erreur). |
-| `{"type":"update","entity":"check","uid":"...","kinds":["results"]}` | Le contrôle abonné a changé ; `kinds` restreint quelles racines de requête invalider (vide/manquant = « tout »). |
+| `{"type":"update","entity":"check","uid":"...","kinds":["status_changed"]}` | Le contrôle abonné a changé ; `kinds` restreint quelles racines de requête invalider (vide/manquant = « tout »). |
 | `{"type":"update","entity":"checks"}` (etc.) | La collection abonnée a changé. |
 | `{"type":"resync"}` | Trou dans le transport du bus : invalider une fois chaque périmètre actuellement abonné. |
 | `{"type":"error","code":"...","title":"...","entity":...,"uid":...}` | Échec par message (`NOT_FOUND`, `VALIDATION_ERROR`, `CONCURRENCY_LIMITED`). Le socket reste ouvert. |
@@ -181,13 +187,13 @@ websocat -H="Authorization: Bearer $TOKEN" \
 Puis abonnez-vous à ce qui vous intéresse :
 
 ```json
-{"type":"subscribe","entity":"checks"}
+{"type":"subscribe","entity":"checks","kinds":["status_changed","result_added"]}
 ```
 
 ```text
 {"type":"hello","protocol":2}
-{"type":"subscribed","entity":"checks"}
-{"type":"update","entity":"checks","kinds":["results"]}
+{"type":"subscribed","entity":"checks","kinds":["result_added","status_changed"]}
+{"type":"update","entity":"checks","kinds":["result_added"]}
 ```
 
 Depuis le JavaScript du navigateur, passez le token via la liste de sous-protocoles plutôt qu'un

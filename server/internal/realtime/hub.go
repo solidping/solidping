@@ -240,10 +240,11 @@ var collectionEntityForKind = map[Kind]Entity{
 	KindEvents:    EntityEvents,
 	KindJobs:      EntityJobs,
 
-	KindCheckCreated: EntityChecks,
-	KindCheckDeleted: EntityChecks,
-	KindCheckConfig:  EntityChecks,
-	KindCheckStatus:  EntityChecks,
+	KindResultAdded:        EntityChecks,
+	KindCheckCreated:       EntityChecks,
+	KindCheckDeleted:       EntityChecks,
+	KindCheckUpdated:       EntityChecks,
+	KindCheckStatusChanged: EntityChecks,
 }
 
 // checkAttributableKinds are the kinds that also apply to a specific check
@@ -255,10 +256,11 @@ var checkAttributableKinds = map[Kind]struct{}{
 	KindChecks:    {},
 	KindIncidents: {},
 
-	KindCheckCreated: {},
-	KindCheckDeleted: {},
-	KindCheckConfig:  {},
-	KindCheckStatus:  {},
+	KindResultAdded:        {},
+	KindCheckCreated:       {},
+	KindCheckDeleted:       {},
+	KindCheckUpdated:       {},
+	KindCheckStatusChanged: {},
 }
 
 // watches reports whether hints of this kind concern the scope's entity.
@@ -276,18 +278,21 @@ func (s Scope) watches(kind Kind) bool {
 
 // CanFilter reports whether a subscription to the scope may ask for this kind.
 // KindChecks is not one of them: it only stands for the precise check kinds
-// where no filter was given.
+// where no filter was given. KindResults is accepted, and deprecated.
 func (s Scope) CanFilter(kind Kind) bool {
 	return kind != KindChecks && s.watches(kind)
 }
 
 // kindFilter is the set of kinds a subscription asked for. Empty means that it
-// asked for none by name, and receives every kind but the precise check ones.
+// asked for none by name, and receives every kind but those that replace a
+// legacy one.
 type kindFilter map[Kind]struct{}
 
 func (f kindFilter) accepts(kind Kind) bool {
 	if len(f) == 0 {
-		return !isPreciseCheckKind(kind)
+		_, precise := legacyKind(kind)
+
+		return !precise
 	}
 
 	_, wanted := f[kind]
@@ -295,16 +300,32 @@ func (f kindFilter) accepts(kind Kind) bool {
 	return wanted
 }
 
-// withPreciseKinds completes a hint from a replica older than the precise check
-// kinds, which only says KindChecks. That meant a new status or a new config,
-// so a filtered subscription must hear it as both while the replicas of a
-// deployment are being replaced.
+// withPreciseKinds completes a hint from a replica older than the precise kinds,
+// which only says KindChecks or KindResults, so that filtered subscriptions hear
+// it while the replicas of a deployment are being replaced. KindChecks meant a
+// new status or a new config: it counts as both.
 func withPreciseKinds(kinds []Kind) []Kind {
-	if !slices.Contains(kinds, KindChecks) || slices.ContainsFunc(kinds, isPreciseCheckKind) {
-		return kinds
+	completed := slices.Clone(kinds)
+
+	if onlyLegacy(kinds, KindChecks) {
+		completed = append(completed, KindCheckUpdated, KindCheckStatusChanged)
 	}
 
-	return append(kinds, KindCheckConfig, KindCheckStatus)
+	if onlyLegacy(kinds, KindResults) {
+		completed = append(completed, KindResultAdded)
+	}
+
+	return completed
+}
+
+// onlyLegacy reports whether kinds holds a legacy kind and none of the kinds
+// that replace it.
+func onlyLegacy(kinds []Kind, legacy Kind) bool {
+	return slices.Contains(kinds, legacy) && !slices.ContainsFunc(kinds, func(kind Kind) bool {
+		replaced, precise := legacyKind(kind)
+
+		return precise && replaced == legacy
+	})
 }
 
 // dispatch decodes a bus payload and merges its kinds into every matching

@@ -3009,7 +3009,7 @@ func (s *Service) writeCheckUpdate(
 		}
 	}
 
-	s.announce(ctx, check, realtime.KindCheckConfig)
+	s.announce(ctx, check, realtime.KindCheckUpdated)
 
 	// Fetch updated check
 	updatedCheck, err := s.db.GetCheck(ctx, check.OrganizationUID, check.UID)
@@ -3089,7 +3089,7 @@ func (s *Service) RotateHeartbeatToken(ctx context.Context, orgSlug, identifier 
 		return CheckResponse{}, fmt.Errorf("failed to update check: %w", err)
 	}
 
-	s.announce(ctx, check, realtime.KindCheckConfig)
+	s.announce(ctx, check, realtime.KindCheckUpdated)
 
 	return s.GetCheck(ctx, orgSlug, check.UID, GetCheckOptions{})
 }

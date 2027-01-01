@@ -83,11 +83,11 @@ func TestCheckWritesAreAnnounced(t *testing.T) {
 	name, disabled := "Renamed", false
 	_, err = svc.UpdateCheck(ctx, org.Slug, check.UID, &checks.UpdateCheckRequest{Name: &name})
 	r.NoError(err)
-	log.expect(t, "config", check.UID, "a new name")
+	log.expect(t, "updated", check.UID, "a new name")
 
 	_, err = svc.UpdateCheck(ctx, org.Slug, check.UID, &checks.UpdateCheckRequest{Enabled: &disabled})
 	r.NoError(err)
-	log.expect(t, "config", check.UID, "a pause")
+	log.expect(t, "updated", check.UID, "a pause")
 
 	clone, err := svc.CloneCheck(ctx, org.Slug, check.UID, &checks.CloneCheckRequest{})
 	r.NoError(err)
@@ -100,7 +100,7 @@ func TestCheckWritesAreAnnounced(t *testing.T) {
 	r.NoError(err)
 	_, err = svc.RotateHeartbeatToken(ctx, org.Slug, heartbeat.UID)
 	r.NoError(err)
-	log.expect(t, "config", heartbeat.UID, "a new heartbeat token")
+	log.expect(t, "updated", heartbeat.UID, "a new heartbeat token")
 }
 
 // TestBulkWritesAreAnnouncedTogether: a hundred deletions are a few messages.

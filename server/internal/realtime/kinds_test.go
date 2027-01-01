@@ -16,7 +16,7 @@ func TestSubscriber_KindFilter(t *testing.T) {
 
 	checksScope := Scope{Entity: EntityChecks}
 	checkScope := Scope{Entity: EntityCheck, UID: "check-1"}
-	changes := []Kind{KindCheckCreated, KindCheckDeleted, KindCheckConfig, KindCheckStatus}
+	changes := []Kind{KindCheckCreated, KindCheckDeleted, KindCheckUpdated, KindCheckStatusChanged}
 
 	tests := []struct {
 		name   string
@@ -25,25 +25,41 @@ func TestSubscriber_KindFilter(t *testing.T) {
 		hint   []Kind
 		want   []Kind
 	}{
-		{"unfiltered, result", checksScope, nil, []Kind{KindResults}, []Kind{KindResults}},
-		{"unfiltered, status", checksScope, nil, []Kind{KindChecks, KindCheckStatus}, []Kind{KindChecks}},
+		{"unfiltered, result", checksScope, nil, []Kind{KindResults, KindResultAdded}, []Kind{KindResults}},
+		{"unfiltered, status", checksScope, nil, []Kind{KindChecks, KindCheckStatusChanged}, []Kind{KindChecks}},
 		{"unfiltered, created", checkScope, nil, []Kind{KindChecks, KindCheckCreated}, []Kind{KindChecks}},
-		{"changes, result", checksScope, changes, []Kind{KindResults}, nil},
+		{"changes, result", checksScope, changes, []Kind{KindResults, KindResultAdded}, nil},
 		{
 			"changes, status among results", checksScope, changes,
-			[]Kind{KindChecks, KindCheckStatus, KindResults},
-			[]Kind{KindCheckStatus},
+			[]Kind{KindChecks, KindCheckStatusChanged, KindResults},
+			[]Kind{KindCheckStatusChanged},
 		},
 		{"changes, deleted", checksScope, changes, []Kind{KindChecks, KindCheckDeleted}, []Kind{KindCheckDeleted}},
-		{"status only, config", checksScope, []Kind{KindCheckStatus}, []Kind{KindChecks, KindCheckConfig}, nil},
+		{"status only, config", checksScope, []Kind{KindCheckStatusChanged}, []Kind{KindChecks, KindCheckUpdated}, nil},
 		{"changes, incident", checksScope, changes, []Kind{KindIncidents}, nil},
 		{
-			"results only", checksScope,
+			"result_added only", checksScope,
+			[]Kind{KindResultAdded},
+			[]Kind{KindResults, KindResultAdded, KindChecks, KindCheckStatusChanged},
+			[]Kind{KindResultAdded},
+		},
+		{
+			"results, deprecated", checksScope,
 			[]Kind{KindResults},
-			[]Kind{KindResults, KindChecks, KindCheckStatus},
+			[]Kind{KindResults, KindResultAdded, KindChecks, KindCheckStatusChanged},
 			[]Kind{KindResults},
 		},
-		{"one check, status", checkScope, changes, []Kind{KindChecks, KindCheckStatus}, []Kind{KindCheckStatus}},
+		{
+			"both names", checkScope,
+			[]Kind{KindResults, KindResultAdded},
+			[]Kind{KindResults, KindResultAdded},
+			[]Kind{KindResultAdded, KindResults},
+		},
+		{
+			"one check, status", checkScope, changes,
+			[]Kind{KindChecks, KindCheckStatusChanged},
+			[]Kind{KindCheckStatusChanged},
+		},
 		{
 			"one check, incidents", checkScope,
 			[]Kind{KindIncidents},
@@ -53,8 +69,16 @@ func TestSubscriber_KindFilter(t *testing.T) {
 		{
 			"hint of an older replica", checksScope, changes,
 			[]Kind{KindChecks},
-			[]Kind{KindCheckConfig, KindCheckStatus},
+			[]Kind{KindCheckStatusChanged, KindCheckUpdated},
 		},
+		{
+			"result of an older replica", checksScope,
+			[]Kind{KindResultAdded},
+			[]Kind{KindResults},
+			[]Kind{KindResultAdded},
+		},
+		{"result of an older replica, changes", checksScope, changes, []Kind{KindResults}, nil},
+		{"result of an older replica, unfiltered", checksScope, nil, []Kind{KindResults}, []Kind{KindResults}},
 		{"hint of an older replica, unfiltered", checksScope, nil, []Kind{KindChecks}, []Kind{KindChecks}},
 	}
 
@@ -101,7 +125,7 @@ func TestSubscriber_LastFilterWins(t *testing.T) {
 	scope := Scope{Entity: EntityChecks}
 	hint := `{"org":"org-a","kinds":["results"],"checkUids":["check-1"]}`
 
-	r.NoError(sub.AddScope(scope, KindCheckStatus))
+	r.NoError(sub.AddScope(scope, KindCheckStatusChanged))
 	hub.dispatch(hint)
 	updates, _, _ := sub.Take()
 	r.Empty(updates)
@@ -119,7 +143,8 @@ func TestScope_CanFilter(t *testing.T) {
 
 	checks, check := Scope{Entity: EntityChecks}, Scope{Entity: EntityCheck, UID: "check-1"}
 
-	r.True(checks.CanFilter(KindResults))
+	r.True(checks.CanFilter(KindResultAdded))
+	r.True(checks.CanFilter(KindResults), "deprecated, still accepted")
 	r.True(checks.CanFilter(KindCheckCreated))
 	r.False(checks.CanFilter(KindIncidents))
 	r.False(checks.CanFilter(KindChecks), "it only stands for the precise kinds")
@@ -130,11 +155,17 @@ func TestScope_CanFilter(t *testing.T) {
 }
 
 // TestPublisher_PreciseKindsBringTheLegacyOne: replicas and clients that only
-// know `checks` still hear about every check change.
+// know `checks` and `results` still hear about every change.
 func TestPublisher_PreciseKindsBringTheLegacyOne(t *testing.T) {
 	t.Parallel()
 
-	for _, kind := range []Kind{KindCheckCreated, KindCheckDeleted, KindCheckConfig, KindCheckStatus} {
+	for kind, legacy := range map[Kind]Kind{
+		KindCheckCreated:       KindChecks,
+		KindCheckUpdated:       KindChecks,
+		KindCheckDeleted:       KindChecks,
+		KindCheckStatusChanged: KindChecks,
+		KindResultAdded:        KindResults,
+	} {
 		t.Run(string(kind), func(t *testing.T) {
 			t.Parallel()
 			r := require.New(t)
@@ -150,7 +181,7 @@ func TestPublisher_PreciseKindsBringTheLegacyOne(t *testing.T) {
 
 			hint, err := DecodeHint(capture.snapshot()[0])
 			r.NoError(err)
-			r.ElementsMatch([]string{string(KindChecks), string(kind)}, hint.Kinds)
+			r.ElementsMatch([]string{string(legacy), string(kind)}, hint.Kinds)
 		})
 	}
 }

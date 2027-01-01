@@ -11,7 +11,7 @@
 // path, not an error path.
 //
 // Hint-driven invalidations are damped per scope (see
-// LIVE_INVALIDATE_MIN_INTERVAL_MS): a busy org emits a `checks` hint every
+// LIVE_INVALIDATE_MIN_INTERVAL_MS): a busy org emits a `result_added` hint every
 // server flush (~1 s), and invalidating on each one turned every open
 // dashboard tab into several heavy refetches per second — enough to drain
 // the API rate-limit bucket. The damper is trailing-edge, so the last hint
@@ -40,10 +40,10 @@ export const LIVE_LAZY_POLL_MS = 5 * 60_000;
  * Refetch interval for list queries that embed per-run detail
  * (`with=last_result`): the checks index page and the org dashboard.
  *
- * A `results` live hint no longer invalidates the checks-list roots (spec
- * 2026-08-09-07 — see DEFAULT_QUERY_ROOTS.checks.results), so these queries
+ * A `result_added` live hint does not invalidate the checks-list roots (spec
+ * 2026-08-09-07 — see DEFAULT_QUERY_ROOTS.checks), so these queries
  * must NOT be stretched with stretchWhileLive: liveness still covers status
- * transitions (kind "checks", which does invalidate those roots) but no
+ * transitions (kind "status_changed", which does invalidate those roots) but no
  * longer covers the steady-state per-run cells, and this poll is what bounds
  * their staleness.
  *
@@ -125,29 +125,47 @@ function resultsRoot(root: string): QueryRoot {
   };
 }
 
+/** Query roots of a check scope: `changed` for any change of a check that is not
+ * just a new result, `resultAdded` for a new result. `checks` and `results` are
+ * the older names, still sent by servers older than v0.82. */
+function checkKindRoots(
+  changed: QueryRoot[],
+  resultAdded: QueryRoot[],
+): Partial<Record<string, QueryRoot[]>> {
+  return {
+    created: changed,
+    updated: changed,
+    deleted: changed,
+    status_changed: changed,
+    result_added: resultAdded,
+    checks: changed,
+    results: resultAdded,
+  };
+}
+
 /** Default query roots per (entity, kind). Explicit per the v2 spec — avoids
  * fragile key-predicate guessing, since not every query key holds a uid in
  * the same shape. Entity "check" scopes pass their uid through; collection
  * entities ignore it. */
 const DEFAULT_QUERY_ROOTS: Record<LiveEntity, Partial<Record<string, QueryRoot[]>>> = {
-  checks: {
+  checks: checkKindRoots(
     // check-stats gates the dashboard's empty-org onboarding hero
     // (isEmptyOrg = total === 0), so a real membership/status transition
     // must refresh it immediately rather than waiting for its own 5-minute
-    // lazy poll (spec 2026-09-01-01). Deliberately added to the "checks"
-    // kind, NOT "results" below — see that block's comment for why a
-    // results hint must never trigger an org-wide refetch.
+    // lazy poll (spec 2026-09-01-01). Deliberately added to the check
+    // changes, NOT to "result_added" below — see that block's comment for why a
+    // result hint must never trigger an org-wide refetch.
     //
     // checkGroups too (spec 2026-09-25-02): a group's status is rolled up
     // from its members, so a member transition — up→stale when a region goes
     // dark, stale→up when it comes back — must refresh the group rows, or a
     // group keeps reading green over members that stopped reporting.
-    checks: [
+    [
       orgRoot("checks"),
       infiniteOrgRoot("checks"),
       orgRoot("check-stats"),
       // The dashboard's recent failures (spec 2026-12-24-01): a status
-      // transition refreshes it; per-run "results" hints do not.
+      // transition refreshes it; per-run "result_added" hints do not.
       orgRoot("recent-failures"),
       // The getting-started guide's "check" step (spec 2026-12-16-10): a
       // check created from another tab or through the API ticks it.
@@ -156,44 +174,46 @@ const DEFAULT_QUERY_ROOTS: Record<LiveEntity, Partial<Record<string, QueryRoot[]
       // The dependency tree page (spec 2026-12-06-01 §"Live updates"): a
       // status transition or an incident state change must recolour the
       // graph within seconds, so the org-wide graph query refetches on
-      // both kinds. Deliberately NOT under "results" — same volume guard
+      // both kinds. Deliberately NOT under "result_added" — same volume guard
       // as the checks list above: a per-run result hint must never trigger
       // an org-wide payload refetch.
       orgRoot("dependencyGraph"),
     ],
     // The checks-list roots are deliberately ABSENT here (spec
     // 2026-08-09-07). Check workers write results continuously, so a busy org
-    // emits a "results" hint essentially without pause; refetching the whole
+    // emits a "result_added" hint essentially without pause; refetching the whole
     // org's checks list on each one turned a single open tab into ~0.5 list
     // requests per second — each one an embed of lastResult for every check.
     //
     // What still keeps the list correct: a real status transition publishes
-    // kind "checks" (realtime.KindChecks, pushed immediately) and lands on
+    // kind "status_changed" (pushed immediately) and lands on
     // the roots above, so anything the user actually reacts to is still
     // live; list consumers that render per-run detail (status dot, latency
     // cell) poll at CHECKS_LIST_POLL_MS — see its doc comment. A plain
     // no-transition result write is worth at most one cheap poll, never an
     // immediate org-wide refetch.
-    results: [
+    [
       resultsRoot("results"),
       resultsRoot("allResults"),
       orgRoot("checkAvailability"),
     ],
-  },
+  ),
   check: {
-    checks: [checkDetailRoot("check")],
-    results: [
-      checkDetailRoot("check"),
-      resultsRoot("results"),
-      resultsRoot("allResults"),
-      checkDetailRoot("checkAvailability"),
-    ],
+    ...checkKindRoots(
+      [checkDetailRoot("check")],
+      [
+        checkDetailRoot("check"),
+        resultsRoot("results"),
+        resultsRoot("allResults"),
+        checkDetailRoot("checkAvailability"),
+      ],
+    ),
     incidents: [checkDetailRoot("check")],
   },
   incidents: {
     // dependencyGraph rides along (spec 2026-12-06-01 §"Live updates"): the
     // tree overlays open-incident rings, so a new/resolved incident must
-    // refresh it too — but never on "results" hints (volume guard above).
+    // refresh it too — but never on "result_added" hints (volume guard above).
     incidents: [
       orgRoot("incidents"),
       orgRoot("incident"),

@@ -550,11 +550,11 @@ test.describe("Live dashboard updates", () => {
     authenticatedPage,
   }) => {
     // Spec 2026-08-09-07: check workers write results continuously, so the
-    // "results" hint arrives essentially without pause. It used to invalidate
+    // "result_added" hint arrives essentially without pause. It used to invalidate
     // the checks-list roots, making one open tab refetch the org's whole
     // checks list (lastResult embedded per check) about twice a second. A
     // no-transition result must now cost zero list requests; only a real
-    // status transition ("checks" hint) refetches.
+    // status transition ("status_changed" hint) refetches.
     const page = authenticatedPage;
     const token = await getAuthToken(page);
     const check = await createHeartbeatCheck(

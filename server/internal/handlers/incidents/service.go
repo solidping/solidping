@@ -798,7 +798,7 @@ func (s *Service) processCheckResult(ctx context.Context, check *models.Check, r
 	// Live hint: a result has been persisted for this org (this runs after
 	// every save path — executor, remote worker, heartbeat, email check).
 	// Coalesced: the publisher bounds bus traffic to ~1 hint/org/sec.
-	s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindResults)
+	s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindResultAdded)
 
 	if result.Status == nil {
 		return nil // Skip results without status
@@ -1164,7 +1164,7 @@ func (s *Service) publishStatusHints(
 // check status flipped: dashboards must show a transition within ~2s, so it
 // bypasses the coalescing window.
 func (s *Service) publishStatusHint(ctx context.Context, check *models.Check) {
-	s.rt.PublishImmediate(ctx, check.OrganizationUID, check.UID, realtime.KindCheckStatus)
+	s.rt.PublishImmediate(ctx, check.OrganizationUID, check.UID, realtime.KindCheckStatusChanged)
 }
 
 // publishResultStatusHint emits the `status` live hint when this result has
@@ -1190,7 +1190,7 @@ func (s *Service) publishResultStatusHint(
 	}
 
 	if previous != nil && *previous != status {
-		s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindCheckStatus)
+		s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindCheckStatusChanged)
 	}
 }
 

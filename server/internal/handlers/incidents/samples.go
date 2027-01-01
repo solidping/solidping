@@ -42,7 +42,7 @@ func (s *Service) markSampleOK(ctx context.Context, check *models.Check) {
 	check.SampleState = &state
 
 	if changed {
-		s.rt.PublishImmediate(ctx, check.OrganizationUID, check.UID, realtime.KindCheckStatus)
+		s.rt.PublishImmediate(ctx, check.OrganizationUID, check.UID, realtime.KindCheckStatusChanged)
 	}
 }
 
@@ -98,7 +98,7 @@ func (s *Service) handlePendingSampleFailure(
 	check.FirstFailureAt = nil
 	check.FirstSuccessSinceFailureAt = nil
 
-	s.rt.PublishImmediate(ctx, check.OrganizationUID, check.UID, realtime.KindCheckConfig, realtime.KindEvents)
+	s.rt.PublishImmediate(ctx, check.OrganizationUID, check.UID, realtime.KindCheckUpdated, realtime.KindEvents)
 
 	slog.InfoContext(ctx, "Paused a sample check that never worked on this server",
 		"checkSlug", derefSlug(check.Slug), "checkType", check.Type, "error", errText)

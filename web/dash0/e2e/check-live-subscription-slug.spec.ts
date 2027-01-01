@@ -89,7 +89,7 @@ test.describe("Check live subscription: slug vs uid", () => {
         .poll(() => subscribeFrames.frames, { timeout: 10000 })
         .toEqual(
           expect.arrayContaining([
-            JSON.stringify({ type: "subscribe", entity: "check", uid: check.uid }),
+            expect.stringContaining(`"entity":"check","uid":"${check.uid}"`),
           ]),
         );
       expect(

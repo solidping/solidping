@@ -37,22 +37,48 @@ func TestServe_KindFilter(t *testing.T) {
 
 	writeJSON(t, conn, subscribeRequest{
 		Type: "subscribe", Entity: "checks",
-		Kinds: []string{"status", "created", "deleted", "config", "status"},
+		Kinds: []string{"status_changed", "created", "deleted", "updated", "status_changed"},
 	})
 	ack := readJSON[filteredAckFrame](t, conn)
 	r.Equal("subscribed", ack.Type)
-	r.Equal([]string{"config", "created", "deleted", "status"}, ack.Kinds, "the ack echoes the filter in force")
+	r.Equal([]string{"created", "deleted", "status_changed", "updated"}, ack.Kinds, "the ack echoes the filter in force")
 
 	frames := newFrameReader(t, conn)
 
-	fx.pub.PublishImmediate(t.Context(), org.UID, check.UID, realtime.KindResults)
+	fx.pub.PublishImmediate(t.Context(), org.UID, check.UID, realtime.KindResultAdded)
 	frames.expectNoMessage(t, 300*time.Millisecond)
 
-	fx.pub.PublishImmediate(t.Context(), org.UID, check.UID, realtime.KindCheckStatus)
+	fx.pub.PublishImmediate(t.Context(), org.UID, check.UID, realtime.KindCheckStatusChanged)
 
 	var update updateFrame
 	frames.nextJSON(t, &update)
-	r.Equal(updateFrame{Type: "update", Entity: "checks", Kinds: []string{"status"}}, update)
+	r.Equal(updateFrame{Type: "update", Entity: "checks", Kinds: []string{"status_changed"}}, update)
+}
+
+// TestServe_ResultKinds: a subscription gets a result under the name it asked
+// for, the deprecated one included.
+func TestServe_ResultKinds(t *testing.T) {
+	t.Parallel()
+
+	for _, kind := range []string{"result_added", "results"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			fx := newWSFixture(t, wsFixtureOpts{})
+			org := fx.seedOrgAndUser(t)
+			check := fx.createCheck(t, org)
+
+			conn := fx.dialPreAuth(t, fx.token(t))
+			_ = readJSON[helloFrame](t, conn)
+
+			writeJSON(t, conn, subscribeRequest{Type: "subscribe", Entity: "checks", Kinds: []string{kind}})
+			r.Equal([]string{kind}, readJSON[filteredAckFrame](t, conn).Kinds)
+
+			fx.pub.PublishImmediate(t.Context(), org.UID, check.UID, realtime.KindResultAdded)
+			r.Equal([]string{kind}, readJSON[updateFrame](t, conn).Kinds)
+		})
+	}
 }
 
 // TestServe_InvalidKindFilter: the subscribe is refused as a whole, and the
@@ -68,9 +94,9 @@ func TestServe_InvalidKindFilter(t *testing.T) {
 	_ = readJSON[helloFrame](t, conn)
 
 	for _, request := range []subscribeRequest{
-		{Type: "subscribe", Entity: "checks", Kinds: []string{"status", "statuses"}},
+		{Type: "subscribe", Entity: "checks", Kinds: []string{"status_changed", "statuses"}},
 		{Type: "subscribe", Entity: "checks", Kinds: []string{"checks"}},
-		{Type: "subscribe", Entity: "incidents", Kinds: []string{"status"}},
+		{Type: "subscribe", Entity: "incidents", Kinds: []string{"status_changed"}},
 	} {
 		writeJSON(t, conn, request)
 		refused := readJSON[errorFrame](t, conn)

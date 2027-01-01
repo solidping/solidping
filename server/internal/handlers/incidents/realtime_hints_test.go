@@ -237,7 +237,7 @@ func (s *hintSetup) statusHints() int {
 
 	count := 0
 	for _, hint := range s.rec.hints {
-		if slices.Contains(hint.Kinds, "status") {
+		if slices.Contains(hint.Kinds, "status_changed") {
 			count++
 		}
 	}
