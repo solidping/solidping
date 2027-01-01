@@ -3,7 +3,6 @@ package checkbrowser
 import (
 	"context"
 	"errors"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,24 +18,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
-
-// closedPortURL returns a ws:// URL nothing is listening on: a port is bound,
-// its address read, then released, so a connection to it is refused rather than
-// hanging on a firewall.
-func closedPortURL(t *testing.T) string {
-	t.Helper()
-
-	var lc net.ListenConfig
-
-	listener, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-
-	addr := listener.Addr().String()
-	require.NoError(t, listener.Close())
-
-	return "ws://" + addr
-}
 
 // fakeCDPServer answers /json/version like a real headless-shell would, so the
 // pre-flight passes without a browser behind it.
@@ -77,7 +60,7 @@ func browserSpec(timeout time.Duration) *BrowserConfig {
 //
 //nolint:paralleltest // mutates the process-wide settings
 func TestUnreachableCDPIsAnErrorNotADown(t *testing.T) {
-	withSettings(t, Settings{CDPURL: closedPortURL(t)})
+	withSettings(t, Settings{CDPURL: "ws://" + testsupport.ClosedAddr})
 
 	r := require.New(t)
 
@@ -214,7 +197,7 @@ func TestExecutionWaitsForASlotInsideItsTimeout(t *testing.T) {
 	// A CDP URL nothing answers: if the semaphore were bypassed this would come
 	// back StatusError from the pre-flight, so the assertion below also proves
 	// the wait happens BEFORE any browser work.
-	withSettings(t, Settings{CDPURL: closedPortURL(t)})
+	withSettings(t, Settings{CDPURL: "ws://" + testsupport.ClosedAddr})
 
 	checker := &BrowserChecker{}
 	start := time.Now()

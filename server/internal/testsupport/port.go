@@ -17,6 +17,17 @@ var handedOutPorts = struct {
 	ports map[int]bool
 }{ports: map[int]bool{}}
 
+// ClosedPort is a loopback TCP port that refuses connections, for a test of the
+// "nothing listens" path. ClosedAddr is its address.
+//
+// It is a reserved port outside the ephemeral range, so no parallel test can
+// take it. Listening on a port and closing it does not give that: another
+// listener may get the same port before the test dials it.
+const (
+	ClosedPort = 1
+	ClosedAddr = "127.0.0.1:1"
+)
+
 // freePortAttempts bounds how many kernel-assigned ports FreePort probes
 // before giving up.
 const freePortAttempts = 20

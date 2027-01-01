@@ -19,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
 type flowServer struct {
@@ -286,13 +287,7 @@ func TestExecuteFlows(t *testing.T) {
 
 	t.Run("connection refused", func(t *testing.T) {
 		t.Parallel()
-		lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
-		require.NoError(t, err)
-
-		port := lis.Addr().(*net.TCPAddr).Port //nolint:forcetypeassert // test listener
-		_ = lis.Close()
-
-		res := runFlow(t, port, nil)
+		res := runFlow(t, testsupport.ClosedPort, nil)
 		require.Equal(t, checkerdef.StatusDown, res.Status)
 		require.Contains(t, errOf(res), "connection failed")
 	})

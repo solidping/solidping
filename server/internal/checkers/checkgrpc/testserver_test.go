@@ -187,25 +187,6 @@ func testTLSConfig(t *testing.T, handshakeDelay time.Duration) *tls.Config {
 	return cfg
 }
 
-// closedPort returns a loopback address nothing listens on: the listener is
-// opened only to reserve a port the OS just handed out, then closed, so a
-// connection to it is refused rather than filtered.
-func closedPort(t *testing.T) (string, int) {
-	t.Helper()
-
-	listenCfg := &net.ListenConfig{}
-
-	listener, err := listenCfg.Listen(t.Context(), "tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-
-	addr, ok := listener.Addr().(*net.TCPAddr)
-	require.True(t, ok)
-
-	require.NoError(t, listener.Close())
-
-	return addr.IP.String(), addr.Port
-}
-
 // metricMs reads a phase metric as float milliseconds, failing the test when
 // the key is absent or not a number.
 func metricMs(t *testing.T, metrics map[string]any, key string) float64 {

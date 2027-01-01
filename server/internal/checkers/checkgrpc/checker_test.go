@@ -9,6 +9,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkgrpc"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
 // execute runs the checker against a config map, failing on a transport-level
@@ -250,7 +251,7 @@ func TestClosedPortFailsInTheConnectPhase(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 
-	host, port := closedPort(t)
+	host, port := "127.0.0.1", testsupport.ClosedPort
 
 	result := execute(t, map[string]any{
 		"host":    host,

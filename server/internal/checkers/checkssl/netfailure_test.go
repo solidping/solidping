@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
 // TestRefusedTLSConnectCarriesAMarker: nothing listening means the TCP
@@ -15,7 +16,7 @@ import (
 func TestRefusedTLSConnectCarriesAMarker(t *testing.T) {
 	t.Parallel()
 
-	port := closedLoopbackPort(t)
+	const port = testsupport.ClosedPort
 
 	checker := &SSLChecker{}
 	cfg := &SSLConfig{Host: "127.0.0.1", Port: port}
@@ -114,23 +115,4 @@ func splitLoopback(t *testing.T, addr net.Addr) (string, int) {
 	}
 
 	return "127.0.0.1", tcpAddr.Port
-}
-
-func closedLoopbackPort(t *testing.T) int {
-	t.Helper()
-
-	var config net.ListenConfig
-
-	listener, err := config.Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-
-	_, port := splitLoopback(t, listener.Addr())
-
-	if closeErr := listener.Close(); closeErr != nil {
-		t.Fatalf("close: %v", closeErr)
-	}
-
-	return port
 }

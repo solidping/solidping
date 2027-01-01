@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
 // makeTLSCert builds a self-signed server certificate expiring at notAfter —
@@ -294,17 +295,7 @@ func TestExecute_ConnectionRefused_Down(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 
-	// Grab a port that nothing listens on.
-	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
-	r.NoError(err)
-
-	host, portStr, err := net.SplitHostPort(listener.Addr().String())
-	r.NoError(err)
-	port, err := strconv.Atoi(portStr)
-	r.NoError(err)
-	r.NoError(listener.Close())
-
-	result := executeRDP(t, host, port, nil)
+	result := executeRDP(t, "127.0.0.1", testsupport.ClosedPort, nil)
 
 	r.Equal(checkerdef.StatusDown, result.Status)
 	r.Contains(result.Output[checkerdef.OutputKeyError], "connection failed")

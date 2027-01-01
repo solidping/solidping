@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
 func motdPayload(motd string) []byte {
@@ -265,13 +266,9 @@ func TestExecuteJava(t *testing.T) {
 	t.Run("closed port is down", func(t *testing.T) {
 		t.Parallel()
 
-		ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
-		require.NoError(t, err)
-
-		port := ln.Addr().(*net.TCPAddr).Port //nolint:forcetypeassert // tcp listener
-		require.NoError(t, ln.Close())
-
-		res, err := checker.Execute(t.Context(), &MinecraftConfig{Host: "127.0.0.1", Port: port, Timeout: time.Second})
+		res, err := checker.Execute(t.Context(), &MinecraftConfig{
+			Host: "127.0.0.1", Port: testsupport.ClosedPort, Timeout: time.Second,
+		})
 		require.NoError(t, err)
 		assert.Equal(t, checkerdef.StatusDown, res.Status)
 		assert.Contains(t, res.Output["error"], "minecraft query failed")
