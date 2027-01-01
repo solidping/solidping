@@ -1,6 +1,8 @@
 -- v0.82.0 — postgres migration. 072 carries the same version in its name and shipped in v0.81.0.
 --
 --   SECTION: heartbeat-schedule   settings and live state of a heartbeat on checks (spec 2027-01-01-07)
+--   SECTION: component-subscriptions   status_page_subscriber.component_uids, incident_publications.audience_everyone
+--            (spec 2027-01-01-07)
 
 -- ==========================================================================
 -- SECTION: heartbeat-schedule
@@ -22,3 +24,12 @@ comment on column checks.max_run_seconds is 'How long a started run of a heartbe
 comment on column checks.expected_at is 'Live state: the occurrence of cron_expression that is awaited. NULL without a cron, or until the next evaluation computes it.';
 comment on column checks.last_beat_at is 'Live state: time of the last inbound signal. When it was running, the start of the run.';
 comment on column checks.last_beat_status is 'Live state: status of the last inbound signal (results.status), before inversion. A running signal becomes timeout (5) once the run has lasted too long.';
+
+-- ==========================================================================
+-- SECTION: component-subscriptions
+-- ==========================================================================
+alter table status_page_subscriber add column if not exists component_uids jsonb
+  check (component_uids is null or (scope = 'page' and jsonb_typeof(component_uids) = 'array'));
+comment on column status_page_subscriber.component_uids is 'Components (status_page_resources) the subscriber follows, as a JSON array of UIDs. NULL: the whole page, components added later included. Empty, or only UIDs that left the page: no component. A deleted component leaves its UID in the list, which is ignored.';
+alter table incident_publications add column if not exists audience_everyone boolean not null default false;
+comment on column incident_publications.audience_everyone is 'Set when a component the publication affected was deleted: its impact rows are gone with it, so the next messages go to every subscriber of the page instead of the followers of the components left.';

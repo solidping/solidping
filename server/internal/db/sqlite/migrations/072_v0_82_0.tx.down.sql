@@ -1,6 +1,4 @@
 -- Reverse of 072_v0_82_0.tx.up.sql.
-alter table incident_publications drop column audience_everyone;
-alter table status_page_subscriber drop column component_uids;
 drop table if exists sso_refusals;
 drop table if exists sso_identities;
 drop table if exists sso_connections;

@@ -1,7 +1,6 @@
 -- v0.82.0 — sqlite migration.
 --
 --   SECTION: sso   org_domains, sso_connections, sso_identities, sso_refusals (spec 2026-12-31-01)
---   SECTION: component-subscriptions   status_page_subscriber.component_uids (spec 2027-01-01-07)
 
 -- ==========================================================================
 -- SECTION: sso
@@ -73,15 +72,3 @@ create table if not exists sso_refusals (
   created_at     text not null default (datetime('now'))
 );
 create index if not exists sso_refusals_connection_idx on sso_refusals (connection_uid, created_at desc);
-
--- ==========================================================================
--- SECTION: component-subscriptions
--- ==========================================================================
--- component_uids: components (status_page_resources) the subscriber follows, as a JSON array of UIDs. NULL: the whole
--- page, components added later included. Empty, or only UIDs that left the page: no component. A deleted component
--- leaves its UID in the list, which is ignored.
-alter table status_page_subscriber add column component_uids text
-  check (component_uids is null or (scope = 'page' and json_type(component_uids) = 'array'));
--- audience_everyone: set when a component the publication affected was deleted: its impact rows are gone with it, so
--- the next messages go to every subscriber of the page instead of the followers of the components left.
-alter table incident_publications add column audience_everyone integer not null default 0;

@@ -1,4 +1,6 @@
 -- Reverse of 073_v0_82_0.tx.up.sql.
+alter table incident_publications drop column if exists audience_everyone;
+alter table status_page_subscriber drop column if exists component_uids;
 alter table checks drop constraint if exists checks_cron_timezone_check;
 alter table checks drop column if exists last_beat_status;
 alter table checks drop column if exists last_beat_at;

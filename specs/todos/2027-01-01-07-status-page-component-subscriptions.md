@@ -65,8 +65,8 @@ alter table status_page_subscriber add column component_uids text
 | `["<uid>", ...]` | These components only. New components are never added to the list |
 | `[]`, or only UIDs that left the page | Follows nothing: gets only the messages about no component |
 
-- Append a `SECTION:` to the migration file of the current unreleased version (`072_v0_82_0`), up and down, if no tag
-  contains it yet. Else the next number (`wiki/conventions/migrations.md`). Comment the column: what `NULL` means.
+- Append a `SECTION:` to the migration file of the current unreleased version (`073_v0_82_0`: `072_v0_82_0` shipped in
+  v0.81.0), up and down, if no tag contains it yet. Else the next number (`wiki/conventions/migrations.md`). Comment the column: what `NULL` means.
 - Model: `ComponentUIDs []string` with `bun:"component_uids,type:jsonb,nullzero"`. **`nullzero` is required.** Without
   it, bun writes a nil slice as the JSON value `null`, not as SQL `NULL`. `Set("component_uids = ?", slice)` with a
   nil slice does the same, `nullzero` or not: write through the model (`.Column("component_uids")`) or set

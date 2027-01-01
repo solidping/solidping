@@ -9,11 +9,12 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/sqlitedriver"
 )
 
-// TestMigration072KeepsWholePageSubscribers pins the SQLite half of the
+// TestMigration073KeepsWholePageSubscribers pins the SQLite half of the
 // component-subscriptions section (spec 2027-01-01-07): every existing
 // subscriber follows the whole page (NULL), the JSON value null is refused, and
-// the down migration drops the column without losing a row.
-func TestMigration072KeepsWholePageSubscribers(t *testing.T) {
+// the down migration drops the column without losing a row. It starts from the
+// schema of v0.81.0, which has the released 072.
+func TestMigration073KeepsWholePageSubscribers(t *testing.T) {
 	t.Parallel()
 
 	r := require.New(t)
@@ -24,9 +25,14 @@ func TestMigration072KeepsWholePageSubscribers(t *testing.T) {
 	t.Cleanup(func() { _ = conn.Close() })
 	conn.SetMaxOpenConns(1)
 
-	for _, name := range upMigrationsBefore(t, "072") {
+	for _, name := range upMigrationsBefore(t, "073") {
 		execMigrationFile(ctx, t, conn, name)
 	}
+
+	_, err = conn.ExecContext(ctx, `select component_uids from status_page_subscriber`)
+	r.ErrorContains(err, "no such column", "072 does not have the column")
+	_, err = conn.ExecContext(ctx, `select audience_everyone from incident_publications`)
+	r.ErrorContains(err, "no such column", "072 does not have the column")
 
 	for _, stmt := range []string{
 		`insert into organizations (uid, slug, name) values ('org-1','acme','Acme')`,
@@ -41,7 +47,7 @@ func TestMigration072KeepsWholePageSubscribers(t *testing.T) {
 		r.NoError(err, stmt)
 	}
 
-	execMigrationFile(ctx, t, conn, "072_v0_82_0.tx.up.sql")
+	execMigrationFile(ctx, t, conn, "073_v0_82_0.tx.up.sql")
 
 	var following int
 
@@ -58,7 +64,7 @@ func TestMigration072KeepsWholePageSubscribers(t *testing.T) {
 	_, err = conn.ExecContext(ctx, `update status_page_subscriber set component_uids = '["a"]'`)
 	r.NoError(err)
 
-	execMigrationFile(ctx, t, conn, "072_v0_82_0.tx.down.sql")
+	execMigrationFile(ctx, t, conn, "073_v0_82_0.tx.down.sql")
 	r.NoError(conn.QueryRowContext(ctx, `select count(*) from status_page_subscriber`).Scan(&following))
 	r.Equal(1, following)
 	r.NoError(conn.QueryRowContext(ctx, `select count(*) from incident_publications`).Scan(&following))

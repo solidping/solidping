@@ -7,13 +7,16 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	"github.com/uptrace/bun"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
 // TestComponentSubscriptionsMigrationPostgres pins the PostgreSQL half of the
-// component-subscriptions section of 072 (spec 2027-01-01-07): every existing
-// subscriber follows the whole page (NULL), and the JSON value null is refused.
+// component-subscriptions section of 073 (spec 2027-01-01-07): every existing
+// subscriber follows the whole page (NULL), the JSON value null is refused, and
+// the down migration drops the columns without losing a row. It starts from the
+// schema of v0.81.0, which has the released 072.
 func TestComponentSubscriptionsMigrationPostgres(t *testing.T) {
 	t.Parallel()
 
@@ -34,9 +37,24 @@ func TestComponentSubscriptionsMigrationPostgres(t *testing.T) {
 		r.NoError(err)
 	}
 
-	run("072_v0_82_0.tx.down.sql")
+	columns := func() int {
+		var count int
 
-	_, err := svc.db.ExecContext(ctx, `insert into status_page_subscriber
+		r.NoError(svc.db.NewRaw(`select count(*) from information_schema.columns
+			where (table_name, column_name) in
+				(('status_page_subscriber', 'component_uids'), ('incident_publications', 'audience_everyone'))`).
+			Scan(ctx, &count))
+
+		return count
+	}
+
+	run("073_v0_82_0.tx.down.sql")
+	r.Zero(columns(), "072 does not have the columns")
+
+	_, err := svc.db.ExecContext(ctx, `select count(*) from sso_connections`)
+	r.NoError(err, "072 is applied")
+
+	_, err = svc.db.ExecContext(ctx, `insert into status_page_subscriber
 		(uid, organization_uid, status_page_uid, email, confirm_token, unsubscribe_token, scope)
 		values (gen_random_uuid(), ?, ?, 'alice@acme.com', 'c1', 'u1', 'page')`, org.UID, page.UID)
 	r.NoError(err)
@@ -46,7 +64,7 @@ func TestComponentSubscriptionsMigrationPostgres(t *testing.T) {
 		(uid, organization_uid, status_page_uid, public_title) values (?, ?, ?, 'Trouble')`, pubUID, org.UID, page.UID)
 	r.NoError(err)
 
-	run("072_v0_82_0.tx.up.sql")
+	run("073_v0_82_0.tx.up.sql")
 
 	subs, err := svc.ListSubscribers(ctx, page.UID)
 	r.NoError(err)
@@ -59,4 +77,14 @@ func TestComponentSubscriptionsMigrationPostgres(t *testing.T) {
 	pub, err := svc.GetIncidentPublication(ctx, org.UID, pubUID)
 	r.NoError(err)
 	r.False(pub.AudienceEveryone)
+
+	run("073_v0_82_0.tx.down.sql")
+	r.Zero(columns())
+
+	for _, table := range []string{"status_page_subscriber", "incident_publications"} {
+		var rows int
+
+		r.NoError(svc.db.NewRaw("select count(*) from ?", bun.Ident(table)).Scan(ctx, &rows))
+		r.Equal(1, rows, table)
+	}
 }
