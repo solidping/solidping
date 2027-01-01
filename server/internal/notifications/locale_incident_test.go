@@ -353,7 +353,8 @@ func TestEmailIsWrittenInEachRecipientsLanguage(t *testing.T) {
 
 	checkName := "Production API"
 	sender := &fakeEmailSender{}
-	startedAt := time.Date(time.Now().Year(), time.July, 5, 10, 0, 0, 0, time.UTC)
+	// A past year, always written: around New Year, the current one is not the same in New York and in Paris.
+	startedAt := time.Date(2024, time.July, 5, 10, 0, 0, 0, time.UTC)
 	payload := &Payload{
 		EventType: eventTypeIncidentCreated,
 		Check:     &models.Check{UID: f.check.UID, Name: &checkName, Type: "http"},
@@ -387,15 +388,15 @@ func TestEmailIsWrittenInEachRecipientsLanguage(t *testing.T) {
 	r.Equal("🔴 Production API est en panne : timeout (#42)", alice.Subject)
 	r.Equal([2]string{i18n.LangFrench, "Europe/Paris"}, [2]string{alice.Locale, alice.Timezone})
 	r.Contains(alice.HTML, `<html lang="fr">`)
-	r.Contains(alice.HTML, "5 juil., 12:00 CEST")
-	r.Contains(alice.Text, "Début : 5 juil., 12:00 CEST")
+	r.Contains(alice.HTML, "5 juil. 2024, 12:00 CEST")
+	r.Contains(alice.Text, "Début : 5 juil. 2024, 12:00 CEST")
 	r.Contains(alice.Text, "Je m'en occupe : https://solidping.example/api/v1/orgs/")
 
 	r.Equal("🔴 Production API ist ausgefallen: timeout (#42)", ops.Subject, "no account: the owner's language")
 	r.Equal([2]string{i18n.LangGerman, "America/New_York"}, [2]string{ops.Locale, ops.Timezone})
-	r.Contains(ops.HTML, "5. Juli, 06:00 EDT")
+	r.Contains(ops.HTML, "5. Juli 2024, 06:00 EDT")
 
 	r.Equal("🔴 Production API is down: timeout (#42)", bob.Subject, "a member without preferences reads English")
 	r.Equal([2]string{i18n.LangEnglish, "UTC"}, [2]string{bob.Locale, bob.Timezone})
-	r.Contains(bob.HTML, "Jul 5, 10:00 UTC")
+	r.Contains(bob.HTML, "Jul 5, 2024, 10:00 UTC")
 }
