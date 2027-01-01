@@ -39,6 +39,11 @@
       "automerge": false
     },
     {
+      "description": "mcp-publisher binary: same 7 days as the GitHub Actions, for the same reason. It runs in the release job, with an OIDC token.",
+      "matchDepNames": ["modelcontextprotocol/registry"],
+      "minimumReleaseAge": "7 days"
+    },
+    {
       "description": "Trivy binary: same 7 days as the GitHub Actions, for the same reason. A Trivy release was compromised before.",
       "matchDepNames": ["aquasecurity/trivy"],
       "minimumReleaseAge": "7 days"
@@ -108,6 +113,14 @@
     }
   },
   "customManagers": [
+    {
+      "customType": "regex",
+      "description": "mcp-publisher version, in the release job that publishes to the MCP Registry",
+      "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
+      "matchStrings": ["\\sMCP_PUBLISHER_VERSION: (?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "modelcontextprotocol/registry",
+      "datasourceTemplate": "github-releases"
+    },
     {
       "customType": "regex",
       "description": "Trivy version installed by trivy-action",
