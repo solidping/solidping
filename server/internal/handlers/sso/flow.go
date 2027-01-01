@@ -69,8 +69,8 @@ func (s *Service) getState(ctx context.Context, key string, value any) bool {
 	return raw != "" && json.Unmarshal([]byte(raw), value) == nil
 }
 
-// departure is a browser on its way to the provider.
-type departure struct {
+// Departure is a browser on its way to the provider.
+type Departure struct {
 	// URL is the address to open, and binding what the browser has to keep.
 	URL     string
 	binding *oauthstate.SignInBinding
@@ -79,7 +79,7 @@ type departure struct {
 // begin sends somebody to the provider.
 func (s *Service) begin(
 	ctx context.Context, provider *idp.Provider, started *flow, loginHint string,
-) (*departure, error) {
+) (*Departure, error) {
 	request := idp.NewFlow()
 	started.Nonce, started.Verifier = request.Nonce, request.Verifier
 
@@ -99,7 +99,7 @@ func (s *Service) begin(
 		return nil, fmt.Errorf("keep the state: %w", err)
 	}
 
-	return &departure{URL: target, binding: binding}, nil
+	return &Departure{URL: target, binding: binding}, nil
 }
 
 // finishFlow returns the request a callback answers. It only does so once, and
@@ -515,7 +515,7 @@ func (s *Service) signInTarget(
 // they want to land.
 func (s *Service) StartSignIn(
 	ctx context.Context, connection *models.SSOConnection, org *models.Organization, returnTo, loginHint string,
-) (*departure, error) {
+) (*Departure, error) {
 	if !connection.Active() {
 		return nil, ErrNoConnection
 	}
