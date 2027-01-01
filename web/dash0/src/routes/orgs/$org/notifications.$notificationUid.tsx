@@ -1,6 +1,5 @@
 import type { TranslateFn } from "@/lib/i18n-types";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { z } from "zod";
 import {
   ArrowLeft,
   Ban,
@@ -39,8 +38,8 @@ import { EventTypeBadge } from "@/components/dashboard/event-display";
 export const Route = createFileRoute(
   "/orgs/$org/notifications/$notificationUid",
 )({
-  validateSearch: z.object({
-    from: z.string().optional(),
+  validateSearch: (search: Record<string, unknown>): { from?: string } => ({
+    from: typeof search.from === "string" ? search.from : undefined,
   }),
   component: NotificationDetailPage,
 });

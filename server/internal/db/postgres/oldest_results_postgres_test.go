@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/db/sqlbase"
 	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
@@ -138,7 +139,7 @@ func TestListOldestResultPerCheckUsesIndexes_Postgres(t *testing.T) {
 
 	var rows []*models.Result
 
-	control := explainSQL(ctx, t, s, listResultsQuery(s.db, &rows, &models.ListResultsFilter{
+	control := explainSQL(ctx, t, s, sqlbase.ListResultsQuery(s.db, &rows, &models.ListResultsFilter{
 		OrganizationUID:    org.UID,
 		PeriodTypes:        []string{models.PeriodTypeRaw},
 		PeriodEndBefore:    &filter.Before,

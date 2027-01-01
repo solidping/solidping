@@ -38,7 +38,6 @@ const (
 var (
 	ErrOrgBusy     = errors.New("org at its run limit")
 	ErrProcessBusy = errors.New("every run slot is busy")
-	ErrRateLimited = errors.New("org at its runs-per-minute limit")
 )
 
 // rateWindowState is one org's fixed-window counter.

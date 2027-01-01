@@ -44,7 +44,7 @@ func TestGenerateSlugAlwaysValid(t *testing.T) {
 		"a/b\\c:d?e#f",            // URL-hostile punctuation
 		"emoji 🎉 name",            // emoji in the middle
 		"🎉",                       // emoji only
-		strings.Repeat("x", 500),  // way over maxSlugLen
+		strings.Repeat("x", 500),  // way over the maximum
 		strings.Repeat("ab ", 80), // long, with separators near the cap
 		strings.Repeat("-", 200),  // long and entirely unusable
 	}
@@ -58,8 +58,6 @@ func TestGenerateSlugAlwaysValid(t *testing.T) {
 			require.Regexp(t, slugRegex, got,
 				"generateSlug(%q, %q) produced %q, which the database CHECK constraint would reject",
 				name, fallback, got)
-			require.LessOrEqual(t, len(got), maxSlugLen, "generateSlug(%q) exceeded maxSlugLen", name)
-			require.GreaterOrEqual(t, len(got), minSlugLen, "generateSlug(%q) fell under minSlugLen", name)
 		}
 	}
 }
@@ -90,33 +88,6 @@ func TestGenerateSlugReadableForms(t *testing.T) {
 			require.Equal(t, tt.want, generateSlug(tt.in, slugFallbackSection))
 		})
 	}
-}
-
-// TestSuffixSlugRespectsMaxLen pins that disambiguation cannot push a slug past
-// the length the constraint allows — the naive base+"-2" would.
-func TestSuffixSlugRespectsMaxLen(t *testing.T) {
-	t.Parallel()
-
-	base := strings.Repeat("a", maxSlugLen)
-
-	for _, n := range []int{2, 9, 10, 99} {
-		got := suffixSlug(base, n)
-
-		require.Regexp(t, slugRegex, got)
-		require.LessOrEqual(t, len(got), maxSlugLen)
-		require.True(t, strings.HasSuffix(got, "-"+itoaTest(n)), "suffix should be preserved, got %q", got)
-	}
-
-	// A short base is left alone apart from the suffix.
-	require.Equal(t, "core-2", suffixSlug("core", 2))
-}
-
-func itoaTest(n int) string {
-	if n < 10 {
-		return string(rune('0' + n))
-	}
-
-	return string(rune('0'+n/10)) + string(rune('0'+n%10))
 }
 
 // TestCreateSection_SlugHandling covers the four cases from the bug report:

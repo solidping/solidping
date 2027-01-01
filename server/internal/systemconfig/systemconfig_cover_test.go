@@ -1,13 +1,11 @@
 package systemconfig
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/config"
-	"github.com/fclairamb/solidping/server/internal/db/sqlite"
 )
 
 // TestApplyFuncsAcceptEveryValueShape drives every parameter's ApplyFunc with the
@@ -86,73 +84,4 @@ func TestValidateAggregationRetentionParameter(t *testing.T) {
 			}
 		})
 	}
-}
-
-func newCoverService(t *testing.T) (*Service, context.Context, interface {
-	SetSystemParameter(ctx context.Context, key string, value any, secret bool) error
-},
-) {
-	t.Helper()
-
-	ctx := context.Background()
-
-	dbSvc, err := sqlite.New(ctx, sqlite.Config{InMemory: true})
-	require.NoError(t, err)
-	require.NoError(t, dbSvc.Initialize(ctx))
-
-	t.Cleanup(func() { _ = dbSvc.Close() })
-
-	return NewService(dbSvc, &config.Config{}), ctx, dbSvc
-}
-
-func TestServiceTypedGetters(t *testing.T) {
-	svc, ctx, dbSvc := newCoverService(t)
-
-	const key ParameterKey = "usr.cover_test"
-
-	// Defaults when nothing is stored.
-	s, err := svc.GetString(ctx, key, "SP_COVER_TEST_ENV", "dflt")
-	require.NoError(t, err)
-	require.Equal(t, "dflt", s)
-
-	n, err := svc.GetInt(ctx, key, "SP_COVER_TEST_ENV", 9)
-	require.NoError(t, err)
-	require.Equal(t, 9, n)
-
-	b, err := svc.GetBool(ctx, key, "SP_COVER_TEST_ENV", true)
-	require.NoError(t, err)
-	require.True(t, b)
-
-	// Stored values.
-	require.NoError(t, dbSvc.SetSystemParameter(ctx, string(key), "stored", false))
-	s, err = svc.GetString(ctx, key, "SP_COVER_TEST_ENV", "dflt")
-	require.NoError(t, err)
-	require.Equal(t, "stored", s)
-
-	require.NoError(t, dbSvc.SetSystemParameter(ctx, string(key), 12, false))
-	n, err = svc.GetInt(ctx, key, "SP_COVER_TEST_ENV", 9)
-	require.NoError(t, err)
-	require.Equal(t, 12, n)
-
-	require.NoError(t, dbSvc.SetSystemParameter(ctx, string(key), false, false))
-	b, err = svc.GetBool(ctx, key, "SP_COVER_TEST_ENV", true)
-	require.NoError(t, err)
-	require.False(t, b)
-
-	// Environment wins over the database.
-	t.Setenv("SP_COVER_TEST_ENV", "yes")
-
-	b, err = svc.GetBool(ctx, key, "SP_COVER_TEST_ENV", false)
-	require.NoError(t, err)
-	require.True(t, b)
-
-	t.Setenv("SP_COVER_TEST_ENV", "77")
-
-	n, err = svc.GetInt(ctx, key, "SP_COVER_TEST_ENV", 9)
-	require.NoError(t, err)
-	require.Equal(t, 77, n)
-
-	s, err = svc.GetString(ctx, key, "SP_COVER_TEST_ENV", "dflt")
-	require.NoError(t, err)
-	require.Equal(t, "77", s)
 }

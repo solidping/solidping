@@ -1,3 +1,5 @@
+// Package dbctx carries the values a handler puts on the context for the
+// database layer to read.
 package dbctx
 
 import (

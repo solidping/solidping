@@ -40,11 +40,10 @@ const (
 // The failure messages these codes carry in the output. Constants rather than
 // fmt calls (err113: no dynamic errors) — they are fixed sentences by design.
 const (
-	msgAuthRejected   = "logon failed: the server rejected the credentials (CredSSP/NLA)"
-	msgLogonTimedOut  = "logon timed out: the desktop never settled within the check timeout"
-	msgServerDropped  = "session was disconnected by the server (licensing, policy, or another user logged on)"
-	msgLogoffFailed   = "logon succeeded but ending the session failed"
-	msgNoFrameForShot = "logon succeeded but no desktop frame was received in time for a screenshot"
+	msgAuthRejected  = "logon failed: the server rejected the credentials (CredSSP/NLA)"
+	msgLogonTimedOut = "logon timed out: the desktop never settled within the check timeout"
+	msgServerDropped = "session was disconnected by the server (licensing, policy, or another user logged on)"
+	msgLogoffFailed  = "logon succeeded but ending the session failed"
 )
 
 // MaxConcurrentRDP caps simultaneous authenticated RDP sessions per worker
@@ -601,9 +600,6 @@ var ErrNoFrame = errors.New("no desktop frame was received")
 
 // ErrUnknownKey is key() rejecting a name outside the key table.
 var ErrUnknownKey = errors.New("unknown key")
-
-// ErrRegionEmpty is regionHash rejecting a zero-sized rectangle.
-var ErrRegionEmpty = errors.New("region must be at least 1x1")
 
 // ErrNotReady is an input method called before the session accepts events —
 // the connection sequence has not finished, or the server dropped the

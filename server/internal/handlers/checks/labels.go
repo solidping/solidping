@@ -90,9 +90,8 @@ func translateLabelWriteError(ctx context.Context, key, value string, err error)
 // finished, and returns the error to report for it.
 //
 // Why a compensating delete rather than a transaction: the DB layer reaches
-// the database through ~260 direct s.db.New* call sites per backend and never
-// consults dbctx.GetDB, so dbctx.RunInTx has no production callers and
-// wrapping this path in it would compile, run, and roll back nothing. With
+// the database through direct s.db.New* call sites and has no way to join a
+// transaction opened by its caller. With
 // label validation moved ahead of the insert, the only failures that can still
 // land here are infrastructure ones, which makes a compensating delete both
 // sufficient and far smaller in blast radius than teaching both backends to

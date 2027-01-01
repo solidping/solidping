@@ -8,6 +8,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/db/sqlbase"
 )
 
 // responseTimeBinRow is the seam aggregate's wire shape. Like resultBucketRow it
@@ -116,7 +117,7 @@ func responseTimeBinsSQL(filter *models.ResponseTimeBinFilter) (string, []any) {
 			WHERE duration IS NOT NULL
 		),
 		` + percentileCTE("p95", p95Rank) + `,
-		` + percentileCTE("p50", p50Rank) + `,
+		` + percentileCTE("p50", sqlbase.P50Rank) + `,
 		mix AS (
 			SELECT check_uid, region, bin, jsonb_object_agg(status::text, n)::text AS status_counts
 			FROM (
@@ -204,10 +205,6 @@ func (s *Service) AggregateResponseTimeBins(
 
 	return bins, nil
 }
-
-// p50Rank is models.ResponseTimeBinP50Index's 0-based index (n / 2) as a 1-based
-// ROW_NUMBER, integer division in both engines.
-const p50Rank = "ranked.rn = ranked.cnt / 2 + 1"
 
 // percentileCTE is the `<name> AS (...)` CTE that picks the one `ranked` sample at
 // the given nearest-rank condition, exposing it as `dur_<name>`.

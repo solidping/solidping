@@ -7,6 +7,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/db/sqlbase"
 )
 
 // recentResultsChunk bounds how many checks go into one statement. SQLite has
@@ -58,7 +59,7 @@ func recentResultsPerCheckSQL(
 					WHERE res.organization_uid = ?
 						AND res.check_uid = ?
 						AND res.period_type IN (?)
-						AND res.period_type `+recentResultsTierPredicate(tier)+`
+						AND res.period_type `+sqlbase.RecentResultsTierPredicate(tier)+`
 						AND res.period_start >= ?
 					ORDER BY res.period_start DESC
 					LIMIT ?
@@ -86,18 +87,6 @@ func recentResultsColumns() string {
 	}
 
 	return strings.Join(aliased, ", ")
-}
-
-// recentResultsTierPredicate is the restated side of the raw/rollup index split
-// for one arm, as the operator+literal following `res.period_type`. Validate
-// has already ruled out models.PeriodTierMixed; the default is there so a new
-// tier side can never silently produce an unindexable arm.
-func recentResultsTierPredicate(tier *models.RecentResultsTier) string {
-	if models.PeriodTypesTierSide(tier.PeriodTypes) == models.PeriodTierRaw {
-		return "= '" + models.PeriodTypeRaw + "'"
-	}
-
-	return "!= '" + models.PeriodTypeRaw + "'"
 }
 
 // RecentResultsPerCheck returns the newest rows per check per tier. See the

@@ -234,7 +234,7 @@ func TestCreateTelegramLink_RefusedWhenInactive(t *testing.T) {
 	ctx := context.Background()
 
 	svc, org, user := setupUserNotificationsService(t)
-	r.False(svc.TelegramEnabled())
+	r.False(svc.telegramCfg.Active())
 
 	_, err := svc.CreateTelegramLink(ctx, org.Slug, user, nil)
 	r.ErrorIs(err, ErrTelegramNotEnabled)

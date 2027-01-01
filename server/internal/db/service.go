@@ -197,7 +197,6 @@ type Service interface {
 	// healed, and is otherwise invisible — see auth.ResolveLinkedOrganization
 	// and auth.Service.ReportDanglingProviderLinks.
 	CountDanglingOrganizationProviders(ctx context.Context) (int, error)
-	UpdateOrganizationProvider(ctx context.Context, uid string, update models.OrganizationProviderUpdate) error
 	DeleteOrganizationProvider(ctx context.Context, uid string) error
 
 	// User operations
@@ -928,7 +927,6 @@ type Service interface {
 	// matching rows ignoring Limit/cursor (mirrors ListChecks).
 	ListIncidents(ctx context.Context, filter *models.ListIncidentsFilter) ([]*models.Incident, int64, error)
 	UpdateIncident(ctx context.Context, uid string, update *models.IncidentUpdate) error
-	CountActiveIncidentsByCheckUID(ctx context.Context, checkUID string) (int, error)
 	// ListExpiredSnoozedIncidents returns active incidents whose snoozed_until <= now.
 	// Used by the auto-unsnooze sweeper.
 	ListExpiredSnoozedIncidents(ctx context.Context, now time.Time) ([]*models.Incident, error)
@@ -1025,8 +1023,6 @@ type Service interface {
 	GetIncidentMemberCheck(ctx context.Context, incidentUID, checkUID string) (*models.IncidentMemberCheck, error)
 	UpsertIncidentMemberCheck(ctx context.Context, member *models.IncidentMemberCheck) error
 	UpdateIncidentMemberCheck(ctx context.Context, incidentUID, checkUID string, update *models.IncidentMemberUpdate) error
-	CountFailingIncidentMembers(ctx context.Context, incidentUID string) (int, error)
-
 	// Check status update
 	//
 	// UpdateCheckStatusAndClocks writes the check's status, streak,
@@ -1182,7 +1178,6 @@ type Service interface {
 	GetJob(ctx context.Context, uid string) (*models.Job, error)
 	ListJobs(ctx context.Context, orgUID *string, limit int) ([]*models.Job, error)
 	UpdateJob(ctx context.Context, uid string, update models.JobUpdate) error
-	DeleteJob(ctx context.Context, uid string) error
 	// SoftDeleteFinishedJobs marks up to `limit` terminal jobs
 	// (success/retried/failed) still live (deleted_at IS NULL) whose updated_at
 	// is before `before` as soft-deleted (deleted_at = now). Stage 1 of the
@@ -1211,11 +1206,6 @@ type Service interface {
 	DeleteStateEntry(ctx context.Context, orgUID *string, key string) (bool, error)
 	// ListStateEntries returns all entries matching the key prefix (using SQL LIKE).
 	ListStateEntries(ctx context.Context, orgUID *string, keyPrefix string) ([]*models.StateEntry, error)
-	// GetOrCreateStateEntry returns existing entry or creates new one.
-	// Returns (entry, created, error) where created is true if a new entry was created.
-	GetOrCreateStateEntry(
-		ctx context.Context, orgUID *string, key string, defaultValue *models.JSONMap, ttl *time.Duration,
-	) (*models.StateEntry, bool, error)
 	// AdmitFixedWindows ATOMICALLY counts one event against every window (all
 	// org-scoped state entries of orgUID), or against none: it returns
 	// refused = -1 when admitted, otherwise the index of the first window that
@@ -1360,11 +1350,8 @@ type Service interface {
 	SaveAuditStreamProgress(ctx context.Context, progress *models.AuditStreamProgress) error
 	SaveAuditStreamFailure(ctx context.Context, failure *models.AuditStreamFailure) error
 	ReleaseAuditStreamLease(ctx context.Context, uid, owner string, nextAttemptAt time.Time) error
-	GetChannelByProperty(
-		ctx context.Context, connType, propertyName, propertyValue string,
-	) (*models.Integration, error)
-	// GetChannelByPropertyForOrg is the org-scoped variant of
-	// GetChannelByProperty. Used by the Slack install flow so a workspace
+	// GetChannelByPropertyForOrg returns the org's connection of a type whose
+	// setting has the given value. Used by the Slack install flow so a workspace
 	// (team_id) already connected to another org does not silently update
 	// that org's row — each org gets its own connection for the same team.
 	GetChannelByPropertyForOrg(
@@ -1627,9 +1614,6 @@ type Service interface {
 	GetSubscriber(ctx context.Context, statusPageUID, uid string) (*models.StatusPageSubscriber, error)
 	GetSubscriberByConfirmToken(ctx context.Context, token string) (*models.StatusPageSubscriber, error)
 	GetSubscriberByUnsubToken(ctx context.Context, token string) (*models.StatusPageSubscriber, error)
-	FindLiveSubscriber(
-		ctx context.Context, statusPageUID, email string, scope models.SubscriberScope, incidentUID *string,
-	) (*models.StatusPageSubscriber, error)
 	FindAnySubscriber(
 		ctx context.Context, statusPageUID, email string, scope models.SubscriberScope, incidentUID *string,
 	) (*models.StatusPageSubscriber, error)
@@ -1833,10 +1817,6 @@ type Service interface {
 	DeleteSLO(ctx context.Context, orgUID, uid string) error
 	// CountSLOs counts an org's live SLOs. Feeds the maxSlos entitlement.
 	CountSLOs(ctx context.Context, orgUID string) (int, error)
-	// ListSLOsForChecks returns the live SLOs scoped directly to any of the
-	// given checks. Powers the "covered by an SLO" chip on check detail.
-	ListSLOsForChecks(ctx context.Context, orgUID string, checkUIDs []string) ([]*models.SLO, error)
-
 	// SLO burn-rate alert policies (spec 2026-08-21-08)
 	CreateSLOAlertPolicy(ctx context.Context, policy *models.SLOAlertPolicy) error
 	GetSLOAlertPolicy(ctx context.Context, orgUID, uid string) (*models.SLOAlertPolicy, error)

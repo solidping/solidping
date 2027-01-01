@@ -63,32 +63,6 @@ type AuthedUser struct {
 	TokenType   string `json:"token_type"`
 }
 
-// UserProfile represents a Slack user's profile with email.
-type UserProfile struct {
-	Email                 string `json:"email"`
-	RealName              string `json:"real_name"`
-	RealNameNormalized    string `json:"real_name_normalized"`
-	DisplayName           string `json:"display_name"`
-	DisplayNameNormalized string `json:"display_name_normalized"`
-	Image24               string `json:"image_24"`
-	Image32               string `json:"image_32"`
-	Image48               string `json:"image_48"`
-	Image72               string `json:"image_72"`
-	Image192              string `json:"image_192"`
-	Image512              string `json:"image_512"`
-}
-
-// UserDetails represents detailed Slack user information including profile.
-type UserDetails struct {
-	ID       string      `json:"id"`
-	TeamID   string      `json:"team_id"`
-	Name     string      `json:"name"`
-	RealName string      `json:"real_name"`
-	Profile  UserProfile `json:"profile"`
-	IsAdmin  bool        `json:"is_admin"`
-	IsOwner  bool        `json:"is_owner"`
-}
-
 // Event represents an incoming Slack event.
 type Event struct {
 	Token     string `json:"token"`
@@ -341,13 +315,6 @@ type Element struct {
 type ContextElement struct {
 	Type string `json:"type"` // "mrkdwn" or "plain_text"
 	Text string `json:"text"`
-}
-
-// UnfurlRequest represents a link unfurl request.
-type UnfurlRequest struct {
-	Channel string            `json:"channel"`
-	Ts      string            `json:"ts"`
-	Unfurls map[string]Unfurl `json:"unfurls"`
 }
 
 // Unfurl represents an unfurled link preview.

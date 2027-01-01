@@ -8,6 +8,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/db/sqlbase"
 )
 
 // responseTimeBinRow is the seam aggregate's wire shape. `bin_start` arrives as
@@ -106,7 +107,7 @@ func responseTimeBinsSQL(filter *models.ResponseTimeBinFilter) (string, []any) {
 			       MIN(duration) AS dur_min,
 			       MAX(duration) AS dur_max,
 			       ` + percentileExpr(p95Rank) + ` AS dur_p95,
-			       ` + percentileExpr(p50Rank) + ` AS dur_p50
+			       ` + percentileExpr(sqlbase.P50Rank) + ` AS dur_p50
 			FROM ranked
 			GROUP BY 1, 2, 3
 		),
@@ -191,10 +192,6 @@ func (s *Service) AggregateResponseTimeBins(
 
 	return bins, nil
 }
-
-// p50Rank is models.ResponseTimeBinP50Index's 0-based index (n / 2) as a 1-based
-// ROW_NUMBER, integer division in both engines.
-const p50Rank = "ranked.rn = ranked.cnt / 2 + 1"
 
 // percentileExpr is the aggregate that picks the one `ranked` sample at the
 // given nearest-rank condition within its (check, region, bin) group. NULL

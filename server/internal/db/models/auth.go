@@ -45,15 +45,6 @@ func NewOrganizationProvider(orgUID string, providerType ProviderType, providerI
 	}
 }
 
-// OrganizationProviderUpdate represents fields that can be updated.
-type OrganizationProviderUpdate struct {
-	ProviderName         *string
-	Metadata             *JSONMap
-	MetadataPrivate      *string
-	MetadataPrivateKeys  *string
-	ClearMetadataPrivate bool
-}
-
 // SuperAdminSourceOIDC marks a super admin granted by the OIDC super-admin
 // group claim (users.super_admin_source).
 const SuperAdminSourceOIDC = "oidc"

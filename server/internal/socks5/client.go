@@ -40,9 +40,6 @@ const (
 	portLen          = 2
 )
 
-// DefaultPort is the IANA port of a SOCKS proxy.
-const DefaultPort = 1080
-
 // Errors returned by the greeting / authentication step.
 var (
 	// ErrBadVersion means the peer did not answer as a SOCKS5 server.

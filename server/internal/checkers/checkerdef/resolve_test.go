@@ -167,3 +167,18 @@ func TestIsTransientResolveError(t *testing.T) {
 	r.False(isTransientResolveError(errBoom))
 	r.False(isTransientResolveError(context.Canceled))
 }
+
+func TestResolveTarget(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	ip, err := ResolveTarget(t.Context(), "192.0.2.1")
+	r.NoError(err)
+	r.Equal("192.0.2.1", ip.String())
+
+	expired, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err = ResolveTarget(expired, "acme.invalid")
+	r.ErrorContains(err, "failed to resolve hostname: ")
+}

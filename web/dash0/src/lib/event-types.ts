@@ -33,8 +33,6 @@ export const EVENT_TYPE_FAMILIES = [
   "discovery",
 ] as const;
 
-export type EventTypeFamily = (typeof EVENT_TYPE_FAMILIES)[number];
-
 /** Every event type, grouped by family in EVENT_TYPE_FAMILIES order. */
 export const ALL_EVENT_TYPES = [
   "check.created",

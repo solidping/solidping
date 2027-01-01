@@ -39,7 +39,6 @@ const (
 const (
 	CodeNotFound  = -32003
 	CodeForbidden = -32002
-	CodeConflict  = -32004
 )
 
 // MCP protocol types.
@@ -238,12 +237,6 @@ func successResponse(id any, result any) Response {
 
 func errorResponse(id any, code int, message string) Response {
 	return Response{JSONRPC: jsonRPCVersion, ID: id, Error: &RPCError{Code: code, Message: message}}
-}
-
-func textResult(text string) ToolCallResult {
-	return ToolCallResult{
-		Content: []ContentBlock{{Type: contentTypeText, Text: text}},
-	}
 }
 
 func errorResult(text string) ToolCallResult {

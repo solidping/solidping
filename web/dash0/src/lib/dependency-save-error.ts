@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 
 import { ApiError } from "@/api/client";
 import type { GraphResponse } from "@/api/hooks";
-import { formatCyclePath } from "@/components/shared/dependency-cycle-path";
+import { formatCyclePath } from "@/lib/dependency-cycle-path";
 
 interface CycleContext {
   graph: GraphResponse | undefined;

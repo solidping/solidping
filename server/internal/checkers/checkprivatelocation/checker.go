@@ -16,10 +16,6 @@ import (
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkprivatelocation/config"
 )
 
-// PrivateLocationConfig is this check's configuration. It lives in the light
-// `config` sub-package; this alias is the name the registry uses.
-type PrivateLocationConfig = checkconfig.PrivateLocationConfig
-
 // ErrNotExecutable is returned when Execute is called: the monitor is passive
 // and evaluated by the jobs node's passive evaluator.
 var ErrNotExecutable = errors.New("private-location checks are passive and cannot be executed directly")

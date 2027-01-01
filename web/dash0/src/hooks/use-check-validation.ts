@@ -231,16 +231,6 @@ export function useCheckValidationResult(
   return { errors, warnings, validatedAgentUid };
 }
 
-/** Errors only — the long-standing shape, kept for call sites that do not care
- * about advisory warnings. */
-export function useCheckValidation(
-  org: string,
-  input: CheckValidationInput,
-  debounceMs = 1000
-): FieldError[] {
-  return useCheckValidationResult(org, input, debounceMs).errors;
-}
-
 export function getFieldError(
   errors: FieldError[],
   name: string

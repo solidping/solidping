@@ -158,9 +158,6 @@ func NewService(dbService db.Service, filesService *files.Service) *Service {
 type PageMemoInvalidator interface {
 	// Invalidate drops every memoized view of one page.
 	Invalidate(pageUID string)
-	// InvalidateOrg drops every memoized view in an organization, for a write
-	// path that cannot name the page it changed.
-	InvalidateOrg(orgUID string)
 }
 
 // SetPageMemoInvalidator wires the status-page view memo. Optional.

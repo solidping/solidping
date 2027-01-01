@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/db/sqlbase"
 	"github.com/fclairamb/solidping/server/internal/testsupport"
 	"github.com/fclairamb/solidping/server/internal/uptimebar"
 )
@@ -47,7 +48,7 @@ func explainAggregateResultBuckets(
 }
 
 // explainListResults returns the Postgres plan for the query ListResults would
-// run for this filter, built by the production builder (listResultsQuery) so the
+// run for this filter, built by the production builder (sqlbase.ListResultsQuery) so the
 // plan describes the real statement and cannot drift from it by transcription.
 func explainListResults(
 	ctx context.Context, t *testing.T, s *Service, filter *models.ListResultsFilter,
@@ -56,7 +57,7 @@ func explainListResults(
 
 	var results []*models.Result
 
-	return explainSQL(ctx, t, s, listResultsQuery(s.db, &results, filter).String())
+	return explainSQL(ctx, t, s, sqlbase.ListResultsQuery(s.db, &results, filter).String())
 }
 
 // explainSingleSelect is the positive control of the plan tests: the same filter
@@ -69,7 +70,9 @@ func explainSingleSelect(
 
 	var results []*models.Result
 
-	return explainSQL(ctx, t, s, applyResultsFilter(selectResults(s.db, &results, filter), filter).String())
+	query := sqlbase.ApplyResultsFilter(sqlbase.SelectResults(s.db, &results, filter), filter)
+
+	return explainSQL(ctx, t, s, query.String())
 }
 
 // seedPlanResults bulk-inserts raw rows for a check with a single INSERT …
@@ -211,7 +214,7 @@ func TestUptimebarQueriesUseIndexes_Postgres(t *testing.T) {
 		r.Contains(plan, wantIndex,
 			"%s must ride %s (plan:\n%s)", name, wantIndex, plan)
 
-		// No Sort node. The row path inherited applyResultsFilter's
+		// No Sort node. The row path inherited sqlbase.ApplyResultsFilter's
 		// `ORDER BY period_start DESC, uid DESC`, which this fold never needed
 		// and which the planner answered with an external merge sort to disk
 		// (12.8 MB measured on the 200-check page). A GROUP BY that the planner
@@ -275,6 +278,6 @@ func TestUptimebarQueriesUseIndexes_Postgres(t *testing.T) {
 
 	rowPathPlan := explainListResults(ctx, t, s, rowPath)
 	r.Contains(rowPathPlan, "Sort",
-		"the row path MUST sort (it inherits applyResultsFilter's ORDER BY) — otherwise the "+
+		"the row path MUST sort (it inherits sqlbase.ApplyResultsFilter's ORDER BY) — otherwise the "+
 			"no-Sort assertions above prove nothing (plan:\n%s)", rowPathPlan)
 }

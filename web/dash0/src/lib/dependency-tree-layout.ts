@@ -786,18 +786,3 @@ export function focusNeighborhood(
 
   return finishView(nodes, edges, kept, childrenOf, (uid) => descendants.has(uid));
 }
-
-/** Exported for tests: the card size the caller asked for, resolved. */
-export function resolvedOptions(opts: LayoutOptions = {}): Required<LayoutOptions> {
-  return { ...DEFAULT_LAYOUT_OPTIONS, ...opts };
-}
-
-/** Kept for callers that only need the uid→box lookup. */
-export function boxesByUid(layout: LayoutResult): Map<string, LayoutBox> {
-  return new Map(layout.nodes.map((b) => [b.uid, b]));
-}
-
-// Re-exported so a caller can name the type of a node list without importing
-// the input/output pair separately.
-export type LayoutNodeList = LayoutInputNode[];
-export type LayoutEdgeList = LayoutInputEdge[];

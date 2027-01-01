@@ -16,8 +16,6 @@ import (
 	"math/rand"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
@@ -112,7 +110,7 @@ func Generate(ctx context.Context, writer ResultWriter, opts *Options) (int, err
 		regionValue := region
 
 		batch = append(batch, &models.Result{
-			UID:             uuid.Must(uuid.NewV7()).String(),
+			UID:             models.NewResultUID(),
 			OrganizationUID: opts.OrganizationUID,
 			CheckUID:        opts.CheckUID,
 			PeriodType:      "raw",

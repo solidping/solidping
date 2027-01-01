@@ -5,21 +5,6 @@ import (
 	"time"
 )
 
-// ExpectedProbes is a CAPACITY figure: how many results a check produces over
-// `window` when every selected region runs it every period, window / period ×
-// max(1, regions) — the same shape as the entitlements checks-per-minute rate
-// (a check with no region still runs once). It is NOT a coverage denominator:
-// the region set changes over a check's life (auto placement moves checks on
-// its own), so applying today's count to a past window rewrote history (spec
-// 2026-11-08-05). Coverage uses ExpectedPeriods.
-func ExpectedProbes(window, period time.Duration, regionCount int) float64 {
-	if regionCount < 1 {
-		regionCount = 1
-	}
-
-	return ExpectedPeriods(window, period) * float64(regionCount)
-}
-
 // ExpectedPeriods is how many check periods fit in `window`: window / period,
 // with no region multiplier. It is the denominator of data coverage, where a
 // period counts as measured as soon as ANY region produced a result in it

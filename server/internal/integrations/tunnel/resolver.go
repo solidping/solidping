@@ -25,7 +25,7 @@ type Resolver func(ctx context.Context, orgUID, tunnelCheckUID string) (*Chain, 
 // activeResolver holds the active resolver, wired once at startup (server: the DB
 // resolver; agent: the dispatched-hops resolver). Tests prefer WithResolver.
 //
-//nolint:gochecknoglobals // Mirrors sshtunnel.ResolverFunc.
+//nolint:gochecknoglobals // Mirrors checkkubernetes.ClientsetResolverFunc.
 var activeResolver atomic.Pointer[Resolver]
 
 // SetResolver installs the active resolver, once per server or agent at startup.

@@ -10,6 +10,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/db/sqlbase"
 )
 
 // newResultsPlanService spins up an in-memory SQLite with one org and one check
@@ -62,7 +63,7 @@ func newResultsPlanService(t *testing.T) (*Service, *models.Organization, *model
 }
 
 // explainResultsFilter returns SQLite's plan for the query ListResults would
-// run for this filter, built by the production builder (listResultsQuery) so the
+// run for this filter, built by the production builder (sqlbase.ListResultsQuery) so the
 // plan describes the real statement and cannot drift from it by transcription.
 func explainResultsFilter(
 	ctx context.Context, t *testing.T, s *Service, filter *models.ListResultsFilter,
@@ -71,7 +72,7 @@ func explainResultsFilter(
 
 	var rows []*models.Result
 
-	return explainSQLiteQuery(ctx, t, s, listResultsQuery(s.DB(), &rows, filter).String())
+	return explainSQLiteQuery(ctx, t, s, sqlbase.ListResultsQuery(s.DB(), &rows, filter).String())
 }
 
 // explainSingleSelect is the positive control of the plan tests: the same filter
@@ -84,7 +85,9 @@ func explainSingleSelect(
 
 	var rows []*models.Result
 
-	return explainSQLiteQuery(ctx, t, s, applyResultsFilter(selectResults(s.DB(), &rows, filter), filter).String())
+	query := sqlbase.ApplyResultsFilter(sqlbase.SelectResults(s.DB(), &rows, filter), filter)
+
+	return explainSQLiteQuery(ctx, t, s, query.String())
 }
 
 func explainSQLiteQuery(ctx context.Context, t *testing.T, s *Service, sql string) string {

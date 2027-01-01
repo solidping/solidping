@@ -29,7 +29,7 @@ require (
 	github.com/coder/websocket v1.8.17
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/crewjam/saml v0.6.5
-	github.com/dlclark/regexp2/v2 v2.19.0
+	github.com/dlclark/regexp2/v2 v2.20.0
 	github.com/docker/go-units v0.5.0
 	github.com/dop251/goja v0.0.0-20270101154749-7afbd42b7bb6
 	github.com/dustin/go-humanize v1.1.0
@@ -54,7 +54,6 @@ require (
 	github.com/jedib0t/go-pretty/v6 v6.10.0
 	github.com/jimlambrt/gldap v0.1.14
 	github.com/jlaffaye/ftp v0.2.4
-	github.com/jonboulle/clockwork v0.5.0
 	github.com/klauspost/compress v1.21.0
 	github.com/knadh/koanf/parsers/json v1.0.1
 	github.com/knadh/koanf/parsers/yaml v1.1.1
@@ -229,6 +228,7 @@ require (
 	github.com/jcmturner/gokrb5/v8 v8.4.4 // indirect
 	github.com/jcmturner/rpc/v2 v2.0.3 // indirect
 	github.com/jinzhu/inflection v1.0.0 // indirect
+	github.com/jonboulle/clockwork v0.5.0 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.0 // indirect
 	github.com/knadh/koanf/maps v0.1.2 // indirect
 	github.com/kr/fs v0.1.0 // indirect

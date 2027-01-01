@@ -189,20 +189,6 @@ func SetCookie(writer http.ResponseWriter, req *http.Request, pageUID, token str
 	})
 }
 
-// ClearCookie expires the unlock cookie for a page. Used when the password is
-// wrong so a stale/forged cookie does not linger.
-func ClearCookie(writer http.ResponseWriter, req *http.Request, pageUID string) {
-	http.SetCookie(writer, &http.Cookie{
-		Name:     CookieName(pageUID),
-		Value:    "",
-		Path:     "/",
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   httpx.IsTLS(req),
-		SameSite: http.SameSiteLaxMode,
-	})
-}
-
 // --- Context grant ---
 
 // Grant answers "may this caller see this password-protected page?". It is

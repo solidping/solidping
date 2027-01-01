@@ -101,24 +101,22 @@ const (
 
 // Service errors.
 var (
-	ErrInvalidCredentials      = errors.New("invalid credentials")
-	ErrUserNotFound            = errors.New("user not found")
-	ErrInvalidToken            = errors.New("invalid token")
-	ErrTokenExpired            = errors.New("token expired")
-	ErrOrganizationNotFound    = errors.New("organization not found")
-	ErrTokenNotFound           = errors.New("token not found")
-	ErrUnexpectedSigningMethod = errors.New("unexpected signing method")
-	ErrRegistrationDisabled    = errors.New("registration is not enabled")
-	ErrEmailNotAllowed         = errors.New("email does not match allowed pattern")
-	ErrRegistrationExpired     = errors.New("registration link has expired")
-	ErrEmailAlreadyTaken       = errors.New("email is already registered")
-	ErrInvitationNotFound      = errors.New("invitation not found")
+	ErrInvalidCredentials   = errors.New("invalid credentials")
+	ErrUserNotFound         = errors.New("user not found")
+	ErrInvalidToken         = errors.New("invalid token")
+	ErrTokenExpired         = errors.New("token expired")
+	ErrOrganizationNotFound = errors.New("organization not found")
+	ErrTokenNotFound        = errors.New("token not found")
+	ErrRegistrationDisabled = errors.New("registration is not enabled")
+	ErrEmailNotAllowed      = errors.New("email does not match allowed pattern")
+	ErrRegistrationExpired  = errors.New("registration link has expired")
+	ErrEmailAlreadyTaken    = errors.New("email is already registered")
+	ErrInvitationNotFound   = errors.New("invitation not found")
 	// ErrTooManyInvitations is returned when the org already has the maximum
 	// number of live invitations (maxLiveInvitationsPerOrg, or its seat cap
 	// when lower).
 	ErrTooManyInvitations = errors.New("too many pending invitations")
 	ErrInvitationExpired  = errors.New("invitation has expired")
-	ErrEmailMismatch      = errors.New("email does not match invitation")
 	// ErrInviteLoginRequired refuses an anonymous acceptance of an invitation
 	// addressed to an existing account: the invite token alone is not proof of
 	// being that account, since the inviter holds it (spec 2026-10-16-06).

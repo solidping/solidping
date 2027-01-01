@@ -94,10 +94,6 @@ var secretPatterns = []secretPattern{
 	{"a GitHub token", regexp.MustCompile(`\b(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})`)},
 }
 
-// warningPattern flags a line the editor warns about. The server never
-// refuses it.
-var warningPattern = regexp.MustCompile(`(?i)\b(password|token|secret)\s*[:=]`)
-
 // FindSecret returns the 1-based line holding a refused secret format and what
 // it looks like, or 0 when the text holds none.
 func FindSecret(text string) (int, string) {
@@ -110,20 +106,6 @@ func FindSecret(text string) (int, string) {
 	}
 
 	return 0, ""
-}
-
-// WarningLines returns the 1-based lines that look like they hold a secret
-// ("password: ..."), which the editor warns about and the server accepts.
-func WarningLines(text string) []int {
-	var lines []int
-
-	for i, line := range strings.Split(text, "\n") {
-		if warningPattern.MatchString(line) {
-			lines = append(lines, i+1)
-		}
-	}
-
-	return lines
 }
 
 func checkSecret(field, text string) error {

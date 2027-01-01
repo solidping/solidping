@@ -2,7 +2,6 @@ package relay
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -171,10 +170,4 @@ func resultOf(result *OpenResult) OpenResult {
 	}
 
 	return *result
-}
-
-// IsOffline reports whether err says that the relay is not connected, wherever
-// that was noticed.
-func IsOffline(err error) bool {
-	return errors.Is(err, ErrOffline)
 }

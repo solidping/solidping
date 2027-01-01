@@ -22,14 +22,6 @@ import (
 	"github.com/fclairamb/solidping/server/internal/integrations/twilio"
 )
 
-// ErrNoSMSProvider is returned when neither a per-org integration nor the
-// instance configuration can send an SMS.
-var ErrNoSMSProvider = errors.New("no SMS provider available")
-
-// ErrNoVoiceProvider is returned when neither a per-org integration nor the
-// instance configuration can place a call.
-var ErrNoVoiceProvider = errors.New("no voice provider available")
-
 // ErrUnknownProvider is returned for an SP_SMS_PROVIDER value that is not
 // "twilio", "ovh" or "smsfactor" (and for an invalid provider setting, such as
 // a malformed Twilio region or SMS Factor sender).

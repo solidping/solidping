@@ -434,10 +434,6 @@ func resolveTargetIPs(
 // checker is IPv4-only; the shared primitives live in dnsblquery.
 func reverseIP(ipStr string) string { return dnsblquery.ReverseIPv4(ipStr) }
 
-// isDNSBLErrorCode reports whether addr is a reserved DNSBL error/status reply
-// (see dnsblquery.IsErrorCode).
-func isDNSBLErrorCode(addr string) bool { return dnsblquery.IsErrorCode(addr) }
-
 // partitionDNSBLAddrs splits a zone's answer set into genuine listing addresses
 // and reserved 127.255.255.x error/status codes (see dnsblquery.PartitionAddrs).
 func partitionDNSBLAddrs(addrs []string) ([]string, []string) {

@@ -125,12 +125,12 @@ asks for candidate source rows:
 ## Transactional compaction
 
 `aggregateBucket` delegates to `DBService.CompactResults`
-(`db/service.go`; implementations mirrored line-for-line in
-`db/postgres/postgres.go` and `db/sqlite/sqlite.go` per the
-`/sync-pg-to-sqlite` convention). **Fetch → aggregate → upsert → delete is one
+(`db/service.go`; implemented in `db/postgres/postgres.go` and
+`db/sqlite/sqlite.go`, the same text in both: it runs a test hook of the
+backend). **Fetch → aggregate → upsert → delete is one
 transaction**:
 
-1. Read source rows with `applyResultsFilter` — the *same* helper `ListResults`
+1. Read source rows with `sqlbase.ApplyResultsFilter` — the *same* helper `ListResults`
    uses, so the transaction sees exactly what a plain list query would.
 2. Call the pure-Go `AggregateResultsFunc` (no DB access inside).
 3. If the aggregate returns no rollup or no source UIDs (marker-only bucket),
@@ -280,8 +280,7 @@ unmeasured time. A gap inside a day or month rollup is only seen
 proportionally: no per-period gap table. `WindowAvailabilityWithCoverage`
 reads the four tiers separately (a day and a month rollup both start at
 midnight, so one grid could not tell their lengths apart), and its `Stats` is
-the same fold as `WindowAvailability`'s. `models.ExpectedProbes` keeps its
-region multiplier as a capacity figure only.
+the same fold as `WindowAvailability`'s.
 
 **Status pages** (`handlers/statuspages/service.go`) — hourly view builds 24
 buckets (newest = the in-progress hour, filled from raw); daily view and group

@@ -442,35 +442,6 @@ func TestGetCheckInfo_StatusChangedAt(t *testing.T) {
 
 // --- 24h hourly history period (spec 2026-06-30-03) ---
 
-// TestStatusPagePeriodInfo pins the period→(bucketType, count, duration) mapping,
-// which must match the badges endpoint's uptimeBarPeriodInfo so the two surfaces
-// bucket identically.
-func TestStatusPagePeriodInfo(t *testing.T) {
-	t.Parallel()
-
-	r := require.New(t)
-
-	cases := []struct {
-		period   models.StatusPagePeriod
-		wantType string
-		wantN    int
-		wantDur  time.Duration
-	}{
-		{models.StatusPagePeriod24h, models.PeriodTypeHour, 24, time.Hour},
-		{models.StatusPagePeriod7d, models.PeriodTypeDay, 7, 24 * time.Hour},
-		{models.StatusPagePeriod30d, models.PeriodTypeDay, 30, 24 * time.Hour},
-		{models.StatusPagePeriod90d, models.PeriodTypeDay, 90, 24 * time.Hour},
-		{models.StatusPagePeriod("bogus"), models.PeriodTypeDay, 90, 24 * time.Hour},
-	}
-
-	for _, tc := range cases {
-		pt, n, dur := statusPagePeriodInfo(tc.period)
-		r.Equal(tc.wantType, pt, "period %q type", tc.period)
-		r.Equal(tc.wantN, n, "period %q count", tc.period)
-		r.Equal(tc.wantDur, dur, "period %q duration", tc.period)
-	}
-}
-
 // TestPagePeriod_ResolvesEnumThenDays verifies the effective period prefers the
 // enum and falls back to mapping history_days for legacy rows with an empty or
 // invalid history_period.

@@ -73,21 +73,18 @@ func TestBurnInfoReadsJSONRoundTrippedDetails(t *testing.T) {
 	r.Equal(time.Now().UTC().Year(), burn.ProjectedExhaustion.Year())
 }
 
-// TestBurnSummaryCarriesTheThreeDecidingNumbers: a page that omits any of them
-// forces the reader back to the dashboard, which is what paging exists to
-// avoid.
-func TestBurnSummaryCarriesTheThreeDecidingNumbers(t *testing.T) {
+// TestBurnTextsCarryTheDecidingNumbers: a page that omits any of them forces
+// the reader back to the dashboard, which is what paging exists to avoid.
+func TestBurnTextsCarryTheDecidingNumbers(t *testing.T) {
 	t.Parallel()
 
 	r := require.New(t)
 	burn := BurnInfoFor(burnIncident(t))
-	lines := burn.SummaryLines()
 
-	r.Len(lines, 3)
-	r.Contains(lines[0], "31.0x")
-	r.Contains(lines[0], "14.4x")
-	r.Contains(lines[1], "1h30m")
-	r.Contains(lines[2], "Aug 23, 04:30 UTC")
+	r.Contains(burn.RateText(), "31.0x")
+	r.Contains(burn.ThresholdText(), "14.4x")
+	r.Contains(burn.BudgetRemainingText(), "1h30m")
+	r.Contains(burn.ProjectedExhaustionText(), "Aug 23, 04:30 UTC")
 }
 
 // TestExhaustedBudgetNeverRendersANegativeDuration: "-3h12m remaining" is not a

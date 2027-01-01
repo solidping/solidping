@@ -121,17 +121,11 @@ func TestClientMethodsCover(t *testing.T) {
 	require.NoError(t, c.UpdateModal(ctx, "v", "h", &ModalView{Type: "modal"}))
 	require.NoError(t, c.AddReaction(ctx, "C", "1", "eyes"))
 
-	user, err := c.GetUserDetails(ctx, "U1")
-	require.NoError(t, err)
-	require.NotNil(t, user)
-
-	require.Equal(t, int32(10)+1, hits.Load())
+	require.Equal(t, int32(10), hits.Load())
 
 	bad := NewClientWithBaseURL("xoxb-t", "http://127.0.0.1:1")
 	require.Error(t, bad.AddReaction(ctx, "C", "1", "eyes"))
 	require.Error(t, bad.PostEphemeral(ctx, "C", "U", msg))
-	_, err = bad.GetUserDetails(ctx, "U1")
-	require.Error(t, err)
 }
 
 func TestServiceMiscCover(t *testing.T) {

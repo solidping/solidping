@@ -636,22 +636,6 @@ function useRegistry(): LiveRegistry | null {
 }
 
 /**
- * Reports whether the live socket is streaming (global "socket open"
- * signal). Outside the provider, disconnected, or disabled, this is always
- * false, so consumers keep today's polling behavior. Coarse — prefer
- * useScopeLive for gating a specific page's poll stretching.
- */
-export function useLiveStatus(): { isLive: boolean } {
-  const registry = useRegistry();
-  const isLive = useSyncExternalStore(
-    (listener) => registry?.subscribeGlobal(listener) ?? (() => {}),
-    () => registry?.getGlobalLive() ?? false,
-    () => false,
-  );
-  return { isLive };
-}
-
-/**
  * The four-state connection status for the sidebar indicator dot (see
  * live-status-dot.tsx). Outside the provider, always reports "connecting"
  * — the dot simply isn't rendered there (login/register have no sidebar).

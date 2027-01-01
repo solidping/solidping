@@ -61,6 +61,12 @@ nullable in the file; `metrics` and `output` are JSON text; timestamps are
 microseconds UTC. Rows are sorted by `period_start`, then `uid`. Written with
 `vortex.Compact` compression, newest edition.
 
+The random part of a UUIDv7 does not compress: it made `uid` about 40% of a day
+file. `models.NewResultUID` draws it once per process, so the UIDs written by
+one server share their ending and only the timestamp differs
+(`TestEncodeSharedUIDEndingIsSmaller`). Create every row of `results` with it,
+and nothing else: such a UID can be guessed from another one.
+
 ## Invariants
 
 - **Order.** Write the archive, (day step) delete the hour files, then the

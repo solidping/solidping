@@ -15,6 +15,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
 	entcore "github.com/fclairamb/solidping/server/internal/entitlements"
 	"github.com/fclairamb/solidping/server/internal/handlers/checks"
+	"github.com/fclairamb/solidping/server/internal/handlers/manifestapply"
 	"github.com/fclairamb/solidping/server/internal/httpx"
 	"github.com/fclairamb/solidping/server/internal/notifier"
 	"github.com/fclairamb/solidping/server/internal/regions"
@@ -45,6 +46,10 @@ func newFullChecksRouterWithDB(t *testing.T) (*httpx.Router, *sqlite.Service) {
 	svc := checks.NewService(dbSvc, notifier.NewLocalEventNotifier(), disabledCreds(t), entSvc)
 	h := checks.NewHandler(svc, &config.Config{})
 
+	// The handler that serves this route. These manifests only hold checks.
+	applyHandler := manifestapply.NewHandler(&config.Config{})
+	applyHandler.SetService(manifestapply.NewService(dbSvc, svc, nil, nil, nil))
+
 	router := httpx.New()
 	g := router.NewGroup("/orgs/:org/checks")
 	g.GET("", h.ListChecks)
@@ -55,7 +60,7 @@ func newFullChecksRouterWithDB(t *testing.T) (*httpx.Router, *sqlite.Service) {
 	g.PATCH("", h.BulkUpdateChecks)
 	g.GET("/export", h.ExportChecks)
 	g.POST("/import", h.ImportChecks)
-	g.POST("/apply", h.ApplyChecks)
+	g.POST("/apply", applyHandler.Apply)
 	g.PUT("/by-slug/:slug", h.UpsertCheck)
 	g.GET("/:checkUid", h.GetCheck)
 	g.PATCH("/:checkUid", h.UpdateCheck)

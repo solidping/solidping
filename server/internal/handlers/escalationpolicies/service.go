@@ -162,12 +162,6 @@ func (s *Service) GetPolicy(
 	return s.loadDetail(ctx, policy)
 }
 
-// ListPolicies returns all policies for an org. Steps and targets are NOT
-// expanded — the list response is intentionally light.
-func (s *Service) ListPolicies(ctx context.Context, orgUID string) ([]*models.EscalationPolicy, error) {
-	return s.db.ListEscalationPolicies(ctx, orgUID)
-}
-
 // PolicyListItem is a policy header plus the cheap counts the list UI needs:
 // step count (for the "0 steps — silent" badge) and how many checks/groups
 // reference it (for the delete-guard confirmation).

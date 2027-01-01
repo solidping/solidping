@@ -46,9 +46,7 @@ func TestOAuthCallbackRedirects(t *testing.T) {
 	r.True(strings.HasPrefix(location, "http://localhost:4000/d/orgs/acme/integrations/"), location)
 
 	// The installed guild is counted once.
-	count, err := svc.CountInstalledGuilds(ctx)
-	r.NoError(err)
-	r.Equal(1, count)
+	r.Len(discordGuilds(ctx, t, svc), 1)
 }
 
 var errAcmeBroke = errors.New("acme broke")

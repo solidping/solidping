@@ -11,8 +11,6 @@ export const CRAWL_FINDING_TYPES = [
   "sitemap_error",
 ] as const;
 
-export type CrawlFindingType = (typeof CRAWL_FINDING_TYPES)[number];
-
 export interface CrawlFinding {
   type: string;
   url: string;

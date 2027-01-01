@@ -158,11 +158,6 @@ const DIRECT_CHANNEL_ICONS: Record<string, typeof Webhook> = {
   webpush: MonitorSmartphone,
 };
 
-/** Returns the icon component for a direct-channel contact type. */
-export function directChannelIconComponent(contactType: string) {
-  return DIRECT_CHANNEL_ICONS[contactType] ?? BellRing;
-}
-
 /** Renders the icon for a direct-channel contact type. */
 export function DirectChannelIcon({
   type,

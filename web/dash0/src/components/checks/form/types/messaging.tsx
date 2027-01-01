@@ -26,6 +26,8 @@ import type { CheckTypeModule } from "./index";
 import type { CheckConfig, CheckTypeFieldsProps, FieldErrors } from "./common";
 import { getConfigField, validationMessage } from "./common";
 import { useCheckFormFields } from "./context";
+import { HostPortField } from "./host-port-field";
+import { TextField } from "./text-field";
 import { fieldErrorId, fieldErrorProps } from "./field-error";
 
 const hostRequired = (host: string): FieldErrors =>
@@ -157,27 +159,12 @@ function GrpcFields({ state, onChange }: CheckTypeFieldsProps<GrpcState>) {
   const { t } = useTranslation("checks");
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input
-            id="host"
-            type="text"
-            placeholder="grpc.example.com"
-            value={state.host}
-            onChange={(e) => onChange({ ...state, host: e.target.value })}
-            className="flex-1"
-          />
-          <Input
-            id="port"
-            type="number"
-            placeholder="50051"
-            value={state.port}
-            onChange={(e) => onChange({ ...state, port: e.target.value })}
-            className="w-24"
-          />
-        </div>
-      </div>
+      <HostPortField
+        state={state}
+        onChange={onChange}
+        hostPlaceholder="grpc.example.com"
+        portPlaceholder="50051"
+      />
       <div className="space-y-2">
         <Label htmlFor="serviceName">{t("grpc.serviceNameOptional")}</Label>
         <Input
@@ -501,17 +488,13 @@ function KafkaFields({ state, onChange }: CheckTypeFieldsProps<KafkaState>) {
           {t("messaging.brokersHelp")}
         </p>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="topic">{t("messaging.topicOptional")}</Label>
-        <Input
-          id="topic"
-          type="text"
-          placeholder="my-topic"
-          value={state.topic}
-          onChange={(e) => onChange({ ...state, topic: e.target.value })}
-          data-testid="check-topic-input"
-        />
-      </div>
+      <TextField
+        id="topic"
+        label={t("messaging.topicOptional")}
+        placeholder="my-topic"
+        value={state.topic}
+        onChange={(topic) => onChange({ ...state, topic })}
+      />
       <div className="flex gap-4">
         <div className="space-y-2 flex-1">
           <Label htmlFor="username">{t("messaging.saslUsernameOptional")}</Label>
@@ -802,41 +785,13 @@ function MqttBrokerSettingsFields({
   const { t } = useTranslation("checks");
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input {...fieldErrorProps(errors, "host")}
-            id="host"
-            type="text"
-            placeholder="broker.example.com"
-            value={state.host}
-            onChange={(e) => onChange({ ...state, host: e.target.value })}
-            className={cn(
-              "flex-1",
-              getFieldError(errors, "host") && "border-destructive",
-            )}
-            data-testid="check-host-input"
-          />
-          <Input {...fieldErrorProps(errors, "port")}
-            id="port"
-            type="number"
-            placeholder="1883"
-            value={state.port}
-            onChange={(e) => onChange({ ...state, port: e.target.value })}
-            className={cn(
-              "w-24",
-              getFieldError(errors, "port") && "border-destructive",
-            )}
-            data-testid="check-port-input"
-          />
-        </div>
-        {getFieldError(errors, "host") && (
-          <p id={fieldErrorId("host")} className="text-xs text-destructive">{getFieldError(errors, "host")}</p>
-        )}
-        {getFieldError(errors, "port") && (
-          <p id={fieldErrorId("port")} className="text-xs text-destructive">{getFieldError(errors, "port")}</p>
-        )}
-      </div>
+      <HostPortField
+        state={state}
+        onChange={onChange}
+        errors={errors}
+        hostPlaceholder="broker.example.com"
+        portPlaceholder="1883"
+      />
       <div className="flex gap-4">
         <div className="space-y-2 flex-1">
           <Label htmlFor="username">{t("form.usernameOptional")}</Label>
@@ -938,21 +893,13 @@ function MqttTopicFields({
         </p>
         {state.subscribe && (
           <>
-            <div className="space-y-2">
-              <Label htmlFor="mqtt-request-topic">
-                {t("messaging.mqttRequestTopic")}
-              </Label>
-              <Input
-                id="mqtt-request-topic"
-                type="text"
-                placeholder="device/SERIAL/request"
-                value={state.requestTopic}
-                onChange={(e) =>
-                  onChange({ ...state, requestTopic: e.target.value })
-                }
-                data-testid="check-mqtt-request-topic-input"
-              />
-            </div>
+            <TextField
+              id="mqtt-request-topic"
+              label={t("messaging.mqttRequestTopic")}
+              placeholder="device/SERIAL/request"
+              value={state.requestTopic}
+              onChange={(requestTopic) => onChange({ ...state, requestTopic })}
+            />
             <div className="space-y-2">
               <Label htmlFor="mqtt-request-payload">
                 {t("messaging.mqttRequestPayload")}

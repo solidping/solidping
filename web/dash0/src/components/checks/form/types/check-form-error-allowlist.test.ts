@@ -54,6 +54,10 @@ const ALLOWLIST: Entry[] = [
   { file: "../../../shared/check-form.tsx", field: "tunnelCheckUid", errorId: "check-tunnel-error" },
   { file: "../../../shared/check-form.tsx", field: "ipVersion", errorId: "check-ip-version-error" },
 
+  // ── host and port of most types (see HOST_PORT_FIELDS) ──
+  { file: "host-port-field.tsx", field: "host" },
+  { file: "host-port-field.tsx", field: "port" },
+
   // ── per-type field modules (shared fieldErrorProps helper) ──
   { file: "http.tsx", field: "url" },
   { file: "http.tsx", field: "expected_status_codes" },
@@ -74,15 +78,10 @@ const ALLOWLIST: Entry[] = [
   { file: "dns.tsx", field: "domain" },
   { file: "dns.tsx", field: "target" },
   { file: "dns.tsx", field: "expected_ips" },
-  { file: "clickhouse.tsx", field: "host" },
-  { file: "misc.tsx", field: "host" },
-  { file: "misc.tsx", field: "port" },
   { file: "misc.tsx", field: "username" },
   { file: "misc.tsx", field: "password" },
   { file: "misc.tsx", field: "sleep_ms" },
   { file: "misc.tsx", field: "jitter_ms" },
-  { file: "infra.tsx", field: "host" },
-  { file: "infra.tsx", field: "port" },
   { file: "infra.tsx", field: "oid" },
   { file: "infra.tsx", field: "containerName" },
   { file: "infra.tsx", field: "url" },
@@ -92,8 +91,6 @@ const ALLOWLIST: Entry[] = [
   { file: "mail.tsx", field: "mail_from" },
   { file: "mail.tsx", field: "host" },
   { file: "mail.tsx", field: "port" },
-  { file: "messaging.tsx", field: "host" },
-  { file: "messaging.tsx", field: "port" },
   { file: "messaging.tsx", field: "topic" },
   { file: "messaging.tsx", field: "shareConnection" },
   { file: "mqtt-listen.tsx", field: "topic" },
@@ -108,6 +105,24 @@ const ALLOWLIST: Entry[] = [
   { file: "vendor-status.tsx", field: "url" },
 ];
 
+/** How many host/port fields of each module must get the form's errors. */
+const HOST_PORT_FIELDS: Record<string, number> = {
+  "clickhouse.tsx": 1,
+  "infra.tsx": 1,
+  "messaging.tsx": 1,
+  "misc.tsx": 4,
+  "network.tsx": 2,
+};
+
+describe("host and port fields", () => {
+  for (const [file, count] of Object.entries(HOST_PORT_FIELDS)) {
+    it(`get the errors in ${file}`, () => {
+      const wired = read(file).match(/HostPortField\b[^>]*?\serrors=\{errors\}/g);
+      expect(wired ?? []).toHaveLength(count);
+    });
+  }
+});
+
 describe("check-form field-error allowlist (aria-invalid + describedby wiring)", () => {
   for (const { file, field, errorId } of ALLOWLIST) {
     it(`wires "${field}" in ${file}`, () => {
@@ -117,6 +132,7 @@ describe("check-form field-error allowlist (aria-invalid + describedby wiring)",
       // a shared per-module error component that emits fieldErrorId(name)).
       expect(
         src.includes(errorId ? `id="${expectedId}"` : `fieldErrorId("${field}")`) ||
+          src.includes(`<FieldErrorText errors={errors} field="${field}"`) ||
           src.includes("fieldErrorId(name)"),
         `error paragraph id (${expectedId}) must exist in ${file}`,
       ).toBe(true);

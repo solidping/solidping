@@ -15,6 +15,3 @@ func GenerateToken() (string, error) { return checkconfig.GenerateToken() }
 func RequireHMACFromConfig(configMap map[string]any) (bool, error) {
 	return checkconfig.RequireHMACFromConfig(configMap)
 }
-
-// ConfigKeyRequireHMAC is the `require_hmac` config key.
-const ConfigKeyRequireHMAC = checkconfig.ConfigKeyRequireHMAC

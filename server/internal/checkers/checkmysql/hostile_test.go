@@ -63,5 +63,6 @@ func TestWellFormedReply(t *testing.T) {
 	require.Equal(t, map[string]any{
 		"host": "127.0.0.1", "port": result.Output["port"], "query": "SELECT 1", "result": "1",
 	}, result.Output)
-	require.ElementsMatch(t, []string{"connection_time_ms", "total_time_ms"}, slices.Collect(maps.Keys(result.Metrics)))
+	require.ElementsMatch(t, []string{"connection_time_ms", "query_time_ms", "total_time_ms"},
+		slices.Collect(maps.Keys(result.Metrics)))
 }

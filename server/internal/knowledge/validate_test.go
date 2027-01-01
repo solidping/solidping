@@ -49,7 +49,6 @@ func TestHonestSentencesAccepted(t *testing.T) {
 	body := "password: see the vault\ntoken = in 1Password\nsecret: ask ops\npat_short and spe_ alone"
 
 	require.NoError(t, knowledge.ValidateBody(models.KnowledgeKindContext, body))
-	require.Equal(t, []int{1, 2, 3}, knowledge.WarningLines(body))
 }
 
 func TestBodyLimits(t *testing.T) {

@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db"
@@ -345,16 +343,11 @@ func (s *Service) recordBeat(
 		callerData["transport"] = req.Transport
 	}
 
-	resultUID, err := uuid.NewV7()
-	if err != nil {
-		return err
-	}
-
 	status := int(checkerStatus)
 	durationMs := req.DurationMs
 
 	result := &models.Result{
-		UID:             resultUID.String(),
+		UID:             models.NewResultUID(),
 		OrganizationUID: org.UID,
 		CheckUID:        check.UID,
 		PeriodType:      "raw",

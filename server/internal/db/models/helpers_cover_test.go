@@ -24,18 +24,6 @@ func TestSettingsToJSONMapRoundTrips(t *testing.T) {
 	r.Nil(teams.FindDestination("missing"))
 }
 
-func TestGetEffectiveSettings(t *testing.T) {
-	t.Parallel()
-	r := require.New(t)
-
-	conn := &Integration{Settings: JSONMap{"a": 1, "b": 2}}
-	r.Equal(JSONMap{"a": 1, "b": 2}, GetEffectiveSettings(conn, nil))
-	r.Equal(JSONMap{"a": 1, "b": 2}, GetEffectiveSettings(conn, &CheckConnection{}))
-
-	override := JSONMap{"b": 3, "c": 4}
-	r.Equal(JSONMap{"a": 1, "b": 3, "c": 4}, GetEffectiveSettings(conn, &CheckConnection{Settings: &override}))
-}
-
 func TestSupportReplyWindow(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)

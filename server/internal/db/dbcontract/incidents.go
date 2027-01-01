@@ -91,10 +91,6 @@ func runIncidentMembers(t *testing.T, fix *fixture) {
 	must.NoError(err)
 	must.Equal(incident.UID, got.UID)
 
-	active, err := svc.CountActiveIncidentsByCheckUID(ctx, check.UID)
-	must.NoError(err)
-	must.Equal(1, active)
-
 	now := time.Now()
 	row := &models.IncidentMemberCheck{
 		IncidentUID: incident.UID, CheckUID: member.UID,
@@ -103,13 +99,10 @@ func runIncidentMembers(t *testing.T, fix *fixture) {
 	}
 	must.NoError(svc.UpsertIncidentMemberCheck(ctx, row))
 
-	failing, err := svc.CountFailingIncidentMembers(ctx, incident.UID)
-	must.NoError(err)
-	must.Equal(1, failing)
-
 	one, err := svc.GetIncidentMemberCheck(ctx, incident.UID, member.UID)
 	must.NoError(err)
 	must.Equal(1, one.FailureCount)
+	must.True(one.CurrentlyFailing)
 
 	count := 4
 	notFailing := false
@@ -118,14 +111,11 @@ func runIncidentMembers(t *testing.T, fix *fixture) {
 		FailureCount: &count, CurrentlyFailing: &notFailing, LastRecoveryAt: &recovered,
 	}))
 
-	failing, err = svc.CountFailingIncidentMembers(ctx, incident.UID)
-	must.NoError(err)
-	must.Zero(failing)
-
 	byUIDs, err := svc.ListIncidentMemberChecksByIncidentUIDs(ctx, []string{incident.UID})
 	must.NoError(err)
 	must.Len(byUIDs[incident.UID], 1)
 	must.Equal(4, byUIDs[incident.UID][0].FailureCount)
+	must.False(byUIDs[incident.UID][0].CurrentlyFailing)
 
 	incidentSnooze(t, fix, incident)
 }
