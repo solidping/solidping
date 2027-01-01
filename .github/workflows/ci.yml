@@ -2427,12 +2427,18 @@ jobs:
       # Keeps io.github.solidping/solidping on registry.modelcontextprotocol.io
       # at the released version. Auth is GitHub OIDC, no secret needed: it only
       # allows the io.github.<repository owner>/* names.
+      # The version is pinned, and Renovate moves it: `latest` has no files for a
+      # few minutes after each of their releases, which broke the one of v0.81.0.
       - name: Publish server.json
+        env:
+          MCP_PUBLISHER_VERSION: v1.8.42
         run: |
           VERSION="${GITHUB_REF#refs/tags/v}"
           jq --arg v "$VERSION" '.version = $v' server.json > server.release.json
           mv server.release.json server.json
-          curl -sL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          curl -fsSL --retry 5 --retry-all-errors -o mcp-publisher.tar.gz \
+            "https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          tar xzf mcp-publisher.tar.gz mcp-publisher
           ./mcp-publisher login github-oidc
           ./mcp-publisher publish
 

@@ -20,7 +20,7 @@ to use Railway's managed Postgres instead.
 ## Deploy from the dashboard
 
 1. Create a new project, then **Deploy a Docker Image** with
-   `ghcr.io/solidping/solidping:0.80`.
+   `ghcr.io/solidping/solidping:0.81`.
 2. Right-click the service, **Attach volume**, and mount it at `/data`.
 3. In **Variables**, add:
 
