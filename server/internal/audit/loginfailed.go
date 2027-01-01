@@ -17,7 +17,7 @@ import (
 // and the trail would be destroyed by the very attack it is supposed to
 // record. Two independent brakes, both required:
 //
-//  1. FOLDING. Repeats of the same (org, email, source IP) inside
+//  1. FOLDING. Repeats of the same (org, email, source IP, reason) inside
 //     DefaultFoldWindow update the counter on the row already written instead
 //     of writing another. One row then says "this address tried this account
 //     47 times between 09:02 and 09:11", which is also a better artifact to
@@ -134,7 +134,7 @@ func (f *FailedLoginFolder) Record(
 	}
 
 	actor := ActorFromContext(ctx)
-	key := foldKey(orgUID, email, actor.SourceIP)
+	key := foldKey(orgUID, email, actor.SourceIP, reason)
 
 	f.mu.Lock()
 
@@ -248,8 +248,8 @@ func foldPayload(email, reason string, entry *foldEntry) models.JSONMap {
 	return payload
 }
 
-func foldKey(orgUID, email, sourceIP string) string {
-	return orgUID + "\x00" + strings.ToLower(email) + "\x00" + sourceIP
+func foldKey(orgUID, email, sourceIP, reason string) string {
+	return orgUID + "\x00" + strings.ToLower(email) + "\x00" + sourceIP + "\x00" + reason
 }
 
 // defaultFolder is the process-wide folder used by RecordFailedLogin.

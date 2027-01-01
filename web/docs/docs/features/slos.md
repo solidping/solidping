@@ -156,6 +156,8 @@ scope.
 
 - **Send me a test** renders the report for the period that most recently closed
   and mails it to *you*. It never fans out to the recipient list.
+- Members with the `viewer` role see how many recipients a schedule has, not
+  their addresses.
 - Every message carries a `List-Unsubscribe` header. Unsubscribing removes the
   address from the schedule itself, not just from that one send — so nobody can
   be re-subscribed by an operator simply re-saving the schedule.

@@ -226,8 +226,10 @@ incident on evidence gathered under a rule that no longer applies.
 ## Report schedules
 
 Recipients are PII and get the same handling bar as status-page subscribers:
-returned only to the org's own authenticated admins, never logged, never
-emitted into events.
+returned only to the org's own members who can edit the schedules (role `user`
+and above), never logged, never emitted into events. A viewer gets an empty
+`recipients` from both GET routes; `recipientCount` gives their number to every
+member.
 
 ### GET /api/v1/orgs/:org/report-schedules
 List the organization's schedules. Auth: required.

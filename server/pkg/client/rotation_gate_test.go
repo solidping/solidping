@@ -76,3 +76,41 @@ func TestLoginForbiddenSurfacesTheMessage(t *testing.T) {
 	r.ErrorIs(err, client.ErrAuthenticationFailed)
 	r.ErrorContains(err, "Denied")
 }
+
+// TestLoginTooManyAttempts: a sign-in over its budget says how long to wait and
+// where to reset the password.
+func TestLoginTooManyAttempts(t *testing.T) {
+	t.Parallel()
+
+	for retryAfter, wait := range map[string]string{
+		"900": "try again in 15 minutes,",
+		"61":  "try again in 2 minutes,",
+		"60":  "try again in 1 minute,",
+		"":    "try again later,",
+	} {
+		t.Run(wait, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+
+				if retryAfter != "" {
+					w.Header().Set("Retry-After", retryAfter)
+				}
+
+				w.WriteHeader(http.StatusTooManyRequests)
+				_, _ = w.Write([]byte(`{"title":"Too many","code":"RATE_LIMITED"}`))
+			}))
+			t.Cleanup(srv.Close)
+
+			api, err := client.New(client.Config{BaseURL: srv.URL + "/"})
+			r.NoError(err)
+
+			_, err = api.Login(t.Context(), "acme", "alice@acme.com", "whatever")
+			r.ErrorIs(err, client.ErrTooManyAttempts)
+			r.ErrorContains(err, wait)
+			r.ErrorContains(err, srv.URL+"/d/forgot-password")
+		})
+	}
+}

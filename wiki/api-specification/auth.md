@@ -12,6 +12,8 @@ Password login. Returns access token, refresh token, and user info. Body accepts
 - Every refusal is the same 401 `INVALID_CREDENTIALS`, after two password hashes whoever the identifier names, with one exception:
 - 403 `EMAIL_NOT_CONFIRMED` when the address has a sign-up waiting for its email confirmation **and** the password is the one of that sign-up (spec 2026-12-25-02). It is only checked once the local password and LDAP have refused, and it never signs anybody in. The audit log keeps the reason `invalid_credentials`: an org's admins must not learn that an address has a pending sign-up.
 
+- 429 `RATE_LIMITED` with `Retry-After` after too many wrong passwords on one account (spec 2027-01-01-03): 10 in 15 minutes per account and client IP, 100 in 1 hour per account, in fixed windows that start at the first wrong password. Decided before any password hash and before LDAP, for the right password too, with the same body for an unknown identifier. Email and username share the budget. Attempts also count on the folded spelling of the identifier (case, spaces, accents, invisible characters), so another spelling opens no new budget and gets the same answer whether or not the account exists. A right password gives its attempt back, refills the budget of its client IP and, for 15 minutes, lets that account and IP skip the count on the spelling; a password reset clears both budgets and does the same from every IP for 1 hour. Exception with LDAP on: a local account that signs in by username gets neither on the count of its spelling, because the same name can be somebody else's in the directory. Signing in with the email works at once, otherwise wait for the window to end. The audit log gets one `auth.login_failed` with the reason `too_many_attempts` per block.
+
 ### POST /api/v1/auth/refresh
 Refresh an expired access token using a refresh token.
 
@@ -390,10 +392,13 @@ Auth: public
 Registered when a generic OIDC provider is configured. Both public.
 
 ### GET /api/v1/auth/oidc/login
-Begin the OIDC authorization-code flow (redirects to the provider).
+Begin the OIDC authorization-code flow (redirects to the provider). Sets a cookie
+that ties the sign-in to the browser. On another host than the base URL, redirects
+there first.
 
 ### GET /api/v1/auth/oidc/callback
-OIDC redirect target. Exchanges the code, provisions/links the user, and issues
+OIDC redirect target. Another browser than the one that started the sign-in gets
+`INVALID_STATE`. Exchanges the code, provisions/links the user, and issues
 SolidPing tokens.
 
 Group mapping (spec 2026-11-21-02): the groups are read from the validated ID
@@ -422,9 +427,12 @@ Public:
 - `POST /api/v1/auth/sso/lookup` `{email}`: the login URL of the connection of
   this domain. The answer never depends on whether the account exists.
 - `GET /api/v1/auth/sso/:uid/login`: starts a sign-in (`redirect_uri`, or `iss`,
-  `login_hint` and `target_link_uri` from a tile at the provider).
+  `login_hint` and `target_link_uri` from a tile at the provider). Sets a cookie
+  that ties the sign-in to the browser. On another host than the base URL,
+  redirects there first.
 - `GET /api/v1/auth/sso/:uid/callback`: a refusal goes back to the sign-in page
-  with `error=SSO_REFUSED&error_description=<reference>`.
+  with `error=SSO_REFUSED&error_description=<reference>`. Another browser than the
+  one that started the sign-in gets `error=INVALID_STATE`.
 - `GET /api/v1/auth/sso/link`: `{organization, provider, email}` of the link this
   browser has to confirm (cookie `sp_sso_link`, 15 minutes).
 

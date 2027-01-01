@@ -13,6 +13,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/httpx"
 	"github.com/fclairamb/solidping/server/internal/idp"
+	"github.com/fclairamb/solidping/server/internal/oauthstate"
 )
 
 const (
@@ -92,8 +93,13 @@ func (h *Handler) Activate(writer http.ResponseWriter, req *http.Request) error 
 	return h.answer(writer, req, http.StatusOK, connection, err)
 }
 
-// StartTest serves POST /orgs/:org/identity-provider/test.
+// StartTest serves POST /orgs/:org/identity-provider/test. The browser that
+// calls it is the one that can finish the test.
 func (h *Handler) StartTest(writer http.ResponseWriter, req *http.Request) error {
+	if err := auth.CheckOrigin(req, h.svc.Config); err != nil {
+		return h.fail(writer, req, err)
+	}
+
 	returnTo := ""
 	if h.server {
 		// The settings of the server are shown inside an organization.
@@ -101,8 +107,13 @@ func (h *Handler) StartTest(writer http.ResponseWriter, req *http.Request) error
 	}
 
 	test, err := h.svc.StartTest(req.Context(), h.scope(req), returnTo)
+	if err != nil {
+		return h.fail(writer, req, err)
+	}
 
-	return h.answer(writer, req, http.StatusOK, test, err)
+	test.binding.SetCookie(writer, req, flowTTL)
+
+	return h.WriteJSON(writer, http.StatusOK, test)
 }
 
 // GetTest serves GET /orgs/:org/identity-provider/test/:testUid.
@@ -163,7 +174,7 @@ func (h *Handler) failConnection(writer http.ResponseWriter, req *http.Request, 
 		return true, h.WriteErrorErr(
 			writer, req, http.StatusConflict, base.ErrorCodeConnectionRequired, err.Error(), err)
 	case errors.Is(err, ErrConnectionExists), errors.Is(err, ErrNotTested), errors.Is(err, ErrNoDraft),
-		errors.Is(err, ErrSetByEnvironment):
+		errors.Is(err, ErrSetByEnvironment), errors.Is(err, auth.ErrOtherAddress):
 		return true, h.WriteErrorErr(writer, req, http.StatusConflict, base.ErrorCodeConflict, err.Error(), err)
 	}
 
@@ -186,6 +197,10 @@ func (h *Handler) Lookup(writer http.ResponseWriter, req *http.Request) error {
 // provider open, with the iss, login_hint and target_link_uri of OpenID
 // Connect's third-party initiated login.
 func (h *Handler) Login(writer http.ResponseWriter, req *http.Request) error {
+	if auth.RedirectToBaseURL(writer, req, h.svc.Config) {
+		return nil
+	}
+
 	ctx, query := req.Context(), req.URL.Query()
 
 	connection, org, err := h.svc.signInTarget(ctx, httpx.Param(req, paramConnectionUID))
@@ -214,7 +229,8 @@ func (h *Handler) Login(writer http.ResponseWriter, req *http.Request) error {
 			h.svc.refuse(ctx, connection, failure.Reason, failure.Detail, "", err))
 	}
 
-	http.Redirect(writer, req, target, http.StatusFound)
+	target.binding.SetCookie(writer, req, flowTTL)
+	http.Redirect(writer, req, target.URL, http.StatusFound)
 
 	return nil
 }
@@ -225,11 +241,14 @@ func (h *Handler) Login(writer http.ResponseWriter, req *http.Request) error {
 func (h *Handler) ServerCallback(next httpx.HandlerFunc) httpx.HandlerFunc {
 	return func(writer http.ResponseWriter, req *http.Request) error {
 		ctx, query := req.Context(), req.URL.Query()
+		state := query.Get("state")
 
-		connection, started, err := h.svc.serverTest(ctx, query.Get("state"))
+		connection, started, err := h.svc.serverTest(ctx, state, oauthstate.SignInBindingFromRequest(req, state))
 		if err != nil {
 			return next(writer, req)
 		}
+
+		oauthstate.TakeSignInBinding(writer, req, state, auth.ServerCallbackURL(h.svc.Config.Server.BaseURL))
 
 		person, err := h.svc.finishAtProvider(ctx, connection, started, query)
 		h.svc.finishTest(ctx, &models.Organization{Slug: serverScope}, connection, started, person, err)
@@ -243,7 +262,10 @@ func (h *Handler) ServerCallback(next httpx.HandlerFunc) httpx.HandlerFunc {
 func (h *Handler) Callback(writer http.ResponseWriter, req *http.Request) error {
 	ctx, query := req.Context(), req.URL.Query()
 
-	started, err := h.svc.finishFlow(ctx, httpx.Param(req, paramConnectionUID), query.Get("state"))
+	connectionUID, state := httpx.Param(req, paramConnectionUID), query.Get("state")
+	binding := oauthstate.TakeSignInBinding(writer, req, state, h.svc.callbackURL(connectionUID))
+
+	started, err := h.svc.finishFlow(ctx, connectionUID, state, binding)
 	if err != nil {
 		return auth.RedirectSignInError(writer, req, auth.PostLoginRedirect(ctx, "", ""), "",
 			auth.OAuthCodeInvalidState, auth.OAuthDescInvalidState)

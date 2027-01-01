@@ -319,14 +319,15 @@ An unsubscribe link expires. Its landing page then offers to mail a new one to t
 
 ## Attempt Limits Per Client IP
 
-Two public forms count attempts per client IP, then answer `429 RATE_LIMITED`:
+Three public forms count attempts per client IP, then answer `429 RATE_LIMITED`:
 
 | Form | Limit per client IP |
 |---|---|
 | Unlocking a [password-protected status page](../features/status-pages.md#private-and-password-protected-pages) | 10 wrong passwords per page in 5 minutes. The right password does not count. |
 | Requesting a password reset | 5 requests per minute |
+| [Signing in with a password](./authentication.md#limiting-wrong-passwords) | 10 wrong passwords per account in 15 minutes. The right password does not count. |
 
-Like the general rate limiter, both take the client IP from `SP_SERVER_RATE_LIMITING_TRUSTED_PROXIES`, the number of reverse proxies in front of the server (default `0`):
+Like the general rate limiter, all three take the client IP from `SP_SERVER_RATE_LIMITING_TRUSTED_PROXIES`, the number of reverse proxies in front of the server (default `0`):
 
 - **No proxy:** keep `0`. The address is the one of the connection, and `X-Forwarded-For` is ignored, since anyone can write it.
 - **Behind a reverse proxy:** set the number of proxies, usually `1`. With `0`, every visitor shares the proxy's address: a few wrong passwords then block the unlock form of that page for everyone for up to 5 minutes. The proxy must overwrite or append to `X-Forwarded-For`.

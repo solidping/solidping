@@ -58,6 +58,73 @@ func TestValidateAutoJoinRegex(t *testing.T) {
 	}
 }
 
+// TestCompileAutoJoinPatternStopsAtTheEnd: a pattern without an end anchor must
+// not admit a longer domain that merely starts with the one it names.
+func TestCompileAutoJoinPatternStopsAtTheEnd(t *testing.T) {
+	t.Parallel()
+
+	patterns := []string{
+		`.+@acme\.com`,
+		`@acme\.com`,
+		`@acme\.com|@acme\.org`,
+		`@acme\.org|@acme\.com`,
+		`(?i)@ACME\.com`,
+		// Already anchored: unchanged.
+		`@acme\.com$`,
+		`^.+@acme\.com$`,
+	}
+	for _, pattern := range patterns {
+		t.Run(pattern, func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+
+			re, err := compileAutoJoinPattern(pattern)
+			r.NoError(err)
+			r.True(re.MatchString("alice@acme.com"))
+			r.False(re.MatchString("eve@acme.com.evilco.example"))
+			r.False(re.MatchString("eve@acme.community"))
+			r.False(re.MatchString("eve@acme.com\n"))
+			r.NoError(validateAutoJoinRegex(pattern))
+		})
+	}
+}
+
+func TestCompileAutoJoinPatternRefusesWhatEscapesTheAnchor(t *testing.T) {
+	t.Parallel()
+
+	for _, pattern := range []string{
+		`[broken`,
+		// Valid once wrapped, with a first alternative left without an end.
+		`@acme\.com)|(?:@acme\.org`,
+		// An open quote would swallow the anchor.
+		`@acme\.com\Q`,
+	} {
+		t.Run(pattern, func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+
+			re, err := compileAutoJoinPattern(pattern)
+			r.ErrorIs(err, ErrInvalidAutoJoinRegex)
+			r.Nil(re)
+			r.ErrorIs(validateAutoJoinRegex(pattern), ErrInvalidAutoJoinRegex)
+		})
+	}
+}
+
+// TestValidateAutoJoinRegexJudgesWhatIsMatched: the probes go through the same
+// anchor as the sign-ins, so a pattern is refused for what it admits.
+func TestValidateAutoJoinRegexJudgesWhatIsMatched(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	// Reaches bob@gmail.com only in the middle of the address.
+	r.NoError(validateAutoJoinRegex(`@gmail\.company\.example|@g`))
+	// The empty alternative still matches every address at its end.
+	r.ErrorIs(validateAutoJoinRegex(`@acme\.com|`), ErrInvalidAutoJoinRegex)
+}
+
 func TestIsFreeMailDomain(t *testing.T) {
 	t.Parallel()
 

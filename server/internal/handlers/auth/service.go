@@ -385,6 +385,10 @@ func (c *Claims) HasOrgRole(minRole models.MemberRole) bool {
 type Context struct {
 	UserAgent  string `json:"userAgent,omitempty"`
 	RemoteAddr string `json:"remoteAddr,omitempty"`
+	// ClientIP is the address the sign-in budgets count
+	// (base.ExtractTrustedClientIP). RemoteAddr is for display: the client can
+	// forge it. Empty for an in-process caller, which has no budget per address.
+	ClientIP string `json:"-"`
 }
 
 // ToMap converts Context to a map for storage, omitting fields with no
@@ -935,6 +939,9 @@ func (s *Service) enqueueSecretEmail(
 // names, so its duration does not tell a known account from an unknown one.
 // The last of them is refusePendingRegistration's, which turns the refusal into
 // ErrEmailNotConfirmed for the password of a pending sign-up.
+//
+// Wrong passwords are budgeted (see login_limit.go). Over the budget the answer
+// is a *LoginLimitedError, before any hash and before the directory.
 func (s *Service) Login(
 	ctx context.Context, orgSlug, identifier, password string, authContext Context,
 ) (*LoginResponse, error) {
@@ -951,7 +958,25 @@ func (s *Service) Login(
 		return nil, err
 	}
 
+	attempt, err := s.takeLoginAttempt(ctx, identifier, user, authContext.ClientIP)
+	if err != nil {
+		var limited *LoginLimitedError
+		if errors.As(err, &limited) && limited.first {
+			s.recordLoginFailed(auditActorCtx(ctx, "", authContext), orgSlug, identifier, auditReasonTooManyAttempts)
+		}
+
+		return nil, err
+	}
+
 	user, authMethod, err := s.checkLoginCredentials(ctx, orgSlug, identifier, password, user, byUsername)
+
+	// Every other error comes after a right password. A directory password whose
+	// entry may not take the account over counts as a wrong one: giving it back
+	// would tell the two refusals apart.
+	if !errors.Is(err, ErrInvalidCredentials) {
+		s.giveBackLoginAttempt(ctx, attempt, user, byUsername, authMethod)
+	}
+
 	if err != nil {
 		// Every rejection funnels through recordLoginFailed, which folds
 		// repeats and enforces the per-org hourly ceiling — see internal/audit.
@@ -3443,7 +3468,8 @@ func (s *Service) autoJoinMatchingOrgs(ctx context.Context, user *models.User) {
 		// Defensive: leftover unsafe patterns (set before validation existed)
 		// must be skipped so they cannot adopt every signup. Log and move on
 		// rather than blowing up the registration confirmation path.
-		if err := validateAutoJoinRegex(patternVal); err != nil {
+		compiled, err := safeAutoJoinPattern(patternVal)
+		if err != nil {
 			slog.WarnContext(
 				ctx, "skipping unsafe auto-join regex",
 				"orgUID", *param.OrganizationUID, "error", err,
@@ -3452,12 +3478,7 @@ func (s *Service) autoJoinMatchingOrgs(ctx context.Context, user *models.User) {
 			continue
 		}
 
-		re, err := regexp.Compile(patternVal)
-		if err != nil {
-			continue
-		}
-
-		if !re.MatchString(userEmail) {
+		if !compiled.MatchString(userEmail) {
 			continue
 		}
 
@@ -3929,6 +3950,8 @@ func (s *Service) ResetPassword(ctx context.Context, req ResetPasswordRequest) (
 	if _, err := s.db.DeleteStateEntry(ctx, nil, passwordResetCountKeyPrefix+user.UID); err != nil {
 		slog.DebugContext(ctx, "Failed to delete password reset counter", "error", err)
 	}
+
+	s.clearLoginAttempts(ctx, user)
 
 	// Revoke active refresh tokens so an attacker who triggered the reset
 	// from a compromised session can't keep using the old session. PATs

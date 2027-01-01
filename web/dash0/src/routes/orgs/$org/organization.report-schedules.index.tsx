@@ -199,9 +199,10 @@ function ReportSchedulesIndexPage() {
                     {/*
                       Deliberately a COUNT, not the addresses: recipients are
                       PII and a list page is the easiest place for them to be
-                      shoulder-surfed or screenshotted. The edit page shows them.
+                      shoulder-surfed or screenshotted. The edit page shows them, to
+                      members who can edit: a viewer's `recipients` is empty.
                     */}
-                    {t("reports.recipientCount", { count: schedule.recipients.length })}
+                    {t("reports.recipientCount", { count: schedule.recipientCount })}
                   </TableCell>
                   <TableCell>
                     {schedule.checkUids.length === 0 && schedule.checkGroupUids.length === 0

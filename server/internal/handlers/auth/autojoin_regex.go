@@ -92,6 +92,30 @@ var permissivenessProbes = []string{ //nolint:gochecknoglobals
 	"x@y.z",
 }
 
+// compileAutoJoinPattern compiles an auto-join pattern the way it is matched:
+// up to the end of the address. Without that end, `@acme\.com` would also admit
+// alice@acme.com.evilco.example, a domain anyone can register. The start stays
+// open: `@acme\.com$` is the documented form, and only the end decides the
+// domain.
+//
+// The pattern is compiled on its own first, so that an unbalanced parenthesis
+// cannot close the group and leave an alternative out of the anchor.
+//
+// web/dash0/src/lib/auto-join-pattern.ts applies the same rule in the preview.
+// Keep both in sync.
+func compileAutoJoinPattern(pattern string) (*regexp.Regexp, error) {
+	if _, err := regexp.Compile(pattern); err != nil {
+		return nil, fmt.Errorf("%w: cannot compile (%s)", ErrInvalidAutoJoinRegex, err.Error())
+	}
+
+	compiled, err := regexp.Compile(`(?:` + pattern + `)\z`)
+	if err != nil {
+		return nil, fmt.Errorf("%w: cannot compile (%s)", ErrInvalidAutoJoinRegex, err.Error())
+	}
+
+	return compiled, nil
+}
+
 // validateAutoJoinRegex rejects patterns that would match too broadly. An
 // empty string disables the feature and is allowed.
 func validateAutoJoinRegex(pattern string) error {
@@ -99,20 +123,28 @@ func validateAutoJoinRegex(pattern string) error {
 		return nil
 	}
 
-	compiled, err := regexp.Compile(pattern)
+	_, err := safeAutoJoinPattern(pattern)
+
+	return err
+}
+
+// safeAutoJoinPattern compiles a non-empty auto-join pattern for matching, or
+// says why it is refused: it does not compile, or it would match too broadly.
+func safeAutoJoinPattern(pattern string) (*regexp.Regexp, error) {
+	compiled, err := compileAutoJoinPattern(pattern)
 	if err != nil {
-		return fmt.Errorf("%w: cannot compile (%s)", ErrInvalidAutoJoinRegex, err.Error())
+		return nil, err
 	}
 
 	if !strings.Contains(pattern, "@") {
-		return fmt.Errorf("%w: must include an explicit @ separator", ErrInvalidAutoJoinRegex)
+		return nil, fmt.Errorf("%w: must include an explicit @ separator", ErrInvalidAutoJoinRegex)
 	}
 
 	postAt := postAtSubpattern(pattern)
 	postAtTrimmed := strings.Trim(postAt, "()$ ")
 	for _, bad := range permissivePostAtPatterns {
 		if postAtTrimmed == bad {
-			return fmt.Errorf(
+			return nil, fmt.Errorf(
 				"%w: domain part %q is too permissive",
 				ErrInvalidAutoJoinRegex, postAt,
 			)
@@ -121,7 +153,7 @@ func validateAutoJoinRegex(pattern string) error {
 
 	postAtLower := strings.ToLower(unescapeRegexLiteral(postAtTrimmed))
 	if isFreeMailDomain(postAtLower) {
-		return fmt.Errorf(
+		return nil, fmt.Errorf(
 			"%w: %q is a free webmail provider — claiming it is unsafe",
 			ErrInvalidAutoJoinRegex, postAtLower,
 		)
@@ -129,14 +161,14 @@ func validateAutoJoinRegex(pattern string) error {
 
 	for _, probe := range permissivenessProbes {
 		if compiled.MatchString(probe) {
-			return fmt.Errorf(
+			return nil, fmt.Errorf(
 				"%w: pattern matches generic probe %q (too permissive)",
 				ErrInvalidAutoJoinRegex, probe,
 			)
 		}
 	}
 
-	return nil
+	return compiled, nil
 }
 
 // postAtSubpattern extracts the substring that follows the literal @ in a

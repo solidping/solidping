@@ -14,6 +14,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/idp"
+	"github.com/fclairamb/solidping/server/internal/oauthstate"
 	"github.com/fclairamb/solidping/server/internal/systemconfig"
 )
 
@@ -87,27 +88,38 @@ func (s *OIDCOAuthService) provider() (*idp.Provider, error) {
 	return ServerProvider(&oidcCfg, s.cfg.Server.BaseURL), nil
 }
 
-// startLogin returns the address that signs somebody in at the provider.
-func (s *OIDCOAuthService) startLogin(ctx context.Context, redirectURI, orgSlug string) (string, error) {
+// startLogin returns the address that signs somebody in at the provider, and
+// what ties the sign-in to their browser.
+func (s *OIDCOAuthService) startLogin(
+	ctx context.Context, redirectURI, orgSlug string,
+) (string, *oauthstate.SignInBinding, error) {
 	provider, err := s.provider()
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 
 	flow := idp.NewFlow()
 
 	target, err := s.providers.AuthorizeURL(ctx, provider, flow, "")
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrOIDCDiscovery, err)
+		return "", nil, fmt.Errorf("%w: %w", ErrOIDCDiscovery, err)
 	}
 
-	return target, s.storeOAuthState(ctx, flow, redirectURI, orgSlug)
+	binding, err := s.storeOAuthState(ctx, flow, redirectURI, orgSlug)
+
+	return target, binding, err
 }
 
-// storeOAuthState keeps what the callback needs to finish the flow.
+// storeOAuthState keeps what the callback needs to finish the flow, and returns
+// what the browser has to keep.
 func (s *OIDCOAuthService) storeOAuthState(
 	ctx context.Context, flow *idp.Flow, redirectURI, orgSlug string,
-) error {
+) (*oauthstate.SignInBinding, error) {
+	binding, bindingHash, err := oauthstate.NewSignInBinding(flow.State, ServerCallbackURL(s.cfg.Server.BaseURL))
+	if err != nil {
+		return nil, err
+	}
+
 	stateJSON, err := json.Marshal(OAuthState{
 		Nonce:       flow.State,
 		RedirectURI: redirectURI,
@@ -115,46 +127,60 @@ func (s *OIDCOAuthService) storeOAuthState(
 		CreatedAt:   time.Now().Unix(),
 		TokenNonce:  flow.Nonce,
 		Verifier:    flow.Verifier,
+		BindingHash: bindingHash,
 	})
 	if err != nil {
-		return fmt.Errorf("failed to marshal state: %w", err)
+		return nil, fmt.Errorf("failed to marshal state: %w", err)
 	}
 
 	stateValue := &models.JSONMap{keyState: string(stateJSON)}
 	ttl := oidcOAuthStateTTL
 
 	if err := s.db.SetStateEntry(ctx, nil, oidcOAuthStatePrefix+flow.State, stateValue, &ttl); err != nil {
-		return fmt.Errorf("failed to store state: %w", err)
+		return nil, fmt.Errorf("failed to store state: %w", err)
 	}
 
-	return nil
+	return binding, nil
 }
 
-// ValidateOAuthState validates and consumes an OAuth state.
-func (s *OIDCOAuthService) ValidateOAuthState(ctx context.Context, stateParam string) (*OAuthState, error) {
+// ValidateOAuthState validates and consumes an OAuth state. binding is what the
+// browser kept: another browser than the one that started the sign-in gets the
+// answer of an unknown state, and does not use it up.
+func (s *OIDCOAuthService) ValidateOAuthState(ctx context.Context, stateParam, binding string) (*OAuthState, error) {
 	entry, err := s.db.GetStateEntry(ctx, nil, oidcOAuthStatePrefix+stateParam)
 	if err != nil || entry == nil {
 		return nil, ErrInvalidOAuthState
 	}
 
-	// Delete state (one-time use)
-	_, _ = s.db.DeleteStateEntry(ctx, nil, oidcOAuthStatePrefix+stateParam)
-
-	stateJSON, ok := (*entry.Value)[keyState].(string)
-	if !ok {
+	state, usable := decodeOIDCState(entry)
+	if usable && !oauthstate.BindingMatches(state.BindingHash, binding) {
 		return nil, ErrInvalidOAuthState
 	}
+
+	// Delete state (one-time use)
+	live, err := s.db.DeleteStateEntry(ctx, nil, oidcOAuthStatePrefix+stateParam)
+	if err != nil || !live || !usable {
+		return nil, ErrInvalidOAuthState
+	}
+
+	return state, nil
+}
+
+// decodeOIDCState reads a stored state, and reports whether it can still finish
+// a sign-in.
+func decodeOIDCState(entry *models.StateEntry) (*OAuthState, bool) {
+	if entry.Value == nil {
+		return nil, false
+	}
+
+	stateJSON, _ := (*entry.Value)[keyState].(string)
 
 	var state OAuthState
 	if err := json.Unmarshal([]byte(stateJSON), &state); err != nil {
-		return nil, ErrInvalidOAuthState
+		return nil, false
 	}
 
-	if time.Now().Unix()-state.CreatedAt > int64(oidcOAuthStateTTL.Seconds()) {
-		return nil, ErrInvalidOAuthState
-	}
-
-	return &state, nil
+	return &state, time.Now().Unix()-state.CreatedAt <= int64(oidcOAuthStateTTL.Seconds())
 }
 
 // HandleCallback finishes a sign-in: it trades the code for the person who

@@ -166,14 +166,21 @@ func TestOIDCState(t *testing.T) { //nolint:tparallel // subtests share one IdP
 
 	w := newOIDCWorld(t)
 
+	var held string
+
 	runOAuthStateRefusals(t, oauthStateStore{
 		"oidc", oidcOAuthStatePrefix, w.svc.db,
 		func() (string, error) {
 			flow := idp.NewFlow()
 
-			return flow.State, w.svc.storeOAuthState(w.ctx, flow, "/d", w.org.Slug)
+			binding, err := w.svc.storeOAuthState(w.ctx, flow, "/d", w.org.Slug)
+			if err == nil {
+				held = bindingValue(w.ctx, binding)
+			}
+
+			return flow.State, err
 		},
-		func(nonce string) (*OAuthState, error) { return w.svc.ValidateOAuthState(w.ctx, nonce) },
+		func(nonce string) (*OAuthState, error) { return w.svc.ValidateOAuthState(w.ctx, nonce, held) },
 	})
 }
 
@@ -184,11 +191,12 @@ func TestOIDCLoginRoute(t *testing.T) {
 
 	w := newOIDCWorld(t)
 	handler := NewOIDCOAuthHandler(w.svc, w.svc.cfg)
-	target := "/api/v1/auth/oidc/login?org=" + w.org.Slug
+	target := "http://localhost:4000/api/v1/auth/oidc/login?org=" + w.org.Slug
 
 	// Unknown organization.
 	{
-		_, code, _ := errorRedirect(t, serveRoute(t, handler.Login, "/api/v1/auth/oidc/login?org=no-such-org"))
+		_, code, _ := errorRedirect(t, serveRoute(t, handler.Login,
+			"http://localhost:4000/api/v1/auth/oidc/login?org=no-such-org"))
 		require.Equal(t, string(base.ErrorCodeOrganizationNotFound), code)
 	}
 

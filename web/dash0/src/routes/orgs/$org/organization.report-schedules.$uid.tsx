@@ -11,6 +11,7 @@ import {
 import { QueryErrorView } from "@/components/shared/error-views";
 import { ReportScheduleForm } from "@/components/slos/report-schedule-form";
 import { Skeleton } from "@/components/ui/skeleton";
+import { hasHiddenRecipients } from "@/lib/report-recipients";
 
 export const Route = createFileRoute("/orgs/$org/organization/report-schedules/$uid")({
   component: ReportScheduleEditPage,
@@ -34,7 +35,9 @@ function ReportScheduleEditPage() {
 
   return (
     <ReportScheduleForm
-      key={schedule.uid}
+      // The form reads its initial values once: start over when the addresses
+      // come or go with the member's role.
+      key={`${schedule.uid}:${hasHiddenRecipients(schedule)}`}
       org={org}
       mode="edit"
       initial={schedule}

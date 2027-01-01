@@ -2,8 +2,11 @@ package auth
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -481,10 +484,9 @@ func TestLogin_LDAPRepeatLoginReusesSameUser(t *testing.T) {
 // stand-in for OIDC/SAML — nil PasswordHash, a UserProvider(ProviderTypeOIDC)
 // row) is found and REUSED by email when its email matches a successful LDAP
 // bind, gaining an additional UserProvider(ProviderTypeLDAP) row rather than
-// a duplicate User being created. This can only ever apply to passwordless
-// accounts — see TestLogin_LocalPasswordTakesPriorityOverLDAP for the
-// structural guarantee that a user with a local password never reaches this
-// code path at all.
+// a duplicate User being created. An account with a local password reaches
+// the same lookup when a directory name is typed instead of its email, and is
+// refused there: see TestLogin_LDAPNeverTakesOverProtectedAccount.
 func TestLogin_LDAPLinksExistingPasswordlessUserByEmail(t *testing.T) {
 	t.Parallel()
 
@@ -521,6 +523,152 @@ func TestLogin_LDAPLinksExistingPasswordlessUserByEmail(t *testing.T) {
 	stillOIDC, err := dbSvc.GetUserProviderByProviderID(ctx, models.ProviderTypeOIDC, "some-oidc-subject")
 	require.NoError(t, err)
 	require.Equal(t, existing.UID, stillOIDC.UserUID)
+}
+
+// TestLogin_LDAPNeverTakesOverProtectedAccount: a directory entry whose mail is
+// the address of an account with a local password, of a super admin or of a
+// service account does not sign that account in, and is not linked to it. The
+// person gets the answer of a wrong directory password, and spends an attempt.
+//
+//nolint:paralleltest // slog.SetDefault
+func TestLogin_LDAPNeverTakesOverProtectedAccount(t *testing.T) {
+	const victimEmail = "victim@acme.com"
+
+	for name, tc := range map[string]struct {
+		protect func(org *models.Organization, user *models.User)
+		reason  string
+	}{
+		"local password": {func(_ *models.Organization, user *models.User) {
+			hash := "$plaintext$victim-password"
+			user.PasswordHash = &hash
+		}, "local password"},
+		"super admin without a password": {func(_ *models.Organization, user *models.User) {
+			user.SuperAdmin = true
+		}, "super admin"},
+		"service account": {func(org *models.Organization, user *models.User) {
+			account := models.NewServiceAccount(org.UID, models.ServiceAccountSCIM, "Directory sync")
+			user.ServiceAccountType = account.ServiceAccountType
+			user.ServiceAccountOrganizationUID = account.ServiceAccountOrganizationUID
+		}, "service account"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := require.New(t)
+			logs := captureDefaultLog(t)
+
+			const entryDN = "uid=mallory,ou=people,dc=example,dc=org"
+
+			dir := startFakeLDAPDirectory(t)
+			dir.setServiceAccount()
+			// Another case: addresses are compared without it.
+			dir.setEntries(newFakeLDAPEntry(entryDN, "directory-password",
+				map[string][]string{"uid": {"mallory"}, "mail": {"Victim@acme.com"}, "cn": {"Mallory"}},
+			))
+
+			svc, dbSvc, ctx := setupLDAPLoginTestService(t, newFakeLDAPConfig(dir, "(uid=%s)"), nil)
+			handler := NewHandler(svc, svc.fullCfg)
+
+			org := models.NewOrganization(emailChangeOrg, "Acme")
+			r.NoError(dbSvc.CreateOrganization(ctx, org))
+
+			victim := models.NewUser(victimEmail)
+			tc.protect(org, victim)
+			r.NoError(dbSvc.CreateUser(ctx, victim))
+
+			wrong := postLogin(t, ctx, handler, "mallory", "wrong")
+			r.NotContains(logs.String(), victim.UID)
+
+			refused := postLogin(t, ctx, handler, "mallory", "directory-password")
+			r.Equal(http.StatusUnauthorized, refused.Code)
+			r.Equal(wrong.Code, refused.Code)
+			r.Equal(wrong.Header(), refused.Header())
+			r.Equal(wrong.Body.String(), refused.Body.String())
+
+			_, binds := dir.contacts()
+			r.Equal(2, binds, "both passwords were checked by the directory")
+
+			_, err := dbSvc.GetUserProviderByProviderID(ctx, models.ProviderTypeLDAP, entryDN)
+			r.ErrorIs(err, sql.ErrNoRows)
+
+			_, err = dbSvc.GetMemberByUserAndOrg(ctx, victim.UID, org.UID)
+			r.ErrorIs(err, sql.ErrNoRows)
+
+			// The operator can tell them apart.
+			r.Contains(logs.String(), "userUid="+victim.UID)
+			r.Contains(logs.String(), `reason="`+tc.reason+`"`)
+			r.Contains(logs.String(), "wayOut=")
+			r.NotContains(strings.ToLower(logs.String()), victimEmail)
+
+			// Both attempts count, or the budget would tell them apart.
+			for range loginAttemptsPerIP {
+				_, err = svc.Login(ctx, "", "mallory", "directory-password", Context{ClientIP: limitAddress})
+				r.Equal(ErrInvalidCredentials, err)
+			}
+
+			_, err = svc.Login(ctx, "", "mallory", "directory-password", Context{ClientIP: limitAddress})
+			requireLimited(t, err, loginAttemptIPWindow)
+		})
+	}
+}
+
+// TestLogin_LDAPByNameStillLinksAndCreates: the accounts a first sign-in by
+// directory name may still open.
+func TestLogin_LDAPByNameStillLinksAndCreates(t *testing.T) {
+	t.Parallel()
+
+	const entryDN = "uid=alice,ou=people,dc=example,dc=org"
+
+	t.Run("an account without a password is linked", func(t *testing.T) {
+		t.Parallel()
+		r := require.New(t)
+
+		_, svc, dbSvc, ctx := usernameLDAPLogin(t, "(uid=%s)")
+		existing := models.NewUser("alice@acme.com")
+		r.NoError(dbSvc.CreateUser(ctx, existing))
+
+		resp, err := svc.Login(ctx, "", "alice", "directory-password", Context{})
+		r.NoError(err)
+		r.Equal(existing.UID, resp.User.UID)
+
+		link, err := dbSvc.GetUserProviderByProviderID(ctx, models.ProviderTypeLDAP, entryDN)
+		r.NoError(err)
+		r.Equal(existing.UID, link.UserUID)
+	})
+
+	t.Run("an unused address creates its account", func(t *testing.T) {
+		t.Parallel()
+		r := require.New(t)
+
+		_, svc, dbSvc, ctx := usernameLDAPLogin(t, "(uid=%s)")
+
+		resp, err := svc.Login(ctx, "", "alice", "directory-password", Context{})
+		r.NoError(err)
+
+		created, err := dbSvc.GetUserByEmail(ctx, "alice@acme.com")
+		r.NoError(err)
+		r.Equal(created.UID, resp.User.UID)
+	})
+
+	t.Run("a link made before is kept", func(t *testing.T) {
+		t.Parallel()
+		r := require.New(t)
+
+		_, svc, dbSvc, ctx := usernameLDAPLogin(t, "(uid=%s)")
+		linked := models.NewUser("alice@acme.com")
+		linked.SuperAdmin = true
+		hash := "$plaintext$local-password"
+		linked.PasswordHash = &hash
+		r.NoError(dbSvc.CreateUser(ctx, linked))
+		r.NoError(dbSvc.CreateUserProvider(ctx, models.NewUserProvider(linked.UID, models.ProviderTypeLDAP, entryDN)))
+
+		resp, err := svc.Login(ctx, "", "alice", "directory-password", Context{})
+		r.NoError(err)
+		r.Equal(linked.UID, resp.User.UID)
+
+		// The way out of the refusal is open to it as well.
+		resp, err = svc.Login(ctx, "", "alice@acme.com", "local-password", Context{})
+		r.NoError(err)
+		r.Equal(linked.UID, resp.User.UID)
+	})
 }
 
 func TestLogin_LDAPWrongPassword_Rejected(t *testing.T) {

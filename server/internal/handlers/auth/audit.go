@@ -34,6 +34,9 @@ const (
 	// auditReasonSSORequired: the password was right, and the organization that
 	// manages the account does not accept it.
 	auditReasonSSORequired = "sso_required"
+	// auditReasonTooManyAttempts: a sign-in budget ran out. Recorded once, not
+	// for every attempt refused after it.
+	auditReasonTooManyAttempts = "too_many_attempts"
 )
 
 // auditActorCtx derives the audit context for an auth operation.

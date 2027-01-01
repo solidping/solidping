@@ -69,7 +69,9 @@ func (e *serverConnection) test(claims map[string]any) map[string]any {
 
 	e.provider.SignInAs(signedIn)
 
-	started := e.root(http.StatusOK, http.MethodPost, "/test?org="+e.org.Slug, nil)
+	status, started := e.startTest(serverIDPPath+"/test?org="+e.org.Slug, e.rootToken, e.ts.URL)
+	require.Equal(e.t, http.StatusOK, status, started)
+
 	target, _ := started["url"].(string)
 	uid, _ := started["uid"].(string)
 

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -21,6 +22,9 @@ import (
 var (
 	// ErrAuthenticationFailed is returned when authentication fails.
 	ErrAuthenticationFailed = errors.New("authentication failed")
+	// ErrTooManyAttempts is returned when a sign-in is refused because of too
+	// many wrong passwords (HTTP 429). The right password is refused too.
+	ErrTooManyAttempts = errors.New("too many attempts")
 	// ErrUnauthorized is returned when a request is unauthorized.
 	ErrUnauthorized = errors.New("unauthorized")
 	// ErrUnexpectedStatus is returned when an unexpected HTTP status is received.
@@ -342,6 +346,10 @@ func (c *SolidPingClient) Login(ctx context.Context, org string, identifier, pas
 			return nil, fmt.Errorf("%w: %s", ErrAuthenticationFailed, derefString(&resp.JSON403.Title, "Forbidden"))
 		}
 
+		if resp.StatusCode() == http.StatusTooManyRequests {
+			return nil, c.tooManyAttempts(resp.HTTPResponse.Header.Get("Retry-After"))
+		}
+
 		return nil, fmt.Errorf("%w: %d", ErrUnexpectedStatus, resp.StatusCode())
 	}
 
@@ -351,6 +359,24 @@ func (c *SolidPingClient) Login(ctx context.Context, org string, identifier, pas
 	}
 
 	return resp.JSON200, nil
+}
+
+// tooManyAttempts says how long to wait, from a Retry-After in seconds, and
+// where to reset the password meanwhile.
+func (c *SolidPingClient) tooManyAttempts(retryAfter string) error {
+	wait := "later"
+
+	if seconds, err := strconv.Atoi(retryAfter); err == nil && seconds > 0 {
+		minutes := (seconds + 59) / 60
+		wait = fmt.Sprintf("in %d minutes", minutes)
+
+		if minutes == 1 {
+			wait = "in 1 minute"
+		}
+	}
+
+	return fmt.Errorf("%w, try again %s, or reset the password at %s/d/forgot-password",
+		ErrTooManyAttempts, wait, strings.TrimRight(c.config.BaseURL, "/"))
 }
 
 // Me gets the current user information.

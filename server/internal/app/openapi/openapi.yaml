@@ -1353,6 +1353,21 @@ paths:
                 $ref: "#/components/schemas/LoginResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: >-
+            `RATE_LIMITED`: too many failed sign-ins on this account, from this
+            address (10 in 15 minutes) or from all of them (100 in 1 hour). The
+            right password is refused too. The same answer comes for an account
+            that does not exist.
+          headers:
+            Retry-After:
+              description: Seconds until a sign-in is accepted again.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/auth/logout:
     post:
@@ -1728,8 +1743,9 @@ paths:
       summary: Sign in with the identity provider of an organization
       description: >
         Sends the browser to the provider. This is also the address for the tile of the
-        application at the provider (OpenID Connect third-party initiated login). Since
-        v0.81.
+        application at the provider (OpenID Connect third-party initiated login). It sets
+        a cookie that ties the sign-in to the browser, and redirects to the base URL first
+        when it is opened on another host. Since v0.81.
       operationId: ssoLogin
       security: []
       parameters:
@@ -1772,7 +1788,8 @@ paths:
       tags: [Authentication]
       summary: Callback of the identity provider of an organization
       description: >
-        The provider sends the browser here, with the code of the sign-in.
+        The provider sends the browser here, with the code of the sign-in. Another browser
+        than the one that started it is refused (`INVALID_STATE`).
       operationId: ssoCallback
       security: []
       parameters:
@@ -14574,8 +14591,9 @@ paths:
       summary: Start a test sign-in
       description: >
         Signs somebody in with the settings being prepared, or with the ones in use when
-        nothing is. It never creates, links nor signs in an account. Open `url` in a
-        browser, then read the result. Owner only.
+        nothing is. It never creates, links nor signs in an account. Open `url` in the
+        browser that made this call, which gets a cookie for it, then read the result. A
+        call from a page of another host than the base URL is a conflict. Owner only.
       operationId: startIdentityProviderTest
       security:
         - bearerAuth: []
@@ -14886,8 +14904,9 @@ paths:
       summary: Start a test sign-in of the server
       description: >
         Signs somebody in with the settings being prepared, or with the ones in use when
-        nothing is. It never creates, links nor signs in an account. Open `url` in a
-        browser, then read the result. Super admin only.
+        nothing is. It never creates, links nor signs in an account. Open `url` in the
+        browser that made this call, which gets a cookie for it, then read the result. A
+        call from a page of another host than the base URL is a conflict. Super admin only.
       operationId: startIdentityProviderTestOfServer
       security:
         - bearerAuth: []
@@ -25898,6 +25917,9 @@ components:
           type: string
         config:
           type: object
+          description: |
+            Empty for a viewer on the jobs that send an email (`email`,
+            `report_test_send`): it holds the recipient's address.
         status:
           type: string
           enum: [pending, running, completed, failed, cancelled]
@@ -27158,9 +27180,15 @@ components:
           type: string
         recipients:
           type: array
-          description: PII — returned only to the organization's own admins.
+          description: |
+            PII, returned only to members who can edit report schedules (role
+            `user` and above). Always empty for a viewer: read
+            `recipientCount` to tell a schedule without recipients.
           items:
             type: string
+        recipientCount:
+          type: integer
+          description: Number of recipients, returned to every member.
         checkUids:
           type: array
           items:

@@ -161,6 +161,11 @@ func (h *Helper) TryAuthRecovery(ctx context.Context) (string, error) {
 			h.ResetClient() // Clear cached client to use new token
 			return loginTokenData.AccessToken, nil
 		}
+
+		// Asking for the password is no use: the right one is refused too.
+		if errors.Is(loginErr, client.ErrTooManyAttempts) {
+			return "", loginErr
+		}
 	}
 
 	// Try 3: Prompt for credentials

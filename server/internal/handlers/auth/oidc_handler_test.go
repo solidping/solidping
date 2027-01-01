@@ -29,12 +29,15 @@ func TestOIDCCallback_SetsAccessTokenCookie(t *testing.T) {
 	handler := NewOIDCOAuthHandler(svc, svc.cfg)
 
 	state := "fake-state"
-	r.NoError(svc.storeOAuthState(ctx, &idp.Flow{State: state}, "/d/orgs/"+org.Slug, org.Slug))
+	binding, err := svc.storeOAuthState(ctx, &idp.Flow{State: state}, "/d/orgs/"+org.Slug, org.Slug)
+	r.NoError(err)
 
 	fake.nextIDToken = fake.issueIDToken(t, nil)
 
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet,
 		"/api/v1/auth/oidc/callback?code=fake-code&state="+url.QueryEscape(state), nil)
+	keepBinding(req, binding)
+
 	rec := httptest.NewRecorder()
 
 	r.NoError(handler.Callback(rec, req))

@@ -23,6 +23,8 @@ SP_AUTH_REGISTRATION_EMAIL_PATTERN=@yourcompany\.com$
 SP_AUTH_REGISTRATION_EMAIL_PATTERN=@(yourcompany|partner)\.com$
 ```
 
+The pattern may match anywhere in the address, so `@` alone opens the sign-up to everybody. To hold people to a domain, end it with `$`: without it, `@yourcompany\.com` also accepts `eve@yourcompany.com.evilco.example`, a domain anyone can register.
+
 ### Confirming a Sign-Up
 
 A sign-up creates the account only once the link in the confirmation email is opened. The link works for 3 days.
@@ -54,6 +56,26 @@ SP_AUTH_REGISTRATION_MAX_PENDING_PER_IP=10
 - The limit is also the `auth.registration_max_pending_per_ip` system parameter. A stored value applies at the next start, and the environment variable wins over it.
 - The client IP follows `SP_SERVER_RATE_LIMITING_TRUSTED_PROXIES`. Behind a reverse proxy, set it, or every visitor shares the proxy's address.
 - In test run mode (`SP_RUNMODE=test`) the limit is off unless the variable is set.
+
+### Limiting Wrong Passwords
+
+*Since v0.82.*
+
+Wrong passwords are counted per account, whether the email address or the username is typed:
+
+| Counted on | Limit |
+|---|---|
+| One account, from one client IP | 10 wrong passwords in 15 minutes |
+| One account, from any address | 100 wrong passwords in 1 hour |
+
+- Past either limit, the sign-in answers `429 RATE_LIMITED` with a `Retry-After` header. The right password is refused too, and LDAP is not contacted. An account that does not exist gets the same answers, and so does another spelling of the same identifier (case, spaces, accents, invisible characters).
+- Each limit has a fixed window, which starts at the first wrong password it counts. The sign-in opens again when that window ends. Neither refused attempts nor right passwords extend it.
+- Signing in with the right password does not count. It also gives the client IP its 10 attempts back.
+- Resetting the password opens the sign-in at once. Passkeys, single sign-on and open sessions are never blocked.
+- **Exception with [LDAP](#ldap--active-directory) on:** for an account with a local password that signs in with its username, the right password does not give the client IP its 10 attempts back, and a password reset does not open the sign-in by username. The same name can belong to someone else in the directory, and this keeps their directory account protected. Sign in with the email address instead, which works at once, or wait for the window to end (15 minutes or 1 hour, depending on the limit).
+- Someone can spend the second limit on purpose to block the password sign-in of a colleague, from a few addresses (one alone is stopped by the first limit) and for an hour at most after they stop. The password reset, passkeys and single sign-on keep working for that person.
+- When a limit is reached, the audit log of the organization named in the sign-in gets one `auth.login_failed` event with the reason `too_many_attempts`.
+- The client IP follows `SP_SERVER_RATE_LIMITING_TRUSTED_PROXIES`. **Behind a reverse proxy, set it** to the number of proxies, usually `1`. Otherwise every visitor shares the proxy's address, and 10 wrong passwords block that account for everyone. See [Attempt Limits Per Client IP](./security.md#attempt-limits-per-client-ip).
 
 ### JWT Configuration
 
@@ -178,6 +200,8 @@ Every check, status page and alert lives in an organization. When `auth.auto_per
 4. otherwise SolidPing creates a personal organization for them ("Alice's organization", in their language) and makes them its owner. They land on its dashboard, with no form to fill.
 
 Steps 1 and 2 trust the email only when it is verified: a confirmed sign-up, an invitation link, or an identity provider that vouches for the address. The same holds when a sign-in through an identity provider starts from an organization's login page: an invitation or an email pattern admits the user only with a verified email.
+
+The email pattern of step 2 is the one set by the organization, in **Organization > Settings > Auto-join**. It must match up to the end of the address, with or without a final `$`: `@acme\.com` and `@acme\.com$` both admit `alice@acme.com`, and neither admits `eve@acme.com.evilco.example`. A pattern that stops in the middle of the domain, such as `@acme\.`, admits nobody: list the domains instead, as in `@acme\.(com|fr|de)$`. The start is open, so `@acme\.com$` needs no `.+` before it.
 
 The "no organization" page then only offers to join an existing organization when the user came through a join link or has a membership request. A user gets one personal organization: if they delete it, the next sign-in shows that page.
 
@@ -681,7 +705,7 @@ SolidPing can check passwords against an LDAP directory: lldap, OpenLDAP, FreeIP
 
 - `POST /api/v1/auth/login` checks the local password first. It falls back to LDAP only for a user who has no local password, or who typed a [username](#usernames-and-directory-identifiers) rather than an email address.
 - SolidPing searches the directory with the service account (`bind_dn`; an anonymous search when it is blank), then binds as the entry it found with the submitted password. An empty password is never sent.
-- A successful bind creates the user on first sign-in. If an account with the same email already exists and has no local password (it came from OIDC, SAML or an earlier LDAP sign-in), the directory identity is linked to it.
+- A successful bind creates the user on first sign-in. If an account with the same email already exists and has no local password (it came from OIDC, SAML or an earlier LDAP sign-in), the directory identity is linked to it. Accounts that are [never linked by email](#accounts-the-directory-does-not-take-over) are refused.
 - An account that has a local password keeps signing in with it. When it signs in with its email address, LDAP is never tried, even after a wrong password.
 - Every failure (directory unreachable, unknown user, wrong password, ambiguous filter) answers the same `401`, so the form does not reveal who exists in the directory.
 
@@ -736,8 +760,25 @@ The filter has to match one entry. If it matches several, sign-in fails. Whateve
 
 - With `(mail=%s)`, a directory user who set a username in SolidPing can sign in with it: the second search uses their email address.
 - With `(uid=%s)`, a SolidPing username never blocks the directory user who has the same `uid`: their directory password signs in their own account.
-- The directory decides which account signs in. If the entry it found belongs to another account than the username, the entry wins.
+- The directory decides which account signs in. If the entry it found belongs to another account than the username, the entry wins, unless that account is [protected](#accounts-the-directory-does-not-take-over).
 - A user whose SolidPing username equals their `uid` and who mistypes their local password causes one failed bind in the directory, which can count towards its lockout policy.
+
+### Accounts the directory does not take over
+
+*Since v0.82.*
+
+On the first sign-in of a directory entry, SolidPing looks for an account with the email of that entry. It never links the entry to an account that:
+
+- has a local password,
+- is a super admin, even without a local password,
+- is a service account.
+
+The sign-in then answers the same `401` as a wrong password and counts as one, and the server logs the warning `LDAP sign-in refused` with the user's UID and the reason. An entry linked before v0.82 stays linked: its owner keeps signing in through LDAP.
+
+- **Somebody with both a local password and a directory entry** signs in with their email address and the local password. SolidPing has no way to remove the local password of an account, so such an account cannot move to LDAP unless it is already linked.
+- **A super admin without a local password** keeps signing in the way they did before (OIDC, SAML, a passkey), or gets a local password with [`solidping admin reset-password`](#resetting-a-password-from-the-command-line).
+
+**Keep the email attribute (`mail`) read-only for the people of the directory.** An account without a local password is still linked by email, so whoever can write that attribute on their own entry can sign in as such an account.
 
 ### Example: lldap
 
@@ -782,7 +823,7 @@ ldapsearch -H ldap://lldap:3890 -D "uid=admin,ou=people,dc=acme,dc=com" -w "$BIN
 ldapwhoami -H ldap://lldap:3890 -D "uid=alice,ou=people,dc=acme,dc=com" -w "alice-password"
 ```
 
-Typical causes: the filter matches no entry or several, the base DN is too narrow, the email attribute is empty, a certificate the server does not trust (see TLS), or the user already has a local password (they must then use it).
+Typical causes: the filter matches no entry or several, the base DN is too narrow, the email attribute is empty, a certificate the server does not trust (see TLS), or the email belongs to an account [the directory does not take over](#accounts-the-directory-does-not-take-over) (that one is logged as a warning, at the default log level).
 
 ## Member roles
 

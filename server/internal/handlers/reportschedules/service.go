@@ -3,7 +3,8 @@
 //
 // Recipients are PII and are handled to the same bar as status-page
 // subscribers: never written into events, never logged, and only ever read
-// back to the org's own authenticated admins.
+// back to the org's own members who can edit the schedules (role `user` and
+// above). A viewer gets their number.
 package reportschedules
 
 import (
@@ -79,9 +80,12 @@ type Response struct {
 	Name      string `json:"name"`
 	Frequency string `json:"frequency"`
 	Timezone  string `json:"timezone"`
-	// Recipients is PII. It is returned only to authenticated org admins, and
-	// deliberately never echoed anywhere else (events, logs, public pages).
-	Recipients      []string   `json:"recipients"`
+	// Recipients is PII. It is returned only to members who can edit the
+	// schedule, empty for a viewer, and deliberately never echoed anywhere else
+	// (events, logs, public pages).
+	Recipients []string `json:"recipients"`
+	// RecipientCount is the number of recipients, for every reader.
+	RecipientCount  int        `json:"recipientCount"`
 	CheckUIDs       []string   `json:"checkUids"`
 	CheckGroupUIDs  []string   `json:"checkGroupUids"`
 	IncludeSLOs     bool       `json:"includeSlos"`
@@ -116,8 +120,9 @@ type UpdateRequest struct {
 	Enabled        *bool     `json:"enabled,omitempty"`
 }
 
-// List returns the org's report schedules.
-func (s *Service) List(ctx context.Context, orgSlug string) ([]Response, error) {
+// List returns the org's report schedules. Their addresses are left out unless
+// showRecipients.
+func (s *Service) List(ctx context.Context, orgSlug string, showRecipients bool) ([]Response, error) {
 	org, err := s.db.GetOrganizationBySlug(ctx, orgSlug)
 	if err != nil {
 		return nil, ErrOrganizationNotFound
@@ -130,20 +135,20 @@ func (s *Service) List(ctx context.Context, orgSlug string) ([]Response, error) 
 
 	out := make([]Response, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, toResponse(row))
+		out = append(out, toReadResponse(row, showRecipients))
 	}
 
 	return out, nil
 }
 
-// Get returns one schedule.
-func (s *Service) Get(ctx context.Context, orgSlug, uid string) (Response, error) {
+// Get returns one schedule, without its addresses unless showRecipients.
+func (s *Service) Get(ctx context.Context, orgSlug, uid string, showRecipients bool) (Response, error) {
 	_, row, err := s.resolve(ctx, orgSlug, uid)
 	if err != nil {
 		return Response{}, err
 	}
 
-	return toResponse(row), nil
+	return toReadResponse(row, showRecipients), nil
 }
 
 // Create validates and stores a new schedule.
@@ -328,6 +333,17 @@ func (s *Service) resolve(
 	return org, row, nil
 }
 
+// toReadResponse is toResponse for a caller who may not be allowed to see the
+// addresses.
+func toReadResponse(row *models.ReportSchedule, showRecipients bool) Response {
+	resp := toResponse(row)
+	if !showRecipients {
+		resp.Recipients = []string{}
+	}
+
+	return resp
+}
+
 func toResponse(row *models.ReportSchedule) Response {
 	return Response{
 		UID:             row.UID,
@@ -335,6 +351,7 @@ func toResponse(row *models.ReportSchedule) Response {
 		Frequency:       row.Frequency,
 		Timezone:        row.Timezone,
 		Recipients:      nonNil(row.Recipients),
+		RecipientCount:  len(row.Recipients),
 		CheckUIDs:       nonNil(row.CheckUIDs),
 		CheckGroupUIDs:  nonNil(row.CheckGroupUIDs),
 		IncludeSLOs:     row.IncludeSLOs,

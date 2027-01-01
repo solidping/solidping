@@ -32,7 +32,7 @@ func NewHandler(service *Service, cfg *config.Config) *Handler {
 
 // List handles listing an organization's report schedules.
 func (h *Handler) List(writer http.ResponseWriter, req *http.Request) error {
-	rows, err := h.svc.List(req.Context(), httpx.Param(req, "org"))
+	rows, err := h.svc.List(req.Context(), httpx.Param(req, "org"), middleware.CanWriteOrg(req.Context()))
 	if err != nil {
 		return h.handleError(writer, req, err)
 	}
@@ -59,7 +59,9 @@ func (h *Handler) Create(writer http.ResponseWriter, req *http.Request) error {
 
 // Get handles retrieving a report schedule.
 func (h *Handler) Get(writer http.ResponseWriter, req *http.Request) error {
-	row, err := h.svc.Get(req.Context(), httpx.Param(req, "org"), httpx.Param(req, "uid"))
+	row, err := h.svc.Get(
+		req.Context(), httpx.Param(req, "org"), httpx.Param(req, "uid"), middleware.CanWriteOrg(req.Context()),
+	)
 	if err != nil {
 		return h.handleError(writer, req, err)
 	}

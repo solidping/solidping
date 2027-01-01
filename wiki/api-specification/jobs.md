@@ -13,6 +13,10 @@ in one place — `jobs.Handler.RegisterRoutes`, called from `app/server.go`.
 ### GET /api/v1/orgs/:org/jobs
 List jobs. Auth: required
 
+A viewer gets the `email` and `report_test_send` jobs with an empty `config` and
+`output`, here and on `GET /jobs/:uid`: they hold the recipient's address and
+the content of the email.
+
 ### POST /api/v1/orgs/:org/jobs
 Create a job. Auth: **admin**
 

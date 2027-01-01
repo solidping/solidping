@@ -215,6 +215,34 @@ test.describe("Identity provider of an organization", () => {
     await expect(page.getByTestId("linked-accounts")).toContainText("1");
   });
 
+  test("a sign-in only finishes in the browser that started it", async ({ page, browser }) => {
+    const acme = await seedOrg(page);
+    await passwordSignIn(page, acme);
+    await connect(page, acme);
+    person = { sub: "alice", email: acme.owner, name: "Alice" };
+
+    await signedOut(browser, async (starter) => {
+      // The requests share the cookies of the browser, and stop before the callback.
+      const providers = await starter.request.get(`${API_BASE}/api/v1/auth/providers?org=${acme.slug}`);
+      const { data } = (await providers.json()) as { data: { type: string; loginUrl?: string }[] };
+      const loginUrl = data.find(({ type }) => type === "org")?.loginUrl;
+      expect(loginUrl).toBeTruthy();
+      const login = await starter.request.get(`${API_BASE}${loginUrl}`, { maxRedirects: 0 });
+      const consent = await starter.request.get(login.headers().location, { maxRedirects: 0 });
+      const callback = consent.headers().location;
+      expect(callback).toContain("/callback?");
+
+      await signedOut(browser, async (other) => {
+        await other.goto(callback);
+        await expect(other.getByTestId("login-email")).toBeVisible({ timeout: 20000 });
+        await expect(other).toHaveURL(/error=INVALID_STATE/);
+      });
+
+      await starter.goto(callback);
+      await expect(starter.getByTestId("app-sidebar")).toBeVisible({ timeout: 20000 });
+    });
+  });
+
   test("an address given to another person waits for a decision of the owner", async ({
     page,
     browser,

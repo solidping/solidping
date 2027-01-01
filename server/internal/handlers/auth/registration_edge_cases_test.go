@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"testing"
 
@@ -122,6 +123,84 @@ func TestRegisterRefusesAddressesOutsideThePattern(t *testing.T) {
 	entry, err := f.db.GetStateEntry(ctx, nil, registrationKeyPrefix+req.Email)
 	r.NoError(err)
 	r.Nil(entry, "a refused sign-up leaves no pending registration")
+}
+
+// TestRegisterPatternIsNotAnchored: unlike the auto-join pattern of an
+// organization, the instance-wide one is matched anywhere in the address.
+// Operators open the sign-up to everybody with a pattern as short as `@`.
+func TestRegisterPatternIsNotAnchored(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	f, ctx := newLoginAuditFixture(t)
+	f.svc.fullCfg.Auth.RegistrationEmailPattern = "@"
+
+	for _, email := range []string{"alice@acme.com", "bob@somewhere.example"} {
+		_, err := f.svc.Register(ctx, RegisterRequest{Name: "Someone", Email: email, Password: regPassword})
+		r.NoError(err)
+
+		entry, err := f.db.GetStateEntry(ctx, nil, registrationKeyPrefix+email)
+		r.NoError(err)
+		r.NotNil(entry, "the sign-up of %s must be pending", email)
+	}
+}
+
+// TestConfirmRegistrationAutoJoinStopsAtTheEndOfTheAddress: confirming a
+// sign-up joins the organizations whose pattern reaches the end of the
+// address, not those whose domain only starts it.
+func TestConfirmRegistrationAutoJoinStopsAtTheEndOfTheAddress(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		// regEmail is on acme.com, so the pattern names either that domain or
+		// the start of it.
+		pattern string
+		joins   bool
+	}{
+		{name: "the domain of the address", pattern: `.+@acme\.com`, joins: true},
+		{name: "only the start of the address's domain", pattern: `.+@acme\.co`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+			w := newRegistrationWorld(t, func(w *registrationWorld) {
+				r.NoError(w.db.SetOrgParameter(w.ctx, w.org.UID, autoJoinKey, tt.pattern, false))
+			})
+
+			_, err := w.svc.ConfirmRegistration(w.ctx, proven(w.token, regPassword))
+			r.NoError(err)
+
+			joined := false
+			for _, member := range w.memberships(t) {
+				joined = joined || member.OrganizationUID == w.org.UID
+			}
+
+			r.Equal(tt.joins, joined)
+		})
+	}
+}
+
+// TestAutoJoinMatchingOrgsRefusesALongerDomain: same rule, with the address an
+// outsider can really get.
+func TestAutoJoinMatchingOrgsRefusesALongerDomain(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	f, ctx := newLoginAuditFixture(t)
+	r.NoError(f.db.SetOrgParameter(ctx, f.org.UID, autoJoinKey, `.+@acme\.com`, false))
+
+	outsider := joinTestUser(ctx, t, f.db, "eve@acme.com.evilco.example")
+	f.svc.autoJoinMatchingOrgs(ctx, outsider)
+	_, err := f.db.GetMemberByUserAndOrg(ctx, outsider.UID, f.org.UID)
+	r.ErrorIs(err, sql.ErrNoRows)
+
+	colleague := joinTestUser(ctx, t, f.db, "colleague@acme.com")
+	f.svc.autoJoinMatchingOrgs(ctx, colleague)
+	_, err = f.db.GetMemberByUserAndOrg(ctx, colleague.UID, f.org.UID)
+	r.NoError(err)
 }
 
 // TestConfirmRegistrationOfAStalePendingEntry: a confirmation link whose

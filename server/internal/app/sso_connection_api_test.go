@@ -64,7 +64,26 @@ func (e *ssoEnv) request(method, path, token string, body any) (int, map[string]
 func (e *ssoEnv) browse(path string) *url.URL {
 	e.t.Helper()
 
-	browser := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	target, _ := e.visit(e.cookies, path)
+
+	return target
+}
+
+// elsewhere is browse in another browser, which has no cookie yet. It also
+// returns the cookies it got.
+func (e *ssoEnv) elsewhere(path string) (*url.URL, []*http.Cookie) {
+	e.t.Helper()
+
+	return e.visit(newCookies(e.t), path)
+}
+
+func (e *ssoEnv) visit(cookies http.CookieJar, path string) (*url.URL, []*http.Cookie) {
+	e.t.Helper()
+
+	browser := &http.Client{
+		Jar:           cookies,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 
 	req, err := http.NewRequestWithContext(e.t.Context(), http.MethodGet, e.ts.URL+path, nil)
 	require.NoError(e.t, err)
@@ -77,7 +96,27 @@ func (e *ssoEnv) browse(path string) *url.URL {
 	target, err := resp.Location()
 	require.NoError(e.t, err)
 
-	return target
+	return target, resp.Cookies()
+}
+
+// startTest starts a test sign-in from the dashboard opened at origin.
+func (e *ssoEnv) startTest(path, token, origin string) (int, map[string]any) {
+	e.t.Helper()
+
+	req, err := http.NewRequestWithContext(e.t.Context(), http.MethodPost, e.ts.URL+path, strings.NewReader(`{}`))
+	require.NoError(e.t, err)
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Origin", origin)
+
+	resp, err := (&http.Client{Jar: e.cookies}).Do(req)
+	require.NoError(e.t, err)
+
+	defer func() { _ = resp.Body.Close() }()
+
+	out := map[string]any{}
+	require.NoError(e.t, json.NewDecoder(resp.Body).Decode(&out))
+
+	return resp.StatusCode, out
 }
 
 // connection is the organization's, in use, with its provider.
@@ -122,7 +161,9 @@ func person(subject, email string) map[string]any {
 func (e *ssoConnection) test() map[string]any {
 	e.t.Helper()
 
-	started := e.must(http.StatusOK, http.MethodPost, idpPath+"/test", ``)
+	status, started := e.startTest("/api/v1/orgs/"+e.org.Slug+idpPath+"/test", e.ownerToken, e.ts.URL)
+	require.Equal(e.t, http.StatusOK, status, started)
+
 	target, _ := started["url"].(string)
 	uid, _ := started["uid"].(string)
 

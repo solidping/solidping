@@ -2408,35 +2408,36 @@ func (e EntitlementsResponseSource) Valid() bool {
 
 // Defines values for ErrorCode.
 const (
-	ErrorCodeACCOUNTMANAGED          ErrorCode = "ACCOUNT_MANAGED"
-	ErrorCodeCHECKHASACTIVEINCIDENTS ErrorCode = "CHECK_HAS_ACTIVE_INCIDENTS"
-	ErrorCodeCHECKNOTFOUND           ErrorCode = "CHECK_NOT_FOUND"
-	ErrorCodeCONFLICT                ErrorCode = "CONFLICT"
-	ErrorCodeDOMAINMANAGED           ErrorCode = "DOMAIN_MANAGED"
-	ErrorCodeEMAILNOTCONFIRMED       ErrorCode = "EMAIL_NOT_CONFIRMED"
-	ErrorCodeEVIDENCETOKENFORBIDDEN  ErrorCode = "EVIDENCE_TOKEN_FORBIDDEN"
-	ErrorCodeFORBIDDEN               ErrorCode = "FORBIDDEN"
-	ErrorCodeINTERNALERROR           ErrorCode = "INTERNAL_ERROR"
-	ErrorCodeINVALIDCREDENTIALS      ErrorCode = "INVALID_CREDENTIALS"
-	ErrorCodeINVALIDORG              ErrorCode = "INVALID_ORG"
-	ErrorCodeINVALIDTOKEN            ErrorCode = "INVALID_TOKEN"
-	ErrorCodeINVITEEMAILMISMATCH     ErrorCode = "INVITE_EMAIL_MISMATCH"
-	ErrorCodeINVITELOGINREQUIRED     ErrorCode = "INVITE_LOGIN_REQUIRED"
-	ErrorCodeLOCALLOGINDISABLED      ErrorCode = "LOCAL_LOGIN_DISABLED"
-	ErrorCodeNOTFOUND                ErrorCode = "NOT_FOUND"
-	ErrorCodeNOTOKEN                 ErrorCode = "NO_TOKEN"
-	ErrorCodeORGANIZATIONNOTFOUND    ErrorCode = "ORGANIZATION_NOT_FOUND"
-	ErrorCodeSSOREQUIRED             ErrorCode = "SSO_REQUIRED"
-	ErrorCodeSSOREQUIREDFORACTOR     ErrorCode = "SSO_REQUIRED_FOR_ACTOR"
-	ErrorCodeSSOSESSIONLIMITED       ErrorCode = "SSO_SESSION_LIMITED"
-	ErrorCodeSSOSIGNINREQUIRED       ErrorCode = "SSO_SIGN_IN_REQUIRED"
-	ErrorCodeTEMPLATECANNOTRUN       ErrorCode = "TEMPLATE_CANNOT_RUN"
-	ErrorCodeTEMPLATEHASLINKEDCHECKS ErrorCode = "TEMPLATE_HAS_LINKED_CHECKS"
-	ErrorCodeTEMPLATESHARINGDISABLED ErrorCode = "TEMPLATE_SHARING_DISABLED"
-	ErrorCodeTOKENNOTFOUND           ErrorCode = "TOKEN_NOT_FOUND"
-	ErrorCodeUNAUTHORIZED            ErrorCode = "UNAUTHORIZED"
-	ErrorCodeUSERNOTFOUND            ErrorCode = "USER_NOT_FOUND"
-	ErrorCodeVALIDATIONERROR         ErrorCode = "VALIDATION_ERROR"
+	ErrorCodeACCOUNTMANAGED               ErrorCode = "ACCOUNT_MANAGED"
+	ErrorCodeCHECKHASACTIVEINCIDENTS      ErrorCode = "CHECK_HAS_ACTIVE_INCIDENTS"
+	ErrorCodeCHECKNOTFOUND                ErrorCode = "CHECK_NOT_FOUND"
+	ErrorCodeCONFLICT                     ErrorCode = "CONFLICT"
+	ErrorCodeDOMAINMANAGED                ErrorCode = "DOMAIN_MANAGED"
+	ErrorCodeEMAILNOTCONFIRMED            ErrorCode = "EMAIL_NOT_CONFIRMED"
+	ErrorCodeEVIDENCETOKENFORBIDDEN       ErrorCode = "EVIDENCE_TOKEN_FORBIDDEN"
+	ErrorCodeFORBIDDEN                    ErrorCode = "FORBIDDEN"
+	ErrorCodeINTERNALERROR                ErrorCode = "INTERNAL_ERROR"
+	ErrorCodeINVALIDCREDENTIALS           ErrorCode = "INVALID_CREDENTIALS"
+	ErrorCodeINVALIDORG                   ErrorCode = "INVALID_ORG"
+	ErrorCodeINVALIDTOKEN                 ErrorCode = "INVALID_TOKEN"
+	ErrorCodeINVITEEMAILMISMATCH          ErrorCode = "INVITE_EMAIL_MISMATCH"
+	ErrorCodeINVITELOGINREQUIRED          ErrorCode = "INVITE_LOGIN_REQUIRED"
+	ErrorCodeLOCALLOGINDISABLED           ErrorCode = "LOCAL_LOGIN_DISABLED"
+	ErrorCodeNOTFOUND                     ErrorCode = "NOT_FOUND"
+	ErrorCodeNOTOKEN                      ErrorCode = "NO_TOKEN"
+	ErrorCodeORGANIZATIONNOTFOUND         ErrorCode = "ORGANIZATION_NOT_FOUND"
+	ErrorCodeREGISTRATIONPASSWORDREQUIRED ErrorCode = "REGISTRATION_PASSWORD_REQUIRED"
+	ErrorCodeSSOREQUIRED                  ErrorCode = "SSO_REQUIRED"
+	ErrorCodeSSOREQUIREDFORACTOR          ErrorCode = "SSO_REQUIRED_FOR_ACTOR"
+	ErrorCodeSSOSESSIONLIMITED            ErrorCode = "SSO_SESSION_LIMITED"
+	ErrorCodeSSOSIGNINREQUIRED            ErrorCode = "SSO_SIGN_IN_REQUIRED"
+	ErrorCodeTEMPLATECANNOTRUN            ErrorCode = "TEMPLATE_CANNOT_RUN"
+	ErrorCodeTEMPLATEHASLINKEDCHECKS      ErrorCode = "TEMPLATE_HAS_LINKED_CHECKS"
+	ErrorCodeTEMPLATESHARINGDISABLED      ErrorCode = "TEMPLATE_SHARING_DISABLED"
+	ErrorCodeTOKENNOTFOUND                ErrorCode = "TOKEN_NOT_FOUND"
+	ErrorCodeUNAUTHORIZED                 ErrorCode = "UNAUTHORIZED"
+	ErrorCodeUSERNOTFOUND                 ErrorCode = "USER_NOT_FOUND"
+	ErrorCodeVALIDATIONERROR              ErrorCode = "VALIDATION_ERROR"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -2477,6 +2478,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeNOTOKEN:
 		return true
 	case ErrorCodeORGANIZATIONNOTFOUND:
+		return true
+	case ErrorCodeREGISTRATIONPASSWORDREQUIRED:
 		return true
 	case ErrorCodeSSOREQUIRED:
 		return true
@@ -4602,6 +4605,108 @@ func (e SchedulingRegionSizingVerdict) Valid() bool {
 	case SchedulingRegionSizingVerdictRemove:
 		return true
 	case SchedulingRegionSizingVerdictUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecondFactorRefusalCode.
+const (
+	SecondFactorRefusalCodeACCOUNTMANAGED               SecondFactorRefusalCode = "ACCOUNT_MANAGED"
+	SecondFactorRefusalCodeCHECKHASACTIVEINCIDENTS      SecondFactorRefusalCode = "CHECK_HAS_ACTIVE_INCIDENTS"
+	SecondFactorRefusalCodeCHECKNOTFOUND                SecondFactorRefusalCode = "CHECK_NOT_FOUND"
+	SecondFactorRefusalCodeCONFLICT                     SecondFactorRefusalCode = "CONFLICT"
+	SecondFactorRefusalCodeDOMAINMANAGED                SecondFactorRefusalCode = "DOMAIN_MANAGED"
+	SecondFactorRefusalCodeEMAILNOTCONFIRMED            SecondFactorRefusalCode = "EMAIL_NOT_CONFIRMED"
+	SecondFactorRefusalCodeEVIDENCETOKENFORBIDDEN       SecondFactorRefusalCode = "EVIDENCE_TOKEN_FORBIDDEN"
+	SecondFactorRefusalCodeFORBIDDEN                    SecondFactorRefusalCode = "FORBIDDEN"
+	SecondFactorRefusalCodeINTERNALERROR                SecondFactorRefusalCode = "INTERNAL_ERROR"
+	SecondFactorRefusalCodeINVALIDCREDENTIALS           SecondFactorRefusalCode = "INVALID_CREDENTIALS"
+	SecondFactorRefusalCodeINVALIDORG                   SecondFactorRefusalCode = "INVALID_ORG"
+	SecondFactorRefusalCodeINVALIDTOKEN                 SecondFactorRefusalCode = "INVALID_TOKEN"
+	SecondFactorRefusalCodeINVITEEMAILMISMATCH          SecondFactorRefusalCode = "INVITE_EMAIL_MISMATCH"
+	SecondFactorRefusalCodeINVITELOGINREQUIRED          SecondFactorRefusalCode = "INVITE_LOGIN_REQUIRED"
+	SecondFactorRefusalCodeLOCALLOGINDISABLED           SecondFactorRefusalCode = "LOCAL_LOGIN_DISABLED"
+	SecondFactorRefusalCodeNOTFOUND                     SecondFactorRefusalCode = "NOT_FOUND"
+	SecondFactorRefusalCodeNOTOKEN                      SecondFactorRefusalCode = "NO_TOKEN"
+	SecondFactorRefusalCodeORGANIZATIONNOTFOUND         SecondFactorRefusalCode = "ORGANIZATION_NOT_FOUND"
+	SecondFactorRefusalCodeREGISTRATIONPASSWORDREQUIRED SecondFactorRefusalCode = "REGISTRATION_PASSWORD_REQUIRED"
+	SecondFactorRefusalCodeSSOREQUIRED                  SecondFactorRefusalCode = "SSO_REQUIRED"
+	SecondFactorRefusalCodeSSOREQUIREDFORACTOR          SecondFactorRefusalCode = "SSO_REQUIRED_FOR_ACTOR"
+	SecondFactorRefusalCodeSSOSESSIONLIMITED            SecondFactorRefusalCode = "SSO_SESSION_LIMITED"
+	SecondFactorRefusalCodeSSOSIGNINREQUIRED            SecondFactorRefusalCode = "SSO_SIGN_IN_REQUIRED"
+	SecondFactorRefusalCodeTEMPLATECANNOTRUN            SecondFactorRefusalCode = "TEMPLATE_CANNOT_RUN"
+	SecondFactorRefusalCodeTEMPLATEHASLINKEDCHECKS      SecondFactorRefusalCode = "TEMPLATE_HAS_LINKED_CHECKS"
+	SecondFactorRefusalCodeTEMPLATESHARINGDISABLED      SecondFactorRefusalCode = "TEMPLATE_SHARING_DISABLED"
+	SecondFactorRefusalCodeTOKENNOTFOUND                SecondFactorRefusalCode = "TOKEN_NOT_FOUND"
+	SecondFactorRefusalCodeUNAUTHORIZED                 SecondFactorRefusalCode = "UNAUTHORIZED"
+	SecondFactorRefusalCodeUSERNOTFOUND                 SecondFactorRefusalCode = "USER_NOT_FOUND"
+	SecondFactorRefusalCodeVALIDATIONERROR              SecondFactorRefusalCode = "VALIDATION_ERROR"
+)
+
+// Valid indicates whether the value is a known member of the SecondFactorRefusalCode enum.
+func (e SecondFactorRefusalCode) Valid() bool {
+	switch e {
+	case SecondFactorRefusalCodeACCOUNTMANAGED:
+		return true
+	case SecondFactorRefusalCodeCHECKHASACTIVEINCIDENTS:
+		return true
+	case SecondFactorRefusalCodeCHECKNOTFOUND:
+		return true
+	case SecondFactorRefusalCodeCONFLICT:
+		return true
+	case SecondFactorRefusalCodeDOMAINMANAGED:
+		return true
+	case SecondFactorRefusalCodeEMAILNOTCONFIRMED:
+		return true
+	case SecondFactorRefusalCodeEVIDENCETOKENFORBIDDEN:
+		return true
+	case SecondFactorRefusalCodeFORBIDDEN:
+		return true
+	case SecondFactorRefusalCodeINTERNALERROR:
+		return true
+	case SecondFactorRefusalCodeINVALIDCREDENTIALS:
+		return true
+	case SecondFactorRefusalCodeINVALIDORG:
+		return true
+	case SecondFactorRefusalCodeINVALIDTOKEN:
+		return true
+	case SecondFactorRefusalCodeINVITEEMAILMISMATCH:
+		return true
+	case SecondFactorRefusalCodeINVITELOGINREQUIRED:
+		return true
+	case SecondFactorRefusalCodeLOCALLOGINDISABLED:
+		return true
+	case SecondFactorRefusalCodeNOTFOUND:
+		return true
+	case SecondFactorRefusalCodeNOTOKEN:
+		return true
+	case SecondFactorRefusalCodeORGANIZATIONNOTFOUND:
+		return true
+	case SecondFactorRefusalCodeREGISTRATIONPASSWORDREQUIRED:
+		return true
+	case SecondFactorRefusalCodeSSOREQUIRED:
+		return true
+	case SecondFactorRefusalCodeSSOREQUIREDFORACTOR:
+		return true
+	case SecondFactorRefusalCodeSSOSESSIONLIMITED:
+		return true
+	case SecondFactorRefusalCodeSSOSIGNINREQUIRED:
+		return true
+	case SecondFactorRefusalCodeTEMPLATECANNOTRUN:
+		return true
+	case SecondFactorRefusalCodeTEMPLATEHASLINKEDCHECKS:
+		return true
+	case SecondFactorRefusalCodeTEMPLATESHARINGDISABLED:
+		return true
+	case SecondFactorRefusalCodeTOKENNOTFOUND:
+		return true
+	case SecondFactorRefusalCodeUNAUTHORIZED:
+		return true
+	case SecondFactorRefusalCodeUSERNOTFOUND:
+		return true
+	case SecondFactorRefusalCodeVALIDATIONERROR:
 		return true
 	default:
 		return false
@@ -9047,6 +9152,9 @@ type Confirm2FAResponse struct {
 
 // ConfirmRegistrationRequest defines model for ConfirmRegistrationRequest.
 type ConfirmRegistrationRequest struct {
+	// Password The password chosen at sign-up. Needed unless the request carries the `sign_up` cookie that `POST /api/v1/auth/register` left in the browser.
+	Password *string `json:"password,omitempty"`
+
 	// Token Registration confirmation token from the emailed link
 	Token string `json:"token"`
 }
@@ -11342,7 +11450,10 @@ type InviteResponse struct {
 
 // Job defines model for Job.
 type Job struct {
-	CompletedAt     *time.Time          `json:"completedAt,omitempty"`
+	CompletedAt *time.Time `json:"completedAt,omitempty"`
+
+	// Config Empty for a viewer on the jobs that send an email (`email`,
+	// `report_test_send`): it holds the recipient's address.
 	Config          *map[string]any     `json:"config,omitempty"`
 	CreatedAt       *time.Time          `json:"createdAt,omitempty"`
 	OrganizationUid *openapi_types.UUID `json:"organizationUid,omitempty"`
@@ -12870,10 +12981,36 @@ type OrganizationSummary struct {
 	Uid  *openapi_types.UUID `json:"uid,omitempty"`
 }
 
+// Passkey defines model for Passkey.
+type Passkey struct {
+	// AaguidLabel Name of the authenticator model, when known.
+	AaguidLabel *string `json:"aaguidLabel,omitempty"`
+
+	// BackupState Whether the passkey is synced by its provider.
+	BackupState *bool              `json:"backupState,omitempty"`
+	CreatedAt   time.Time          `json:"createdAt"`
+	LastUsedAt  *time.Time         `json:"lastUsedAt,omitempty"`
+	Name        string             `json:"name"`
+	Transports  *[]string          `json:"transports,omitempty"`
+	Uid         openapi_types.UUID `json:"uid"`
+}
+
 // PasskeyRegisterBeginRequest defines model for PasskeyRegisterBeginRequest.
 type PasskeyRegisterBeginRequest struct {
 	// CurrentPassword The password currently on the account. Required unless the account has no password (it then needs a sign-in within the last 10 minutes).
 	CurrentPassword *string `json:"currentPassword,omitempty"`
+}
+
+// PasskeyRegisterFinishRequest defines model for PasskeyRegisterFinishRequest.
+type PasskeyRegisterFinishRequest struct {
+	// Credential The PublicKeyCredential, as `toJSON()` serializes it.
+	Credential map[string]any `json:"credential"`
+
+	// Name Display name. Empty names it after the authenticator.
+	Name *string `json:"name,omitempty"`
+
+	// Session The `session` returned by `/api/v1/auth/passkeys/register/begin`.
+	Session string `json:"session"`
 }
 
 // PastIncidentsSettings Past-incidents history section of a status page (the collapsed "Show past incidents" block). Replaced as a whole on update; null resets it.
@@ -13522,7 +13659,12 @@ type ReportSchedule struct {
 	LastRunAt       *time.Time               `json:"lastRunAt,omitempty"`
 	Name            *string                  `json:"name,omitempty"`
 
-	// Recipients PII — returned only to the organization's own admins.
+	// RecipientCount Number of recipients, returned to every member.
+	RecipientCount *int `json:"recipientCount,omitempty"`
+
+	// Recipients PII, returned only to members who can edit report schedules (role
+	// `user` and above). Always empty for a viewer: read
+	// `recipientCount` to tell a schedule without recipients.
 	Recipients *[]string  `json:"recipients,omitempty"`
 	Timezone   *string    `json:"timezone,omitempty"`
 	Uid        *string    `json:"uid,omitempty"`
@@ -13953,6 +14095,30 @@ type ScimToken struct {
 	Name       string             `json:"name"`
 	Uid        openapi_types.UUID `json:"uid"`
 }
+
+// SecondFactorRefusal defines model for SecondFactorRefusal.
+type SecondFactorRefusal struct {
+	// Code Machine-readable error code
+	Code SecondFactorRefusalCode `json:"code"`
+
+	// Detail Detailed error explanation
+	Detail *string `json:"detail,omitempty"`
+
+	// Fields Field-level validation errors (present for VALIDATION_ERROR)
+	Fields *[]ValidationErrorField `json:"fields,omitempty"`
+
+	// OrgSlug With `SSO_REQUIRED`, the organization whose provider to sign in with. It is not always the one of the session. Absent when the requirements could not be read.
+	OrgSlug *string `json:"orgSlug,omitempty"`
+
+	// Provider With `SSO_SIGN_IN_REQUIRED`: what the accounts of this mail domain sign in with. Since v0.81.
+	Provider *AuthProvider `json:"provider,omitempty"`
+
+	// Title Human-readable error description
+	Title string `json:"title"`
+}
+
+// SecondFactorRefusalCode Machine-readable error code
+type SecondFactorRefusalCode string
 
 // SetCheckChannelsRequest defines model for SetCheckChannelsRequest.
 type SetCheckChannelsRequest struct {
@@ -17542,6 +17708,9 @@ type CreateMembershipRequestJSONRequestBody = CreateMembershipRequestRequest
 // BeginPasskeyRegistrationJSONRequestBody defines body for BeginPasskeyRegistration for application/json ContentType.
 type BeginPasskeyRegistrationJSONRequestBody = PasskeyRegisterBeginRequest
 
+// FinishPasskeyRegistrationJSONRequestBody defines body for FinishPasskeyRegistration for application/json ContentType.
+type FinishPasskeyRegistrationJSONRequestBody = PasskeyRegisterFinishRequest
+
 // FinishPasskeyStepUpJSONRequestBody defines body for FinishPasskeyStepUp for application/json ContentType.
 type FinishPasskeyStepUpJSONRequestBody FinishPasskeyStepUpJSONBody
 
@@ -19028,12 +19197,28 @@ type ClientInterface interface {
 
 	// ConfirmRegistrationWithBody Confirm a pending registration with an emailed token
 	//
+	// Creates the account and signs it in. The token only proves who reads the
+	// mailbox, so the caller must also be the one who signed up: either the
+	// browser that did, recognized by its `sign_up` cookie, or anybody who
+	// sends the password chosen at sign-up. Otherwise the answer is `403`
+	// `REGISTRATION_PASSWORD_REQUIRED`, no account is created and the link
+	// keeps working. After 5 passwords for the same sign-up, no more is
+	// accepted (`429`): sign up again.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /api/v1/auth/confirm-registration (the `ConfirmRegistration` operationId).
 	ConfirmRegistrationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ConfirmRegistration Confirm a pending registration with an emailed token
+	//
+	// Creates the account and signs it in. The token only proves who reads the
+	// mailbox, so the caller must also be the one who signed up: either the
+	// browser that did, recognized by its `sign_up` cookie, or anybody who
+	// sends the password chosen at sign-up. Otherwise the answer is `403`
+	// `REGISTRATION_PASSWORD_REQUIRED`, no account is created and the link
+	// keeps working. After 5 passwords for the same sign-up, no more is
+	// accepted (`429`): sign up again.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -19358,6 +19543,24 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/auth/passkeys/register/begin (the `BeginPasskeyRegistration` operationId).
 	BeginPasskeyRegistration(ctx context.Context, body BeginPasskeyRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// FinishPasskeyRegistrationWithBody Finish registering a passkey
+	//
+	// Checks the credential the authenticator created against the sealed `session` of `/api/v1/auth/passkeys/register/begin`, and stores the passkey. A notice email is sent to the account's address.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/auth/passkeys/register/finish (the `FinishPasskeyRegistration` operationId).
+	FinishPasskeyRegistrationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FinishPasskeyRegistration Finish registering a passkey
+	//
+	// Checks the credential the authenticator created against the sealed `session` of `/api/v1/auth/passkeys/register/begin`, and stores the passkey. A notice email is sent to the account's address.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/auth/passkeys/register/finish (the `FinishPasskeyRegistration` operationId).
+	FinishPasskeyRegistration(ctx context.Context, body FinishPasskeyRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// BeginPasskeyStepUp Start a passkey step-up
 	//
 	// For an organization that requires two-factor authentication, a member whose only second factor is a passkey and whose session was opened another way (password, LDAP, an identity provider) gets 403 `TWO_FACTOR_STEP_UP_REQUIRED`. This returns the WebAuthn assertion options over the signed-in user's passkeys and a sealed `session` to send back to `/api/v1/auth/passkeys/step-up/finish`.
@@ -19412,6 +19615,8 @@ type ClientInterface interface {
 	// request sends nothing. Confirming a registration frees its slot.
 	// An address that already has an account gets the same answer, and an
 	// email saying so instead of a confirmation link.
+	// The answer sets an `HttpOnly` cookie, `sign_up`, which lets this browser
+	// confirm the registration without the password.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -19428,6 +19633,8 @@ type ClientInterface interface {
 	// request sends nothing. Confirming a registration frees its slot.
 	// An address that already has an account gets the same answer, and an
 	// email saying so instead of a confirmation link.
+	// The answer sets an `HttpOnly` cookie, `sign_up`, which lets this browser
+	// confirm the registration without the password.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -19528,14 +19735,14 @@ type ClientInterface interface {
 
 	// SsoCallback Callback of the identity provider of an organization
 	//
-	// The provider sends the browser here, with the code of the sign-in.
+	// The provider sends the browser here, with the code of the sign-in. Another browser than the one that started it is refused (`INVALID_STATE`).
 	//
 	// Corresponds with GET /api/v1/auth/sso/{uid}/callback (the `SsoCallback` operationId).
 	SsoCallback(ctx context.Context, uid openapi_types.UUID, params *SsoCallbackParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SsoLogin Sign in with the identity provider of an organization
 	//
-	// Sends the browser to the provider. This is also the address for the tile of the application at the provider (OpenID Connect third-party initiated login). Since v0.81.
+	// Sends the browser to the provider. This is also the address for the tile of the application at the provider (OpenID Connect third-party initiated login). It sets a cookie that ties the sign-in to the browser, and redirects to the base URL first when it is opened on another host. Since v0.81.
 	//
 	// Corresponds with GET /api/v1/auth/sso/{uid}/login (the `SsoLogin` operationId).
 	SsoLogin(ctx context.Context, uid openapi_types.UUID, params *SsoLoginParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -21232,7 +21439,7 @@ type ClientInterface interface {
 
 	// StartIdentityProviderTest Start a test sign-in
 	//
-	// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in a browser, then read the result. Owner only.
+	// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in the browser that made this call, which gets a cookie for it, then read the result. A call from a page of another host than the base URL is a conflict. Owner only.
 	//
 	// Corresponds with POST /api/v1/orgs/{org}/identity-provider/test (the `StartIdentityProviderTest` operationId).
 	StartIdentityProviderTest(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -23535,7 +23742,7 @@ type ClientInterface interface {
 
 	// StartIdentityProviderTestOfServer Start a test sign-in of the server
 	//
-	// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in a browser, then read the result. Super admin only.
+	// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in the browser that made this call, which gets a cookie for it, then read the result. A call from a page of another host than the base URL is a conflict. Super admin only.
 	//
 	// Corresponds with POST /api/v1/system/identity-provider/test (the `StartIdentityProviderTestOfServer` operationId).
 	StartIdentityProviderTestOfServer(ctx context.Context, params *StartIdentityProviderTestOfServerParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -24341,6 +24548,14 @@ func (c *Client) ChangePassword(ctx context.Context, body ChangePasswordJSONRequ
 
 // ConfirmRegistrationWithBody Confirm a pending registration with an emailed token
 //
+// Creates the account and signs it in. The token only proves who reads the
+// mailbox, so the caller must also be the one who signed up: either the
+// browser that did, recognized by its `sign_up` cookie, or anybody who
+// sends the password chosen at sign-up. Otherwise the answer is `403`
+// `REGISTRATION_PASSWORD_REQUIRED`, no account is created and the link
+// keeps working. After 5 passwords for the same sign-up, no more is
+// accepted (`429`): sign up again.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /api/v1/auth/confirm-registration (the `ConfirmRegistration` operationId).
@@ -24357,6 +24572,14 @@ func (c *Client) ConfirmRegistrationWithBody(ctx context.Context, contentType st
 }
 
 // ConfirmRegistration Confirm a pending registration with an emailed token
+//
+// Creates the account and signs it in. The token only proves who reads the
+// mailbox, so the caller must also be the one who signed up: either the
+// browser that did, recognized by its `sign_up` cookie, or anybody who
+// sends the password chosen at sign-up. Otherwise the answer is `403`
+// `REGISTRATION_PASSWORD_REQUIRED`, no account is created and the link
+// keeps working. After 5 passwords for the same sign-up, no more is
+// accepted (`429`): sign up again.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24951,6 +25174,44 @@ func (c *Client) BeginPasskeyRegistration(ctx context.Context, body BeginPasskey
 	return c.Client.Do(req)
 }
 
+// FinishPasskeyRegistrationWithBody Finish registering a passkey
+//
+// Checks the credential the authenticator created against the sealed `session` of `/api/v1/auth/passkeys/register/begin`, and stores the passkey. A notice email is sent to the account's address.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/auth/passkeys/register/finish (the `FinishPasskeyRegistration` operationId).
+func (c *Client) FinishPasskeyRegistrationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFinishPasskeyRegistrationRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FinishPasskeyRegistration Finish registering a passkey
+//
+// Checks the credential the authenticator created against the sealed `session` of `/api/v1/auth/passkeys/register/begin`, and stores the passkey. A notice email is sent to the account's address.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/auth/passkeys/register/finish (the `FinishPasskeyRegistration` operationId).
+func (c *Client) FinishPasskeyRegistration(ctx context.Context, body FinishPasskeyRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFinishPasskeyRegistrationRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // BeginPasskeyStepUp Start a passkey step-up
 //
 // For an organization that requires two-factor authentication, a member whose only second factor is a passkey and whose session was opened another way (password, LDAP, an identity provider) gets 403 `TWO_FACTOR_STEP_UP_REQUIRED`. This returns the WebAuthn assertion options over the signed-in user's passkeys and a sealed `session` to send back to `/api/v1/auth/passkeys/step-up/finish`.
@@ -25065,6 +25326,8 @@ func (c *Client) RefreshToken(ctx context.Context, body RefreshTokenJSONRequestB
 // request sends nothing. Confirming a registration frees its slot.
 // An address that already has an account gets the same answer, and an
 // email saying so instead of a confirmation link.
+// The answer sets an `HttpOnly` cookie, `sign_up`, which lets this browser
+// confirm the registration without the password.
 //
 // Takes any type of body and a specified content type.
 //
@@ -25091,6 +25354,8 @@ func (c *Client) RegisterWithBody(ctx context.Context, contentType string, body 
 // request sends nothing. Confirming a registration frees its slot.
 // An address that already has an account gets the same answer, and an
 // email saying so instead of a confirmation link.
+// The answer sets an `HttpOnly` cookie, `sign_up`, which lets this browser
+// confirm the registration without the password.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -25301,7 +25566,7 @@ func (c *Client) LookupSsoProvider(ctx context.Context, body LookupSsoProviderJS
 
 // SsoCallback Callback of the identity provider of an organization
 //
-// The provider sends the browser here, with the code of the sign-in.
+// The provider sends the browser here, with the code of the sign-in. Another browser than the one that started it is refused (`INVALID_STATE`).
 //
 // Corresponds with GET /api/v1/auth/sso/{uid}/callback (the `SsoCallback` operationId).
 func (c *Client) SsoCallback(ctx context.Context, uid openapi_types.UUID, params *SsoCallbackParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -25318,7 +25583,7 @@ func (c *Client) SsoCallback(ctx context.Context, uid openapi_types.UUID, params
 
 // SsoLogin Sign in with the identity provider of an organization
 //
-// Sends the browser to the provider. This is also the address for the tile of the application at the provider (OpenID Connect third-party initiated login). Since v0.81.
+// Sends the browser to the provider. This is also the address for the tile of the application at the provider (OpenID Connect third-party initiated login). It sets a cookie that ties the sign-in to the browser, and redirects to the base URL first when it is opened on another host. Since v0.81.
 //
 // Corresponds with GET /api/v1/auth/sso/{uid}/login (the `SsoLogin` operationId).
 func (c *Client) SsoLogin(ctx context.Context, uid openapi_types.UUID, params *SsoLoginParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -29093,7 +29358,7 @@ func (c *Client) ResolveIdentityProviderRefusal(ctx context.Context, org OrgPath
 
 // StartIdentityProviderTest Start a test sign-in
 //
-// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in a browser, then read the result. Owner only.
+// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in the browser that made this call, which gets a cookie for it, then read the result. A call from a page of another host than the base URL is a conflict. Owner only.
 //
 // Corresponds with POST /api/v1/orgs/{org}/identity-provider/test (the `StartIdentityProviderTest` operationId).
 func (c *Client) StartIdentityProviderTest(ctx context.Context, org OrgPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -34406,7 +34671,7 @@ func (c *Client) ListIdentityProviderRefusalsOfServer(ctx context.Context, reqEd
 
 // StartIdentityProviderTestOfServer Start a test sign-in of the server
 //
-// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in a browser, then read the result. Super admin only.
+// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in the browser that made this call, which gets a cookie for it, then read the result. A call from a page of another host than the base URL is a conflict. Super admin only.
 //
 // Corresponds with POST /api/v1/system/identity-provider/test (the `StartIdentityProviderTestOfServer` operationId).
 func (c *Client) StartIdentityProviderTestOfServer(ctx context.Context, params *StartIdentityProviderTestOfServerParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -36362,6 +36627,46 @@ func NewBeginPasskeyRegistrationRequestWithBody(server string, contentType strin
 	}
 
 	operationPath := "/api/v1/auth/passkeys/register/begin"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewFinishPasskeyRegistrationRequest calls the generic FinishPasskeyRegistration builder with application/json body
+func NewFinishPasskeyRegistrationRequest(server string, body FinishPasskeyRegistrationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewFinishPasskeyRegistrationRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewFinishPasskeyRegistrationRequestWithBody constructs an http.Request for the FinishPasskeyRegistration method, with any body, and a specified content type
+func NewFinishPasskeyRegistrationRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/auth/passkeys/register/finish"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -58455,12 +58760,28 @@ type ClientWithResponsesInterface interface {
 
 	// ConfirmRegistrationWithBodyWithResponse Confirm a pending registration with an emailed token
 	//
+	// Creates the account and signs it in. The token only proves who reads the
+	// mailbox, so the caller must also be the one who signed up: either the
+	// browser that did, recognized by its `sign_up` cookie, or anybody who
+	// sends the password chosen at sign-up. Otherwise the answer is `403`
+	// `REGISTRATION_PASSWORD_REQUIRED`, no account is created and the link
+	// keeps working. After 5 passwords for the same sign-up, no more is
+	// accepted (`429`): sign up again.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/auth/confirm-registration (the `ConfirmRegistration` operationId).
 	ConfirmRegistrationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConfirmRegistrationResult, error)
 
 	// ConfirmRegistrationWithResponse Confirm a pending registration with an emailed token
+	//
+	// Creates the account and signs it in. The token only proves who reads the
+	// mailbox, so the caller must also be the one who signed up: either the
+	// browser that did, recognized by its `sign_up` cookie, or anybody who
+	// sends the password chosen at sign-up. Otherwise the answer is `403`
+	// `REGISTRATION_PASSWORD_REQUIRED`, no account is created and the link
+	// keeps working. After 5 passwords for the same sign-up, no more is
+	// accepted (`429`): sign up again.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -58797,6 +59118,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/auth/passkeys/register/begin (the `BeginPasskeyRegistration` operationId).
 	BeginPasskeyRegistrationWithResponse(ctx context.Context, body BeginPasskeyRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginPasskeyRegistrationResult, error)
 
+	// FinishPasskeyRegistrationWithBodyWithResponse Finish registering a passkey
+	//
+	// Checks the credential the authenticator created against the sealed `session` of `/api/v1/auth/passkeys/register/begin`, and stores the passkey. A notice email is sent to the account's address.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/auth/passkeys/register/finish (the `FinishPasskeyRegistration` operationId).
+	FinishPasskeyRegistrationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FinishPasskeyRegistrationResult, error)
+
+	// FinishPasskeyRegistrationWithResponse Finish registering a passkey
+	//
+	// Checks the credential the authenticator created against the sealed `session` of `/api/v1/auth/passkeys/register/begin`, and stores the passkey. A notice email is sent to the account's address.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/auth/passkeys/register/finish (the `FinishPasskeyRegistration` operationId).
+	FinishPasskeyRegistrationWithResponse(ctx context.Context, body FinishPasskeyRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*FinishPasskeyRegistrationResult, error)
+
 	// BeginPasskeyStepUpWithResponse Start a passkey step-up
 	//
 	// For an organization that requires two-factor authentication, a member whose only second factor is a passkey and whose session was opened another way (password, LDAP, an identity provider) gets 403 `TWO_FACTOR_STEP_UP_REQUIRED`. This returns the WebAuthn assertion options over the signed-in user's passkeys and a sealed `session` to send back to `/api/v1/auth/passkeys/step-up/finish`.
@@ -58855,6 +59194,8 @@ type ClientWithResponsesInterface interface {
 	// request sends nothing. Confirming a registration frees its slot.
 	// An address that already has an account gets the same answer, and an
 	// email saying so instead of a confirmation link.
+	// The answer sets an `HttpOnly` cookie, `sign_up`, which lets this browser
+	// confirm the registration without the password.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -58871,6 +59212,8 @@ type ClientWithResponsesInterface interface {
 	// request sends nothing. Confirming a registration frees its slot.
 	// An address that already has an account gets the same answer, and an
 	// email saying so instead of a confirmation link.
+	// The answer sets an `HttpOnly` cookie, `sign_up`, which lets this browser
+	// confirm the registration without the password.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -58975,7 +59318,7 @@ type ClientWithResponsesInterface interface {
 
 	// SsoCallbackWithResponse Callback of the identity provider of an organization
 	//
-	// The provider sends the browser here, with the code of the sign-in.
+	// The provider sends the browser here, with the code of the sign-in. Another browser than the one that started it is refused (`INVALID_STATE`).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -58984,7 +59327,7 @@ type ClientWithResponsesInterface interface {
 
 	// SsoLoginWithResponse Sign in with the identity provider of an organization
 	//
-	// Sends the browser to the provider. This is also the address for the tile of the application at the provider (OpenID Connect third-party initiated login). Since v0.81.
+	// Sends the browser to the provider. This is also the address for the tile of the application at the provider (OpenID Connect third-party initiated login). It sets a cookie that ties the sign-in to the browser, and redirects to the base URL first when it is opened on another host. Since v0.81.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -60905,7 +61248,7 @@ type ClientWithResponsesInterface interface {
 
 	// StartIdentityProviderTestWithResponse Start a test sign-in
 	//
-	// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in a browser, then read the result. Owner only.
+	// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in the browser that made this call, which gets a cookie for it, then read the result. A call from a page of another host than the base URL is a conflict. Owner only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -63504,7 +63847,7 @@ type ClientWithResponsesInterface interface {
 
 	// StartIdentityProviderTestOfServerWithResponse Start a test sign-in of the server
 	//
-	// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in a browser, then read the result. Super admin only.
+	// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in the browser that made this call, which gets a cookie for it, then read the result. A call from a page of another host than the base URL is a conflict. Super admin only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -64390,6 +64733,8 @@ type Confirm2FAResult struct {
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *SecondFactorRefusal
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *Conflict
 }
@@ -64407,6 +64752,11 @@ func (r Confirm2FAResult) GetJSON400() *Error {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r Confirm2FAResult) GetJSON401() *Error {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r Confirm2FAResult) GetJSON403() *SecondFactorRefusal {
+	return r.JSON403
 }
 
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
@@ -64451,7 +64801,7 @@ type Setup2FAResult struct {
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *Error
+	JSON403 *SecondFactorRefusal
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *Conflict
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -64469,7 +64819,7 @@ func (r Setup2FAResult) GetJSON401() *Error {
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r Setup2FAResult) GetJSON403() *Error {
+func (r Setup2FAResult) GetJSON403() *SecondFactorRefusal {
 	return r.JSON403
 }
 
@@ -64907,6 +65257,10 @@ type ConfirmRegistrationResult struct {
 	JSON400 *ValidationError
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *Error
+	// JSON410 the response for an HTTP 410 `application/json` response
+	JSON410 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -64922,6 +65276,16 @@ func (r ConfirmRegistrationResult) GetJSON400() *ValidationError {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r ConfirmRegistrationResult) GetJSON403() *Error {
 	return r.JSON403
+}
+
+// GetJSON410 returns the response for an HTTP 410 `application/json` response
+func (r ConfirmRegistrationResult) GetJSON410() *Error {
+	return r.JSON410
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ConfirmRegistrationResult) GetJSON429() *TooManyRequests {
+	return r.JSON429
 }
 
 // GetBody returns the raw response body bytes
@@ -65255,6 +65619,11 @@ func (r GetInviteResult) ContentType() string {
 	return ""
 }
 
+// LoginResult429Headers the declared response headers of an HTTP 429 response for Login
+type LoginResult429Headers struct {
+	RetryAfter *int
+}
+
 type LoginResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -65264,6 +65633,10 @@ type LoginResult struct {
 	JSON401 *Unauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *LoginResult429Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -65279,6 +65652,11 @@ func (r LoginResult) GetJSON401() *Unauthorized {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r LoginResult) GetJSON403() *Error {
 	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r LoginResult) GetJSON429() *Error {
+	return r.JSON429
 }
 
 // GetBody returns the raw response body bytes
@@ -65769,7 +66147,7 @@ type BeginPasskeyRegistrationResult struct {
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
 	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *Error
+	JSON403 *SecondFactorRefusal
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -65791,7 +66169,7 @@ func (r BeginPasskeyRegistrationResult) GetJSON401() *Error {
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r BeginPasskeyRegistrationResult) GetJSON403() *Error {
+func (r BeginPasskeyRegistrationResult) GetJSON403() *SecondFactorRefusal {
 	return r.JSON403
 }
 
@@ -65828,6 +66206,79 @@ func (r BeginPasskeyRegistrationResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r BeginPasskeyRegistrationResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FinishPasskeyRegistrationResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Passkey Passkey `json:"passkey"`
+	}
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *SecondFactorRefusal
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r FinishPasskeyRegistrationResult) GetJSON200() *struct {
+	Passkey Passkey `json:"passkey"`
+} {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r FinishPasskeyRegistrationResult) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r FinishPasskeyRegistrationResult) GetJSON403() *SecondFactorRefusal {
+	return r.JSON403
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r FinishPasskeyRegistrationResult) GetJSON422() *Error {
+	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r FinishPasskeyRegistrationResult) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r FinishPasskeyRegistrationResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FinishPasskeyRegistrationResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FinishPasskeyRegistrationResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FinishPasskeyRegistrationResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -91772,6 +92223,14 @@ func (c *ClientWithResponses) ChangePasswordWithResponse(ctx context.Context, bo
 
 // ConfirmRegistrationWithBodyWithResponse Confirm a pending registration with an emailed token
 //
+// Creates the account and signs it in. The token only proves who reads the
+// mailbox, so the caller must also be the one who signed up: either the
+// browser that did, recognized by its `sign_up` cookie, or anybody who
+// sends the password chosen at sign-up. Otherwise the answer is `403`
+// `REGISTRATION_PASSWORD_REQUIRED`, no account is created and the link
+// keeps working. After 5 passwords for the same sign-up, no more is
+// accepted (`429`): sign up again.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/v1/auth/confirm-registration (the `ConfirmRegistration` operationId).
@@ -91784,6 +92243,14 @@ func (c *ClientWithResponses) ConfirmRegistrationWithBodyWithResponse(ctx contex
 }
 
 // ConfirmRegistrationWithResponse Confirm a pending registration with an emailed token
+//
+// Creates the account and signs it in. The token only proves who reads the
+// mailbox, so the caller must also be the one who signed up: either the
+// browser that did, recognized by its `sign_up` cookie, or anybody who
+// sends the password chosen at sign-up. Otherwise the answer is `403`
+// `REGISTRATION_PASSWORD_REQUIRED`, no account is created and the link
+// keeps working. After 5 passwords for the same sign-up, no more is
+// accepted (`429`): sign up again.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -92282,6 +92749,36 @@ func (c *ClientWithResponses) BeginPasskeyRegistrationWithResponse(ctx context.C
 	return ParseBeginPasskeyRegistrationResult(rsp)
 }
 
+// FinishPasskeyRegistrationWithBodyWithResponse Finish registering a passkey
+//
+// Checks the credential the authenticator created against the sealed `session` of `/api/v1/auth/passkeys/register/begin`, and stores the passkey. A notice email is sent to the account's address.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/auth/passkeys/register/finish (the `FinishPasskeyRegistration` operationId).
+func (c *ClientWithResponses) FinishPasskeyRegistrationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FinishPasskeyRegistrationResult, error) {
+	rsp, err := c.FinishPasskeyRegistrationWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFinishPasskeyRegistrationResult(rsp)
+}
+
+// FinishPasskeyRegistrationWithResponse Finish registering a passkey
+//
+// Checks the credential the authenticator created against the sealed `session` of `/api/v1/auth/passkeys/register/begin`, and stores the passkey. A notice email is sent to the account's address.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/auth/passkeys/register/finish (the `FinishPasskeyRegistration` operationId).
+func (c *ClientWithResponses) FinishPasskeyRegistrationWithResponse(ctx context.Context, body FinishPasskeyRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*FinishPasskeyRegistrationResult, error) {
+	rsp, err := c.FinishPasskeyRegistration(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFinishPasskeyRegistrationResult(rsp)
+}
+
 // BeginPasskeyStepUpWithResponse Start a passkey step-up
 //
 // For an organization that requires two-factor authentication, a member whose only second factor is a passkey and whose session was opened another way (password, LDAP, an identity provider) gets 403 `TWO_FACTOR_STEP_UP_REQUIRED`. This returns the WebAuthn assertion options over the signed-in user's passkeys and a sealed `session` to send back to `/api/v1/auth/passkeys/step-up/finish`.
@@ -92376,6 +92873,8 @@ func (c *ClientWithResponses) RefreshTokenWithResponse(ctx context.Context, body
 // request sends nothing. Confirming a registration frees its slot.
 // An address that already has an account gets the same answer, and an
 // email saying so instead of a confirmation link.
+// The answer sets an `HttpOnly` cookie, `sign_up`, which lets this browser
+// confirm the registration without the password.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -92398,6 +92897,8 @@ func (c *ClientWithResponses) RegisterWithBodyWithResponse(ctx context.Context, 
 // request sends nothing. Confirming a registration frees its slot.
 // An address that already has an account gets the same answer, and an
 // email saying so instead of a confirmation link.
+// The answer sets an `HttpOnly` cookie, `sign_up`, which lets this browser
+// confirm the registration without the password.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -92568,7 +93069,7 @@ func (c *ClientWithResponses) LookupSsoProviderWithResponse(ctx context.Context,
 
 // SsoCallbackWithResponse Callback of the identity provider of an organization
 //
-// The provider sends the browser here, with the code of the sign-in.
+// The provider sends the browser here, with the code of the sign-in. Another browser than the one that started it is refused (`INVALID_STATE`).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -92583,7 +93084,7 @@ func (c *ClientWithResponses) SsoCallbackWithResponse(ctx context.Context, uid o
 
 // SsoLoginWithResponse Sign in with the identity provider of an organization
 //
-// Sends the browser to the provider. This is also the address for the tile of the application at the provider (OpenID Connect third-party initiated login). Since v0.81.
+// Sends the browser to the provider. This is also the address for the tile of the application at the provider (OpenID Connect third-party initiated login). It sets a cookie that ties the sign-in to the browser, and redirects to the base URL first when it is opened on another host. Since v0.81.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -95751,7 +96252,7 @@ func (c *ClientWithResponses) ResolveIdentityProviderRefusalWithResponse(ctx con
 
 // StartIdentityProviderTestWithResponse Start a test sign-in
 //
-// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in a browser, then read the result. Owner only.
+// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in the browser that made this call, which gets a cookie for it, then read the result. A call from a page of another host than the base URL is a conflict. Owner only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -100156,7 +100657,7 @@ func (c *ClientWithResponses) ListIdentityProviderRefusalsOfServerWithResponse(c
 
 // StartIdentityProviderTestOfServerWithResponse Start a test sign-in of the server
 //
-// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in a browser, then read the result. Super admin only.
+// Signs somebody in with the settings being prepared, or with the ones in use when nothing is. It never creates, links nor signs in an account. Open `url` in the browser that made this call, which gets a cookie for it, then read the result. A call from a page of another host than the base URL is a conflict. Super admin only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -101133,6 +101634,13 @@ func ParseConfirm2FAResult(rsp *http.Response) (*Confirm2FAResult, error) {
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest SecondFactorRefusal
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
 		var dest Conflict
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -101174,7 +101682,7 @@ func ParseSetup2FAResult(rsp *http.Response) (*Setup2FAResult, error) {
 		response.JSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
+		var dest SecondFactorRefusal
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -101530,6 +102038,20 @@ func ParseConfirmRegistrationResult(rsp *http.Response) (*ConfirmRegistrationRes
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON410 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
 	}
 
 	return response, nil
@@ -101785,6 +102307,26 @@ func ParseLoginResult(rsp *http.Response) (*LoginResult, error) {
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers LoginResult429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
 	}
 
 	return response, nil
@@ -102156,7 +102698,7 @@ func ParseBeginPasskeyRegistrationResult(rsp *http.Response) (*BeginPasskeyRegis
 		response.JSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
+		var dest SecondFactorRefusal
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -102168,6 +102710,62 @@ func ParseBeginPasskeyRegistrationResult(rsp *http.Response) (*BeginPasskeyRegis
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFinishPasskeyRegistrationResult parses an HTTP response from a FinishPasskeyRegistrationWithResponse call
+func ParseFinishPasskeyRegistrationResult(rsp *http.Response) (*FinishPasskeyRegistrationResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FinishPasskeyRegistrationResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Passkey Passkey `json:"passkey"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest SecondFactorRefusal
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

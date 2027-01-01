@@ -154,6 +154,8 @@ incidents et — lorsqu'il est activé — l'état du budget d'erreur de chaque 
 
 - **Send me a test** rend le rapport de la période qui vient de se clore et l'envoie à *vous*. Il ne
   se propage jamais à la liste des destinataires.
+- Les membres ayant le rôle `viewer` voient le nombre de destinataires d'un calendrier, pas leurs
+  adresses.
 - Chaque message porte un en-tête `List-Unsubscribe`. Se désinscrire retire l'adresse du calendrier
   lui-même, pas seulement de cet envoi — personne ne peut donc être réinscrit par un opérateur qui
   réenregistrerait simplement le calendrier.

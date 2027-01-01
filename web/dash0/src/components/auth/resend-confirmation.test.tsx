@@ -72,7 +72,7 @@ describe("ResendConfirmation", () => {
     fireEvent.click(button());
     await advance(0);
 
-    expect(status()).toBe("Too many attempts. Wait a minute, then try again.");
+    expect(status()).toBe("Too many attempts. Try again in 1 minute.");
     expect(button().textContent).toContain("30");
   });
 

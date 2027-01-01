@@ -11903,8 +11903,9 @@ export interface ReportSchedule {
   name: string;
   frequency: ReportFrequency;
   timezone: string;
-  /** PII: only ever shown to the organization's own admins. */
+  /** PII: empty for a viewer, who only gets `recipientCount`. */
   recipients: string[];
+  recipientCount: number;
   checkUids: string[];
   checkGroupUids: string[];
   includeSlos: boolean;

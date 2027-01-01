@@ -12,6 +12,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
+	"github.com/fclairamb/solidping/server/internal/handlers/auth"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 )
 
@@ -281,4 +282,41 @@ func TestRequireOrgWriteReadsTheMembershipRow(t *testing.T) {
 	_ = guarded(rec, requestAs(user, env.org, http.MethodPost, false))
 	r.Equal(http.StatusForbidden, rec.Code,
 		"a demotion must take effect on the next request, not at the next token refresh")
+}
+
+// TestCanWriteOrg: a read that leaves something out for a viewer decides like
+// RequireOrgWrite decides a write, from the claims RequireOrgAccess refreshed.
+func TestCanWriteOrg(t *testing.T) {
+	t.Parallel()
+
+	withRole := func(role string) context.Context {
+		return context.WithValue(t.Context(), base.ContextKeyClaims, &auth.Claims{Role: role})
+	}
+	withUser := func(ctx context.Context, super bool) context.Context {
+		user := models.NewUser("someone@writeorg.example")
+		user.SuperAdmin = super
+
+		return context.WithValue(ctx, base.ContextKeyUser, user)
+	}
+	viewer := string(models.MemberRoleViewer)
+
+	allowed := map[string]context.Context{
+		"owner":                      withRole(string(models.MemberRoleOwner)),
+		"admin":                      withRole(string(models.MemberRoleAdmin)),
+		"user":                       withRole(string(models.MemberRoleUser)),
+		"super admin, viewer member": withUser(withRole(viewer), true),
+		"trusted service, no claims": context.WithValue(t.Context(), serviceAuthContextKey{}, true),
+	}
+	for name, ctx := range allowed {
+		require.True(t, CanWriteOrg(ctx), name)
+	}
+
+	refused := map[string]context.Context{
+		"viewer":          withUser(withRole(viewer), false),
+		"no role":         withRole(""),
+		"unauthenticated": t.Context(),
+	}
+	for name, ctx := range refused {
+		require.False(t, CanWriteOrg(ctx), name)
+	}
 }

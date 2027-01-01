@@ -92,6 +92,8 @@ Choose **Other (OpenID Connect)** and enter the **issuer**: the address that ser
 
 **Save and test** sends you to your provider, and back to the page. It shows what the provider sent and what a real sign-in would do for you: create an account, open the existing one, or refuse it and why. The test changes nothing: no account, no link, no session.
 
+Your provider sends people back to the [base URL](/configuration) of SolidPing. Open the dashboard at that address to run the test.
+
 ![A test sign-in that succeeded, before the connection is put in use](/img/features/identity-provider-test.webp)
 
 When it succeeds, select **Put in use**. Later changes work the same way: people keep signing in with the current settings until the new ones pass a test and you put them in use. A wrong secret can never lock your team out.

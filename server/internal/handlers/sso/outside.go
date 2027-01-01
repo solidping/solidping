@@ -29,8 +29,10 @@ const (
 	linkTTL    = 15 * time.Minute
 
 	// linkCookie holds the token of the link to confirm. In a cookie rather than
-	// in the address of the page: only the browser that signed in at the provider
-	// can confirm, so nobody gets somebody else to link the wrong person.
+	// in the address of the page, so that the address confirms nothing. Callback
+	// sets it, and only answers the browser that started the sign-in
+	// (flow.BindingHash): nobody gets somebody else to link the wrong person by
+	// having them open a callback.
 	linkCookie     = "sp_sso_link"
 	linkCookiePath = auth.PathSSOLink
 

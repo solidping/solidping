@@ -775,7 +775,7 @@ func (s *Service) findOrgInvitationForEmail(ctx context.Context, orgUID, email s
 // orgAutoJoinPattern returns the org's registration.email_pattern compiled for
 // matching, or nil when it is absent, empty, unsafe or uncompilable — nil
 // means "this org has no rule-5 path", never "match everything". Unsafe
-// patterns (rejected by validateAutoJoinRegex) are skipped with a warning
+// patterns (rejected by safeAutoJoinPattern) are skipped with a warning
 // rather than honored — the same defensive posture autoJoinMatchingOrgs
 // takes, so a leftover over-broad regex written before validation existed
 // cannot adopt every social login.
@@ -794,15 +794,11 @@ func (s *Service) orgAutoJoinPattern(ctx context.Context, orgUID string) *regexp
 		return nil
 	}
 
-	if validateErr := validateAutoJoinRegex(pattern); validateErr != nil {
+	compiled, err := safeAutoJoinPattern(pattern)
+	if err != nil {
 		slog.WarnContext(ctx, "skipping unsafe auto-join regex",
-			"orgUID", orgUID, "error", validateErr)
+			"orgUID", orgUID, "error", err)
 
-		return nil
-	}
-
-	compiled, compileErr := regexp.Compile(pattern)
-	if compileErr != nil {
 		return nil
 	}
 

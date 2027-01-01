@@ -177,13 +177,21 @@ func (h *Handler) Login(writer http.ResponseWriter, req *http.Request) error {
 		})
 	}
 
+	h.proxyWarning.Check(req.Context(), req, h.svc.fullCfg.Server.RateLimiting.TrustedProxies)
+
 	authContext := Context{
 		UserAgent:  req.Header.Get("User-Agent"),
 		RemoteAddr: base.ExtractRemoteAddr(req),
+		ClientIP:   h.trustedClientIP(req),
 	}
 
 	resp, err := h.svc.Login(req.Context(), loginReq.Org, loginReq.Email, loginReq.Password, authContext)
 	if err != nil {
+		var limited *LoginLimitedError
+		if errors.As(err, &limited) {
+			return h.writeLoginLimited(writer, req, limited)
+		}
+
 		return h.handleAuthError(writer, req, err)
 	}
 

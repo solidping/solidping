@@ -16,7 +16,7 @@
     },
     "configuration/authentication.md": {
       "sourceHash": "sha256:af80efdc8e7a89cbb7e7705e8d05403d6f5ecf3a916878eaaa30d08638e48fd6",
-      "translatedHash": "sha256:290023d16225f19da9d2b3035d72de51e41ee6a129cd7ad4e41b28f0525ea334"
+      "translatedHash": "sha256:696d135a8cf70f2a599fae084403d9d35fa65e984c79693f61498884e12686b7"
     },
     "configuration/data-retention.md": {
       "sourceHash": "sha256:5322362a045d267d65732700bb3180fe8393df14b4912a33e44e9b0deb309e62",
@@ -40,7 +40,7 @@
     },
     "configuration/index.md": {
       "sourceHash": "sha256:a98bc78da66a02525baa37dcb25e4033dc092fda0d80c05746782d4adba0176a",
-      "translatedHash": "sha256:768fde5eb50e5afd4e42af08f7434827f82fcc94d07ed742c0856f1bc152c884"
+      "translatedHash": "sha256:0d753bc4d695c91f2871daabea6d00ff64cc761e9a316c9f1267e3ba0877becc"
     },
     "configuration/notifications.md": {
       "sourceHash": "sha256:17196c7a81c4317275dc49ae3f9a95e0b66313d20bef9becf77d3491a7ff1308",
@@ -284,7 +284,7 @@
     },
     "features/slos.md": {
       "sourceHash": "sha256:ff5ff8de510894711c10850ba8bd40f120555bed509ddfb29d64775ea0565434",
-      "translatedHash": "sha256:459a723e5b6c4d1d18997e31fc9688cb748046caa6633f557dbbba9c2c30f4f4"
+      "translatedHash": "sha256:3a59312fb941676def743361d8a79346d145325e88b6ccf797b7d5a3efd724e1"
     },
     "features/ssh-tunnels.md": {
       "sourceHash": "sha256:41b255e5023a46b32a80c9c93e56ee239120d0dc420323bb529a1148588c5259",

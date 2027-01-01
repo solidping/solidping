@@ -47,6 +47,9 @@ func bootWithSSOProviders(t *testing.T) *httptest.Server {
 
 	require.NoError(t, server.dbService.CreateOrganization(t.Context(), models.NewOrganization("acme", "Acme")))
 
+	// The OIDC login starts on the base URL, where the provider answers.
+	server.config.Server.BaseURL = ts.URL
+
 	return ts
 }
 
@@ -79,8 +82,11 @@ func TestRefusedSSOSignInReachesTheLoginPage(t *testing.T) {
 	const returnTo = "/d/orgs/acme/checks?status=down"
 
 	ts := bootWithSSOProviders(t)
-	follow := &http.Client{}
-	noFollow := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+
+	// One browser: a callback only answers the one that started the sign-in.
+	cookies := newCookies(t)
+	follow := &http.Client{Jar: cookies}
+	noFollow := &http.Client{Jar: cookies, CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}}
 

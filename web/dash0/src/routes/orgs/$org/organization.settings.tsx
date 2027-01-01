@@ -32,6 +32,7 @@ import {
   useUpdateOrgSettings,
 } from "@/api/hooks";
 import { useAuth } from "@/contexts/AuthContext";
+import { autoJoinPatternMatches } from "@/lib/auto-join-pattern";
 import { reminderDurationLabel, reminderOptions } from "@/lib/reminder-interval";
 import {
   ConfirmByTypingButton,
@@ -323,13 +324,9 @@ function SettingsPage() {
 
   let testResult: "match" | "no-match" | null = null;
   if (emailPattern && testEmail) {
-    try {
-      testResult = new RegExp(emailPattern).test(testEmail)
-        ? "match"
-        : "no-match";
-    } catch {
-      testResult = "no-match";
-    }
+    testResult = autoJoinPatternMatches(emailPattern, testEmail)
+      ? "match"
+      : "no-match";
   }
 
   if (isLoading) {

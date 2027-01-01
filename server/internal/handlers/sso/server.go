@@ -183,7 +183,7 @@ func checkServerUpdate(req *UpdateConnectionRequest) error {
 }
 
 // serverTest returns the test sign-in a callback of the server answers.
-func (s *Service) serverTest(ctx context.Context, state string) (*models.SSOConnection, *flow, error) {
+func (s *Service) serverTest(ctx context.Context, state, binding string) (*models.SSOConnection, *flow, error) {
 	connection, err := s.connection(ctx, "")
 	if err != nil {
 		return nil, nil, err
@@ -193,7 +193,7 @@ func (s *Service) serverTest(ctx context.Context, state string) (*models.SSOConn
 		return nil, nil, ErrNoConnection
 	}
 
-	started, err := s.finishFlow(ctx, connection.UID, state)
+	started, err := s.finishFlow(ctx, connection.UID, state, binding)
 
 	return connection, started, err
 }
