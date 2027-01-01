@@ -13,6 +13,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
 	"github.com/fclairamb/solidping/server/internal/idp"
+	"github.com/fclairamb/solidping/server/internal/oauthstate"
 )
 
 const (
@@ -38,6 +39,9 @@ type flow struct {
 	ReturnTo      string `json:"returnTo"`
 	Nonce         string `json:"nonce"`
 	Verifier      string `json:"verifier"`
+	// BindingHash ties it to the browser that started it: the state alone says
+	// nothing about who opens the callback.
+	BindingHash string `json:"bindingHash"`
 	// TestUID is set for a test, Draft when it is the draft that is tested, and
 	// Fingerprint then says which draft.
 	TestUID     string `json:"testUid,omitempty"`
@@ -65,27 +69,49 @@ func (s *Service) getState(ctx context.Context, key string, value any) bool {
 	return raw != "" && json.Unmarshal([]byte(raw), value) == nil
 }
 
-// begin sends somebody to the provider, and returns the address to open.
-func (s *Service) begin(ctx context.Context, provider *idp.Provider, started *flow, loginHint string) (string, error) {
+// departure is a browser on its way to the provider.
+type departure struct {
+	// URL is the address to open, and binding what the browser has to keep.
+	URL     string
+	binding *oauthstate.SignInBinding
+}
+
+// begin sends somebody to the provider.
+func (s *Service) begin(
+	ctx context.Context, provider *idp.Provider, started *flow, loginHint string,
+) (*departure, error) {
 	request := idp.NewFlow()
 	started.Nonce, started.Verifier = request.Nonce, request.Verifier
 
 	target, err := s.client(started.OrgSlug == serverScope).AuthorizeURL(ctx, provider, request, loginHint)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
+
+	binding, bindingHash, err := oauthstate.NewSignInBinding(request.State, provider.RedirectURL)
+	if err != nil {
+		return nil, err
+	}
+
+	started.BindingHash = bindingHash
 
 	if err = s.putState(ctx, flowPrefix+request.State, started, flowTTL); err != nil {
-		return "", fmt.Errorf("keep the state: %w", err)
+		return nil, fmt.Errorf("keep the state: %w", err)
 	}
 
-	return target, nil
+	return &departure{URL: target, binding: binding}, nil
 }
 
-// finishFlow returns the request a callback answers. It only does so once.
-func (s *Service) finishFlow(ctx context.Context, connectionUID, state string) (*flow, error) {
+// finishFlow returns the request a callback answers. It only does so once, and
+// for the browser that started it: binding is what this one holds. Another
+// browser does not use the state up.
+func (s *Service) finishFlow(ctx context.Context, connectionUID, state, binding string) (*flow, error) {
 	var started flow
 	if state == "" || !s.getState(ctx, flowPrefix+state, &started) || started.ConnectionUID != connectionUID {
+		return nil, ErrUnknownFlow
+	}
+
+	if !oauthstate.BindingMatches(started.BindingHash, binding) {
 		return nil, ErrUnknownFlow
 	}
 
@@ -169,6 +195,8 @@ type TestResponse struct {
 type StartTestResponse struct {
 	UID string `json:"uid"`
 	URL string `json:"url"`
+
+	binding *oauthstate.SignInBinding
 }
 
 type storedTest struct {
@@ -234,7 +262,7 @@ func (s *Service) StartTest(ctx context.Context, orgSlug, returnTo string) (*Sta
 		return nil, fmt.Errorf("keep the test: %w", err)
 	}
 
-	return &StartTestResponse{UID: test.Response.UID, URL: target}, nil
+	return &StartTestResponse{UID: test.Response.UID, URL: target.URL, binding: target.binding}, nil
 }
 
 // GetTest returns what a test found.
@@ -487,14 +515,14 @@ func (s *Service) signInTarget(
 // they want to land.
 func (s *Service) StartSignIn(
 	ctx context.Context, connection *models.SSOConnection, org *models.Organization, returnTo, loginHint string,
-) (string, error) {
+) (*departure, error) {
 	if !connection.Active() {
-		return "", ErrNoConnection
+		return nil, ErrNoConnection
 	}
 
 	provider, err := s.provider(ctx, connection, false)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 
 	return s.begin(ctx, provider, &flow{

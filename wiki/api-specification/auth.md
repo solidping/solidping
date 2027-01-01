@@ -390,10 +390,13 @@ Auth: public
 Registered when a generic OIDC provider is configured. Both public.
 
 ### GET /api/v1/auth/oidc/login
-Begin the OIDC authorization-code flow (redirects to the provider).
+Begin the OIDC authorization-code flow (redirects to the provider). Sets a cookie
+that ties the sign-in to the browser. On another host than the base URL, redirects
+there first.
 
 ### GET /api/v1/auth/oidc/callback
-OIDC redirect target. Exchanges the code, provisions/links the user, and issues
+OIDC redirect target. Another browser than the one that started the sign-in gets
+`INVALID_STATE`. Exchanges the code, provisions/links the user, and issues
 SolidPing tokens.
 
 Group mapping (spec 2026-11-21-02): the groups are read from the validated ID
@@ -422,9 +425,12 @@ Public:
 - `POST /api/v1/auth/sso/lookup` `{email}`: the login URL of the connection of
   this domain. The answer never depends on whether the account exists.
 - `GET /api/v1/auth/sso/:uid/login`: starts a sign-in (`redirect_uri`, or `iss`,
-  `login_hint` and `target_link_uri` from a tile at the provider).
+  `login_hint` and `target_link_uri` from a tile at the provider). Sets a cookie
+  that ties the sign-in to the browser. On another host than the base URL,
+  redirects there first.
 - `GET /api/v1/auth/sso/:uid/callback`: a refusal goes back to the sign-in page
-  with `error=SSO_REFUSED&error_description=<reference>`.
+  with `error=SSO_REFUSED&error_description=<reference>`. Another browser than the
+  one that started the sign-in gets `error=INVALID_STATE`.
 - `GET /api/v1/auth/sso/link`: `{organization, provider, email}` of the link this
   browser has to confirm (cookie `sp_sso_link`, 15 minutes).
 

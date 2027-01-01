@@ -491,11 +491,27 @@ func runOIDCCallback(t *testing.T, opts callbackOpts) callbackRun {
 
 	returnTo := opts.returnTo("/d/orgs/" + org.Slug + "/checks")
 	handler := NewOIDCOAuthHandler(svc, svc.cfg)
-	loginPath := "/api/v1/auth/oidc/login?org=" + org.Slug
-	state := mintState(t, opts, handler.Login, loginPath, returnTo, func() (string, error) {
+	loginPath := "http://localhost:4000/api/v1/auth/oidc/login?org=" + org.Slug
+
+	var cookies []*http.Cookie
+
+	login := func(writer http.ResponseWriter, req *http.Request) error {
+		err := handler.Login(writer, req)
+		cookies = (&http.Response{Header: writer.Header()}).Cookies()
+
+		return err
+	}
+	state := mintState(t, opts, login, loginPath, returnTo, func() (string, error) {
 		flow := &idp.Flow{State: "fake-state"}
 
-		return flow.State, svc.storeOAuthState(ctx, flow, returnTo, org.Slug)
+		binding, err := svc.storeOAuthState(ctx, flow, returnTo, org.Slug)
+		if err == nil {
+			carrier := httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
+			keepBinding(carrier, binding)
+			cookies = carrier.Cookies()
+		}
+
+		return flow.State, err
 	})
 
 	// A provider repeats the nonce of the sign-in in its ID token.
@@ -506,8 +522,14 @@ func runOIDCCallback(t *testing.T, opts callbackOpts) callbackRun {
 	})
 	provider.tokenDown = opts.failExchange
 
-	rec := serveCallback(t, handler.Callback,
-		"/api/v1/auth/oidc/callback?code=mock&state="+url.QueryEscape(state))
+	callback := func(writer http.ResponseWriter, req *http.Request) error {
+		for _, cookie := range cookies {
+			req.AddCookie(cookie)
+		}
+
+		return handler.Callback(writer, req)
+	}
+	rec := serveCallback(t, callback, "/api/v1/auth/oidc/callback?code=mock&state="+url.QueryEscape(state))
 
 	return callbackRun{
 		rec: rec, db: svc.db, returnTo: returnTo, orgSlug: org.Slug,

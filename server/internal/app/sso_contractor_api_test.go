@@ -61,23 +61,26 @@ func (e *contractorEnv) asked(query string, claims map[string]any) *http.Cookie 
 
 	callback := e.provider.Visit(e.browse(e.login + query).String()).RequestURI()
 
-	req, err := http.NewRequestWithContext(e.t.Context(), http.MethodGet, e.ts.URL+callback, nil)
-	require.NoError(e.t, err)
+	landed, cookies := e.visit(e.cookies, callback)
+	require.Equal(e.t, "/d/sso-link", landed.Path)
 
-	browser := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-
-	resp, err := browser.Do(req)
-	require.NoError(e.t, err)
-	require.NoError(e.t, resp.Body.Close())
-	require.Equal(e.t, "/d/sso-link", resp.Header.Get("Location"))
-	require.Len(e.t, resp.Cookies(), 1)
-
-	cookie := resp.Cookies()[0]
+	cookie := cookieNamed(cookies, "sp_sso_link")
+	require.NotNil(e.t, cookie)
 	require.True(e.t, cookie.HttpOnly)
 	require.Equal(e.t, http.SameSiteLaxMode, cookie.SameSite)
 	require.Equal(e.t, linkPath, cookie.Path)
 
 	return cookie
+}
+
+func cookieNamed(cookies []*http.Cookie, prefix string) *http.Cookie {
+	for _, cookie := range cookies {
+		if strings.HasPrefix(cookie.Name, prefix) {
+			return cookie
+		}
+	}
+
+	return nil
 }
 
 // link calls the route of the pending link.
@@ -223,6 +226,32 @@ func TestSSOContractorConfirmsTheLink(t *testing.T) {
 	user, err := env.server.dbService.GetUser(t.Context(), env.dana.UID)
 	r.NoError(err)
 	r.Equal(contractorEmail, user.Email)
+}
+
+// Only the browser that started the sign-in can confirm the link: somebody who
+// signs in at the provider as dana cannot have dana open their callback.
+func TestSSOContractorLinkStaysInItsBrowser(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	env := newContractorEnv(t)
+	env.provider.SignInAs(person("mallory-1", contractorEmail))
+
+	callback := env.provider.Visit(env.browse(env.login).String()).RequestURI()
+
+	landed, cookies := env.elsewhere(callback)
+	r.Equal("INVALID_STATE", landed.Query().Get("error"))
+	r.Empty(cookies)
+
+	status, out := env.link(http.MethodGet, env.danaToken, cookieNamed(cookies, "sp_sso_link"))
+	r.Equal(http.StatusNotFound, status, out)
+
+	// Nobody exchanged the code, and the browser that started it still can.
+	landed, cookies = env.visit(env.cookies, callback)
+	r.Equal("/d/sso-link", landed.Path)
+
+	status, out = env.link(http.MethodPost, env.danaToken, cookieNamed(cookies, "sp_sso_link"))
+	r.Equal(http.StatusOK, status, out)
+	r.Equal(env.dana.UID, userUID(out))
 }
 
 // Another person of the provider with the same address is not dana, until dana

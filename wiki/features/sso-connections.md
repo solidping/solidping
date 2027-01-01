@@ -43,6 +43,15 @@ system for the server's. `SealStored` seals at startup, and with
   created it may not own the address.
 - **One callback per connection**, a state that names the connection, PKCE and a
   nonce. The nonce must come back: a provider that drops it is refused.
+- **A sign-in belongs to the browser that started it**, and so does a test. The state
+  keeps the hash of a random value, and the browser has the value in an HttpOnly
+  cookie named after the state (`sp_sso_state_<state>`, `oauthstate/signin.go`), so two
+  sign-ins at once both finish. A callback opened in another browser gets
+  `INVALID_STATE` before the code is exchanged, and does not use the state up. The
+  sign-in and the tests of the server's connection do the same.
+- **A sign-in starts on the host of the base URL**, where the provider answers: the
+  cookie has to be there. The login routes redirect to it once (`on_base_url`), and a
+  test asked from a page of another host is refused with the address to open (`auth/sign_in_host.go`).
 - **Nothing is used before a test sign-in succeeded.** New settings live in
   `draft_*` until `POST .../activate`. A new issuer or client ID drops the links.
 - **Every request to a provider goes through the egress guard**, with a timeout
@@ -90,7 +99,9 @@ its verified domains, and for nobody else without the holder's word.
   never makes them a member: somebody who was removed stays out.
 - **The holder confirms the link** from a session opened another way
   (`sso_identities.confirmed_at`). The pending link is in a state entry, and its
-  token only in an HttpOnly cookie: a link sent to somebody else confirms nothing.
+  token only in an HttpOnly cookie, which the callback sets. The callback only answers
+  the browser that started the sign-in (the `sp_sso_state_` cookie above), so neither
+  the page nor a callback sent to somebody else confirms anything.
   An account that leaves the domains loses a link that was not confirmed.
 - **The session opens one organization** (`SessionLimitGate`, 403
   `SSO_SESSION_LIMITED`), and nothing of the account: whoever runs the provider would

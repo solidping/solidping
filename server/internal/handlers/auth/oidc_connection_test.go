@@ -6,12 +6,14 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/idp"
+	"github.com/fclairamb/solidping/server/internal/oauthstate"
 )
 
 // refusals lists what the connection of the server kept.
@@ -27,6 +29,27 @@ func refusals(ctx context.Context, t *testing.T, svc *OIDCOAuthService) []*model
 	return list
 }
 
+// keepBinding gives the request of a callback the cookie its login set.
+func keepBinding(req *http.Request, binding *oauthstate.SignInBinding) {
+	login := httptest.NewRecorder()
+	binding.SetCookie(login, req, time.Minute)
+
+	answer := login.Result()
+	defer func() { _ = answer.Body.Close() }()
+
+	for _, cookie := range answer.Cookies() {
+		req.AddCookie(cookie)
+	}
+}
+
+// bindingValue is what the browser that started a sign-in holds.
+func bindingValue(ctx context.Context, binding *oauthstate.SignInBinding) string {
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
+	keepBinding(req, binding)
+
+	return req.Cookies()[0].Value
+}
+
 // TestOIDCSignInIsTiedToItsBrowser covers what the login sends and what the
 // callback asks for: a nonce in the ID token, a verifier with the code.
 func TestOIDCSignInIsTiedToItsBrowser(t *testing.T) {
@@ -37,7 +60,7 @@ func TestOIDCSignInIsTiedToItsBrowser(t *testing.T) {
 	svc, ctx := setupOIDCTestService(t, provider, nil)
 	org := setupOIDCTestOrg(ctx, t, svc)
 
-	target, err := svc.startLogin(ctx, "/d", org.Slug)
+	target, binding, err := svc.startLogin(ctx, "/d", org.Slug)
 	r.NoError(err)
 
 	sent, err := url.Parse(target)
@@ -45,7 +68,13 @@ func TestOIDCSignInIsTiedToItsBrowser(t *testing.T) {
 	r.Equal("S256", sent.Query().Get("code_challenge_method"))
 	r.NotEmpty(sent.Query().Get("nonce"))
 
-	state, err := svc.ValidateOAuthState(ctx, sent.Query().Get("state"))
+	// Another browser is refused, and does not use the state up.
+	for _, other := range []string{"", "of-another"} {
+		_, err = svc.ValidateOAuthState(ctx, sent.Query().Get("state"), other)
+		r.ErrorIs(err, ErrInvalidOAuthState)
+	}
+
+	state, err := svc.ValidateOAuthState(ctx, sent.Query().Get("state"), bindingValue(ctx, binding))
 	r.NoError(err)
 
 	// The ID token of another sign-in is refused, and the administrator sees why.
@@ -141,7 +170,8 @@ func TestOIDCProviderErrors(t *testing.T) {
 			r.NoError(err)
 
 			flow := idp.NewFlow()
-			r.NoError(svc.storeOAuthState(ctx, flow, "/d", org.Slug))
+			binding, err := svc.storeOAuthState(ctx, flow, "/d", org.Slug)
+			r.NoError(err)
 			test.query.Set("state", flow.State)
 
 			if test.forged {
@@ -151,6 +181,7 @@ func TestOIDCProviderErrors(t *testing.T) {
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequestWithContext(ctx, http.MethodGet,
 				"/api/v1/auth/oidc/callback?"+test.query.Encode(), nil)
+			keepBinding(req, binding)
 			r.NoError(NewOIDCOAuthHandler(svc, svc.cfg).Callback(rec, req))
 			r.Equal(http.StatusFound, rec.Code)
 

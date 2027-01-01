@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"net/http"
+	"net/http/cookiejar"
 	"strings"
 	"sync"
 	"testing"
@@ -19,14 +20,27 @@ import (
 type ssoEnv struct {
 	*scimEnv
 
+	// cookies are the ones of the browser of the test. Only browse and
+	// startTest send them: request is a client of the API.
+	cookies http.CookieJar
+
 	mutex sync.Mutex
 	zone  map[string][]string
+}
+
+func newCookies(t *testing.T) http.CookieJar {
+	t.Helper()
+
+	jar, err := cookiejar.New(nil)
+	require.NoError(t, err)
+
+	return jar
 }
 
 func newSSOEnv(t *testing.T) *ssoEnv {
 	t.Helper()
 
-	env := &ssoEnv{scimEnv: newSCIMEnv(t), zone: map[string][]string{}}
+	env := &ssoEnv{scimEnv: newSCIMEnv(t), cookies: newCookies(t), zone: map[string][]string{}}
 	env.server.sso.Resolver = &idp.Resolver{
 		LookupNS: func(context.Context, string) ([]string, error) { return []string{"ns1.acme.com"}, nil },
 		AskServer: func(_ context.Context, _, name string) ([]string, error) {

@@ -97,6 +97,8 @@ type OAuthState struct {
 	// empty in a state stored by a version before v0.81.
 	TokenNonce string `json:"tokenNonce,omitempty"`
 	Verifier   string `json:"verifier,omitempty"`
+	// BindingHash ties an OpenID Connect sign-in to the browser that started it.
+	BindingHash string `json:"bindingHash,omitempty"`
 }
 
 // SlackOAuthResult contains the result of a successful Slack OAuth flow.
