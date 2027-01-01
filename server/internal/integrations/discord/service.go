@@ -34,8 +34,6 @@ type IncidentService interface {
 	AcknowledgeIncidentFromDiscord(
 		ctx context.Context, orgUID, incidentUID string, actor models.ChatActor,
 	) (*models.Incident, error)
-	GetIncidentByUID(ctx context.Context, orgUID, incidentUID string) (*models.Incident, error)
-	GetCheckByUID(ctx context.Context, orgUID, checkUID string) (*models.Check, error)
 	AddCommentFromDiscord(
 		ctx context.Context, orgUID, incidentUID, text string, author *models.ChatAuthor, messageID string,
 	) (*models.Event, error)
@@ -737,27 +735,6 @@ func (s *Service) GetClient(_ context.Context, _ string) (*BotClient, error) {
 	}
 
 	return s.newBotClient(token), nil
-}
-
-// CountInstalledGuilds returns how many distinct guilds have the bot.
-func (s *Service) CountInstalledGuilds(ctx context.Context) (int, error) {
-	discordType := models.ConnectionTypeDiscord
-
-	// Empty OrganizationUID lists across ALL orgs — a genuinely global count.
-	conns, err := s.db.ListChannels(ctx, &models.ListIntegrationsFilter{Type: &discordType})
-	if err != nil {
-		return 0, fmt.Errorf("list discord channels: %w", err)
-	}
-
-	guilds := make(map[string]struct{}, len(conns))
-
-	for _, conn := range conns {
-		if guildID, ok := conn.Settings["guild_id"].(string); ok && guildID != "" {
-			guilds[guildID] = struct{}{}
-		}
-	}
-
-	return len(guilds), nil
 }
 
 // DiscordChannel is a destination entry returned by GetDestinations.

@@ -7,14 +7,8 @@
 // the dependency edge is the future hook for parent/child alert suppression —
 // which is why there is no separate "tunnel" resource type or credential store.
 //
-// Resolution happens server-side at EXECUTE time through a package-level
-// resolver (the checkkubernetes.ClientsetResolverFunc / checkfreeboxline
-// .ConnectionResolverFunc pattern), wired once in app/server.go. Deliberately
-// not via the dispatched job config: it keeps the checkers free of DB and
-// credential concerns, and it does not depend on the job-config merge path. When
-// deported agents grow tunnel support, private-region jobs will need the tunnel
-// config sealed into the dispatched job instead — hence Resolver is an
-// interface-shaped func that WithResolver can swap per execution context.
+// Package tunnel picks the resolver at execute time and calls LoadConfig and
+// Dial here; this package never decides which bastion a check goes through.
 package sshtunnel
 
 import (
@@ -48,11 +42,9 @@ const (
 // decision 10's failure classification: every one of them means "the tunnel
 // could not be established", never "the target behind it is down".
 var (
-	// ErrNotConfigured means no resolver was wired — a startup/test wiring bug.
-	ErrNotConfigured = errors.New("ssh tunnel: resolver is not configured")
 	// ErrNotAvailableOnAgent means a deported agent received a tunneled job with
 	// no unsealed tunnel snapshot for it (version skew, or a race with the
-	// dispatch-time drop). Distinct from ErrNotConfigured's wiring-bug flavor:
+	// dispatch-time drop). Not a wiring bug:
 	// the fix is allocating the SSH check to this agent's region (spec
 	// 2026-07-18-07, decision 7).
 	ErrNotAvailableOnAgent = errors.New(
@@ -151,64 +143,6 @@ type Decryptor interface {
 // stop dependents, and the dependent's regions are independent of the SSH
 // check's. Pooling is a deliberate follow-up.
 type Resolver func(ctx context.Context, orgUID, tunnelCheckUID string) (*Dialer, io.Closer, error)
-
-// ResolverFunc is the active resolver. Production wires it once at startup;
-// tests should prefer WithResolver(ctx, …) so parallel tests don't race over a
-// single global.
-//
-//nolint:gochecknoglobals // Mirrors checkkubernetes.ClientsetResolverFunc.
-var ResolverFunc Resolver
-
-type resolverCtxKeyType struct{}
-
-//nolint:gochecknoglobals // sentinel value for a context key
-var resolverCtxKey = resolverCtxKeyType{}
-
-// WithResolver returns a context carrying a resolver that takes precedence over
-// the package-level ResolverFunc. This is the seam a different execution
-// context (a deported agent that receives sealed tunnel config with its job
-// instead of reading the DB) swaps out.
-func WithResolver(ctx context.Context, resolver Resolver) context.Context {
-	return context.WithValue(ctx, resolverCtxKey, resolver)
-}
-
-// ResolverFrom returns the per-context resolver if set, otherwise the
-// package-level ResolverFunc (nil when neither is wired).
-func ResolverFrom(ctx context.Context) Resolver {
-	if resolver, ok := ctx.Value(resolverCtxKey).(Resolver); ok && resolver != nil {
-		return resolver
-	}
-
-	return ResolverFunc
-}
-
-// CarryResolver copies a per-context resolver override from src onto dst.
-//
-// The worker deliberately detaches its execution context from the job context
-// (a claimed check must finish even while the server shuts down), and detaching
-// drops every context value with it. Without carrying it across that boundary,
-// a resolver injected per-execution — the seam a deported agent uses to resolve
-// tunnels from sealed job config instead of the DB, and the seam tests use to
-// avoid racing over the global — would silently never be consulted, and the
-// global would answer instead. Returns dst unchanged when src has no override.
-func CarryResolver(src, dst context.Context) context.Context {
-	if resolver, ok := src.Value(resolverCtxKey).(Resolver); ok && resolver != nil {
-		return WithResolver(dst, resolver)
-	}
-
-	return dst
-}
-
-// Resolve establishes a tunnel through the given SSH check using whichever
-// resolver is active for ctx. It is the single entry point callers use.
-func Resolve(ctx context.Context, orgUID, tunnelCheckUID string) (*Dialer, io.Closer, error) {
-	resolver := ResolverFrom(ctx)
-	if resolver == nil {
-		return nil, nil, wrapErr("resolve", ErrNotConfigured)
-	}
-
-	return resolver(ctx, orgUID, tunnelCheckUID)
-}
 
 // NewResolver builds the production resolver: load the referenced check, assert
 // every tunnel-eligibility rule, decrypt its credentials, and dial the bastion.

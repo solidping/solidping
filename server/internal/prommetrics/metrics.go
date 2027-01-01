@@ -10,7 +10,6 @@ const (
 	labelStatus       = "status"
 	labelRegion       = "region"
 	labelOrganization = "organization"
-	labelEnabled      = "enabled"
 	labelWorkerUID    = "worker_uid"
 	labelBackend      = "backend"
 	labelOperation    = "operation"
@@ -181,15 +180,6 @@ var (
 		[]string{labelWorkerUID, labelRegion},
 	)
 
-	// WorkerJobsClaimed counts total jobs claimed by each worker.
-	WorkerJobsClaimed = prometheus.NewCounterVec(
-		prometheus.CounterOpts{
-			Name: "solidping_worker_jobs_claimed_total",
-			Help: "Total jobs claimed by worker",
-		},
-		[]string{labelWorkerUID, labelRegion},
-	)
-
 	// CheckLeaseHeld observes how long a worker held a check-job lease, from
 	// the claim to the release that follows the result (spec 2026-11-11-06).
 	// Compared with the lease the claim granted (max(period, timeout) +
@@ -213,24 +203,6 @@ var (
 			Help: "Check job lease releases refused because another worker had re-claimed the job, by region",
 		},
 		[]string{labelRegion},
-	)
-
-	// IncidentsActive tracks currently open incidents.
-	IncidentsActive = prometheus.NewGaugeVec(
-		prometheus.GaugeOpts{
-			Name: "solidping_incidents_active",
-			Help: "Currently open incidents",
-		},
-		[]string{labelOrganization},
-	)
-
-	// IncidentsTotal counts total incidents created.
-	IncidentsTotal = prometheus.NewCounterVec(
-		prometheus.CounterOpts{
-			Name: "solidping_incidents_total",
-			Help: "Total incidents created",
-		},
-		[]string{labelOrganization, labelCheckType},
 	)
 
 	// ChecksRateLimited counts check executions skipped because the
@@ -922,9 +894,8 @@ var (
 		WatchdogAnomalies, WatchdogStrandedJobs, WatchdogStaleIncidents,
 		WatchdogDetectorFailures, WatchdogLastRun,
 		CheckExecutions, CheckDuration, SchedulingDelay,
-		WorkersActive, RegionDark, ChecksStale, WorkerFreeRunners, CheckRunnerParked, WorkerJobsClaimed,
+		WorkersActive, RegionDark, ChecksStale, WorkerFreeRunners, CheckRunnerParked,
 		CheckLeaseHeld, CheckLeaseLost,
-		IncidentsActive, IncidentsTotal,
 		ChecksRateLimited,
 		HTTPRateLimited,
 		HTTPRequestDuration, HTTPRequestsTotal,

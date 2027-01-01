@@ -17,7 +17,6 @@ const (
 
 // Queue item kinds.
 const (
-	kindPage     = ""  // internal URL: fetched with GET, parsed when HTML
 	kindExternal = "x" // external URL: HEAD, GET fallback
 	kindSitemap  = "s" // internal URL listed by a sitemap
 )

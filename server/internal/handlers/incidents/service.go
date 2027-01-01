@@ -165,9 +165,6 @@ type AttachmentStore interface {
 	PutCheckScreenshot(
 		ctx context.Context, orgUID, checkUID string, image []byte, details models.JSONMap,
 	) (string, error)
-	// DeleteIncidentAttachments soft-deletes everything attached to the
-	// incident and reports how many rows changed.
-	DeleteIncidentAttachments(ctx context.Context, orgUID, incidentUID string) (int, error)
 	// DeleteIncidentAttachment soft-deletes ONE kind of attachment on the
 	// incident, so retiring the stale screenshot cannot take the path capture
 	// with it (or the other way round).

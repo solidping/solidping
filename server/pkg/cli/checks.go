@@ -22,12 +22,8 @@ var (
 	ErrCheckNotFound = errors.New("check not found")
 	// ErrFailedToListChecks is returned when listing checks fails.
 	ErrFailedToListChecks = errors.New("failed to list checks")
-	// ErrFailedToCreateCheck is returned when creating a check fails.
-	ErrFailedToCreateCheck = errors.New("failed to create check")
 	// ErrFailedToRemoveCheck is returned when removing a check fails.
 	ErrFailedToRemoveCheck = errors.New("failed to remove check")
-	// ErrAPIError is returned when an API call fails.
-	ErrAPIError = errors.New("API error")
 )
 
 // statusLabel renders a check status for the terminal: the wire value as-is,

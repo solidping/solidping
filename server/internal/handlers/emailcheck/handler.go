@@ -14,8 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
 	emailconfig "github.com/fclairamb/solidping/server/internal/checkers/checkemail/config"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/db"
@@ -459,11 +457,6 @@ func (h *Handler) recordResult(
 		return ErrCheckMissing
 	}
 
-	resultUID, err := uuid.NewV7()
-	if err != nil {
-		return err
-	}
-
 	from, messageID := senderAndMessageID(email)
 
 	if h.alreadyRecorded(ctx, check.OrganizationUID, check.UID, messageID, origin) {
@@ -502,7 +495,7 @@ func (h *Handler) recordResult(
 
 	now := time.Now()
 	result := &models.Result{
-		UID:             resultUID.String(),
+		UID:             models.NewResultUID(),
 		OrganizationUID: check.OrganizationUID,
 		CheckUID:        check.UID,
 		PeriodType:      "raw",

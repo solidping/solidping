@@ -1344,13 +1344,6 @@ type CheckSchedulingResponse struct {
 	DutyCyclePct int `json:"dutyCyclePct"`
 }
 
-// CheckStatus represents the current status of a check.
-type CheckStatus struct {
-	LastResult  *string    `json:"lastResult,omitempty"`
-	LastChecked *time.Time `json:"lastChecked,omitempty"`
-	Uptime24h   *float64   `json:"uptime24h,omitempty"`
-}
-
 // LastResultResponse represents the last execution result for a check.
 type LastResultResponse struct {
 	UID        string         `json:"uid"`

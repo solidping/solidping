@@ -10,7 +10,7 @@ import (
 )
 
 // ungroupedSortKeySentinel mirrors the COALESCE sentinel baked into
-// groupSortKeyExpr — ungrouped checks sort strictly last.
+// sqlbase.GroupSortKeyExpr — ungrouped checks sort strictly last.
 const ungroupedSortKeySentinel = int64(2147483647)
 
 // groupSortFixture seeds three groups (A sortOrder 0, B 10, C 20) plus two

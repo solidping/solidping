@@ -85,46 +85,6 @@ func ParseISO8601Duration(duration string) (time.Duration, error) {
 	return result, nil
 }
 
-// FormatISO8601Duration converts a time.Duration to an ISO 8601 duration string like "PT1M", "PT30S", "PT1H30M".
-// This is needed for cross-database compatibility (PostgreSQL and SQLite).
-// Only supports hours, minutes, and seconds.
-func FormatISO8601Duration(duration time.Duration) string {
-	// Build ISO 8601 duration string for formats like PT1H, PT30M, PT45S, PT1H30M45S
-	if duration == 0 {
-		return "PT0S"
-	}
-
-	var result strings.Builder
-	result.WriteString("PT")
-
-	remaining := duration
-
-	// Extract hours
-	hours := int(remaining.Hours())
-	if hours > 0 {
-		result.WriteString(strconv.Itoa(hours))
-		result.WriteString("H")
-		remaining -= time.Duration(hours) * time.Hour
-	}
-
-	// Extract minutes
-	minutes := int(remaining.Minutes())
-	if minutes > 0 {
-		result.WriteString(strconv.Itoa(minutes))
-		result.WriteString("M")
-		remaining -= time.Duration(minutes) * time.Minute
-	}
-
-	// Extract seconds
-	seconds := int(remaining.Seconds())
-	if seconds > 0 {
-		result.WriteString(strconv.Itoa(seconds))
-		result.WriteString("S")
-	}
-
-	return result.String()
-}
-
 // formatDurationAsInterval converts a time.Duration to HH:MM:SS format.
 // This format is compatible with both PostgreSQL intervals and SQLite storage.
 func formatDurationAsInterval(duration time.Duration) string {

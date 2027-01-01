@@ -240,14 +240,13 @@ solidping/
         models/                # Bun ORM models
         postgres/              # PostgreSQL driver and migrations
         sqlite/                # SQLite driver and migrations
-        dbctx/                 # Database context utilities
+        dbctx/                 # Change source carried by a context
       middleware/              # Auth, CORS, logging, Sentry
       email/                   # Email sending system
       notifier/                # Event notification (PG NOTIFY/LISTEN or in-memory)
       config/                  # koanf configuration
       regions/                 # Region definitions
       mcp/                     # Model Context Protocol server
-      state/                   # Application state management
       stats/                   # Statistics collection
       systemconfig/            # System-level configuration
       otelsetup/               # OpenTelemetry setup

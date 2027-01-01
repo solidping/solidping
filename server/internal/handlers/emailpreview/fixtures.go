@@ -32,7 +32,6 @@ const (
 	keyNotificationsURL = "NotificationsURL"
 	keySecurityURL      = "SecurityURL"
 	keyDashboardURL     = "DashboardURL"
-	keySubject          = "Subject"
 	keyName             = "Name"
 	// keyColor / colorReportGood keep the uptime-report day strip readable
 	// without repeating literals the linter counts.

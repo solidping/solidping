@@ -1,7 +1,6 @@
 package notifications
 
 import (
-	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -162,24 +161,6 @@ func (b *BurnInfo) projectedExhaustionTextIn(loc i18n.Locale) string {
 	}
 
 	return loc.Date(b.ProjectedExhaustion)
-}
-
-// WindowText names the two windows the rates cover.
-func (b *BurnInfo) WindowText() string {
-	return fmt.Sprintf("%s / %s", humanDuration(b.LongWindow), humanDuration(b.ShortWindow))
-}
-
-// SummaryLines is the shared three-line body every non-templated channel
-// appends, so a Slack message, a Discord embed and an SMS all say the same
-// three things in the same order.
-func (b *BurnInfo) SummaryLines() []string {
-	return []string{
-		fmt.Sprintf("Burn rate: %s over %s (%s over %s), threshold %s",
-			b.RateText(), humanDuration(b.LongWindow),
-			b.ShortRateText(), humanDuration(b.ShortWindow), b.ThresholdText()),
-		"Error budget remaining: " + b.BudgetRemainingText(),
-		"Projected exhaustion: " + b.ProjectedExhaustionText(),
-	}
 }
 
 // humanDuration renders a duration in the coarsest unit that stays honest:

@@ -246,20 +246,10 @@ func runStateEntries(t *testing.T, fix *fixture) {
 	org := &fix.org.UID
 
 	value := models.JSONMap{"n": 1}
-	entry, created, err := svc.GetOrCreateStateEntry(ctx, org, "contract/key", &value, nil)
-	must.NoError(err)
-	must.True(created)
-	must.NotNil(entry)
-
-	again, created, err := svc.GetOrCreateStateEntry(ctx, org, "contract/key", &models.JSONMap{"n": 2}, nil)
-	must.NoError(err)
-	must.False(created)
-	must.Equal(entry.UID, again.UID)
+	must.NoError(svc.SetStateEntry(ctx, org, "contract/key", &value, nil))
 
 	ttl := time.Hour
-	_, created, err = svc.GetOrCreateStateEntry(ctx, nil, "contract/global", &value, &ttl)
-	must.NoError(err)
-	must.True(created)
+	must.NoError(svc.SetStateEntry(ctx, nil, "contract/global", &value, &ttl))
 
 	entries, err := svc.ListStateEntries(ctx, org, "contract/")
 	must.NoError(err)

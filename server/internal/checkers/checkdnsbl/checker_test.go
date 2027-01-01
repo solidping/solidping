@@ -11,6 +11,7 @@ import (
 
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkdnsbl/config"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/checkers/dnsblquery"
 )
 
 // fakeLookuper is a map-backed hostLookuper for tests. The map is keyed by the
@@ -518,7 +519,7 @@ func TestIsDNSBLErrorCode(t *testing.T) {
 			t.Parallel()
 
 			r := require.New(t)
-			r.Equal(tt.want, isDNSBLErrorCode(tt.in))
+			r.Equal(tt.want, dnsblquery.IsErrorCode(tt.in))
 		})
 	}
 }

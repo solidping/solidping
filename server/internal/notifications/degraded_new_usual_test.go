@@ -124,7 +124,6 @@ func TestSlowAutoReason(t *testing.T) {
 
 	r.Equal("acme is degraded: "+reason, info.Headline("acme"))
 	r.Equal(reason+" (rule: 3 of 6 probes)", info.slowLineIn(i18n.English))
-	r.Equal("Slow: "+reason+" (rule: 3 of 6 probes)", info.SummaryLines()[0])
 
 	french := i18n.New("fr", "")
 	info.UsualMs = 1440

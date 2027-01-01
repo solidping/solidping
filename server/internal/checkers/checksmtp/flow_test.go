@@ -19,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/checkers/maildial"
 	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
@@ -326,22 +327,27 @@ func TestExecuteImplicitTLS(t *testing.T) {
 	t.Parallel()
 
 	// Implicit TLS is chosen by port 465 only, so the fake cannot be used on an
-	// ephemeral port: exercise the dial helper directly instead.
+	// ephemeral port: dial the way the check does instead.
 	cert := selfSigned(t)
 	port := (&flowServer{implicitTLS: true, cert: cert}).start(t)
 	target := fmt.Sprintf("127.0.0.1:%d", port)
 
-	c := &SMTPChecker{}
 	dialer := checkerdef.GuardDialerOr(context.Background(), &net.Dialer{})
 
-	conn, _, err := c.dial(context.Background(), dialer, target, "acme.test", true, false)
+	conn, _, err := maildial.Dial(context.Background(), dialer, maildial.Options{
+		Target: target, ServerName: "acme.test", ImplicitTLS: true,
+	})
 	require.NoError(t, err)
 	_ = conn.Close()
 
-	_, _, err = c.dial(context.Background(), dialer, target, "acme.test", true, true)
+	_, _, err = maildial.Dial(context.Background(), dialer, maildial.Options{
+		Target: target, ServerName: "acme.test", ImplicitTLS: true, TLSVerify: true,
+	})
 	require.ErrorContains(t, err, "TLS handshake failed")
 
 	plainPort := (&flowServer{}).start(t)
-	_, _, err = c.dial(context.Background(), dialer, fmt.Sprintf("127.0.0.1:%d", plainPort), "x", true, false)
+	_, _, err = maildial.Dial(context.Background(), dialer, maildial.Options{
+		Target: fmt.Sprintf("127.0.0.1:%d", plainPort), ServerName: "x", ImplicitTLS: true,
+	})
 	require.ErrorContains(t, err, "TLS handshake failed")
 }

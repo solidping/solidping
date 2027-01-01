@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CheckPicker } from "@/components/shared/check-picker";
-import { formatCyclePath } from "@/components/shared/dependency-cycle-path";
+import { formatCyclePath } from "@/lib/dependency-cycle-path";
 import {
   DependencyEmptyRow,
   DependencyRow,

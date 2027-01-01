@@ -251,7 +251,6 @@ func TestDeliverWarnsWhenTheRecipientHasNoRoute(t *testing.T) {
 
 	report := opsnotify.DeliverToUser(t.Context(), e.deps(), e.log, bob.UID, testNotice())
 
-	r.True(report.Undeliverable())
 	r.Zero(report.Delivered)
 
 	logs := e.logs.String()
@@ -270,7 +269,7 @@ func TestDeliverWarnsWhenTheRecipientDoesNotExist(t *testing.T) {
 
 	report := opsnotify.DeliverToUser(t.Context(), e.deps(), e.log, "does-not-exist", testNotice())
 
-	r.True(report.Undeliverable())
+	r.Zero(report.Delivered)
 	r.Contains(e.logs.String(), "undeliverable")
 }
 

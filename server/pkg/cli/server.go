@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"os"
 	"strconv"
 
@@ -10,13 +9,6 @@ import (
 
 	"github.com/fclairamb/solidping/server/pkg/cli/output"
 	"github.com/fclairamb/solidping/server/pkg/client"
-)
-
-var (
-	// ErrServerUnhealthy is returned when the server is unhealthy.
-	ErrServerUnhealthy = errors.New("server is unhealthy")
-	// ErrFailedToGetVersion is returned when getting version fails.
-	ErrFailedToGetVersion = errors.New("failed to get version")
 )
 
 // serverHealthAction handles the health check command.

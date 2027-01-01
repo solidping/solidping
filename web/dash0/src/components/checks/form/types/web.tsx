@@ -7,6 +7,7 @@ import { getFieldError } from "@/hooks/use-check-validation";
 import type { CheckTypeModule } from "./index";
 import type { CheckConfig, CheckTypeFieldsProps, FieldErrors } from "./common";
 import { getConfigField, validationMessage } from "./common";
+import { TextField } from "./text-field";
 import { fieldErrorId, fieldErrorProps } from "./field-error";
 
 // ── WebSocket ──
@@ -60,28 +61,22 @@ function WebsocketFields({
           <p id={fieldErrorId("url")} className="text-xs text-destructive">{getFieldError(errors, "url")}</p>
         )}
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="wsSend">{t("web.sendOptional")}</Label>
-        <Input
-          id="wsSend"
-          type="text"
-          placeholder="hello"
-          value={state.send}
-          onChange={(e) => onChange({ ...state, send: e.target.value })}
-          data-testid="check-ws-send-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="wsExpect">{t("web.expectedPatternOptional")}</Label>
-        <Input
-          id="wsExpect"
-          type="text"
-          placeholder="hello"
-          value={state.expect}
-          onChange={(e) => onChange({ ...state, expect: e.target.value })}
-          data-testid="check-ws-expect-input"
-        />
-      </div>
+      <TextField
+        id="wsSend"
+        label={t("web.sendOptional")}
+        placeholder="hello"
+        value={state.send}
+        data-testid="check-ws-send-input"
+        onChange={(send) => onChange({ ...state, send })}
+      />
+      <TextField
+        id="wsExpect"
+        label={t("web.expectedPatternOptional")}
+        placeholder="hello"
+        value={state.expect}
+        data-testid="check-ws-expect-input"
+        onChange={(expect) => onChange({ ...state, expect })}
+      />
     </>
   );
 }

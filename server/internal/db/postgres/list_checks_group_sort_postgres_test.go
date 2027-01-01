@@ -11,7 +11,7 @@ import (
 )
 
 // ungroupedSortKeySentinel mirrors the COALESCE sentinel baked into
-// groupSortKeyExpr — ungrouped checks sort strictly last.
+// sqlbase.GroupSortKeyExpr — ungrouped checks sort strictly last.
 const ungroupedSortKeySentinel = int64(2147483647)
 
 // groupSortFixturePG mirrors the SQLite fixture: three groups (A sortOrder 0,

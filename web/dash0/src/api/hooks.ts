@@ -2666,14 +2666,6 @@ export function useDeleteCheck(org: string) {
   });
 }
 
-// Check Export/Import types
-export interface ExportDocument {
-  version: number;
-  exportedAt: string;
-  organization: string;
-  checks: ExportCheck[];
-}
-
 export interface ExportCheck {
   name: string;
   slug: string;
@@ -3562,31 +3554,6 @@ async function fetchResultTier(
 }
 
 /**
- * Fetches all result pages by following cursors until exhausted, as ONE query.
- *
- * @deprecated Retained deliberately, with no in-repo callers. Every caller moved
- * to `useResultTiers` when spec 2026-08-22-04 split the chart fetch at the
- * raw/rollup boundary; a single query naming both sides matches neither partial
- * index on `results` and sequentially scans the largest table in the system. Use
- * this only for a genuinely single-tier window (or none at all) — if you are
- * about to pass `periodType: "raw,hour"`, you want `useResultTiers` instead.
- */
-export function useAllResults(
-  org: string,
-  options?: ResultsQueryOptions & { refetchInterval?: number },
-) {
-  const { refetchInterval, ...queryOptions } = options || {};
-  return useQuery({
-    queryKey: ["allResults", org, queryOptions],
-    queryFn: async () => ({
-      data: await fetchAllResultPages(org, queryOptions),
-    }),
-    enabled: !!org,
-    refetchInterval,
-  });
-}
-
-/**
  * Runs one `useAllResults`-shaped paginated walk per aggregation tier, **in
  * parallel**, and merges the pages back into the single descending sequence a
  * combined query would have returned.
@@ -4342,22 +4309,6 @@ export function useIncidentNotifications(
       return response.data || [];
     },
     enabled: !!org && !!incidentUid,
-  });
-}
-
-export function useIncidentNotification(
-  org: string,
-  incidentUid: string,
-  notifUid: string,
-) {
-  return useQuery<IncidentNotification>({
-    queryKey: ["incidentNotification", org, incidentUid, notifUid],
-    queryFn: () =>
-      apiFetch<IncidentNotification>(
-        `/api/v1/orgs/${org}/incidents/${incidentUid}/notifications/${notifUid}`,
-      ),
-    enabled: !!org && !!incidentUid && !!notifUid,
-    staleTime: Infinity,
   });
 }
 
@@ -5494,20 +5445,6 @@ export function useDeleteStatusPageSubscriber(
   });
 }
 
-// Section hooks
-export function useStatusPageSections(org: string, statusPageUid: string) {
-  return useQuery({
-    queryKey: ["statusPageSections", org, statusPageUid],
-    queryFn: async () => {
-      const response = await apiFetch<{ data?: StatusPageSection[] }>(
-        `/api/v1/orgs/${org}/status-pages/${statusPageUid}/sections`,
-      );
-      return response.data || [];
-    },
-    enabled: !!org && !!statusPageUid,
-  });
-}
-
 export function useCreateSection(org: string, statusPageUid: string) {
   const queryClient = useQueryClient();
 
@@ -5569,24 +5506,6 @@ export function useDeleteSection(org: string, statusPageUid: string) {
         queryKey: ["statusPage", org, statusPageUid],
       });
     },
-  });
-}
-
-// Resource hooks
-export function useStatusPageResources(
-  org: string,
-  statusPageUid: string,
-  sectionUid: string,
-) {
-  return useQuery({
-    queryKey: ["statusPageResources", org, statusPageUid, sectionUid],
-    queryFn: async () => {
-      const response = await apiFetch<{ data?: StatusPageResource[] }>(
-        `/api/v1/orgs/${org}/status-pages/${statusPageUid}/sections/${sectionUid}/resources`,
-      );
-      return response.data || [];
-    },
-    enabled: !!org && !!statusPageUid && !!sectionUid,
   });
 }
 
@@ -6869,15 +6788,6 @@ export function useCredentialsEncryptionDisabled(enabled: boolean) {
   });
 }
 
-// Server hooks
-export function useHealth() {
-  return useQuery({
-    queryKey: ["health"],
-    queryFn: () => apiFetch<{ status?: string }>("/api/mgmt/health"),
-    refetchInterval: 30000,
-  });
-}
-
 export function useVersion() {
   return useQuery({
     queryKey: ["version"],
@@ -7838,25 +7748,6 @@ export function useDeleteOnCallSchedule(org: string) {
   });
 }
 
-export function useCreateOnCallOverride(org: string, uid: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (request: CreateOnCallOverrideRequest) =>
-      apiFetch<OnCallOverride>(
-        `/api/v1/orgs/${org}/on-call-schedules/${uid}/overrides`,
-        { method: "POST", body: JSON.stringify(request) },
-      ),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["onCallSchedules", org, uid, "overrides"],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["onCallSchedules", org, uid, "preview"],
-      });
-    },
-  });
-}
-
 export function useDeleteOnCallOverride(org: string, uid: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -7984,72 +7875,6 @@ export interface UpdateSeverityRequest {
   description?: string;
   channels?: string[];
   isDefault?: boolean;
-}
-
-export function useSeverities(org: string) {
-  return useQuery({
-    queryKey: ["severities", org],
-    queryFn: async () => {
-      const response = await apiFetch<{ data?: Severity[] }>(
-        `/api/v1/orgs/${org}/severities`,
-      );
-      return response.data || [];
-    },
-    enabled: !!org,
-  });
-}
-
-export function useSeverity(org: string, identifier: string) {
-  return useQuery({
-    queryKey: ["severity", org, identifier],
-    queryFn: () =>
-      apiFetch<Severity>(`/api/v1/orgs/${org}/severities/${identifier}`),
-    enabled: !!org && !!identifier,
-  });
-}
-
-export function useCreateSeverity(org: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (request: CreateSeverityRequest) =>
-      apiFetch<Severity>(`/api/v1/orgs/${org}/severities`, {
-        method: "POST",
-        body: JSON.stringify(request),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["severities", org] });
-    },
-  });
-}
-
-export function useUpdateSeverity(org: string, identifier: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (request: UpdateSeverityRequest) =>
-      apiFetch<Severity>(`/api/v1/orgs/${org}/severities/${identifier}`, {
-        method: "PATCH",
-        body: JSON.stringify(request),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["severities", org] });
-      queryClient.invalidateQueries({
-        queryKey: ["severity", org, identifier],
-      });
-    },
-  });
-}
-
-export function useDeleteSeverity(org: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (identifier: string) =>
-      apiFetch<void>(`/api/v1/orgs/${org}/severities/${identifier}`, {
-        method: "DELETE",
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["severities", org] });
-    },
-  });
 }
 
 export interface EscalationPolicy {
@@ -11335,34 +11160,6 @@ export interface IncidentPublication {
    * page (and a TV board) claiming trouble with every check up.
    */
   stale?: boolean;
-}
-
-export function useIncidentPublications(
-  org: string,
-  statusPageUid: string,
-  options?: { activeOnly?: boolean; staleOnly?: boolean; refetchInterval?: number },
-) {
-  return useQuery({
-    queryKey: [
-      "incidentPublications",
-      org,
-      statusPageUid,
-      options?.activeOnly,
-      options?.staleOnly,
-    ],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (options?.activeOnly) params.set("active", "true");
-      if (options?.staleOnly) params.set("stale", "true");
-      const query = params.toString();
-      const response = await apiFetch<{ data?: IncidentPublication[] }>(
-        `/api/v1/orgs/${org}/status-pages/${statusPageUid}/incidents${query ? `?${query}` : ""}`,
-      );
-      return response.data || [];
-    },
-    enabled: !!org && !!statusPageUid,
-    refetchInterval: options?.refetchInterval,
-  });
 }
 
 /** One open publication whose incident has recovered, with the page it sits on. */

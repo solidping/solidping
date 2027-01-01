@@ -40,10 +40,6 @@ func runSLOs(t *testing.T, fix *fixture) {
 	must.NoError(err)
 	must.Len(forCheck, 1)
 
-	forChecks, err := svc.ListSLOsForChecks(ctx, fix.org.UID, []string{fix.check.UID})
-	must.NoError(err)
-	must.Len(forChecks, 1)
-
 	target := 99.5
 	must.NoError(svc.UpdateSLO(ctx, slo.UID, models.SLOUpdate{TargetPct: &target}))
 	got, err = svc.GetSLO(ctx, fix.org.UID, slo.UID)

@@ -216,13 +216,6 @@ func isExcluded(path string) bool {
 	return false
 }
 
-// extractIPFromXFF and extractIP delegate to the shared trusted-proxy
-// resolution in handlers/base, so the rate limiter and the handlers that
-// record a client IP (device-flow requester, spec 2026-10-27-01) agree.
-func extractIPFromXFF(xff string, trustedProxies int) string {
-	return base.ExtractIPFromXFF(xff, trustedProxies)
-}
-
 func extractIP(req *http.Request, trustedProxies int) string {
 	return base.ExtractTrustedClientIP(req, trustedProxies)
 }

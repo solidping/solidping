@@ -11,9 +11,8 @@ import "github.com/fclairamb/solidping/server/internal/db/models"
 
 // Common secret-key constants.
 const (
-	providerKeyClientSecret = "client_secret"
-	secretKeyAuthToken      = "auth_token"
-	secretKeyToken          = "token"
+	secretKeyAuthToken = "auth_token"
+	secretKeyToken     = "token"
 )
 
 // connectionSecretFields enumerates the secret JSON keys for each
@@ -100,33 +99,6 @@ var connectionSecretFields = map[models.ConnectionType][]string{
 // declared", which is the safe default (encryption opt-in per type).
 func ConnectionSecretFields(connType models.ConnectionType) []string {
 	fields, ok := connectionSecretFields[connType]
-	if !ok {
-		return nil
-	}
-
-	out := make([]string, len(fields))
-	copy(out, fields)
-
-	return out
-}
-
-// providerSecretFields enumerates the secret keys for each
-// OrganizationProvider.Metadata shape. OAuth client secrets dominate this
-// list — once stored, the dashboard never echoes them back.
-//
-//nolint:gochecknoglobals // registry of secret-key declarations; treated as a constant lookup table
-var providerSecretFields = map[models.ProviderType][]string{
-	models.ProviderTypeGoogle:    {providerKeyClientSecret},
-	models.ProviderTypeGitHub:    {providerKeyClientSecret},
-	models.ProviderTypeGitLab:    {providerKeyClientSecret},
-	models.ProviderTypeMicrosoft: {providerKeyClientSecret},
-	models.ProviderTypeOIDC:      {providerKeyClientSecret},
-}
-
-// ProviderSecretFields returns the secret keys for a provider type. Same
-// nil-on-unknown contract as ConnectionSecretFields.
-func ProviderSecretFields(providerType models.ProviderType) []string {
-	fields, ok := providerSecretFields[providerType]
 	if !ok {
 		return nil
 	}

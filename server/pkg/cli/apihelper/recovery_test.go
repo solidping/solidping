@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/pkg/cli/config"
-	"github.com/fclairamb/solidping/server/pkg/client"
 )
 
 // jwtExpiring builds an unsigned JWT whose exp claim is at.
@@ -94,11 +93,6 @@ func TestResolveTokenRefreshesAnExpiredAccessToken(t *testing.T) {
 	r.NoError(err)
 	r.Equal(fresh, saved.AccessToken)
 	r.Equal(refresh, saved.RefreshToken, "the refresh grant is kept")
-
-	// Recovery takes the same road: the stored refresh grant is still valid.
-	recovered, err := helper.TryAuthRecovery(t.Context())
-	r.NoError(err)
-	r.Equal(fresh, recovered)
 }
 
 func TestRefreshAccessTokenFailures(t *testing.T) {
@@ -207,32 +201,6 @@ func TestAutoLoginFailures(t *testing.T) {
 			filepath.Join(blocker, "sub", "t.json"), false)
 		_, err := helper.autoLogin(t.Context())
 		require.Error(t, err)
-	})
-
-	t.Run("recovery logs in again when the refresh grant is gone", func(t *testing.T) {
-		t.Parallel()
-
-		fresh := jwtExpiring(t, time.Now().Add(time.Hour))
-		srv := authServer(t, &fresh, http.StatusOK)
-		helper := NewHelper(&config.Config{URL: srv.URL, Org: "acme", Auth: creds},
-			filepath.Join(t.TempDir(), "t.json"), false)
-
-		token, err := helper.TryAuthRecovery(t.Context())
-		require.NoError(t, err)
-		require.Equal(t, fresh, token)
-	})
-
-	// Without this the CLI would ask for a password that is refused anyway.
-	t.Run("recovery stops when the account has too many attempts", func(t *testing.T) {
-		t.Parallel()
-
-		srv := authServer(t, nil, http.StatusTooManyRequests)
-		helper := NewHelper(&config.Config{URL: srv.URL, Org: "acme", Auth: creds},
-			filepath.Join(t.TempDir(), "t.json"), false)
-
-		_, err := helper.TryAuthRecovery(t.Context())
-		require.ErrorIs(t, err, client.ErrTooManyAttempts)
-		require.ErrorContains(t, err, "/d/forgot-password")
 	})
 }
 

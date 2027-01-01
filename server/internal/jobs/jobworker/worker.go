@@ -13,7 +13,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/uptrace/bun"
 
 	"github.com/fclairamb/solidping/server/internal/app/services"
@@ -815,14 +814,8 @@ func (w *JobWorker) reportStats(reported stats.ReportedStats) {
 		status = int(models.ResultStatusDown)
 	}
 
-	resultUID, err := uuid.NewV7()
-	if err != nil {
-		w.logger.Error("Failed to generate result UID for self-stats", "error", err)
-		return
-	}
-
 	result := &models.Result{
-		UID:             resultUID.String(),
+		UID:             models.NewResultUID(),
 		OrganizationUID: w.defaultOrgUID,
 		CheckUID:        w.internalCheckUID,
 		PeriodType:      models.PeriodTypeRaw,

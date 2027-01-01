@@ -18,9 +18,6 @@ const (
 	// fan-out scan may be split into. 4096 chunks × 4096 addresses = 16,777,216 addresses
 	// (exactly one /8). A /7 (8192 chunks) exceeds the ceiling and is rejected.
 	MaxScanChunks = 4096
-
-	// ErrCodeRangeTooLarge is the error code returned when the CIDRs expand to more than MaxAddresses.
-	ErrCodeRangeTooLarge = "DISCOVERY_RANGE_TOO_LARGE"
 )
 
 // ErrRangeTooLarge is returned when the total address count across all CIDRs exceeds MaxAddresses.

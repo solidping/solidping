@@ -45,6 +45,22 @@ promote it to a column then, with a backfill, rather than pre-paying for it.
 Indexes should have the name `${table}_${columns}_idx`, the columns should not contain `_uid`.
 So for example `incidents_organization`.
 
+# Where a query lives: shared or per engine
+
+`server/internal/db/sqlbase` holds every `db.Service` method that is the same on
+PostgreSQL and SQLite. Both `postgres.Service` and `sqlite.Service` embed its
+`Store`. Write a new query there, once.
+
+A query belongs to `db/postgres` and `db/sqlite`, written twice, only when its SQL
+depends on the engine: JSON and date functions, casts (`uid::text`), row locks,
+`ILIKE`. Then:
+
+- `Store` cannot call a method of the backend that embeds it, so a method that
+  needs an engine-specific one is written twice as well.
+- Share what surrounds the difference: the backends call the exported helpers of
+  `sqlbase` (`ApplyChecksFilter`, `ApplyResultsFilter`).
+- `db/dbcontract` runs the same test on both engines: add one for the new method.
+
 # Migrations
 
 ## One migration per release

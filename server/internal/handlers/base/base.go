@@ -38,19 +38,11 @@ const (
 	ErrorCodeUserNotFound            ErrorCode = "USER_NOT_FOUND"
 	ErrorCodeCheckNotFound           ErrorCode = "CHECK_NOT_FOUND"
 	ErrorCodeIntegrationNotFound     ErrorCode = "INTEGRATION_NOT_FOUND"
-	// ErrorCodeChannelNotFound is the prior name of ErrorCodeIntegrationNotFound,
-	// kept as a deprecated alias for one release cycle. PR-E removes it.
-	ErrorCodeChannelNotFound     ErrorCode = ErrorCodeIntegrationNotFound
-	ErrorCodeInvalidCredentials  ErrorCode = "INVALID_CREDENTIALS"
-	ErrorCodeInvalidToken        ErrorCode = "INVALID_TOKEN"
-	ErrorCodeNoToken             ErrorCode = "NO_TOKEN"
-	ErrorCodeInvalidOrg          ErrorCode = "INVALID_ORG"
-	ErrorCodeTokenNotFound       ErrorCode = "TOKEN_NOT_FOUND"
-	ErrorCodeOAuthFailed         ErrorCode = "OAUTH_FAILED"
-	ErrorCodeInvalidState        ErrorCode = "INVALID_STATE"
-	ErrorCodeEmailNotVerified    ErrorCode = "EMAIL_NOT_VERIFIED"
-	ErrorCodeTokenExchangeFailed ErrorCode = "TOKEN_EXCHANGE_FAILED"
-	ErrorCodeStatusPageNotFound  ErrorCode = "STATUS_PAGE_NOT_FOUND"
+	ErrorCodeInvalidCredentials      ErrorCode = "INVALID_CREDENTIALS"
+	ErrorCodeInvalidToken            ErrorCode = "INVALID_TOKEN"
+	ErrorCodeNoToken                 ErrorCode = "NO_TOKEN"
+	ErrorCodeTokenNotFound           ErrorCode = "TOKEN_NOT_FOUND"
+	ErrorCodeStatusPageNotFound      ErrorCode = "STATUS_PAGE_NOT_FOUND"
 	// ErrorCodeStatusPageLocked accompanies the 401 a password-protected
 	// status page answers with until the visitor unlocks it (spec
 	// 2026-08-21-07). It is deliberately NOT ErrorCodeUnauthorized: status0
@@ -83,7 +75,6 @@ const (
 	ErrorCodeReportScheduleNotFound    ErrorCode = "REPORT_SCHEDULE_NOT_FOUND"
 	ErrorCodeInvalid2FACode            ErrorCode = "INVALID_2FA_CODE"
 	ErrorCodeInvalidRecoveryCode       ErrorCode = "INVALID_RECOVERY_CODE"
-	ErrorCode2FARequired               ErrorCode = "2FA_REQUIRED"
 	ErrorCodeEmailInboxNotConfigured   ErrorCode = "EMAIL_INBOX_NOT_CONFIGURED"
 	ErrorCodeEmailInboxDisabled        ErrorCode = "EMAIL_INBOX_DISABLED"
 	ErrorCodeEmailInboxTestFailed      ErrorCode = "EMAIL_INBOX_TEST_FAILED"
@@ -106,8 +97,6 @@ const (
 	ErrorCodeDependencyInvalidKind     ErrorCode = "DEPENDENCY_INVALID_KIND"
 	ErrorCodeEntitlementExceeded       ErrorCode = "ENTITLEMENT_EXCEEDED"
 	ErrorCodeQuotaExceeded             ErrorCode = "QUOTA_EXCEEDED"
-	ErrorCodeFeatureNotEntitled        ErrorCode = "FEATURE_NOT_ENTITLED"
-	ErrorCodeEntitlementsStale         ErrorCode = "ENTITLEMENTS_STALE"
 	ErrorCodePasskeyNotFound           ErrorCode = "PASSKEY_NOT_FOUND"
 	ErrorCodePasskeyVerificationFailed ErrorCode = "PASSKEY_VERIFICATION_FAILED"
 	ErrorCodePasskeySessionExpired     ErrorCode = "PASSKEY_SESSION_EXPIRED"

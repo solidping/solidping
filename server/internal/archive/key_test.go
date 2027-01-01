@@ -59,14 +59,14 @@ func TestFileIDLayout(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, ok := archive.FileID(check, tc.period, tc.start)
-			require.True(t, ok)
-			require.Equal(t, tc.want, got)
+			fileID := archive.HourFileID
+			if tc.period == models.PeriodTypeDay {
+				fileID = archive.DayFileID
+			}
+
+			require.Equal(t, tc.want, fileID(check, tc.start))
 		})
 	}
-
-	_, ok := archive.FileID(check, models.PeriodTypeMonth, time.Now())
-	require.False(t, ok, "the day to month compaction is not archived")
 }
 
 func TestFileIDRoundTripThroughStoragePath(t *testing.T) {

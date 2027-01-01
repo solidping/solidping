@@ -229,11 +229,6 @@ func (s *Service) SetNow(now func() time.Time) {
 	}
 }
 
-// Now returns the service's current time.
-func (s *Service) Now() time.Time {
-	return s.now()
-}
-
 // Evaluate runs every detector and collects their anomalies.
 //
 // Detector independence is the contract: each runs in its own call, and a

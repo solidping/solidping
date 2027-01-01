@@ -12,16 +12,6 @@ import (
 	"github.com/fclairamb/solidping/server/internal/heartbeatpush"
 )
 
-// ErrBeatRejected is the ONE error every push-transport rejection returns.
-//
-// It is deliberately undifferentiated. A caller must not be able to tell an
-// unknown organization from an unknown check from a wrong token from a bad MAC
-// from a replayed counter — otherwise the listener becomes an oracle that
-// enumerates which checks exist and confirms when a guessed token is close.
-// The reason is recorded in the server's own debug log and in the per-outcome
-// Prometheus counters, never on the wire.
-var ErrBeatRejected = errors.New("beat rejected")
-
 // HandleBeat verifies and records one beat that arrived over an embedded push
 // transport (transport is "tcp" or "udp"). remoteAddr is the source address,
 // kept for forensics only — a UDP source address is spoofable and is never

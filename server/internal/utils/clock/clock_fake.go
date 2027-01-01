@@ -1,46 +1,34 @@
 package clock
 
 import (
+	"sync"
 	"time"
-
-	"github.com/jonboulle/clockwork"
 )
 
-// Fake is a test Clock implementation that wraps clockwork.FakeClock.
-// Use NewFake to create an instance, and Advance to move time forward.
-// Goroutines blocked on After or Sleep will be woken when their deadline
-// is passed by Advance.
+// Fake is a test Clock that only moves when Advance is called.
+// It is safe for concurrent use.
 type Fake struct {
-	fake *clockwork.FakeClock
+	mu  sync.RWMutex
+	now time.Time
 }
 
 // NewFake creates a new Fake clock starting at start.
 func NewFake(start time.Time) *Fake {
-	return &Fake{fake: clockwork.NewFakeClockAt(start)}
+	return &Fake{now: start}
 }
 
-// Advance moves the fake clock forward by d, waking any goroutines
-// blocked on After or Sleep whose deadline has been passed.
+// Advance moves the fake clock forward by d.
 func (f *Fake) Advance(d time.Duration) {
-	f.fake.Advance(d)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.now = f.now.Add(d)
 }
 
 // Now returns the current fake time.
 func (f *Fake) Now() time.Time {
-	return f.fake.Now()
-}
+	f.mu.RLock()
+	defer f.mu.RUnlock()
 
-// Since returns the elapsed fake time since t.
-func (f *Fake) Since(t time.Time) time.Duration {
-	return f.fake.Now().Sub(t)
-}
-
-// After returns a channel that fires after d of fake time has elapsed.
-func (f *Fake) After(d time.Duration) <-chan time.Time {
-	return f.fake.After(d)
-}
-
-// Sleep blocks until d of fake time has elapsed via Advance calls.
-func (f *Fake) Sleep(d time.Duration) {
-	f.fake.Sleep(d)
+	return f.now
 }

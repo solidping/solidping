@@ -22,7 +22,6 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -404,11 +403,6 @@ func (k *AgentKeys) signChallenge(challenge []byte) (string, error) {
 	sig := ed25519.Sign(ed25519.PrivateKey(raw), challenge)
 
 	return base64.StdEncoding.EncodeToString(sig), nil
-}
-
-// ConstantTimeHashEqual compares two token hashes without leaking timing.
-func ConstantTimeHashEqual(a, b string) bool {
-	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 
 // WorkerSlug derives the deterministic workers.slug an enrolled agent's worker

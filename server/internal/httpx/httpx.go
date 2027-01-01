@@ -67,17 +67,6 @@ func Wrap(h HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// HTTPHandler adapts a stdlib http.Handler into a HandlerFunc so it can be
-// registered through a Group and pick up the group's middleware chain. It
-// replaces bunrouter.HTTPHandler (used to mount the Prometheus handler).
-func HTTPHandler(h http.Handler) HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) error {
-		h.ServeHTTP(w, r)
-
-		return nil
-	}
-}
-
 // Route is one registered (method, resolved chi pattern) pair.
 type Route struct {
 	Method  string

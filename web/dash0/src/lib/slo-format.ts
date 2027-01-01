@@ -61,19 +61,6 @@ export function budgetRemainingFraction(row: SloStatusRow): number {
 
 export type SloStateTone = "healthy" | "warning" | "danger" | "neutral";
 
-export function sloStateTone(state: SloState): SloStateTone {
-  switch (state) {
-    case "healthy":
-      return "healthy";
-    case "at_risk":
-      return "warning";
-    case "breached":
-      return "danger";
-    default:
-      return "neutral";
-  }
-}
-
 /** Tailwind classes for the state chip, matching the status-badge palette. */
 export function sloStateBadgeClass(state: SloState): string {
   switch (state) {

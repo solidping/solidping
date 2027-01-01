@@ -10,22 +10,8 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/db/sqlbase"
 )
-
-// ListCheckJobsByRegion returns every check_job carrying the given region
-// slug, across all organizations. See db.Service for the full contract.
-func (s *Service) ListCheckJobsByRegion(ctx context.Context, region string) ([]*models.CheckJob, error) {
-	var jobs []*models.CheckJob
-
-	if err := s.db.NewSelect().
-		Model(&jobs).
-		Where("region = ?", region).
-		Scan(ctx); err != nil {
-		return nil, fmt.Errorf("list check jobs by region: %w", err)
-	}
-
-	return jobs, nil
-}
 
 // ListChecksReferencingRegion returns every non-deleted check that names the
 // region in `checks.regions` OR owns a check_jobs row carrying it, across all
@@ -46,7 +32,7 @@ func (s *Service) ListChecksReferencingRegion(ctx context.Context, region string
 		return nil, fmt.Errorf("list checks referencing region: %w", err)
 	}
 
-	return s.loadChecksByUIDs(ctx, uids)
+	return sqlbase.LoadChecksByUIDs(ctx, s.db, uids)
 }
 
 // ListChecksWithStaleJobRegions returns enabled, non-deleted checks whose
@@ -108,7 +94,7 @@ func (s *Service) ListChecksWithStaleJobRegions(ctx context.Context) ([]*models.
 		return nil, fmt.Errorf("list passive checks with regional jobs: %w", err)
 	}
 
-	return s.loadChecksByUIDs(ctx, mergeUIDs(mergeUIDs(uids, missing), passive))
+	return sqlbase.LoadChecksByUIDs(ctx, s.db, sqlbase.MergeUIDs(sqlbase.MergeUIDs(uids, missing), passive))
 }
 
 // MigrateCheckRegionSlug rewrites `checks.regions` in ONE transaction,
@@ -173,43 +159,4 @@ func (s *Service) MigrateCheckRegionSlug(
 	}
 
 	return updated, nil
-}
-
-// loadChecksByUIDs hydrates the check rows for a UID set, dropping soft-deleted
-// rows. Returns nil for an empty set rather than issuing a pointless query.
-func (s *Service) loadChecksByUIDs(ctx context.Context, uids []string) ([]*models.Check, error) {
-	if len(uids) == 0 {
-		return nil, nil
-	}
-
-	var checks []*models.Check
-	if err := s.db.NewSelect().
-		Model(&checks).
-		Where("uid IN (?)", bun.List(uids)).
-		Where("deleted_at IS NULL").
-		Scan(ctx); err != nil {
-		return nil, fmt.Errorf("load checks by uid: %w", err)
-	}
-
-	return checks, nil
-}
-
-// mergeUIDs unions two UID slices, preserving first-seen order.
-func mergeUIDs(first, second []string) []string {
-	seen := make(map[string]bool, len(first)+len(second))
-	out := make([]string, 0, len(first)+len(second))
-
-	for _, list := range [][]string{first, second} {
-		for _, uid := range list {
-			if seen[uid] {
-				continue
-			}
-
-			seen[uid] = true
-
-			out = append(out, uid)
-		}
-	}
-
-	return out
 }

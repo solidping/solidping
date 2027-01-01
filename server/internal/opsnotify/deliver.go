@@ -167,12 +167,6 @@ type DeliveryReport struct {
 	Skipped int
 }
 
-// Undeliverable reports that nothing at all reached this recipient — the state
-// that must never be silent.
-func (r DeliveryReport) Undeliverable() bool {
-	return r.Delivered == 0
-}
-
 // DeliverToUser fans one notice out over a recipient's enabled routes, in
 // position order, deduplicated by destination across the user's orgs.
 //
