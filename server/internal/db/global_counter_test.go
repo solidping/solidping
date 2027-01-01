@@ -42,6 +42,7 @@ func TestBumpGlobalCounter_SQLite(t *testing.T) {
 	testBumpGlobalCounter(t, svc)
 	testRaiseGlobalCounter(t, svc)
 	testReturnGlobalCounter(t, svc)
+	testBumpGlobalCounterInWindow(t, svc)
 }
 
 // TestBumpGlobalCounter_Postgres is the real-engine twin: Postgres has a
@@ -74,6 +75,7 @@ func TestBumpGlobalCounter_Postgres(t *testing.T) {
 	testBumpGlobalCounter(t, svc)
 	testRaiseGlobalCounter(t, svc)
 	testReturnGlobalCounter(t, svc)
+	testBumpGlobalCounterInWindow(t, svc)
 }
 
 // burstGlobalCounter fires n concurrent bumps and returns how many were
@@ -431,4 +433,55 @@ func testReturnGlobalCounter(t *testing.T, svc db.Service) {
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
 	r.ErrorIs(svc.ReturnGlobalCounter(canceled, key), context.Canceled)
+}
+
+// testBumpGlobalCounterInWindow proves that a fixed window keeps its end
+// whatever is counted or given back, and that an empty one starts again.
+func testBumpGlobalCounterInWindow(t *testing.T, svc db.Service) {
+	t.Helper()
+
+	ctx := t.Context()
+	r := require.New(t)
+	key := "test_window:" + t.Name()
+
+	bump := func(window time.Duration) (bool, time.Time) {
+		limited, err := svc.BumpGlobalCounterInWindow(ctx, key, 2, window)
+		r.NoError(err)
+
+		rows := liveCounterRows(ctx, t, svc, key)
+		r.Len(rows, 1)
+
+		return limited, *rows[0].ExpiresAt
+	}
+
+	limited, end := bump(time.Minute)
+	r.False(limited)
+	r.WithinDuration(time.Now().Add(time.Minute), end, 10*time.Second)
+
+	limited, next := bump(time.Hour)
+	r.False(limited)
+	r.Equal(end.UnixMilli(), next.UnixMilli(), "a later attempt does not move the end")
+	r.NoError(svc.ReturnGlobalCounter(ctx, key))
+
+	limited, next = bump(time.Hour)
+	r.False(limited)
+	r.Equal(end.UnixMilli(), next.UnixMilli(), "nor does one given back")
+
+	limited, _ = bump(time.Hour)
+	r.True(limited)
+
+	r.NoError(svc.ReturnGlobalCounter(ctx, key))
+	r.NoError(svc.ReturnGlobalCounter(ctx, key))
+
+	limited, next = bump(time.Hour)
+	r.False(limited)
+	r.WithinDuration(time.Now().Add(time.Hour), next, 10*time.Second, "nothing was counted any more")
+
+	// An expired window starts again.
+	expired := -time.Minute
+	r.NoError(svc.SetStateEntry(ctx, nil, key, models.NewCounterValue(2), &expired))
+
+	limited, next = bump(time.Hour)
+	r.False(limited)
+	r.WithinDuration(time.Now().Add(time.Hour), next, 10*time.Second)
 }

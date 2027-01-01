@@ -90,7 +90,7 @@ func (s *Service) OperatorResetPassword(ctx context.Context, identifier string) 
 	// Same policy as ResetPassword: reset links and sessions die, PATs survive.
 	s.purgePasswordResets(ctx, user.UID)
 	s.revokeRefreshTokensForUser(ctx, user.UID)
-	s.clearLoginAttempts(ctx, user.UID)
+	s.clearLoginAttempts(ctx, user)
 
 	slog.WarnContext(ctx, "Password reset from the command line", "userUid", user.UID, "email", user.Email)
 

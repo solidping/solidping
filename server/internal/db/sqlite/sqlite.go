@@ -5796,6 +5796,22 @@ func (s *Service) SetStateEntryIfNotExists(
 func (s *Service) BumpGlobalCounter(
 	ctx context.Context, key string, limit int, ttl time.Duration,
 ) (bool, error) {
+	return s.bumpGlobalCounter(ctx, key, limit, ttl, false)
+}
+
+// BumpGlobalCounterInWindow is BumpGlobalCounter with a window that starts at
+// the first attempt still counted and keeps its end.
+func (s *Service) BumpGlobalCounterInWindow(
+	ctx context.Context, key string, limit int, window time.Duration,
+) (bool, error) {
+	return s.bumpGlobalCounter(ctx, key, limit, window, true)
+}
+
+// bumpGlobalCounter counts one attempt. keepEnd leaves the end of a window that
+// already counts something alone, instead of moving it to now+ttl.
+func (s *Service) bumpGlobalCounter(
+	ctx context.Context, key string, limit int, ttl time.Duration, keepEnd bool,
+) (bool, error) {
 	limited := false
 
 	err := s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
@@ -5812,8 +5828,15 @@ func (s *Service) BumpGlobalCounter(
 		}
 
 		count := 0
+		expiresAt := now.Add(ttl)
+
 		for _, entry := range live {
-			count = max(count, models.CounterValue(entry))
+			value := models.CounterValue(entry)
+			if keepEnd && value > count && entry.ExpiresAt != nil {
+				expiresAt = *entry.ExpiresAt
+			}
+
+			count = max(count, value)
 		}
 
 		if count >= limit {
@@ -5823,7 +5846,6 @@ func (s *Service) BumpGlobalCounter(
 		}
 
 		value := models.NewCounterValue(count + 1)
-		expiresAt := now.Add(ttl)
 
 		res, err := tx.NewUpdate().Model((*models.StateEntry)(nil)).
 			Where("organization_uid IS NULL").

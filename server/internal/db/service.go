@@ -1235,6 +1235,13 @@ type Service interface {
 	// unit per call. Duplicate rows left by older code are tolerated: the
 	// largest live count wins and every row is rewritten.
 	BumpGlobalCounter(ctx context.Context, key string, limit int, ttl time.Duration) (limited bool, err error)
+	// BumpGlobalCounterInWindow is BumpGlobalCounter with a fixed window: it
+	// ends `window` after the first attempt that is still counted, whatever is
+	// counted or given back (ReturnGlobalCounter) in between. A counter whose
+	// attempts were all given back starts a new window.
+	BumpGlobalCounterInWindow(
+		ctx context.Context, key string, limit int, window time.Duration,
+	) (limited bool, err error)
 	// ReturnGlobalCounter ATOMICALLY takes back one attempt counted by
 	// BumpGlobalCounter at key: the live count goes down by one, never below
 	// zero, and keeps its expiry. A counter that expired or was deleted

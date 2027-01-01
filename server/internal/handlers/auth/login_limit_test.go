@@ -93,15 +93,57 @@ func TestLoginLimitPerAddress(t *testing.T) {
 func TestLoginRightPasswordRefillsTheAddress(t *testing.T) {
 	t.Parallel()
 
+	for _, identifier := range []string{limitEmail, "alice"} {
+		t.Run(identifier, func(t *testing.T) {
+			t.Parallel()
+
+			w := newLimitWorld(t)
+			w.miss(t, identifier, limitAddress, loginAttemptsPerIP-1)
+			require.NoError(t, w.login(identifier, emailChangePassword, limitAddress))
+
+			w.miss(t, identifier, limitAddress, loginAttemptsPerIP)
+			requireLimited(t, w.login(identifier, "wrong-password", limitAddress), loginAttemptIPWindow)
+
+			// The account keeps its wrong passwords, and only those.
+			require.Equal(t, 2*loginAttemptsPerIP-1, w.attemptsOf(t, loginAttemptKeyPrefix+w.user.UID))
+		})
+	}
+}
+
+// TestLoginRightPasswordKeepsTheWindow: a right password does not keep older
+// wrong ones counted for longer, or an account that signs in every hour would
+// collect its typos until they block it.
+func TestLoginRightPasswordKeepsTheWindow(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
 	w := newLimitWorld(t)
-	w.miss(t, limitEmail, limitAddress, loginAttemptsPerIP-1)
-	require.NoError(t, w.login(limitEmail, emailChangePassword, limitAddress))
+	w.miss(t, limitEmail, limitAddress, 1)
 
-	w.miss(t, limitEmail, limitAddress, loginAttemptsPerIP)
-	requireLimited(t, w.login(limitEmail, "wrong-password", limitAddress), loginAttemptIPWindow)
+	keys := []string{loginAttemptKeyPrefix + w.user.UID, loginAttemptKeyPrefix + loginSpelling(limitEmail)}
+	age := func(count int, left time.Duration) {
+		for _, key := range keys {
+			r.NoError(w.db.SetStateEntry(w.ctx, nil, key, models.NewCounterValue(count), &left))
+		}
+	}
 
-	// The account keeps its wrong passwords, and only those.
-	require.Equal(t, 2*loginAttemptsPerIP-1, w.attemptsOf(t, loginAttemptKeyPrefix+w.user.UID))
+	// All but one attempt were spent 50 minutes ago.
+	age(loginAttemptsPerAccount-2, 10*time.Minute)
+	r.NoError(w.login(limitEmail, emailChangePassword, limitAddress))
+	w.miss(t, limitEmail, limitAddress, 1)
+	r.NoError(w.login(limitEmail, emailChangePassword, limitAddress))
+
+	for _, key := range keys {
+		entry, err := w.db.GetStateEntry(w.ctx, nil, key)
+		r.NoError(err)
+		r.Equal(loginAttemptsPerAccount-1, models.CounterValue(entry))
+		r.WithinDuration(time.Now().Add(10*time.Minute), *entry.ExpiresAt, time.Minute)
+	}
+
+	// At the end of that hour they are all forgotten.
+	age(loginAttemptsPerAccount-1, -time.Minute)
+	w.miss(t, limitEmail, limitAddress, 2)
+	r.Equal(2, w.attemptsOf(t, keys[0]))
 }
 
 func TestLoginLimitPerAccount(t *testing.T) {
@@ -163,6 +205,72 @@ func TestLoginLimitSaysNothingOfTheAccount(t *testing.T) {
 
 	for _, unknown := range []string{"nobody@acme.com", "nobody", "not a name!"} {
 		r.Equal(known, answers(unknown), unknown)
+	}
+}
+
+// limitSpellings are ways to type an identifier that a directory reads as one.
+// The database only matches some of them.
+func limitSpellings(identifier string) []string {
+	return []string{
+		identifier,
+		strings.ToUpper(identifier),
+		"  " + identifier + " ",
+		identifier[:1] + "\u0301" + identifier[1:],
+		identifier[:2] + "\u00ad" + identifier[2:],
+	}
+}
+
+// TestLoginLimitSpellingsSayNothingOfTheAccount: whatever the spelling that
+// spent a budget and the one tried after it, a known identifier and an unknown
+// one get the same answer.
+func TestLoginLimitSpellingsSayNothingOfTheAccount(t *testing.T) {
+	t.Parallel()
+
+	for known, unknown := range map[string]string{limitEmail: "nobody@acme.com", "alice": "nobody"} {
+		for spent := range limitSpellings(known) {
+			t.Run(fmt.Sprint(known, " spelling ", spent), func(t *testing.T) {
+				t.Parallel()
+
+				w := newLimitWorld(t)
+				answers := func(identifier string) []string {
+					spellings := limitSpellings(identifier)
+					for range loginAttemptsPerIP {
+						rec := postLogin(t, w.ctx, w.handler, spellings[spent], "wrong-password")
+						require.Equal(t, http.StatusUnauthorized, rec.Code)
+					}
+
+					got := make([]string, 0, len(spellings))
+
+					for _, spelling := range spellings {
+						rec := postLogin(t, w.ctx, w.handler, spelling, "wrong-password")
+						require.Equal(t, http.StatusTooManyRequests, rec.Code, "%q", spelling)
+						got = append(got, rec.Body.String())
+					}
+
+					return got
+				}
+
+				require.Equal(t, answers(unknown), answers(known))
+			})
+		}
+	}
+}
+
+// TestLoginAccountLimitSpellings is the same for the budget of every address.
+func TestLoginAccountLimitSpellings(t *testing.T) {
+	t.Parallel()
+
+	w := newLimitWorld(t)
+
+	for _, identifier := range []string{limitEmail, "nobody@acme.com"} {
+		spellings := limitSpellings(identifier)
+		for i := range loginAttemptsPerAccount {
+			w.miss(t, spellings[i%len(spellings)], fmt.Sprintf("198.51.100.%d", i), 1)
+		}
+
+		for _, spelling := range spellings {
+			requireLimited(t, w.login(spelling, "wrong-password", limitAddress), loginAttemptWindow)
+		}
 	}
 }
 
@@ -283,6 +391,106 @@ func TestLoginOwnDirectoryPasswordDoesNotRefillAnother(t *testing.T) {
 	requireLimited(t, err, loginAttemptIPWindow)
 }
 
+// TestLoginOwnAccountDoesNotRefillTheDirectory: an account whose username or
+// email reads like a directory entry of somebody else cannot sign in, or reset
+// its password, to get more guesses on that entry.
+func TestLoginOwnAccountDoesNotRefillTheDirectory(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range map[string]struct{ own, guess string }{
+		"username":            {"alice", "alice"},
+		"email that looks so": {"alice@\u00e0cme.com", " alice@acme.com"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			dir, svc, dbSvc, ctx := usernameLDAPLogin(t, "(uid=%s)")
+			mallory := models.NewUser("alice@\u00e0cme.com")
+			hash := "$plaintext$own-password"
+			mallory.PasswordHash = &hash
+			r.NoError(dbSvc.CreateUser(ctx, mallory))
+			setUsernameRow(t, ctx, dbSvc, mallory.UID, "alice")
+
+			login := func(identifier, password string) error {
+				_, err := svc.Login(ctx, "", identifier, password, Context{ClientIP: limitAddress})
+
+				return err
+			}
+
+			for range loginAttemptsPerIP - 1 {
+				r.ErrorIs(login(tt.guess, "wrong"), ErrInvalidCredentials)
+			}
+
+			r.NoError(login(tt.own, "own-password"))
+
+			mallory, err := dbSvc.GetUser(ctx, mallory.UID)
+			r.NoError(err)
+			svc.clearLoginAttempts(ctx, mallory)
+
+			r.ErrorIs(login(tt.guess, "wrong"), ErrInvalidCredentials)
+			_, binds := dir.contacts()
+
+			requireLimited(t, login(tt.guess, "wrong"), loginAttemptIPWindow)
+
+			_, after := dir.contacts()
+			r.Equal(binds, after)
+		})
+	}
+}
+
+// TestLoginDirectoryPasswordRefillsTheAddress: a person known to the directory
+// only starts over after a right password, like everybody else.
+func TestLoginDirectoryPasswordRefillsTheAddress(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	_, svc, _, ctx := usernameLDAPLogin(t, "(uid=%s)")
+	login := func(password string) error {
+		_, err := svc.Login(ctx, "", "alice", password, Context{ClientIP: limitAddress})
+
+		return err
+	}
+
+	for range loginAttemptsPerIP - 1 {
+		r.ErrorIs(login("wrong"), ErrInvalidCredentials)
+	}
+
+	r.NoError(login("directory-password"))
+
+	for range loginAttemptsPerIP {
+		r.ErrorIs(login("wrong"), ErrInvalidCredentials)
+	}
+
+	requireLimited(t, login("directory-password"), loginAttemptIPWindow)
+}
+
+// TestPasswordResetOpensEverySpellingBlock: attempts under a spelling that names
+// no account also block the account, and the reset must still let it in.
+func TestPasswordResetOpensEverySpellingBlock(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	w := newLimitWorld(t)
+
+	for _, identifier := range []string{limitEmail, "alice"} {
+		for i := range loginAttemptsPerAccount {
+			w.miss(t, limitSpellings(identifier)[3], fmt.Sprintf("192.0.2.%d", i/loginAttemptsPerIP), 1)
+		}
+
+		requireLimited(t, w.login(identifier, emailChangePassword, "198.51.100.1"), loginAttemptWindow)
+	}
+
+	reset, err := w.svc.OperatorResetPassword(w.ctx, limitEmail)
+	r.NoError(err)
+
+	for _, identifier := range []string{limitEmail, "alice"} {
+		for _, address := range []string{"192.0.2.0", "198.51.100.1", ""} {
+			r.NoError(w.login(identifier, reset.Password, address), "%s from %q", identifier, address)
+		}
+	}
+}
+
 func TestPasswordResetClearsTheLoginLimits(t *testing.T) {
 	t.Parallel()
 
@@ -393,6 +601,7 @@ func TestLoginLimitWhenTheStoreFails(t *testing.T) {
 		want  string
 	}{
 		"end of the block":    {failingSQL(`FROM "state_entries"`, loginAttemptIPKeyPrefix).after(1), "failed to read"},
+		"proof":               {failingSQL(`FROM "state_entries"`, loginProofKeyPrefix), "failed to read a sign-in proof"},
 		"record of the block": {failingSQL(`"state_entries"`, loginLimitNoticeKeyPrefix), "failed to record"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -426,6 +635,14 @@ func TestLoginLimitWhenTheStoreFails(t *testing.T) {
 		})
 	})
 
+	t.Run("record of a right password", func(t *testing.T) {
+		t.Parallel()
+		w, fault := newFaulty(t)
+		fault.during(t, failingSQL(`"state_entries"`, loginProofKeyPrefix), func() {
+			require.NoError(t, w.login(limitEmail, emailChangePassword, limitAddress))
+		})
+	})
+
 	t.Run("password reset", func(t *testing.T) {
 		t.Parallel()
 		w := newResetWorld(t)
@@ -440,7 +657,7 @@ func TestLoginLimitWhenTheStoreFails(t *testing.T) {
 // refusal and the read.
 type reopenedStore struct{ db.Service }
 
-func (reopenedStore) BumpGlobalCounter(context.Context, string, int, time.Duration) (bool, error) {
+func (reopenedStore) BumpGlobalCounterInWindow(context.Context, string, int, time.Duration) (bool, error) {
 	return true, nil
 }
 

@@ -972,7 +972,7 @@ func (s *Service) Login(
 
 	// Every other error comes after a right password.
 	if !errors.Is(err, ErrInvalidCredentials) {
-		s.giveBackLoginAttempt(ctx, attempt, user)
+		s.giveBackLoginAttempt(ctx, attempt, user, byUsername, authMethod)
 	}
 
 	if err != nil {
@@ -3953,7 +3953,7 @@ func (s *Service) ResetPassword(ctx context.Context, req ResetPasswordRequest) (
 		slog.DebugContext(ctx, "Failed to delete password reset counter", "error", err)
 	}
 
-	s.clearLoginAttempts(ctx, user.UID)
+	s.clearLoginAttempts(ctx, user)
 
 	// Revoke active refresh tokens so an attacker who triggered the reset
 	// from a compromised session can't keep using the old session. PATs
