@@ -1200,13 +1200,17 @@ func TestAccountMail_DatesInTheReaderZone(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 
-	paris := i18n.New(i18n.LangFrench, "Europe/Paris")
-	_, html, text := renderAccount(t, "password-changed.html", paris, passwordChangedFixture(paris))
+	data := map[string]any{"ChangedAt": fixtureChangedAt(), "OldEmail": "alice@acme.com", "NewEmail": "alice@acme.org"}
+
+	// The fixtures' clock: around New Year a reader's zone is not in UTC's year.
+	paris := i18n.New(i18n.LangFrench, "Europe/Paris").WithClock(fixtureChangedAt)
+	mexico := i18n.New(i18n.LangSpanish, "America/Mexico_City").WithClock(fixtureChangedAt)
+
+	_, html, text := renderAccount(t, "password-changed.html", paris, data)
 	r.Contains(text, "modifié le 5 juil., 12:00 CEST.")
 	r.Contains(html, "Modification effectuée le 5 juil., 12:00 CEST.")
 
-	mexico := i18n.New(i18n.LangSpanish, "America/Mexico_City")
-	_, _, text = renderAccount(t, "email-changed.html", mexico, emailChangedFixture(mexico))
+	_, _, text = renderAccount(t, "email-changed.html", mexico, data)
 	r.Contains(text, "el 5 jul, 04:00 CST.")
 }
 

@@ -449,7 +449,14 @@ test.describe("Public status page — response-time chart", () => {
     const parsed = labels
       .map((label) => {
         const date = new Date(label.replace(/\u202f|\u00a0/g, " "));
-        return Number.isNaN(date.getTime()) ? null : date.getTime();
+        if (Number.isNaN(date.getTime())) return null;
+        // The labels carry no year ("Dec 20"), so the parser picks a fixed one
+        // and "Jan 1" would sort before "Dec 20". The axis ends now: give each
+        // label the latest year that does not put it in the future.
+        const now = new Date();
+        date.setFullYear(now.getFullYear());
+        if (date > now) date.setFullYear(now.getFullYear() - 1);
+        return date.getTime();
       })
       .filter((ms): ms is number => ms != null);
     expect(parsed.length).toBeGreaterThanOrEqual(2);

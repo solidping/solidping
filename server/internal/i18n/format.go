@@ -341,15 +341,8 @@ func (l Locale) monthName(month time.Month, form string) string {
 	return l.T("common.months." + form + "." + monthKeys[month-1])
 }
 
-// CurrentYear is the year it is now in the locale's timezone: Date and Day
-// leave the year out of a date of that year. Around New Year it differs from
-// one zone to another.
-func (l Locale) CurrentYear() int {
-	return l.currentTime().In(l.Location()).Year()
-}
-
 func (l Locale) isCurrentYear(local time.Time) bool {
-	return local.Year() == l.CurrentYear()
+	return local.Year() == l.currentTime().In(l.Location()).Year()
 }
 
 // zoneLabel is the zone abbreviation of a time, "UTC+03" for the zones the tz

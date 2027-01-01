@@ -22,9 +22,9 @@ const fixtureShortOrgName = "Acme"
 
 // fixtureChangedAt is when the security notices say the password or address
 // changed: a time, like the one production passes, so the preview shows the
-// reader's date format. This year's for the reader, so the preview never shows a year.
-func fixtureChangedAt(loc i18n.Locale) time.Time {
-	return time.Date(loc.CurrentYear(), time.July, 5, 10, 0, 0, 0, time.UTC)
+// reader's date format. This year's, so the preview never shows a year.
+func fixtureChangedAt() time.Time {
+	return time.Date(time.Now().UTC().Year(), time.July, 5, 10, 0, 0, 0, time.UTC)
 }
 
 func registrationFixture(loc i18n.Locale) map[string]any {
@@ -67,48 +67,48 @@ func passwordResetSSOFixture(loc i18n.Locale) map[string]any {
 	}
 }
 
-func passwordChangedFixture(loc i18n.Locale) map[string]any {
+func passwordChangedFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
-		"ChangedAt": fixtureChangedAt(loc),
+		"ChangedAt": fixtureChangedAt(),
 	}
 }
 
-func emailChangedFixture(loc i18n.Locale) map[string]any {
+func emailChangedFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
-		"ChangedAt": fixtureChangedAt(loc),
+		"ChangedAt": fixtureChangedAt(),
 		"OldEmail":  fixtureUserEmail,
 		"NewEmail":  "alice@acme.org",
 	}
 }
 
-func deviceTokenCreatedFixture(loc i18n.Locale) map[string]any {
+func deviceTokenCreatedFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
 		"ClientName":  "sp CLI on laptop",
 		keyOrgName:    fixtureOrgName,
 		"RequesterIP": "203.0.113.7",
-		"CreatedAt":   fixtureChangedAt(loc),
+		"CreatedAt":   fixtureChangedAt(),
 		"TokensURL":   fixtureDashboardURL + "/orgs/acme/account/tokens",
 	}
 }
 
-func passkeyAddedFixture(loc i18n.Locale) map[string]any {
+func passkeyAddedFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
 		"PasskeyName":  "iCloud Keychain",
-		"CreatedAt":    fixtureChangedAt(loc),
+		"CreatedAt":    fixtureChangedAt(),
 		keySecurityURL: fixtureDashboardURL + "/orgs/acme/account/security",
 	}
 }
 
-func totpEnabledFixture(loc i18n.Locale) map[string]any {
+func totpEnabledFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
-		"EnabledAt":    fixtureChangedAt(loc),
+		"EnabledAt":    fixtureChangedAt(),
 		keySecurityURL: fixtureDashboardURL + "/orgs/acme/account/security",
 	}
 }
 
-func totpDisabledFixture(loc i18n.Locale) map[string]any {
+func totpDisabledFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
-		"DisabledAt":   fixtureChangedAt(loc),
+		"DisabledAt":   fixtureChangedAt(),
 		keySecurityURL: fixtureDashboardURL + "/orgs/acme/account/security",
 	}
 }
@@ -132,9 +132,9 @@ func scimMemberRemovedFixture(_ i18n.Locale) map[string]any {
 	}
 }
 
-func orgDomainFixture(loc i18n.Locale) map[string]any {
+func orgDomainFixture(_ i18n.Locale) map[string]any {
 	data := idp.DomainEmailData("acme.com", "solidping-domain-verification=3f9c2d71a8b64e05",
-		false, fixtureChangedAt(loc).Add(11*24*time.Hour))
+		false, fixtureChangedAt().Add(11*24*time.Hour))
 	data[keyOrgName] = fixtureShortOrgName
 	data["SettingsURL"] = fixtureDashboardURL + "/orgs/acme/organization/identity-provider"
 
@@ -150,17 +150,17 @@ func accountManagedFixture(_ i18n.Locale) map[string]any {
 	}, &auth.AccountManagedNotice{Owner: true, Contact: fixtureUserEmail})
 }
 
-func ssoSecretFixture(loc i18n.Locale) map[string]any {
-	data := idp.SecretEmailData("Okta", fixtureChangedAt(loc).Add(30*24*time.Hour))
+func ssoSecretFixture(_ i18n.Locale) map[string]any {
+	data := idp.SecretEmailData("Okta", fixtureChangedAt().Add(30*24*time.Hour))
 	data[keyOrgName] = fixtureShortOrgName
 	data["SettingsURL"] = fixtureDashboardURL + "/orgs/acme/organization/identity-provider"
 
 	return data
 }
 
-func discordLinkedFixture(loc i18n.Locale) map[string]any {
+func discordLinkedFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
-		"LinkedAt":     fixtureChangedAt(loc),
+		"LinkedAt":     fixtureChangedAt(),
 		keySecurityURL: fixtureDashboardURL + "/orgs/acme/account/security",
 	}
 }
@@ -168,16 +168,16 @@ func discordLinkedFixture(loc i18n.Locale) map[string]any {
 // fixtureNotificationsURL is the notification settings page of the fixture org.
 const fixtureNotificationsURL = fixtureDashboardURL + "/orgs/acme/account/notifications"
 
-func telegramLinkedFixture(loc i18n.Locale) map[string]any {
+func telegramLinkedFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
-		"LinkedAt":          fixtureChangedAt(loc),
+		"LinkedAt":          fixtureChangedAt(),
 		keyNotificationsURL: fixtureNotificationsURL,
 	}
 }
 
-func contactAddedFixture(loc i18n.Locale) map[string]any {
+func contactAddedFixture(_ i18n.Locale) map[string]any {
 	return map[string]any{
-		"AddedAt":           fixtureChangedAt(loc),
+		"AddedAt":           fixtureChangedAt(),
 		"ContactValue":      "oncall@acme.com",
 		keyOrgName:          fixtureOrgName,
 		keyNotificationsURL: fixtureNotificationsURL,

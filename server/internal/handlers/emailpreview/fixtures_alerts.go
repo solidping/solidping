@@ -23,28 +23,28 @@ import (
 
 const fixtureRegionName = "Lauterbourg (lauterbourg)"
 
-// fixtureAlertTime is a fixed instant of the reader's current year (so the preview
+// fixtureAlertTime is a fixed instant of the current year (so the preview
 // never shows a year), hour and minute of day given in UTC.
-func fixtureAlertTime(loc i18n.Locale, month time.Month, day, hour, minute int) time.Time {
-	return time.Date(loc.CurrentYear(), month, day, hour, minute, 0, 0, time.UTC)
+func fixtureAlertTime(month time.Month, day, hour, minute int) time.Time {
+	return time.Date(time.Now().UTC().Year(), month, day, hour, minute, 0, 0, time.UTC)
 }
 
 // escalationFixture is the fixture for the escalation-policy email
 // (job_escalation_step.go's sendEscalationEmail): the incident facts, the
 // recipient's own ack link and the check it is about.
-func escalationFixture(loc i18n.Locale) map[string]any {
+func escalationFixture(_ i18n.Locale) map[string]any {
 	view := jobtypes.EscalationEmail{
 		CheckName:      fixtureCheckName,
 		CheckURL:       fixtureCheckURL,
 		CheckTarget:    "https://api.acme.com/health",
 		IncidentNumber: fixtureIncidentNumber,
 		IncidentURL:    fixtureDashboardURL + "/orgs/acme/incidents/" + fixtureIncidentUID,
-		StartedAt:      fixtureAlertTime(loc, time.July, 5, 10, 0),
+		StartedAt:      fixtureAlertTime(time.July, 5, 10, 0),
 		FailureCount:   3,
 		FailureReason:  "HTTP 503 Service Unavailable (expected 200)",
 		AckURL: "https://solidping.example/api/v1/orgs/acme/incidents/" +
 			fixtureIncidentUID + "/ack?token=preview-token",
-		AckExpiresAt: fixtureAckExpiresAt(loc),
+		AckExpiresAt: fixtureAckExpiresAt(),
 		DashboardURL: fixtureDashboardURL,
 		DocsURL:      "https://solidping.example/docs",
 	}
@@ -69,8 +69,8 @@ func pagingNudgeFixture(_ i18n.Locale) map[string]any {
 
 // regionOfflineFixture covers the org-facing region outage notice
 // (regionsweep, spec 2026-09-25-03). Operator mail: no unsubscribe, no ack.
-func regionOfflineFixture(loc i18n.Locale) map[string]any {
-	data := regionsweep.OfflineEmailData(fixtureRegionName, fixtureAlertTime(loc, time.September, 24, 13, 41), 2, 3,
+func regionOfflineFixture(_ i18n.Locale) map[string]any {
+	data := regionsweep.OfflineEmailData(fixtureRegionName, fixtureAlertTime(time.September, 24, 13, 41), 2, 3,
 		[]regionsweep.NoticeCheck{
 			{Name: "API", URL: fixtureDashboardURL + "/orgs/acme/checks/api"},
 			{Name: "Website", URL: fixtureDashboardURL + "/orgs/acme/checks/website"},
@@ -82,9 +82,9 @@ func regionOfflineFixture(loc i18n.Locale) map[string]any {
 }
 
 // regionRecoveredFixture covers the matching recovery notice.
-func regionRecoveredFixture(loc i18n.Locale) map[string]any {
+func regionRecoveredFixture(_ i18n.Locale) map[string]any {
 	data := regionsweep.RecoveredEmailData(fixtureRegionName,
-		fixtureAlertTime(loc, time.September, 24, 13, 41), fixtureAlertTime(loc, time.September, 24, 21, 33), false,
+		fixtureAlertTime(time.September, 24, 13, 41), fixtureAlertTime(time.September, 24, 21, 33), false,
 		fixtureDashboardURL+"/orgs/acme/checks")
 	data[keyOrgName] = fixtureOrgName
 
@@ -93,8 +93,8 @@ func regionRecoveredFixture(loc i18n.Locale) map[string]any {
 
 // usageCapReachedFixture covers the once-a-month notice that a paging channel
 // ran out of its plan allowance (spec 2026-10-17-03). Operator mail.
-func usageCapReachedFixture(loc i18n.Locale) map[string]any {
-	data := jobtypes.UsageCapEmailData(models.UsageCounterKindSMS, 20, fixtureAlertTime(loc, time.November, 1, 0, 0),
+func usageCapReachedFixture(_ i18n.Locale) map[string]any {
+	data := jobtypes.UsageCapEmailData(models.UsageCounterKindSMS, 20, fixtureAlertTime(time.November, 1, 0, 0),
 		fixtureDashboardURL+"/orgs/acme/organization/usage", "https://billing.acme.com/acme/plans")
 	data[keyOrgName] = fixtureOrgName
 
@@ -124,8 +124,8 @@ const auditStreamFixtureURL = fixtureDashboardURL + "/orgs/acme/integrations/7b2
 
 // auditStreamFailingFixture covers the first notice that an audit stream
 // stays down (auditstream.Notifier, spec 2026-12-16-04). Operator mail.
-func auditStreamFailingFixture(loc i18n.Locale) map[string]any {
-	since := fixtureAlertTime(loc, time.December, 3, 9, 12)
+func auditStreamFailingFixture(_ i18n.Locale) map[string]any {
+	since := fixtureAlertTime(time.December, 3, 9, 12)
 	data := auditstream.FailingEmailData("Acme SIEM", "webhook", "https://siem.acme.com/collector",
 		since, "webhook request failed: status 503: upstream collector unavailable", 503, 42, false, 90, 0,
 		time.Hour+12*time.Minute, auditStreamFixtureURL)
@@ -135,9 +135,9 @@ func auditStreamFailingFixture(loc i18n.Locale) map[string]any {
 }
 
 // auditStreamRecoveredFixture covers the matching recovery notice.
-func auditStreamRecoveredFixture(loc i18n.Locale) map[string]any {
+func auditStreamRecoveredFixture(_ i18n.Locale) map[string]any {
 	data := auditstream.RecoveredEmailData("Acme SIEM", "webhook", "https://siem.acme.com/collector",
-		fixtureAlertTime(loc, time.December, 3, 9, 12), fixtureAlertTime(loc, time.December, 4, 14, 40), 1234, false, false,
+		fixtureAlertTime(time.December, 3, 9, 12), fixtureAlertTime(time.December, 4, 14, 40), 1234, false, false,
 		auditStreamFixtureURL)
 	data[keyOrgName] = fixtureOrgName
 

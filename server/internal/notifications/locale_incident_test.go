@@ -227,10 +227,10 @@ func TestProducersInFrench(t *testing.T) {
 	r.Equal("critique", burn.severityLabelIn(langFR()))
 	r.Equal("31,0x", multiplierIn(langFR(), burn.LongRate))
 	r.Equal("1"+nbsp+"h 30"+nbsp+"min", burn.budgetRemainingTextIn(langFR()))
-	// Read that year: around New Year, Paris is already in the next one.
-	exhaustion := burn.ProjectedExhaustion
-	r.Equal("23 août, 06:30 CEST", burn.projectedExhaustionTextIn(
-		langFR().WithClock(func() time.Time { return exhaustion })))
+
+	// Read in the same year: on New Year's Eve, Paris is a year ahead of UTC.
+	sameYear := langFR().WithClock(func() time.Time { return burn.ProjectedExhaustion })
+	r.Equal("23 août, 06:30 CEST", burn.projectedExhaustionTextIn(sameYear))
 
 	burn.BudgetRemaining = -time.Minute
 	r.Equal("épuisé", burn.budgetRemainingTextIn(langFR()))
@@ -387,31 +387,26 @@ func TestEmailIsWrittenInEachRecipientsLanguage(t *testing.T) {
 
 	alice, ops, bob := sender.sent[0], sender.sent[1], sender.sent[2]
 
-	// started is the incident start as a reader sees it. Its year shows for a
-	// reader whose zone is not in the year of startedAt: around New Year, the
-	// three readers are not all in the same one.
-	started := func(lang, zone, date, dateWithYear string) string {
-		if i18n.New(lang, zone).CurrentYear() == startedAt.Year() {
-			return date
-		}
+	// Send reads the real clock, so around New Year a reader's zone may be in
+	// another year than startedAt, and the date then carries its year.
+	aliceDate := i18n.New(i18n.LangFrench, "Europe/Paris").Date(startedAt)
+	opsDate := i18n.New(i18n.LangGerman, "America/New_York").Date(startedAt)
 
-		return fmt.Sprintf(dateWithYear, startedAt.Year())
-	}
+	r.Contains(aliceDate, "12:00 CEST")
+	r.Contains(opsDate, "06:00 EDT")
 
 	r.Equal("🔴 Production API est en panne : timeout (#42)", alice.Subject)
 	r.Equal([2]string{i18n.LangFrench, "Europe/Paris"}, [2]string{alice.Locale, alice.Timezone})
 	r.Contains(alice.HTML, `<html lang="fr">`)
-	aliceStart := started(i18n.LangFrench, "Europe/Paris", "5 juil., 12:00 CEST", "5 juil. %d, 12:00 CEST")
-	r.Contains(alice.HTML, aliceStart)
-	r.Contains(alice.Text, "Début : "+aliceStart)
+	r.Contains(alice.HTML, aliceDate)
+	r.Contains(alice.Text, "Début : "+aliceDate)
 	r.Contains(alice.Text, "Je m'en occupe : https://solidping.example/api/v1/orgs/")
 
 	r.Equal("🔴 Production API ist ausgefallen: timeout (#42)", ops.Subject, "no account: the owner's language")
 	r.Equal([2]string{i18n.LangGerman, "America/New_York"}, [2]string{ops.Locale, ops.Timezone})
-	r.Contains(ops.HTML,
-		started(i18n.LangGerman, "America/New_York", "5. Juli, 06:00 EDT", "5. Juli %d, 06:00 EDT"))
+	r.Contains(ops.HTML, opsDate)
 
 	r.Equal("🔴 Production API is down: timeout (#42)", bob.Subject, "a member without preferences reads English")
 	r.Equal([2]string{i18n.LangEnglish, "UTC"}, [2]string{bob.Locale, bob.Timezone})
-	r.Contains(bob.HTML, started(i18n.LangEnglish, "UTC", "Jul 5, 10:00 UTC", "Jul 5, %d, 10:00 UTC"))
+	r.Contains(bob.HTML, "Jul 5, 10:00 UTC")
 }
