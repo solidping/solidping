@@ -222,17 +222,15 @@ test.describe("Identity provider of an organization", () => {
     person = { sub: "alice", email: acme.owner, name: "Alice" };
 
     await signedOut(browser, async (starter) => {
-      // Keeps the address of the callback instead of opening it.
-      let callback = "";
-      const pattern = /\/api\/v1\/auth\/sso\/[^/]+\/callback/;
-      await starter.route(pattern, async (route) => {
-        callback = route.request().url();
-        await route.abort();
-      });
-      await starter.goto(`orgs/${acme.slug}/login`);
-      await starter.getByTestId("login-oauth-org").click();
-      await expect.poll(() => callback, { timeout: 20000 }).not.toBe("");
-      await starter.unroute(pattern);
+      // The requests share the cookies of the browser, and stop before the callback.
+      const providers = await starter.request.get(`${API_BASE}/api/v1/auth/providers?org=${acme.slug}`);
+      const { data } = (await providers.json()) as { data: { type: string; loginUrl?: string }[] };
+      const loginUrl = data.find(({ type }) => type === "org")?.loginUrl;
+      expect(loginUrl).toBeTruthy();
+      const login = await starter.request.get(`${API_BASE}${loginUrl}`, { maxRedirects: 0 });
+      const consent = await starter.request.get(login.headers().location, { maxRedirects: 0 });
+      const callback = consent.headers().location;
+      expect(callback).toContain("/callback?");
 
       await signedOut(browser, async (other) => {
         await other.goto(callback);
