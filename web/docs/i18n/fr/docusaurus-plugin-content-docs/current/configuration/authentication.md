@@ -23,6 +23,8 @@ SP_AUTH_REGISTRATION_EMAIL_PATTERN=@yourcompany\.com$
 SP_AUTH_REGISTRATION_EMAIL_PATTERN=@(yourcompany|partner)\.com$
 ```
 
+Le motif peut correspondre à n'importe quelle partie de l'adresse : `@` seul ouvre donc l'inscription à tout le monde. Pour limiter l'inscription à un domaine, terminez-le par `$` : sans lui, `@yourcompany\.com` accepte aussi `eve@yourcompany.com.evilco.example`, un domaine que n'importe qui peut enregistrer.
+
 ### Limiter les inscriptions non confirmées par IP {#limiting-unconfirmed-sign-ups-per-ip}
 
 Chaque inscription envoie un email de confirmation à l'adresse saisie dans le formulaire. Pour empêcher un bot d'utiliser le formulaire pour envoyer des emails à des inconnus, vous pouvez plafonner les inscriptions provenant d'une même IP cliente :
@@ -168,6 +170,8 @@ Chaque contrôle, page de statut et alerte vit dans une organisation. Quand `aut
 4. sinon SolidPing crée une organisation personnelle pour lui (« L'organisation d'Alice », dans sa langue) et le rend propriétaire. Il arrive sur son tableau de bord, sans formulaire à remplir.
 
 Les étapes 1 et 2 ne font confiance à l'email que lorsqu'il est vérifié : une inscription confirmée, un lien d'invitation, ou un fournisseur d'identité qui garantit l'adresse. Il en va de même quand une connexion via un fournisseur d'identité part de la page de connexion d'une organisation : une invitation ou un motif d'email n'admet l'utilisateur qu'avec un email vérifié.
+
+Le motif d'email de l'étape 2 est celui que règle l'organisation, dans **Organisation > Paramètres > Inscription automatique**. Il doit correspondre jusqu'à la fin de l'adresse, avec ou sans `$` final : `@acme\.com` et `@acme\.com$` admettent tous deux `alice@acme.com`, et aucun n'admet `eve@acme.com.evilco.example`. Un motif qui s'arrête au milieu du domaine, comme `@acme\.`, n'admet personne : listez plutôt les domaines, comme dans `@acme\.(com|fr|de)$`. Le début est libre : `@acme\.com$` n'a pas besoin de `.+` devant.
 
 La page « sans organisation » ne propose alors de rejoindre une organisation existante que si l'utilisateur est venu via un lien d'adhésion ou a une demande d'adhésion en cours. Un utilisateur obtient une seule organisation personnelle : s'il la supprime, la prochaine connexion affiche cette page.
 

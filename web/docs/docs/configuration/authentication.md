@@ -23,6 +23,8 @@ SP_AUTH_REGISTRATION_EMAIL_PATTERN=@yourcompany\.com$
 SP_AUTH_REGISTRATION_EMAIL_PATTERN=@(yourcompany|partner)\.com$
 ```
 
+The pattern may match anywhere in the address, so `@` alone opens the sign-up to everybody. To hold people to a domain, end it with `$`: without it, `@yourcompany\.com` also accepts `eve@yourcompany.com.evilco.example`, a domain anyone can register.
+
 ### Confirming a Sign-Up
 
 A sign-up creates the account only once the link in the confirmation email is opened. The link works for 3 days.
@@ -198,6 +200,8 @@ Every check, status page and alert lives in an organization. When `auth.auto_per
 4. otherwise SolidPing creates a personal organization for them ("Alice's organization", in their language) and makes them its owner. They land on its dashboard, with no form to fill.
 
 Steps 1 and 2 trust the email only when it is verified: a confirmed sign-up, an invitation link, or an identity provider that vouches for the address. The same holds when a sign-in through an identity provider starts from an organization's login page: an invitation or an email pattern admits the user only with a verified email.
+
+The email pattern of step 2 is the one set by the organization, in **Organization > Settings > Auto-join**. It must match up to the end of the address, with or without a final `$`: `@acme\.com` and `@acme\.com$` both admit `alice@acme.com`, and neither admits `eve@acme.com.evilco.example`. A pattern that stops in the middle of the domain, such as `@acme\.`, admits nobody: list the domains instead, as in `@acme\.(com|fr|de)$`. The start is open, so `@acme\.com$` needs no `.+` before it.
 
 The "no organization" page then only offers to join an existing organization when the user came through a join link or has a membership request. A user gets one personal organization: if they delete it, the next sign-in shows that page.
 
