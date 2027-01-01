@@ -8,7 +8,7 @@
     {{if .ComponentLines}}<p class="meta">{{t "subscriber.update.components"}}</p><ul>{{range .ComponentLines}}<li>{{.}}</li>{{end}}</ul>{{end}}
     {{if and .LinkURL (ne .LinkURL .PageURL)}}<p><a href="{{.LinkURL}}">{{t "subscriber.update.moreInfo"}}</a></p>{{end}}
     {{if .PageURL}}<div class="cta-wrap">{{template "button" dict "URL" .PageURL "Label" (t "subscriber.update.viewStatusPage") "Variant" "primary"}}</div>{{end}}
-    <p class="meta">{{t "subscriber.update.reason" "page" .PageName}} <a href="{{.SubscriberUnsubscribeURL}}">{{t "common.footer.unsubscribe"}}</a>.</p>
+    <p class="meta">{{t "subscriber.update.reason" "page" .PageName}}{{if .ChoosesComponents}} {{t "subscriber.update.following" "count" .FollowedCount}}{{end}} {{if .ManageURL}}<a href="{{.ManageURL}}">{{t "subscriber.update.manage"}}</a> · {{end}}<a href="{{.SubscriberUnsubscribeURL}}">{{t "common.footer.unsubscribe"}}</a>.</p>
 {{end}}
 {{define "text"}}{{.Label}}
 
@@ -24,5 +24,7 @@
 {{t "common.textField" "label" (t "subscriber.update.viewStatusPage") "value" .PageURL}}
 {{end}}
 {{t "subscriber.update.reason" "page" .PageName}}
-{{t "common.textField" "label" (t "common.footer.unsubscribe") "value" .SubscriberUnsubscribeURL}}
+{{if .ChoosesComponents}}{{t "subscriber.update.following" "count" .FollowedCount}}
+{{end}}{{if .ManageURL}}{{t "common.textField" "label" (t "subscriber.update.manage") "value" .ManageURL}}
+{{end}}{{t "common.textField" "label" (t "common.footer.unsubscribe") "value" .SubscriberUnsubscribeURL}}
 {{end}}

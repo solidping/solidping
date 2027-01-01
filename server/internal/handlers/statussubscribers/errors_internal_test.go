@@ -29,6 +29,10 @@ func TestErrorMapperCoversEverySentinel(t *testing.T) {
 		testsupport.Case(ErrEndpointRequired, http.StatusUnprocessableEntity),
 		testsupport.Case(ErrSlackWebhookExpected, http.StatusUnprocessableEntity),
 		testsupport.Case(ErrInvalidEndpointURL, http.StatusUnprocessableEntity),
+		testsupport.Case(ErrInvalidComponents, http.StatusUnprocessableEntity),
+		testsupport.Case(ErrComponentsPageScopeOnly, http.StatusUnprocessableEntity),
+		testsupport.Case(ErrComponentsRequired, http.StatusUnprocessableEntity),
+		testsupport.Case(ErrEmailChoiceIsTheirs, http.StatusUnprocessableEntity),
 		testsupport.Case(http.ErrAbortHandler, http.StatusInternalServerError),
 	})
 }

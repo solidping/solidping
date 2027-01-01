@@ -15,8 +15,9 @@ import (
 // template, so the locale only picks the catalog.
 func statusSubscriberConfirmFixture(_ i18n.Locale) map[string]any {
 	fixture := map[string]any{
-		"PageName":   fixtureStatusPageName,
-		"ConfirmURL": "https://solidping.example/api/v1/public/status-subscribers/confirm?token=preview-token",
+		"PageName":           fixtureStatusPageName,
+		"ConfirmURL":         "https://solidping.example/api/v1/public/status-subscribers/confirm?token=preview-token",
+		"FollowedComponents": []string{"API", "Dashboard"},
 	}
 	email.ApplyStatusPageBranding(fixture, fixtureStatusPageName, nil, false)
 
@@ -76,6 +77,10 @@ func statusSubscriberUpdateFixture(loc i18n.Locale) map[string]any {
 		"PageName":     fixtureStatusPageName,
 		"SubscriberUnsubscribeURL": "https://solidping.example/api/v1/public/status-subscribers/" +
 			"unsubscribe?token=preview-token",
+		"ManageURL": "https://solidping.example" + config.StatusBasePath +
+			"/acme/acme-status/subscription?token=preview-token",
+		"ChoosesComponents": true,
+		"FollowedCount":     2,
 	}
 	email.ApplyStatusPageBranding(fixture, fixtureStatusPageName, nil, false)
 

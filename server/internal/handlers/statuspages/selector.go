@@ -309,6 +309,11 @@ func (s *Service) reconcilePage(ctx context.Context, orgUID, pageUID string) err
 	// hand is never duplicated by a selector, wherever on the page it sits.
 	claimed := manualCheckUIDs(states)
 
+	// Runs even when a write below fails: what was recreated until then has
+	// its followers to move.
+	recreated := newRecreatedComponents(states)
+	defer s.moveFollowers(ctx, pageUID, recreated)
+
 	if aggErr := s.reconcileAggregates(ctx, orgUID, pageUID, states); aggErr != nil {
 		return aggErr
 	}
@@ -319,14 +324,14 @@ func (s *Service) reconcilePage(ctx context.Context, orgUID, pageUID string) err
 		// what removes them — skipping selector-less sections here would leave
 		// a page advertising checks under a rule that no longer exists.
 		if states[i].section.Selector == nil {
-			if dropErr := s.dropManagedRows(ctx, pageUID, &states[i]); dropErr != nil {
+			if dropErr := s.dropManagedRows(ctx, pageUID, &states[i], recreated); dropErr != nil {
 				return dropErr
 			}
 
 			continue
 		}
 
-		if sectionErr := s.reconcileSection(ctx, orgUID, pageUID, &states[i], claimed); sectionErr != nil {
+		if sectionErr := s.reconcileSection(ctx, orgUID, pageUID, &states[i], claimed, recreated); sectionErr != nil {
 			return sectionErr
 		}
 	}
@@ -356,7 +361,9 @@ func needsReconcile(states []sectionState) bool {
 
 // dropManagedRows removes every selector-owned row from a section that has no
 // selector any more. Manual rows in the same section are untouched.
-func (s *Service) dropManagedRows(ctx context.Context, pageUID string, state *sectionState) error {
+func (s *Service) dropManagedRows(
+	ctx context.Context, pageUID string, state *sectionState, recreated *recreatedComponents,
+) error {
 	for _, resource := range state.resources {
 		if !resource.ManagedBySelector {
 			continue
@@ -367,6 +374,8 @@ func (s *Service) dropManagedRows(ctx context.Context, pageUID string, state *se
 		)); err != nil {
 			return err
 		}
+
+		recreated.drop(resource)
 	}
 
 	return nil
@@ -399,6 +408,7 @@ func manualCheckUIDs(states []sectionState) map[string]struct{} {
 // (by position) wins, deterministically.
 func (s *Service) reconcileSection(
 	ctx context.Context, orgUID, pageUID string, state *sectionState, claimed map[string]struct{},
+	recreated *recreatedComponents,
 ) error {
 	desired, err := s.desiredChecks(ctx, orgUID, state.section.Selector, claimed)
 	if err != nil {
@@ -446,10 +456,11 @@ func (s *Service) reconcileSection(
 			return delErr
 		}
 
+		recreated.drop(resource)
 		delete(existing, checkUID)
 	}
 
-	return s.materialize(ctx, pageUID, state.section.UID, desired, existing, maxManualPosition)
+	return s.materialize(ctx, pageUID, state.section.UID, desired, existing, maxManualPosition, recreated)
 }
 
 // materialize inserts the missing managed rows and renumbers the managed rows
@@ -463,21 +474,26 @@ func (s *Service) materialize(
 	desired []string,
 	existing map[string]*models.StatusPageResource,
 	maxManualPosition int,
+	recreated *recreatedComponents,
 ) error {
 	for i, checkUID := range desired {
 		position := maxManualPosition + 1 + i
 
 		resource, found := existing[checkUID]
 		if !found {
+			created := models.NewManagedStatusPageResource(sectionUID, checkUID, position)
 			if err := s.createStatusPageResourceRow(
-				ctx, WritePathSelectorMaterialize, pageUID,
-				models.NewManagedStatusPageResource(sectionUID, checkUID, position),
+				ctx, WritePathSelectorMaterialize, pageUID, created,
 			); err != nil {
 				return err
 			}
 
+			recreated.show(created)
+
 			continue
 		}
+
+		recreated.show(resource)
 
 		if resource.Position == position {
 			continue
@@ -611,11 +627,18 @@ func sectionSettingsError(err error) bool {
 // the same check: the two cannot coexist (a partial unique index on
 // (section_uid, check_uid) forbids it), and between the two the manual row is
 // the one that wins.
-func (s *Service) dropManagedRowForCheck(ctx context.Context, pageUID, sectionUID, checkUID string) error {
+//
+// It returns the UIDs of the rows it removed: their followers move to the
+// manual resource once it exists.
+func (s *Service) dropManagedRowForCheck(
+	ctx context.Context, pageUID, sectionUID, checkUID string,
+) ([]string, error) {
 	resources, err := s.db.ListStatusPageResources(ctx, sectionUID)
 	if err != nil {
-		return err
+		return nil, err
 	}
+
+	var dropped []string
 
 	for _, resource := range resources {
 		if !resource.ManagedBySelector || resource.CheckUID == nil || *resource.CheckUID != checkUID {
@@ -625,11 +648,13 @@ func (s *Service) dropManagedRowForCheck(ctx context.Context, pageUID, sectionUI
 		if errDelete := ignoreResourceGone(s.deleteStatusPageResourceRow(
 			ctx, WritePathSelectorDropRowForCheck, pageUID, sectionUID, resource.UID,
 		)); errDelete != nil {
-			return errDelete
+			return nil, errDelete
 		}
+
+		dropped = append(dropped, resource.UID)
 	}
 
-	return nil
+	return dropped, nil
 }
 
 // ignoreResourceGone treats a row that vanished between the reconciler's list

@@ -6,7 +6,8 @@
     "intro": "你请求接收 <strong>{page}</strong> 的状态更新。请确认你的邮箱地址，以开始接收通知。",
     "button": "确认订阅",
     "ignore": "如果你没有发起此请求，可以放心忽略这封邮件。",
-    "textIntro": "你请求接收状态更新。请确认你的邮箱地址："
+    "textIntro": "你请求接收状态更新。请确认你的邮箱地址：",
+    "components": "你只会收到有关以下组件的消息："
   },
   "update": {
     "subject": "{page}：{title}",
@@ -27,7 +28,9 @@
       "degraded_performance": "性能下降",
       "partial_outage": "部分中断",
       "major_outage": "严重中断"
-    }
+    },
+    "manage": "管理我的订阅",
+    "following": "你关注的组件：{count} 个。"
   },
   "landing": {
     "confirmed": {
@@ -60,5 +63,9 @@
   "freshLink": {
     "title": "您的新退订链接",
     "body": "您请求了新的退订链接。请使用本邮件底部的退订链接。"
+  },
+  "manageLink": {
+    "title": "你已经订阅",
+    "body": "有人（很可能是你）在页面上输入了此邮箱地址。没有任何更改。你可以通过本邮件底部的链接选择要关注的组件，或者退订。"
   }
 }

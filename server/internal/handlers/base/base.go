@@ -49,7 +49,10 @@ const (
 	// keys the unlock form off this exact code, and conflating it with a
 	// session problem would send the visitor to a login page they have no
 	// account for.
-	ErrorCodeStatusPageLocked           ErrorCode = "STATUS_PAGE_LOCKED"
+	ErrorCodeStatusPageLocked ErrorCode = "STATUS_PAGE_LOCKED"
+	// ErrorCodeSubscriptionLinkExpired accompanies the 410 of a manage link of
+	// a status page subscription past its expiry.
+	ErrorCodeSubscriptionLinkExpired    ErrorCode = "SUBSCRIPTION_LINK_EXPIRED"
 	ErrorCodeStatusPageSectionNotFound  ErrorCode = "STATUS_PAGE_SECTION_NOT_FOUND"
 	ErrorCodeStatusPageResourceNotFound ErrorCode = "STATUS_PAGE_RESOURCE_NOT_FOUND"
 	ErrorCodeCheckGroupNotFound         ErrorCode = "CHECK_GROUP_NOT_FOUND"

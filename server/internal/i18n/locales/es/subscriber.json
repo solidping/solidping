@@ -6,7 +6,8 @@
     "intro": "Has pedido recibir las actualizaciones de <strong>{page}</strong>. Confirma tu dirección de correo para activar las notificaciones.",
     "button": "Confirmar suscripción",
     "ignore": "Si no lo has pedido tú, puedes ignorar este correo.",
-    "textIntro": "Has pedido recibir las actualizaciones de esta página de estado. Confirma tu dirección de correo:"
+    "textIntro": "Has pedido recibir las actualizaciones de esta página de estado. Confirma tu dirección de correo:",
+    "components": "Solo recibirás mensajes sobre estos componentes:"
   },
   "update": {
     "subject": "{page}: {title}",
@@ -27,7 +28,9 @@
       "degraded_performance": "Rendimiento degradado",
       "partial_outage": "Interrupción parcial",
       "major_outage": "Interrupción grave"
-    }
+    },
+    "manage": "Gestionar mi suscripción",
+    "following": "Componentes que sigues: {count}."
   },
   "landing": {
     "confirmed": {
@@ -60,5 +63,9 @@
   "freshLink": {
     "title": "Su nuevo enlace de baja",
     "body": "Ha solicitado un nuevo enlace de baja. Use el enlace de baja al final de este correo."
+  },
+  "manageLink": {
+    "title": "Ya tienes una suscripción",
+    "body": "Alguien, probablemente tú, ha introducido esta dirección en la página. No ha cambiado nada. Los enlaces al final de este correo te permiten elegir los componentes que sigues o cancelar la suscripción."
   }
 }

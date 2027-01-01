@@ -1613,6 +1613,8 @@ func (s *Service) fanOut(
 		}
 	}
 
+	impacts := s.loadImpacts(ctx, pub)
+
 	event := &statusupdates.SubscriberUpdateEvent{
 		StatusPageUID:       page.UID,
 		IncidentUID:         pub.IncidentUID,
@@ -1625,10 +1627,11 @@ func (s *Service) fanOut(
 		PageLogoURL:         statuspageassets.PublicURL(page.Settings.LogoFileUID()),
 		PageHideBranding:    page.Settings.HideBranding(),
 		ComponentChanges:    subscriberChanges(changes),
+		ComponentUIDs:       s.audience(ctx, pub, impacts),
 	}
 
 	if priorCount == 0 {
-		event.Components = subscriberComponents(s.loadImpacts(ctx, pub).public())
+		event.Components = subscriberComponents(impacts.public())
 	}
 
 	bgCtx := context.WithoutCancel(ctx)

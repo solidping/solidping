@@ -64,6 +64,7 @@ func (n *Notifier) NotifyStatusUpdate(ctx context.Context, event *statusupdates.
 		PageHideBranding:    event.PageHideBranding,
 		ComponentChanges:    event.ComponentChanges,
 		Components:          event.Components,
+		ComponentUIDs:       event.ComponentUIDs,
 	})
 }
 
@@ -99,6 +100,12 @@ type UpdateEvent struct {
 	// 2026-12-03-03.
 	ComponentChanges []statusupdates.ComponentChange
 	Components       []statusupdates.ComponentChange
+	// ComponentUIDs are the components the message is about, see
+	// statusupdates.SubscriberUpdateEvent. Empty: everyone receives it.
+	ComponentUIDs []string
+	// followed counts the components of the page a subscriber follows. The
+	// fan-out fills it; nil leaves the count out of the mail.
+	followed func(sub *models.StatusPageSubscriber) int
 }
 
 // Notifier fans a published status update out to confirmed subscribers, on
@@ -182,6 +189,7 @@ func (n *Notifier) notify(ctx context.Context, event *UpdateEvent) {
 		return
 	}
 
+	subs = recipientsOf(subs, event.ComponentUIDs)
 	if len(subs) == 0 {
 		return
 	}
@@ -196,6 +204,7 @@ func (n *Notifier) notify(ctx context.Context, event *UpdateEvent) {
 
 	// One lookup per wave: every subscriber passed is on the same page.
 	event.PageURL = n.statusPageLink(ctx, subs[0].OrganizationUID, event.StatusPageUID)
+	event.followed = n.followedCounter(ctx, event.StatusPageUID)
 
 	for _, sub := range subs {
 		// A subscriber the circuit breaker disabled is skipped but NOT deleted:
@@ -357,6 +366,8 @@ func (n *Notifier) sendOne(
 		"SubscriberUnsubscribeURL": data.UnsubscribeURL,
 		"ComponentLines":           componentLines(loc, event),
 	}
+	setSubscriptionLinks(viewModel, sub, event, token)
+
 	// STATUS PAGE branding, and it honors hide_branding: no OrgName is set
 	// here on purpose, so neither the org's logo nor the "<org> — sent by
 	// SolidPing" footer line can reach a subscriber.
@@ -443,6 +454,18 @@ func mailKindForUpdate(event *UpdateEvent) MailKind {
 // mail is a status-update message whose only content is the new link in its
 // footer.
 func (n *Notifier) SendFreshLink(ctx context.Context, sub *models.StatusPageSubscriber) error {
+	return n.sendLinks(ctx, sub, "freshLink")
+}
+
+// SendManageLink mails a confirmed email subscriber the links of their
+// subscription, after somebody submitted their address on the page again.
+func (n *Notifier) SendManageLink(ctx context.Context, sub *models.StatusPageSubscriber) error {
+	return n.sendLinks(ctx, sub, "manageLink")
+}
+
+// sendLinks sends a status-update message whose content is the links of its
+// footer. text is the catalog entry (subscriber.<text>) of its title and body.
+func (n *Notifier) sendLinks(ctx context.Context, sub *models.StatusPageSubscriber, text string) error {
 	if n.sender == nil || n.formatter == nil {
 		return ErrInvalidToken
 	}
@@ -457,10 +480,12 @@ func (n *Notifier) SendFreshLink(ctx context.Context, sub *models.StatusPageSubs
 	n.sendOne(ctx, sub, &UpdateEvent{
 		StatusPageUID:    page.UID,
 		PageName:         page.Name,
-		Title:            loc.T("subscriber.freshLink.title"),
-		BodyMarkdown:     loc.T("subscriber.freshLink.body"),
+		PageURL:          n.statusPageLink(ctx, page.OrganizationUID, page.UID),
+		Title:            loc.T("subscriber." + text + ".title"),
+		BodyMarkdown:     loc.T("subscriber." + text + ".body"),
 		PageLogoURL:      statuspageassets.PublicURL(page.Settings.LogoFileUID()),
 		PageHideBranding: n.ent.HidesBranding(ctx, page),
+		followed:         n.followedCounter(ctx, page.UID),
 	}, MailKindUpdate, loc)
 
 	return nil

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -75,4 +76,58 @@ func TestStatusPageSubscriberListIsAdminOnly(t *testing.T) {
 	userDel := env.do(http.MethodDelete, listPath+"/"+second.UID, env.jwts[models.MemberRoleUser], "", nil)
 	r.Less(userDel.StatusCode, http.StatusMultipleChoices, "a user member keeps DELETE")
 	_ = userDel.Body.Close()
+}
+
+// TestStatusPageSubscriberUpdateAccess: changing the components a webhook
+// follows needs the same role as removing it, and the manage link needs none.
+func TestStatusPageSubscriberUpdateAccess(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	ctx := t.Context()
+	env := newMembersRouteEnv(t)
+	dbSvc := env.server.dbService
+
+	page := models.NewStatusPage(env.orgUID, "Subscribers Update", "subscribers-update")
+	r.NoError(dbSvc.CreateStatusPage(ctx, page))
+
+	section := models.NewStatusPageSection(page.UID, "Services", "services", 1)
+	r.NoError(dbSvc.CreateStatusPageSection(ctx, section))
+
+	check := models.NewCheck(env.orgUID, "api", "http")
+	r.NoError(dbSvc.CreateCheck(ctx, check))
+
+	component := models.NewStatusPageResource(section.UID, check.UID, 1)
+	r.NoError(dbSvc.CreateStatusPageResource(ctx, component))
+
+	hook := models.NewStatusPageSubscriber(env.orgUID, page.UID, "", models.SubscriberScopePage)
+	hook.Channel = models.SubscriberChannelWebhook
+	hook.ConfirmToken, hook.UnsubscribeToken = uuid.NewString(), uuid.NewString()
+	r.NoError(dbSvc.CreateSubscriber(ctx, hook))
+
+	path := "/api/v1/orgs/" + env.orgSlug + "/status-pages/" + page.UID + "/subscribers/" + hook.UID
+	body := `{"componentUids":["` + component.UID + `"]}`
+
+	for _, tc := range []struct {
+		token string
+		want  int
+	}{
+		{"", http.StatusUnauthorized},
+		{env.jwts[models.MemberRoleViewer], http.StatusForbidden},
+		{env.jwts[models.MemberRoleUser], http.StatusOK},
+	} {
+		resp := env.do(http.MethodPatch, path, tc.token, "", strings.NewReader(body))
+		r.Equal(tc.want, resp.StatusCode)
+		_ = resp.Body.Close()
+	}
+
+	stored, err := dbSvc.GetSubscriber(ctx, page.UID, hook.UID)
+	r.NoError(err)
+	r.Equal([]string{component.UID}, stored.ComponentUIDs)
+
+	for _, method := range []string{http.MethodGet, http.MethodPatch} {
+		resp := env.do(method, "/api/v1/public/status-subscribers/manage?token=nope", "", "", strings.NewReader(body))
+		r.Equal(http.StatusNotFound, resp.StatusCode, "no session needed, only a valid token")
+		r.Equal(base.ErrorCodeNotFound, decodeErrorCode(t, resp))
+		_ = resp.Body.Close()
+	}
 }

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -836,6 +837,7 @@ func (s *Service) maybeNotifySubscribers(
 			PageName:         page.Name,
 			PageLogoURL:      statuspageassets.PublicURL(page.Settings.LogoFileUID()),
 			PageHideBranding: page.Settings.HideBranding(),
+			ComponentUIDs:    s.coveredComponents(bgCtx, page.UID, window.UID),
 		}
 
 		s.notifyWG.Add(1)
@@ -846,6 +848,86 @@ func (s *Service) maybeNotifySubscribers(
 			s.notifier.NotifyStatusUpdate(bgCtx, event)
 		}()
 	}
+}
+
+// coveredComponents returns the components of a page a window covers, which
+// decides the subscribers that receive its announcement (spec 2027-01-01-07).
+// It is the set the public page lists as affectedResources
+// (statuspages.affectedResourceNames, which this package cannot import): a
+// disabled check is left out. nil means everyone: the page shows nothing the
+// window covers, or it cannot be read.
+func (s *Service) coveredComponents(ctx context.Context, pageUID, windowUID string) []string {
+	uids, err := s.findCoveredComponents(ctx, pageUID, windowUID)
+	if err != nil {
+		slog.WarnContext(ctx, "Components of a maintenance window unknown, announcing it to every subscriber",
+			"windowUID", windowUID, "statusPageUID", pageUID, "error", err)
+
+		return nil
+	}
+
+	return uids
+}
+
+func (s *Service) findCoveredComponents(ctx context.Context, pageUID, windowUID string) ([]string, error) {
+	components, err := s.db.ListStatusPageComponents(ctx, pageUID)
+	if err != nil {
+		return nil, err
+	}
+
+	members, err := s.db.ListStatusPageResourceMembers(ctx, db.StatusPageComponentUIDs(components), true)
+	if err != nil {
+		return nil, err
+	}
+
+	var uids []string
+
+	for _, component := range components {
+		if !component.Active {
+			continue
+		}
+
+		covered, err := s.componentCovered(ctx, component, members[component.UID], windowUID)
+		if err != nil {
+			return nil, err
+		}
+
+		if covered {
+			uids = append(uids, component.UID)
+		}
+	}
+
+	return uids, nil
+}
+
+// componentCovered reports whether a window covers a component: its group, its
+// check, or a member of the aggregate.
+func (s *Service) componentCovered(
+	ctx context.Context, component *db.StatusPageComponent, members []string, windowUID string,
+) (bool, error) {
+	isWindow := func(window *models.MaintenanceWindow) bool { return window.UID == windowUID }
+
+	if component.CheckGroupUID != nil {
+		windows, err := s.db.ListMaintenanceWindowsForCheckGroup(ctx, *component.CheckGroupUID)
+
+		return slices.ContainsFunc(windows, isWindow), err
+	}
+
+	if component.CheckUID != nil {
+		members = []string{*component.CheckUID}
+	}
+
+	for _, checkUID := range members {
+		windows, err := s.db.ListMaintenanceWindowsForCheck(ctx, checkUID)
+		if err != nil {
+			return false, err
+		}
+
+		if slices.ContainsFunc(windows, isWindow) {
+			return true, nil
+		}
+	}
+
+	return false, nil
 }
 
 // maintenanceBody is the plain-text body of the announcement: description then
