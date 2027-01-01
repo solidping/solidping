@@ -970,7 +970,9 @@ func (s *Service) Login(
 
 	user, authMethod, err := s.checkLoginCredentials(ctx, orgSlug, identifier, password, user, byUsername)
 
-	// Every other error comes after a right password.
+	// Every other error comes after a right password. A directory password whose
+	// entry may not take the account over counts as a wrong one: giving it back
+	// would tell the two refusals apart.
 	if !errors.Is(err, ErrInvalidCredentials) {
 		s.giveBackLoginAttempt(ctx, attempt, user, byUsername, authMethod)
 	}

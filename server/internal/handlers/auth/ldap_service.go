@@ -349,14 +349,15 @@ func (s *Service) ldapEnabled() bool {
 // directory and, on success, finds or auto-provisions the matching local
 // User plus its org membership (best-effort — see below).
 //
-// Identity-linking safety: unlike the federated OIDC/SAML flows (where an
-// external IdP unilaterally asserts an email that might not match anything
-// the end user actually typed — see oidc_service.go's email_verified gate),
-// here the submitted identifier IS the value the user just typed into the
-// login form, and a successful bind proves they know the password of the
-// exact directory entry our (escaped) search matched against it — the
-// directory itself is the trust anchor the admin configured, the same
-// reasoning saml_service.go documents for its own email-linking step.
+// Identity-linking safety: a successful bind proves the password of one
+// directory entry, not the ownership of the address in its email attribute.
+// With a filter on something else than the email (uid, sAMAccountName), that
+// address is not what the user typed, and the directory may let people edit it
+// themselves. So a first sign-in is linked by email only to an account without
+// a local password that is neither a super admin nor a service account: see
+// refuseLDAPLink. An account with a local password does get here, when what was
+// typed is not its email.
+//
 // The account signed in is always the one of the directory entry that was
 // bound (its LDAP link, else the email attribute the directory gives it),
 // never the account a username resolved to: typing someone else's username
@@ -401,7 +402,13 @@ func (s *Service) authenticateViaLDAP(
 	// is verified. A failure below is a real internal/quota failure, not a
 	// credential problem, so it propagates as-is rather than being folded
 	// into ErrInvalidCredentials.
+	// The exception is an account the directory may not take over: it answers,
+	// and counts, like a wrong password.
 	user, err := s.findOrCreateLDAPUser(ctx, info)
+	if errors.Is(err, ErrInvalidCredentials) {
+		return nil, ErrInvalidCredentials
+	}
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to find/create LDAP user: %w", err)
 	}
@@ -439,6 +446,9 @@ func (s *Service) authenticateViaLDAP(
 // a nil PasswordHash — see models.ProviderTypeLDAP's doc comment for why:
 // an LDAP-provisioned account must only ever be able to authenticate via a
 // directory bind, never via a locally-set password.
+//
+// It returns ErrInvalidCredentials when the entry is not linked yet and its
+// email is the one of an account that refuseLDAPLink protects.
 func (s *Service) findOrCreateLDAPUser(ctx context.Context, info *LDAPUserInfo) (*models.User, error) {
 	provider, err := s.db.GetUserProviderByProviderID(ctx, models.ProviderTypeLDAP, info.DN)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -478,6 +488,8 @@ func (s *Service) findOrCreateLDAPUser(ctx context.Context, info *LDAPUserInfo) 
 		if err := createUserAndCapture(ctx, s.db, user, signupMethodLDAP); err != nil {
 			return nil, fmt.Errorf("failed to create user: %w", err)
 		}
+	} else if err := refuseLDAPLink(ctx, user); err != nil {
+		return nil, err
 	}
 
 	if provider == nil {
@@ -489,4 +501,31 @@ func (s *Service) findOrCreateLDAPUser(ctx context.Context, info *LDAPUserInfo) 
 	}
 
 	return user, nil
+}
+
+// refuseLDAPLink returns ErrInvalidCredentials when a directory entry may not be
+// linked to an account found by its email: the address proves nothing about who
+// holds the entry. The operator is told why in the log, without the address; the
+// person is not, or the answer would say that the address has an account.
+func refuseLDAPLink(ctx context.Context, user *models.User) error {
+	var reason, wayOut string
+
+	switch {
+	case user.IsServiceAccount():
+		reason = "service account"
+		wayOut = "give the directory entry another email address"
+	case user.PasswordHash != nil && *user.PasswordHash != "":
+		reason = "local password"
+		wayOut = "sign in with the email address and the local password of the account"
+	case user.SuperAdmin:
+		reason = "super admin"
+		wayOut = "sign in the way the account already does, or run: solidping admin reset-password"
+	default:
+		return nil
+	}
+
+	slog.WarnContext(ctx, "LDAP sign-in refused: the email of the directory entry belongs to a protected account",
+		"userUid", user.UID, "reason", reason, "wayOut", wayOut)
+
+	return ErrInvalidCredentials
 }
