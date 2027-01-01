@@ -807,28 +807,6 @@ func (s *Service) CountDanglingOrganizationProviders(ctx context.Context) (int, 
 	return count, nil
 }
 
-func (s *Service) UpdateOrganizationProvider(
-	ctx context.Context, uid string, update models.OrganizationProviderUpdate,
-) error {
-	query := s.db.NewUpdate().
-		Model((*models.OrganizationProvider)(nil)).
-		Where("uid = ?", uid).
-		Where("deleted_at IS NULL").
-		Set("updated_at = ?", time.Now())
-
-	if update.ProviderName != nil {
-		query = query.Set("provider_name = ?", *update.ProviderName)
-	}
-
-	if update.Metadata != nil {
-		query = query.Set("metadata = ?", *update.Metadata)
-	}
-
-	_, err := query.Exec(ctx)
-
-	return err
-}
-
 func (s *Service) DeleteOrganizationProvider(ctx context.Context, uid string) error {
 	_, err := s.db.NewUpdate().
 		Model((*models.OrganizationProvider)(nil)).
@@ -4316,16 +4294,6 @@ func (s *Service) UpdateJob(ctx context.Context, uid string, update models.JobUp
 	return err
 }
 
-func (s *Service) DeleteJob(ctx context.Context, uid string) error {
-	_, err := s.db.NewUpdate().
-		Model((*models.Job)(nil)).
-		Where("uid = ?", uid).
-		Set("deleted_at = ?", time.Now()).
-		Exec(ctx)
-
-	return err
-}
-
 // SoftDeleteFinishedJobs marks up to `limit` terminal jobs done before `before`
 // as soft-deleted (jobs_cleanup stage 1). Mirrors the Postgres implementation
 // (sync-pg-to-sqlite). Select-then-update keeps the batch bounded.
@@ -4833,17 +4801,6 @@ func (s *Service) UpdateIncidentMemberCheck(
 	return err
 }
 
-// CountFailingIncidentMembers returns the number of members with currently_failing = true.
-func (s *Service) CountFailingIncidentMembers(ctx context.Context, incidentUID string) (int, error) {
-	count, err := s.db.NewSelect().
-		Model((*models.IncidentMemberCheck)(nil)).
-		Where("incident_uid = ?", incidentUID).
-		Where("currently_failing = ?", true).
-		Count(ctx)
-
-	return count, err
-}
-
 // applyIncidentsCheckFilter narrows to the incidents of filter.CheckUIDs and,
 // with IncludeCoveringDeclared, to the declared incidents covering one of
 // them directly or through its group (spec 2026-12-07-01).
@@ -5004,17 +4961,6 @@ func (s *Service) updateIncident(ctx context.Context, idb bun.IDB, uid string, u
 	_, err := query.Exec(ctx)
 
 	return err
-}
-
-func (s *Service) CountActiveIncidentsByCheckUID(ctx context.Context, checkUID string) (int, error) {
-	count, err := s.db.NewSelect().
-		Model((*models.Incident)(nil)).
-		Where("check_uid = ?", checkUID).
-		Where("state = ?", models.IncidentStateActive).
-		Where("deleted_at IS NULL").
-		Count(ctx)
-
-	return count, err
 }
 
 func (s *Service) ListExpiredSnoozedIncidents(ctx context.Context, now time.Time) ([]*models.Incident, error) {
@@ -5710,53 +5656,6 @@ func (s *Service) ListStateEntries(
 	return entries, nil
 }
 
-// GetOrCreateStateEntry returns existing entry or creates new one.
-func (s *Service) GetOrCreateStateEntry(
-	ctx context.Context, orgUID *string, key string, defaultValue *models.JSONMap, ttl *time.Duration,
-) (*models.StateEntry, bool, error) {
-	// First, try to get existing entry
-	existing, err := s.GetStateEntry(ctx, orgUID, key)
-	if err != nil {
-		return nil, false, err
-	}
-
-	if existing != nil {
-		return existing, false, nil
-	}
-
-	// Entry doesn't exist, create it
-	now := time.Now()
-	entry := models.NewStateEntry(orgUID, key)
-	entry.Value = defaultValue
-
-	if ttl != nil {
-		expiresAt := now.Add(*ttl)
-		entry.ExpiresAt = &expiresAt
-	}
-
-	// Use ON CONFLICT DO NOTHING to handle race conditions
-	res, err := s.db.NewInsert().
-		Model(entry).
-		On("CONFLICT (organization_uid, key) DO NOTHING").
-		Exec(ctx)
-	if err != nil {
-		return nil, false, fmt.Errorf("failed to create state entry: %w", err)
-	}
-
-	rowsAffected, _ := res.RowsAffected()
-	if rowsAffected == 0 {
-		// Another process created it, fetch the existing entry
-		existing, err = s.GetStateEntry(ctx, orgUID, key)
-		if err != nil {
-			return nil, false, err
-		}
-
-		return existing, false, nil
-	}
-
-	return entry, true, nil
-}
-
 // SetStateEntryIfNotExists creates entry only if key doesn't exist.
 func (s *Service) SetStateEntryIfNotExists(
 	ctx context.Context, orgUID *string, key string, value *models.JSONMap, ttl *time.Duration,
@@ -6158,7 +6057,7 @@ func (s *Service) SetSystemParameter(ctx context.Context, key string, value any,
 //
 // The insert rides the partial unique index parameters_system_key_idx
 // (key WHERE deleted_at IS NULL AND organization_uid IS NULL) with ON CONFLICT
-// DO NOTHING, then re-reads on a lost race — the GetOrCreateStateEntry pattern.
+// DO NOTHING, then re-reads on a lost race.
 // A read-then-write would let concurrent pods each persist their own generated
 // value; here every loser adopts the winner's.
 func (s *Service) GetOrCreateSystemParameter(
@@ -6371,29 +6270,8 @@ func (s *Service) GetChannel(ctx context.Context, uid string) (*models.Integrati
 	return conn, nil
 }
 
-// GetChannelByProperty retrieves a connection by a settings property.
-func (s *Service) GetChannelByProperty(
-	ctx context.Context, connType, propertyName, propertyValue string,
-) (*models.Integration, error) {
-	conn := new(models.Integration)
-
-	jsonPath := "$." + propertyName
-
-	err := s.db.NewSelect().
-		Model(conn).
-		Where("type = ?", connType).
-		Where("json_extract(settings, ?) = ?", jsonPath, propertyValue).
-		Where("deleted_at IS NULL").
-		Scan(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	return conn, nil
-}
-
 // GetChannelByPropertyForOrg is the org-scoped variant of
-// GetChannelByProperty — same settings-property lookup, additionally
+// GetChannelByPropertyForOrg retrieves a connection by a settings property,
 // filtered to a single organization so a workspace connected to several
 // orgs resolves to that org's own row.
 func (s *Service) GetChannelByPropertyForOrg(
@@ -9055,26 +8933,6 @@ func (s *Service) CountSLOs(ctx context.Context, orgUID string) (int, error) {
 		Where("organization_uid = ?", orgUID).
 		Where("deleted_at IS NULL").
 		Count(ctx)
-}
-
-// ListSLOsForChecks returns the live SLOs scoped directly to any of the checks.
-func (s *Service) ListSLOsForChecks(
-	ctx context.Context, orgUID string, checkUIDs []string,
-) ([]*models.SLO, error) {
-	if len(checkUIDs) == 0 {
-		return nil, nil
-	}
-
-	var slos []*models.SLO
-
-	err := s.db.NewSelect().
-		Model(&slos).
-		Where("organization_uid = ?", orgUID).
-		Where("deleted_at IS NULL").
-		Where("check_uid IN (?)", bun.List(checkUIDs)).
-		Scan(ctx)
-
-	return slos, err
 }
 
 // UpdateSLO applies a partial update to an SLO.

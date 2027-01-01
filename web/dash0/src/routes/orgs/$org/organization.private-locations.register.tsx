@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { z } from "zod";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -60,11 +59,11 @@ export const Route = createFileRoute(
   // one-shot secret anyway (it can never be redisplayed), so encoding "step"
   // in the URL would only produce a broken deep link, and the secret must
   // never be serialized into the URL/history regardless.
-  validateSearch: z.object({
-    regionSlug: z.string().optional(),
+  validateSearch: (search: Record<string, unknown>): { regionSlug?: string; deviceCode?: string } => ({
+    regionSlug: typeof search.regionSlug === "string" ? search.regionSlug : undefined,
     // From the link a device shows (/agent): its public code, not a secret of
     // ours.
-    deviceCode: z.string().optional(),
+    deviceCode: typeof search.deviceCode === "string" ? search.deviceCode : undefined,
   }),
   component: RegisterAgentPage,
 });

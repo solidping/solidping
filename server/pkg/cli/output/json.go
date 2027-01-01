@@ -46,31 +46,3 @@ func (o *JSONOutputter) Success(message string) error {
 		keyMessage: message,
 	})
 }
-
-// PrintJSON is a helper to print any data as JSON.
-func PrintJSON(writer io.Writer, data interface{}) error {
-	encoder := json.NewEncoder(writer)
-	encoder.SetIndent("", "  ")
-	return encoder.Encode(data)
-}
-
-// FormatError formats an error for JSON output.
-func FormatError(err error) map[string]interface{} {
-	return map[string]interface{}{
-		keyError: map[string]string{
-			keyMessage: err.Error(),
-		},
-	}
-}
-
-// FormatSuccess formats a success message for JSON output.
-func FormatSuccess(message string, data interface{}) map[string]interface{} {
-	result := map[string]interface{}{
-		keySuccess: true,
-		keyMessage: message,
-	}
-	if data != nil {
-		result["data"] = data
-	}
-	return result
-}

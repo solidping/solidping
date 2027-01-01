@@ -34,17 +34,6 @@ func TestErrorResponse(t *testing.T) {
 	r.Equal("bad json", resp.Error.Message)
 }
 
-func TestTextResult(t *testing.T) {
-	t.Parallel()
-	r := require.New(t)
-
-	result := textResult("hello world")
-	r.False(result.IsError)
-	r.Len(result.Content, 1)
-	r.Equal("text", result.Content[0].Type)
-	r.Equal("hello world", result.Content[0].Text)
-}
-
 func TestErrorResult(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
@@ -155,9 +144,8 @@ func TestToolCallResult_JSONOmitsStructuredContentForTextResult(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 
-	// textResult is used by confirmation paths (e.g. delete_check) that
-	// don't need a structured form; structuredContent must stay omitted.
-	result := textResult("Deleted successfully.")
+	// A result without a structured form must omit structuredContent.
+	result := ToolCallResult{Content: []ContentBlock{{Type: contentTypeText, Text: "Deleted successfully."}}}
 	data, err := json.Marshal(result)
 	r.NoError(err)
 

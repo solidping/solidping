@@ -318,9 +318,11 @@ func TestForwardRollupWalksChainsDeeperThanOneLevel(t *testing.T) {
 
 	// `api` never failed — no incident exists for it, so the only way to reach
 	// the dashboard is to walk THROUGH it.
-	apiIncidents, err := s.dbSvc.CountActiveIncidentsByCheckUID(t.Context(), api.UID)
+	apiIncidents, _, err := s.dbSvc.ListIncidents(t.Context(), &models.ListIncidentsFilter{
+		OrganizationUID: s.org.UID, CheckUIDs: []string{api.UID},
+	})
 	r.NoError(err)
-	r.Zero(apiIncidents)
+	r.Empty(apiIncidents)
 
 	dashInc = s.reload(t, dashInc)
 	r.True(dashInc.PagingSuppressed, "a depth-2 descendant must be reached")

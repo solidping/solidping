@@ -49,8 +49,6 @@ func TestCheckGroupTree(t *testing.T) {
 	r.True(tree.IsInSubtree("leaf", "leaf"))
 	r.False(tree.IsInSubtree("leaf", "root"))
 	r.False(tree.IsInSubtree("other", "leaf"))
-
-	r.Equal([]string{"child"}, tree.Children("root"))
 }
 
 func TestCheckGroupTreeCycle(t *testing.T) {

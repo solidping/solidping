@@ -37,9 +37,6 @@ export interface SealedSecrets {
 /** Error code of a write sealed to a recipient set that is no longer current. */
 export const SEALING_RECIPIENTS_CHANGED = "SEALING_RECIPIENTS_CHANGED";
 
-/** Error code of a write that moves a sealed check's target without new secrets. */
-export const SEALED_TARGET_CHANGED = "SEALED_TARGET_CHANGED";
-
 /**
  * Target binding of sealed secrets (spec 2026-11-11-01), byte for byte the Go
  * `credentials` canonicaliser (binding.go), pinned by the shared fixture

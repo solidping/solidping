@@ -38,13 +38,6 @@ var (
 	ErrRotationOutOfBounds    = errors.New("rotation index exceeded safety bound")
 )
 
-// Resolver answers "who is on call for this schedule at time t". Exposed as
-// an interface so the escalation-policies package can depend on the
-// abstraction and mock it in tests.
-type Resolver interface {
-	Resolve(ctx context.Context, scheduleUID string, t time.Time) (*models.User, error)
-}
-
 // Service provides on-call schedule management.
 type Service struct {
 	db db.Service

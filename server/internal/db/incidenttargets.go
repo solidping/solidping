@@ -21,8 +21,6 @@ const (
 	TargetsChangedKeyReason  = "reason"
 	TargetKeyCheckUID        = "checkUid"
 	TargetKeyCheckGroupUID   = "checkGroupUid"
-	TargetKeyName            = "name"
-
 	// TargetsRemovedCheckDeleted and TargetsRemovedGroupDeleted are the
 	// `reason` of a targets_changed event a delete wrote.
 	TargetsRemovedCheckDeleted = "check_deleted"

@@ -10,17 +10,10 @@ import (
 	"github.com/fclairamb/solidping/server/internal/utils/timeutils"
 )
 
-func TestExpectedProbesAndCoverage(t *testing.T) {
+func TestExpectedPeriods(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 
-	// The capacity figure keeps its region multiplier.
-	r.InDelta(1440, models.ExpectedProbes(24*time.Hour, time.Minute, 0), 0.001)
-	r.InDelta(4320, models.ExpectedProbes(24*time.Hour, time.Minute, 3), 0.001)
-	r.Zero(models.ExpectedProbes(0, time.Minute, 1))
-	r.Zero(models.ExpectedProbes(time.Hour, 0, 1))
-
-	// The coverage denominator does not.
 	r.InDelta(1440, models.ExpectedPeriods(24*time.Hour, time.Minute), 0.001)
 	r.Zero(models.ExpectedPeriods(0, time.Minute))
 	r.Zero(models.ExpectedPeriods(time.Hour, 0))

@@ -66,12 +66,14 @@ describe("chart dot fill color", () => {
       join(__dirname, "response-time-chart.tsx"),
       "utf8",
     );
-    const fillDecisions = [...source.matchAll(/const fill = ([^;]+);/g)].map(
+    const fillDecisions = [...source.matchAll(/fill(?:=\{| = )([^;}]*payload[^;}]*)[;}]/g)].map(
       (m) => m[1].trim(),
     );
-    expect(fillDecisions.length).toBeGreaterThanOrEqual(4);
+    // The dot and the hovered dot, both shared by every line of the chart.
+    expect(fillDecisions.length).toBeGreaterThanOrEqual(2);
     for (const decision of fillDecisions) {
       expect(decision).toMatch(/^dotFillColor\(payload\.status, /);
     }
+    expect(source).not.toMatch(/payload\.status\s*[!=]==/);
   });
 });

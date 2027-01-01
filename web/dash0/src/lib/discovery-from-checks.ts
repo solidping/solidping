@@ -281,13 +281,6 @@ export function listingHealth(region: DiscoverySourceRegion): ListingHealth {
   return "ok";
 }
 
-/** The newest listing start of a source, to see a "Discover now" land. */
-export function latestListingMark(regions: DiscoverySourceRegion[] | undefined): string {
-  return (regions ?? [])
-    .map((r) => `${r.region}:${r.lastStartedAt ?? ""}:${r.lastSucceededAt ?? ""}:${r.error ?? ""}`)
-    .join("|");
-}
-
 /** isDiscoveryHistoryVersion tells a version written by discovery (spec 2026-12-19-03). */
 export function isDiscoveryHistoryVersion(version: { origin: string; reason?: string }): boolean {
   return version.origin === "system" && (version.reason ?? "").startsWith("discovery:");

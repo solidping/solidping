@@ -9,9 +9,6 @@ type SleepConfig = checkconfig.SleepConfig
 // Bounds and defaults, defined once with the config and aliased here so this
 // package's own call sites keep their short names.
 const (
-	maxSleepMs    = checkconfig.MaxSleepMs
-	slugMaxLen    = checkconfig.SlugMaxLen
-	statusUp      = checkconfig.StatusUp
 	statusDown    = checkconfig.StatusDown
 	statusTimeout = checkconfig.StatusTimeout
 	statusError   = checkconfig.StatusError

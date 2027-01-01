@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -143,9 +142,4 @@ func (c *Context) GetOrg() string {
 		return defaults.Organization
 	}
 	return c.Config.Org
-}
-
-// GetClient returns an authenticated API client.
-func (c *Context) GetClient(_ context.Context) (*apihelper.Helper, error) {
-	return c.APIHelper, nil
 }

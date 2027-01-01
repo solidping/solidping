@@ -124,11 +124,6 @@ type Client struct {
 	baseURL    string
 }
 
-// NewClient creates a Twilio client targeting the real Twilio API.
-func NewClient(accountSID, authToken string) *Client {
-	return NewClientWithBaseURL(accountSID, authToken, DefaultBaseURL)
-}
-
 // NewClientWithBaseURL creates a Twilio client targeting a custom API base URL.
 // Intended for tests that point the client at an httptest fake server.
 func NewClientWithBaseURL(accountSID, authToken, baseURL string) *Client {

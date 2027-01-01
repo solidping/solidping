@@ -73,29 +73,3 @@ func NewTable(writer io.Writer) table.Writer {
 	tbl.SetStyle(table.StyleLight)
 	return tbl
 }
-
-// PrintTable prints a table with headers and rows.
-func PrintTable(writer io.Writer, headers []string, rows [][]interface{}) {
-	tbl := NewTable(writer)
-
-	// Add headers
-	headerRow := make(table.Row, len(headers))
-	for i, h := range headers {
-		headerRow[i] = h
-	}
-	tbl.AppendHeader(headerRow)
-
-	// Add rows
-	for _, row := range rows {
-		tbl.AppendRow(row)
-	}
-
-	tbl.Render()
-}
-
-// PrintKeyValue prints key-value pairs in a formatted way.
-func PrintKeyValue(writer io.Writer, pairs map[string]string) {
-	for key, value := range pairs {
-		_, _ = fmt.Fprintf(writer, "%s: %s\n", color.Bold.Sprint(key), value)
-	}
-}

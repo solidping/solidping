@@ -2,7 +2,6 @@
 package apihelper
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,7 +14,6 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
-	"golang.org/x/term"
 
 	"github.com/fclairamb/solidping/server/internal/oauth"
 	"github.com/fclairamb/solidping/server/pkg/cli/config"
@@ -140,44 +138,6 @@ func (h *Helper) ResetClient() {
 	h.apiClient = nil
 }
 
-// TryAuthRecovery attempts to recover from authentication failure.
-// It tries refresh token, then auto-login, then prompts for credentials.
-// Returns a new token if successful.
-func (h *Helper) TryAuthRecovery(ctx context.Context) (string, error) {
-	// Try 1: Refresh token
-	tokenData, err := h.readTokenFile()
-	if err == nil && tokenData != nil && tokenData.IsRefreshTokenValid() {
-		newTokenData, refreshErr := h.refreshAccessToken(ctx, tokenData)
-		if refreshErr == nil {
-			h.ResetClient() // Clear cached client to use new token
-			return newTokenData.AccessToken, nil
-		}
-	}
-
-	// Try 2: Auto-login with stored credentials
-	if h.config.Auth.Email != "" && h.config.Auth.Password != "" {
-		loginTokenData, loginErr := h.autoLogin(ctx)
-		if loginErr == nil {
-			h.ResetClient() // Clear cached client to use new token
-			return loginTokenData.AccessToken, nil
-		}
-
-		// Asking for the password is no use: the right one is refused too.
-		if errors.Is(loginErr, client.ErrTooManyAttempts) {
-			return "", loginErr
-		}
-	}
-
-	// Try 3: Prompt for credentials
-	promptTokenData, promptErr := h.promptForCredentials(ctx)
-	if promptErr != nil {
-		return "", promptErr
-	}
-
-	h.ResetClient() // Clear cached client to use new token
-	return promptTokenData.AccessToken, nil
-}
-
 // Token resolves the bearer credential a request should carry, exactly as
 // GetClient does: the token file (saved PAT, valid JWT, or a refreshed one),
 // then a PAT from settings.json, then auto-login with configured credentials.
@@ -188,7 +148,7 @@ func (h *Helper) Token(ctx context.Context) (string, error) {
 }
 
 // RenewToken returns a new bearer credential after the server rejected
-// `rejected`. Unlike TryAuthRecovery it never prompts: its caller may own
+// `rejected`. It never prompts: its caller may own
 // stdin (the `sp mcp` bridge reads JSON-RPC from it), so reading credentials
 // from the terminal would eat protocol traffic.
 //
@@ -402,72 +362,6 @@ func (h *Helper) autoLogin(ctx context.Context) (*TokenData, error) {
 	if err := h.saveTokenFile(tokenData); err != nil {
 		return nil, fmt.Errorf("failed to save token: %w", err)
 	}
-
-	return tokenData, nil
-}
-
-// promptForCredentials prompts the user to enter credentials manually.
-func (h *Helper) promptForCredentials(ctx context.Context) (*TokenData, error) {
-	fmt.Fprintln(os.Stderr, "\nAutomatic authentication failed. Please enter your credentials:")
-
-	reader := bufio.NewReader(os.Stdin)
-
-	// Prompt for email or username
-	fmt.Fprint(os.Stderr, "Email or username: ")
-	email, err := reader.ReadString('\n')
-	if err != nil {
-		return nil, fmt.Errorf("failed to read email: %w", err)
-	}
-	email = strings.TrimSpace(email)
-
-	// Prompt for password (hidden input)
-	fmt.Fprint(os.Stderr, "Password: ")
-	passwordBytes, err := term.ReadPassword(int(os.Stdin.Fd()))
-	if err != nil {
-		return nil, fmt.Errorf("failed to read password: %w", err)
-	}
-	fmt.Fprintln(os.Stderr) // New line after password input
-	password := string(passwordBytes)
-
-	// Create client without token for login
-	cfg := client.Config{
-		BaseURL: h.config.URL,
-		Verbose: h.verbose,
-	}
-
-	tmpClient, err := client.New(cfg)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create client: %w", err)
-	}
-
-	// Perform login
-	resp, err := tmpClient.Login(ctx, h.config.Org, email, password)
-	if err != nil {
-		return nil, fmt.Errorf("login failed: %w", err)
-	}
-
-	if resp.AccessToken == nil {
-		return nil, ErrNoAccessToken
-	}
-
-	// Extract refresh token (may be nil)
-	refreshToken := ""
-	if resp.RefreshToken != nil {
-		refreshToken = *resp.RefreshToken
-	}
-
-	// Create token data with expiration times
-	tokenData, err := createTokenData(*resp.AccessToken, refreshToken)
-	if err != nil {
-		return nil, err
-	}
-
-	// Save token data for future use
-	if err := h.saveTokenFile(tokenData); err != nil {
-		return nil, fmt.Errorf("failed to save token: %w", err)
-	}
-
-	fmt.Fprintln(os.Stderr, "✓ Login successful")
 
 	return tokenData, nil
 }

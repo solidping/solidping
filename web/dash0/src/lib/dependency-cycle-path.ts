@@ -13,20 +13,3 @@ export function formatCyclePath(
   const path = findCyclePath(graph, childUid, parentUid);
   return path ? path.join(" → ") : "";
 }
-
-interface DependencyCyclePathProps {
-  graph: GraphResponse | undefined;
-  childUid: string;
-  parentUid: string;
-}
-
-// Renders just the resolved path; hidden when the graph isn't available.
-export function DependencyCyclePath({
-  graph,
-  childUid,
-  parentUid,
-}: DependencyCyclePathProps) {
-  const path = formatCyclePath(graph, childUid, parentUid);
-  if (!path) return null;
-  return <span className="font-mono">{path}</span>;
-}

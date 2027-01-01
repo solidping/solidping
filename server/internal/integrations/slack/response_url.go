@@ -58,16 +58,6 @@ func newResponseURLClient(transport http.RoundTripper) *http.Client {
 	return client
 }
 
-// validateResponseURL accepts only https://hooks.slack.com/... with no
-// userinfo and no explicit port. The response_url of an HTTP slash command
-// comes from the request body, so it is caller-supplied until the signature
-// says otherwise, and even then it must never reach anything but Slack.
-func validateResponseURL(raw string) error {
-	_, err := slackResponseURL(raw)
-
-	return err
-}
-
 // slackResponseURL returns the URL to post to, rebuilt on the fixed Slack
 // host so only the path and query come from the caller-supplied value.
 func slackResponseURL(raw string) (string, error) {
@@ -91,7 +81,8 @@ func slackResponseURL(raw string) (string, error) {
 	return safe.String(), nil
 }
 
-// isSlackResponseURL is validateResponseURL as a predicate.
+// isSlackResponseURL accepts only https://hooks.slack.com/... with no
+// credentials and no explicit port.
 func isSlackResponseURL(raw string) bool {
 	if raw == "" {
 		return false
@@ -106,16 +97,8 @@ func isSlackResponseURL(raw string) bool {
 		strings.EqualFold(parsed.Hostname(), slackResponseURLHost)
 }
 
-// postResponseURL delivers a follow-up message to a slash command's
-// response_url — Slack's documented mechanism for answering after the
-// initial 3-second ACK window has passed. No Authorization header: the URL
-// itself is the one-time credential Slack hands back in the command payload.
-func postResponseURL(ctx context.Context, responseURL string, msg *MessageResponse) error {
-	return postResponseURLWith(ctx, responseURLHTTPClient, responseURL, msg)
-}
-
-// postResponseURLWith is postResponseURL with an explicit client. It sends
-// nothing when responseURL is not a Slack hooks URL.
+// postResponseURLWith delivers a follow-up message to a slash command's or an
+// interaction's response_url. It sends nothing when responseURL is not a Slack hooks URL.
 func postResponseURLWith(ctx context.Context, client *http.Client, responseURL string, msg *MessageResponse) error {
 	target, err := slackResponseURL(responseURL)
 	if err != nil {

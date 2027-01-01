@@ -29,11 +29,6 @@ type Capability struct {
 	ICMPUDPV6 bool
 }
 
-// Any reports whether any ICMP mode is available at all.
-func (c Capability) Any() bool {
-	return c.ICMPRawV4 || c.ICMPRawV6 || c.ICMPUDPV4 || c.ICMPUDPV6
-}
-
 // ModeFor picks the best available mode for a target.
 //
 // The ladder is the spec's: privileged ICMP, then unprivileged ICMP, then TCP

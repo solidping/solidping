@@ -21,15 +21,6 @@ import (
 	"github.com/fclairamb/solidping/server/internal/senderurl"
 )
 
-// MQTT settings keys, shared with the integration handlers' save-time
-// validation. snake_case to match the dashboard form, like gotify.
-const (
-	MQTTSettingBrokerURL   = "broker_url"
-	MQTTSettingStateTopic  = "state_topic"
-	MQTTSettingEventsTopic = "events_topic"
-	MQTTSettingQoS         = "qos"
-)
-
 const (
 	mqttTimeout           = 30 * time.Second
 	mqttDisconnectQuiesce = 250 // milliseconds paho waits for in-flight work on Disconnect

@@ -128,13 +128,6 @@ func (r *Reader) Find(ctx context.Context, orgUID, checkUID, uid string) (*Row, 
 	return nil, rows, nil
 }
 
-// Row returns the row of the check with the given uid, nil when not archived.
-func (r *Reader) Row(ctx context.Context, orgUID, checkUID, uid string) (*Row, error) {
-	row, _, err := r.Find(ctx, orgUID, checkUID, uid)
-
-	return row, err
-}
-
 // windowFileIDs lists the files of files that overlap [from, until): the day
 // files of the named days and the hour files of the named hours, each once.
 func windowFileIDs(checkUID string, from, until time.Time, files Files) []string {

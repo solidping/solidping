@@ -6,7 +6,6 @@ package activation
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 
 	"github.com/fclairamb/solidping/server/internal/db"
@@ -20,14 +19,9 @@ type SourceLabel string
 const (
 	SourceEmptyState  SourceLabel = "empty_state"
 	SourceRegularForm SourceLabel = "regular_form"
-	SourceImport      SourceLabel = "import"
 	SourceAPI         SourceLabel = "api"
 	SourceSystem      SourceLabel = "system"
 )
-
-// ErrInvalidMilestone is returned when the supplied event type is not an
-// org.activation.* type.
-var ErrInvalidMilestone = errors.New("activation: not an activation milestone")
 
 // extraKeyIncidentUID and extraKeyCheckUID are reserved keys a caller can
 // set in Emit's optional extra payload to have the resulting event row

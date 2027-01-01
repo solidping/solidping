@@ -70,11 +70,6 @@ func WithTelegramConfig(cfg *config.TelegramConfig) Option {
 	}
 }
 
-// TelegramEnabled reports whether this instance can mint connect links.
-func (s *Service) TelegramEnabled() bool {
-	return s.telegramCfg.Active()
-}
-
 // CreateTelegramLink mints a single-use connect token and returns the t.me deep
 // link that carries it.
 //

@@ -37,8 +37,7 @@ import (
 
 // Service errors.
 var (
-	ErrWorkerNotFound = errors.New("worker not found")
-	ErrJobNotFound    = errors.New("check job not found")
+	ErrJobNotFound = errors.New("check job not found")
 )
 
 // Service provides the transport-agnostic claim/submit business logic.

@@ -551,10 +551,6 @@ export function getEventLucideIcon(eventType?: string): LucideIcon {
   return getEventMark(eventType).icon;
 }
 
-export function isLoudEvent(eventType?: string): boolean {
-  return getEventMark(eventType).loud === true;
-}
-
 // getEventRowStripe returns the class for a 3px stripe on the leading edge of
 // a log row, or "" for none. Red for loud events (they need action), green
 // for events whose icon is green (a recovery), so both ends of an incident
@@ -982,12 +978,6 @@ export function getEventPublication(event: {
 
 // COMMENT_EVENT_TYPE is the event type for user-authored incident comments.
 export const COMMENT_EVENT_TYPE = "incident.comment";
-
-// isCommentEvent reports whether an event is a user-authored incident comment
-// (as opposed to a system lifecycle event).
-export function isCommentEvent(event: { eventType?: string }): boolean {
-  return event.eventType === COMMENT_EVENT_TYPE;
-}
 
 // getCommentText returns the comment body from the event payload, or "".
 export function getCommentText(event: {

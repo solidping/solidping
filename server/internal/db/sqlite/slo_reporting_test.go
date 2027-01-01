@@ -135,7 +135,7 @@ func TestSLOCrudRoundTrip(t *testing.T) {
 	r.True(fetched.ExcludeMaintenance)
 	r.InDelta(99.9, fetched.TargetPct, 0.0001)
 
-	byCheck, err := svc.ListSLOsForChecks(ctx, org.UID, []string{check})
+	byCheck, err := svc.ListSLOs(ctx, org.UID, models.ListSLOsFilter{CheckUID: check})
 	r.NoError(err)
 	r.Len(byCheck, 1)
 

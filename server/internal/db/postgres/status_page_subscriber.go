@@ -106,34 +106,6 @@ func (s *Service) GetSubscriberByUnsubToken(
 	return sub, nil
 }
 
-// FindLiveSubscriber returns the live (non-deleted) subscriber matching the
-// unique tuple, or nil when none exists. incidentUID may be nil for page scope.
-func (s *Service) FindLiveSubscriber(
-	ctx context.Context, statusPageUID, email string, scope models.SubscriberScope, incidentUID *string,
-) (*models.StatusPageSubscriber, error) {
-	sub := new(models.StatusPageSubscriber)
-
-	query := s.db.NewSelect().
-		Model(sub).
-		Where("status_page_uid = ?", statusPageUID).
-		Where("email = ?", email).
-		Where("scope = ?", string(scope)).
-		Where("deleted_at IS NULL")
-
-	if incidentUID != nil {
-		query = query.Where("incident_uid = ?", *incidentUID)
-	} else {
-		query = query.Where("incident_uid IS NULL")
-	}
-
-	err := query.Scan(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	return sub, nil
-}
-
 // FindAnySubscriber returns the most recent subscriber matching the unique
 // tuple, including soft-deleted rows, or sql.ErrNoRows when none exists. Used
 // to soft-undelete on re-subscribe instead of inserting a duplicate.

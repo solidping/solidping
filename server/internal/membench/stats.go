@@ -416,16 +416,6 @@ func MetricUnit(metric string) string {
 	return "MiB"
 }
 
-// FormatDelta renders a signed byte delta in MiB, keeping the sign visible so a
-// regression cannot be mistaken for an improvement at a glance.
-func FormatDelta(v float64) string {
-	if v > 0 {
-		return "+" + FormatBytes(v)
-	}
-
-	return FormatBytes(v)
-}
-
 // Markdown renders the report as a fixed-schema table. The schema is fixed on
 // purpose: two runs of this tool must diff as text, not just as JSON.
 func (r *Report) Markdown() string {

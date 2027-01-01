@@ -3,7 +3,6 @@ package checksmtp
 import (
 	"bufio"
 	"context"
-	"crypto/tls"
 	"io"
 	"net"
 	"net/textproto"
@@ -12,26 +11,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 )
-
-func TestTLSVersionString(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		version uint16
-		want    string
-	}{
-		{tls.VersionTLS10, "TLS 1.0"},
-		{tls.VersionTLS11, "TLS 1.1"},
-		{tls.VersionTLS12, "TLS 1.2"},
-		{tls.VersionTLS13, "TLS 1.3"},
-	}
-
-	for _, tt := range tests {
-		require.Equal(t, tt.want, tlsVersionString(tt.version))
-	}
-
-	require.NotEqual(t, "TLS 1.2", tlsVersionString(0x0001))
-}
 
 func TestAliasValidators(t *testing.T) {
 	t.Parallel()

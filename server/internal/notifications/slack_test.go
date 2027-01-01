@@ -67,13 +67,6 @@ func (m *mockDBService) SetStateEntry(
 	return nil
 }
 
-// Implement other db.Service methods as stubs (required to satisfy interface).
-func (m *mockDBService) GetOrCreateStateEntry(
-	_ context.Context, _ *string, _ string, _ *models.JSONMap, _ *time.Duration,
-) (*models.StateEntry, bool, error) {
-	return nil, false, nil
-}
-
 func (m *mockDBService) SetStateEntryIfNotExists(
 	_ context.Context, _ *string, _ string, _ *models.JSONMap, _ *time.Duration,
 ) (bool, error) {
@@ -190,12 +183,6 @@ func (m *mockDBService) ListOrganizationProviders(_ context.Context, _ string) (
 }
 
 func (m *mockDBService) CountDanglingOrganizationProviders(_ context.Context) (int, error) {
-	panic("not implemented")
-}
-
-func (m *mockDBService) UpdateOrganizationProvider(
-	_ context.Context, _ string, _ models.OrganizationProviderUpdate,
-) error {
 	panic("not implemented")
 }
 
@@ -586,10 +573,6 @@ func (m *mockDBService) UpdateIncident(_ context.Context, _ string, _ *models.In
 	panic("not implemented")
 }
 
-func (m *mockDBService) CountActiveIncidentsByCheckUID(_ context.Context, _ string) (int, error) {
-	return 0, nil
-}
-
 func (m *mockDBService) ListExpiredSnoozedIncidents(_ context.Context, _ time.Time) ([]*models.Incident, error) {
 	return nil, nil
 }
@@ -875,7 +858,7 @@ func (m *mockDBService) ListJobs(_ context.Context, _ *string, _ int) ([]*models
 func (m *mockDBService) UpdateJob(_ context.Context, _ string, _ models.JobUpdate) error {
 	panic("not implemented")
 }
-func (m *mockDBService) DeleteJob(_ context.Context, _ string) error { panic("not implemented") }
+
 func (m *mockDBService) SoftDeleteFinishedJobs(_ context.Context, _ time.Time, _ int) (int64, error) {
 	panic("not implemented")
 }
@@ -1188,10 +1171,6 @@ func (m *mockDBService) UpdateIncidentMemberCheck(
 	panic("not implemented")
 }
 
-func (m *mockDBService) CountFailingIncidentMembers(_ context.Context, _ string) (int, error) {
-	panic("not implemented")
-}
-
 func (m *mockDBService) GetOrCreateLabel(_ context.Context, _, _, _ string) (*models.Label, error) {
 	panic("not implemented")
 }
@@ -1398,12 +1377,6 @@ func (m *mockDBService) DeleteSystemParameter(_ context.Context, _ string) error
 }
 
 func (m *mockDBService) ListSystemParameters(_ context.Context) ([]*models.Parameter, error) {
-	panic("not implemented")
-}
-
-func (m *mockDBService) GetChannelByProperty(
-	_ context.Context, _, _, _ string,
-) (*models.Integration, error) {
 	panic("not implemented")
 }
 
@@ -1934,12 +1907,6 @@ func (m *mockDBService) DeleteSLO(_ context.Context, _, _ string) error {
 }
 
 func (m *mockDBService) CountSLOs(_ context.Context, _ string) (int, error) {
-	panic("not implemented")
-}
-
-func (m *mockDBService) ListSLOsForChecks(
-	_ context.Context, _ string, _ []string,
-) ([]*models.SLO, error) {
 	panic("not implemented")
 }
 
@@ -3284,12 +3251,6 @@ func (m *mockDBService) GetSubscriberByConfirmToken(
 
 func (m *mockDBService) GetSubscriberByUnsubToken(
 	_ context.Context, _ string,
-) (*models.StatusPageSubscriber, error) {
-	return nil, nil //nolint:nilnil // Test stub returns nil when no mock is set
-}
-
-func (m *mockDBService) FindLiveSubscriber(
-	_ context.Context, _, _ string, _ models.SubscriberScope, _ *string,
 ) (*models.StatusPageSubscriber, error) {
 	return nil, nil //nolint:nilnil // Test stub returns nil when no mock is set
 }

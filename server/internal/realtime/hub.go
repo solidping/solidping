@@ -411,9 +411,6 @@ type Subscriber struct {
 	signal chan struct{} // buffered (1): wake-up, never data
 }
 
-// Org returns the org uid this subscriber is registered for.
-func (s *Subscriber) Org() string { return s.org }
-
 // Signal returns the wake-up channel. After a receive, call Take to drain the
 // pending state.
 func (s *Subscriber) Signal() <-chan struct{} { return s.signal }

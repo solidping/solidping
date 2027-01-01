@@ -5,15 +5,11 @@ package mcp
 const (
 	descIdentifier = "Check UID or URL-friendly slug, e.g. \"api-prod\" or " +
 		"\"63d49e55-97e3-4e8c-b7ab-c862de7a43f3\"."
-	descRFC3339Lower = "RFC3339 timestamp (inclusive lower bound), " +
-		"e.g. \"2026-05-03T10:14:22Z\"."
 	descRFC3339Upper = "RFC3339 timestamp (exclusive upper bound), " +
 		"e.g. \"2026-05-03T11:00:00Z\"."
 	descRegionsFilter = "Comma-separated region slugs, e.g. \"eu-west-1,us-east-1\"."
-	descLabelFilter   = "Label filter as \"key:value,key2:value2\". " +
-		"Example: \"env:prod,team:api\"."
-	descLimit  = "Page size, 20 by default. A value outside 1-100 is clamped, not refused."
-	descCursor = "Opaque pagination cursor returned by a previous response. " +
+	descLimit         = "Page size, 20 by default. A value outside 1-100 is clamped, not refused."
+	descCursor        = "Opaque pagination cursor returned by a previous response. " +
 		"Omit on the first page."
 )
 

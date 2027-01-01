@@ -270,31 +270,6 @@ func (c *Client) GetUserInfo(ctx context.Context, userID string) (*User, error) 
 	return &result.User, nil
 }
 
-// GetUserDetails gets detailed information about a user including email.
-// Requires the users:read.email scope.
-func (c *Client) GetUserDetails(ctx context.Context, userID string) (*UserDetails, error) {
-	var result struct {
-		OK   bool        `json:"ok"`
-		User UserDetails `json:"user"`
-	}
-
-	if err := c.callAPI(ctx, "users.info", map[string]any{
-		apiKeyUser: userID,
-	}, &result); err != nil {
-		return nil, err
-	}
-
-	return &result.User, nil
-}
-
-// FetchUserDetails fetches user details using an access token.
-// This is a standalone function for use during OAuth flow.
-func FetchUserDetails(ctx context.Context, accessToken, userID string) (*UserDetails, error) {
-	client := NewClient(accessToken)
-
-	return client.GetUserDetails(ctx, userID)
-}
-
 // OpenIDUserInfo represents the response from openid.connect.userInfo.
 //
 //nolint:tagliatelle // Slack OpenID Connect API uses snake_case and custom field names

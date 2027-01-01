@@ -13,6 +13,8 @@ import type { CheckTypeModule } from "./index";
 import type { CheckConfig, CheckTypeFieldsProps, FieldErrors } from "./common";
 import { getConfigField, validationMessage } from "./common";
 import { useCheckFormFields } from "./context";
+import { HostPortField } from "./host-port-field";
+import { TextField } from "./text-field";
 import {
   SocketTargetSwitch,
   socketRequired,
@@ -109,73 +111,41 @@ function SqlDbFields({
         />
       )}
       {!socketMode && (
-        <div className="space-y-2">
-          <Label>{t("form.host")}</Label>
-          <div className="flex gap-2">
-            <Input
-              id="host"
-              type="text"
-              placeholder="db.example.com"
-              value={state.host}
-              onChange={(e) => onChange({ ...state, host: e.target.value })}
-              className="flex-1"
-              data-testid="check-host-input"
-            />
-            <Input
-              id="port"
-              type="number"
-              placeholder={isMysql ? "3306" : "5432"}
-              value={state.port}
-              onChange={(e) => onChange({ ...state, port: e.target.value })}
-              className="w-24"
-              data-testid="check-port-input"
-            />
-          </div>
-        </div>
+        <HostPortField
+          state={state}
+          onChange={onChange}
+          hostPlaceholder="db.example.com"
+          portPlaceholder={isMysql ? "3306" : "5432"}
+        />
       )}
-      <div className="space-y-2">
-        <Label htmlFor="username">{t("form.username")}</Label>
-        <Input
-          id="username"
-          type="text"
-          placeholder={isMysql ? "root" : "postgres"}
-          value={state.username}
-          onChange={(e) => onChange({ ...state, username: e.target.value })}
-          data-testid="check-username-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">{t("form.passwordOptional")}</Label>
-        <Input
-          id="password"
-          type="password"
-          value={state.password}
-          onChange={(e) => onChange({ ...state, password: e.target.value })}
-          data-testid="check-password-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="database">{t("form.databaseOptional")}</Label>
-        <Input
-          id="database"
-          type="text"
-          placeholder={isMysql ? "mysql" : "postgres"}
-          value={state.database}
-          onChange={(e) => onChange({ ...state, database: e.target.value })}
-          data-testid="check-database-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="query">{t("form.queryOptional")}</Label>
-        <Input
-          id="query"
-          type="text"
-          placeholder="SELECT 1"
-          value={state.query}
-          onChange={(e) => onChange({ ...state, query: e.target.value })}
-          data-testid="check-query-input"
-        />
-      </div>
+      <TextField
+        id="username"
+        label={t("form.username")}
+        placeholder={isMysql ? "root" : "postgres"}
+        value={state.username}
+        onChange={(username) => onChange({ ...state, username })}
+      />
+      <TextField
+        id="password"
+        label={t("form.passwordOptional")}
+        type="password"
+        value={state.password}
+        onChange={(password) => onChange({ ...state, password })}
+      />
+      <TextField
+        id="database"
+        label={t("form.databaseOptional")}
+        placeholder={isMysql ? "mysql" : "postgres"}
+        value={state.database}
+        onChange={(database) => onChange({ ...state, database })}
+      />
+      <TextField
+        id="query"
+        label={t("form.queryOptional")}
+        placeholder="SELECT 1"
+        value={state.query}
+        onChange={(query) => onChange({ ...state, query })}
+      />
     </>
   );
 }
@@ -244,53 +214,30 @@ function RedisFields({
         />
       )}
       {!socketMode && (
-        <div className="space-y-2">
-          <Label>{t("form.host")}</Label>
-          <div className="flex gap-2">
-            <Input
-              id="host"
-              type="text"
-              placeholder="redis.example.com"
-              value={state.host}
-              onChange={(e) => onChange({ ...state, host: e.target.value })}
-              className="flex-1"
-              data-testid="check-host-input"
-            />
-            <Input
-              id="port"
-              type="number"
-              placeholder="6379"
-              value={state.port}
-              onChange={(e) => onChange({ ...state, port: e.target.value })}
-              className="w-24"
-              data-testid="check-port-input"
-            />
-          </div>
-        </div>
+        <HostPortField
+          state={state}
+          onChange={onChange}
+          hostPlaceholder="redis.example.com"
+          portPlaceholder="6379"
+        />
       )}
-      <div className="space-y-2">
-        <Label htmlFor="password">{t("form.passwordOptional")}</Label>
-        <Input
-          id="password"
-          type="password"
-          value={state.password}
-          onChange={(e) => onChange({ ...state, password: e.target.value })}
-          data-testid="check-password-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="database">{t("form.redisDatabaseOptional")}</Label>
-        <Input
-          id="database"
-          type="number"
-          placeholder="0"
-          min={0}
-          max={15}
-          value={state.database}
-          onChange={(e) => onChange({ ...state, database: e.target.value })}
-          data-testid="check-database-input"
-        />
-      </div>
+      <TextField
+        id="password"
+        label={t("form.passwordOptional")}
+        type="password"
+        value={state.password}
+        onChange={(password) => onChange({ ...state, password })}
+      />
+      <TextField
+        id="database"
+        label={t("form.redisDatabaseOptional")}
+        type="number"
+        placeholder="0"
+        min={0}
+        max={15}
+        value={state.database}
+        onChange={(database) => onChange({ ...state, database })}
+      />
     </>
   );
 }
@@ -362,62 +309,34 @@ function MongoFields({
         />
       )}
       {!socketMode && (
-        <div className="space-y-2">
-          <Label>{t("form.host")}</Label>
-          <div className="flex gap-2">
-            <Input
-              id="host"
-              type="text"
-              placeholder="mongo.example.com"
-              value={state.host}
-              onChange={(e) => onChange({ ...state, host: e.target.value })}
-              className="flex-1"
-              data-testid="check-host-input"
-            />
-            <Input
-              id="port"
-              type="number"
-              placeholder="27017"
-              value={state.port}
-              onChange={(e) => onChange({ ...state, port: e.target.value })}
-              className="w-24"
-              data-testid="check-port-input"
-            />
-          </div>
-        </div>
+        <HostPortField
+          state={state}
+          onChange={onChange}
+          hostPlaceholder="mongo.example.com"
+          portPlaceholder="27017"
+        />
       )}
-      <div className="space-y-2">
-        <Label htmlFor="username">{t("form.usernameOptional")}</Label>
-        <Input
-          id="username"
-          type="text"
-          placeholder="admin"
-          value={state.username}
-          onChange={(e) => onChange({ ...state, username: e.target.value })}
-          data-testid="check-username-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">{t("form.passwordOptional")}</Label>
-        <Input
-          id="password"
-          type="password"
-          value={state.password}
-          onChange={(e) => onChange({ ...state, password: e.target.value })}
-          data-testid="check-password-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="database">{t("form.databaseOptional")}</Label>
-        <Input
-          id="database"
-          type="text"
-          placeholder="admin"
-          value={state.database}
-          onChange={(e) => onChange({ ...state, database: e.target.value })}
-          data-testid="check-database-input"
-        />
-      </div>
+      <TextField
+        id="username"
+        label={t("form.usernameOptional")}
+        placeholder="admin"
+        value={state.username}
+        onChange={(username) => onChange({ ...state, username })}
+      />
+      <TextField
+        id="password"
+        label={t("form.passwordOptional")}
+        type="password"
+        value={state.password}
+        onChange={(password) => onChange({ ...state, password })}
+      />
+      <TextField
+        id="database"
+        label={t("form.databaseOptional")}
+        placeholder="admin"
+        value={state.database}
+        onChange={(database) => onChange({ ...state, database })}
+      />
     </>
   );
 }
@@ -576,121 +495,78 @@ function RabbitmqFields({
           </SelectContent>
         </Select>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="username">{t("form.username")}</Label>
-        <Input
-          id="username"
-          type="text"
-          placeholder="guest"
-          value={state.username}
-          onChange={(e) => onChange({ ...state, username: e.target.value })}
-          data-testid="check-username-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">{t("form.passwordOptional")}</Label>
-        <Input
-          id="password"
-          type="password"
-          value={state.password}
-          onChange={(e) => onChange({ ...state, password: e.target.value })}
-          data-testid="check-password-input"
-        />
-      </div>
+      <TextField
+        id="username"
+        label={t("form.username")}
+        placeholder="guest"
+        value={state.username}
+        onChange={(username) => onChange({ ...state, username })}
+      />
+      <TextField
+        id="password"
+        label={t("form.passwordOptional")}
+        type="password"
+        value={state.password}
+        onChange={(password) => onChange({ ...state, password })}
+      />
       {!isManagement && (
-        <div className="space-y-2">
-          <Label htmlFor="vhost">{t("form.virtualHostOptional")}</Label>
-          <Input
-            id="vhost"
-            type="text"
-            placeholder="/"
-            value={state.vhost}
-            onChange={(e) => onChange({ ...state, vhost: e.target.value })}
-            data-testid="check-vhost-input"
-          />
-        </div>
+        <TextField
+          id="vhost"
+          label={t("form.virtualHostOptional")}
+          placeholder="/"
+          value={state.vhost}
+          onChange={(vhost) => onChange({ ...state, vhost })}
+        />
       )}
       {!isManagement && (
-        <div className="space-y-2">
-          <Label htmlFor="queue">{t("form.queueOptional")}</Label>
-          <Input
-            id="queue"
-            type="text"
-            placeholder="my-queue"
-            value={state.queue}
-            onChange={(e) => onChange({ ...state, queue: e.target.value })}
-            data-testid="check-queue-input"
-          />
-        </div>
+        <TextField
+          id="queue"
+          label={t("form.queueOptional")}
+          placeholder="my-queue"
+          value={state.queue}
+          onChange={(queue) => onChange({ ...state, queue })}
+        />
       )}
       {isManagement && (
         <>
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="rabbitmqMemoryWarning">
-                {t("rabbitmq.memoryWarning")}
-              </Label>
-              <Input
-                id="rabbitmqMemoryWarning"
-                type="text"
-                placeholder={t("rabbitmq.memoryWarningPlaceholder")}
-                value={state.memoryUsedWarning}
-                onChange={(e) =>
-                  onChange({ ...state, memoryUsedWarning: e.target.value })
-                }
-                data-testid="check-rabbitmq-memory-warning-input"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="rabbitmqMemoryCritical">
-                {t("rabbitmq.memoryCritical")}
-              </Label>
-              <Input
-                id="rabbitmqMemoryCritical"
-                type="text"
-                placeholder={t("rabbitmq.memoryCriticalPlaceholder")}
-                value={state.memoryUsedCritical}
-                onChange={(e) =>
-                  onChange({ ...state, memoryUsedCritical: e.target.value })
-                }
-                data-testid="check-rabbitmq-memory-critical-input"
-              />
-            </div>
+            <TextField
+              id="rabbitmqMemoryWarning"
+              label={t("rabbitmq.memoryWarning")}
+              placeholder={t("rabbitmq.memoryWarningPlaceholder")}
+              value={state.memoryUsedWarning}
+              data-testid="check-rabbitmq-memory-warning-input"
+              onChange={(memoryUsedWarning) => onChange({ ...state, memoryUsedWarning })}
+            />
+            <TextField
+              id="rabbitmqMemoryCritical"
+              label={t("rabbitmq.memoryCritical")}
+              placeholder={t("rabbitmq.memoryCriticalPlaceholder")}
+              value={state.memoryUsedCritical}
+              data-testid="check-rabbitmq-memory-critical-input"
+              onChange={(memoryUsedCritical) => onChange({ ...state, memoryUsedCritical })}
+            />
           </div>
           <p className="text-xs text-muted-foreground">
             {t("rabbitmq.memoryThresholdHelp")}
           </p>
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="rabbitmqDiskWarning">
-                {t("rabbitmq.diskWarning")}
-              </Label>
-              <Input
-                id="rabbitmqDiskWarning"
-                type="text"
-                placeholder="20GiB"
-                value={state.diskFreeWarning}
-                onChange={(e) =>
-                  onChange({ ...state, diskFreeWarning: e.target.value })
-                }
-                data-testid="check-rabbitmq-disk-warning-input"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="rabbitmqDiskCritical">
-                {t("rabbitmq.diskCritical")}
-              </Label>
-              <Input
-                id="rabbitmqDiskCritical"
-                type="text"
-                placeholder="5GiB"
-                value={state.diskFreeCritical}
-                onChange={(e) =>
-                  onChange({ ...state, diskFreeCritical: e.target.value })
-                }
-                data-testid="check-rabbitmq-disk-critical-input"
-              />
-            </div>
+            <TextField
+              id="rabbitmqDiskWarning"
+              label={t("rabbitmq.diskWarning")}
+              placeholder="20GiB"
+              value={state.diskFreeWarning}
+              data-testid="check-rabbitmq-disk-warning-input"
+              onChange={(diskFreeWarning) => onChange({ ...state, diskFreeWarning })}
+            />
+            <TextField
+              id="rabbitmqDiskCritical"
+              label={t("rabbitmq.diskCritical")}
+              placeholder="5GiB"
+              value={state.diskFreeCritical}
+              data-testid="check-rabbitmq-disk-critical-input"
+              onChange={(diskFreeCritical) => onChange({ ...state, diskFreeCritical })}
+            />
           </div>
           <p className="text-xs text-muted-foreground">
             {t("rabbitmq.diskThresholdHelp")}

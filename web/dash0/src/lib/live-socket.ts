@@ -83,10 +83,6 @@ function isLiveEntity(value: unknown): value is LiveEntity {
   );
 }
 
-function scopeKey(scope: LiveScope): string {
-  return scope.uid ? `${scope.entity}:${scope.uid}` : scope.entity;
-}
-
 const BASE_BACKOFF_MS = 1_000;
 const MAX_BACKOFF_MS = 30_000;
 
@@ -490,6 +486,3 @@ function wsURL(org: string): string {
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${proto}//${window.location.host}/api/v1/orgs/${org}/events/ws`;
 }
-
-/** Encodes a scope as the stable key used to dedupe/replay subscriptions. Exported for the registry. */
-export { scopeKey };

@@ -1932,18 +1932,6 @@ func testJobsUpdateAndDelete(ctx context.Context, t *testing.T, svc db.Service, 
 		assert.Equal(t, "true", updated.Config["updated"])
 		assert.Equal(t, "success", updated.Output["result"])
 	})
-
-	t.Run("Delete", func(t *testing.T) {
-		job := models.NewJob(&org.UID, "delete-job")
-		err := svc.CreateJob(ctx, job)
-		require.NoError(t, err)
-
-		err = svc.DeleteJob(ctx, job.UID)
-		require.NoError(t, err)
-
-		_, err = svc.GetJob(ctx, job.UID)
-		assert.Error(t, err)
-	})
 }
 
 func testJobsAdvanced(ctx context.Context, t *testing.T, svc db.Service, org *models.Organization) {
@@ -2331,27 +2319,6 @@ func testStateEntries(ctx context.Context, t *testing.T, svc db.Service) {
 		r.Equal(true, (*retrieved.Value)["first"], "Value should still be the first one")
 	})
 
-	t.Run("GetOrCreate", func(t *testing.T) {
-		r := require.New(t)
-
-		key := models.StateKey("test", "getorcreate")
-		defaultValue := &models.JSONMap{"count": float64(0)}
-
-		// First call should create
-		entry1, created1, err := svc.GetOrCreateStateEntry(ctx, orgUID, key, defaultValue, nil)
-		r.NoError(err)
-		r.True(created1, "First call should create entry")
-		r.NotNil(entry1)
-		r.InDelta(float64(0), (*entry1.Value)["count"], 0.001)
-
-		// Second call should return existing
-		entry2, created2, err := svc.GetOrCreateStateEntry(ctx, orgUID, key, &models.JSONMap{"count": float64(999)}, nil)
-		r.NoError(err)
-		r.False(created2, "Second call should not create entry")
-		r.NotNil(entry2)
-		r.Equal(entry1.UID, entry2.UID, "Should return the same entry")
-	})
-
 	t.Run("DeleteExpired", func(t *testing.T) {
 		r := require.New(t)
 
@@ -2609,13 +2576,6 @@ func testStatusPageSubscribers(ctx context.Context, t *testing.T, svc db.Service
 		r.Equal(sub.UID, byUnsub.UID)
 	})
 
-	t.Run("FindLiveSubscriber", func(_ *testing.T) {
-		found, err := svc.FindLiveSubscriber(
-			ctx, page.UID, "a@example.com", models.SubscriberScopePage, nil)
-		r.NoError(err)
-		r.Equal("a@example.com", found.EmailAddress())
-	})
-
 	t.Run("ConfirmConsumesToken", func(_ *testing.T) {
 		sub := models.NewStatusPageSubscriber(org.UID, page.UID, "b@example.com", models.SubscriberScopePage)
 		sub.ConfirmToken = "confirm-tok-2"
@@ -2691,12 +2651,12 @@ func testStatusPageSubscribers(ctx context.Context, t *testing.T, svc db.Service
 		r.NoError(svc.SoftDeleteSubscriber(ctx, sub.UID))
 
 		// No longer a live subscriber.
-		_, err := svc.FindLiveSubscriber(ctx, page.UID, "c@example.com", models.SubscriberScopePage, nil)
+		_, err := svc.GetSubscriber(ctx, page.UID, sub.UID)
 		r.Error(err)
 
 		// Resubscribe soft-undeletes and resets confirmation.
 		r.NoError(svc.ResubscribeSubscriber(ctx, sub.UID, "ct-c2", "ut-c2"))
-		revived, err := svc.FindLiveSubscriber(ctx, page.UID, "c@example.com", models.SubscriberScopePage, nil)
+		revived, err := svc.GetSubscriber(ctx, page.UID, sub.UID)
 		r.NoError(err)
 		r.Equal(sub.UID, revived.UID)
 		r.Nil(revived.ConfirmedAt)

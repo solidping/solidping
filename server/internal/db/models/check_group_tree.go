@@ -110,8 +110,3 @@ func (t *CheckGroupTree) height(uid string, seen map[string]struct{}) int {
 
 	return deepest + 1
 }
-
-// Children returns the UIDs of the direct sub-groups of a group.
-func (t *CheckGroupTree) Children(uid string) []string {
-	return t.children[uid]
-}

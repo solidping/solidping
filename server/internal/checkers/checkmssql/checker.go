@@ -4,7 +4,6 @@ package checkmssql
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"net"
 	"time"
 
@@ -13,9 +12,8 @@ import (
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkmssql/config"
 	"github.com/fclairamb/solidping/server/internal/checkers/isolation"
+	"github.com/fclairamb/solidping/server/internal/checkers/sqlcheck"
 )
-
-const microsecondsPerMilli = 1000.0
 
 // mssqlTunnelDialer adapts a checkerdef.ContextDialer to go-mssqldb's HostDialer.
 // Implementing HostDialer (not just Dialer) is what makes the driver SKIP its own
@@ -128,7 +126,6 @@ func (c *MSSQLChecker) execute(
 
 	start := time.Now()
 
-	metrics := map[string]any{}
 	output := map[string]any{
 		"host": cfg.Host,
 		"port": params.port,
@@ -140,107 +137,10 @@ func (c *MSSQLChecker) execute(
 
 	conn, err := openMSSQL(ctx, params.connURL, cfg.Host)
 	if err != nil {
-		return &checkerdef.Result{
-			Status:   checkerdef.StatusError,
-			Duration: time.Since(start),
-			Output:   map[string]any{checkerdef.OutputKeyError: "failed to open connection: " + err.Error()},
-		}, nil
+		return sqlcheck.OpenError(start, err), nil
 	}
 
 	defer func() { _ = conn.Close() }()
 
-	pingStart := time.Now()
-
-	if pingErr := conn.PingContext(ctx); pingErr != nil {
-		return handlePingError(ctx, pingErr, start), nil
-	}
-
-	metrics["connection_time_ms"] = durationMs(time.Since(pingStart))
-
-	queryResult, err := executeQuery(ctx, conn, params.query)
-	if err != nil {
-		return handleQueryError(ctx, err, start, metrics), nil
-	}
-
-	metrics["total_time_ms"] = durationMs(time.Since(start))
-
-	output["query"] = params.query
-	output["result"] = queryResult
-
-	return &checkerdef.Result{
-		Status:   checkerdef.StatusUp,
-		Duration: time.Since(start),
-		Metrics:  metrics,
-		Output:   output,
-	}, nil
-}
-
-func executeQuery(
-	ctx context.Context,
-	conn *sql.DB,
-	query string,
-) (string, error) {
-	rows, err := conn.QueryContext(ctx, query)
-	if err != nil {
-		return "", fmt.Errorf("query failed: %w", err)
-	}
-
-	defer func() { _ = rows.Close() }()
-
-	var result string
-
-	if rows.Next() {
-		if err := rows.Scan(&result); err != nil {
-			return "", fmt.Errorf("failed to scan result: %w", err)
-		}
-	}
-
-	if err := rows.Err(); err != nil {
-		return "", fmt.Errorf("row iteration error: %w", err)
-	}
-
-	return result, nil
-}
-
-func handlePingError(ctx context.Context, err error, start time.Time) *checkerdef.Result {
-	if ctx.Err() != nil {
-		return &checkerdef.Result{
-			Status:   checkerdef.StatusTimeout,
-			Duration: time.Since(start),
-			Output:   map[string]any{checkerdef.OutputKeyError: "connection timeout"},
-		}
-	}
-
-	return &checkerdef.Result{
-		Status:   checkerdef.StatusDown,
-		Duration: time.Since(start),
-		Output:   map[string]any{checkerdef.OutputKeyError: "ping failed: " + err.Error()},
-	}
-}
-
-func handleQueryError(
-	ctx context.Context,
-	err error,
-	start time.Time,
-	metrics map[string]any,
-) *checkerdef.Result {
-	if ctx.Err() != nil {
-		return &checkerdef.Result{
-			Status:   checkerdef.StatusTimeout,
-			Duration: time.Since(start),
-			Metrics:  metrics,
-			Output:   map[string]any{checkerdef.OutputKeyError: "query timeout"},
-		}
-	}
-
-	return &checkerdef.Result{
-		Status:   checkerdef.StatusDown,
-		Duration: time.Since(start),
-		Metrics:  metrics,
-		Output:   map[string]any{checkerdef.OutputKeyError: err.Error()},
-	}
-}
-
-func durationMs(duration time.Duration) float64 {
-	return float64(duration.Microseconds()) / microsecondsPerMilli
+	return sqlcheck.Run(ctx, conn, params.query, start, output), nil
 }

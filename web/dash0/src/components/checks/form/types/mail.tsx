@@ -27,6 +27,8 @@ import {
   useShowTargetSwitch,
   type SocketTargetMode,
 } from "./socket-target";
+import { HostPortField } from "./host-port-field";
+import { TextField } from "./text-field";
 import { fieldErrorId, fieldErrorProps } from "./field-error";
 
 const hostRequired = (host: string): FieldErrors =>
@@ -170,29 +172,12 @@ function SmtpFields({
         />
       )}
       {!socketMode && (
-        <div className="space-y-2">
-          <Label>{t("form.host")}</Label>
-          <div className="flex gap-2">
-            <Input
-              id="host"
-              type="text"
-              placeholder="mail.example.com"
-              value={state.host}
-              onChange={(e) => onChange({ ...state, host: e.target.value })}
-              className="flex-1"
-              data-testid="check-host-input"
-            />
-            <Input
-              id="port"
-              type="number"
-              placeholder="25"
-              value={state.port}
-              onChange={(e) => onChange({ ...state, port: e.target.value })}
-              className="w-24"
-              data-testid="check-port-input"
-            />
-          </div>
-        </div>
+        <HostPortField
+          state={state}
+          onChange={onChange}
+          hostPlaceholder="mail.example.com"
+          portPlaceholder="25"
+        />
       )}
       <div className="space-y-3">
         {!socketMode && (
@@ -230,32 +215,22 @@ function SmtpFields({
           <span className="text-sm">{t("mail.checkAuthSupport")}</span>
         </label>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="ehloDomain">{t("mail.ehloDomainOptional")}</Label>
-        <Input
-          id="ehloDomain"
-          type="text"
-          placeholder="example.com"
-          value={state.ehloDomain}
-          onChange={(e) => onChange({ ...state, ehloDomain: e.target.value })}
-          data-testid="check-ehlo-domain-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="expectGreeting">
-          {t("mail.expectedGreetingOptional")}
-        </Label>
-        <Input
-          id="expectGreeting"
-          type="text"
-          placeholder="220"
-          value={state.expectGreeting}
-          onChange={(e) =>
-            onChange({ ...state, expectGreeting: e.target.value })
-          }
-          data-testid="check-expect-greeting-input"
-        />
-      </div>
+      <TextField
+        id="ehloDomain"
+        label={t("mail.ehloDomainOptional")}
+        placeholder="example.com"
+        value={state.ehloDomain}
+        data-testid="check-ehlo-domain-input"
+        onChange={(ehloDomain) => onChange({ ...state, ehloDomain })}
+      />
+      <TextField
+        id="expectGreeting"
+        label={t("mail.expectedGreetingOptional")}
+        placeholder="220"
+        value={state.expectGreeting}
+        data-testid="check-expect-greeting-input"
+        onChange={(expectGreeting) => onChange({ ...state, expectGreeting })}
+      />
       <div className="flex gap-4">
         <div className="space-y-2 flex-1">
           <Label htmlFor="username">
@@ -527,27 +502,20 @@ function MailboxFields({
           <span className="text-sm">{t("mail.useStarttls")}</span>
         </label>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="username">{t("form.usernameOptional")}</Label>
-        <Input
-          id="username"
-          type="text"
-          placeholder="user"
-          value={state.username}
-          onChange={(e) => onChange({ ...state, username: e.target.value })}
-          data-testid="check-username-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">{t("form.passwordOptional")}</Label>
-        <Input
-          id="password"
-          type="password"
-          value={state.password}
-          onChange={(e) => onChange({ ...state, password: e.target.value })}
-          data-testid="check-password-input"
-        />
-      </div>
+      <TextField
+        id="username"
+        label={t("form.usernameOptional")}
+        placeholder="user"
+        value={state.username}
+        onChange={(username) => onChange({ ...state, username })}
+      />
+      <TextField
+        id="password"
+        label={t("form.passwordOptional")}
+        type="password"
+        value={state.password}
+        onChange={(password) => onChange({ ...state, password })}
+      />
     </>
   );
 }

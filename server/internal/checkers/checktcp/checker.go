@@ -273,7 +273,7 @@ func (c *TCPChecker) connect(
 
 		// Get TLS connection state
 		state := tlsConn.ConnectionState()
-		output["tls_version"] = tlsVersionString(state.Version)
+		output["tls_version"] = checkerdef.TLSVersionString(state.Version)
 		output["tls_cipher_suite"] = tls.CipherSuiteName(state.CipherSuite)
 
 		// Use TLS connection for subsequent operations
@@ -363,11 +363,4 @@ func (c *TCPChecker) executeSocket(
 	checkerdef.DropNetworkFailure(&result)
 
 	return &result
-}
-
-// tlsVersionString converts TLS version constant to string. The rendering
-// itself lives in checkerdef so the JS `tcp.connect()` handle reports the
-// same strings this check does.
-func tlsVersionString(version uint16) string {
-	return checkerdef.TLSVersionString(version)
 }

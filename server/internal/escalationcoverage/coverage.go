@@ -62,27 +62,6 @@ func Compute(ctx context.Context, dbSvc db.Service, orgUID, userUID string) (*Pa
 	return org.Paging(userUID, member.Role.AtLeast(models.MemberRoleAdmin)), nil
 }
 
-// ComputeAll evaluates the coverage of every member of orgUID, keyed by user
-// UID, from one load of the org's policies.
-func ComputeAll(ctx context.Context, dbSvc db.Service, orgUID string) (map[string]*Paging, error) {
-	org, err := LoadOrg(ctx, dbSvc, orgUID)
-	if err != nil {
-		return nil, err
-	}
-
-	members, err := dbSvc.ListMembersByOrg(ctx, orgUID)
-	if err != nil {
-		return nil, fmt.Errorf("list members: %w", err)
-	}
-
-	out := make(map[string]*Paging, len(members))
-	for _, member := range members {
-		out[member.UserUID] = org.Paging(member.UserUID, member.Role.AtLeast(models.MemberRoleAdmin))
-	}
-
-	return out, nil
-}
-
 // Org is the escalation configuration of one organization, loaded once: its
 // live policies, their steps (by position) and targets, and the rosters of the
 // schedules those targets name.

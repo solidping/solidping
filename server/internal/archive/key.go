@@ -3,8 +3,6 @@ package archive
 import (
 	"strings"
 	"time"
-
-	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
 // Extension is the suffix of every archive file.
@@ -41,18 +39,4 @@ func fileDay(fileID string) (time.Time, bool) {
 	day, err := time.Parse(time.DateOnly, strings.TrimSuffix(parts[1], Extension))
 
 	return day, err == nil
-}
-
-// FileID returns the fileID of the archive written when a bucket is compacted
-// into targetPeriod, and false for a tier that is not archived (month: the
-// day rows it compacts are tiny and the month rows stay in the database).
-func FileID(checkUID, targetPeriod string, start time.Time) (string, bool) {
-	switch targetPeriod {
-	case models.PeriodTypeHour:
-		return HourFileID(checkUID, start), true
-	case models.PeriodTypeDay:
-		return DayFileID(checkUID, start), true
-	default:
-		return "", false
-	}
 }
