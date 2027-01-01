@@ -93,6 +93,7 @@ func splitRow(line string) []string {
 //nolint:gochecknoglobals // test lookup table
 var docsDefaultAccessors = map[string]func(*config.Config) string{
 	"SP_CHECK_MEMORY_LIMIT_MB":  intOf(func(*config.Config) int { return isolation.DefaultMemoryLimit >> 20 }),
+	"SP_ARCHIVE_RETENTION_DAYS": intOf(func(c *config.Config) int { return c.Archive.RetentionDays }),
 	"SP_SERVER_CHECK_WORKER_NB": intOf(func(c *config.Config) int { return c.Server.CheckWorker.Nb }),
 	"SP_SERVER_JOB_WORKER_NB":   intOf(func(c *config.Config) int { return c.Server.JobWorker.Nb }),
 	"SP_SCHEDULING_FAST_LANE_RESERVED": intOf(func(c *config.Config) int {

@@ -1659,7 +1659,15 @@ type FileStorageConfig struct {
 // env loader reaches it as SP_ARCHIVE_ENABLED.
 type ArchiveConfig struct {
 	Enabled bool `koanf:"enabled"`
+	// RetentionDays is how many days the archive files are kept: the
+	// state-cleanup job deletes the files of older days, whether Enabled is set
+	// or not. 0 or less, the default, keeps them forever.
+	RetentionDays int `koanf:"retention_days"`
 }
+
+// EnvArchiveRetentionDays overrides ArchiveConfig.RetentionDays. The key is
+// snake_case, so koanf's env loader cannot reach it.
+const EnvArchiveRetentionDays = "SP_ARCHIVE_RETENTION_DAYS"
 
 // AppConfig contains application-level integration settings: in-app bug
 // reports, feature flags computed at startup. Persisted state lives here
@@ -1743,8 +1751,8 @@ const EnvAppFeedbackRetentionDays = "SP_APP_FEEDBACK_RETENTION_DAYS"
 // absent or unparseable variable leaves whatever config.yml /
 // config.local.yml (or the built-in default) already set alone.
 func applyFeedbackEnv(cfg *AppConfig) {
-	applyFeedbackIntEnv(EnvAppFeedbackAnonScreenshotsPerHour, &cfg.FeedbackAnonScreenshotsPerHour)
-	applyFeedbackIntEnv(EnvAppFeedbackRetentionDays, &cfg.FeedbackRetentionDays)
+	applyIntEnv(EnvAppFeedbackAnonScreenshotsPerHour, &cfg.FeedbackAnonScreenshotsPerHour)
+	applyIntEnv(EnvAppFeedbackRetentionDays, &cfg.FeedbackRetentionDays)
 
 	v := os.Getenv(EnvAppFeedbackMaxStorageBytes)
 	if v == "" {
@@ -1756,9 +1764,9 @@ func applyFeedbackEnv(cfg *AppConfig) {
 	}
 }
 
-// applyFeedbackIntEnv sets *dst from the integer environment variable name. An
+// applyIntEnv sets *dst from the integer environment variable name. An
 // absent or unparseable variable leaves *dst alone.
-func applyFeedbackIntEnv(name string, dst *int) {
+func applyIntEnv(name string, dst *int) {
 	v := os.Getenv(name)
 	if v == "" {
 		return
@@ -3247,6 +3255,7 @@ func Load() (*Config, error) {
 	}
 
 	applyFeedbackEnv(&cfg.App)
+	applyIntEnv(EnvArchiveRetentionDays, &cfg.Archive.RetentionDays)
 
 	cfg.App.EnableBugReport = ComputeBugReportEnabled(&cfg.App.GitHub)
 
