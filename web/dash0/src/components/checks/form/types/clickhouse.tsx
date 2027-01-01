@@ -1,13 +1,11 @@
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { getFieldError } from "@/hooks/use-check-validation";
 import type { CheckTypeModule } from "./index";
 import type { CheckConfig, CheckTypeFieldsProps, FieldErrors } from "./common";
 import { getConfigField, validationMessage } from "./common";
-import { fieldErrorId, fieldErrorProps } from "./field-error";
+import { HostPortField } from "./host-port-field";
+import { TextField } from "./text-field";
 
 // ── ClickHouse (native protocol) ──
 //
@@ -69,78 +67,41 @@ function ClickhouseFields({
   const { t } = useTranslation("checks");
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input {...fieldErrorProps(errors, "host")}
-            id="host"
-            type="text"
-            placeholder="clickhouse.example.com"
-            value={state.host}
-            onChange={(e) => onChange({ ...state, host: e.target.value })}
-            className={cn(
-              "flex-1",
-              getFieldError(errors, "host") && "border-destructive",
-            )}
-            data-testid="check-host-input"
-          />
-          <Input
-            id="port"
-            type="number"
-            placeholder={state.secure ? "9440" : "9000"}
-            value={state.port}
-            onChange={(e) => onChange({ ...state, port: e.target.value })}
-            className="w-24"
-            data-testid="check-port-input"
-          />
-        </div>
-        {getFieldError(errors, "host") && (
-          <p id={fieldErrorId("host")} className="text-xs text-destructive">{getFieldError(errors, "host")}</p>
-        )}
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="username">{t("form.usernameOptional")}</Label>
-        <Input
-          id="username"
-          type="text"
-          placeholder="default"
-          value={state.username}
-          onChange={(e) => onChange({ ...state, username: e.target.value })}
-          data-testid="check-username-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">{t("form.passwordOptional")}</Label>
-        <Input
-          id="password"
-          type="password"
-          value={state.password}
-          onChange={(e) => onChange({ ...state, password: e.target.value })}
-          data-testid="check-password-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="database">{t("form.databaseOptional")}</Label>
-        <Input
-          id="database"
-          type="text"
-          placeholder="default"
-          value={state.database}
-          onChange={(e) => onChange({ ...state, database: e.target.value })}
-          data-testid="check-database-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="query">{t("form.queryOptional")}</Label>
-        <Input
-          id="query"
-          type="text"
-          placeholder="SELECT 1"
-          value={state.query}
-          onChange={(e) => onChange({ ...state, query: e.target.value })}
-          data-testid="check-query-input"
-        />
-      </div>
+      <HostPortField
+        state={state}
+        onChange={onChange}
+        errors={errors}
+        hostPlaceholder="clickhouse.example.com"
+        portPlaceholder={state.secure ? "9440" : "9000"}
+      />
+      <TextField
+        id="username"
+        label={t("form.usernameOptional")}
+        placeholder="default"
+        value={state.username}
+        onChange={(username) => onChange({ ...state, username })}
+      />
+      <TextField
+        id="password"
+        label={t("form.passwordOptional")}
+        type="password"
+        value={state.password}
+        onChange={(password) => onChange({ ...state, password })}
+      />
+      <TextField
+        id="database"
+        label={t("form.databaseOptional")}
+        placeholder="default"
+        value={state.database}
+        onChange={(database) => onChange({ ...state, database })}
+      />
+      <TextField
+        id="query"
+        label={t("form.queryOptional")}
+        placeholder="SELECT 1"
+        value={state.query}
+        onChange={(query) => onChange({ ...state, query })}
+      />
       <div className="space-y-3">
         <label className="flex items-center gap-2">
           <Checkbox

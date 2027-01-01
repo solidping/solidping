@@ -17,17 +17,12 @@ func runProviders(t *testing.T, fix *fixture) {
 	svc := fix.svc
 
 	provider := models.NewOrganizationProvider(fix.org.UID, models.ProviderTypeGitHub, "gh-contract")
+	provider.ProviderName = "GitHub"
 	must.NoError(svc.CreateOrganizationProvider(ctx, provider))
-
-	name := "GitHub"
-	meta := models.JSONMap{"k": "v"}
-	must.NoError(svc.UpdateOrganizationProvider(ctx, provider.UID, models.OrganizationProviderUpdate{
-		ProviderName: &name, Metadata: &meta,
-	}))
 
 	got, err := svc.GetOrganizationProvider(ctx, provider.UID)
 	must.NoError(err)
-	must.Equal(name, got.ProviderName)
+	must.Equal(provider.ProviderName, got.ProviderName)
 
 	userProvider := models.NewUserProvider(fix.user.UID, models.ProviderTypeGoogle, "g-contract")
 	must.NoError(svc.CreateUserProvider(ctx, userProvider))

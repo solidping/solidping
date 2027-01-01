@@ -101,28 +101,18 @@ func TestMetrics(t *testing.T) {
 
 	r.True(found, "solidping_check_scheduling_delay_seconds metric not found")
 
-	// The dead per-check gauges were removed (spec 2026-09-25-01): nothing
-	// wrote them, and their per-check labels are unbounded cardinality. An
+	// The dead metrics were removed (the per-check gauges by spec
+	// 2026-09-25-01): nothing wrote them, and per-check labels are unbounded
+	// cardinality. An
 	// empty GaugeVec never shows up in Gather, so absence is proven by
 	// registering a probe under each name: a registry already holding the old
 	// labeled collector rejects a same-name descriptor with other labels.
 	for _, name := range []string{
 		"solidping_check_up", "solidping_check_status_streak", "solidping_checks_configured",
+		"solidping_worker_jobs_claimed_total", "solidping_incidents_active", "solidping_incidents_total",
 	} {
 		r.NoError(reg.Register(prometheus.NewGauge(prometheus.GaugeOpts{Name: name, Help: "probe"})),
 			"%s must no longer be registered", name)
-	}
-
-	// Record incident
-	prommetrics.RecordIncidentCreated("default", "http")
-
-	families, err = reg.Gather()
-	r.NoError(err)
-
-	for _, f := range families {
-		if f.GetName() == "solidping_incidents_total" {
-			r.InDelta(1.0, f.GetMetric()[0].GetCounter().GetValue(), 0.001)
-		}
 	}
 
 	// Record background-job metrics.

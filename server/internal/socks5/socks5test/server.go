@@ -45,13 +45,6 @@ func Start(t *testing.T) *Server {
 	return start(t, "proxy-user", "proxy-pass")
 }
 
-// StartNoAuth brings up a proxy that requires no authentication.
-func StartNoAuth(t *testing.T) *Server {
-	t.Helper()
-
-	return start(t, "", "")
-}
-
 func start(t *testing.T, username, password string) *Server {
 	t.Helper()
 

@@ -73,11 +73,6 @@ export function takeOrphanedPushEndpoints(): string[] {
   return endpoints;
 }
 
-/** forgetOrphanedPushEndpoint drops one endpoint from the stash. */
-export function forgetOrphanedPushEndpoint(endpoint: string): void {
-  writeStash(readStash().filter((e) => e !== endpoint));
-}
-
 /**
  * isLegacyScope reports whether a registration scope belongs to a retired base
  * path. Compared on the pathname, so it is origin-independent.

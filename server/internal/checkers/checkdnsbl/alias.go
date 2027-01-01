@@ -11,8 +11,6 @@ const keyTarget = checkconfig.KeyTarget
 
 // Defined with the config; aliased so this package's call sites keep the short name.
 const (
-	zoneSpamhaus   = checkconfig.ZoneSpamhaus
-	zoneSpamcop    = checkconfig.ZoneSpamcop
-	zoneBarracuda  = checkconfig.ZoneBarracuda
-	zoneUCEProtect = checkconfig.ZoneUCEProtect
+	zoneSpamhaus = checkconfig.ZoneSpamhaus
+	zoneSpamcop  = checkconfig.ZoneSpamcop
 )

@@ -60,33 +60,3 @@ func unsubscribeURL(baseURL, token string) string {
 	return fmt.Sprintf("%s/api/v1/public/status-subscribers/unsubscribe?token=%s",
 		strings.TrimRight(baseURL, "/"), url.QueryEscape(token))
 }
-
-// subject returns the email subject line for a message kind. Every update
-// about one incident shares the same subject so mail clients keep the whole
-// story in one conversation; the state (new, update, resolved) is in the
-// preheader and the body.
-func (k MailKind) subject(data *MailData) string {
-	if k == MailKindConfirm {
-		return "Confirm your subscription to " + data.PageName
-	}
-
-	return fmt.Sprintf("%s: %s", data.PageName, data.Title)
-}
-
-// label returns a human-readable banner for non-confirm messages.
-func (k MailKind) label() string {
-	switch k {
-	case MailKindIncidentOpened:
-		return "New incident"
-	case MailKindResolved:
-		return "Resolved"
-	case MailKindMaintenance:
-		return "Scheduled maintenance"
-	case MailKindConfirm:
-		return "Confirm"
-	case MailKindUpdate:
-		return "Status update"
-	default:
-		return "Status update"
-	}
-}

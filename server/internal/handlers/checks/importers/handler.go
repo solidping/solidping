@@ -95,15 +95,6 @@ func (h *Handler) WithPingdomBaseURL(baseURL string) *Handler {
 	return &clone
 }
 
-// WithUptimeComBaseURL returns a copy of the handler pointed at another
-// Uptime.com API root. Test seam only: never reachable from a request body.
-func (h *Handler) WithUptimeComBaseURL(baseURL string) *Handler {
-	clone := *h
-	clone.uptimeComBaseURL = baseURL
-
-	return &clone
-}
-
 // RegisterRoutes wires the convert endpoint onto an existing route group. The
 // group is expected to already be admin-gated, like the export/import/apply
 // routes it sits beside.

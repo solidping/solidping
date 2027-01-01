@@ -161,7 +161,7 @@ func TestDispatchTestRoute_TelegramNeedsOnlyTheToken(t *testing.T) {
 	cfg.BotUsername = "" // token-only instance: no username known yet
 
 	svc := NewService(nil, nil, WithTelegramConfig(cfg))
-	r.False(svc.TelegramEnabled(), "no username means no connect-link surface")
+	r.False(svc.telegramCfg.Active(), "no username means no connect-link surface")
 
 	err := svc.dispatchTestRoute(
 		context.Background(), "org-uid", "org-slug", telegramRoute("8688918336"),

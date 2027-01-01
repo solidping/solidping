@@ -406,42 +406,6 @@ func TestWaitAndDelay(t *testing.T) {
 	})
 }
 
-func TestFormatISO8601Duration(t *testing.T) {
-	t.Parallel()
-
-	testCases := []struct {
-		name     string
-		duration time.Duration
-		expected string
-	}{
-		{"Zero", 0, "PT0S"},
-		{"1 second", 1 * time.Second, "PT1S"},
-		{"5 seconds", 5 * time.Second, "PT5S"},
-		{"15 seconds", 15 * time.Second, "PT15S"},
-		{"30 seconds", 30 * time.Second, "PT30S"},
-		{"1 minute", 1 * time.Minute, "PT1M"},
-		{"5 minutes", 5 * time.Minute, "PT5M"},
-		{"1 hour", 1 * time.Hour, "PT1H"},
-		{"1 hour 30 minutes", 90 * time.Minute, "PT1H30M"},
-		{"1 hour 30 minutes 45 seconds", 1*time.Hour + 30*time.Minute + 45*time.Second, "PT1H30M45S"},
-		{"2 hours 15 minutes", 2*time.Hour + 15*time.Minute, "PT2H15M"},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			result := timeutils.FormatISO8601Duration(tc.duration)
-			require.Equal(t, tc.expected, result)
-
-			// Verify round-trip: format then parse should give original duration
-			parsed, err := timeutils.ParseISO8601Duration(result)
-			require.NoError(t, err)
-			require.Equal(t, tc.duration, parsed)
-		})
-	}
-}
-
 //nolint:paralleltest // Test uses shared database state
 func TestDeferRateLimited(t *testing.T) {
 	runner, dbSvc, ctx := setupTestRunner(t)

@@ -81,17 +81,6 @@ func (f *fakeAttachmentStore) checkSnapshot() []fakeCheckPut {
 	return append([]fakeCheckPut(nil), f.checkPuts...)
 }
 
-func (f *fakeAttachmentStore) DeleteIncidentAttachments(
-	_ context.Context, _, incidentUID string,
-) (int, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-
-	f.deletes = append(f.deletes, incidentUID)
-
-	return 1, nil
-}
-
 func (f *fakeAttachmentStore) DeleteIncidentAttachment(
 	_ context.Context, _, incidentUID, kind string,
 ) (int, error) {

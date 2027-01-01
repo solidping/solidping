@@ -41,15 +41,6 @@ func IsPostableChannelType(t int) bool {
 	return t == ChannelTypeGuildText || t == ChannelTypeGuildAnnouncement
 }
 
-// SupportsThreads reports whether a channel of this type can host a thread.
-//
-// A DM channel cannot. Discord answers POST /channels/{dm}/messages/{id}/threads
-// with an error, so the incident sender must not even try: it posts follow-ups
-// as plain messages in the DM that reference the original instead.
-func SupportsThreads(t int) bool {
-	return t != ChannelTypeDM
-}
-
 // IsThreadChannelType reports whether a channel id refers to a thread.
 func IsThreadChannelType(t int) bool {
 	return t == ChannelTypePublicThread ||

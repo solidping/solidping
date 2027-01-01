@@ -22,6 +22,8 @@ import type { CheckTypeModule } from "./index";
 import type { CheckConfig, CheckTypeFieldsProps, FieldErrors } from "./common";
 import { durationStringToSeconds, getConfigField, validationMessage } from "./common";
 import { useCheckFormFields } from "./context";
+import { HostPortField } from "./host-port-field";
+import { TextField } from "./text-field";
 import { fieldErrorId, fieldErrorProps } from "./field-error";
 
 // ── SNMP ──
@@ -71,41 +73,13 @@ function SnmpFields({
   const { configPrivateKeys } = useCheckFormFields();
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input {...fieldErrorProps(errors, "host")}
-            id="host"
-            type="text"
-            placeholder="192.168.1.1"
-            value={state.host}
-            onChange={(e) => onChange({ ...state, host: e.target.value })}
-            className={cn(
-              "flex-1",
-              getFieldError(errors, "host") && "border-destructive",
-            )}
-            data-testid="check-host-input"
-          />
-          <Input {...fieldErrorProps(errors, "port")}
-            id="port"
-            type="number"
-            placeholder="161"
-            value={state.port}
-            onChange={(e) => onChange({ ...state, port: e.target.value })}
-            className={cn(
-              "w-24",
-              getFieldError(errors, "port") && "border-destructive",
-            )}
-            data-testid="check-port-input"
-          />
-        </div>
-        {getFieldError(errors, "host") && (
-          <p id={fieldErrorId("host")} className="text-xs text-destructive">{getFieldError(errors, "host")}</p>
-        )}
-        {getFieldError(errors, "port") && (
-          <p id={fieldErrorId("port")} className="text-xs text-destructive">{getFieldError(errors, "port")}</p>
-        )}
-      </div>
+      <HostPortField
+        state={state}
+        onChange={onChange}
+        errors={errors}
+        hostPlaceholder="192.168.1.1"
+        portPlaceholder="161"
+      />
       <div className="space-y-2">
         <Label htmlFor="oid">{t("snmp.oid")}</Label>
         <Input {...fieldErrorProps(errors, "oid")}
@@ -121,18 +95,15 @@ function SnmpFields({
           <p id={fieldErrorId("oid")} className="text-xs text-destructive">{getFieldError(errors, "oid")}</p>
         )}
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="community">{t("snmp.communityOptional")}</Label>
-        <Input
-          id="community"
-          type="password"
-          autoComplete="off"
-          placeholder={configPrivateKeys?.includes("community") ? "••••••••" : "public"}
-          value={state.community}
-          onChange={(e) => onChange({ ...state, community: e.target.value })}
-          data-testid="check-community-input"
-        />
-      </div>
+      <TextField
+        id="community"
+        label={t("snmp.communityOptional")}
+        type="password"
+        autoComplete="off"
+        placeholder={configPrivateKeys?.includes("community") ? "••••••••" : "public"}
+        value={state.community}
+        onChange={(community) => onChange({ ...state, community })}
+      />
       <div className="flex gap-4">
         <div className="space-y-2 flex-1">
           <Label htmlFor="expectedValue">{t("snmp.expectedValueOptional")}</Label>

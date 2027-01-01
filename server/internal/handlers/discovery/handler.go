@@ -17,8 +17,6 @@ import (
 )
 
 const (
-	// ErrorCodeDiscoveryAlreadyRunning is returned when a scan is already in progress for the org.
-	ErrorCodeDiscoveryAlreadyRunning base.ErrorCode = "DISCOVERY_ALREADY_RUNNING"
 	// ErrorCodeDiscoveryRegionUnavailable is returned when a row was found from a private region the org no longer has.
 	ErrorCodeDiscoveryRegionUnavailable base.ErrorCode = "DISCOVERY_REGION_UNAVAILABLE"
 	// keyData is the standard JSON response wrapper key.

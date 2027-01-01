@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"testing"
 
@@ -518,29 +517,6 @@ func TestDialerClassifiesForwardFailures(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestResolveFromContextOverridesGlobal(t *testing.T) {
-	t.Parallel()
-	r := require.New(t)
-
-	// Not configured at all: the caller gets a typed tunnel error rather than a
-	// nil-deref.
-	_, _, err := sshtunnel.Resolve(t.Context(), testOrgUID, testCheckUID)
-	r.ErrorIs(err, sshtunnel.ErrNotConfigured)
-
-	called := false
-	ctx := sshtunnel.WithResolver(t.Context(), func(
-		_ context.Context, _, _ string,
-	) (*sshtunnel.Dialer, io.Closer, error) {
-		called = true
-
-		return nil, nil, errBoom
-	})
-
-	_, _, err = sshtunnel.Resolve(ctx, testOrgUID, testCheckUID)
-	r.ErrorIs(err, errBoom)
-	r.True(called)
 }
 
 // newEchoTarget starts a TCP listener that greets every connection, and teaches

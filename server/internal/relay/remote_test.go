@@ -139,7 +139,7 @@ func TestRemoteRelay(t *testing.T) {
 	r.Eventually(stream.Lost, 5*time.Second, 5*time.Millisecond)
 
 	_, _, err = open(t, remote.Mux, target)
-	r.True(relay.IsOffline(err), "%v", err)
+	r.ErrorIs(err, relay.ErrOffline)
 }
 
 func TestDialRemoteFailures(t *testing.T) {

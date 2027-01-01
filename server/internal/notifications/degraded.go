@@ -206,24 +206,6 @@ func (d *DegradedInfo) statusTextIn(loc i18n.Locale) string {
 	return loc.T("incident.degraded.currentlyNotUp")
 }
 
-// SummaryLines is the shared body every non-templated channel appends, so a
-// Slack message, a Discord embed and an email all say the same things in the
-// same order.
-func (d *DegradedInfo) SummaryLines() []string {
-	out := make([]string, 0, 3)
-
-	if d.FailuresFired {
-		out = append(out, fmt.Sprintf("Failures: %s (rule: %d of %d probes)",
-			d.failureReasonIn(i18n.English), d.FailureThreshold, d.FailureWindow))
-	}
-
-	if d.SlowFired {
-		out = append(out, "Slow: "+d.slowLineIn(i18n.English))
-	}
-
-	return append(out, d.StatusText())
-}
-
 // newUsualTitleIn / newUsualTextIn announce an incident that closed on a new
 // usual response time: "acme has a new usual response time: 1.4 s (was 320 ms)".
 func (d *DegradedInfo) newUsualTitleIn(loc i18n.Locale, checkName string) string {

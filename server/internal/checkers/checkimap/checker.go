@@ -15,12 +15,12 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checkconfig "github.com/fclairamb/solidping/server/internal/checkers/checkimap/config"
+	"github.com/fclairamb/solidping/server/internal/checkers/maildial"
 )
 
 const microsecondsPerMilli = 1000.0
 
 var (
-	errNoIPAddresses    = errors.New("no IP addresses found for host")
 	errSTARTTLSRejected = errors.New("STARTTLS rejected by server")
 	errLOGINFailed      = errors.New("LOGIN failed")
 )
@@ -115,7 +115,7 @@ func (c *IMAPChecker) Execute(
 	if tunneled {
 		dialer = tunnelDialer
 	} else {
-		targetIP, resErr := resolveHost(ctx, params.host)
+		targetIP, resErr := checkerdef.ResolveTarget(ctx, params.host)
 		if resErr != nil {
 			// A genuine resolve failure stays StatusError, as it always has; an
 			// address-family failure gets the shared verdict so it reads the
@@ -143,9 +143,11 @@ func (c *IMAPChecker) Execute(
 	}
 
 	// Establish connection
-	conn, connTime, err := c.dial(ctx, dialer, target, params.serverName, params.useImplicitTLS, cfg.TLSVerify)
+	conn, connTime, err := maildial.Dial(ctx, dialer, maildial.Options{
+		Target: target, ServerName: params.serverName, ImplicitTLS: params.useImplicitTLS, TLSVerify: cfg.TLSVerify,
+	})
 	if err != nil {
-		return handleDialError(ctx, err, start), nil
+		return maildial.Failure(ctx, err, start), nil
 	}
 
 	defer func() { _ = conn.Close() }()
@@ -155,7 +157,7 @@ func (c *IMAPChecker) Execute(
 	if params.useImplicitTLS {
 		if tlsConn, ok := conn.(*tls.Conn); ok {
 			state := tlsConn.ConnectionState()
-			output["tls_version"] = tlsVersionString(state.Version)
+			output["tls_version"] = checkerdef.TLSVersionString(state.Version)
 			output["tls_cipher"] = tls.CipherSuiteName(state.CipherSuite)
 		}
 	}
@@ -169,7 +171,7 @@ func (c *IMAPChecker) Execute(
 	greeting, err := textConn.ReadLine()
 	if err != nil {
 		if ctx.Err() != nil || errors.Is(err, os.ErrDeadlineExceeded) {
-			return timeoutResult(start), nil
+			return maildial.Timeout(start), nil
 		}
 
 		return &checkerdef.Result{
@@ -226,7 +228,7 @@ func (c *IMAPChecker) Execute(
 		)
 		if err != nil {
 			if ctx.Err() != nil || errors.Is(err, os.ErrDeadlineExceeded) {
-				return timeoutResult(start), nil
+				return maildial.Timeout(start), nil
 			}
 
 			return &checkerdef.Result{
@@ -242,7 +244,7 @@ func (c *IMAPChecker) Execute(
 		}
 
 		state := tlsConn.ConnectionState()
-		output["tls_version"] = tlsVersionString(state.Version)
+		output["tls_version"] = checkerdef.TLSVersionString(state.Version)
 		output["tls_cipher"] = tls.CipherSuiteName(state.CipherSuite)
 
 		// Re-wrap with new textproto conn
@@ -255,7 +257,7 @@ func (c *IMAPChecker) Execute(
 
 		if err := c.doLogin(ctx, textConn, cfg); err != nil {
 			if ctx.Err() != nil || errors.Is(err, os.ErrDeadlineExceeded) {
-				return timeoutResult(start), nil
+				return maildial.Timeout(start), nil
 			}
 
 			return &checkerdef.Result{
@@ -342,96 +344,6 @@ func (c *IMAPChecker) doSTARTTLS(
 	return tlsConn, nil
 }
 
-// dial establishes a connection, optionally with implicit TLS.
-func (c *IMAPChecker) dial(
-	ctx context.Context,
-	dialer checkerdef.ContextDialer,
-	target, serverName string,
-	implicitTLS, tlsVerify bool,
-) (net.Conn, time.Duration, error) {
-	connectStart := time.Now()
-
-	conn, err := dialer.DialContext(ctx, "tcp", target)
-	if err != nil {
-		return nil, time.Since(connectStart), err
-	}
-
-	conn = checkerdef.LimitConn(conn, checkerdef.MaxDialogBytes)
-
-	if dl, ok := ctx.Deadline(); ok {
-		_ = conn.SetDeadline(dl)
-	}
-
-	if implicitTLS {
-		tlsConn := tls.Client(conn, &tls.Config{
-			ServerName:         serverName,
-			InsecureSkipVerify: !tlsVerify,
-		})
-
-		if err := tlsConn.HandshakeContext(ctx); err != nil {
-			_ = conn.Close()
-
-			return nil, time.Since(connectStart), fmt.Errorf("TLS handshake failed: %w", err)
-		}
-
-		return tlsConn, time.Since(connectStart), nil
-	}
-
-	return conn, time.Since(connectStart), nil
-}
-
-// resolveHost resolves the hostname and picks the address to dial. The pick
-// itself lives in checkerdef.SelectIPAddr — IPv4-first by default, or the family
-// the check pinned via `ipVersion` — so this checker cannot drift from the
-// others.
-func resolveHost(ctx context.Context, host string) (net.IP, error) {
-	addrs, err := checkerdef.LookupIPAddr(ctx, host)
-	if err != nil {
-		return nil, fmt.Errorf("failed to resolve hostname: %w", err)
-	}
-
-	if len(addrs) == 0 {
-		return nil, errNoIPAddresses
-	}
-
-	return checkerdef.SelectIPAddr(host, addrs, checkerdef.IPVersionFrom(ctx))
-}
-
-func handleDialError(ctx context.Context, err error, start time.Time) *checkerdef.Result {
-	if ctx.Err() != nil {
-		return timeoutResult(start)
-	}
-
-	return &checkerdef.Result{
-		Status:   checkerdef.StatusDown,
-		Duration: time.Since(start),
-		Output:   map[string]any{checkerdef.OutputKeyError: fmt.Sprintf("connection failed: %v", err)},
-	}
-}
-
-func timeoutResult(start time.Time) *checkerdef.Result {
-	return &checkerdef.Result{
-		Status:   checkerdef.StatusTimeout,
-		Duration: time.Since(start),
-		Output:   map[string]any{checkerdef.OutputKeyError: "connection timeout"},
-	}
-}
-
 func durationMs(dur time.Duration) float64 {
 	return float64(dur.Microseconds()) / microsecondsPerMilli
-}
-
-func tlsVersionString(version uint16) string {
-	switch version {
-	case tls.VersionTLS10:
-		return "TLS 1.0"
-	case tls.VersionTLS11:
-		return "TLS 1.1"
-	case tls.VersionTLS12:
-		return "TLS 1.2"
-	case tls.VersionTLS13:
-		return "TLS 1.3"
-	default:
-		return fmt.Sprintf("Unknown (0x%04x)", version)
-	}
 }

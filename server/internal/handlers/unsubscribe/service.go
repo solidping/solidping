@@ -20,8 +20,6 @@ import (
 // Sentinel errors surfaced to the handler, which maps each to a distinct
 // page/response (mirrors the ack magic-link handler's approach).
 var (
-	// ErrMissingToken means the request has no token query parameter.
-	ErrMissingToken = errors.New("unsubscribe: missing token")
 	// ErrTokenInvalid wraps any incidentlinks verification failure (expired,
 	// malformed, wrong signature, or wrong purpose) into one bucket — the
 	// caller must not distinguish these to an unauthenticated requester

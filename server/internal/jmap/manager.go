@@ -33,7 +33,6 @@ const (
 var (
 	ErrSessionURLRequired    = errors.New("jmap: sessionUrl is required")
 	ErrAddressDomainRequired = errors.New("jmap: addressDomain is required")
-	ErrConfigNotFound        = errors.New("jmap: email.inbox system parameter not configured")
 )
 
 // Outcome describes how a Handler decided to dispose of an email.

@@ -1,6 +1,7 @@
 package discord
 
 import (
+	"context"
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
@@ -64,9 +65,7 @@ func TestOrgInstallRequiresMintingBrowser(t *testing.T) {
 			r.Equal(installErrorPage+"?reason=state_invalid", rec.Header().Get("Location"))
 			r.Zero(exchanges.Load(), "no code exchange for an unbound install")
 
-			count, err := svc.CountInstalledGuilds(ctx)
-			r.NoError(err)
-			r.Zero(count, "no connection written")
+			r.Empty(discordGuilds(ctx, t, svc), "no connection written")
 
 			_, err = svc.db.GetOrganizationProviderByProviderID(ctx, models.ProviderTypeDiscord, fake.guild.ID)
 			r.ErrorIs(err, sql.ErrNoRows, "no guild mapping written")
@@ -107,4 +106,25 @@ func stateOf(t *testing.T, authorizeURL string) string {
 	require.NoError(t, err)
 
 	return parsed.Query().Get("state")
+}
+
+// discordGuilds returns the distinct guilds the bot is connected to, across
+// every organization.
+func discordGuilds(ctx context.Context, t *testing.T, svc *Service) map[string]bool {
+	t.Helper()
+
+	discordType := models.ConnectionTypeDiscord
+	conns, err := svc.db.ListChannels(ctx, &models.ListIntegrationsFilter{Type: &discordType})
+	require.NoError(t, err)
+
+	guilds := map[string]bool{}
+
+	for _, conn := range conns {
+		guildID, ok := conn.Settings["guild_id"].(string)
+		require.True(t, ok)
+
+		guilds[guildID] = true
+	}
+
+	return guilds
 }

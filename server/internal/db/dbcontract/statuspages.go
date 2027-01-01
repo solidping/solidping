@@ -218,7 +218,8 @@ func runCheckConnections(t *testing.T, fix *fixture) {
 	must.NoError(svc.CreateChannel(ctx, hook))
 	must.NoError(svc.CreateChannel(ctx, slack))
 
-	byProp, err := svc.GetChannelByProperty(ctx, string(models.ConnectionTypeSlack), "team_id", "T-contract")
+	byProp, err := svc.GetChannelByPropertyForOrg(
+		ctx, fix.org.UID, string(models.ConnectionTypeSlack), "team_id", "T-contract")
 	must.NoError(err)
 	must.Equal(slack.UID, byProp.UID)
 

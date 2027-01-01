@@ -315,12 +315,12 @@ https://github.com/user-attachments/assets/fe207622-7957-4e85-8a3c-d33281799f4b
 
 The project spans these repositories, all under the same maintainer:
 
-- [terraform-provider-solidping](https://github.com/fclairamb/terraform-provider-solidping) — Terraform / OpenTofu provider
-- [ansible-collection-solidping](https://github.com/fclairamb/ansible-collection-solidping) — Ansible collection
+- [terraform-provider-solidping](https://github.com/solidping/terraform-provider-solidping) — Terraform / OpenTofu provider
+- [ansible-collection-solidping](https://github.com/solidping/ansible-collection-solidping) — Ansible collection
 - [solidping-python](https://github.com/solidping/python), [solidping-typescript](https://github.com/solidping/typescript), [solidping-php](https://github.com/solidping/php) — official SDKs (the Go client is [`server/pkg/client`](server/pkg/client))
-- [solidping-plugin](https://github.com/fclairamb/solidping-plugin) — plugin for Codex and Claude Code (MCP)
-- [solidping-raycast](https://github.com/fclairamb/solidping-raycast) — [Raycast extension](https://www.raycast.com/solidping/solidping): search checks, handle incidents, menu bar status
-- [solidping-packages](https://github.com/solidping/packages), [solidping-arch](https://github.com/fclairamb/solidping-arch) — signed apt / dnf / zypper / apk and pacman repositories
+- [solidping-plugin](https://github.com/solidping/solidping-plugin) — plugin for Codex and Claude Code (MCP)
+- [solidping-raycast](https://github.com/solidping/solidping-raycast) — [Raycast extension](https://www.raycast.com/solidping/solidping): search checks, handle incidents, menu bar status
+- [solidping-packages](https://github.com/solidping/packages), [solidping-arch](https://github.com/solidping/solidping-arch) — signed apt / dnf / zypper / apk and pacman repositories
 - [homebrew-tap](https://github.com/solidping/homebrew-tap), [scoop-bucket](https://github.com/solidping/scoop-bucket), [nur-packages](https://github.com/solidping/nur-packages), [chocolatey-packages](https://github.com/solidping/chocolatey-packages) — Homebrew, Scoop, Nix and Chocolatey packaging
 
 ## 🤝 Contributing

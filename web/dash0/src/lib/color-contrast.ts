@@ -66,23 +66,6 @@ export function oklchToSrgb(color: Oklch): Rgb {
   return oklabToSrgb(toOklab(color));
 }
 
-/** The painted color at position t (0..1) along a gradient. oklch() stops
- * make it a non-legacy gradient, which CSS interpolates in Oklab. */
-export function gradientColorAt(stops: { color: Oklch; at: number }[], t: number): Rgb {
-  const clamped = Math.min(1, Math.max(0, t));
-  for (let i = 0; i < stops.length - 1; i++) {
-    const a = stops[i];
-    const b = stops[i + 1];
-    if (clamped <= b.at) {
-      const u = b.at === a.at ? 0 : (clamped - a.at) / (b.at - a.at);
-      const la = toOklab(a.color);
-      const lb = toOklab(b.color);
-      return oklabToSrgb(la.map((v, k) => v + (lb[k] - v) * u) as Oklab);
-    }
-  }
-  return oklchToSrgb(stops[stops.length - 1].color);
-}
-
 /** A translucent foreground composited over an opaque background, in encoded
  * sRGB (how browsers blend), then quantized. */
 export function composite(fg: Rgb, alpha: number, bg: Rgb): Rgb {

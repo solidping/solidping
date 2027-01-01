@@ -11,7 +11,7 @@
   },
   "src/components/checks/crawl-card.tsx": {
     "testid-local/require-testid-on-interactive": {
-      "count": 2
+      "count": 1
     }
   },
   "src/components/checks/dependencies-card.tsx": {
@@ -31,7 +31,7 @@
   },
   "src/components/checks/form/types/game.tsx": {
     "testid-local/require-testid-on-interactive": {
-      "count": 9
+      "count": 5
     }
   },
   "src/components/checks/form/types/infra.tsx": {
@@ -41,7 +41,7 @@
   },
   "src/components/checks/form/types/messaging.tsx": {
     "testid-local/require-testid-on-interactive": {
-      "count": 5
+      "count": 3
     }
   },
   "src/components/checks/pinned-result-box.tsx": {
@@ -181,7 +181,7 @@
   },
   "src/components/shared/copyable-code.tsx": {
     "testid-local/require-testid-on-interactive": {
-      "count": 3
+      "count": 2
     }
   },
   "src/components/shared/create-invitation-dialog.tsx": {
@@ -326,7 +326,7 @@
   },
   "src/routes/forgot-password.tsx": {
     "testid-local/require-testid-on-interactive": {
-      "count": 5
+      "count": 3
     }
   },
   "src/routes/invite.$token.tsx": {
@@ -399,11 +399,6 @@
       "count": 2
     }
   },
-  "src/routes/orgs/$org/checks.$checkUid.results.$resultUid.tsx": {
-    "testid-local/require-testid-on-interactive": {
-      "count": 1
-    }
-  },
   "src/routes/orgs/$org/checks.describe.tsx": {
     "testid-local/require-testid-on-interactive": {
       "count": 2
@@ -444,11 +439,6 @@
       "count": 4
     }
   },
-  "src/routes/orgs/$org/incidents.index.tsx": {
-    "testid-local/require-testid-on-interactive": {
-      "count": 1
-    }
-  },
   "src/routes/orgs/$org/integrations.$integrationUid.tsx": {
     "testid-local/require-testid-on-interactive": {
       "count": 4
@@ -461,7 +451,7 @@
   },
   "src/routes/orgs/$org/integrations.new.tsx": {
     "testid-local/require-testid-on-interactive": {
-      "count": 6
+      "count": 5
     }
   },
   "src/routes/orgs/$org/jobs.$jobUid.tsx": {
@@ -481,7 +471,7 @@
   },
   "src/routes/orgs/$org/login.tsx": {
     "testid-local/require-testid-on-interactive": {
-      "count": 3
+      "count": 1
     }
   },
   "src/routes/orgs/$org/maintenance-windows.$maintenanceWindowUid.index.tsx": {
@@ -506,7 +496,7 @@
   },
   "src/routes/orgs/$org/oauth.consent.tsx": {
     "testid-local/require-testid-on-interactive": {
-      "count": 8
+      "count": 6
     }
   },
   "src/routes/orgs/$org/on-call.$uid.edit.tsx": {
@@ -736,7 +726,7 @@
   },
   "src/routes/reset-password.$token.tsx": {
     "testid-local/require-testid-on-interactive": {
-      "count": 4
+      "count": 3
     }
   }
 }

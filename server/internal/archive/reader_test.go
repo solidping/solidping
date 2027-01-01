@@ -172,7 +172,7 @@ func TestReaderNoFileIsNoRows(t *testing.T) {
 	r.NoError(err)
 	r.Empty(rows)
 
-	row, err := reader.Row(t.Context(), uuid.NewString(), readerCheck, v7At(t, day))
+	row, _, err := reader.Find(t.Context(), uuid.NewString(), readerCheck, v7At(t, day))
 	r.NoError(err)
 	r.Nil(row)
 }
@@ -212,7 +212,7 @@ func TestReaderRowByUID(t *testing.T) {
 
 	reader := archive.NewReader(storage)
 
-	row, err := reader.Row(t.Context(), org.String(), readerCheck, res.UID)
+	row, _, err := reader.Find(t.Context(), org.String(), readerCheck, res.UID)
 	r.NoError(err)
 	r.NotNil(row)
 
@@ -224,15 +224,15 @@ func TestReaderRowByUID(t *testing.T) {
 	r.Equal("boom 08:01:00", converted.Output["error"])
 	r.Equal(int(models.ResultStatusUp), *converted.Status)
 
-	row, err = reader.Row(t.Context(), org.String(), readerCheck, v7At(t, hour.Add(5*time.Minute)))
+	row, _, err = reader.Find(t.Context(), org.String(), readerCheck, v7At(t, hour.Add(5*time.Minute)))
 	r.NoError(err)
 	r.Nil(row, "unknown uid")
 
-	row, err = reader.Row(t.Context(), org.String(), readerCheck, other.UID)
+	row, _, err = reader.Find(t.Context(), org.String(), readerCheck, other.UID)
 	r.NoError(err)
 	r.Nil(row, "a uid of another check is not found")
 
-	row, err = reader.Row(t.Context(), uuid.NewString(), readerCheck, res.UID)
+	row, _, err = reader.Find(t.Context(), uuid.NewString(), readerCheck, res.UID)
 	r.NoError(err)
 	r.Nil(row, "a uid of another org is not found")
 }
@@ -313,7 +313,7 @@ func TestReaderFindCorruptFileIsAnError(t *testing.T) {
 		filestorage.FileMetadata{Size: int64(len(junk))})
 	r.NoError(err)
 
-	_, err = archive.NewReader(storage).Row(t.Context(), org.String(), readerCheck, v7At(t, hour.Add(time.Minute)))
+	_, _, err = archive.NewReader(storage).Find(t.Context(), org.String(), readerCheck, v7At(t, hour.Add(time.Minute)))
 	r.Error(err)
 }
 

@@ -24,8 +24,6 @@ export const STATUS_UPDATE_KINDS = [
   "info",
 ] as const;
 
-export type StatusUpdateKind = (typeof STATUS_UPDATE_KINDS)[number];
-
 const KIND_TONES: Record<string, string> = {
   investigating: TONE_AMBER,
   identified: TONE_ORANGE,

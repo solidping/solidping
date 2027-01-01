@@ -322,13 +322,3 @@ func TestSendContactDM50007SurfacesUnchanged(t *testing.T) {
 	r.Error(err)
 	r.True(IsCannotDMUser(err))
 }
-
-// TestSupportsThreadsRejectsDMChannel is the one-line invariant the sender's
-// no-thread branch rests on.
-func TestSupportsThreadsRejectsDMChannel(t *testing.T) {
-	t.Parallel()
-
-	require.False(t, SupportsThreads(ChannelTypeDM))
-	require.True(t, SupportsThreads(ChannelTypeGuildText))
-	require.True(t, SupportsThreads(ChannelTypePublicThread))
-}

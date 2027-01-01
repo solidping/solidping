@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"errors"
 	"fmt"
 	"net"
 	"strconv"
@@ -16,8 +15,6 @@ import (
 )
 
 const microsecondsPerMilli = 1000.0
-
-var errNoIPAddresses = errors.New("no IP addresses found for host")
 
 // SSLChecker implements the Checker interface for SSL certificate checks.
 type SSLChecker struct{}
@@ -32,23 +29,6 @@ func (c *SSLChecker) Type() checkerdef.CheckType {
 // without linking this checker's execution client.
 func (c *SSLChecker) Validate(spec *checkerdef.CheckSpec) error {
 	return checkconfig.ValidateSpec(spec)
-}
-
-// resolveHost resolves the hostname and picks the address to dial. The pick
-// itself lives in checkerdef.SelectIPAddr — IPv4-first by default, or the family
-// the check pinned via `ipVersion` — so this checker cannot drift from the
-// others.
-func resolveHost(ctx context.Context, host string) (net.IP, error) {
-	addrs, err := checkerdef.LookupIPAddr(ctx, host)
-	if err != nil {
-		return nil, fmt.Errorf("failed to resolve hostname: %w", err)
-	}
-
-	if len(addrs) == 0 {
-		return nil, errNoIPAddresses
-	}
-
-	return checkerdef.SelectIPAddr(host, addrs, checkerdef.IPVersionFrom(ctx))
 }
 
 // tlsConnect establishes a TCP connection and performs a TLS handshake.
@@ -258,7 +238,7 @@ func (c *SSLChecker) Execute(ctx context.Context, config checkerdef.Config) (*ch
 	if tunneled {
 		dialer = tunnelDialer
 	} else {
-		targetIP, resErr := resolveHost(ctx, params.host)
+		targetIP, resErr := checkerdef.ResolveTarget(ctx, params.host)
 		if resErr != nil {
 			// A genuine resolve failure stays StatusError, as it always has; an
 			// address-family failure gets the shared verdict so it reads the
@@ -307,7 +287,7 @@ func (c *SSLChecker) buildResult(
 	output := map[string]any{
 		checkerdef.OutputKeyHost: hostLabel,
 		checkerdef.OutputKeyPort: params.port,
-		"tls_version":            tlsVersionString(result.state.Version),
+		"tls_version":            checkerdef.TLSVersionString(result.state.Version),
 	}
 
 	if tunneled {
@@ -399,21 +379,6 @@ func (c *SSLChecker) handleConnectError(
 			checkerdef.OutputKeyPort:  port,
 			checkerdef.OutputKeyError: fmt.Sprintf("TLS handshake failed: %v", err),
 		},
-	}
-}
-
-func tlsVersionString(version uint16) string {
-	switch version {
-	case tls.VersionTLS10:
-		return "TLS 1.0"
-	case tls.VersionTLS11:
-		return "TLS 1.1"
-	case tls.VersionTLS12:
-		return "TLS 1.2"
-	case tls.VersionTLS13:
-		return "TLS 1.3"
-	default:
-		return fmt.Sprintf("Unknown (0x%04x)", version)
 	}
 }
 

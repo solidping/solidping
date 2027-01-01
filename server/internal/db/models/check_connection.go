@@ -46,23 +46,3 @@ func NewCheckConnection(checkUID, connectionUID, organizationUID string) *CheckC
 		UpdatedAt:       now,
 	}
 }
-
-// GetEffectiveSettings merges connection defaults with check-level overrides.
-// The check-connection settings take precedence over connection defaults.
-func GetEffectiveSettings(connection *Integration, checkConnection *CheckConnection) JSONMap {
-	effective := make(JSONMap)
-
-	// Copy connection defaults
-	for k, v := range connection.Settings {
-		effective[k] = v
-	}
-
-	// Apply check-connection overrides if present
-	if checkConnection != nil && checkConnection.Settings != nil {
-		for k, v := range *checkConnection.Settings {
-			effective[k] = v
-		}
-	}
-
-	return effective
-}

@@ -28,8 +28,6 @@ import type { CheckTypeModule } from "./index";
 import type { CheckConfig, CheckTypeFieldsProps, FieldErrors } from "./common";
 import { getConfigField, splitBlocklists, validationMessage } from "./common";
 import { useCheckFormFields } from "./context";
-import { PortInput, PortRangeError } from "../port-input";
-import { applyHostInput } from "./ports";
 import { AIBlockEditor } from "@/components/checks/ai-block-editor";
 import { AllowedHostsEditor } from "@/components/checks/allowed-hosts-editor";
 import { useSuggestAllowedHosts } from "@/api/hooks";
@@ -40,6 +38,8 @@ import {
   contractLines,
   type AIBlockState,
 } from "@/components/checks/ai-block";
+import { HostPortField, PastableHostPortField } from "./host-port-field";
+import { TextField } from "./text-field";
 import { fieldErrorId, fieldErrorProps } from "./field-error";
 
 const hostRequired = (host: string): FieldErrors =>
@@ -95,47 +95,21 @@ function SslFields({ state, onChange, errors }: CheckTypeFieldsProps<SslState>) 
   const { t } = useTranslation("checks");
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input {...fieldErrorProps(errors, "host")}
-            id="host"
-            type="text"
-            placeholder="example.com"
-            value={state.host}
-            onChange={(e) => onChange(applyHostInput(state, e.target.value))}
-            className={cn(
-              "flex-1",
-              getFieldError(errors, "host") && "border-destructive",
-            )}
-            data-testid="check-host-input"
-          />
-          <PortInput
-            placeholder="443"
-            value={state.port}
-            onChange={(port) => onChange({ ...state, port })}
-            invalid={Boolean(getFieldError(errors, "port"))}
-          />
-        </div>
-        <PortRangeError value={state.port} />
-        {getFieldError(errors, "host") && (
-          <p id={fieldErrorId("host")} className="text-xs text-destructive">{getFieldError(errors, "host")}</p>
-        )}
-        {getFieldError(errors, "port") && (
-          <p id={fieldErrorId("port")} className="text-xs text-destructive">{getFieldError(errors, "port")}</p>
-        )}
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="serverName">{t("misc.serverNameSniOptional")}</Label>
-        <Input
-          id="serverName"
-          type="text"
-          placeholder={t("misc.defaultsToHost")}
-          value={state.serverName}
-          onChange={(e) => onChange({ ...state, serverName: e.target.value })}
-          data-testid="check-server-name-input"
-        />
-      </div>
+      <PastableHostPortField
+        state={state}
+        onChange={onChange}
+        errors={errors}
+        hostPlaceholder="example.com"
+        portPlaceholder="443"
+      />
+      <TextField
+        id="serverName"
+        label={t("misc.serverNameSniOptional")}
+        placeholder={t("misc.defaultsToHost")}
+        value={state.serverName}
+        data-testid="check-server-name-input"
+        onChange={(serverName) => onChange({ ...state, serverName })}
+      />
       <div className="flex gap-4">
         <div className="space-y-2 w-40">
           <Label htmlFor="criticalDays">{t("form.criticalDaysLabel")}</Label>
@@ -238,41 +212,13 @@ function NtpFields({ state, onChange, errors }: CheckTypeFieldsProps<NtpState>) 
   const { t } = useTranslation("checks");
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input {...fieldErrorProps(errors, "host")}
-            id="host"
-            type="text"
-            placeholder="pool.ntp.org"
-            value={state.host}
-            onChange={(e) => onChange({ ...state, host: e.target.value })}
-            className={cn(
-              "flex-1",
-              getFieldError(errors, "host") && "border-destructive",
-            )}
-            data-testid="check-host-input"
-          />
-          <Input {...fieldErrorProps(errors, "port")}
-            id="port"
-            type="number"
-            placeholder="123"
-            value={state.port}
-            onChange={(e) => onChange({ ...state, port: e.target.value })}
-            className={cn(
-              "w-24",
-              getFieldError(errors, "port") && "border-destructive",
-            )}
-            data-testid="check-port-input"
-          />
-        </div>
-        {getFieldError(errors, "host") && (
-          <p id={fieldErrorId("host")} className="text-xs text-destructive">{getFieldError(errors, "host")}</p>
-        )}
-        {getFieldError(errors, "port") && (
-          <p id={fieldErrorId("port")} className="text-xs text-destructive">{getFieldError(errors, "port")}</p>
-        )}
-      </div>
+      <HostPortField
+        state={state}
+        onChange={onChange}
+        errors={errors}
+        hostPlaceholder="pool.ntp.org"
+        portPlaceholder="123"
+      />
       <div className="space-y-2 w-40">
         <Label htmlFor="ntpVersion">{t("misc.version")}</Label>
         <Select
@@ -421,41 +367,13 @@ function RdpFields({ state, onChange, errors }: CheckTypeFieldsProps<RdpState>) 
   const { t } = useTranslation("checks");
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input {...fieldErrorProps(errors, "host")}
-            id="host"
-            type="text"
-            placeholder="rdp.example.internal"
-            value={state.host}
-            onChange={(e) => onChange({ ...state, host: e.target.value })}
-            className={cn(
-              "flex-1",
-              getFieldError(errors, "host") && "border-destructive",
-            )}
-            data-testid="check-host-input"
-          />
-          <Input {...fieldErrorProps(errors, "port")}
-            id="port"
-            type="number"
-            placeholder="3389"
-            value={state.port}
-            onChange={(e) => onChange({ ...state, port: e.target.value })}
-            className={cn(
-              "w-24",
-              getFieldError(errors, "port") && "border-destructive",
-            )}
-            data-testid="check-port-input"
-          />
-        </div>
-        {getFieldError(errors, "host") && (
-          <p id={fieldErrorId("host")} className="text-xs text-destructive">{getFieldError(errors, "host")}</p>
-        )}
-        {getFieldError(errors, "port") && (
-          <p id={fieldErrorId("port")} className="text-xs text-destructive">{getFieldError(errors, "port")}</p>
-        )}
-      </div>
+      <HostPortField
+        state={state}
+        onChange={onChange}
+        errors={errors}
+        hostPlaceholder="rdp.example.internal"
+        portPlaceholder="3389"
+      />
       <div className="space-y-2">
         <label className="flex items-center gap-2">
           <Checkbox
@@ -662,41 +580,13 @@ function VncFields({ state, onChange, errors }: CheckTypeFieldsProps<VncState>) 
   const passwordStored = !!configPrivateKeys?.includes("password");
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input {...fieldErrorProps(errors, "host")}
-            id="host"
-            type="text"
-            placeholder="vnc.example.internal"
-            value={state.host}
-            onChange={(e) => onChange({ ...state, host: e.target.value })}
-            className={cn(
-              "flex-1",
-              getFieldError(errors, "host") && "border-destructive",
-            )}
-            data-testid="check-host-input"
-          />
-          <Input {...fieldErrorProps(errors, "port")}
-            id="port"
-            type="number"
-            placeholder="5900"
-            value={state.port}
-            onChange={(e) => onChange({ ...state, port: e.target.value })}
-            className={cn(
-              "w-24",
-              getFieldError(errors, "port") && "border-destructive",
-            )}
-            data-testid="check-port-input"
-          />
-        </div>
-        {getFieldError(errors, "host") && (
-          <p id={fieldErrorId("host")} className="text-xs text-destructive">{getFieldError(errors, "host")}</p>
-        )}
-        {getFieldError(errors, "port") && (
-          <p id={fieldErrorId("port")} className="text-xs text-destructive">{getFieldError(errors, "port")}</p>
-        )}
-      </div>
+      <HostPortField
+        state={state}
+        onChange={onChange}
+        errors={errors}
+        hostPlaceholder="vnc.example.internal"
+        portPlaceholder="5900"
+      />
       <div className="space-y-2">
         <label className="flex items-center gap-2">
           <Checkbox
@@ -846,29 +736,13 @@ function SipFields({ state, onChange }: CheckTypeFieldsProps<SipState>) {
   const { configPrivateKeys } = useCheckFormFields();
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input
-            id="host"
-            type="text"
-            placeholder="pbx.example.com"
-            value={state.host}
-            onChange={(e) => onChange({ ...state, host: e.target.value })}
-            className="flex-1"
-            data-testid="check-sip-host-input"
-          />
-          <Input
-            id="port"
-            type="number"
-            placeholder={state.transport === "tls" ? "5061" : "5060"}
-            value={state.port}
-            onChange={(e) => onChange({ ...state, port: e.target.value })}
-            className="w-24"
-            data-testid="check-sip-port-input"
-          />
-        </div>
-      </div>
+      <HostPortField
+        state={state}
+        onChange={onChange}
+        hostPlaceholder="pbx.example.com"
+        portPlaceholder={state.transport === "tls" ? "5061" : "5060"}
+        testIdPrefix="check-sip"
+      />
       <div className="flex gap-4">
         <div className="space-y-2 flex-1">
           <Label htmlFor="sipTransport">{t("sip.transport")}</Label>

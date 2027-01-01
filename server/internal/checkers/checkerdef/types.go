@@ -406,7 +406,6 @@ const (
 	OutputKeyOID        = "oid"
 	OutputKeyURL        = "url"
 	OutputKeyStatusCode = "status_code"
-	OutputKeyDurationMs = "duration_ms"
 	OutputKeyDomain     = "domain"
 	OutputKeyRecordType = "record_type"
 

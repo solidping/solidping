@@ -34,7 +34,6 @@ var (
 	ErrOrgNotFound                 = errors.New("organization not found")
 	ErrRouteNotFound               = errors.New("notification route not found")
 	ErrContactNotFound             = errors.New("notification contact not found")
-	ErrUserNotFound                = errors.New("user not found")
 	ErrRouteNotFoundAfterCreate    = errors.New("route not found after creation")
 	ErrEmailSenderNotConfigured    = errors.New("email sender not configured")
 	ErrEmailFormatterNotConfigured = errors.New("email formatter not configured")

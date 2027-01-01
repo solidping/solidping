@@ -2,7 +2,6 @@ package system
 
 import (
 	"context"
-	"database/sql"
 	"testing"
 	"time"
 
@@ -206,48 +205,6 @@ func TestSetParameterValidatesAggregationRetention(t *testing.T) {
 			r.Equal(tt.key, resp.Key)
 		})
 	}
-}
-
-// MockDBService is a mock implementation of db.Service for testing.
-type MockDBService struct {
-	params map[string]*models.Parameter
-}
-
-func (m *MockDBService) GetSystemParameter(_ context.Context, key string) (*models.Parameter, error) {
-	if p, ok := m.params[key]; ok {
-		return p, nil
-	}
-
-	return nil, sql.ErrNoRows
-}
-
-func (m *MockDBService) ListSystemParameters(_ context.Context) ([]*models.Parameter, error) {
-	result := make([]*models.Parameter, 0, len(m.params))
-	for _, p := range m.params {
-		result = append(result, p)
-	}
-
-	return result, nil
-}
-
-func (m *MockDBService) SetSystemParameter(_ context.Context, key string, value any, secret bool) error {
-	now := time.Now()
-	m.params[key] = &models.Parameter{
-		UID:       key,
-		Key:       key,
-		Value:     models.JSONMap{"value": value},
-		Secret:    &secret,
-		CreatedAt: now,
-		UpdatedAt: now,
-	}
-
-	return nil
-}
-
-func (m *MockDBService) DeleteSystemParameter(_ context.Context, key string) error {
-	delete(m.params, key)
-
-	return nil
 }
 
 // TestLaneLoad verifies the per-worker lane-load aggregation: sums of cost and

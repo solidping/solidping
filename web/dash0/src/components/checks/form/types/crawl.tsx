@@ -20,6 +20,7 @@ import { CRAWL_FINDING_TYPES } from "@/lib/crawl-findings";
 import type { CheckTypeModule } from "./index";
 import type { CheckConfig, CheckTypeFieldsProps, FieldErrors } from "./common";
 import { getConfigField, validationMessage } from "./common";
+import { TextField } from "./text-field";
 import { fieldErrorId, fieldErrorProps } from "./field-error";
 
 const MAX_PAGES = 2000;
@@ -277,32 +278,28 @@ export function CrawlAdvancedFields({ state, onChange, errors }: CheckTypeFields
       </div>
       <p className="text-xs text-muted-foreground">{t("crawl.patternsHelp")}</p>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="space-y-2">
-          <Label htmlFor="crawlConcurrency">{t("crawl.concurrency")}</Label>
-          <Input
-            id="crawlConcurrency"
-            type="number"
-            min={1}
-            max={4}
-            placeholder="2"
-            value={state.concurrency}
-            onChange={(e) => onChange({ ...state, concurrency: e.target.value })}
-            data-testid="check-crawl-concurrency-input"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="crawlDelay">{t("crawl.delayMs")}</Label>
-          <Input
-            id="crawlDelay"
-            type="number"
-            min={0}
-            max={5000}
-            placeholder="250"
-            value={state.delayMs}
-            onChange={(e) => onChange({ ...state, delayMs: e.target.value })}
-            data-testid="check-crawl-delay-input"
-          />
-        </div>
+        <TextField
+          id="crawlConcurrency"
+          label={t("crawl.concurrency")}
+          type="number"
+          min={1}
+          max={4}
+          placeholder="2"
+          value={state.concurrency}
+          data-testid="check-crawl-concurrency-input"
+          onChange={(concurrency) => onChange({ ...state, concurrency })}
+        />
+        <TextField
+          id="crawlDelay"
+          label={t("crawl.delayMs")}
+          type="number"
+          min={0}
+          max={5000}
+          placeholder="250"
+          value={state.delayMs}
+          data-testid="check-crawl-delay-input"
+          onChange={(delayMs) => onChange({ ...state, delayMs })}
+        />
         <div className="space-y-2">
           <Label htmlFor="crawlMaxRun">{t("crawl.maxRunDuration")}</Label>
           <Input {...fieldErrorProps(errors, "maxRunDuration")}

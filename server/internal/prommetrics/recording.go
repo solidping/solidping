@@ -46,21 +46,6 @@ func SetCheckRunnerParked(workerUID, region string, count float64) {
 	CheckRunnerParked.WithLabelValues(workerUID, region).Set(count)
 }
 
-// RecordWorkerJobClaimed increments the jobs claimed counter for a worker.
-func RecordWorkerJobClaimed(workerUID, region string) {
-	WorkerJobsClaimed.WithLabelValues(workerUID, region).Inc()
-}
-
-// SetIncidentsActive sets the number of currently open incidents for an organization.
-func SetIncidentsActive(org string, count float64) {
-	IncidentsActive.WithLabelValues(org).Set(count)
-}
-
-// RecordIncidentCreated increments the total incidents counter.
-func RecordIncidentCreated(org, checkType string) {
-	IncidentsTotal.WithLabelValues(org, checkType).Inc()
-}
-
 // RecordHTTPRequest records the duration and outcome of an HTTP request,
 // keyed by the route pattern (not the raw path) to keep cardinality
 // bounded. Pass an empty route to skip recording — useful when the

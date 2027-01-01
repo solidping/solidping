@@ -132,10 +132,3 @@ func ExcludeMaintenanceFromParam(param *Parameter) bool {
 func ParameterValue(value any) JSONMap {
 	return JSONMap{ParameterValueKey: value}
 }
-
-// ParameterUpdate represents fields that can be updated.
-type ParameterUpdate struct {
-	Key    *string
-	Value  *JSONMap
-	Secret *bool
-}

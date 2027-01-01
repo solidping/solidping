@@ -207,7 +207,7 @@ func TestUnlistedToolStaysCallableAndGated(t *testing.T) {
 		handler.toolMap[name] = func(context.Context, string, map[string]any) ToolCallResult {
 			reached[name] = true
 
-			return textResult("stub")
+			return ToolCallResult{Content: []ContentBlock{{Type: contentTypeText, Text: "stub"}}}
 		}
 	}
 

@@ -14,11 +14,6 @@ export function fieldErrorId(field: string): string {
   return `check-${field}-error`;
 }
 
-/** Stable DOM id for a check-form field's hint/help message. */
-export function fieldHintId(field: string): string {
-  return `check-${field}-hint`;
-}
-
 /**
  * Props to spread onto a field control so assistive tech announces the
  * validation error. When the field has no error, the control is left clean
