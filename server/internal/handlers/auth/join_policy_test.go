@@ -20,6 +20,10 @@ import (
 // safePattern is an auto-join regex that passes validateAutoJoinRegex.
 const safePattern = `@allowed\.example$`
 
+// unanchoredPattern is safePattern without its `$`, as an admin may have saved
+// it: it is matched up to the end of the address all the same.
+const unanchoredPattern = `.+@allowed\.example`
+
 // unsafePattern compiles fine and *would* match the probe email below, but
 // validateAutoJoinRegex rejects it (its post-@ part is wide open). The join
 // policy must therefore treat it as if the org had no pattern at all.
@@ -100,6 +104,23 @@ func TestJoinOrgViaLogin(t *testing.T) {
 			// address the pattern admits.
 			name:     "matching email joins as user",
 			pattern:  safePattern,
+			email:    "alice@allowed.example",
+			seeded:   true,
+			wantRole: models.MemberRoleUser,
+		},
+		{
+			// NEGATIVE: a pattern saved without `$` must not admit a longer
+			// domain that starts with the organization's.
+			name:        "unanchored pattern refuses a longer domain",
+			pattern:     unanchoredPattern,
+			email:       "eve@allowed.example.evilco.example",
+			seeded:      true,
+			wantPending: true,
+		},
+		{
+			// POSITIVE CONTROL for the case above.
+			name:     "unanchored pattern admits its own domain",
+			pattern:  unanchoredPattern,
 			email:    "alice@allowed.example",
 			seeded:   true,
 			wantRole: models.MemberRoleUser,

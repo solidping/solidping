@@ -3468,17 +3468,13 @@ func (s *Service) autoJoinMatchingOrgs(ctx context.Context, user *models.User) {
 		// Defensive: leftover unsafe patterns (set before validation existed)
 		// must be skipped so they cannot adopt every signup. Log and move on
 		// rather than blowing up the registration confirmation path.
-		if err := validateAutoJoinRegex(patternVal); err != nil {
+		re, err := safeAutoJoinPattern(patternVal)
+		if err != nil {
 			slog.WarnContext(
 				ctx, "skipping unsafe auto-join regex",
 				"orgUID", *param.OrganizationUID, "error", err,
 			)
 
-			continue
-		}
-
-		re, err := regexp.Compile(patternVal)
-		if err != nil {
 			continue
 		}
 
