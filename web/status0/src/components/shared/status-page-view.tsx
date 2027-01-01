@@ -3,6 +3,7 @@ import {
   memo,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -21,6 +22,7 @@ import {
 import {
   useVersion,
   type AvailabilityThresholds,
+  type ResponseTimeSeries,
   type StatusPage,
   type StatusPageSection,
   type StatusPageResource,
@@ -56,6 +58,7 @@ import {
   usePreviewCss,
   usePreviewTheme,
 } from "@/lib/preview-css";
+import { hasResponseTimes } from "@/lib/has-response-times";
 import { themeToCss } from "@/lib/theme-css";
 import { displayLocale } from "@/lib/display-locale";
 import type { PageFreshness } from "@/lib/page-freshness";
@@ -334,23 +337,109 @@ function ResourceCard({
         />
       )}
 
-      {/* Response time chart */}
-      {showResponseTime && !avail && detailsLoading && (
-        <ResponseTimeChartPlaceholder />
-      )}
-      {showResponseTime && avail?.responseTimeSeries && (
-        <WhenVisible
-          placeholder={
-            <ResponseTimeChartPlaceholder series={avail.responseTimeSeries} />
-          }
-        >
-          <ResponseTimeChart
-            series={avail.responseTimeSeries}
+      {/* Response time chart. Under an availability bar it is folded behind a
+          button, so a page of many components stays short; without the bar it
+          is all the row has to show, so it stays open. */}
+      {showResponseTime &&
+        (showAvailability ? (
+          <FoldedResponseTime
+            name={name}
+            series={avail?.responseTimeSeries}
+            loading={!avail && detailsLoading}
             thresholds={availabilityThresholds}
           />
-        </WhenVisible>
-      )}
+        ) : (
+          <>
+            {!avail && detailsLoading && <ResponseTimeChartPlaceholder />}
+            {avail?.responseTimeSeries && (
+              <LazyResponseTimeChart
+                series={avail.responseTimeSeries}
+                thresholds={availabilityThresholds}
+              />
+            )}
+          </>
+        ))}
     </div>
+  );
+}
+
+interface LazyResponseTimeChartProps {
+  series: ResponseTimeSeries[];
+  thresholds?: AvailabilityThresholds;
+  showTitle?: boolean;
+}
+
+function LazyResponseTimeChart({
+  series,
+  thresholds,
+  showTitle,
+}: LazyResponseTimeChartProps) {
+  return (
+    <WhenVisible
+      placeholder={
+        <ResponseTimeChartPlaceholder series={series} showTitle={showTitle} />
+      }
+    >
+      <ResponseTimeChart
+        series={series}
+        thresholds={thresholds}
+        showTitle={showTitle}
+      />
+    </WhenVisible>
+  );
+}
+
+/**
+ * The "Response time" button of a row and, once pressed, its chart. The button
+ * is blank but takes its space while the series load, and is not rendered when
+ * there is nothing to draw.
+ */
+function FoldedResponseTime({
+  name,
+  series,
+  loading,
+  thresholds,
+}: {
+  name: string;
+  series?: ResponseTimeSeries[];
+  loading: boolean;
+  thresholds?: AvailabilityThresholds;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const chartId = useId();
+
+  if (!loading && !(series && hasResponseTimes(series))) return null;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        disabled={loading}
+        aria-expanded={open}
+        aria-controls={open ? chartId : undefined}
+        aria-label={`${t("responseTime")}: ${name}`}
+        // Negative margins: a touch target taller than the line it draws.
+        className={`-mx-2 -mb-1.5 mt-0.5 flex items-center gap-1 rounded px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground ${loading ? "invisible" : ""}`}
+        data-testid="response-time-toggle"
+      >
+        <ChevronRight
+          aria-hidden="true"
+          className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? "rotate-90" : ""}`}
+        />
+        {t("responseTime")}
+      </button>
+      {open && series && (
+        <div id={chartId}>
+          <LazyResponseTimeChart
+            series={series}
+            thresholds={thresholds}
+            showTitle={false}
+          />
+        </div>
+      )}
+    </>
   );
 }
 

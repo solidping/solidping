@@ -240,7 +240,9 @@ test.describe("Public status page - staged loading", () => {
 
     const row = page.getByTestId("resource-row");
     await expect(page.getByTestId("availability-placeholder")).toBeAttached();
-    await expect(page.getByTestId("response-time-placeholder")).toBeAttached();
+    const toggle = page.getByTestId("response-time-toggle");
+    await expect(toggle).toBeAttached();
+    await expect(toggle).toBeDisabled();
     await expect(
       page.getByTestId("overall-uptime-pill-placeholder"),
     ).toBeAttached();
@@ -248,12 +250,9 @@ test.describe("Public status page - staged loading", () => {
 
     release();
 
-    await expect(
-      page.getByTestId("response-time-chart-availability-strip"),
-    ).toBeVisible();
+    await expect(toggle).toBeVisible();
     await expect(page.getByTestId("overall-uptime-pill")).toBeVisible();
     await expect(page.getByTestId("availability-placeholder")).toHaveCount(0);
-    await expect(page.getByTestId("response-time-placeholder")).toHaveCount(0);
     const after = await row.boundingBox();
 
     expect(Math.abs(after!.height - before!.height)).toBeLessThan(1);
