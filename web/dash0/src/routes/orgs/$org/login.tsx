@@ -72,7 +72,7 @@ import {
   type LoginNotice,
 } from "@/lib/login-destination";
 import { oauthErrorMessage, requiredProvider, SSO_SIGN_IN_REQUIRED } from "@/lib/oauth-error";
-import { isEmailNotConfirmed, signInError } from "@/lib/sign-in-error";
+import { isEmailNotConfirmed, isRateLimited, signInError } from "@/lib/sign-in-error";
 import { clearPendingLoginReturn } from "@/lib/pending-login-return";
 import { OAuthProviderButtons } from "@/components/auth/oauth-provider-buttons";
 import { ProviderSignIn } from "@/components/auth/provider-sign-in";
@@ -196,6 +196,8 @@ function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // The last attempt was refused for too many wrong passwords.
+  const [tooManyAttempts, setTooManyAttempts] = useState(false);
   // The address of the last attempt, when its sign-up is not confirmed yet.
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
   // Where to sign in instead: an organization manages the account.
@@ -425,6 +427,7 @@ function LoginPage() {
 
   const clearRefusal = useCallback(() => {
     setError(null);
+    setTooManyAttempts(false);
     setUnconfirmedEmail(null);
     setRequiredSso(undefined);
   }, []);
@@ -574,6 +577,7 @@ function LoginPage() {
       const provider = requiredProvider(err);
       setRequiredSso(provider);
       if (!provider) setError(signInError(t, err));
+      setTooManyAttempts(isRateLimited(err));
       if (isEmailNotConfirmed(err)) setUnconfirmedEmail(identifier);
     } finally {
       setIsLoading(false);
@@ -758,7 +762,23 @@ function LoginPage() {
               data-testid="login-error"
             >
               <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{error || oauthError}</AlertDescription>
+              <AlertDescription>
+                {error || oauthError}
+                {error && tooManyAttempts && (
+                  <>
+                    {" "}
+                    <Link
+                      to="/forgot-password"
+                      search={{ email: emailOnly(email), returnTo, org }}
+                      reloadDocument
+                      className="underline underline-offset-4"
+                      data-testid="login-error-reset-password"
+                    >
+                      {t("resetPassword")}
+                    </Link>
+                  </>
+                )}
+              </AlertDescription>
             </Alert>
           )}
 

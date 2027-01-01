@@ -7,6 +7,11 @@ export function isEmailNotConfirmed(err: unknown): boolean {
   return err instanceof ApiError && err.code === "EMAIL_NOT_CONFIRMED";
 }
 
+/** Too many wrong passwords: the right one is refused too, until the wait is over. */
+export function isRateLimited(err: unknown): boolean {
+  return err instanceof ApiError && err.code === "RATE_LIMITED";
+}
+
 /**
  * Turns a refusal of POST /auth/login or POST /auth/resend-confirmation into
  * the text to show. It goes by the error code, since the server's sentences are
@@ -26,7 +31,10 @@ export function signInError(t: TFunction<"auth">, err: unknown): string {
     case "LOCAL_LOGIN_DISABLED":
       return t("auth:accountRefusals.localLoginDisabled");
     case "RATE_LIMITED":
-      return t("auth:signInErrors.rateLimited");
+      // Rounded up, so that waiting that long is enough.
+      return err.retryAfter
+        ? t("auth:signInErrors.rateLimitedMinutes", { count: Math.ceil(err.retryAfter / 60) })
+        : t("auth:signInErrors.rateLimited");
     default:
       return err.message;
   }
