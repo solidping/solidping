@@ -21,8 +21,9 @@ Two defects of the overrides also exist today, with or without hours. Hours woul
 - **The calendar ignores overrides.** `Resolve` applies them (`server/internal/handlers/oncallschedules/resolver.go:19`),
   `Preview` does not (`:236`). During an override the page goes to Bob, while the 14-day calendar and the iCal feed
   still show Alice. Reproduced on `main` at `e7e39bc`. `Preview` also shows deleted users, whom `Resolve` skips.
-- **No screen creates an override.** The schedule page lists and deletes them. `useCreateOnCallOverride`
-  (`web/dash0/src/api/hooks.ts:7783`) and the text `oncall:detail.addOverride` exist, and nothing uses them.
+- **No screen creates an override.** The schedule page lists and deletes them. The API creates them, and the text
+  `oncall:detail.addOverride` is translated, but no button shows it. The hook `useCreateOnCallOverride` was never used and
+  #2011 removed it as dead code: add it back.
 
 No user asked for on-call hours so far, in the issues or in the feedback. The solution is kept small for that reason:
 two columns, no table, and nothing changes for a schedule without hours.
@@ -175,7 +176,7 @@ Additions only. A client that ignores them keeps working.
   schedule. `"offHoursScheduleUid": null` clears the next schedule only.
 - 400 `VALIDATION_ERROR`, with the reason: no range or more than 20, no day, a day outside 0 to 6, a time that is not
   `HH:MM`, a next schedule without hours, unknown or in another organization, itself, or a loop.
-- Both fields go in the audit snapshot (`auditSnapshot`, `service.go:148`).
+- Both fields go in the audit snapshot (`auditSnapshot`, `service.go:141`).
 - In the same PR: `server/internal/app/openapi/openapi.yaml`, the generated client, and the CLI
   (`server/pkg/cli/oncall.go`). Flags: `--hours "mon-fri 09:00-18:00"` (repeatable), `--off-hours-schedule <uid>` and
   `--always`. `get` and `list` name the schedule that answered, `preview` names the one of each slot.
