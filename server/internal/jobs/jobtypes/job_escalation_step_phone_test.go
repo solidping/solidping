@@ -202,7 +202,9 @@ func setupPhoneEnv(t *testing.T, withTwilio bool, voiceFrom string) *phoneTestEn
 		DBService: dbSvc,
 		Logger:    slog.Default(),
 		AppConfig: cfg,
-		Services:  &services.Registry{EmailSender: emails, EmailFormatter: formatter},
+		Services: &services.Registry{
+			EmailSender: emails, EmailFormatter: formatter, OnCall: testOnCallResolver,
+		},
 	}
 
 	env := &phoneTestEnv{db: dbSvc, org: org, incident: incident, jctx: jctx, emails: emails}
