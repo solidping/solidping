@@ -3131,7 +3131,8 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	mainGroup.GET("/openapi.yaml", s.serveOpenAPISpec(openAPIFiles, "openapi/openapi.yaml"))
 	mainGroup.GET("/openapi", s.serveFile(openAPIFiles, "openapi/index.html"))
 
-	// robots.txt: indexable on solidping.io only, Disallow everywhere else.
+	// robots.txt: the public status pages are open on every host, the rest on
+	// solidping.io only.
 	mainGroup.GET("/robots.txt", s.serveRobotsTxt)
 
 	// Read-only agent image registry at the host root (spec 2026-11-22-04).
@@ -4135,10 +4136,13 @@ func (s *Server) serveStatus0Static(writer http.ResponseWriter, req *http.Reques
 		return nil
 	}
 
-	if page, orgSlug, ok := s.status0PageForPath(req, reqPath); ok {
+	page, orgSlug, err := s.status0LookupPath(req, reqPath)
+	if err == nil {
 		meta := status0MetaForPage(req, &page, orgSlug)
 		doc := injectStatus0Meta(string(data), &meta)
 		data = []byte(injectStatus0NoScript(req, doc, &page, orgSlug))
+	} else if isStatus0PageHidden(err) {
+		writer.Header().Set(headerRobotsTag, "noindex")
 	}
 
 	// The status-page policy (spec 2026-09-25-28): first-party fetches only,
