@@ -402,6 +402,9 @@ function periodLabelFor(spanMs: number, t: TFunction): string {
  * `role="img"` summary label; Recharts does not forward arbitrary attributes
  * onto the svg it generates, so the role and label live on a containing div
  * rendered inline by each branch.
+ *
+ * `sr-only` is on the wrapper because a <table> is not fully hidden by it: see
+ * the same table in availability-bar.tsx.
  */
 function ChartAccessibleAlternative({
   responseRows,
@@ -416,8 +419,8 @@ function ChartAccessibleAlternative({
   const noData = t("noData");
 
   return (
-    <>
-      <table className="sr-only" data-testid="response-time-data-table">
+    <div className="sr-only">
+      <table data-testid="response-time-data-table">
         <caption>{t("responseTimeHistoryCaption")}</caption>
         <thead>
           <tr>
@@ -436,7 +439,7 @@ function ChartAccessibleAlternative({
           ))}
         </tbody>
       </table>
-      <table className="sr-only" data-testid="response-time-availability-table">
+      <table data-testid="response-time-availability-table">
         <caption>{t("responseTimeAvailabilityCaption")}</caption>
         <thead>
           <tr>
@@ -463,7 +466,7 @@ function ChartAccessibleAlternative({
           )}
         </tbody>
       </table>
-    </>
+    </div>
   );
 }
 
@@ -473,11 +476,14 @@ interface ResponseTimeChartProps {
    * needs them (it classifies a client-merged slot); the single-region path
    * uses the server's own per-point classification. */
   thresholds?: AvailabilityThresholds;
+  /** False when the caller already labels the chart. */
+  showTitle?: boolean;
 }
 
 export function ResponseTimeChart({
   series,
   thresholds,
+  showTitle = true,
 }: ResponseTimeChartProps) {
   const { t, i18n } = useTranslation();
 
@@ -546,9 +552,11 @@ export function ResponseTimeChart({
 
     return (
       <div className="mt-3" data-testid="response-time-chart">
-        <p className="mb-1 text-xs text-muted-foreground">
-          {t("responseTime")}
-        </p>
+        {showTitle && (
+          <p className="mb-1 text-xs text-muted-foreground">
+            {t("responseTime")}
+          </p>
+        )}
         <div
           role="img"
           aria-label={t("responseTimeSummary", {
@@ -729,7 +737,11 @@ export function ResponseTimeChart({
 
   return (
     <div className="mt-3" data-testid="response-time-chart">
-      <p className="mb-1 text-xs text-muted-foreground">{t("responseTime")}</p>
+      {showTitle && (
+        <p className="mb-1 text-xs text-muted-foreground">
+          {t("responseTime")}
+        </p>
+      )}
       <ChartLegend series={series} />
       <div
         role="img"
@@ -931,8 +943,10 @@ function ChartLegend({
  */
 export function ResponseTimeChartPlaceholder({
   series,
+  showTitle = true,
 }: {
   series?: ResponseTimeSeries[];
+  showTitle?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -942,7 +956,7 @@ export function ResponseTimeChartPlaceholder({
       data-testid="response-time-placeholder"
       aria-hidden="true"
     >
-      <p className="mb-1 text-xs">{t("responseTime")}</p>
+      {showTitle && <p className="mb-1 text-xs">{t("responseTime")}</p>}
       {series && series.length > 1 && (
         <ChartLegend series={series} testIds={false} />
       )}

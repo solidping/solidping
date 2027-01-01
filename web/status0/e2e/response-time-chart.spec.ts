@@ -34,13 +34,17 @@ function basePayload() {
   };
 }
 
-function resourceWithSeries(responseTimeSeries: unknown[]) {
+function resourceWithSeries(
+  responseTimeSeries: unknown[],
+  dailyAvailability?: unknown[],
+) {
   return {
     uid: "33333333-3333-3333-3333-333333333333",
     checkUid: "44444444-4444-4444-4444-444444444444",
     position: 0,
     check: { name: "API", type: "http", status: "up", inMaintenance: false },
     availability: {
+      dailyAvailability,
       responseTimeSeries,
       period: "7d",
       bucketUnit: "day",
@@ -52,6 +56,7 @@ async function mockStatusPage(
   page: Page,
   responseTimeSeries: unknown[],
   pageOverrides: Record<string, unknown> = {},
+  dailyAvailability?: unknown[],
 ) {
   await page.route(`**/api/v1/status-pages/${ORG}/${SLUG}*`, (route) =>
     route.fulfill({
@@ -66,7 +71,9 @@ async function mockStatusPage(
             name: "Core",
             slug: "core",
             position: 0,
-            resources: [resourceWithSeries(responseTimeSeries)],
+            resources: [
+              resourceWithSeries(responseTimeSeries, dailyAvailability),
+            ],
           },
         ],
       }),
@@ -730,5 +737,90 @@ test.describe("Public status page — response-time chart accessible alternative
     await expect(
       page.getByTestId("response-time-availability-table"),
     ).toHaveCount(0);
+  });
+});
+
+test.describe("Public status page — response-time chart under availability bars", () => {
+  const daily = Array.from({ length: 90 }, (_, i) => ({
+    date: isoMinutesAgo((89 - i) * 1440).slice(0, 10),
+    availabilityPct: 100,
+    status: "up",
+  }));
+  const withBars = { showAvailability: true, historyDays: 90 };
+
+  test("the chart is folded behind a button that shows and hides it", async ({
+    page,
+  }) => {
+    const points = [2, 1, 0].map((m) => ({
+      time: isoMinutesAgo(m * 10),
+      durationP95: 42,
+      status: "up",
+    }));
+    await mockStatusPage(page, [{ region: "eu2", points }], withBars, daily);
+    await page.goto(`${BASE}${STATUS_BASE}/${ORG}/${SLUG}?lang=en`);
+
+    const toggle = page.getByRole("button", { name: "Response Time: API" });
+    const chart = page.getByTestId("response-time-chart");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(chart).toHaveCount(0);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(chart).toBeVisible();
+
+    await toggle.click();
+    await expect(chart).toHaveCount(0);
+  });
+
+  test("no button when there is no response time to draw", async ({ page }) => {
+    const points = [{ time: isoMinutesAgo(5), status: "created" }];
+    await mockStatusPage(page, [{ region: "eu2", points }], withBars, daily);
+    await page.goto(`${BASE}${STATUS_BASE}/${ORG}/${SLUG}?lang=en`);
+
+    await expect(page.getByTestId("availability-data-table")).toBeAttached();
+    await expect(page.getByTestId("response-time-toggle")).toHaveCount(0);
+  });
+
+  test("the hidden data tables neither show nor lengthen the page", async ({
+    page,
+  }) => {
+    const points = Array.from({ length: 90 }, (_, i) => ({
+      time: isoMinutesAgo((90 - i) * 10),
+      durationP95: 42,
+      status: "up",
+    }));
+    await mockStatusPage(page, [{ region: "eu2", points }], withBars, daily);
+    await page.goto(`${BASE}${STATUS_BASE}/${ORG}/${SLUG}?lang=en`);
+    await page.getByTestId("response-time-toggle").click();
+    await expect(page.getByTestId("response-time-data-table")).toBeAttached();
+
+    // Overflow and clip-path on a <table> leave its caption visible in
+    // Firefox, so the clipping box has to be an ancestor of every table.
+    const unclipped = await page.locator("table caption").evaluateAll(
+      (captions) =>
+        captions.filter((caption) => {
+          const box = caption.closest("table")!.parentElement!;
+          const { width, height } = box.getBoundingClientRect();
+          return (
+            width > 1 ||
+            height > 1 ||
+            getComputedStyle(box).overflow !== "hidden"
+          );
+        }).length,
+    );
+    expect(unclipped).toBe(0);
+
+    const blank = await page.evaluate(() => {
+      const root = document.documentElement;
+      const content = document.getElementById("root")!;
+      return (
+        root.scrollHeight -
+        Math.max(
+          root.clientHeight,
+          content.getBoundingClientRect().bottom + window.scrollY,
+        )
+      );
+    });
+    expect(blank).toBeLessThanOrEqual(1);
   });
 });
