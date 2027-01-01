@@ -1,0 +1,470 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/fclairamb/solidping/server/internal/db"
+	"github.com/fclairamb/solidping/server/internal/db/models"
+)
+
+const (
+	limitEmail   = "alice@acme.com"
+	limitAddress = "192.0.2.10"
+)
+
+// limitWorld is a service with one password account, also named "alice".
+type limitWorld struct {
+	*emailChangeFixture
+	ctx context.Context //nolint:containedctx // test fixture
+}
+
+func newLimitWorld(t *testing.T) *limitWorld {
+	t.Helper()
+
+	f, ctx := newEmailChangeFixture(t, limitEmail)
+	setUsernameRow(t, ctx, f.db, f.user.UID, "alice")
+
+	return &limitWorld{emailChangeFixture: f, ctx: ctx}
+}
+
+func (w *limitWorld) login(identifier, password, clientIP string) error {
+	_, err := w.svc.Login(w.ctx, emailChangeOrg, identifier, password, Context{ClientIP: clientIP})
+
+	return err
+}
+
+// miss types wrong passwords that are all checked.
+func (w *limitWorld) miss(t *testing.T, identifier, clientIP string, times int) {
+	t.Helper()
+
+	for i := range times {
+		require.ErrorIs(t, w.login(identifier, "wrong-password", clientIP), ErrInvalidCredentials, "attempt %d", i+1)
+	}
+}
+
+// requireLimited checks a refusal and how long it says to wait.
+func requireLimited(t *testing.T, err error, window time.Duration) {
+	t.Helper()
+
+	require.ErrorIs(t, err, ErrRateLimited)
+
+	var limited *LoginLimitedError
+
+	require.ErrorAs(t, err, &limited)
+	require.InDelta(t, window.Seconds(), limited.RetryAfter.Seconds(), 60)
+	require.ErrorContains(t, err, "too many failed sign-ins")
+}
+
+func (w *limitWorld) attemptsOf(t *testing.T, key string) int {
+	t.Helper()
+
+	entry, err := w.db.GetStateEntry(w.ctx, nil, key)
+	require.NoError(t, err)
+
+	return models.CounterValue(entry)
+}
+
+func TestLoginLimitPerAddress(t *testing.T) {
+	t.Parallel()
+
+	w := newLimitWorld(t)
+	w.miss(t, limitEmail, limitAddress, loginAttemptsPerIP)
+
+	requireLimited(t, w.login(limitEmail, "wrong-password", limitAddress), loginAttemptIPWindow)
+	requireLimited(t, w.login(limitEmail, emailChangePassword, limitAddress), loginAttemptIPWindow)
+
+	// Another address is not blocked.
+	require.NoError(t, w.login(limitEmail, emailChangePassword, "192.0.2.11"))
+	requireLimited(t, w.login(limitEmail, emailChangePassword, limitAddress), loginAttemptIPWindow)
+}
+
+// TestLoginRightPasswordRefillsTheAddress is the positive control.
+func TestLoginRightPasswordRefillsTheAddress(t *testing.T) {
+	t.Parallel()
+
+	w := newLimitWorld(t)
+	w.miss(t, limitEmail, limitAddress, loginAttemptsPerIP-1)
+	require.NoError(t, w.login(limitEmail, emailChangePassword, limitAddress))
+
+	w.miss(t, limitEmail, limitAddress, loginAttemptsPerIP)
+	requireLimited(t, w.login(limitEmail, "wrong-password", limitAddress), loginAttemptIPWindow)
+
+	// The account keeps its wrong passwords, and only those.
+	require.Equal(t, 2*loginAttemptsPerIP-1, w.attemptsOf(t, loginAttemptKeyPrefix+w.user.UID))
+}
+
+func TestLoginLimitPerAccount(t *testing.T) {
+	t.Parallel()
+
+	w := newLimitWorld(t)
+	for i := range loginAttemptsPerAccount {
+		w.miss(t, limitEmail, fmt.Sprintf("198.51.100.%d", i), 1)
+	}
+
+	requireLimited(t, w.login(limitEmail, "wrong-password", limitAddress), loginAttemptWindow)
+	requireLimited(t, w.login("alice", emailChangePassword, limitAddress), loginAttemptWindow)
+
+	// A refused attempt guessed nothing: it costs the address nothing.
+	require.Zero(t, w.attemptsOf(t, loginAttemptIPKeyPrefix+w.user.UID+":"+sha256Hex(limitAddress)))
+
+	// Another account is not blocked.
+	require.ErrorIs(t, w.login("bob@acme.com", "wrong-password", limitAddress), ErrInvalidCredentials)
+}
+
+func TestLoginLimitIsSharedByEmailAndUsername(t *testing.T) {
+	t.Parallel()
+
+	w := newLimitWorld(t)
+	w.miss(t, limitEmail, limitAddress, loginAttemptsPerIP/2)
+	w.miss(t, "ALICE", limitAddress, loginAttemptsPerIP/2)
+
+	for _, identifier := range []string{limitEmail, "Alice@Acme.com", "alice", " Alice "} {
+		requireLimited(t, w.login(identifier, emailChangePassword, limitAddress), loginAttemptIPWindow)
+	}
+}
+
+// TestLoginLimitSaysNothingOfTheAccount: known and unknown identifiers get the
+// same answers at the same counts.
+func TestLoginLimitSaysNothingOfTheAccount(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	w := newLimitWorld(t)
+	answers := func(identifier string) []string {
+		got := make([]string, 0, loginAttemptsPerIP+1)
+
+		for range loginAttemptsPerIP + 1 {
+			rec := postLogin(t, w.ctx, w.handler, identifier, "wrong-password")
+			got = append(got, fmt.Sprint(rec.Code, rec.Body.String()))
+
+			if rec.Code == http.StatusTooManyRequests {
+				r.NotEmpty(rec.Header().Get("Retry-After"))
+			}
+		}
+
+		return got
+	}
+
+	known := answers(limitEmail)
+	r.Contains(known[loginAttemptsPerIP-1], "401")
+	r.Contains(known[loginAttemptsPerIP], "429")
+	r.Contains(known[loginAttemptsPerIP], "Try again in 15 minutes, or reset your password.")
+
+	for _, unknown := range []string{"nobody@acme.com", "nobody", "not a name!"} {
+		r.Equal(known, answers(unknown), unknown)
+	}
+}
+
+func TestLoginLimitedAnswerInTheSingular(t *testing.T) {
+	t.Parallel()
+
+	w := newLimitWorld(t)
+
+	for retryAfter, want := range map[time.Duration][2]string{
+		100 * time.Millisecond: {"1", "in 1 minute,"},
+		time.Minute:            {"60", "in 1 minute,"},
+		61 * time.Second:       {"61", "in 2 minutes,"},
+	} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequestWithContext(w.ctx, http.MethodPost, "/api/v1/auth/login", http.NoBody)
+		require.NoError(t, w.handler.writeLoginLimited(rec, req, &LoginLimitedError{RetryAfter: retryAfter}))
+		require.Equal(t, want[0], rec.Header().Get("Retry-After"))
+		require.Contains(t, rec.Body.String(), want[1])
+	}
+}
+
+// TestLoginLimitHoldsInParallel: parallel guesses each spend an attempt before
+// the password is checked.
+func TestLoginLimitHoldsInParallel(t *testing.T) {
+	t.Parallel()
+
+	w := newLimitWorld(t)
+	hash := "stored"
+	require.NoError(t, w.db.UpdateUser(w.ctx, w.user.UID, &models.UserUpdate{PasswordHash: &hash}))
+
+	var checked, refused atomic.Int32
+
+	w.svc.verifyPassword = func(_, stored string) bool {
+		if stored == hash {
+			checked.Add(1)
+		}
+
+		return false
+	}
+
+	var wg sync.WaitGroup
+
+	for range 2 * loginAttemptsPerIP {
+		wg.Go(func() {
+			if errors.Is(w.login(limitEmail, "wrong-password", limitAddress), ErrRateLimited) {
+				refused.Add(1)
+			}
+		})
+	}
+
+	wg.Wait()
+	require.Equal(t, int32(loginAttemptsPerIP), checked.Load())
+	require.Equal(t, int32(loginAttemptsPerIP), refused.Load())
+}
+
+// TestLoginLimitProtectsTheDirectory: over the budget nothing reaches LDAP,
+// whatever the spelling of the identifier.
+func TestLoginLimitProtectsTheDirectory(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	dir, svc, _, ctx := usernameLDAPLogin(t, "(uid=%s)")
+	login := func(identifier, password string) error {
+		_, err := svc.Login(ctx, "", identifier, password, Context{ClientIP: limitAddress})
+
+		return err
+	}
+
+	for range loginAttemptsPerIP {
+		r.ErrorIs(login("alice", "wrong"), ErrInvalidCredentials)
+	}
+
+	connections, binds := dir.contacts()
+	r.Equal(loginAttemptsPerIP, binds)
+
+	for _, identifier := range []string{"alice", " ALICE  ", "al\u00adice", "\u00e0lice"} {
+		requireLimited(t, login(identifier, "directory-password"), loginAttemptIPWindow)
+	}
+
+	connectionsAfter, bindsAfter := dir.contacts()
+	r.Equal(connections, connectionsAfter)
+	r.Equal(binds, bindsAfter)
+}
+
+// TestLoginOwnDirectoryPasswordDoesNotRefillAnother: the directory's alice is
+// not the account whose username is "alice". Signing in as herself must not
+// give her more guesses on that account.
+func TestLoginOwnDirectoryPasswordDoesNotRefillAnother(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	_, svc, dbSvc, ctx := usernameLDAPLogin(t, "(uid=%s)")
+	victim := models.NewUser("other@acme.com")
+	hash := "$plaintext$victim-password"
+	victim.PasswordHash = &hash
+	r.NoError(dbSvc.CreateUser(ctx, victim))
+	setUsernameRow(t, ctx, dbSvc, victim.UID, "alice")
+
+	login := func(password string) (*LoginResponse, error) {
+		return svc.Login(ctx, "", "alice", password, Context{ClientIP: limitAddress})
+	}
+
+	for range loginAttemptsPerIP - 1 {
+		_, err := login("wrong")
+		r.ErrorIs(err, ErrInvalidCredentials)
+	}
+
+	// It spends nothing either.
+	for range 2 {
+		resp, err := login("directory-password")
+		r.NoError(err)
+		r.NotEqual(victim.UID, resp.User.UID)
+	}
+
+	_, err := login("wrong")
+	r.ErrorIs(err, ErrInvalidCredentials)
+	_, err = login("directory-password")
+	requireLimited(t, err, loginAttemptIPWindow)
+}
+
+func TestPasswordResetClearsTheLoginLimits(t *testing.T) {
+	t.Parallel()
+
+	resets := map[string]func(t *testing.T, w *resetWorld) string{
+		"emailed link": func(t *testing.T, w *resetWorld) string {
+			t.Helper()
+			require.NoError(t, w.reset(w.requestLink(t)))
+
+			return resetNewPassword
+		},
+		"operator command": func(t *testing.T, w *resetWorld) string {
+			t.Helper()
+			reset, err := w.svc.OperatorResetPassword(w.ctx, resetEmail)
+			require.NoError(t, err)
+
+			return reset.Password
+		},
+	}
+
+	for name, reset := range resets {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+
+			w := newResetWorld(t)
+			login := func(password, clientIP string) error {
+				_, err := w.svc.Login(w.ctx, "", resetEmail, password, Context{ClientIP: clientIP})
+
+				return err
+			}
+
+			for i := range loginAttemptsPerAccount {
+				r.ErrorIs(login("wrong", fmt.Sprintf("192.0.2.%d", i/loginAttemptsPerIP)), ErrInvalidCredentials)
+			}
+
+			requireLimited(t, login(resetOldPassword, "198.51.100.1"), loginAttemptWindow)
+			requireLimited(t, login(resetOldPassword, "192.0.2.0"), loginAttemptIPWindow)
+
+			password := reset(t, w)
+			r.NoError(login(password, "192.0.2.0"))
+			r.NoError(login(password, "198.51.100.1"))
+
+			counters, err := w.db.ListStateEntries(w.ctx, nil, loginAttemptIPKeyPrefix+w.user.UID)
+			r.NoError(err)
+			r.Empty(counters, "every address starts over")
+		})
+	}
+}
+
+// TestLoginLimitIsAuditedOnce: one event when a budget runs out, next to the
+// one of the wrong passwords.
+func TestLoginLimitIsAuditedOnce(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	w := newLimitWorld(t)
+	reasons := func() map[any]int {
+		got := map[any]int{}
+		for _, event := range listOrgEvents(t, w.ctx, w.db, w.org.UID, models.EventTypeAuthLoginFailed) {
+			got[event.Payload["reason"]]++
+			r.Equal("alice-audit", event.Payload["email"])
+		}
+
+		return got
+	}
+
+	setUsernameRow(t, w.ctx, w.db, w.user.UID, "alice-audit")
+	w.miss(t, "alice-audit", limitAddress, loginAttemptsPerIP)
+	r.Equal(map[any]int{auditReasonInvalidCredentials: 1}, reasons())
+
+	for range 3 {
+		r.ErrorIs(w.login("alice-audit", "wrong-password", limitAddress), ErrRateLimited)
+	}
+
+	r.Equal(map[any]int{auditReasonInvalidCredentials: 1, auditReasonTooManyAttempts: 1}, reasons())
+
+	for _, event := range listOrgEvents(t, w.ctx, w.db, w.org.UID, models.EventTypeAuthLoginFailed) {
+		if event.Payload["reason"] == auditReasonTooManyAttempts {
+			r.InDelta(1, event.Payload["count"], 0, "the refusals after it are not counted")
+		}
+	}
+}
+
+// TestLoginLimitWhenTheStoreFails: an attempt that cannot be counted is not
+// checked. One that cannot be given back still signs in.
+func TestLoginLimitWhenTheStoreFails(t *testing.T) {
+	t.Parallel()
+
+	newFaulty := func(t *testing.T) (*limitWorld, *queryFault) {
+		t.Helper()
+		w := newLimitWorld(t)
+
+		return w, installQueryFault(w.db)
+	}
+
+	t.Run("count", func(t *testing.T) {
+		t.Parallel()
+		w, fault := newFaulty(t)
+		fault.during(t, failingSQL(`"state_entries"`, loginAttemptIPKeyPrefix), func() {
+			err := w.login(limitEmail, emailChangePassword, limitAddress)
+			require.ErrorContains(t, err, "failed to count a sign-in attempt")
+		})
+		require.NoError(t, w.login(limitEmail, emailChangePassword, limitAddress))
+	})
+
+	for name, tt := range map[string]struct {
+		fault sqlFault
+		want  string
+	}{
+		"end of the block":    {failingSQL(`FROM "state_entries"`, loginAttemptIPKeyPrefix).after(1), "failed to read"},
+		"record of the block": {failingSQL(`"state_entries"`, loginLimitNoticeKeyPrefix), "failed to record"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, fault := newFaulty(t)
+			w.miss(t, limitEmail, limitAddress, loginAttemptsPerIP)
+			fault.during(t, tt.fault, func() {
+				require.ErrorContains(t, w.login(limitEmail, emailChangePassword, limitAddress), tt.want)
+			})
+			requireLimited(t, w.login(limitEmail, emailChangePassword, limitAddress), loginAttemptIPWindow)
+		})
+	}
+
+	t.Run("give back", func(t *testing.T) {
+		t.Parallel()
+		w, fault := newFaulty(t)
+		accountKey := loginAttemptKeyPrefix + w.user.UID
+		before := w.attemptsOf(t, accountKey)
+		// The second read of the account's counter is the one of the return.
+		fault.during(t, failingSQL(`FROM "state_entries"`, accountKey).after(1), func() {
+			require.NoError(t, w.login(limitEmail, emailChangePassword, limitAddress))
+		})
+		require.Equal(t, before+1, w.attemptsOf(t, accountKey))
+	})
+
+	t.Run("refill", func(t *testing.T) {
+		t.Parallel()
+		w, fault := newFaulty(t)
+		fault.during(t, failingSQL(`UPDATE "state_entries"`, "SET deleted_at", loginAttemptIPKeyPrefix), func() {
+			require.NoError(t, w.login(limitEmail, emailChangePassword, limitAddress))
+		})
+	})
+
+	t.Run("password reset", func(t *testing.T) {
+		t.Parallel()
+		w := newResetWorld(t)
+		token := w.requestLink(t)
+		w.fault.during(t, failingSQL(`FROM "state_entries"`, loginAttemptIPKeyPrefix), func() {
+			require.NoError(t, w.reset(token))
+		})
+	})
+}
+
+// reopenedStore answers that a budget has no end: it reopened between the
+// refusal and the read.
+type reopenedStore struct{ db.Service }
+
+func (reopenedStore) BumpGlobalCounter(context.Context, string, int, time.Duration) (bool, error) {
+	return true, nil
+}
+
+func TestLoginLimitThatJustReopened(t *testing.T) {
+	t.Parallel()
+
+	w := newLimitWorld(t)
+	w.svc.db = reopenedStore{w.db}
+
+	var limited *LoginLimitedError
+
+	require.ErrorAs(t, w.login(limitEmail, emailChangePassword, limitAddress), &limited)
+	require.Equal(t, time.Second, limited.RetryAfter)
+}
+
+func TestFoldLoginIdentifier(t *testing.T) {
+	t.Parallel()
+
+	for _, variant := range []string{
+		"jose smith", " JOSE   Smith ", "Jos\u00e9 Smith", "Jose\u0301 smith", "jo\u200bse smith", "\uff4aose smith",
+	} {
+		require.Equal(t, "jose smith", foldLoginIdentifier(variant), "%q", variant)
+	}
+
+	require.NotEqual(t, foldLoginIdentifier("alice"), foldLoginIdentifier("alice2"))
+	require.Len(t, loginBudgetAccount(strings.Repeat("a", 100_000), nil), 64, "the key stays short")
+}

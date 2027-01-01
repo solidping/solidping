@@ -289,7 +289,7 @@ func TestLoginPendingLookupFailureKeepsTheRefusal(t *testing.T) {
 	w.register(t, pendingAddress, pendingPassword)
 
 	fault := installQueryFault(w.db)
-	fault.during(t, failingSQL(`FROM "state_entries"`), func() {
+	fault.during(t, failingSQL(`FROM "state_entries"`, registrationKeyPrefix), func() {
 		require.Equal(t, http.StatusUnauthorized, w.login(t, pendingAddress, pendingPassword).Code)
 	})
 

@@ -1353,6 +1353,21 @@ paths:
                 $ref: "#/components/schemas/LoginResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: >-
+            `RATE_LIMITED`: too many failed sign-ins on this account, from this
+            address (10 in 15 minutes) or from all of them (100 in 1 hour). The
+            right password is refused too. The same answer comes for an account
+            that does not exist.
+          headers:
+            Retry-After:
+              description: Seconds until a sign-in is accepted again.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/auth/logout:
     post:
