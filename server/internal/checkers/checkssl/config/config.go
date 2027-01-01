@@ -20,11 +20,10 @@ var errHostRequired = errors.New("host is required")
 const (
 	// DefaultPort is a default or bound this config's rules are expressed in; it is
 	// exported so the parent checker package can alias it.
-	DefaultPort          = 443
-	defaultCriticalDays  = 30
-	defaultWarningDays   = 30
-	defaultThresholdDays = defaultCriticalDays
-	maxThresholdDays     = 3650 // 10 years — generous sanity cap
+	DefaultPort         = 443
+	defaultCriticalDays = 30
+	defaultWarningDays  = 30
+	maxThresholdDays    = 3650 // 10 years — generous sanity cap
 	// DefaultTimeout is a default or bound this config's rules are expressed in; it is
 	// exported so the parent checker package can alias it.
 	DefaultTimeout = 10 * time.Second

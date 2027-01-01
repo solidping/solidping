@@ -3,6 +3,7 @@ package checkerdef
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"time"
 )
@@ -30,6 +31,24 @@ const (
 // IP literals resolve without any DNS traffic, exactly like the stdlib.
 func LookupIPAddr(ctx context.Context, host string) ([]net.IPAddr, error) {
 	return lookupIPAddr(ctx, host, net.DefaultResolver.LookupIPAddr)
+}
+
+// ErrNoIPAddresses says that a name resolved to nothing.
+var ErrNoIPAddresses = errors.New("no IP addresses found for host")
+
+// ResolveTarget resolves host and picks the address to dial with SelectIPAddr:
+// IPv4 first, or the family that the check pinned with `ipVersion`.
+func ResolveTarget(ctx context.Context, host string) (net.IP, error) {
+	addrs, err := LookupIPAddr(ctx, host)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve hostname: %w", err)
+	}
+
+	if len(addrs) == 0 {
+		return nil, ErrNoIPAddresses
+	}
+
+	return SelectIPAddr(host, addrs, IPVersionFrom(ctx))
 }
 
 // lookupIPAddr is LookupIPAddr with the actual lookup injectable for tests.
