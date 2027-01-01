@@ -504,7 +504,7 @@ func runOIDCCallback(t *testing.T, opts callbackOpts) callbackRun {
 			claims["nonce"] = storedNonce(t, started)
 		}
 	})
-	provider.tokenDown = opts.failExchange
+	provider.tokenDown.Store(opts.failExchange)
 
 	rec := serveCallback(t, handler.Callback,
 		"/api/v1/auth/oidc/callback?code=mock&state="+url.QueryEscape(state))

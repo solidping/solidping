@@ -106,9 +106,9 @@ func TestOIDCCallbackRefusals(t *testing.T) {
 	// Token endpoint down after discovery.
 	{
 		email := w.identity(t, nil)
-		w.idp.tokenDown = true
+		w.idp.tokenDown.Store(true)
 		err := w.callback()
-		w.idp.tokenDown = false
+		w.idp.tokenDown.Store(false)
 
 		require.ErrorIs(t, err, ErrOIDCTokenExchange)
 		require.Nil(t, w.account(email))
