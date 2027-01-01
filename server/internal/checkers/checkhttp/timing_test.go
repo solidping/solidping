@@ -2,7 +2,6 @@ package checkhttp
 
 import (
 	"context"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
 func metricFloat(t *testing.T, result *checkerdef.Result, key string) float64 {
@@ -154,13 +154,9 @@ func TestHTTPTimingFreshConnectionEveryProbe(t *testing.T) {
 func TestHTTPTimingConnectionRefused(t *testing.T) {
 	t.Parallel()
 
-	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-
-	addr := listener.Addr().String()
-	require.NoError(t, listener.Close())
-
-	result, err := (&HTTPChecker{}).Execute(t.Context(), &HTTPConfig{URL: "http://" + addr, Method: http.MethodGet})
+	result, err := (&HTTPChecker{}).Execute(t.Context(), &HTTPConfig{
+		URL: "http://" + testsupport.ClosedAddr, Method: http.MethodGet,
+	})
 	require.NoError(t, err)
 	require.Equal(t, checkerdef.StatusDown, result.Status)
 

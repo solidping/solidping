@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef/proxytest"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
 // fakeClock is an injected clock: the TTL is exercised by moving time, never by
@@ -210,7 +211,7 @@ func TestProbeSaysNoWhenTheCDPEndpointIsDown(t *testing.T) {
 
 	r := require.New(t)
 
-	r.False(probeSettings(t.Context(), Settings{CDPURL: closedPortURL(t)}))
+	r.False(probeSettings(t.Context(), Settings{CDPURL: "ws://" + testsupport.ClosedAddr}))
 }
 
 // TestConfiguredCDPWinsOverALocalBinary: a worker told to use a remote Chrome
@@ -221,7 +222,7 @@ func TestConfiguredCDPWinsOverALocalBinary(t *testing.T) {
 
 	r := require.New(t)
 
-	r.False(probeSettings(t.Context(), Settings{CDPURL: closedPortURL(t)}),
+	r.False(probeSettings(t.Context(), Settings{CDPURL: "ws://" + testsupport.ClosedAddr}),
 		"an unreachable CDP endpoint is a no, whatever is installed locally")
 }
 
@@ -306,7 +307,7 @@ func TestOpenOutcomeDrivesTheCapabilityCache(t *testing.T) {
 func TestOpenAgainstAnUnreachableEndpointMarksUnavailable(t *testing.T) {
 	r := require.New(t)
 
-	withSettings(t, Settings{CDPURL: closedPortURL(t)})
+	withSettings(t, Settings{CDPURL: "ws://" + testsupport.ClosedAddr})
 
 	// Start from a positive verdict so the drop below is observable.
 	MarkAvailable()

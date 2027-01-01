@@ -24,6 +24,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
 // runSocketScript executes a script exactly as a real check would.
@@ -445,14 +446,8 @@ func TestSocketConnectRefused(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 
-	listener, err := net.Listen("tcp", "127.0.0.1:0") //nolint:noctx // loopback test fixture
-	r.NoError(err)
-
-	addr := listener.Addr().String()
-	r.NoError(listener.Close())
-
 	result := runSocketScript(t, `
-var c = tcp.connect("`+addr+`", { timeout: "2s" });
+var c = tcp.connect("`+testsupport.ClosedAddr+`", { timeout: "2s" });
 return { status: c.ok ? "up" : "down", output: { error: c.error, class: c.class } };
 `, 10*time.Second)
 

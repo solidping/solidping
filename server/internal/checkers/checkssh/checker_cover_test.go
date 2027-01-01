@@ -3,7 +3,6 @@ package checkssh
 import (
 	"context"
 	"errors"
-	"net"
 	"testing"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
 
 func TestSSHTypeValidateSamples(t *testing.T) {
@@ -55,13 +55,7 @@ func TestExecuteWithAuthConnectFailures(t *testing.T) {
 	t.Parallel()
 
 	// Refused connection.
-	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-
-	addr := ln.Addr().String()
-	require.NoError(t, ln.Close())
-
-	res := (&SSHChecker{}).executeWithAuth(context.Background(), addr,
+	res := (&SSHChecker{}).executeWithAuth(context.Background(), testsupport.ClosedAddr,
 		&SSHConfig{Username: "u", Password: "p", ExpectedFingerprint: "SHA256:abc"}, time.Second, map[string]any{})
 	require.Equal(t, checkerdef.StatusDown, res.Status)
 
@@ -69,7 +63,7 @@ func TestExecuteWithAuthConnectFailures(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	res = (&SSHChecker{}).executeWithAuth(ctx, addr,
+	res = (&SSHChecker{}).executeWithAuth(ctx, testsupport.ClosedAddr,
 		&SSHConfig{Username: "u", Password: "p"}, time.Second, map[string]any{})
 	require.Equal(t, checkerdef.StatusTimeout, res.Status)
 }
