@@ -1353,7 +1353,7 @@ email subscriber follows is theirs to change. Through the API:
 ```bash
 curl -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"componentUids":["<component uid>"]}' \
-  http://localhost:4000/api/v1/orgs/default/status-pages/public/subscribers/<subscriber uid>
+  http://localhost:4000/api/v1/orgs/default/status-pages/<page uid>/subscribers/<subscriber uid>
 ```
 
 `"componentUids": null` follows the whole page again. The payload of a delivery
