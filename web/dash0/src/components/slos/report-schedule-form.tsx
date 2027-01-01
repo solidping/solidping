@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
+import { hasHiddenRecipients } from "@/lib/report-recipients";
 
 export interface ReportScheduleFormProps {
   org: string;
@@ -52,6 +53,10 @@ export function ReportScheduleForm({
   const [checkGroupUids, setCheckGroupUids] = useState<string[]>(initial?.checkGroupUids ?? []);
   const [includeSlos, setIncludeSlos] = useState(initial?.includeSlos ?? true);
   const [enabled, setEnabled] = useState(initial?.enabled ?? true);
+
+  // Without the addresses the list cannot be edited, and saving would have to
+  // send an empty one: the count is shown and the form stays unsubmittable.
+  const recipientsHidden = hasHiddenRecipients(initial);
 
   const canSubmit = name.trim().length > 0 && recipients.length > 0 && !isPending;
 
@@ -126,13 +131,21 @@ export function ReportScheduleForm({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="report-recipients">{t("reports.form.recipients")}</Label>
-            <RecipientsInput
-              id="report-recipients"
-              value={recipients}
-              onChange={setRecipients}
-              data-testid="report-recipients"
-            />
+            <Label htmlFor={recipientsHidden ? undefined : "report-recipients"}>
+              {t("reports.form.recipients")}
+            </Label>
+            {recipientsHidden ? (
+              <p className="text-sm" data-testid="report-recipient-count">
+                {t("reports.recipientCount", { count: initial?.recipientCount })}
+              </p>
+            ) : (
+              <RecipientsInput
+                id="report-recipients"
+                value={recipients}
+                onChange={setRecipients}
+                data-testid="report-recipients"
+              />
+            )}
             <p className="text-xs text-muted-foreground">{t("reports.form.recipientsHelp")}</p>
           </div>
 
