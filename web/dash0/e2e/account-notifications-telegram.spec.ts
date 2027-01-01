@@ -63,7 +63,7 @@ const TEST_PASSWORD = "correct-horse-battery";
  */
 async function stubReauthLink(
   page: Page,
-  opts: { hasPassword: boolean; staleSignIn?: boolean },
+  opts: { hasPassword: boolean; staleSignIn?: boolean; limited?: boolean },
 ) {
   const state = { linkBodies: [] as Array<{ currentPassword?: string }> };
 
@@ -96,6 +96,20 @@ async function stubReauthLink(
   await page.route("**/users/me/telegram/link", async (route) => {
     const body = route.request().postDataJSON() ?? {};
     state.linkBodies.push(body);
+
+    // A session limited to one organization links nothing that signs in.
+    if (opts.limited) {
+      await route.fulfill({
+        status: 403,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: "SSO_SESSION_LIMITED",
+          title: "This session only opens the organization whose identity provider signed you in.",
+        }),
+      });
+
+      return;
+    }
 
     if (opts.hasPassword && body.currentPassword !== TEST_PASSWORD) {
       await route.fulfill({
@@ -453,4 +467,26 @@ authTest.describe("Account Notifications — Telegram", () => {
       expect(state.linkBodies).toHaveLength(1);
     },
   );
+
+  for (const loginEnabled of [true, false]) {
+    authTest(
+      `a session limited to one organization is told why it cannot connect, Telegram sign-in ${loginEnabled ? "on" : "off"}`,
+      async ({ authenticatedPage: page }) => {
+        await stubPublicConfig(page, true, loginEnabled);
+        const state = await stubReauthLink(page, { hasPassword: false, limited: true });
+
+        await page.goto("orgs/test/account/notifications");
+        await page.waitForLoadState("networkidle");
+
+        await page.getByTestId("add-contact-button").click();
+        await page.getByTestId("telegram-connect-button").click();
+
+        await expect(page.getByTestId("telegram-connect-error")).toContainText(
+          "Sign in another way first",
+        );
+        await expect(page.getByTestId("telegram-connect-pending")).toHaveCount(0);
+        expect(state.linkBodies).toHaveLength(1);
+      },
+    );
+  }
 });

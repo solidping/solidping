@@ -8042,8 +8042,10 @@ paths:
           description: >
             With Telegram sign-in on, the account has no password and the
             session's sign-in is more than 10 minutes old (error code
-            `REAUTHENTICATION_REQUIRED`); or the request runs under
-            impersonation or a personal access token.
+            `REAUTHENTICATION_REQUIRED`); or the session only opens one
+            organization (error code `SSO_SESSION_LIMITED`, with Telegram
+            sign-in on or off); or the request runs under impersonation or a
+            personal access token.
           content:
             application/json:
               schema:
@@ -8102,7 +8104,9 @@ paths:
           description: >
             The account has no password and the session's sign-in is more than
             10 minutes old (error code `REAUTHENTICATION_REQUIRED`), or the
-            request runs under impersonation or a personal access token.
+            session only opens one organization (error code
+            `SSO_SESSION_LIMITED`), or the request runs under impersonation or
+            a personal access token.
           content:
             application/json:
               schema:

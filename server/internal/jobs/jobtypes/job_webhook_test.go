@@ -1,6 +1,7 @@
 package jobtypes
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -214,4 +215,32 @@ func TestWebhookJobClassifiesStatus(t *testing.T) {
 		err := runWebhookJob(t, server.URL, nil)
 		r.Equal(30*time.Second, jobdef.RetryAfterHint(err))
 	})
+}
+
+// TestWebhookJobLogsOnlyTheURLOrigin: the path and query of a webhook URL can
+// be its secret, so neither may reach the logs.
+func TestWebhookJobLogsOnlyTheURLOrigin(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	rec, server := newWebhookReceiver(t, http.StatusOK, "ok")
+	target := server.URL + "/hooks/path-secret?token=query-secret"
+
+	config, err := json.Marshal(WebhookJobConfig{URL: target})
+	r.NoError(err)
+
+	runner, err := (&WebhookJobDefinition{}).CreateJobRun(config)
+	r.NoError(err)
+
+	var logs bytes.Buffer
+
+	r.NoError(runner.Run(t.Context(), &jobdef.JobContext{
+		Logger: slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
+	}))
+	r.Equal(int32(1), rec.hits.Load())
+
+	out := logs.String()
+	r.Contains(out, `msg="Sending webhook"`)
+	r.Contains(out, "url="+server.URL+" ")
+	r.NotContains(out, "secret")
 }

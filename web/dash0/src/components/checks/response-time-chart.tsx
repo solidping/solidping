@@ -450,6 +450,14 @@ function buildGradientStops(
   return stops;
 }
 
+// The result whose dot (or activeDot) the event happened on, if any.
+function resultUidAt(event?: SyntheticEvent): string | undefined {
+  const dot = (event?.target as Element | undefined)?.closest(
+    "[data-result-uid]",
+  );
+  return dot?.getAttribute("data-result-uid") ?? undefined;
+}
+
 export function ResponseTimeChart({
   org,
   checkUid,
@@ -493,6 +501,8 @@ export function ResponseTimeChart({
   const dragStartRef = useRef<number | null>(null);
   const dragEndRef = useRef<number | null>(null);
   const didZoomRef = useRef(false);
+  // The dot under the pointer at mouse/touch-down (see handleChartClick).
+  const pressedDotRef = useRef<string | undefined>(undefined);
   // Bumped once the selected point's dot anchor is cached, so a cold deep-link
   // (?graphSelected=…) re-renders to position the pinned box correctly.
   const [, bumpAnchorTick] = useState(0);
@@ -923,9 +933,11 @@ export function ResponseTimeChart({
     // below snaps to the nearest timestamp instead, which can be a neighbour
     // (another region's point half a pixel away, or the next one in a dense
     // series) rather than the dot under the pointer.
-    const dotUid = (event?.target as Element | undefined)
-      ?.closest("[data-result-uid]")
-      ?.getAttribute("data-result-uid");
+    // The press counts too: hovering swaps a dot for its activeDot circle, and
+    // when that happens between press and release the browser fires the click
+    // on their common ancestor, not on a dot.
+    const dotUid = resultUidAt(event) ?? pressedDotRef.current;
+    pressedDotRef.current = undefined;
     if (dotUid) {
       handleDotClick(dotUid);
       return;
@@ -976,8 +988,12 @@ export function ResponseTimeChart({
     return Number.isFinite(ts) ? ts : null;
   };
 
-  const handleSelectStart = (state: MouseHandlerDataParam) => {
+  const handleSelectStart = (
+    state: MouseHandlerDataParam,
+    event?: SyntheticEvent,
+  ) => {
     didZoomRef.current = false;
+    pressedDotRef.current = resultUidAt(event);
     const ts = activeTs(state);
     if (ts == null) return;
     // No state update here: a re-render remounts the dots, and a dot replaced

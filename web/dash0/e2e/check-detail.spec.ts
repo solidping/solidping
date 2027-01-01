@@ -530,9 +530,27 @@ test.describe("Check Detail Page", () => {
     expect(areaStrokes.length).toBeGreaterThanOrEqual(2);
     expect(distinctStrokes.size).toBeGreaterThanOrEqual(2);
 
-    // Hovering a dot shows the region (emoji+name) in the tooltip.
+    // Hovering a dot shows the region (emoji+name) in the tooltip. The
+    // publication hint loads late and pushes the chart down: wait for it, or
+    // the dot moves from under the forced (unchecked) pointer.
+    await expect(page.getByTestId("check-publication-hint")).toBeVisible();
     const dots = page.locator(".recharts-wrapper circle");
     await expect(dots.first()).toBeVisible();
+
+    // Pressed on a dot, released on the activeDot that replaced it: the browser
+    // then fires the click on the surface. The pressed dot still gets selected,
+    // and the same gesture again deselects it.
+    const surface = page.locator(".recharts-wrapper svg.recharts-surface").first();
+    const pressDotClickSurface = async () => {
+      await dots.first().dispatchEvent("mousedown");
+      await surface.dispatchEvent("mouseup");
+      await surface.dispatchEvent("click");
+    };
+    await pressDotClickSurface();
+    await expect(page.getByTestId("pinned-result-box")).toBeVisible();
+    await pressDotClickSurface();
+    await expect(page.getByTestId("pinned-result-box")).toHaveCount(0);
+
     await dots.first().hover({ force: true });
     const tooltipRegion = page.getByTestId("response-time-chart-tooltip-region");
     await expect(tooltipRegion).toBeVisible({ timeout: 5000 });
