@@ -1,0 +1,60 @@
+name: Scorecard
+
+# OpenSSF Scorecard: rates the security practices of this repository from 0 to 10
+# and publishes the result, which feeds the badge of the README.
+# Result and details: https://scorecard.dev/viewer/?uri=github.com/solidping/solidping
+#
+# The findings are not sent to the Security tab: about 130 of them would be
+# "action not pinned by hash", and we pin actions to release tags on purpose
+# (scripts/check-action-pins.sh).
+#
+# The Scorecard API only accepts a result from a workflow that follows
+# https://github.com/ossf/scorecard-action#workflow-restrictions: no write
+# permission, `env` or `defaults` at the top level, an Ubuntu hosted runner, and
+# in this job no `run` step and no other action than the few it lists.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Some checks change without a push (known vulnerabilities, activity).
+    - cron: "41 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scorecard
+  cancel-in-progress: true
+
+jobs:
+  scorecard:
+    name: Scorecard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      issues: read
+      pull-requests: read
+      id-token: write # signs the published result
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rate the repository and publish the result
+        uses: ossf/scorecard-action@v2.6.0
+        with:
+          results_file: scorecard.json
+          results_format: json
+          publish_results: true
+          fail_on_publish_error: true
+
+      - name: Keep the details
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: scorecard
+          path: scorecard.json
+          retention-days: 30
