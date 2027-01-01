@@ -412,8 +412,8 @@ func (s *Server) serveCustomHost(writer http.ResponseWriter, req *http.Request, 
 
 	switch {
 	case reqPath == "/robots.txt":
-		// Not the status SPA: a custom domain is never solidping.io, so this
-		// is the Disallow-all robots.txt (see serveRobotsTxt).
+		// Not the status SPA. Every custom domain gets the Disallow-all
+		// robots.txt, except status.solidping.io (see serveRobotsTxt).
 		_ = s.serveRobotsTxt(writer, req)
 	case reqPath == routeLegacyStatus0 || strings.HasPrefix(reqPath, routeLegacyStatus0+"/"):
 		// The retired prefix, on the customer's own host: a permanent redirect

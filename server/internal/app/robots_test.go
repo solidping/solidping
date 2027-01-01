@@ -9,24 +9,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestServeRobotsTxt: only solidping.io (any case, port or trailing dot) may
-// be indexed; every other host is told to crawl nothing.
+// TestServeRobotsTxt: only solidping.io and its own status page (any case, port
+// or trailing dot) may be indexed; every other host is told to crawl nothing.
 func TestServeRobotsTxt(t *testing.T) {
 	t.Parallel()
 
 	s := &Server{}
 
 	for host, want := range map[string]string{
-		"solidping.io":           robotsAllow,
-		"SolidPing.io:443":       robotsAllow,
-		"solidping.io.":          robotsAllow,
-		"www.solidping.io":       robotsDisallow,
-		"status.solidping.io":    robotsDisallow,
-		"solidping.k8xp.com":     robotsDisallow,
-		"monitor.example.com":    robotsDisallow,
-		"localhost:4000":         robotsDisallow,
-		"10.0.0.5":               robotsDisallow,
-		"solidping.io.evil.test": robotsDisallow,
+		"solidping.io":            robotsAllow,
+		"SolidPing.io:443":        robotsAllow,
+		"solidping.io.":           robotsAllow,
+		"www.solidping.io":        robotsDisallow,
+		"status.solidping.io":     robotsAllowAll,
+		"Status.SolidPing.io:443": robotsAllowAll,
+		"status.example.com":      robotsDisallow,
+		"solidping.k8xp.com":      robotsDisallow,
+		"monitor.example.com":     robotsDisallow,
+		"localhost:4000":          robotsDisallow,
+		"10.0.0.5":                robotsDisallow,
+		"solidping.io.evil.test":  robotsDisallow,
 	} {
 		r := require.New(t)
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/robots.txt", http.NoBody)
