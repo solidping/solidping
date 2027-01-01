@@ -120,8 +120,8 @@ func (s *Service) SaveHealthyResult(
 }
 
 // ListStaleCandidates returns the sweep's candidates. The first coalesce
-// predicate is the floor; the second applies the exact max(3 × period, 5 min)
-// threshold in SQL, which Postgres can do natively on the interval column.
+// predicate is the floor; the second applies the exact models.Check.StaleThreshold
+// in SQL, which Postgres can do natively on the interval column.
 //
 // It scans the table, once a minute, on purpose: an index on last_result_at
 // would make every result rewrite the entries of every index of checks.
@@ -143,7 +143,8 @@ func (s *Service) ListStaleCandidates(ctx context.Context, now time.Time, limit 
 		// sit at the head of this oldest-first batch forever and starve it.
 		Where("NOT (type = ? AND status = ?)", string(checkerdef.CheckTypePrivateLocation), models.CheckStatusCreated).
 		Where("coalesce(last_result_at, created_at) < ?", floor).
-		Where("coalesce(last_result_at, created_at) < ?::timestamptz - greatest(period * 3, interval '5 minutes')", now).
+		Where("coalesce(last_result_at, created_at) < ?::timestamptz - greatest(period * 3, interval '5 minutes')"+
+			" - make_interval(secs => coalesce(grace_seconds, 0) + coalesce(max_run_seconds, 0))", now).
 		OrderExpr("coalesce(last_result_at, created_at) ASC").
 		Limit(limit).
 		Scan(ctx)

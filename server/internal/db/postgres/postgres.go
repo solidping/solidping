@@ -2866,6 +2866,8 @@ func applyDegradedFieldsPg(query *bun.UpdateQuery, update *models.CheckUpdate) *
 		query = query.Set("quiet_incidents = ?", *update.QuietIncidents)
 	}
 
+	query = db.ApplyHeartbeatUpdate(query, update)
+
 	if update.DegradedEvaluatedAt != nil {
 		query = query.Set("degraded_evaluated_at = ?", *update.DegradedEvaluatedAt)
 	}

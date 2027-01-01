@@ -2829,6 +2829,8 @@ func applyDegradedFieldsSQLite(query *bun.UpdateQuery, update *models.CheckUpdat
 		query = query.Set("quiet_incidents = ?", *update.QuietIncidents)
 	}
 
+	query = db.ApplyHeartbeatUpdate(query, update)
+
 	if update.DegradedEvaluatedAt != nil {
 		query = query.Set("degraded_evaluated_at = ?", *update.DegradedEvaluatedAt)
 	}
