@@ -460,7 +460,7 @@ Les pages de statut se gèrent par organisation depuis le tableau de bord
 | Activée | Bascule la visibilité publique |
 | Par défaut | Marque une page comme celle par défaut de l'organisation |
 | Afficher la disponibilité | Affiche les pourcentages de disponibilité globaux et par jour |
-| Afficher le temps de réponse | Affiche l'historique du temps de réponse par contrôle |
+| Afficher le temps de réponse | Affiche l'historique du temps de réponse par contrôle, replié sous chaque barre de disponibilité (voir [Graphiques de temps de réponse](#response-time-charts)) |
 | Afficher les mises à jour récentes | Affiche la chronologie des mises à jour récentes (et son contrôle Afficher les mises à jour plus anciennes) sur la page publique |
 | Afficher les incidents passés | Permet aux visiteurs de déplier l'historique des incidents passés sur la page publique |
 | Jours d'historique | Taille de la fenêtre de recul (défaut 90 jours) |
@@ -498,6 +498,14 @@ planifiée** de l'organisation, qui pilote le tableau de bord, les badges et
 l'e-mail du rapport de disponibilité (voir
 [Fenêtres de maintenance](./maintenance-windows.md#dashboard-availability)).
 Les SLO ont leur propre option `excludeMaintenance`.
+
+### Graphiques de temps de réponse {#response-time-charts}
+
+Depuis v0.82, quand une page affiche à la fois la disponibilité et les temps de
+réponse, chaque composant montre sa barre de disponibilité et un bouton **Temps
+de réponse**. Le graphique s'ouvre sous la barre quand un visiteur appuie sur le
+bouton : une page de nombreux composants reste courte. Si **Afficher la
+disponibilité** est désactivé, les graphiques sont toujours ouverts.
 
 ### Noms de régions sur le graphique {#region-names-on-the-chart}
 
