@@ -701,7 +701,7 @@ SolidPing can check passwords against an LDAP directory: lldap, OpenLDAP, FreeIP
 
 - `POST /api/v1/auth/login` checks the local password first. It falls back to LDAP only for a user who has no local password, or who typed a [username](#usernames-and-directory-identifiers) rather than an email address.
 - SolidPing searches the directory with the service account (`bind_dn`; an anonymous search when it is blank), then binds as the entry it found with the submitted password. An empty password is never sent.
-- A successful bind creates the user on first sign-in. If an account with the same email already exists and has no local password (it came from OIDC, SAML or an earlier LDAP sign-in), the directory identity is linked to it.
+- A successful bind creates the user on first sign-in. If an account with the same email already exists and has no local password (it came from OIDC, SAML or an earlier LDAP sign-in), the directory identity is linked to it. Accounts that are [never linked by email](#accounts-the-directory-does-not-take-over) are refused.
 - An account that has a local password keeps signing in with it. When it signs in with its email address, LDAP is never tried, even after a wrong password.
 - Every failure (directory unreachable, unknown user, wrong password, ambiguous filter) answers the same `401`, so the form does not reveal who exists in the directory.
 
@@ -756,8 +756,25 @@ The filter has to match one entry. If it matches several, sign-in fails. Whateve
 
 - With `(mail=%s)`, a directory user who set a username in SolidPing can sign in with it: the second search uses their email address.
 - With `(uid=%s)`, a SolidPing username never blocks the directory user who has the same `uid`: their directory password signs in their own account.
-- The directory decides which account signs in. If the entry it found belongs to another account than the username, the entry wins.
+- The directory decides which account signs in. If the entry it found belongs to another account than the username, the entry wins, unless that account is [protected](#accounts-the-directory-does-not-take-over).
 - A user whose SolidPing username equals their `uid` and who mistypes their local password causes one failed bind in the directory, which can count towards its lockout policy.
+
+### Accounts the directory does not take over
+
+*Since v0.82.*
+
+On the first sign-in of a directory entry, SolidPing looks for an account with the email of that entry. It never links the entry to an account that:
+
+- has a local password,
+- is a super admin, even without a local password,
+- is a service account.
+
+The sign-in then answers the same `401` as a wrong password and counts as one, and the server logs the warning `LDAP sign-in refused` with the user's UID and the reason. An entry linked before v0.82 stays linked: its owner keeps signing in through LDAP.
+
+- **Somebody with both a local password and a directory entry** signs in with their email address and the local password. SolidPing has no way to remove the local password of an account, so such an account cannot move to LDAP unless it is already linked.
+- **A super admin without a local password** keeps signing in the way they did before (OIDC, SAML, a passkey), or gets a local password with [`solidping admin reset-password`](#resetting-a-password-from-the-command-line).
+
+**Keep the email attribute (`mail`) read-only for the people of the directory.** An account without a local password is still linked by email, so whoever can write that attribute on their own entry can sign in as such an account.
 
 ### Example: lldap
 
@@ -802,7 +819,7 @@ ldapsearch -H ldap://lldap:3890 -D "uid=admin,ou=people,dc=acme,dc=com" -w "$BIN
 ldapwhoami -H ldap://lldap:3890 -D "uid=alice,ou=people,dc=acme,dc=com" -w "alice-password"
 ```
 
-Typical causes: the filter matches no entry or several, the base DN is too narrow, the email attribute is empty, a certificate the server does not trust (see TLS), or the user already has a local password (they must then use it).
+Typical causes: the filter matches no entry or several, the base DN is too narrow, the email attribute is empty, a certificate the server does not trust (see TLS), or the email belongs to an account [the directory does not take over](#accounts-the-directory-does-not-take-over) (that one is logged as a warning, at the default log level).
 
 ## Member roles
 
