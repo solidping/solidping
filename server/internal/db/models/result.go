@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/uptrace/bun"
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
@@ -399,7 +398,7 @@ func NewResult(orgUID, checkUID string, status ResultStatus, duration float32) *
 	statusInt := int(status)
 
 	return &Result{
-		UID:             uuid.Must(uuid.NewV7()).String(),
+		UID:             NewResultUID(),
 		OrganizationUID: orgUID,
 		CheckUID:        checkUID,
 		PeriodType:      "raw",
