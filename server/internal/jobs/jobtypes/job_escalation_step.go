@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/config"
@@ -2162,25 +2161,17 @@ func queueCycle(
 	return nil
 }
 
-// onCallResolver is the on-call resolver seam — a package-level hook so tests
-// can stub it without dragging in the real schedule service. The real one is
-// installed by SetOnCallResolver at server startup. Atomic: every server built
-// in a test process installs its own while escalation jobs of another may be
-// resolving (issue #1188). nil means not wired.
-//
-//nolint:gochecknoglobals // pluggable seam for cross-package wiring
-var onCallResolver atomic.Pointer[OnCallResolverFn]
-
-// resolveOnCallUser calls the installed on-call resolver, or answers
-// ErrOnCallResolverNotWired when none is.
+// resolveOnCallUser asks the on-call resolver of the job's own server
+// (services.Registry.OnCall), or answers ErrOnCallResolverNotWired when it has
+// none.
 func resolveOnCallUser(
-	ctx context.Context, jctx *jobdef.JobContext, scheduleUID string, at time.Time,
+	ctx context.Context, jctx *jobdef.JobContext, scheduleUID string, when time.Time,
 ) (*models.User, error) {
-	if fn := onCallResolver.Load(); fn != nil && *fn != nil {
-		return (*fn)(ctx, jctx, scheduleUID, at)
+	if jctx.Services == nil || jctx.Services.OnCall == nil {
+		return nil, ErrOnCallResolverNotWired
 	}
 
-	return nil, ErrOnCallResolverNotWired
+	return jctx.Services.OnCall(ctx, scheduleUID, when)
 }
 
 // resolveOnCallMember is resolveOnCallUser for a schedule already known to be
@@ -2205,18 +2196,4 @@ func resolveOnCallMember(
 	}
 
 	return user, nil
-}
-
-// OnCallResolverFn is the signature the escalation runtime calls for
-// schedule-typed targets. A failed lookup is a jobdef.RetryableError, so the
-// step retries it; any other error means that nobody is on call.
-type OnCallResolverFn func(
-	ctx context.Context, jctx *jobdef.JobContext, scheduleUID string, at time.Time,
-) (*models.User, error)
-
-// SetOnCallResolver overrides the on-call resolver used by escalation
-// step jobs. Called once at server startup with a closure that knows
-// how to reach oncallschedules.Service without an import cycle.
-func SetOnCallResolver(fn OnCallResolverFn) {
-	onCallResolver.Store(&fn)
 }

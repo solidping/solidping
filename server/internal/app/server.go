@@ -1974,11 +1974,9 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	// middleware: clients are calendar apps that can't bear tokens.
 	api.GET("/on-call-schedules/:secret/feed.ics", onCallHandler.ServeICalFeed)
 
-	// Wire the on-call resolver into the escalation step job so
-	// schedule-target steps can find who is paged at fire time. The
-	// indirection avoids an import cycle between jobtypes and
-	// oncallschedules; jobtypes only knows the function shape.
-	jobtypes.SetOnCallResolver(newOnCallResolver(onCallService))
+	// Escalation steps that target a schedule find who is paged at fire time
+	// through this resolver.
+	s.services.OnCall = newOnCallResolver(onCallService)
 
 	// Escalation policies (authentication required)
 	escalationService := escalationpolicies.NewService(s.dbService)

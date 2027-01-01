@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/app/services"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
@@ -22,41 +23,31 @@ import (
 // nobody registered — the "on-call resolution failed" path.
 var errScheduleUnknown = errors.New("no on-call registered for this schedule")
 
-// The on-call resolver is a package-level seam (SetOnCallResolver). Tests must
-// stay parallel-safe, so it is installed exactly once and dispatches on a
-// concurrent map keyed by schedule UID: each test registers its own schedules
-// and never observes another test's.
+// testOnCallRegistry holds what testOnCallResolver answers, keyed by schedule
+// UID: each test registers its own schedules and never observes another test's.
 //
-//nolint:gochecknoglobals // shared, race-free registry backing the one-time resolver install.
-var (
-	testOnCallRegistry sync.Map
-	testOnCallOnce     sync.Once
-)
+//nolint:gochecknoglobals // concurrent map shared by parallel tests.
+var testOnCallRegistry sync.Map
+
+// testOnCallResolver is the services.Registry.OnCall of the test fixtures.
+func testOnCallResolver(_ context.Context, scheduleUID string, _ time.Time) (*models.User, error) {
+	v, _ := testOnCallRegistry.Load(scheduleUID)
+
+	switch v := v.(type) {
+	case *models.User:
+		return v, nil
+	case error:
+		return nil, v
+	default:
+		return nil, errScheduleUnknown
+	}
+}
 
 // registerOnCall makes scheduleUID resolve to user for the rest of the run.
 func registerOnCall(t *testing.T, scheduleUID string, user *models.User) {
 	t.Helper()
 
-	testOnCallOnce.Do(func() {
-		SetOnCallResolver(func(
-			_ context.Context, _ *jobdef.JobContext, uid string, _ time.Time,
-		) (*models.User, error) {
-			v, _ := testOnCallRegistry.Load(uid)
-
-			switch v := v.(type) {
-			case *models.User:
-				return v, nil
-			case error:
-				return nil, v
-			default:
-				return nil, errScheduleUnknown
-			}
-		})
-	})
-
-	if user != nil {
-		testOnCallRegistry.Store(scheduleUID, user)
-	}
+	testOnCallRegistry.Store(scheduleUID, user)
 }
 
 // mentionFixture is an org with a Slack integration, a check and a policy.
@@ -102,7 +93,11 @@ func newMentionFixture(ctx context.Context, t *testing.T, slug string, mentionOn
 
 	return &mentionFixture{
 		dbSvc: dbSvc,
-		jctx:  &jobdef.JobContext{DBService: dbSvc, Logger: slog.Default()},
+		jctx: &jobdef.JobContext{
+			DBService: dbSvc,
+			Logger:    slog.Default(),
+			Services:  &services.Registry{OnCall: testOnCallResolver},
+		},
 		org:   org,
 		conn:  conn,
 		check: check,
@@ -292,9 +287,6 @@ func TestResolveOnCallMentionsSurvivesScheduleFailure(t *testing.T) {
 
 	adam := fx.addUser(ctx, t, "adam@acme.test", "Adam")
 	fx.mapIdentity(ctx, t, adam, "U-ADAM", "Adam")
-
-	// Install the resolver without registering this schedule, so it errors.
-	registerOnCall(t, "", nil)
 
 	fx.attachPolicy(ctx, t, []*models.EscalationPolicyTarget{
 		scheduleTarget(seedSchedule(t, fx.dbSvc, fx.org.UID, "never registered").UID),

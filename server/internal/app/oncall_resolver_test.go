@@ -37,11 +37,11 @@ func TestOnCallResolver_MarksFailedLookupsRetryable(t *testing.T) {
 	resolve := newOnCallResolver(oncallschedules.NewService(dbSvc))
 	later := time.Now().Add(time.Hour)
 
-	_, err = resolve(ctx, nil, uuid.NewString(), later)
+	_, err = resolve(ctx, uuid.NewString(), later)
 	r.ErrorIs(err, oncallschedules.ErrScheduleNotFound)
 	r.False(jobdef.IsRetryable(err))
 
-	_, err = resolve(ctx, nil, schedule.UID, later)
+	_, err = resolve(ctx, schedule.UID, later)
 	r.ErrorIs(err, oncallschedules.ErrScheduleHasNoUsers)
 	r.False(jobdef.IsRetryable(err))
 
@@ -49,7 +49,7 @@ func TestOnCallResolver_MarksFailedLookupsRetryable(t *testing.T) {
 	r.NoError(dbSvc.CreateUser(ctx, user))
 	r.NoError(dbSvc.ReplaceOnCallScheduleUsers(ctx, schedule.UID, []string{user.UID}))
 
-	got, err := resolve(ctx, nil, schedule.UID, later)
+	got, err := resolve(ctx, schedule.UID, later)
 	r.NoError(err)
 	r.Equal(user.UID, got.UID)
 
@@ -57,13 +57,13 @@ func TestOnCallResolver_MarksFailedLookupsRetryable(t *testing.T) {
 		Set("timezone = ?", "Mars/Olympus").Where("uid = ?", schedule.UID).Exec(ctx)
 	r.NoError(err)
 
-	_, err = resolve(ctx, nil, schedule.UID, later)
+	_, err = resolve(ctx, schedule.UID, later)
 	r.ErrorIs(err, oncallschedules.ErrInvalidTimezone)
 	r.False(jobdef.IsRetryable(err))
 
 	r.NoError(dbSvc.Close())
 
-	_, err = resolve(ctx, nil, schedule.UID, later)
+	_, err = resolve(ctx, schedule.UID, later)
 	r.Error(err)
 	r.True(jobdef.IsRetryable(err))
 }

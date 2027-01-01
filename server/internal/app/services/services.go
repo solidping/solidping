@@ -62,6 +62,13 @@ type SealingSwitchSweeper interface {
 	Sweep(ctx context.Context) error
 }
 
+// OnCallResolver answers who is on call on a schedule at a given time. A failed
+// lookup is a jobdef.RetryableError, so the escalation step retries it; any
+// other error means that nobody is on call.
+//
+// A function here for the import-cycle reason SLOBurnEvaluator gives.
+type OnCallResolver func(ctx context.Context, scheduleUID string, at time.Time) (*models.User, error)
+
 // Registry holds all application services for dependency injection.
 type Registry struct {
 	Jobs      jobsvc.Service
@@ -97,6 +104,11 @@ type Registry struct {
 	// egress policy (EgressGuard) its endpoints are checked against. Zero
 	// value means "not configured" — callers check VAPIDPublicKey != "".
 	WebPushOptions webpush.Options
+	// OnCall resolves the schedule targets of the escalation steps. It belongs
+	// to the Registry because it reads this server's database: several servers
+	// may run in one process (the tests do). Nil in tests that build a bare
+	// Registry: a schedule target is then recorded as skipped.
+	OnCall OnCallResolver
 	// SLOBurn evaluates SLO burn-rate alert policies once a minute. Nil in
 	// tests and in processes that run no job worker — the job checks before
 	// calling.
