@@ -470,7 +470,37 @@
     "lookupMethodRdap": "RDAP만",
     "lookupMethodWhois": "WHOIS만",
     "lookupMethodHelp": "자동은 먼저 RDAP를 시도하고 실패하면 WHOIS로 전환합니다. RDAP만과 WHOIS만은 전환하지 않습니다.",
-    "invalidFields": "일부 필드가 유효하지 않습니다: {{fields}}"
+    "invalidFields": "일부 필드가 유효하지 않습니다: {{fields}}",
+    "heartbeat": {
+      "mode": "신호 예정 시각",
+      "modeInterval": "일정한 간격",
+      "modeCron": "정해진 시각(cron)",
+      "cron": "cron 표현식",
+      "cronHelp": "분, 시, 일, 월, 요일. @hourly, @daily, @weekly, @monthly도 사용할 수 있습니다.",
+      "timezone": "시간대",
+      "timezoneSearch": "시간대 검색…",
+      "timezoneEmpty": "시간대를 찾을 수 없습니다",
+      "presets": {
+        "hourly": "매시간",
+        "daily": "매일 03:00",
+        "weekdays": "월요일부터 금요일 03:00",
+        "weekly": "매주 월요일 03:00",
+        "monthly": "매월 1일 03:00"
+      },
+      "grace": "유예 시간",
+      "graceHelp": "알림 전에 신호가 늦어도 되는 시간입니다.",
+      "graceInvalid": "유예 시간은 0일에서 366일 사이여야 합니다",
+      "maxRun": "최대 실행 시간",
+      "maxRunHelp": "시작 신호 이후 실행이 지속될 수 있는 시간입니다.",
+      "maxRunInvalid": "최대 실행 시간은 1초에서 366일 사이여야 합니다",
+      "none": "없음",
+      "next": "다음 예정 신호({{timezone}})",
+      "alertAt": "알림: {{time}}",
+      "previewFailed": "다음 시각을 계산할 수 없습니다",
+      "intervalGraceHint": "신호는 이 간격 안에 도착해야 합니다. 알림은 유예 시간이 끝나면 전송됩니다.",
+      "incidentNote": "인시던트는 유예 시간이 끝나면 열리고 첫 정상 신호에서 닫힙니다.",
+      "incidentSummary": "유예 시간이 끝나면 열리고 첫 정상 신호에서 닫힘"
+    }
   },
   "types": {
     "http": "HTTP",
@@ -1025,7 +1055,18 @@
     "copyCurl": "cURL로 복사",
     "curlCopied": "요청이 cURL로 복사되었습니다",
     "curlCopiedPlaceholders": "요청이 cURL로 복사되었습니다. 시크릿은 자리표시자로 대체되었습니다.",
-    "copyCurlFailed": "요청을 복사할 수 없습니다"
+    "copyCurlFailed": "요청을 복사할 수 없습니다",
+    "heartbeat": {
+      "lastSignal": "마지막 신호",
+      "signalAgo": "신호 <time/>",
+      "expectedAt": "다음 신호 예정",
+      "alertAt": "신호가 없으면 알림",
+      "late": "신호 지연",
+      "runningSince": "실행 시작",
+      "runningUntil": "실행 종료 기한",
+      "timezone": "{{timezone}} 시간대 기준",
+      "expectedColumn": "예정 시각"
+    }
   },
   "endpoints": {
     "heartbeat": {

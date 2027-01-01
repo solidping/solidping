@@ -480,7 +480,37 @@
     "lookupMethodRdap": "Solo RDAP",
     "lookupMethodWhois": "Solo WHOIS",
     "lookupMethodHelp": "Automatico prova prima RDAP e ripiega su WHOIS in caso di fallimento. Solo RDAP e solo WHOIS non ripiegano mai.",
-    "invalidFields": "Alcuni campi non sono validi: {{fields}}"
+    "invalidFields": "Alcuni campi non sono validi: {{fields}}",
+    "heartbeat": {
+      "mode": "Quando è atteso il segnale",
+      "modeInterval": "A intervalli regolari",
+      "modeCron": "A orari fissi (cron)",
+      "cron": "Espressione cron",
+      "cronHelp": "Minuto, ora, giorno del mese, mese, giorno della settimana. Anche @hourly, @daily, @weekly e @monthly.",
+      "timezone": "Fuso orario",
+      "timezoneSearch": "Cerca un fuso orario…",
+      "timezoneEmpty": "Nessun fuso orario trovato",
+      "presets": {
+        "hourly": "Ogni ora",
+        "daily": "Ogni giorno alle 03:00",
+        "weekdays": "Dal lunedì al venerdì alle 03:00",
+        "weekly": "Ogni lunedì alle 03:00",
+        "monthly": "Il 1° di ogni mese alle 03:00"
+      },
+      "grace": "Tempo di tolleranza",
+      "graceHelp": "Quanto può tardare il segnale prima dell’avviso.",
+      "graceInvalid": "Il tempo di tolleranza deve essere compreso tra 0 e 366 giorni",
+      "maxRun": "Durata massima",
+      "maxRunHelp": "Quanto può durare un’esecuzione dopo il segnale di avvio.",
+      "maxRunInvalid": "La durata massima deve essere compresa tra 1 secondo e 366 giorni",
+      "none": "Nessuno",
+      "next": "Prossimi segnali attesi ({{timezone}})",
+      "alertAt": "Avviso il {{time}}",
+      "previewFailed": "Non è stato possibile calcolare i prossimi orari",
+      "intervalGraceHint": "Il segnale è atteso entro questo intervallo. L’avviso arriva alla fine del tempo di tolleranza.",
+      "incidentNote": "L’incidente si apre alla fine del tempo di tolleranza e si chiude al primo segnale buono.",
+      "incidentSummary": "si apre alla fine del tempo di tolleranza, si chiude al primo segnale buono"
+    }
   },
   "types": {
     "http": "HTTP",
@@ -1042,7 +1072,18 @@
     "copyCurl": "Copia come cURL",
     "curlCopied": "Richiesta copiata come cURL",
     "curlCopiedPlaceholders": "Richiesta copiata come cURL. I segreti sono stati sostituiti da segnaposto.",
-    "copyCurlFailed": "Impossibile copiare la richiesta"
+    "copyCurlFailed": "Impossibile copiare la richiesta",
+    "heartbeat": {
+      "lastSignal": "Ultimo segnale",
+      "signalAgo": "Segnale <time/>",
+      "expectedAt": "Prossimo segnale atteso",
+      "alertAt": "Avviso se nulla entro",
+      "late": "Segnale in ritardo",
+      "runningSince": "In esecuzione da",
+      "runningUntil": "In esecuzione al massimo fino a",
+      "timezone": "Orari in {{timezone}}",
+      "expectedColumn": "Atteso alle"
+    }
   },
   "endpoints": {
     "heartbeat": {

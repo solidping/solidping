@@ -127,6 +127,9 @@ import { LiveDurationAgo } from "@/components/shared/relative-time";
 import { TimeAgo, TimeAgoOrDash } from "@/components/ui/time-ago";
 import { ErrorFallbackCard } from "@/components/shared/error-boundary";
 import { MaintenanceScheduleSummary } from "@/components/shared/maintenance-schedule-summary";
+import { HeartbeatScheduleFields } from "@/components/checks/form/heartbeat-schedule-fields";
+import { HeartbeatStatusCard } from "@/components/checks/heartbeat-status-card";
+import { heartbeatFormState } from "@/lib/heartbeat-schedule";
 import { JsonViewer } from "@/components/shared/json-viewer";
 import { LabelFilter } from "@/components/shared/label-filter";
 import {
@@ -390,6 +393,7 @@ const SECTIONS: { id: string; label: string }[] = [
   { id: "availability-strip", label: "Availability strip" },
   { id: "jobs-primitives", label: "Jobs primitives" },
   { id: "maintenance-schedule", label: "Maintenance schedule" },
+  { id: "heartbeat-schedule", label: "Heartbeat schedule" },
   { id: "stats-strip", label: "Stats strip" },
   { id: "swatch-legend-chips", label: "Swatch-legend chips" },
   { id: "paging-coverage", label: "Paging coverage" },
@@ -471,6 +475,7 @@ function DesignReferencePage() {
       <AvailabilityStripSection />
       <JobsPrimitivesSection />
       <MaintenanceScheduleSection />
+      <HeartbeatScheduleSection />
       <StatsStripSection />
       <SwatchLegendChipsSection />
       <PagingCoverageSection />
@@ -8012,6 +8017,59 @@ function JobsPrimitivesSection() {
           import {"{ JsonViewer }"} from "@/components/shared/json-viewer"
         </p>
         <JsonViewer value={{ url: "https://example.com", timeout: 5000 }} />
+      </div>
+    </Section>
+  );
+}
+
+// When a heartbeat is expected (spec 2027-01-01-07): the form fields and the
+// card of the check page, one per state.
+function HeartbeatScheduleSection() {
+  const { org } = Route.useParams();
+  const [state, setState] = useState(() =>
+    heartbeatFormState(
+      { schedule: { cron: "15 3 * * 1-5", timezone: "Europe/Paris" }, graceSeconds: 1800, maxRunSeconds: 3600 },
+      "UTC",
+    ),
+  );
+  const [now] = useState(() => Date.now());
+  const at = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
+  const cards = [
+    { title: "Waiting", heartbeat: { expectedAt: at(600), deadlineAt: at(630) } },
+    { title: "Late, during the grace time", heartbeat: { expectedAt: at(-10), deadlineAt: at(20) } },
+    { title: "Running", heartbeat: { runStartedAt: at(-5), deadlineAt: at(55) } },
+  ];
+
+  return (
+    <Section
+      id="heartbeat-schedule"
+      title="Heartbeat schedule"
+      description="A cron expression with presets, its timezone and its next occurrences, each with the time of its alert, from GET /schedule-preview. The error of the server shows under the field it names. The card below is the one of the check page, in each state. Times are in the timezone of the cron."
+    >
+      <div className="space-y-2">
+        <h3 className="text-sm font-medium">Form fields</h3>
+        <p className="text-xs text-muted-foreground">
+          import {"{ HeartbeatScheduleFields }"} from &quot;@/components/checks/form/heartbeat-schedule-fields&quot;
+        </p>
+        <div className="max-w-2xl">
+          <HeartbeatScheduleFields org={org} state={state} onChange={setState}>
+            <p className="text-sm text-muted-foreground">The interval field of the form.</p>
+          </HeartbeatScheduleFields>
+        </div>
+      </div>
+      <div className="space-y-2">
+        <h3 className="text-sm font-medium">What the heartbeat waits for</h3>
+        <p className="text-xs text-muted-foreground">
+          import {"{ HeartbeatStatusCard }"} from &quot;@/components/checks/heartbeat-status-card&quot;
+        </p>
+        {cards.map((card) => (
+          <div key={card.title} className="space-y-1">
+            <p className="text-xs text-muted-foreground">{card.title}</p>
+            <HeartbeatStatusCard
+              check={{ schedule: { cron: "15 3 * * 1-5", timezone: "Europe/Paris" }, heartbeat: card.heartbeat }}
+            />
+          </div>
+        ))}
       </div>
     </Section>
   );
