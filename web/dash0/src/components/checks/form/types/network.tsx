@@ -20,6 +20,8 @@ import { useCheckFormFields } from "./context";
 import { useLocalSocketOffered } from "../local-socket";
 import { PortChips, PortInput, PortRangeError } from "../port-input";
 import { applyHostInput } from "./ports";
+import { PastableHostPortField } from "./host-port-field";
+import { TextField } from "./text-field";
 import { fieldErrorId, fieldErrorProps } from "./field-error";
 
 const hostRequired = (host: string): FieldErrors =>
@@ -429,36 +431,13 @@ function SshFields({
   const hasStoredKey = configPrivateKeys?.includes("private_key") ?? false;
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input {...fieldErrorProps(errors, "host")}
-            id="host"
-            type="text"
-            placeholder="server.example.com"
-            value={state.host}
-            onChange={(e) => onChange(applyHostInput(state, e.target.value))}
-            className={cn(
-              "flex-1",
-              getFieldError(errors, "host") && "border-destructive",
-            )}
-            data-testid="check-host-input"
-          />
-          <PortInput
-            placeholder="22"
-            value={state.port}
-            onChange={(port) => onChange({ ...state, port })}
-            invalid={Boolean(getFieldError(errors, "port"))}
-          />
-        </div>
-        <PortRangeError value={state.port} />
-        {getFieldError(errors, "host") && (
-          <p id={fieldErrorId("host")} className="text-xs text-destructive">{getFieldError(errors, "host")}</p>
-        )}
-        {getFieldError(errors, "port") && (
-          <p id={fieldErrorId("port")} className="text-xs text-destructive">{getFieldError(errors, "port")}</p>
-        )}
-      </div>
+      <PastableHostPortField
+        state={state}
+        onChange={onChange}
+        errors={errors}
+        hostPlaceholder="server.example.com"
+        portPlaceholder="22"
+      />
       <div className="space-y-2">
         <Label htmlFor="expected-fingerprint">
           {t("network.hostKeyFingerprintOptional")}
@@ -486,27 +465,20 @@ function SshFields({
           .
         </p>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="username">{t("form.usernameOptional")}</Label>
-        <Input
-          id="username"
-          type="text"
-          placeholder="user"
-          value={state.username}
-          onChange={(e) => onChange({ ...state, username: e.target.value })}
-          data-testid="check-username-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">{t("form.passwordOptional")}</Label>
-        <Input
-          id="password"
-          type="password"
-          value={state.password}
-          onChange={(e) => onChange({ ...state, password: e.target.value })}
-          data-testid="check-password-input"
-        />
-      </div>
+      <TextField
+        id="username"
+        label={t("form.usernameOptional")}
+        placeholder="user"
+        value={state.username}
+        onChange={(username) => onChange({ ...state, username })}
+      />
+      <TextField
+        id="password"
+        label={t("form.passwordOptional")}
+        type="password"
+        value={state.password}
+        onChange={(password) => onChange({ ...state, password })}
+      />
       <div className="space-y-2">
         <Label htmlFor="private-key">
           {t("network.privateKeyOptionalPem")}
@@ -579,57 +551,31 @@ function Socks5Fields({
   const { t } = useTranslation("checks");
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input {...fieldErrorProps(errors, "host")}
-            id="host"
-            type="text"
-            placeholder="proxy.example.com"
-            value={state.host}
-            onChange={(e) => onChange(applyHostInput(state, e.target.value))}
-            className={cn(
-              "flex-1",
-              getFieldError(errors, "host") && "border-destructive",
-            )}
-            data-testid="check-host-input"
-          />
-          <PortInput
-            placeholder="1080"
-            value={state.port}
-            onChange={(port) => onChange({ ...state, port })}
-            invalid={Boolean(getFieldError(errors, "port"))}
-          />
-        </div>
-        <PortRangeError value={state.port} />
-        {getFieldError(errors, "host") && (
-          <p id={fieldErrorId("host")} className="text-xs text-destructive">{getFieldError(errors, "host")}</p>
-        )}
+      <PastableHostPortField
+        state={state}
+        onChange={onChange}
+        errors={errors}
+        hostPlaceholder="proxy.example.com"
+        portPlaceholder="1080"
+      >
         <p className="text-xs text-muted-foreground">
           {t("network.socks5Help")}
         </p>
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="username">{t("form.usernameOptional")}</Label>
-        <Input
-          id="username"
-          type="text"
-          placeholder="user"
-          value={state.username}
-          onChange={(e) => onChange({ ...state, username: e.target.value })}
-          data-testid="check-username-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">{t("form.passwordOptional")}</Label>
-        <Input
-          id="password"
-          type="password"
-          value={state.password}
-          onChange={(e) => onChange({ ...state, password: e.target.value })}
-          data-testid="check-password-input"
-        />
-      </div>
+      </PastableHostPortField>
+      <TextField
+        id="username"
+        label={t("form.usernameOptional")}
+        placeholder="user"
+        value={state.username}
+        onChange={(username) => onChange({ ...state, username })}
+      />
+      <TextField
+        id="password"
+        label={t("form.passwordOptional")}
+        type="password"
+        value={state.password}
+        onChange={(password) => onChange({ ...state, password })}
+      />
       <div className="space-y-2">
         <Label htmlFor="socks5-test-target">
           {t("network.socks5TestTargetOptional")}
@@ -700,47 +646,26 @@ function SftpFields({
   const hasStoredKey = configPrivateKeys?.includes("private_key") ?? false;
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input
-            id="host"
-            type="text"
-            placeholder="sftp.example.com"
-            value={state.host}
-            onChange={(e) => onChange(applyHostInput(state, e.target.value))}
-            className="flex-1"
-            data-testid="check-host-input"
-          />
-          <PortInput
-            placeholder="22"
-            value={state.port}
-            onChange={(port) => onChange({ ...state, port })}
-          />
-        </div>
-        <PortRangeError value={state.port} />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="username">{t("form.username")}</Label>
-        <Input
-          id="username"
-          type="text"
-          placeholder="user"
-          value={state.username}
-          onChange={(e) => onChange({ ...state, username: e.target.value })}
-          data-testid="check-username-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">{t("network.password")}</Label>
-        <Input
-          id="password"
-          type="password"
-          value={state.password}
-          onChange={(e) => onChange({ ...state, password: e.target.value })}
-          data-testid="check-password-input"
-        />
-      </div>
+      <PastableHostPortField
+        state={state}
+        onChange={onChange}
+        hostPlaceholder="sftp.example.com"
+        portPlaceholder="22"
+      />
+      <TextField
+        id="username"
+        label={t("form.username")}
+        placeholder="user"
+        value={state.username}
+        onChange={(username) => onChange({ ...state, username })}
+      />
+      <TextField
+        id="password"
+        label={t("network.password")}
+        type="password"
+        value={state.password}
+        onChange={(password) => onChange({ ...state, password })}
+      />
       <div className="space-y-2">
         <Label htmlFor="private-key">
           {t("network.privateKeyOptionalPem")}
@@ -821,49 +746,26 @@ function FtpFields({
   const { t } = useTranslation("checks");
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input
-            id="host"
-            type="text"
-            placeholder="ftp.example.com"
-            value={state.host}
-            onChange={(e) => onChange(applyHostInput(state, e.target.value))}
-            className="flex-1"
-            data-testid="check-host-input"
-          />
-          <PortInput
-            placeholder="21"
-            value={state.port}
-            onChange={(port) => onChange({ ...state, port })}
-          />
-        </div>
-        <PortRangeError value={state.port} />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="username">
-          {t("network.usernameOptionalAnonymous")}
-        </Label>
-        <Input
-          id="username"
-          type="text"
-          placeholder="anonymous"
-          value={state.username}
-          onChange={(e) => onChange({ ...state, username: e.target.value })}
-          data-testid="check-username-input"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">{t("form.passwordOptional")}</Label>
-        <Input
-          id="password"
-          type="password"
-          value={state.password}
-          onChange={(e) => onChange({ ...state, password: e.target.value })}
-          data-testid="check-password-input"
-        />
-      </div>
+      <PastableHostPortField
+        state={state}
+        onChange={onChange}
+        hostPlaceholder="ftp.example.com"
+        portPlaceholder="21"
+      />
+      <TextField
+        id="username"
+        label={t("network.usernameOptionalAnonymous")}
+        placeholder="anonymous"
+        value={state.username}
+        onChange={(username) => onChange({ ...state, username })}
+      />
+      <TextField
+        id="password"
+        label={t("form.passwordOptional")}
+        type="password"
+        value={state.password}
+        onChange={(password) => onChange({ ...state, password })}
+      />
     </>
   );
 }

@@ -458,6 +458,14 @@ function resultUidAt(event?: SyntheticEvent): string | undefined {
   return dot?.getAttribute("data-result-uid") ?? undefined;
 }
 
+/** What recharts passes to the `dot` and `activeDot` renderers. */
+interface ChartDotProps {
+  cx?: number;
+  cy?: number;
+  payload?: ChartPoint;
+  key?: React.Key | null;
+}
+
 export function ResponseTimeChart({
   org,
   checkUid,
@@ -1051,6 +1059,67 @@ export function ResponseTimeChart({
 
   const zoomed = zoom != null;
 
+  // Draws the dot of a result and caches its coordinates, which place the
+  // pinned-result box. Mutating a ref outside the React commit phase is safe:
+  // it doesn't trigger a re-render.
+  const renderDot = (props: ChartDotProps, upColor: string) => {
+    const { cx, cy, payload, key } = props;
+    const reactKey = key ?? undefined;
+    if (cx == null || cy == null || !payload?.uid) {
+      return <g key={reactKey} />;
+    }
+    const uid = payload.uid;
+    const isSelected = selectedUid === uid;
+    // Dense data skips the per-point circles, except for a failing point, which
+    // stays clickable, and for the selected one, whose anchor must be cached on
+    // a cold deep link.
+    if (!dotsEnabled && !isDownPoint(payload) && !isSelected) {
+      return <g key={reactKey} />;
+    }
+    dotPositions.current[uid] = { cx, cy };
+    return (
+      <circle
+        key={reactKey}
+        data-result-uid={uid}
+        cx={cx}
+        cy={cy}
+        r={isSelected ? 5 : 3.5}
+        fill={dotFillColor(payload.status, COLOR_DOWN, upColor)}
+        stroke={isSelected ? "var(--primary)" : undefined}
+        strokeWidth={isSelected ? 2 : 0}
+        style={{ cursor: "pointer" }}
+      >
+        <title>
+          {isSelected
+            ? t("detail.chart.dotClickToClose")
+            : t("detail.chart.dotClickForDetails")}
+        </title>
+      </circle>
+    );
+  };
+
+  // The hovered dot. It always caches its anchor, so that the pinned-result box
+  // works even when the per-point dots are off.
+  const renderActiveDot = (props: ChartDotProps, upColor: string) => {
+    const { cx, cy, payload, key } = props;
+    const reactKey = key ?? undefined;
+    if (cx == null || cy == null || !payload?.uid) {
+      return <g key={reactKey} />;
+    }
+    dotPositions.current[payload.uid] = { cx, cy };
+    return (
+      <circle
+        key={reactKey}
+        data-result-uid={payload.uid}
+        cx={cx}
+        cy={cy}
+        r={5}
+        fill={dotFillColor(payload.status, COLOR_DOWN, upColor)}
+        style={{ cursor: "pointer" }}
+      />
+    );
+  };
+
   return (
     <Card>
       <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between space-y-0 pb-2">
@@ -1481,90 +1550,8 @@ export function ResponseTimeChart({
                     strokeWidth={2}
                     connectNulls={false}
                     isAnimationActive={false}
-                    dot={(props) => {
-                      // Dense data → skip per-point circles, except for failing
-                      // points: a down/unknown result always renders and stays
-                      // clickable/pinnable, regardless of the density threshold.
-                      // activeDot still renders the hover/selected dot and caches
-                      // the anchor so the pinned-result box can find it.
-                      const dotProps = props as {
-                        cx?: number;
-                        cy?: number;
-                        payload?: ChartPoint;
-                        key?: React.Key | null;
-                      };
-                      const { cx, cy, payload, key } = dotProps;
-                      const reactKey =
-                        key == null ? undefined : (key as React.Key);
-                      if (cx == null || cy == null || !payload?.uid) {
-                        return <g key={reactKey} />;
-                      }
-                      // Selected point always renders (even in dense views) so its
-                      // anchor is cached for the pinned box on a cold deep-link.
-                      if (
-                        !dotsEnabled &&
-                        !isDownPoint(payload) &&
-                        payload.uid !== selectedUid
-                      ) {
-                        return <g key={reactKey} />;
-                      }
-                      const uid = payload.uid;
-                      // Cache the dot's coordinates for the pinned-box anchor.
-                      // Mutating a ref outside the React commit phase is safe —
-                      // it doesn't trigger a re-render.
-                      dotPositions.current[uid] = { cx, cy };
-                      const fill = dotFillColor(payload.status, COLOR_DOWN, COLOR_UP);
-                      const isSelected = selectedUid === uid;
-                      return (
-                        <circle
-                          key={reactKey}
-                          data-result-uid={uid}
-                          cx={cx}
-                          cy={cy}
-                          r={isSelected ? 5 : 3.5}
-                          fill={fill}
-                          stroke={isSelected ? "var(--primary)" : undefined}
-                          strokeWidth={isSelected ? 2 : 0}
-                          style={{ cursor: "pointer" }}
-                        >
-                          <title>
-                            {isSelected
-                              ? t("detail.chart.dotClickToClose")
-                              : t("detail.chart.dotClickForDetails")}
-                          </title>
-                        </circle>
-                      );
-                    }}
-                    activeDot={(props) => {
-                      const dotProps = props as {
-                        cx?: number;
-                        cy?: number;
-                        payload?: ChartPoint;
-                        key?: React.Key | null;
-                      };
-                      const { cx, cy, payload, key } = dotProps;
-                      const reactKey =
-                        key == null ? undefined : (key as React.Key);
-                      if (cx == null || cy == null || !payload?.uid) {
-                        return <g key={reactKey} />;
-                      }
-                      const uid = payload.uid;
-                      // Always cache the active-dot anchor so the pinned-result box
-                      // works even when per-point dots are off.
-                      dotPositions.current[uid] = { cx, cy };
-                      const fill = dotFillColor(payload.status, COLOR_DOWN, COLOR_UP);
-                      return (
-                        <circle
-                          key={reactKey}
-                          data-result-uid={uid}
-                          cx={cx}
-                          cy={cy}
-                          r={5}
-                          fill={fill}
-                          style={{ cursor: "pointer" }}
-                        />
-                      );
-                    }}
+                    dot={(props) => renderDot(props as ChartDotProps, COLOR_UP)}
+                    activeDot={(props) => renderActiveDot(props as ChartDotProps, COLOR_UP)}
                   />
                 )}
                 {isMultiSeries &&
@@ -1584,98 +1571,10 @@ export function ResponseTimeChart({
                         strokeWidth={2}
                         connectNulls={false}
                         isAnimationActive={false}
-                        dot={(props) => {
-                          // Same combined-total dot-density threshold as
-                          // single-series mode (totalPointCount / dotsEnabled),
-                          // except a failing point always renders regardless.
-                          const dotProps = props as {
-                            cx?: number;
-                            cy?: number;
-                            payload?: ChartPoint;
-                            key?: React.Key | null;
-                          };
-                          const {
-                            cx,
-                            cy,
-                            payload,
-                            key: reactKeyRaw,
-                          } = dotProps;
-                          const reactKey =
-                            reactKeyRaw == null
-                              ? undefined
-                              : (reactKeyRaw as React.Key);
-                          if (cx == null || cy == null || !payload?.uid) {
-                            return <g key={reactKey} />;
-                          }
-                          if (
-                            !dotsEnabled &&
-                            !isDownPoint(payload) &&
-                            payload.uid !== selectedUid
-                          ) {
-                            return <g key={reactKey} />;
-                          }
-                          const uid = payload.uid;
-                          dotPositions.current[uid] = { cx, cy };
-                          // Down results stay visible as red dots on
-                          // their line even though the line itself uses
-                          // the region color, not the status gradient.
-                          const fill = dotFillColor(payload.status, COLOR_DOWN, color);
-                          const isSelected = selectedUid === uid;
-                          return (
-                            <circle
-                              key={reactKey}
-                              data-result-uid={uid}
-                              cx={cx}
-                              cy={cy}
-                              r={isSelected ? 5 : 3.5}
-                              fill={fill}
-                              stroke={isSelected ? "var(--primary)" : undefined}
-                              strokeWidth={isSelected ? 2 : 0}
-                              style={{ cursor: "pointer" }}
-                            >
-                              <title>
-                                {isSelected
-                                  ? t("detail.chart.dotClickToClose")
-                                  : t("detail.chart.dotClickForDetails")}
-                              </title>
-                            </circle>
-                          );
-                        }}
-                        activeDot={(props) => {
-                          const dotProps = props as {
-                            cx?: number;
-                            cy?: number;
-                            payload?: ChartPoint;
-                            key?: React.Key | null;
-                          };
-                          const {
-                            cx,
-                            cy,
-                            payload,
-                            key: reactKeyRaw,
-                          } = dotProps;
-                          const reactKey =
-                            reactKeyRaw == null
-                              ? undefined
-                              : (reactKeyRaw as React.Key);
-                          if (cx == null || cy == null || !payload?.uid) {
-                            return <g key={reactKey} />;
-                          }
-                          const uid = payload.uid;
-                          dotPositions.current[uid] = { cx, cy };
-                          const fill = dotFillColor(payload.status, COLOR_DOWN, color);
-                          return (
-                            <circle
-                              key={reactKey}
-                              data-result-uid={uid}
-                              cx={cx}
-                              cy={cy}
-                              r={5}
-                              fill={fill}
-                              style={{ cursor: "pointer" }}
-                            />
-                          );
-                        }}
+                        // A failing point stays a red dot on its line, which
+                        // itself keeps the region color.
+                        dot={(props) => renderDot(props as ChartDotProps, color)}
+                        activeDot={(props) => renderActiveDot(props as ChartDotProps, color)}
                       />
                     );
                   })}

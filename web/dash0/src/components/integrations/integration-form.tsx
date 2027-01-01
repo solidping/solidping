@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -6,7 +6,6 @@ import type { TFunction } from "i18next";
 import { AgentTokensSection } from "@/components/integrations/a2a-agent-tokens";
 import {
   Check,
-  ChevronsUpDown,
   Copy,
   Loader2,
   MonitorSmartphone,
@@ -31,6 +30,7 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { integrationErrorMessage } from "@/lib/integration-test-message";
+import { SearchCombobox } from "@/components/integrations/search-combobox";
 import { IntegrationMaskedNote, isPermissionDenied } from "@/components/integrations/admin-only-note";
 import {
   Select,
@@ -39,7 +39,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Tooltip,
   TooltipContent,
@@ -2471,19 +2470,6 @@ function DiscordUserCombobox({
   onSelect: (user: DiscordDestinationUser) => void;
 }) {
   const { t } = useTranslation("integrations");
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const searchRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (open) {
-      setTimeout(() => searchRef.current?.focus(), 0);
-    }
-  }, [open]);
-
-  const filtered = users.filter((user) =>
-    user.name.toLowerCase().includes(search.toLowerCase()),
-  );
   const selected = users.find((user) => user.id === currentId);
 
   if (users.length === 0) {
@@ -2499,72 +2485,19 @@ function DiscordUserCombobox({
 
   return (
     <div className="space-y-1">
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            disabled={loading}
-            className="w-full justify-between font-normal text-sm"
-            data-testid="discord-user-combobox"
-          >
-            <span className={cn(!selected && "text-muted-foreground")}>
-              {selected
-                ? selected.name
-                : t("form.discordDmPlaceholder", "Select a member\u2026")}
-            </span>
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="p-0 w-[280px]" align="start">
-          <div className="flex items-center border-b px-3 py-2">
-            <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
-            <input
-              ref={searchRef}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("form.discordDmSearchPlaceholder", "Search members\u2026")}
-              className="flex h-8 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-              data-testid="discord-user-search"
-            />
-          </div>
-          <div className="max-h-56 overflow-y-auto p-1">
-            {filtered.length === 0 ? (
-              <div className="px-3 py-2 text-sm text-muted-foreground">
-                {t("form.discordDmNoneFound", "No members found")}
-              </div>
-            ) : (
-              filtered.map((user) => (
-                <button
-                  key={user.id}
-                  type="button"
-                  role="option"
-                  aria-selected={user.id === currentId}
-                  className={cn(
-                    "flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent cursor-pointer",
-                    user.id === currentId && "bg-accent",
-                  )}
-                  onClick={() => {
-                    onSelect(user);
-                    setOpen(false);
-                    setSearch("");
-                  }}
-                  data-testid={`discord-user-option-${user.id}`}
-                >
-                  <Check
-                    className={cn(
-                      "mt-0.5 h-4 w-4 shrink-0",
-                      user.id === currentId ? "opacity-100" : "opacity-0",
-                    )}
-                  />
-                  <div className="font-medium">{user.name}</div>
-                </button>
-              ))
-            )}
-          </div>
-        </PopoverContent>
-      </Popover>
+      <SearchCombobox
+        items={users}
+        currentId={currentId}
+        onSelect={onSelect}
+        searchTexts={(user) => [user.name]}
+        renderItem={(user) => <div className="font-medium">{user.name}</div>}
+        label={selected?.name ?? t("form.discordDmPlaceholder", "Select a member\u2026")}
+        placeholder={!selected}
+        searchPlaceholder={t("form.discordDmSearchPlaceholder", "Search members\u2026")}
+        noneFound={t("form.discordDmNoneFound", "No members found")}
+        testIdPrefix="discord-user"
+        disabled={loading}
+      />
       {loading && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="h-3 w-3 animate-spin" />
@@ -2587,19 +2520,6 @@ function DiscordChannelCombobox({
   onSelect,
 }: DiscordChannelComboboxProps) {
   const { t } = useTranslation("integrations");
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const searchRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (open) {
-      setTimeout(() => searchRef.current?.focus(), 0);
-    }
-  }, [open]);
-
-  const filtered = channels.filter((ch) =>
-    ch.name.toLowerCase().includes(search.toLowerCase()),
-  );
   const selected = channels.find((ch) => ch.id === currentId);
 
   if (channels.length === 0) {
@@ -2614,69 +2534,18 @@ function DiscordChannelCombobox({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          className="w-full justify-between font-normal text-sm"
-          data-testid="discord-channel-combobox"
-        >
-          <span className={cn(!selected && "text-muted-foreground")}>
-            {selected ? `#${selected.name}` : t("form.pickChannel", "Pick a channel…")}
-          </span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="p-0 w-[280px]" align="start">
-        <div className="flex items-center border-b px-3 py-2">
-          <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
-          <input
-            ref={searchRef}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("form.searchChannelsPlaceholder", "Search channels…")}
-            className="flex h-8 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-            data-testid="discord-channel-search"
-          />
-        </div>
-        <div className="max-h-56 overflow-y-auto p-1">
-          {filtered.length === 0 ? (
-            <div className="px-3 py-2 text-sm text-muted-foreground">
-              {t("form.noChannelsFound", "No channels found")}
-            </div>
-          ) : (
-            filtered.map((ch) => (
-              <button
-                key={ch.id}
-                type="button"
-                role="option"
-                aria-selected={ch.id === currentId}
-                className={cn(
-                  "flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent cursor-pointer",
-                  ch.id === currentId && "bg-accent",
-                )}
-                onClick={() => {
-                  onSelect(ch);
-                  setOpen(false);
-                  setSearch("");
-                }}
-                data-testid={`discord-channel-option-${ch.id}`}
-              >
-                <Check
-                  className={cn(
-                    "mt-0.5 h-4 w-4 shrink-0",
-                    ch.id === currentId ? "opacity-100" : "opacity-0",
-                  )}
-                />
-                <div className="font-medium">#{ch.name}</div>
-              </button>
-            ))
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+    <SearchCombobox
+      items={channels}
+      currentId={currentId}
+      onSelect={onSelect}
+      searchTexts={(ch) => [ch.name]}
+      renderItem={(ch) => <div className="font-medium">#{ch.name}</div>}
+      label={selected ? `#${selected.name}` : t("form.pickChannel", "Pick a channel…")}
+      placeholder={!selected}
+      searchPlaceholder={t("form.searchChannelsPlaceholder", "Search channels…")}
+      noneFound={t("form.noChannelsFound", "No channels found")}
+      testIdPrefix="discord-channel"
+    />
   );
 }
 
@@ -3343,20 +3212,6 @@ interface SlackChannelComboboxProps {
 
 function SlackChannelCombobox({ channels, currentId, onSelect }: SlackChannelComboboxProps) {
   const { t } = useTranslation("integrations");
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const searchRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (open) {
-      setTimeout(() => searchRef.current?.focus(), 0);
-    }
-  }, [open]);
-
-  const filtered = channels.filter((ch) =>
-    ch.name.toLowerCase().includes(search.toLowerCase()),
-  );
-
   const selected = channels.find((ch) => ch.id === currentId);
   const label = selected ? `#${selected.name}` : t("form.pickChannel", "Pick a channel…");
 
@@ -3370,80 +3225,35 @@ function SlackChannelCombobox({ channels, currentId, onSelect }: SlackChannelCom
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          className="w-full justify-between font-normal text-sm"
-          data-testid="slack-channel-combobox"
-        >
-          <span className={cn(!selected && "text-muted-foreground")}>{label}</span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="p-0 w-[280px]" align="start">
-        <div className="flex items-center border-b px-3 py-2">
-          <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
-          <input
-            ref={searchRef}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("form.searchChannelsPlaceholder", "Search channels…")}
-            className="flex h-8 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-            data-testid="slack-channel-search"
-          />
-        </div>
-        <div className="max-h-56 overflow-y-auto p-1">
-          {filtered.length === 0 ? (
-            <div className="px-3 py-2 text-sm text-muted-foreground">{t("form.noChannelsFound", "No channels found")}</div>
-          ) : (
-            filtered.map((ch) => (
-              <button
-                key={ch.id}
-                type="button"
-                role="option"
-                aria-selected={ch.id === currentId}
-                className={cn(
-                  "flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent cursor-pointer",
-                  ch.id === currentId && "bg-accent",
-                )}
-                onClick={() => {
-                  onSelect(ch);
-                  setOpen(false);
-                  setSearch("");
-                }}
-                data-testid={`slack-channel-option-${ch.id}`}
-              >
-                <Check
-                  className={cn(
-                    "mt-0.5 h-4 w-4 shrink-0",
-                    ch.id === currentId ? "opacity-100" : "opacity-0",
-                  )}
-                />
-                <div>
-                  <div className="font-medium">#{ch.name}</div>
-                  {ch.isPrivate && (
-                    <div className="text-xs text-muted-foreground">
-                      {t("form.slackChannelPrivate", "Private")}
-                    </div>
-                  )}
-                  {!ch.isMember && (
-                    <div className="text-xs text-amber-600">
-                      {t(
-                        "form.slackBotNotInChannel",
-                        "Bot not in channel — run /invite @solidping first",
-                      )}
-                    </div>
-                  )}
-                </div>
-              </button>
-            ))
+    <SearchCombobox
+      items={channels}
+      currentId={currentId}
+      onSelect={onSelect}
+      searchTexts={(ch) => [ch.name]}
+      renderItem={(ch) => (
+        <div>
+          <div className="font-medium">#{ch.name}</div>
+          {ch.isPrivate && (
+            <div className="text-xs text-muted-foreground">
+              {t("form.slackChannelPrivate", "Private")}
+            </div>
+          )}
+          {!ch.isMember && (
+            <div className="text-xs text-amber-600">
+              {t(
+                "form.slackBotNotInChannel",
+                "Bot not in channel — run /invite @solidping first",
+              )}
+            </div>
           )}
         </div>
-      </PopoverContent>
-    </Popover>
+      )}
+      label={label}
+      placeholder={!selected}
+      searchPlaceholder={t("form.searchChannelsPlaceholder", "Search channels…")}
+      noneFound={t("form.noChannelsFound", "No channels found")}
+      testIdPrefix="slack-channel"
+    />
   );
 }
 
@@ -3475,22 +3285,6 @@ function SlackUserCombobox({
   loading = false,
 }: SlackUserComboboxProps) {
   const { t } = useTranslation("integrations");
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const searchRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (open) {
-      setTimeout(() => searchRef.current?.focus(), 0);
-    }
-  }, [open]);
-
-  const filtered = users.filter(
-    (u) =>
-      (u.realName || u.name).toLowerCase().includes(search.toLowerCase()) ||
-      u.name.toLowerCase().includes(search.toLowerCase()),
-  );
-
   const selected = users.find((u) => u.id === currentId);
   const hasFallback = Boolean(currentId) && Boolean(fallbackLabel);
   const label = selected
@@ -3506,70 +3300,20 @@ function SlackUserCombobox({
 
   return (
     <div className="space-y-1">
-      <Popover open={open} onOpenChange={(next) => !disabled && setOpen(next)}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            disabled={disabled}
-            className="w-full justify-between font-normal text-sm"
-            data-testid="slack-user-combobox"
-          >
-            <span className={cn(isMuted && "text-muted-foreground")}>{label}</span>
-            {loading ? (
-              <Loader2 className="ml-2 h-4 w-4 shrink-0 animate-spin" />
-            ) : (
-              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-            )}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="p-0 w-[280px]" align="start">
-          <div className="flex items-center border-b px-3 py-2">
-            <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
-            <input
-              ref={searchRef}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("form.searchPeoplePlaceholder", "Search people…")}
-              className="flex h-8 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-              data-testid="slack-user-search"
-            />
-          </div>
-          <div className="max-h-56 overflow-y-auto p-1">
-            {filtered.length === 0 ? (
-              <div className="px-3 py-2 text-sm text-muted-foreground">{t("form.noPeopleFound", "No people found")}</div>
-            ) : (
-              filtered.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  role="option"
-                  aria-selected={u.id === currentId}
-                  className={cn(
-                    "flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent cursor-pointer",
-                    u.id === currentId && "bg-accent",
-                  )}
-                  onClick={() => {
-                    onSelect(u);
-                    setOpen(false);
-                    setSearch("");
-                  }}
-                  data-testid={`slack-user-option-${u.id}`}
-                >
-                  <Check
-                    className={cn(
-                      "mt-0.5 h-4 w-4 shrink-0",
-                      u.id === currentId ? "opacity-100" : "opacity-0",
-                    )}
-                  />
-                  <div className="font-medium">@{u.realName || u.name}</div>
-                </button>
-              ))
-            )}
-          </div>
-        </PopoverContent>
-      </Popover>
+      <SearchCombobox
+        items={users}
+        currentId={currentId}
+        onSelect={onSelect}
+        searchTexts={(u) => [u.realName || u.name, u.name]}
+        renderItem={(u) => <div className="font-medium">@{u.realName || u.name}</div>}
+        label={label}
+        placeholder={isMuted}
+        searchPlaceholder={t("form.searchPeoplePlaceholder", "Search people…")}
+        noneFound={t("form.noPeopleFound", "No people found")}
+        testIdPrefix="slack-user"
+        disabled={disabled}
+        loading={loading}
+      />
       {showNotInWorkspaceHint && (
         <p
           className="text-xs text-muted-foreground"

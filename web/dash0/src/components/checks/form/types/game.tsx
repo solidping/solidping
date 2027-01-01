@@ -12,6 +12,8 @@ import {
 import type { CheckTypeModule } from "./index";
 import type { CheckConfig, CheckTypeFieldsProps, FieldErrors } from "./common";
 import { getConfigField, validationMessage } from "./common";
+import { HostPortField } from "./host-port-field";
+import { TextField } from "./text-field";
 import { useCheckFormFields } from "./context";
 
 const hostRequired = (host: string): FieldErrors =>
@@ -49,27 +51,12 @@ function A2sFields({ state, onChange }: CheckTypeFieldsProps<A2sState>) {
   const { t } = useTranslation("checks");
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input
-            id="host"
-            type="text"
-            placeholder="game.example.com"
-            value={state.host}
-            onChange={(e) => onChange({ ...state, host: e.target.value })}
-            className="flex-1"
-          />
-          <Input
-            id="port"
-            type="number"
-            placeholder="27015"
-            value={state.port}
-            onChange={(e) => onChange({ ...state, port: e.target.value })}
-            className="w-24"
-          />
-        </div>
-      </div>
+      <HostPortField
+        state={state}
+        onChange={onChange}
+        hostPlaceholder="game.example.com"
+        portPlaceholder="27015"
+      />
       <div className="flex gap-4">
         <div className="space-y-2 flex-1">
           <Label htmlFor="minPlayers">{t("game.minPlayersOptional")}</Label>
@@ -138,27 +125,12 @@ function MinecraftFields({
   const { t } = useTranslation("checks");
   return (
     <>
-      <div className="space-y-2">
-        <Label>{t("form.host")}</Label>
-        <div className="flex gap-2">
-          <Input
-            id="host"
-            type="text"
-            placeholder="play.example.com"
-            value={state.host}
-            onChange={(e) => onChange({ ...state, host: e.target.value })}
-            className="flex-1"
-          />
-          <Input
-            id="port"
-            type="number"
-            placeholder={state.edition === "bedrock" ? "19132" : "25565"}
-            value={state.port}
-            onChange={(e) => onChange({ ...state, port: e.target.value })}
-            className="w-24"
-          />
-        </div>
-      </div>
+      <HostPortField
+        state={state}
+        onChange={onChange}
+        hostPlaceholder="play.example.com"
+        portPlaceholder={state.edition === "bedrock" ? "19132" : "25565"}
+      />
       <div className="space-y-2">
         <Label htmlFor="edition">{t("game.edition")}</Label>
         <Select
@@ -262,17 +234,15 @@ function PterodactylFields({ state, onChange }: CheckTypeFieldsProps<Pterodactyl
   const hasStoredKey = configPrivateKeys?.includes("apiKey") ?? false;
   return (
     <>
-      <div className="space-y-2">
-        <Label htmlFor="url">{t("game.panelUrl")}</Label>
-        <Input
-          id="url"
-          type="url"
-          placeholder="https://panel.example.com"
-          value={state.url}
-          onChange={(e) => onChange({ ...state, url: e.target.value })}
-          data-testid="pterodactyl-url-input"
-        />
-      </div>
+      <TextField
+        id="url"
+        label={t("game.panelUrl")}
+        type="url"
+        placeholder="https://panel.example.com"
+        value={state.url}
+        data-testid="pterodactyl-url-input"
+        onChange={(url) => onChange({ ...state, url })}
+      />
       <div className="space-y-2">
         <Label htmlFor="apiKey">{t("game.apiKey")}</Label>
         <Input
