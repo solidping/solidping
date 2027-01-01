@@ -11,8 +11,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
+	"github.com/fclairamb/solidping/server/internal/handlers/usernotifications"
 )
 
 // People from outside the domains of the organization (spec 2026-12-31-01),
@@ -34,10 +36,10 @@ type contractorEnv struct {
 	danaToken string
 }
 
-func newContractorEnv(t *testing.T) *contractorEnv {
+func newContractorEnv(t *testing.T, configure ...func(*config.Config)) *contractorEnv {
 	t.Helper()
 
-	env := &contractorEnv{managedEnv: newManagedEnv(t)}
+	env := &contractorEnv{managedEnv: newManagedEnv(t, configure...)}
 	env.dana = env.newMember(contractorEmail, models.MemberRoleUser)
 	env.setPassword(env.dana)
 
@@ -366,6 +368,48 @@ func TestSSOLimitedSession(t *testing.T) {
 	// The password still opens all of it.
 	env.requireStatus(http.StatusOK, http.MethodGet, "/api/v1/orgs/studio/checks",
 		env.signInWithPassword(contractorEmail, "studio"), nil)
+}
+
+// A linked Telegram account signs in to the whole account (GHSA-247m-xrhw-r5jc).
+// dana has no password, so only the limit of the session refuses the link.
+func TestSSOLimitedSessionLinksNoTelegramAccount(t *testing.T) {
+	t.Parallel()
+
+	for name, loginEnabled := range map[string]bool{"sign-in on": true, "sign-in off": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := require.New(t)
+			env := newContractorEnv(t, func(cfg *config.Config) {
+				cfg.Telegram = config.TelegramConfig{
+					BotToken: "123456789:AAtest", BotUsername: "acme_bot", WebhookSecret: "secret",
+					BaseURL: "http://127.0.0.1:1", LoginEnabled: loginEnabled,
+				}
+				// Off by default next to another way to sign in.
+				cfg.Auth.LocalLoginEnabled = true
+			})
+			r.Equal(loginEnabled, env.server.config.Telegram.LoginActive())
+
+			otherWay := env.signInWithPassword(contractorEmail, env.org.Slug)
+			r.NoError(env.server.dbService.UpdateUser(t.Context(), env.dana.UID, &models.UserUpdate{PasswordHash: new("")}))
+
+			links := func() int {
+				entries, err := env.server.dbService.ListStateEntries(
+					t.Context(), nil, usernotifications.TelegramLinkStatePrefix)
+				r.NoError(err)
+
+				return len(entries)
+			}
+
+			path := "/api/v1/orgs/" + env.org.Slug + "/users/me/telegram/link"
+			env.requireLimited(http.MethodPost, path, env.limitedToken(), nil)
+			r.Zero(links())
+
+			// The same person, signed in another way.
+			out := env.requireStatus(http.StatusCreated, http.MethodPost, path, otherWay, nil)
+			r.Contains(out["url"], "https://t.me/acme_bot?start=")
+			r.Equal(1, links())
+		})
+	}
 }
 
 // A command line signed in from a limited session gets a token of its

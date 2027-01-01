@@ -185,11 +185,14 @@ const (
 )
 
 // limitedOrgForbiddenRoutes are the routes of an organization that change the
-// account: a Discord identity signs in to all of it.
+// account: a linked Discord or Telegram account signs in to all of it. Telegram
+// is refused with Sign in with Telegram off too: a chat linked today signs in
+// the day it is turned on.
 //
 //nolint:gochecknoglobals // Effectively a constant table; Go has no const slices.
 var limitedOrgForbiddenRoutes = []demoAllowedRoute{
 	{http.MethodPost, ImpersonationPatternDiscordLink},
+	{http.MethodPost, ImpersonationPatternTelegramLink},
 }
 
 // IsLimitedSessionRoute reports whether a limited session may use a route.
@@ -282,7 +285,8 @@ func (r *MeResponse) hideOthers() *MeResponse {
 }
 
 // refuseLimitedChange refuses a limited session a change of how the account
-// signs in, on a route that also changes harmless things.
+// signs in: on a route that also changes harmless things, and wherever a sign-in
+// factor is added (reauthenticateForFactor).
 func (s *Service) refuseLimitedChange(ctx context.Context, user *models.User, claims *Claims) error {
 	limit, err := s.sessionLimitOf(ctx, user, claims.sessionSignIn())
 	if err != nil {

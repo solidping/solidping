@@ -261,7 +261,16 @@ func (s *Service) verifyCurrentPassword(ctx context.Context, user *models.User, 
 // reauthenticateForFactor is the proof every route that adds or replaces a
 // sign-in factor asks for: the current password when the account has one,
 // otherwise a primary sign-in within reauthSignInWindow.
+//
+// A limited session adds none, whatever it proves: the factor would sign in to
+// the whole account. IsLimitedSessionRoute refuses those routes already; this is
+// for the one somebody forgets there. It comes first, so that a refused session
+// spends no password attempt.
 func (s *Service) reauthenticateForFactor(ctx context.Context, user *models.User, currentPassword *string) error {
+	if err := s.refuseLimitedChange(ctx, user, callerClaims(ctx)); err != nil {
+		return err
+	}
+
 	if userHasPassword(user) {
 		return s.verifyCurrentPassword(ctx, user, currentPassword)
 	}
@@ -365,6 +374,9 @@ func WriteReauthError(
 	case errors.Is(err, ErrReauthenticationRequired):
 		return true, handler.WriteErrorErr(writer, request, http.StatusForbidden, base.ErrorCodeReauthenticationRequired,
 			"Sign in again to make this change", err)
+	case errors.Is(err, ErrSSOSessionLimited):
+		return true, handler.WriteErrorErr(writer, request, http.StatusForbidden, base.ErrorCodeSSOSessionLimited,
+			SSOSessionLimitedMessage, err)
 	case errors.Is(err, ErrRateLimited):
 		return true, handler.WriteErrorErr(writer, request, http.StatusTooManyRequests, base.ErrorCodeRateLimited,
 			"Too many attempts, please try again later", err)

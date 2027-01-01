@@ -37,7 +37,7 @@ type viewerEnv struct {
 	viewerUser  *models.User
 }
 
-func newViewerEnv(t *testing.T) *viewerEnv {
+func newViewerEnv(t *testing.T, configure ...func(*config.Config)) *viewerEnv {
 	t.Helper()
 	r := require.New(t)
 	ctx := context.Background()
@@ -46,6 +46,10 @@ func newViewerEnv(t *testing.T) *viewerEnv {
 	cfg.Database.Type = dbTypeSQLiteMemory
 	cfg.Auth.AccessTokenExpiry = time.Hour
 	cfg.Auth.RefreshTokenExpiry = 24 * time.Hour
+
+	for _, change := range configure {
+		change(cfg)
+	}
 
 	server, err := NewServer(ctx, cfg)
 	r.NoError(err)

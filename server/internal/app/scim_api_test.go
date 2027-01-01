@@ -12,6 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/email"
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
@@ -38,10 +39,10 @@ type scimEnv struct {
 	token      string
 }
 
-func newSCIMEnv(t *testing.T) *scimEnv {
+func newSCIMEnv(t *testing.T, configure ...func(*config.Config)) *scimEnv {
 	t.Helper()
 
-	env := &scimEnv{teamEnv: &teamEnv{viewerEnv: newViewerEnv(t)}}
+	env := &scimEnv{teamEnv: &teamEnv{viewerEnv: newViewerEnv(t, configure...)}}
 	env.owner = env.newMember("owner@acme.com", models.MemberRoleOwner)
 	env.ownerToken = mintTestToken(t, env.server, env.owner.UID, env.org.Slug, string(models.MemberRoleOwner), false)
 

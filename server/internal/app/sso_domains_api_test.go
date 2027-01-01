@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/idp"
 )
@@ -23,10 +24,10 @@ type ssoEnv struct {
 	zone  map[string][]string
 }
 
-func newSSOEnv(t *testing.T) *ssoEnv {
+func newSSOEnv(t *testing.T, configure ...func(*config.Config)) *ssoEnv {
 	t.Helper()
 
-	env := &ssoEnv{scimEnv: newSCIMEnv(t), zone: map[string][]string{}}
+	env := &ssoEnv{scimEnv: newSCIMEnv(t, configure...), zone: map[string][]string{}}
 	env.server.sso.Resolver = &idp.Resolver{
 		LookupNS: func(context.Context, string) ([]string, error) { return []string{"ns1.acme.com"}, nil },
 		AskServer: func(_ context.Context, _, name string) ([]string, error) {
