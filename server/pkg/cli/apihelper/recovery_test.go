@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/pkg/cli/config"
+	"github.com/fclairamb/solidping/server/pkg/client"
 )
 
 // jwtExpiring builds an unsigned JWT whose exp claim is at.
@@ -219,6 +220,19 @@ func TestAutoLoginFailures(t *testing.T) {
 		token, err := helper.TryAuthRecovery(t.Context())
 		require.NoError(t, err)
 		require.Equal(t, fresh, token)
+	})
+
+	// Without this the CLI would ask for a password that is refused anyway.
+	t.Run("recovery stops when the account has too many attempts", func(t *testing.T) {
+		t.Parallel()
+
+		srv := authServer(t, nil, http.StatusTooManyRequests)
+		helper := NewHelper(&config.Config{URL: srv.URL, Org: "acme", Auth: creds},
+			filepath.Join(t.TempDir(), "t.json"), false)
+
+		_, err := helper.TryAuthRecovery(t.Context())
+		require.ErrorIs(t, err, client.ErrTooManyAttempts)
+		require.ErrorContains(t, err, "/d/forgot-password")
 	})
 }
 
