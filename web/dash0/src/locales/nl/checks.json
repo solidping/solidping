@@ -480,7 +480,37 @@
     "lookupMethodRdap": "Alleen RDAP",
     "lookupMethodWhois": "Alleen WHOIS",
     "lookupMethodHelp": "Automatisch probeert eerst RDAP en bij elke fout WHOIS. Alleen RDAP en Alleen WHOIS proberen nooit de andere methode.",
-    "invalidFields": "Sommige velden zijn niet geldig: {{fields}}"
+    "invalidFields": "Sommige velden zijn niet geldig: {{fields}}",
+    "heartbeat": {
+      "mode": "Wanneer het signaal wordt verwacht",
+      "modeInterval": "Met een vast interval",
+      "modeCron": "Op vaste tijden (cron)",
+      "cron": "Cron-expressie",
+      "cronHelp": "Minuut, uur, dag van de maand, maand, dag van de week. Ook @hourly, @daily, @weekly en @monthly.",
+      "timezone": "Tijdzone",
+      "timezoneSearch": "Zoek een tijdzone…",
+      "timezoneEmpty": "Geen tijdzone gevonden",
+      "presets": {
+        "hourly": "Elk uur",
+        "daily": "Elke dag om 03:00",
+        "weekdays": "Maandag tot en met vrijdag om 03:00",
+        "weekly": "Elke maandag om 03:00",
+        "monthly": "De 1e van elke maand om 03:00"
+      },
+      "grace": "Respijttijd",
+      "graceHelp": "Hoe laat het signaal mag zijn vóór de melding.",
+      "graceInvalid": "De respijttijd moet tussen 0 en 366 dagen liggen",
+      "maxRun": "Maximale looptijd",
+      "maxRunHelp": "Hoe lang een run mag duren na het startsignaal.",
+      "maxRunInvalid": "De maximale looptijd moet tussen 1 seconde en 366 dagen liggen",
+      "none": "Geen",
+      "next": "Volgende verwachte signalen ({{timezone}})",
+      "alertAt": "Melding op {{time}}",
+      "previewFailed": "De volgende tijden konden niet worden berekend",
+      "intervalGraceHint": "Het signaal wordt binnen dit interval verwacht. De melding komt aan het einde van de respijttijd.",
+      "incidentNote": "Het incident wordt geopend aan het einde van de respijttijd en gesloten bij het eerste goede signaal.",
+      "incidentSummary": "opent aan het einde van de respijttijd, sluit bij het eerste goede signaal"
+    }
   },
   "types": {
     "http": "HTTP",
@@ -1042,7 +1072,18 @@
     "copyCurl": "Kopiëren als cURL",
     "curlCopied": "Verzoek gekopieerd als cURL",
     "curlCopiedPlaceholders": "Verzoek gekopieerd als cURL. Geheimen zijn vervangen door tijdelijke aanduidingen.",
-    "copyCurlFailed": "Kan het verzoek niet kopiëren"
+    "copyCurlFailed": "Kan het verzoek niet kopiëren",
+    "heartbeat": {
+      "lastSignal": "Laatste signaal",
+      "signalAgo": "Signaal <time/>",
+      "expectedAt": "Volgend signaal verwacht",
+      "alertAt": "Melding als er niets is vóór",
+      "late": "Signaal te laat",
+      "runningSince": "Bezig sinds",
+      "runningUntil": "Bezig tot uiterlijk",
+      "timezone": "Tijden in {{timezone}}",
+      "expectedColumn": "Verwacht om"
+    }
   },
   "endpoints": {
     "heartbeat": {

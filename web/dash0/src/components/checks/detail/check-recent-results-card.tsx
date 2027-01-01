@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import type { OrgResult, RegionDefinition } from "@/api/hooks";
 import { ARCHIVE_MAX_RESULTS, type ArchiveHint } from "@/lib/chart-window";
 import { formatResultTime } from "@/lib/check-detail-format";
+import { formatSignalTime } from "@/lib/heartbeat-schedule";
 import { useOpenResultState } from "@/lib/check-view";
 import { regionDisplayLabel } from "@/lib/region-label";
 import { resultAgentName, showResultAgent } from "@/lib/result-agent";
@@ -42,6 +43,7 @@ export function CheckRecentResultsCard({
   checkUid,
   tableRows,
   isPassiveCheck,
+  timezone,
   resultStatus,
   onToggleFailuresOnly,
   observedRegions,
@@ -60,6 +62,9 @@ export function CheckRecentResultsCard({
   tableRows: OrgResult[] | undefined;
   /** Passive checks badge the scheduler's evaluation rows. */
   isPassiveCheck: boolean;
+  /** The timezone of the cron of a heartbeat: adds the time each signal was
+   * expected at. */
+  timezone?: string;
   resultStatus: "down" | undefined;
   onToggleFailuresOnly: () => void;
   observedRegions: string[];
@@ -74,7 +79,7 @@ export function CheckRecentResultsCard({
   archivedProbeEmpty: boolean;
   onShowArchived: () => void;
 }) {
-  const { t } = useTranslation(["checks", "common"]);
+  const { t, i18n } = useTranslation(["checks", "common"]);
   const navigate = useNavigate();
   const openResultState = useOpenResultState();
   const setRegion = onRegionChange;
@@ -180,6 +185,11 @@ export function CheckRecentResultsCard({
             <TableHeader>
               <TableRow>
                 <TableHead>{t("checks:detail.results.time")}</TableHead>
+                {timezone && (
+                  <TableHead data-testid="results-expected-head">
+                    {t("checks:detail.heartbeat.expectedColumn")}
+                  </TableHead>
+                )}
                 <TableHead>{t("checks:detail.results.status")}</TableHead>
                 <TableHead>{t("checks:detail.results.duration")}</TableHead>
                 <TableHead>{t("checks:detail.results.region")}</TableHead>
@@ -223,6 +233,13 @@ export function CheckRecentResultsCard({
                         ? formatResultTime(result.periodStart)
                         : "-"}
                     </TableCell>
+                    {timezone && (
+                      <TableCell className="text-sm" data-testid={`result-expected-${result.uid}`}>
+                        {typeof result.output?.expectedAt === "string"
+                          ? formatSignalTime(result.output.expectedAt, i18n.language, timezone)
+                          : "-"}
+                      </TableCell>
+                    )}
                     <TableCell>
                       {/* Wraps rather than truncates on a narrow screen: the
                           badge sits under the status badge instead of forcing

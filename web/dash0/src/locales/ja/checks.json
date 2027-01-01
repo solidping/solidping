@@ -470,7 +470,37 @@
     "lookupMethodRdap": "RDAP のみ",
     "lookupMethodWhois": "WHOIS のみ",
     "lookupMethodHelp": "自動ではまず RDAP を試し、失敗時は WHOIS にフォールバックします。「RDAP のみ」と「WHOIS のみ」はフォールバックしません。",
-    "invalidFields": "無効なフィールドがあります: {{fields}}"
+    "invalidFields": "無効なフィールドがあります: {{fields}}",
+    "heartbeat": {
+      "mode": "シグナルの予定",
+      "modeInterval": "一定の間隔",
+      "modeCron": "決まった時刻（cron）",
+      "cron": "cron 式",
+      "cronHelp": "分、時、日、月、曜日。@hourly、@daily、@weekly、@monthly も使えます。",
+      "timezone": "タイムゾーン",
+      "timezoneSearch": "タイムゾーンを検索…",
+      "timezoneEmpty": "タイムゾーンが見つかりません",
+      "presets": {
+        "hourly": "毎時",
+        "daily": "毎日 03:00",
+        "weekdays": "月曜から金曜の 03:00",
+        "weekly": "毎週月曜 03:00",
+        "monthly": "毎月 1 日 03:00"
+      },
+      "grace": "猶予時間",
+      "graceHelp": "アラートの前に許容するシグナルの遅れ。",
+      "graceInvalid": "猶予時間は 0 から 366 日の間で指定してください",
+      "maxRun": "最長実行時間",
+      "maxRunHelp": "開始シグナルの後、実行が続いてよい時間。",
+      "maxRunInvalid": "最長実行時間は 1 秒から 366 日の間で指定してください",
+      "none": "なし",
+      "next": "次に予定されているシグナル（{{timezone}}）",
+      "alertAt": "アラート: {{time}}",
+      "previewFailed": "次の時刻を計算できませんでした",
+      "intervalGraceHint": "シグナルはこの間隔内に届く予定です。アラートは猶予時間の終わりに送られます。",
+      "incidentNote": "インシデントは猶予時間の終わりに開き、最初の正常なシグナルで閉じます。",
+      "incidentSummary": "猶予時間の終わりに開き、最初の正常なシグナルで閉じる"
+    }
   },
   "types": {
     "http": "HTTP",
@@ -1025,7 +1055,18 @@
     "copyCurl": "cURL としてコピー",
     "curlCopied": "リクエストを cURL としてコピーしました",
     "curlCopiedPlaceholders": "リクエストを cURL としてコピーしました。シークレットはプレースホルダーに置き換えられています。",
-    "copyCurlFailed": "リクエストをコピーできませんでした"
+    "copyCurlFailed": "リクエストをコピーできませんでした",
+    "heartbeat": {
+      "lastSignal": "最後のシグナル",
+      "signalAgo": "シグナル <time/>",
+      "expectedAt": "次のシグナルの予定",
+      "alertAt": "届かない場合のアラート",
+      "late": "シグナルの遅れ",
+      "runningSince": "実行開始",
+      "runningUntil": "実行の期限",
+      "timezone": "時刻は {{timezone}}",
+      "expectedColumn": "予定時刻"
+    }
   },
   "endpoints": {
     "heartbeat": {

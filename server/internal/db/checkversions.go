@@ -36,7 +36,7 @@ const eventPayloadVersionKey = "version"
 func CheckDefinitionTouched(update *models.CheckUpdate) bool {
 	return update.CheckGroupUID != nil || update.Name != nil || update.Slug != nil ||
 		update.Description != nil || update.Type != nil || update.Config != nil ||
-		update.Enabled != nil || update.Period != nil || placementTouched(update)
+		update.Enabled != nil || update.Period != nil || update.Heartbeat != nil || placementTouched(update)
 }
 
 func placementTouched(update *models.CheckUpdate) bool {

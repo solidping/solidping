@@ -42,6 +42,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { QueryErrorView } from "@/components/shared/error-views";
 import { isPassiveCheckType } from "@/lib/check-scheduling";
 import { CheckPublicationHint } from "@/components/checks/check-publication-hint";
+import { HeartbeatStatusCard } from "@/components/checks/heartbeat-status-card";
 import { CheckSummaryCards } from "@/components/checks/check-summary-cards";
 import { ResponseTimeChart } from "@/components/checks/response-time-chart";
 import { AvailabilityTable } from "@/components/checks/availability-table";
@@ -627,6 +628,8 @@ function CheckDetailPage() {
         totalIncidents={incidents?.total ?? incidents?.data?.length ?? 0}
       />
 
+      {check.type === "heartbeat" && <HeartbeatStatusCard check={check} />}
+
       {/* Chart view switch (HTTP only): response time or phase timing. */}
       {check.type === "http" && (
         <div className="flex justify-end">
@@ -819,6 +822,7 @@ function CheckDetailPage() {
         checkUid={checkUid}
         tableRows={tableRows}
         isPassiveCheck={isPassiveCheck}
+        timezone={check.schedule?.timezone}
         resultStatus={resultStatus}
         onToggleFailuresOnly={toggleFailuresOnly}
         observedRegions={observedRegions}

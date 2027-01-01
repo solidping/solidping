@@ -2673,7 +2673,7 @@ valeurs) des en-têtes retenus sont listés dans la sortie
 
 ### Heartbeat {#heartbeat}
 
-Surveillance passive qui attend des pings entrants à intervalles réguliers. Au lieu de
+Surveillance passive qui attend des pings entrants, à intervalles réguliers ou aux heures d'une expression cron. Au lieu de
 SolidPing vérifiant un service, c'est le service qui ping SolidPing pour signaler qu'il est
 vivant.
 
@@ -2686,8 +2686,11 @@ comme métriques. Voir [Appareils embarqués (TCP/UDP)](./embedded-push.md).
 | Option | Description | Défaut |
 |--------|-------------|---------|
 | Période | Intervalle de ping attendu | `60s` |
+| Planification | Une [expression cron et son fuseau horaire](#heartbeat-schedule), à la place de la période | Aucune |
+| Délai de grâce | Le retard accepté avant l'alerte | Aucun |
+| Durée maximale | Le temps qu'une exécution peut durer après son ping `running` | 2× la période, ou la fin du délai de grâce de la prochaine occurrence avec une planification |
 
-Il n'y a pas de réglage de grâce séparé. La règle est :
+Sans planification ni délai de grâce, la règle est :
 
 - le contrôle est **disponible** tant que le dernier battement a au plus **1× la période** ;
 - un battement `running` (une tâche qui a dit « j'ai démarré ») a droit à **2× la période**
@@ -2710,6 +2713,63 @@ acceptée et ignorée.
 Les métadonnées de l'appelant de chaque ping (en-tête User-Agent, IP source et méthode HTTP)
 sont enregistrées et montrées sur la page de détail du résultat de ce ping — utile pour
 confirmer quel script ou hôte ping réellement le contrôle.
+
+#### À heures fixes, avec une expression cron {#heartbeat-schedule}
+
+*Depuis v0.82.* Une tâche qui tourne du lundi au vendredi n'a pas d'intervalle régulier.
+Choisissez **À heures fixes (cron)** dans la section de planification et écrivez l'expression de
+la tâche : le formulaire montre les cinq prochains signaux attendus et l'heure de l'alerte de
+chacun.
+
+- **Expression** : cinq champs (minute, heure, jour du mois, mois, jour de la semaine), avec des
+  noms (`MON`, `JAN`), des listes, des plages et des pas, ou `@hourly`, `@daily`, `@midnight`,
+  `@weekly`, `@monthly`, `@yearly`, `@annually`. Quand le jour du mois et le jour de la semaine
+  sont tous deux définis, l'un ou l'autre suffit. Les secondes, `@reboot`, `L`, `W` et `#` sont
+  refusés.
+- **Fuseau horaire** : celui dans lequel l'expression est lue. Une heure sautée au passage à
+  l'heure d'été n'est pas attendue ce jour-là, et une heure répétée au retour à l'heure d'hiver
+  est attendue une fois.
+- **Délai de grâce** : avec une planification, le formulaire propose 30 minutes, ou la moitié du
+  plus court temps entre deux occurrences s'il est inférieur. Il doit être plus court que ce temps.
+- **Durée maximale** : quand la tâche envoie `running` à son démarrage, le temps qu'elle peut
+  prendre. Le formulaire propose une heure.
+
+Une période peut aussi avoir un délai de grâce et une durée maximale. Avec une planification ou
+un délai de grâce :
+
+- L'incident s'ouvre à la fin du délai de grâce, même si le signal suivant est des jours plus
+  tard, et se ferme au premier bon signal. Il n'y a ni période de confirmation ni période de
+  rétablissement.
+- Un ping `down` ou `error` ouvre l'incident aussitôt.
+- Un ping en retard est disponible et ferme l'incident. Le signal manqué reste dans les résultats.
+- Un ping compte pour l'occurrence à venir s'il a au plus 5 minutes d'avance, et au plus 10 % du
+  temps entre les deux occurrences. Plus tôt, il est enregistré et l'occurrence reste attendue.
+- Pendant une exécution, rien d'autre n'est attendu. Au-delà de sa durée maximale, le contrôle
+  passe en timeout.
+- La première occurrence attendue est au moins une heure après la création du contrôle.
+- Une occurrence honorée n'écrit pas de ligne d'évaluation : seules les occurrences manquées en
+  écrivent une, avec `expectedAt`, `deadlineAt` et `timezone`.
+
+La page du contrôle montre le dernier signal, le prochain attendu, l'heure de son alerte, et
+**Signal en retard** pendant le délai de grâce.
+
+```bash
+curl -X POST -H "Authorization: Bearer <API_TOKEN>" -H "Content-Type: application/json" \
+  -d '{
+    "type": "heartbeat",
+    "name": "Nightly backup",
+    "config": {},
+    "schedule": {"cron": "15 3 * * 1-5", "timezone": "Europe/Paris"},
+    "graceSeconds": 1800,
+    "maxRunSeconds": 3600
+  }' \
+  "https://your-solidping.example.com/api/v1/orgs/default/checks"
+```
+
+`schedule` exclut `period`. Pour revenir à un intervalle, envoyez `"schedule": null` avec une
+`period`. `GET /api/v1/orgs/{org}/schedule-preview?cron=…&timezone=…&graceSeconds=…` renvoie ce
+que montre le formulaire. Voir [Config as code](./config-as-code.md#heartbeat-schedule) pour un
+fichier.
 
 #### Deux sortes de lignes de résultat {#heartbeat-result-rows}
 
@@ -2751,11 +2811,11 @@ Messages d'évaluation :
 | Aucun battement enregistré du tout | `No heartbeat received` |
 
 :::note Rétention brute
-L'évaluation lit le battement stocké le plus récent. Les résultats bruts sont gardés pendant
-une fenêtre limitée (24 h par défaut) avant d'être agrégés, pour qu'un contrôle silencieux
-depuis plus longtemps que cela n'ait plus de battement à pointer et que ses évaluations
-lisent
-`No heartbeat received` — le même message que reçoit un contrôle jamais pingé.
+Les résultats bruts sont gardés pendant une fenêtre limitée (24 h par défaut) avant d'être
+agrégés. Depuis v0.82 le contrôle se souvient de son dernier battement au-delà, donc une période
+de plusieurs jours fonctionne. Avant, un tel contrôle devenait indisponible avec
+`No heartbeat received`, le message d'un contrôle jamais pingé. Le lien vers le battement existe
+tant que son résultat existe.
 :::
 
 Les clés ci-dessus font partie de la surface d'API documentée : tout ce qui lit

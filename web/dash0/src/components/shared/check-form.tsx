@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect, useLayoutEffect, type ReactNode } from "react";
+import { useState, useCallback, useMemo, useRef, useEffect, useLayoutEffect, type ReactNode, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { filterCheckTypesForDemo, isDemoReadOnlyError } from "@/lib/demo";
@@ -29,6 +29,16 @@ import {
 } from "@/components/shared/browser-capability";
 import { isRegionOffline, offlineRegionNames } from "@/lib/region-outage";
 import { isPassiveCheckType } from "@/lib/check-scheduling";
+import {
+  amountError,
+  amountSeconds,
+  evaluatesByDeadline,
+  heartbeatFormState,
+  heartbeatRequestFields,
+  type HeartbeatFormState,
+} from "@/lib/heartbeat-schedule";
+import { defaultBrowserTimezone } from "@/lib/maintenance-window-timezone";
+import { HeartbeatScheduleFields } from "@/components/checks/form/heartbeat-schedule-fields";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { LeaveConfirmDialog } from "@/components/shared/leave-confirm-dialog";
 import { snapshotsEqual } from "@/lib/form-snapshot";
@@ -100,6 +110,7 @@ import {
 } from "@/components/checks/secret-encryption";
 import type {
   Check as CheckModel,
+  CheckSchedule,
   CheckGroup,
   CheckPlacement,
   FailQuorum,
@@ -578,6 +589,10 @@ export interface CheckFormData {
   inverted?: boolean;
   /** The check alerts without a listed incident (issue #1826). */
   quietIncidents?: boolean;
+  /** When a heartbeat is expected (spec 2027-01-01-07): a null removes it. */
+  schedule?: CheckSchedule | null;
+  graceSeconds?: number | null;
+  maxRunSeconds?: number | null;
   labels?: Record<string, string>;
   connectionUids?: string[];
   /** Staged "depends on" edges, with the kind + description for each. */
@@ -1094,11 +1109,17 @@ const showSlugFromNameOffer =
   const [flappingWindowSeconds, setFlappingWindowSeconds] = useState(initialData?.flappingWindowSeconds?.toString() ?? "");
   const [flapBackoffFactor, setFlapBackoffFactor] = useState(initialData?.flapBackoffFactor?.toString() ?? "");
   const [maxRecoveryMultiplier, setMaxRecoveryMultiplier] = useState(initialData?.maxRecoveryMultiplier?.toString() ?? "");
+  // When a heartbeat is expected (spec 2027-01-01-07). By deadline, it has no
+  // confirmation nor recovery period: the stored zeros are not a choice, and an
+  // interval taken back gets the defaults of the type.
+  const [heartbeat, setHeartbeat] = useState(() => heartbeatFormState(initialData, defaultBrowserTimezone()));
+  const byDeadline = type === "heartbeat" && evaluatesByDeadline(heartbeat);
+  const [storedByDeadline] = useState(byDeadline);
   const [confirmationPeriodSeconds, setConfirmationPeriodSeconds] = useState(
-    initialData?.confirmationPeriodSeconds?.toString() ?? "",
+    storedByDeadline ? "" : (initialData?.confirmationPeriodSeconds?.toString() ?? ""),
   );
   const [recoveryPeriodSeconds, setRecoveryPeriodSeconds] = useState(
-    initialData?.recoveryPeriodSeconds?.toString() ?? "",
+    storedByDeadline ? "" : (initialData?.recoveryPeriodSeconds?.toString() ?? ""),
   );
   // Degraded detection (spec 2026-09-22-03). Held as strings like every other
   // numeric field here, so "" means "leave it alone" and a typed 0 — which is
@@ -1165,6 +1186,14 @@ const showSlugFromNameOffer =
     periodSeconds: hmsToSeconds(
       isPassiveCheckType(type) ? formatPeriod(periodValue, periodUnit) : period,
     ),
+    heartbeat:
+      type === "heartbeat"
+        ? {
+            cron: heartbeat.mode === "cron" ? `${heartbeat.cron.trim()} (${heartbeat.timezone})` : "",
+            graceSeconds: amountSeconds(heartbeat.grace),
+            maxRunSeconds: amountSeconds(heartbeat.maxRun),
+          }
+        : null,
     config: configState,
     timeoutSeconds,
     tunnelCheckUid,
@@ -1263,6 +1292,10 @@ const showSlugFromNameOffer =
   // alone does not count, unlike touchedFields. While it is false, Escape on
   // the create form leaves it (solidping-business#114): there is nothing to lose.
   const [hasEdits, setHasEdits] = useState(false);
+  const editHeartbeat = useCallback((next: SetStateAction<HeartbeatFormState>) => {
+    setHeartbeat(next);
+    setHasEdits(true);
+  }, []);
   const markEdited = (e: React.SyntheticEvent) => {
     if (hasEdits) return;
     if (e.type === "click") {
@@ -1896,13 +1929,29 @@ const showSlugFromNameOffer =
     }
 
     // Validate period against constraints
+    const isCron = type === "heartbeat" && heartbeat.mode === "cron";
+    if (type === "heartbeat") {
+      if (isCron && heartbeat.cron.trim() === "") {
+        setError(`${t("form.heartbeat.cron")}: ${t("validation.fieldRequired")}`);
+        return;
+      }
+      if (amountError(heartbeat.grace, 0)) {
+        setError(t("form.heartbeat.graceInvalid"));
+        return;
+      }
+      if (amountError(heartbeat.maxRun, 1)) {
+        setError(t("form.heartbeat.maxRunInvalid"));
+        return;
+      }
+    }
+
     const periodSec = hmsToSeconds(isPassiveCheckType(type) ? formatPeriod(periodValue, periodUnit) : period);
     const { minSec, maxSec } = getPeriodConstraints(type);
-    if (periodSec < minSec) {
+    if (!isCron && periodSec < minSec) {
       setError(t("form.minIntervalError", { type, value: secondsToHMS(minSec) }));
       return;
     }
-    if (maxSec > 0 && periodSec > maxSec) {
+    if (!isCron && maxSec > 0 && periodSec > maxSec) {
       setError(t("form.maxIntervalError", { type, value: secondsToHMS(maxSec) }));
       return;
     }
@@ -1996,6 +2045,14 @@ const showSlugFromNameOffer =
         escalationPolicyUid:
           escalationPolicyUid || (mode === "edit" ? "" : undefined),
         period: isPassiveCheckType(type) ? formatPeriod(periodValue, periodUnit) : period,
+        ...(type === "heartbeat"
+          ? heartbeatRequestFields(
+              heartbeat,
+              formatPeriod(periodValue, periodUnit),
+              mode === "edit",
+              Boolean(initialData?.schedule),
+            )
+          : {}),
         // Passive edits omit config: the only editable key of a heartbeat is
         // its result script, and a private location's region is read-only. Email is an exception, its
         // sender-authentication options live in config, and so is a listening
@@ -2070,10 +2127,10 @@ const showSlugFromNameOffer =
         ...(flappingWindowSeconds !== "" ? { flappingWindowSeconds: parseInt(flappingWindowSeconds, 10) } : {}),
         ...(flapBackoffFactor !== "" ? { flapBackoffFactor: parseInt(flapBackoffFactor, 10) } : {}),
         ...(maxRecoveryMultiplier !== "" ? { maxRecoveryMultiplier: parseInt(maxRecoveryMultiplier, 10) } : {}),
-        ...(confirmationPeriodSeconds !== ""
+        ...(confirmationPeriodSeconds !== "" && !byDeadline
           ? { confirmationPeriodSeconds: parseInt(confirmationPeriodSeconds, 10) }
           : {}),
-        ...(recoveryPeriodSeconds !== ""
+        ...(recoveryPeriodSeconds !== "" && !byDeadline
           ? { recoveryPeriodSeconds: parseInt(recoveryPeriodSeconds, 10) }
           : {}),
         // Degraded detection — see buildDegradedPayload for the 0-vs-blank
@@ -2210,8 +2267,7 @@ const showSlugFromNameOffer =
 
   const incidentCustomized =
     quietIncidents ||
-    confirmationPeriodSeconds.trim() !== "" ||
-    recoveryPeriodSeconds.trim() !== "" ||
+    (!byDeadline && (confirmationPeriodSeconds.trim() !== "" || recoveryPeriodSeconds.trim() !== "")) ||
     reminderInterval !== REMINDER_INHERIT ||
     (showFailQuorum && failQuorumModeValue !== "default");
   // What the server applies when the field is left empty: some types (site
@@ -2220,10 +2276,12 @@ const showSlugFromNameOffer =
     checkTypeInfoMap.get(type)?.defaultConfirmationPeriodSeconds ?? 120;
   const incidentSummary = [
     quietIncidents ? t("form.summaryAlertsOnly") : null,
-    t("form.summaryIncident", {
-      confirm: confirmationPeriodSeconds.trim() || String(defaultConfirmationSeconds),
-      recover: recoveryPeriodSeconds.trim() || "120",
-    }) + (incidentCustomized ? "" : t("form.summaryDefaultsSuffix")),
+    (byDeadline
+      ? t("form.heartbeat.incidentSummary")
+      : t("form.summaryIncident", {
+          confirm: confirmationPeriodSeconds.trim() || String(defaultConfirmationSeconds),
+          recover: recoveryPeriodSeconds.trim() || "120",
+        })) + (incidentCustomized ? "" : t("form.summaryDefaultsSuffix")),
   ]
     .filter(Boolean)
     .join(", ");
@@ -2418,6 +2476,89 @@ const showSlugFromNameOffer =
       error: groupHasProblem("advanced-settings"),
     },
   ];
+
+  // Inside the schedule of a heartbeat, which can replace it with a cron.
+  const intervalField = (
+    <div className="space-y-2">
+      <Label htmlFor="period">
+        {isPassiveCheckType(type) && type !== "private-location"
+          ? t("form.expectedInterval")
+          : t("form.checkInterval")}
+      </Label>
+      {isPassiveCheckType(type) ? (
+        <div className="flex gap-2">
+          <Input id="period" type="number" min={1} value={periodValue}
+            onChange={(e) => setPeriodValue(parseInt(e.target.value, 10) || 1)}
+            className="w-24" data-testid="check-period-input" />
+          <Select value={periodUnit} onValueChange={(v) => setPeriodUnit(v as PeriodUnit)}>
+            <SelectTrigger data-testid="check-period-unit-select" aria-label={t("scheduling.periodUnitLabel")} className="flex-1"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {periodUnits.map((u) => (<SelectItem key={u.value} value={u.value}>{t(`form.unit${u.label}`)}</SelectItem>))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : (
+        <Select value={period} onValueChange={setPeriod}>
+          <SelectTrigger id="period" data-testid="check-period-select"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {intervalOptions.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value} data-testid={`check-period-option-${opt.value}`}>{opt.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      {/* Advisory only (spec 2026-08-26-05): this schedule would put
+          the organization over its per-minute execution cap, so some
+          executions would be skipped. Never blocks submit — an
+          over-limit org has to be able to edit its way back under the
+          cap, and blocking would take that away. */}
+      {rateWarning && (
+        <Alert
+          variant="warning"
+          className="mt-2"
+          data-testid="check-rate-limit-warning"
+        >
+          <AlertTriangle />
+          <AlertDescription className="space-y-2">
+            <span>{rateWarning.message}</span>
+            <Button asChild variant="outline" size="sm">
+              <Link
+                to="/orgs/$org/checks/scheduling"
+                params={{ org }}
+                data-testid="check-rate-limit-warning-link"
+              >
+                {t("form.reviewScheduling", {
+                  defaultValue: "Review check scheduling",
+                })}
+              </Link>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {listenPeriodWarning && (
+        <Alert
+          variant="warning"
+          className="mt-2"
+          data-testid="check-listen-period-warning"
+        >
+          <AlertTriangle />
+          <AlertDescription>{listenPeriodWarning.message}</AlertDescription>
+        </Alert>
+      )}
+      {type === "heartbeat" && (
+        <p className="text-xs text-muted-foreground">{t(byDeadline ? "form.heartbeat.intervalGraceHint" : "form.heartbeatIntervalHint")}</p>
+      )}
+      {type === "mqtt-listen" && (
+        <p className="text-xs text-muted-foreground">{t("form.mqttListenIntervalHint")}</p>
+      )}
+      {type === "email" && (
+        <p className="text-xs text-muted-foreground">{t("form.emailIntervalHint")}</p>
+      )}
+      {type === "private-location" && (
+        <p className="text-xs text-muted-foreground">{t("form.privateLocationIntervalHint")}</p>
+      )}
+    </div>
+  );
 
   return (
     <CheckFormFieldsProvider
@@ -2902,85 +3043,13 @@ const showSlugFromNameOffer =
               <CardDescription>{t("form.schedulingDescription")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="period">
-                  {isPassiveCheckType(type) && type !== "private-location"
-                    ? t("form.expectedInterval")
-                    : t("form.checkInterval")}
-                </Label>
-                {isPassiveCheckType(type) ? (
-                  <div className="flex gap-2">
-                    <Input id="period" type="number" min={1} value={periodValue}
-                      onChange={(e) => setPeriodValue(parseInt(e.target.value, 10) || 1)}
-                      className="w-24" data-testid="check-period-input" />
-                    <Select value={periodUnit} onValueChange={(v) => setPeriodUnit(v as PeriodUnit)}>
-                      <SelectTrigger data-testid="check-period-unit-select" aria-label={t("scheduling.periodUnitLabel")} className="flex-1"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {periodUnits.map((u) => (<SelectItem key={u.value} value={u.value}>{t(`form.unit${u.label}`)}</SelectItem>))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                ) : (
-                  <Select value={period} onValueChange={setPeriod}>
-                    <SelectTrigger id="period" data-testid="check-period-select"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {intervalOptions.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value} data-testid={`check-period-option-${opt.value}`}>{opt.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-                {/* Advisory only (spec 2026-08-26-05): this schedule would put
-                    the organization over its per-minute execution cap, so some
-                    executions would be skipped. Never blocks submit — an
-                    over-limit org has to be able to edit its way back under the
-                    cap, and blocking would take that away. */}
-                {rateWarning && (
-                  <Alert
-                    variant="warning"
-                    className="mt-2"
-                    data-testid="check-rate-limit-warning"
-                  >
-                    <AlertTriangle />
-                    <AlertDescription className="space-y-2">
-                      <span>{rateWarning.message}</span>
-                      <Button asChild variant="outline" size="sm">
-                        <Link
-                          to="/orgs/$org/checks/scheduling"
-                          params={{ org }}
-                          data-testid="check-rate-limit-warning-link"
-                        >
-                          {t("form.reviewScheduling", {
-                            defaultValue: "Review check scheduling",
-                          })}
-                        </Link>
-                      </Button>
-                    </AlertDescription>
-                  </Alert>
-                )}
-                {listenPeriodWarning && (
-                  <Alert
-                    variant="warning"
-                    className="mt-2"
-                    data-testid="check-listen-period-warning"
-                  >
-                    <AlertTriangle />
-                    <AlertDescription>{listenPeriodWarning.message}</AlertDescription>
-                  </Alert>
-                )}
-                {type === "heartbeat" && (
-                  <p className="text-xs text-muted-foreground">{t("form.heartbeatIntervalHint")}</p>
-                )}
-                {type === "mqtt-listen" && (
-                  <p className="text-xs text-muted-foreground">{t("form.mqttListenIntervalHint")}</p>
-                )}
-                {type === "email" && (
-                  <p className="text-xs text-muted-foreground">{t("form.emailIntervalHint")}</p>
-                )}
-                {type === "private-location" && (
-                  <p className="text-xs text-muted-foreground">{t("form.privateLocationIntervalHint")}</p>
-                )}
-              </div>
+              {type === "heartbeat" ? (
+                <HeartbeatScheduleFields org={org} state={heartbeat} onChange={editHeartbeat}>
+                  {intervalField}
+                </HeartbeatScheduleFields>
+              ) : (
+                intervalField
+              )}
 
               {/* Outside the regions picker: a single-region install hides the
                   picker, and that is exactly where Chrome is most often missing. */}
@@ -3529,6 +3598,11 @@ const showSlugFromNameOffer =
                 {t("form.autoIncidentsHelp")}
               </p>
             </div>
+            {byDeadline ? (
+              <p className="text-sm text-muted-foreground" data-testid="heartbeat-incident-note">
+                {t("form.heartbeat.incidentNote")}
+              </p>
+            ) : (
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
                 <Label htmlFor="confirmationPeriodSeconds" className="text-sm">{t("form.confirmationPeriod")}</Label>
@@ -3561,6 +3635,7 @@ const showSlugFromNameOffer =
                 )}
               </div>
             </div>
+            )}
             {showFailQuorum && (
               <div className="mt-4 space-y-1" data-testid="check-fail-quorum-section">
                 <Label htmlFor="check-fail-quorum" className="text-sm">

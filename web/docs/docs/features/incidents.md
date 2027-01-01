@@ -251,6 +251,10 @@ Both periods accept 0 to 2592000 seconds (30 days). A long
 confirmation period also delays the alert: to be told without an incident per
 outage, see [Alerts without an incident](#quiet). The API takes seconds, config as code a duration such as `90s` or `2m`.
 
+A [heartbeat with a schedule or a grace time](./check-types.md#heartbeat-schedule) has neither
+period (since v0.82): its incident opens at the end of the grace time and resolves on the first
+good signal. The API refuses another value than `0`.
+
 **Escalation** is still a count. `incident.escalated` is sent once, when the
 incident has counted 10 failing results (the result that opened it is the
 first). The export carries this as `escalationThreshold`, but neither the API

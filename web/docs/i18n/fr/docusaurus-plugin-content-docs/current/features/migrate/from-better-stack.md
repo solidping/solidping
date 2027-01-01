@@ -97,7 +97,7 @@ Chaque heartbeat devient un [contrôle heartbeat](/features/check-types) SolidPi
 |---|---|
 | `name` | nom du contrôle |
 | `period` | l'intervalle de ping attendu (période du contrôle) |
-| `grace` | la période de confirmation d'incident |
+| `grace` | le [délai de grâce](/features/check-types#heartbeat-schedule) (depuis v0.82 ; la période de confirmation d'incident avant) |
 | `paused` | le contrôle est importé désactivé |
 
 :::warning Redirigez vos tâches cron

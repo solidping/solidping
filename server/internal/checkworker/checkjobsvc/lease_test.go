@@ -10,6 +10,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/checkworker/checkjobsvc"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
@@ -44,6 +45,12 @@ func TestLeaseDuration(t *testing.T) {
 			checkjobsvc.LeaseDuration(tc.job, checkjobsvc.DefaultLeaseCheckTimeout, checkjobsvc.DefaultLeaseMargin),
 			tc.name)
 	}
+
+	weekday := job(72*time.Hour, nil)
+	weekday.Type = string(checkerdef.CheckTypeHeartbeat)
+	require.Equal(t, 2*time.Minute,
+		checkjobsvc.LeaseDuration(weekday, checkjobsvc.DefaultLeaseCheckTimeout, checkjobsvc.DefaultLeaseMargin),
+		"a passive job is picked up 2 minutes after a crash, whatever its period")
 
 	require.Equal(t, 10*time.Second+2*time.Minute,
 		checkjobsvc.LeaseDuration(job(10*time.Second, nil), 5*time.Second, 2*time.Minute),

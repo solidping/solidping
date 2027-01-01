@@ -31,7 +31,9 @@ export function CheckSummaryCards({
   const statusSince = check.statusChangedAt ?? check.lastStatusChange?.time;
   // "Last checked" is the newest REAL result — never an abandoned or lifecycle
   // row, which used to let one live region hide a dead one (spec 2026-09-25-02).
-  const lastChecked = lastRealResultAt(check);
+  // A heartbeat says when it last received something, not when it was looked at.
+  const isHeartbeat = check.type === "heartbeat";
+  const lastChecked = isHeartbeat ? check.heartbeat?.lastBeatAt : lastRealResultAt(check);
   const showRegionAges = regionsDisagree(check.regionFreshness);
   // A disabled check keeps the status of its last run: "Currently down for"
   // would count an outage that is not happening. It says how long the check
@@ -93,7 +95,7 @@ export function CheckSummaryCards({
         <CardContent className="p-3 sm:p-5">
           <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground sm:gap-2 sm:text-sm">
             <Clock className="h-4 w-4 shrink-0" />
-            {t("detail.summary.lastChecked")}
+            {t(isHeartbeat ? "detail.heartbeat.lastSignal" : "detail.summary.lastChecked")}
           </div>
           <div className="text-base font-semibold tabular-nums tracking-tight sm:text-2xl" data-testid="summary-last-checked">
             {lastChecked ? (

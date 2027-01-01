@@ -147,7 +147,7 @@ func (c *Check) NormalizePassiveRegions() {
 
 // StaleThreshold is the check's own staleness threshold.
 func (c *Check) StaleThreshold() time.Duration {
-	return StaleThreshold(time.Duration(c.Period))
+	return StaleThreshold(time.Duration(c.Period)) + c.heartbeatAllowance()
 }
 
 // FreshnessReference is the instant the staleness rule measures from: the
@@ -434,6 +434,11 @@ type Check struct {
 	// own channels, but nothing is listed, escalated or published (spec
 	// 2026-12-27-01). FALSE by zero value, the classic behavior.
 	QuietIncidents bool `bun:"quiet_incidents,notnull"`
+	// HeartbeatSettings says when a heartbeat is expected, and HeartbeatState is
+	// what the server knows of it now (spec 2027-01-01-07). Nil on every other
+	// check, except for the last signal of an email check.
+	HeartbeatSettings
+	HeartbeatState
 	// DegradedEvaluatedAt is evaluator rotation STATE, not configuration: the
 	// sweep reads checks oldest-evaluated first so a bounded per-sweep batch
 	// still gives every check a turn on a large install, exactly as
@@ -916,6 +921,9 @@ type CheckUpdate struct {
 	Inverted *bool
 	// QuietIncidents: nil leaves the column untouched.
 	QuietIncidents *bool
+	// Heartbeat writes every setting of HeartbeatSettings (nil is NULL), and
+	// the awaited occurrence computed from them. Nil leaves them untouched.
+	Heartbeat *HeartbeatUpdate
 	// DegradedEvaluatedAt is written by the evaluator sweep, never by an API
 	// caller.
 	DegradedEvaluatedAt *time.Time

@@ -93,6 +93,13 @@ Monitoring configurations that define what to monitor.
 | status_changed_at | timestamptz | Last status change |
 | first_failure_at | timestamp | Onset of the current failure run (confirmation clock) |
 | first_success_since_failure_at | timestamp | Onset of the current success run (recovery clock) |
+| cron_expression | text, nullable | Heartbeat: when its job runs (spec 2027-01-01-07). NULL = every `period`; otherwise `period` is the longest time between two occurrences |
+| cron_timezone | text, nullable | Timezone the expression is read in |
+| grace_seconds | integer, nullable | Heartbeat: how late a signal may be before the alert |
+| max_run_seconds | integer, nullable | Heartbeat: how long a run may last after its `running` signal |
+| expected_at | timestamptz, nullable | The occurrence awaited. A signal and an evaluation both move it in a transaction that locks the row of the check first, so one of them decides on what the other wrote |
+| last_beat_at | timestamptz, nullable | Last signal of a heartbeat or an email check. Outlives its raw result |
+| last_beat_status | smallint, nullable | Raw status of that signal, before inversion. The evaluation rewrites `running` to `timeout` once the run has lasted longer than its limit |
 
 **Foreign Keys**:
 - `organization_uid` → organizations(uid)

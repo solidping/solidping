@@ -8235,6 +8235,12 @@ type Check struct {
 	// FlappingWindowSeconds Flapping (adaptive recovery) window. If a check flaps repeatedly within this rolling window, it must stay stable progressively longer before each auto-resolve. 0 = adaptive recovery off (constant recovery period).
 	FlappingWindowSeconds *int `json:"flappingWindowSeconds,omitempty"`
 
+	// GraceSeconds Heartbeat only: how long an expected signal may be late before the alert. With a schedule or a grace time the incident opens at the end of the grace and closes at the first good signal, so `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any other value is refused. With a schedule it must be shorter than the shortest time between two occurrences.
+	GraceSeconds *int `json:"graceSeconds,omitempty"`
+
+	// Heartbeat What a heartbeat received and what it waits for. Absent for every other type.
+	Heartbeat *CheckHeartbeat `json:"heartbeat,omitempty"`
+
 	// Internal Whether this check is internal (hidden from default listings). READ-ONLY: `internal` marks server-created plumbing (worker self-stat checks) and is what exempts a check from `maxChecks`, from the checks-per-minute demand figure and from the per-org execution rate limit. A create, update, upsert or import that carries it is refused with a `VALIDATION_ERROR` naming the field.
 	Internal *bool `json:"internal,omitempty"`
 
@@ -8264,8 +8270,11 @@ type Check struct {
 	} `json:"lastStatusChange"`
 
 	// MaxRecoveryMultiplier Cap on the adaptive recovery period: required recovery never exceeds this multiple of the base recovery period (also hard-capped at 30 minutes).
-	MaxRecoveryMultiplier *int    `json:"maxRecoveryMultiplier,omitempty"`
-	Name                  *string `json:"name,omitempty"`
+	MaxRecoveryMultiplier *int `json:"maxRecoveryMultiplier,omitempty"`
+
+	// MaxRunSeconds Heartbeat only: how long a run may last after its `running` signal before the alert.
+	MaxRunSeconds *int    `json:"maxRunSeconds,omitempty"`
+	Name          *string `json:"name,omitempty"`
 
 	// Period Interval duration (e.g., "00:01:00" for 1 minute)
 	Period *string `json:"period,omitempty"`
@@ -8307,6 +8316,9 @@ type Check struct {
 
 	// SampleState Omitted for an ordinary check. `pending`: seeded, has not had a successful run on this server yet; its failures open no incident and do not count in the organization's availability. `ok`: has worked at least once, an ordinary check from then on. `unavailable`: never worked within 10 minutes of its first failure, so the server paused it (`enabled: false`) and recorded a `check.sample_unavailable` event with the error.
 	SampleState *CheckSampleState `json:"sampleState,omitempty"`
+
+	// Schedule When the job of a heartbeat runs, instead of `period`. Absent for a heartbeat at a regular interval and for every other type.
+	Schedule *CheckSchedule `json:"schedule,omitempty"`
 
 	// Scheduling Read-only scheduling telemetry, derived from the check's per-region scheduler jobs (max across regions). Present only on the check DETAIL response (GET by uid/slug) — never on list responses — and omitted until the check's first run produces a cost signal.
 	Scheduling *CheckScheduling `json:"scheduling,omitempty"`
@@ -8567,6 +8579,21 @@ type CheckGroupTeamListResponse struct {
 	Data []CheckGroupTeam `json:"data"`
 }
 
+// CheckHeartbeat What a heartbeat received and what it waits for. Absent for every other type.
+type CheckHeartbeat struct {
+	// DeadlineAt When the absence of the signal opens an incident, or when the run in progress has lasted too long. Absent for a heartbeat without a schedule or a grace time and with no run in progress.
+	DeadlineAt *time.Time `json:"deadlineAt,omitempty"`
+
+	// ExpectedAt When the next signal is expected. Absent while the check is disabled, and for a heartbeat at a regular interval that received nothing yet.
+	ExpectedAt *time.Time `json:"expectedAt,omitempty"`
+
+	// LastBeatAt Time of the last signal.
+	LastBeatAt *time.Time `json:"lastBeatAt,omitempty"`
+
+	// RunStartedAt Set while a run is in progress.
+	RunStartedAt *time.Time `json:"runStartedAt,omitempty"`
+}
+
 // CheckJobListResponse defines model for CheckJobListResponse.
 type CheckJobListResponse struct {
 	Data *[]CheckJobView `json:"data,omitempty"`
@@ -8673,6 +8700,12 @@ type CheckListItem struct {
 	// FlappingWindowSeconds Flapping (adaptive recovery) window. If a check flaps repeatedly within this rolling window, it must stay stable progressively longer before each auto-resolve. 0 = adaptive recovery off (constant recovery period).
 	FlappingWindowSeconds *int `json:"flappingWindowSeconds,omitempty"`
 
+	// GraceSeconds Heartbeat only: how long an expected signal may be late before the alert. With a schedule or a grace time the incident opens at the end of the grace and closes at the first good signal, so `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any other value is refused. With a schedule it must be shorter than the shortest time between two occurrences.
+	GraceSeconds *int `json:"graceSeconds,omitempty"`
+
+	// Heartbeat What a heartbeat received and what it waits for. Absent for every other type.
+	Heartbeat *CheckHeartbeat `json:"heartbeat,omitempty"`
+
 	// Internal Whether this check is internal (hidden from default listings). READ-ONLY: `internal` marks server-created plumbing (worker self-stat checks) and is what exempts a check from `maxChecks`, from the checks-per-minute demand figure and from the per-org execution rate limit. A create, update, upsert or import that carries it is refused with a `VALIDATION_ERROR` naming the field.
 	Internal *bool `json:"internal,omitempty"`
 
@@ -8702,8 +8735,11 @@ type CheckListItem struct {
 	} `json:"lastStatusChange"`
 
 	// MaxRecoveryMultiplier Cap on the adaptive recovery period: required recovery never exceeds this multiple of the base recovery period (also hard-capped at 30 minutes).
-	MaxRecoveryMultiplier *int    `json:"maxRecoveryMultiplier,omitempty"`
-	Name                  *string `json:"name,omitempty"`
+	MaxRecoveryMultiplier *int `json:"maxRecoveryMultiplier,omitempty"`
+
+	// MaxRunSeconds Heartbeat only: how long a run may last after its `running` signal before the alert.
+	MaxRunSeconds *int    `json:"maxRunSeconds,omitempty"`
+	Name          *string `json:"name,omitempty"`
 
 	// Period Interval duration (e.g., "00:01:00" for 1 minute)
 	Period *string `json:"period,omitempty"`
@@ -8745,6 +8781,9 @@ type CheckListItem struct {
 
 	// SampleState Omitted for an ordinary check. `pending`: seeded, has not had a successful run on this server yet; its failures open no incident and do not count in the organization's availability. `ok`: has worked at least once, an ordinary check from then on. `unavailable`: never worked within 10 minutes of its first failure, so the server paused it (`enabled: false`) and recorded a `check.sample_unavailable` event with the error.
 	SampleState *CheckListItemSampleState `json:"sampleState,omitempty"`
+
+	// Schedule When the job of a heartbeat runs, instead of `period`. Absent for a heartbeat at a regular interval and for every other type.
+	Schedule *CheckSchedule `json:"schedule,omitempty"`
 
 	// Scheduling Read-only scheduling telemetry, derived from the check's per-region scheduler jobs (max across regions). Present only on the check DETAIL response (GET by uid/slug) — never on list responses — and omitted until the check's first run produces a cost signal.
 	Scheduling *CheckScheduling `json:"scheduling,omitempty"`
@@ -8829,6 +8868,19 @@ type CheckRun struct {
 
 	// Steps Slices completed so far.
 	Steps *int `json:"steps,omitempty"`
+}
+
+// CheckSchedule The times a heartbeat expects its job (since v0.82).
+type CheckSchedule struct {
+	// Cron A cron expression of five fields, or a macro (`@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`).
+	//
+	// Example: 15 3 * * 1-5
+	Cron string `json:"cron"`
+
+	// Timezone IANA timezone the expression is read in. `UTC` when absent.
+	//
+	// Example: Europe/Paris
+	Timezone *string `json:"timezone,omitempty"`
 }
 
 // CheckScheduleStats Check-schedule counts derived from lease state.
@@ -9081,7 +9133,9 @@ type CheckVersionSnapshot struct {
 	Description   *string            `json:"description,omitempty"`
 	Enabled       *bool              `json:"enabled,omitempty"`
 	FailQuorum    *string            `json:"failQuorum,omitempty"`
+	GraceSeconds  *int               `json:"graceSeconds,omitempty"`
 	Labels        *map[string]string `json:"labels,omitempty"`
+	MaxRunSeconds *int               `json:"maxRunSeconds,omitempty"`
 	Name          *string            `json:"name,omitempty"`
 
 	// Period Example: 00:01:00
@@ -9092,8 +9146,11 @@ type CheckVersionSnapshot struct {
 
 	// Regions Pinned regions. Absent for an automatically placed check.
 	Regions *[]string `json:"regions,omitempty"`
-	Slug    *string   `json:"slug,omitempty"`
-	Type    *string   `json:"type,omitempty"`
+
+	// Schedule The times a heartbeat expects its job (since v0.82).
+	Schedule *CheckSchedule `json:"schedule,omitempty"`
+	Slug     *string        `json:"slug,omitempty"`
+	Type     *string        `json:"type,omitempty"`
 }
 
 // CheckVersionSnapshotPlacement defines model for CheckVersionSnapshot.Placement.
@@ -9276,6 +9333,9 @@ type CreateCheckFromTemplateRequest struct {
 	// FlappingWindowSeconds Flapping (adaptive recovery) window in seconds. Outages within this rolling window accumulate the recovery backoff. 0 = off.
 	FlappingWindowSeconds *int `json:"flappingWindowSeconds,omitempty"`
 
+	// GraceSeconds Heartbeat only: how long an expected signal may be late before the alert. With a schedule or a grace time the incident opens at the end of the grace and closes at the first good signal, so `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any other value is refused. With a schedule it must be shorter than the shortest time between two occurrences.
+	GraceSeconds *int `json:"graceSeconds,omitempty"`
+
 	// Hash The hash returned by the resolve; required with `document`.
 	Hash *string `json:"hash,omitempty"`
 
@@ -9292,6 +9352,9 @@ type CreateCheckFromTemplateRequest struct {
 
 	// MaxRecoveryMultiplier Cap: required recovery never exceeds this multiple of the base recovery period (also hard-capped at 30 minutes).
 	MaxRecoveryMultiplier *int `json:"maxRecoveryMultiplier,omitempty"`
+
+	// MaxRunSeconds Heartbeat only: how long a run may last after its `running` signal before the alert.
+	MaxRunSeconds *int `json:"maxRunSeconds,omitempty"`
 
 	// Name Check name (auto-generated from URL if not provided)
 	Name   *string `json:"name,omitempty"`
@@ -9319,6 +9382,9 @@ type CreateCheckFromTemplateRequest struct {
 	//
 	// Example: 3600
 	ReminderIntervalSeconds *int `json:"reminderIntervalSeconds"`
+
+	// Schedule When the job of a heartbeat runs, instead of `period`. Absent for a heartbeat at a regular interval and for every other type.
+	Schedule *CheckSchedule `json:"schedule,omitempty"`
 
 	// SlowAuto The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. Defaults to true, or to false when `slowThresholdMs` is sent. `true` with a `slowThresholdMs` above 0 is rejected with `VALIDATION_ERROR`.
 	SlowAuto *bool `json:"slowAuto,omitempty"`
@@ -9412,6 +9478,9 @@ type CreateCheckRequest struct {
 	// FlappingWindowSeconds Flapping (adaptive recovery) window in seconds. Outages within this rolling window accumulate the recovery backoff. 0 = off.
 	FlappingWindowSeconds *int `json:"flappingWindowSeconds,omitempty"`
 
+	// GraceSeconds Heartbeat only: how long an expected signal may be late before the alert. With a schedule or a grace time the incident opens at the end of the grace and closes at the first good signal, so `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any other value is refused. With a schedule it must be shorter than the shortest time between two occurrences.
+	GraceSeconds *int `json:"graceSeconds,omitempty"`
+
 	// Inverted Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. Defaults to false. Note that a timeout counts as healthy (reports up) on an inverted check.
 	Inverted *bool `json:"inverted,omitempty"`
 
@@ -9422,6 +9491,9 @@ type CreateCheckRequest struct {
 
 	// MaxRecoveryMultiplier Cap: required recovery never exceeds this multiple of the base recovery period (also hard-capped at 30 minutes).
 	MaxRecoveryMultiplier *int `json:"maxRecoveryMultiplier,omitempty"`
+
+	// MaxRunSeconds Heartbeat only: how long a run may last after its `running` signal before the alert.
+	MaxRunSeconds *int `json:"maxRunSeconds,omitempty"`
 
 	// Name Check name (auto-generated from URL if not provided)
 	Name   *string `json:"name,omitempty"`
@@ -9449,6 +9521,9 @@ type CreateCheckRequest struct {
 	//
 	// Example: 3600
 	ReminderIntervalSeconds *int `json:"reminderIntervalSeconds"`
+
+	// Schedule When the job of a heartbeat runs, instead of `period`. Absent for a heartbeat at a regular interval and for every other type.
+	Schedule *CheckSchedule `json:"schedule,omitempty"`
 
 	// SlowAuto The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. Defaults to true, or to false when `slowThresholdMs` is sent. `true` with a `slowThresholdMs` above 0 is rejected with `VALIDATION_ERROR`.
 	SlowAuto *bool `json:"slowAuto,omitempty"`
@@ -13966,6 +14041,24 @@ type SaveAsTemplateRequest struct {
 	Slug        *string `json:"slug,omitempty"`
 }
 
+// SchedulePreview defines model for SchedulePreview.
+type SchedulePreview struct {
+	// LongestGapSeconds The longest time between two occurrences, stored as the period of the check.
+	LongestGapSeconds int `json:"longestGapSeconds"`
+
+	// Occurrences The next five occurrences.
+	Occurrences []struct {
+		// DeadlineAt The end of the grace time, when the alert goes out.
+		DeadlineAt time.Time `json:"deadlineAt"`
+
+		// ExpectedAt When the signal is expected, with the offset of the timezone.
+		ExpectedAt time.Time `json:"expectedAt"`
+	} `json:"occurrences"`
+
+	// ShortestGapSeconds The shortest time between two occurrences. The grace time must be shorter.
+	ShortestGapSeconds int `json:"shortestGapSeconds"`
+}
+
 // SchedulingAdviceCode The advice of a region as a code, for a client to word it.
 type SchedulingAdviceCode string
 
@@ -15377,6 +15470,9 @@ type UpdateCheckRequest struct {
 	// FlappingWindowSeconds Flapping (adaptive recovery) window in seconds. 0 = off. Omit to leave unchanged.
 	FlappingWindowSeconds *int `json:"flappingWindowSeconds,omitempty"`
 
+	// GraceSeconds Heartbeat only: how long an expected signal may be late before the alert. With a schedule or a grace time the incident opens at the end of the grace and closes at the first good signal, so `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any other value is refused. With a schedule it must be shorter than the shortest time between two occurrences. Omit to leave unchanged, `null` removes it.
+	GraceSeconds *int `json:"graceSeconds"`
+
 	// Inverted Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. The flip applies from the next saved result; existing history keeps its meaning. Omit to leave unchanged.
 	Inverted *bool `json:"inverted,omitempty"`
 
@@ -15384,9 +15480,12 @@ type UpdateCheckRequest struct {
 	Labels *map[string]string `json:"labels,omitempty"`
 
 	// MaxRecoveryMultiplier Cap on the adaptive recovery period (multiple of the base recovery period). Omit to leave unchanged.
-	MaxRecoveryMultiplier *int    `json:"maxRecoveryMultiplier,omitempty"`
-	Name                  *string `json:"name,omitempty"`
-	Period                *string `json:"period,omitempty"`
+	MaxRecoveryMultiplier *int `json:"maxRecoveryMultiplier,omitempty"`
+
+	// MaxRunSeconds Heartbeat only: how long a run may last after its `running` signal before the alert. Omit to leave unchanged, `null` removes it.
+	MaxRunSeconds *int    `json:"maxRunSeconds"`
+	Name          *string `json:"name,omitempty"`
+	Period        *string `json:"period,omitempty"`
 
 	// Placement Switch the placement intent. `pinned` without `regions` freezes the current placement; `auto` without `regionCount` keeps the current region count (same cost) and keeps every current region that is still eligible and healthy.
 	Placement *UpdateCheckRequestPlacement `json:"placement,omitempty"`
@@ -15416,6 +15515,9 @@ type UpdateCheckRequest struct {
 
 	// Sample `false` keeps a first-boot sample: it becomes an ordinary check (no-op on a check that is not a sample). `true` is a `VALIDATION_ERROR` on field `sample`: a check cannot be turned into a sample. Changing the stored config of a sample has the same effect as `false`; a rename does not.
 	Sample *bool `json:"sample,omitempty"`
+
+	// Schedule When the job of a heartbeat runs, instead of `period`. Omit to leave unchanged. `null`, sent with a `period`, goes back to a regular interval. Sent with a `period`, or a `period` alone on a check that has a schedule, is a `VALIDATION_ERROR`.
+	Schedule *CheckSchedule `json:"schedule"`
 
 	// SlowAuto The automatic form of the slow rule, since v0.79: a probe counts as slow when it took much longer than the usual response time of its own region over the last 24 hours, more than `max(4 x usual, usual + 1000 ms)`. No threshold to choose. `true` resets `slowThresholdMs` to 0, and together with a `slowThresholdMs` above 0 is rejected with `VALIDATION_ERROR`. Omit to leave unchanged.
 	SlowAuto *bool `json:"slowAuto,omitempty"`
@@ -15828,6 +15930,9 @@ type UpsertCheckRequest struct {
 	// Example: majority
 	FailQuorum *FailQuorum `json:"failQuorum,omitempty"`
 
+	// GraceSeconds Heartbeat only: how long an expected signal may be late before the alert. With a schedule or a grace time the incident opens at the end of the grace and closes at the first good signal, so `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any other value is refused. With a schedule it must be shorter than the shortest time between two occurrences. Omit to leave unchanged, `null` removes it.
+	GraceSeconds *int `json:"graceSeconds"`
+
 	// Inverted Flips the meaning of the check's condition (issue #1732): up reports as down, down and timeout report as up, warning reports as down, error stays error. Defaults to false on create; on update the flip applies from the next saved result. Omit to leave unchanged. Note that a timeout counts as healthy (reports up) on an inverted check.
 	Inverted *bool `json:"inverted,omitempty"`
 
@@ -15835,6 +15940,9 @@ type UpsertCheckRequest struct {
 	//
 	// Example: {"app":"api","env":"prod"}
 	Labels *map[string]string `json:"labels,omitempty"`
+
+	// MaxRunSeconds Heartbeat only: how long a run may last after its `running` signal before the alert. Omit to leave unchanged, `null` removes it.
+	MaxRunSeconds *int `json:"maxRunSeconds"`
 
 	// Name Check name (auto-generated from URL if not provided)
 	Name   *string `json:"name,omitempty"`
@@ -15859,6 +15967,9 @@ type UpsertCheckRequest struct {
 	//
 	// Example: 3600
 	ReminderIntervalSeconds *int `json:"reminderIntervalSeconds"`
+
+	// Schedule When the job of a heartbeat runs, instead of `period`. Omit to leave unchanged. `null`, sent with a `period`, goes back to a regular interval. Sent with a `period`, or a `period` alone on a check that has a schedule, is a `VALIDATION_ERROR`.
+	Schedule *CheckSchedule `json:"schedule"`
 
 	// TracerouteOnFailure Per-check path-trace policy (see the Check schema). Sent explicitly by import/apply so a manifest that says `inherit` moves a check back off an explicit override rather than leaving it.
 	TracerouteOnFailure *UpsertCheckRequestTracerouteOnFailure `json:"tracerouteOnFailure,omitempty"`
@@ -15988,9 +16099,12 @@ type UserSummaryRole string
 // ValidateCheckRequest defines model for ValidateCheckRequest.
 type ValidateCheckRequest struct {
 	// AgentUid The one agent of the private location the check runs on. It must be an active agent of that location, and the check must have exactly one region. `null` or absent is any agent of the location. Warnings on it carry a `code`: `AGENT_CHOICE_SUGGESTED`, `AGENT_CANNOT_RUN_TYPE`, `AGENT_NO_ICMP`, `AGENT_CANNOT_READ_SECRETS`, `AGENT_NOT_MONITORED`.
-	AgentUid  *string               `json:"agentUid"`
-	Config    map[string]any        `json:"config"`
-	DependsOn *[]ExportedDependency `json:"dependsOn,omitempty"`
+	AgentUid *string        `json:"agentUid"`
+	Config   map[string]any `json:"config"`
+
+	// ConfirmationPeriodSeconds Validated against the schedule and the grace time of a heartbeat.
+	ConfirmationPeriodSeconds *int                  `json:"confirmationPeriodSeconds,omitempty"`
+	DependsOn                 *[]ExportedDependency `json:"dependsOn,omitempty"`
 
 	// Enabled Proposed enabled state; absent means enabled. A disabled check is scheduled nowhere and can never push the organization over its checks-per-minute cap.
 	Enabled *bool `json:"enabled,omitempty"`
@@ -16003,16 +16117,28 @@ type ValidateCheckRequest struct {
 	// Example: majority
 	FailQuorum *FailQuorum `json:"failQuorum,omitempty"`
 
+	// GraceSeconds Heartbeat only. Validated by the same rules as create.
+	GraceSeconds *int `json:"graceSeconds,omitempty"`
+
+	// MaxRunSeconds Heartbeat only. Validated by the same rules as create.
+	MaxRunSeconds *int `json:"maxRunSeconds,omitempty"`
+
 	// Period Proposed execution interval (`HH:MM:SS` or a Go duration). Optional; when absent, neither the per-type period bounds nor the checks-per-minute projection are evaluated.
 	Period *string `json:"period,omitempty"`
 
 	// Placement Proposed placement intent, validated by the same rules as create. The response's warnings carry `PLACEMENT_REGION_COUNT_REDUCED` when the automatic placement would run from fewer regions than asked.
-	Placement   *ValidateCheckRequestPlacement `json:"placement,omitempty"`
-	RegionCount *int                           `json:"regionCount,omitempty"`
-	RegionPool  *[]string                      `json:"regionPool,omitempty"`
+	Placement *ValidateCheckRequestPlacement `json:"placement,omitempty"`
+
+	// RecoveryPeriodSeconds Validated against the schedule and the grace time of a heartbeat.
+	RecoveryPeriodSeconds *int      `json:"recoveryPeriodSeconds,omitempty"`
+	RegionCount           *int      `json:"regionCount,omitempty"`
+	RegionPool            *[]string `json:"regionPool,omitempty"`
 
 	// Regions Proposed region set. Needed by the tunnel region rules, the region-capability hints and the checks-per-minute projection — a check executes once per region per period.
 	Regions *[]string `json:"regions,omitempty"`
+
+	// Schedule The times a heartbeat expects its job (since v0.82).
+	Schedule *CheckSchedule `json:"schedule,omitempty"`
 
 	// Slug Proposed slug. Validated for format and, within the organization, for uniqueness against live checks.
 	Slug *string `json:"slug,omitempty"`
@@ -17392,6 +17518,18 @@ type ListOrgResultsParams struct {
 
 	// With Comma-separated optional fields to include. durationAvgMs and durationP95Ms and durationP50Ms are populated on aggregated rollup rows (hour/day/month) from the stored duration_avg/duration_p95/ duration_p50 columns; all are absent on raw rows, which don't store them. durationP50Ms is also absent on rollups that predate the column. failureReason is a one-line cause of a failed raw result (derived from the output error, else its message, else "HTTP <status_code>", else the status); absent on rollups and non-failing rows. agent names the private location agent that ran a raw result; absent for cloud regions and rollups.
 	With *string `form:"with,omitempty" json:"with,omitempty"`
+}
+
+// PreviewScheduleParams defines parameters for PreviewSchedule.
+type PreviewScheduleParams struct {
+	// Cron The cron expression, e.g. `15 3 * * 1-5`.
+	Cron string `form:"cron" json:"cron"`
+
+	// Timezone IANA timezone, `UTC` when absent.
+	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+
+	// GraceSeconds The grace time, 0 when absent.
+	GraceSeconds *int `form:"graceSeconds,omitempty" json:"graceSeconds,omitempty"`
 }
 
 // ListSealingRecipientsParams defines parameters for ListSealingRecipients.
@@ -22509,6 +22647,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/orgs/{org}/results (the `ListOrgResults` operationId).
 	ListOrgResults(ctx context.Context, org OrgPath, params *ListOrgResultsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewSchedule Preview a cron expression
+	//
+	// The next five occurrences of a cron expression with the time of the alert of each, and the shortest and longest time between two occurrences. Writes nothing. Since v0.82.
+	//
+	// Corresponds with GET /api/v1/orgs/{org}/schedule-preview (the `PreviewSchedule` operationId).
+	PreviewSchedule(ctx context.Context, org OrgPath, params *PreviewScheduleParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteScimConnection Disconnect SCIM
 	//
@@ -31869,6 +32014,23 @@ func (c *Client) TestReportSchedule(ctx context.Context, org OrgPath, uid Report
 // Corresponds with GET /api/v1/orgs/{org}/results (the `ListOrgResults` operationId).
 func (c *Client) ListOrgResults(ctx context.Context, org OrgPath, params *ListOrgResultsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListOrgResultsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewSchedule Preview a cron expression
+//
+// The next five occurrences of a cron expression with the time of the alert of each, and the shortest and longest time between two occurrences. Writes nothing. Since v0.82.
+//
+// Corresponds with GET /api/v1/orgs/{org}/schedule-preview (the `PreviewSchedule` operationId).
+func (c *Client) PreviewSchedule(ctx context.Context, org OrgPath, params *PreviewScheduleParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewScheduleRequest(c.Server, org, params)
 	if err != nil {
 		return nil, err
 	}
@@ -51659,6 +51821,87 @@ func NewListOrgResultsRequest(server string, org OrgPath, params *ListOrgResults
 	return req, nil
 }
 
+// NewPreviewScheduleRequest constructs an http.Request for the PreviewSchedule method
+func NewPreviewScheduleRequest(server string, org OrgPath, params *PreviewScheduleParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/orgs/" + pathParam0 + "/schedule-preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cron", params.Cron, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Timezone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GraceSeconds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "graceSeconds", *params.GraceSeconds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewDeleteScimConnectionRequest constructs an http.Request for the DeleteScimConnection method
 func NewDeleteScimConnectionRequest(server string, org OrgPath) (*http.Request, error) {
 	var err error
@@ -62462,6 +62705,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/orgs/{org}/results (the `ListOrgResults` operationId).
 	ListOrgResultsWithResponse(ctx context.Context, org OrgPath, params *ListOrgResultsParams, reqEditors ...RequestEditorFn) (*ListOrgResultsResult, error)
+
+	// PreviewScheduleWithResponse Preview a cron expression
+	//
+	// The next five occurrences of a cron expression with the time of the alert of each, and the shortest and longest time between two occurrences. Writes nothing. Since v0.82.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/orgs/{org}/schedule-preview (the `PreviewSchedule` operationId).
+	PreviewScheduleWithResponse(ctx context.Context, org OrgPath, params *PreviewScheduleParams, reqEditors ...RequestEditorFn) (*PreviewScheduleResult, error)
 
 	// DeleteScimConnectionWithResponse Disconnect SCIM
 	//
@@ -83330,6 +83582,68 @@ func (r ListOrgResultsResult) ContentType() string {
 	return ""
 }
 
+type PreviewScheduleResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SchedulePreview
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewScheduleResult) GetJSON200() *SchedulePreview {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PreviewScheduleResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PreviewScheduleResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r PreviewScheduleResult) GetJSON422() *Error {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewScheduleResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewScheduleResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewScheduleResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewScheduleResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteScimConnectionResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -98335,6 +98649,21 @@ func (c *ClientWithResponses) ListOrgResultsWithResponse(ctx context.Context, or
 		return nil, err
 	}
 	return ParseListOrgResultsResult(rsp)
+}
+
+// PreviewScheduleWithResponse Preview a cron expression
+//
+// The next five occurrences of a cron expression with the time of the alert of each, and the shortest and longest time between two occurrences. Writes nothing. Since v0.82.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/orgs/{org}/schedule-preview (the `PreviewSchedule` operationId).
+func (c *ClientWithResponses) PreviewScheduleWithResponse(ctx context.Context, org OrgPath, params *PreviewScheduleParams, reqEditors ...RequestEditorFn) (*PreviewScheduleResult, error) {
+	rsp, err := c.PreviewSchedule(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewScheduleResult(rsp)
 }
 
 // DeleteScimConnectionWithResponse Disconnect SCIM
@@ -115557,6 +115886,53 @@ func ParseListOrgResultsResult(rsp *http.Response) (*ListOrgResultsResult, error
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewScheduleResult parses an HTTP response from a PreviewScheduleWithResponse call
+func ParsePreviewScheduleResult(rsp *http.Response) (*PreviewScheduleResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewScheduleResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SchedulePreview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
 
 	}
 
