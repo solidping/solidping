@@ -51,7 +51,7 @@ const (
 // incident started Jul 5, 10:00 UTC and the link lives 7 days
 // (incidentlinks.AckTokenTTL). This year's, so the preview never shows a year.
 func fixtureAckExpiresAt() time.Time {
-	return time.Date(time.Now().Year(), time.July, 12, 10, 0, 0, 0, time.UTC)
+	return time.Date(time.Now().UTC().Year(), time.July, 12, 10, 0, 0, 0, time.UTC)
 }
 
 // fixtureBuilders maps a shipped template name to the function that returns

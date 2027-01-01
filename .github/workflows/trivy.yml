@@ -1,0 +1,94 @@
+name: Trivy
+
+# Known-vulnerability and misconfiguration scan, report-only. Each target is
+# scanned and its findings are uploaded to the repository's Security tab (code
+# scanning), where they are deduplicated day to day and close by themselves once
+# fixed. Findings never fail the run, and nothing here is part of ci.yml: a newly
+# published advisory against an image we already shipped shows up as an alert the
+# next morning, nothing gets blocked.
+#
+# A workflow of its own, not a job of nightly.yml: code scanning shows the result
+# of the whole workflow run as the status of each Trivy configuration. In December
+# 2026 a failing race detector turned Trivy red on most nights, while every scan
+# had passed.
+#
+# Released images are scanned too, not only the nightly: an unchanged image
+# picks up new CVEs as its base packages (Debian, Chromium) get advisories.
+# Accepted findings go in .trivyignore.yaml, each with its reason.
+
+on:
+  # After the nightly, whatever its result, to scan the image it just pushed
+  # (yesterday's when its build failed).
+  workflow_run:
+    workflows: ["Nightly"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trivy:
+    name: Trivy (${{ matrix.name }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: repo
+            scan-type: fs
+            scan-ref: .
+            scanners: vuln
+          - name: config
+            scan-type: config
+            scan-ref: .
+            scanners: misconfig
+          - name: image-nightly
+            scan-type: image
+            scan-ref: ghcr.io/solidping/solidping:nightly
+            scanners: vuln
+          - name: image-latest
+            scan-type: image
+            scan-ref: ghcr.io/solidping/solidping:latest
+            scanners: vuln
+          - name: image-latest-chrome
+            scan-type: image
+            scan-ref: ghcr.io/solidping/solidping:latest-chrome
+            scanners: vuln
+          - name: image-sp
+            scan-type: image
+            scan-ref: ghcr.io/solidping/solidping/sp:latest
+            scanners: vuln
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      # Pinned by commit: trivy-action's tags were rewritten in a supply-chain
+      # attack before, a tag is not a safe reference for it.
+      - name: Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          # Bumped by renovate (custom manager in .github/renovate.json). Without
+          # it, trivy-action installs the version it was released with. Not in a
+          # TRIVY_VERSION variable: Trivy reads TRIVY_* as its own flags.
+          version: v0.77.0
+          scan-type: ${{ matrix.scan-type }}
+          scan-ref: ${{ matrix.scan-type != 'image' && matrix.scan-ref || '' }}
+          image-ref: ${{ matrix.scan-type == 'image' && matrix.scan-ref || '' }}
+          scanners: ${{ matrix.scanners }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          limit-severities-for-sarif: true
+          trivyignores: .trivyignore.yaml
+          format: sarif
+          output: trivy-${{ matrix.name }}.sarif
+          exit-code: "0"
+
+      - name: Report to the Security tab
+        uses: github/codeql-action/upload-sarif@v4.39.7
+        with:
+          sarif_file: trivy-${{ matrix.name }}.sarif
+          category: trivy-${{ matrix.name }}
