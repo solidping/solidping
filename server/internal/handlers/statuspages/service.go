@@ -40,12 +40,6 @@ import (
 var slugRegex = regexp.MustCompile(`^[a-z][a-z0-9-]{2,99}$`)
 
 const (
-	// minSlugLen and maxSlugLen mirror slugRegex, which is itself kept in step
-	// with the `status_pages_slug_check` / `status_page_sections_slug_check`
-	// database constraints (migration 009).
-	minSlugLen = 3
-	maxSlugLen = 100
-
 	// Fallbacks for names that normalize away entirely ("###", "…"), and the
 	// suffix a too-short name gets ("ok" -> "ok-section").
 	// Both satisfy slugRegex by construction, which is what makes
@@ -67,12 +61,6 @@ const (
 // with every other resource (internal/slugs).
 func generateSlug(name, fallback string) string {
 	return slugs.Entity().Generate(name, fallback)
-}
-
-// suffixSlug appends "-<n>", shortening the base first so the result still
-// fits maxSlugLen.
-func suffixSlug(base string, n int) string {
-	return slugs.Entity().Suffix(base, n)
 }
 
 // slugTaken reports whether a candidate slug is already used within a scope.
@@ -3560,26 +3548,6 @@ func (s *Service) GenerateBadge(ctx context.Context, orgSlug, slug string, opts 
 }
 
 // --- Availability enrichment ---
-
-// statusPagePeriodInfo returns the bucket period type, the number of buckets,
-// and the bucket duration for a status-page history period. It mirrors the
-// badges endpoint's uptimeBarPeriodInfo so the two surfaces bucket identically:
-// 24h → (hour, 24, 1h); 7d/30d/90d → (day, N, 24h). An unknown value defaults
-// to 90 daily buckets.
-func statusPagePeriodInfo(period models.StatusPagePeriod) (string, int, time.Duration) {
-	switch period {
-	case models.StatusPagePeriod24h:
-		return models.PeriodTypeHour, 24, time.Hour
-	case models.StatusPagePeriod7d:
-		return models.PeriodTypeDay, 7, 24 * time.Hour
-	case models.StatusPagePeriod30d:
-		return models.PeriodTypeDay, 30, 24 * time.Hour
-	case models.StatusPagePeriod90d:
-		return models.PeriodTypeDay, 90, 24 * time.Hour
-	default:
-		return models.PeriodTypeDay, 90, 24 * time.Hour
-	}
-}
 
 // pagePeriod resolves a page's effective history period. It prefers the
 // history_period enum; for legacy rows whose column is empty or invalid it

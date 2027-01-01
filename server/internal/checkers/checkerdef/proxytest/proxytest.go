@@ -68,11 +68,6 @@ func (p *Proxy) URL(user, password string) string {
 	return parsed.String()
 }
 
-// Addr is the proxy's host:port.
-func (p *Proxy) Addr() string {
-	return p.server.Listener.Addr().String()
-}
-
 // Route makes hostport (e.g. "target.example:443") reachable through the
 // proxy, forwarded to addr.
 func (p *Proxy) Route(hostport, addr string) {

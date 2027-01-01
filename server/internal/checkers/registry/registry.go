@@ -246,15 +246,3 @@ func GetAllSampleConfigs(opts *checkerdef.ListSampleOptions) map[checkerdef.Chec
 
 	return result
 }
-
-// InferCheckType returns the check type for a given URL.
-// Returns empty CheckType if type cannot be inferred.
-func InferCheckType(urlStr string) checkerdef.CheckType {
-	return configregistry.InferCheckType(urlStr)
-}
-
-// InferCheckTypeFromConfig examines a config map and infers the check type.
-// Returns empty CheckType if type cannot be inferred.
-func InferCheckTypeFromConfig(config map[string]any) checkerdef.CheckType {
-	return configregistry.InferCheckTypeFromConfig(config)
-}

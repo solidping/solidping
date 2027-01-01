@@ -7,7 +7,4 @@ import "time"
 // tests to advance time deterministically.
 type Clock interface {
 	Now() time.Time
-	Since(t time.Time) time.Duration
-	After(d time.Duration) <-chan time.Time
-	Sleep(d time.Duration)
 }

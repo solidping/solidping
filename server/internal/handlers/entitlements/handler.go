@@ -72,7 +72,6 @@ const (
 	// simplification. Mirrors the billing service's
 	// BILLING_UPGRADE_TOKEN_SECRET.
 	ParamBillingUpgradeTokenSecret = "entitlements.billing_upgrade_token_secret"
-	ParamStaleAfterDays            = "entitlements.stale_after_days"
 	// billingTokenTTL is how long a minted billing upgrade token is valid.
 	billingTokenTTL      = time.Hour
 	defaultAuditPageSize = 50

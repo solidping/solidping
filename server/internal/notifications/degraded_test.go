@@ -59,7 +59,6 @@ func TestDegradedWordingIsNotAnOutage(t *testing.T) {
 	r.NotContains(strings.ToLower(headline), "is down")
 	r.NotContains(strings.ToLower(headline), "incident")
 	r.Equal("Currently up.", info.StatusText())
-	r.Contains(info.SummaryLines(), "Currently up.")
 }
 
 func TestDegradedWordingForTheSlowRule(t *testing.T) {

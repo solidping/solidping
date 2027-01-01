@@ -192,11 +192,3 @@ func TestConnectionSecretFieldsURLNotSecret(t *testing.T) {
 			"%s webhook_url must not be a secret", ct)
 	}
 }
-
-func TestProviderSecretFieldsRegistry(t *testing.T) {
-	t.Parallel()
-
-	r := require.New(t)
-	r.Contains(credentials.ProviderSecretFields("google"), "client_secret")
-	r.Empty(credentials.ProviderSecretFields("not-a-real-type"))
-}

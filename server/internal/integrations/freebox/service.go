@@ -86,34 +86,6 @@ func CheckPairingStatus(
 	}
 }
 
-// ValidateConnection opens a session against the Freebox using the
-// stored app_token and immediately closes it (no side effect). Used by
-// the channel handler when the operator clicks "test connection".
-//
-// Returns ErrAuthRequired if the Freebox no longer accepts the token
-// (revoked from the admin), and the usual transport errors otherwise.
-func ValidateConnection(
-	ctx context.Context,
-	settings *models.FreeboxSettings,
-	priv *models.FreeboxPrivateSettings,
-) error {
-	if settings == nil {
-		return ErrNilSettings
-	}
-
-	if priv == nil || priv.AppToken == "" {
-		return ErrAuthRequired
-	}
-
-	client := NewClientWithAppID(settings.BaseURL, settings.AppID, priv.AppToken)
-
-	if _, err := client.ensureSession(ctx); err != nil {
-		return err
-	}
-
-	return nil
-}
-
 // lanBrowserPath is the path of the LAN browser endpoint. The "pub"
 // interface is the main wired/Wi-Fi LAN — there are also "guest" and
 // per-VLAN interfaces, but we only surface the main one in V1.

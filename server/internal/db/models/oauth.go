@@ -3,7 +3,6 @@ package models
 import (
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/uptrace/bun"
 )
 
@@ -25,19 +24,6 @@ type OAuthClient struct {
 	IsPublic     bool      `bun:"is_public,notnull"`
 	CreatedAt    time.Time `bun:"created_at,notnull,default:current_timestamp"`
 	UpdatedAt    time.Time `bun:"updated_at,notnull,default:current_timestamp"`
-}
-
-// NewOAuthClient builds a new client row with a generated UID.
-func NewOAuthClient(clientID string) *OAuthClient {
-	now := time.Now()
-
-	return &OAuthClient{
-		UID:       uuid.New().String(),
-		ClientID:  clientID,
-		IsPublic:  true,
-		CreatedAt: now,
-		UpdatedAt: now,
-	}
 }
 
 // OAuth refresh grants are not a dedicated model: they are UserToken rows

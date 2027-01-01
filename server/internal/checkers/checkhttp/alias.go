@@ -11,9 +11,6 @@ type HTTPConfig = checkconfig.HTTPConfig
 // existing spelling.
 type AssertionNode = checkconfig.AssertionNode
 
-// AssertionNodeType and its kinds, aliased from the config.
-type AssertionNodeType = checkconfig.AssertionNodeType
-
 // Node kinds of an AssertionNode.
 const (
 	NodeTypeAssertion = checkconfig.NodeTypeAssertion

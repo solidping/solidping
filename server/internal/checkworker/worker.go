@@ -68,11 +68,10 @@ import (
 
 // Errors returned by the check runner.
 var (
-	ErrUnknownCheckType   = errors.New("unknown check type")
-	ErrCheckerNotFound    = errors.New("checker not found for type")
-	ErrFailedToParseConf  = errors.New("failed to parse config")
-	ErrFailedToFetchCheck = errors.New("failed to fetch check from database")
-	ErrNoCheckType        = errors.New("check job has no type set")
+	ErrUnknownCheckType  = errors.New("unknown check type")
+	ErrCheckerNotFound   = errors.New("checker not found for type")
+	ErrFailedToParseConf = errors.New("failed to parse config")
+	ErrNoCheckType       = errors.New("check job has no type set")
 	// ErrDockerNotAvailableInSaaS is returned when a docker job reaches a SaaS
 	// shared worker (spec 2026-09-25-22). The create/update gate
 	// (checks.Service.validateHostLocalDeploymentConfig) is meant to keep such a

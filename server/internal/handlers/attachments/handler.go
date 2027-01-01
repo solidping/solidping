@@ -67,12 +67,6 @@ func (h *Handler) SetNonceGuard(guard agents.NonceGuard) {
 	h.auth.SetNonceGuard(guard)
 }
 
-// Registry exposes the authorizer registry so a future attachment kind can
-// register its own topic prefix without touching this handler.
-func (h *Handler) Registry() *AuthorizerRegistry {
-	return h.authorizer
-}
-
 // UploadResponse is the body returned on a successful upload. The agent
 // references the file by uid from its result/diagnostics instead of carrying
 // bytes anywhere else.

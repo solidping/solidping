@@ -12,8 +12,4 @@ const (
 	defaultTimeout  = checkconfig.DefaultTimeout
 	defaultCount    = checkconfig.DefaultCount
 	defaultInterval = checkconfig.DefaultInterval
-	minCount        = checkconfig.MinCount
-	maxCount        = checkconfig.MaxCount
-	minInterval     = checkconfig.MinInterval
-	maxInterval     = checkconfig.MaxInterval
 )

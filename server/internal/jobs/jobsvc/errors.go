@@ -13,12 +13,6 @@ var (
 	// anonymous fmt.Errorf that could only be matched on its message.
 	ErrInvalidJobConfig = errors.New("invalid job config")
 
-	// ErrJobAlreadyCompleted is returned when trying to cancel a completed job.
-	ErrJobAlreadyCompleted = errors.New("job not found or already completed")
-
-	// ErrExecutionNotFound is returned when an execution cannot be found.
-	ErrExecutionNotFound = errors.New("execution not found")
-
 	// ErrJobNotPending is returned when trying to cancel a non-pending job.
 	ErrJobNotPending = errors.New("job not found or not pending")
 

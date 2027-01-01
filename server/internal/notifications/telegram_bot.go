@@ -82,7 +82,6 @@ const (
 
 // telegramBotFormats — the only body formats the sender renders.
 const (
-	telegramBotFormatHTML  = "html"  // default: parse_mode=HTML, escaped interpolation
 	telegramBotFormatPlain = "plain" // no tags, no parse_mode on the wire
 )
 

@@ -24,11 +24,6 @@ const (
 	minPort        = 1
 	maxPort        = 65535
 
-	// MaxPasswordLen is the number of password bytes VNC authentication (RFB
-	// security type 2) actually uses: the DES key is 8 bytes, so anything
-	// longer is silently truncated by every VNC server and client.
-	MaxPasswordLen = 8
-
 	// MaxUsernameLen is the longest username Apple Remote Desktop can carry:
 	// its credentials block reserves 64 bytes per field, null terminator
 	// included. VeNCrypt Plain has no such limit, but a username that works

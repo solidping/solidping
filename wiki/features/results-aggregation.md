@@ -280,8 +280,7 @@ unmeasured time. A gap inside a day or month rollup is only seen
 proportionally: no per-period gap table. `WindowAvailabilityWithCoverage`
 reads the four tiers separately (a day and a month rollup both start at
 midnight, so one grid could not tell their lengths apart), and its `Stats` is
-the same fold as `WindowAvailability`'s. `models.ExpectedProbes` keeps its
-region multiplier as a capacity figure only.
+the same fold as `WindowAvailability`'s.
 
 **Status pages** (`handlers/statuspages/service.go`) — hourly view builds 24
 buckets (newest = the in-progress hour, filled from raw); daily view and group

@@ -75,7 +75,7 @@ func (rt *recordingTransport) seen() []recordedRequest {
 	return append([]recordedRequest(nil), rt.requests...)
 }
 
-func TestValidateResponseURL(t *testing.T) {
+func TestIsSlackResponseURL(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
@@ -96,12 +96,7 @@ func TestValidateResponseURL(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := validateResponseURL(tc.url)
-			if tc.valid {
-				require.NoError(t, err)
-			} else {
-				require.ErrorIs(t, err, ErrInvalidResponseURL)
-			}
+			require.Equal(t, tc.valid, isSlackResponseURL(tc.url))
 		})
 	}
 }
@@ -122,7 +117,7 @@ func TestPostResponseURL_RefusesNonSlackURL(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	err := postResponseURL(t.Context(), server.URL, ephemeral("hello"))
+	err := postResponseURLWith(t.Context(), responseURLHTTPClient, server.URL, ephemeral("hello"))
 	r.ErrorIs(err, ErrInvalidResponseURL)
 	r.Zero(hits.Load(), "a non-Slack response_url must never be called")
 }

@@ -13,8 +13,7 @@ import (
 )
 
 const (
-	defaultTimeout       = 5 * time.Second
-	microsecondsPerMilli = 1000.0
+	defaultTimeout = 5 * time.Second
 )
 
 // UDPChecker implements the Checker interface for UDP port checks.

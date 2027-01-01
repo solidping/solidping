@@ -314,17 +314,6 @@ func TestCompareMarkdownFlagsModeMismatch(t *testing.T) {
 	}
 }
 
-func TestFormatDeltaKeepsSign(t *testing.T) {
-	t.Parallel()
-
-	if got := FormatDelta(2 * 1024 * 1024); got != "+2.0" {
-		t.Errorf("FormatDelta(+2MiB) = %q", got)
-	}
-	if got := FormatDelta(-2 * 1024 * 1024); got != "-2.0" {
-		t.Errorf("FormatDelta(-2MiB) = %q", got)
-	}
-}
-
 // TestModeCaveatsAreDistinctAndHonest is the guard for a bug the audit found: a
 // switch that special-cased only "local" let `attach` inherit docker's "real
 // cgroup v2 accounting, the shipped image shape" header. Sampling a macOS
