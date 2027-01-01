@@ -1,5 +1,64 @@
 # Changelog
 
+## [0.81.0](https://github.com/solidping/solidping/compare/v0.80.0...v0.81.0) (2027-01-01)
+
+
+### Features
+
+* **agents:** warn when an agent reaches fewer networks than its location, and hand over the runs it refuses ([#1972](https://github.com/solidping/solidping/issues/1972)) ([944b734](https://github.com/solidping/solidping/commit/944b734fe525dec6473b822eb065ef526155426d))
+* **archive:** add an optional retention for the result archives ([#1992](https://github.com/solidping/solidping/issues/1992)) ([f3cdac3](https://github.com/solidping/solidping/commit/f3cdac315b63f385755c8753c100275643bba226))
+* **auth:** an identity provider per organization ([#1970](https://github.com/solidping/solidping/issues/1970)) ([882f5eb](https://github.com/solidping/solidping/commit/882f5eb32dc8a3b2f4a91e296274a43e78282177))
+* **auth:** let an organization require single sign-on ([#1950](https://github.com/solidping/solidping/issues/1950)) ([456b1e9](https://github.com/solidping/solidping/commit/456b1e95aec29ef8d9a743fc07dcdf753f7075de))
+* **auth:** manage members and teams from an identity provider over SCIM ([#1951](https://github.com/solidping/solidping/issues/1951)) ([2fbd311](https://github.com/solidping/solidping/commit/2fbd3118d78f55e0b7b19e258a7d59a58310d984))
+* **checks:** judge any check's result with a script ([#1929](https://github.com/solidping/solidping/issues/1929)) ([84d3494](https://github.com/solidping/solidping/commit/84d349479191bff24f3adcfa1da89c23cddce057))
+* **docker:** sign the build provenance of the release images ([#1981](https://github.com/solidping/solidping/issues/1981)) ([e5f6d88](https://github.com/solidping/solidping/commit/e5f6d88fd79a8decc463e97c7a85f7d0a81417a2))
+* **i18n:** add Dutch to the dashboard, status pages and emails ([#1939](https://github.com/solidping/solidping/issues/1939)) ([0968e7c](https://github.com/solidping/solidping/commit/0968e7ce2ec5dd3208d3ff69a678268a84a6a34d))
+* **results:** show which agent ran a check on a private location ([#1963](https://github.com/solidping/solidping/issues/1963)) ([b83a467](https://github.com/solidping/solidping/commit/b83a467dfefa0d03eb202d539244e10ff95e4523))
+* **status-pages:** show when the page was last updated and when it refreshes next ([#1938](https://github.com/solidping/solidping/issues/1938)) ([49c808c](https://github.com/solidping/solidping/commit/49c808cf495da9940064144019bc2d9cc9351bbb))
+
+
+### Bug Fixes
+
+* a failed database read is no longer reported as a definitive refusal ([#1984](https://github.com/solidping/solidping/issues/1984)) ([ab810ae](https://github.com/solidping/solidping/commit/ab810ae494bdb1a93be4359b0122e3a1e4eec128))
+* **agents:** keep a silent agent connected until it counts as offline ([#1957](https://github.com/solidping/solidping/issues/1957)) ([abc2d38](https://github.com/solidping/solidping/commit/abc2d3897bf592a5088f824d1a015f3b56dea842))
+* **agents:** keep the agent image index when servers overlap or S3 fails ([#1991](https://github.com/solidping/solidping/issues/1991)) ([535a12c](https://github.com/solidping/solidping/commit/535a12cc4fcc52b871e054a7e6a26b0f8ce18f76))
+* **agents:** keep the leases of two live processes sharing one agent identity ([#1947](https://github.com/solidping/solidping/issues/1947)) ([35cc13a](https://github.com/solidping/solidping/commit/35cc13ab73e7ff2fb3f8170648efab30fca5b6cd))
+* **checks:** choosing an agent that only relays goes through its location ([#1934](https://github.com/solidping/solidping/issues/1934)) ([7b782e3](https://github.com/solidping/solidping/commit/7b782e36d93e6b30145b5dd3f7a4e569e036624b))
+* **checks:** ignore the resolved events of the AWS status feed ([#1940](https://github.com/solidping/solidping/issues/1940)) ([5c20f24](https://github.com/solidping/solidping/commit/5c20f24ca35e7a6e4823d9ae86350dffe5bb8bcc))
+* **checks:** reach a Chrome sidecar configured by its service name ([#1944](https://github.com/solidping/solidping/issues/1944)) ([d23c7c0](https://github.com/solidping/solidping/commit/d23c7c0dde0968dfb6e885a6fbf2b1f3aa0aebdf))
+* **dash0:** Back from a result keeps the check's chart period, zoom and region ([#1988](https://github.com/solidping/solidping/issues/1988)) ([7d6ace9](https://github.com/solidping/solidping/commit/7d6ace99b148eea9634646e6b83cc38a00234b8c))
+* **dash0:** clearer errors for a lost sign-in request and demo theme saves ([#1953](https://github.com/solidping/solidping/issues/1953)) ([7b5c5b7](https://github.com/solidping/solidping/commit/7b5c5b78cedfae8f1fa056bd4db7475f3b67f496))
+* **dash0:** show the check name in bold in the change group dialog ([#1942](https://github.com/solidping/solidping/issues/1942)) ([15f54d4](https://github.com/solidping/solidping/commit/15f54d42a81600f1459b036a06f2d9f166b44b18))
+* **dash:** name the escalation policy a check really inherits, for members and parent groups ([#1973](https://github.com/solidping/solidping/issues/1973)) ([0a68f62](https://github.com/solidping/solidping/commit/0a68f62e05fc7249fb546cf46e2fff247f20f8ab))
+* **dash:** show the bug report shortcut in the button tooltip and the dialog ([#1962](https://github.com/solidping/solidping/issues/1962)) ([4f87b34](https://github.com/solidping/solidping/commit/4f87b34581d2f19300cce8f7e232bae036ebac5d)), refs [#1959](https://github.com/solidping/solidping/issues/1959)
+* **db:** retry a PostgreSQL migration blocked by the previous version ([#1948](https://github.com/solidping/solidping/issues/1948)) ([339115b](https://github.com/solidping/solidping/commit/339115bebc3bfbf46f08aad65eb1d7d40a3f0c40))
+* **deps:** update github.com/dop251/goja digest to 86f0890 ([#1941](https://github.com/solidping/solidping/issues/1941)) ([22c4772](https://github.com/solidping/solidping/commit/22c4772dfd9205f6c703a10803d63a374d5ee8ed))
+* **deps:** update github.com/dop251/goja digest to 920737d ([#1980](https://github.com/solidping/solidping/issues/1980)) ([db28a68](https://github.com/solidping/solidping/commit/db28a6823f766cfb77b483b3615945e3f0e19ea6))
+* **deps:** update github.com/dop251/goja digest to ecee7c3 ([#1966](https://github.com/solidping/solidping/issues/1966)) ([6c31795](https://github.com/solidping/solidping/commit/6c31795286507fea38642c8fe799640ae226e573))
+* **deps:** update go dependencies (non-major) ([#1943](https://github.com/solidping/solidping/issues/1943)) ([8ebefaa](https://github.com/solidping/solidping/commit/8ebefaa9e2738e39c601e7f439300b522ab1aa33))
+* **deps:** update go dependencies (non-major) ([#1969](https://github.com/solidping/solidping/issues/1969)) ([dda6aed](https://github.com/solidping/solidping/commit/dda6aed9e16c90dd73f47edbb85b5557e8280514))
+* **deps:** update module github.com/aws/smithy-go to v1.34.0 ([#1982](https://github.com/solidping/solidping/issues/1982)) ([9d6940d](https://github.com/solidping/solidping/commit/9d6940ddf48a62c6bb3f67962eaff586bfd63b05))
+* **deps:** update module github.com/miekg/dns to v1.1.75 ([#1968](https://github.com/solidping/solidping/issues/1968)) ([fbdf13e](https://github.com/solidping/solidping/commit/fbdf13e5ff87231b22003c2a731b6e135aeee2ec))
+* **deps:** update module github.com/oapi-codegen/runtime to v1.11.0 ([#1954](https://github.com/solidping/solidping/issues/1954)) ([34ff173](https://github.com/solidping/solidping/commit/34ff173834836cef5529792212df71afa41e1f40))
+* **deps:** update module github.com/posthog/posthog-go/v2 to v2.25.0 ([#1964](https://github.com/solidping/solidping/issues/1964)) ([e324d14](https://github.com/solidping/solidping/commit/e324d147d4cbdfadc285e743b16bf4a128fd278d))
+* **deps:** update the OpenTelemetry log exporters to v0.24.0 ([#1989](https://github.com/solidping/solidping/issues/1989)) ([4946ff3](https://github.com/solidping/solidping/commit/4946ff30db8d3c0062a645a68bd0c0bf6eed82f6))
+* **deps:** update ws in the docs site ([#1978](https://github.com/solidping/solidping/issues/1978)) ([9906bea](https://github.com/solidping/solidping/commit/9906bea363bf94c094ca3a3dc7fa5544f8e63275))
+* **docs:** show the navbar logo once while a page loads ([#1961](https://github.com/solidping/solidping/issues/1961)) ([042f0e2](https://github.com/solidping/solidping/commit/042f0e2968bd9887f39ed3085f4a9e13f6393f2f))
+* **heartbeat:** a ping sent while the database restarts gets a retryable 503 ([#1986](https://github.com/solidping/solidping/issues/1986)) ([6b282b3](https://github.com/solidping/solidping/commit/6b282b37dc74f57b5d767c176a54b040ee5e3e3a))
+* **incidents:** an outage that follows a degraded incident is no longer shown as rolled up ([#1987](https://github.com/solidping/solidping/issues/1987)) ([0176a4f](https://github.com/solidping/solidping/commit/0176a4f883cedc78a188ea7d1124390d2d2786db))
+* keep the relay list of a device that restarts ([#1985](https://github.com/solidping/solidping/issues/1985)) ([3ece5f3](https://github.com/solidping/solidping/commit/3ece5f3b3d0ac7b1ccfd78cc73e755a05b522ad1))
+* keep the result a stopping worker is saving, and name the agent that cannot run a check ([#1952](https://github.com/solidping/solidping/issues/1952)) ([33a6e5e](https://github.com/solidping/solidping/commit/33a6e5e3aba419d1f2ad2230fc45960e45917035))
+* **security:** cap the processes recorded for one agent ([#1955](https://github.com/solidping/solidping/issues/1955)) ([b82116c](https://github.com/solidping/solidping/commit/b82116cb6b3ed9e144178fc8c89c53e1cc1b459e))
+* **security:** clear the open code scanning alerts ([#1967](https://github.com/solidping/solidping/issues/1967)) ([dee807c](https://github.com/solidping/solidping/commit/dee807ce043ec80abacdb919f803f676a8563dbc))
+* **security:** isolate checkers from hostile targets ([#1931](https://github.com/solidping/solidping/issues/1931)) ([b0f6a02](https://github.com/solidping/solidping/commit/b0f6a02ec013c467a5980e92cb2fed437c07702e))
+* **security:** required single sign-on and SCIM removals hold, sign-up password, sender address policy, attempt limits, escalation targets ([#1975](https://github.com/solidping/solidping/issues/1975)) ([50e7b01](https://github.com/solidping/solidping/commit/50e7b019fd500fb683f8c5a6e235df62e9f82111))
+* **security:** share the result script slots fairly between organizations ([#1956](https://github.com/solidping/solidping/issues/1956)) ([4fcd462](https://github.com/solidping/solidping/commit/4fcd462b8ec7d148c11c2cac6fce1c218a8f480c))
+* **security:** tie Discord and Slack integrations to their owner, end old sessions on TOTP enrollment ([#1932](https://github.com/solidping/solidping/issues/1932)) ([7422fb4](https://github.com/solidping/solidping/commit/7422fb4a3fcdd0a76c4cfb587c637dda4543b130))
+* show what a group covers in a maintenance window, round derived timeouts ([#1974](https://github.com/solidping/solidping/issues/1974)) ([b953142](https://github.com/solidping/solidping/commit/b953142d8bd43a850c86ebc66ff2b2b68dafdd93))
+* **status-pages:** link every subscriber message to the status page ([#1937](https://github.com/solidping/solidping/issues/1937)) ([d05de7b](https://github.com/solidping/solidping/commit/d05de7b39336612aa137b9c6541ed34c4c4429bb))
+* **status-pages:** stop logging warnings when a visitor leaves mid-load ([#1971](https://github.com/solidping/solidping/issues/1971)) ([2db1ea7](https://github.com/solidping/solidping/commit/2db1ea72d378be4d2c82ba55819aca49df8d13c5))
+* **status-pages:** take SolidPing out of white-label link previews, and gate subscriber emails by plan ([#1936](https://github.com/solidping/solidping/issues/1936)) ([52c14cb](https://github.com/solidping/solidping/commit/52c14cbf4581826f2d24b5f741def73c21052bea))
+
 ## [0.80.0](https://github.com/solidping/solidping/compare/v0.79.1...v0.80.0) (2026-12-29)
 
 
