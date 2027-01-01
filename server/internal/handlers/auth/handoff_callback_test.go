@@ -520,7 +520,7 @@ func runOIDCCallback(t *testing.T, opts callbackOpts) callbackRun {
 			claims["nonce"] = storedNonce(t, started)
 		}
 	})
-	provider.tokenDown = opts.failExchange
+	provider.tokenDown.Store(opts.failExchange)
 
 	callback := func(writer http.ResponseWriter, req *http.Request) error {
 		for _, cookie := range cookies {

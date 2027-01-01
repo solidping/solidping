@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -49,8 +50,10 @@ type fakeOIDCIdP struct {
 	// response. Set per (sub)test before invoking the flow under test.
 	nextIDToken string
 
-	// tokenDown makes the token endpoint drop the connection.
-	tokenDown bool
+	// tokenDown makes the token endpoint drop the connection. Atomic: with no
+	// response written, nothing orders the handler's read before the test's
+	// next write.
+	tokenDown atomic.Bool
 
 	// lastToken is the form of the last request to the token endpoint.
 	lastToken url.Values
@@ -104,7 +107,7 @@ func newFakeOIDCIdP(t *testing.T) *fakeOIDCIdP {
 		assert.NoError(t, json.NewEncoder(w).Encode(set))
 	})
 	mux.HandleFunc("/token", func(w http.ResponseWriter, req *http.Request) {
-		if idp.tokenDown {
+		if idp.tokenDown.Load() {
 			panic(http.ErrAbortHandler)
 		}
 
