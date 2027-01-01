@@ -234,12 +234,7 @@
     "name": "Name",
     "region": "Region",
     "version": "Version",
-    "lastSeen": "Zuletzt gesehen",
-    "never": "nie",
-    "status": "Status",
-    "online": "Verbunden",
-    "offline": "Getrennt",
-    "stale": "Veraltet"
+    "lastSeen": "Zuletzt gesehen"
   },
   "emailInbox": {
     "title": "E-Mail-Posteingang",

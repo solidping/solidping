@@ -234,12 +234,7 @@
     "name": "Nom",
     "region": "Région",
     "version": "Version",
-    "lastSeen": "Vu pour la dernière fois",
-    "never": "jamais",
-    "status": "Statut",
-    "online": "En ligne",
-    "offline": "Hors ligne",
-    "stale": "Obsolète"
+    "lastSeen": "Vu pour la dernière fois"
   },
   "emailInbox": {
     "title": "Boîte de réception e-mail",

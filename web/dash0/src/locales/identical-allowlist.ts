@@ -559,7 +559,6 @@ export const DASH0_IDENTICAL_ALLOWLIST: IdenticalAllowlist = {
   "server:workers.name": ["de"], // "Name"
   "server:workers.region": ["de", "pl"], // "Region"
   "server:workers.version": ["fr", "de"], // "Version"
-  "server:workers.status": ["de", "pt-BR", "pl", "nl"], // "Status"
   "server:emailInbox.status.title": ["de", "pt-BR", "pl", "nl"], // "Status"
   "server:emailInbox.status.modePush": ["de", "it", "nl"], // "Live"
   "server:emailInbox.actions.title": ["fr"], // "Actions"
@@ -706,8 +705,6 @@ export const DASH0_IDENTICAL_ALLOWLIST: IdenticalAllowlist = {
   "discovery:promotedCard.fields.config.host": ["pl", "it", "nl"], // "host" — kept as-is in Polish (brand, protocol, sample or same word)
   "events:actorTypes.system": ["pl"], // "system" — kept as-is in Polish (brand, protocol, sample or same word)
   "jobs:labels.system": ["pl"], // "system" — kept as-is in Polish (brand, protocol, sample or same word)
-  "server:workers.offline": ["pl", "nl"], // "Offline" — kept as-is in Polish (brand, protocol, sample or same word)
-  "server:workers.online": ["pl", "it", "nl"], // "Online" — kept as-is in Polish (brand, protocol, sample or same word)
   "slos:form.downtimeHours": ["pl", "it"], // "{{n}} h" — kept as-is in Polish (brand, protocol, sample or same word)
   "slos:form.downtimeMinutes": ["pl", "it", "nl"], // "{{n}} min" — kept as-is in Polish (brand, protocol, sample or same word)
   "slos:form.downtimeSeconds": ["pl", "it", "nl"], // "{{n}} s" — kept as-is in Polish (brand, protocol, sample or same word)

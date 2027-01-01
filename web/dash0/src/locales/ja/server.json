@@ -234,12 +234,7 @@
     "name": "名前",
     "region": "リージョン",
     "version": "バージョン",
-    "lastSeen": "最終アクティブ",
-    "never": "なし",
-    "status": "ステータス",
-    "online": "オンライン",
-    "offline": "オフライン",
-    "stale": "応答なし"
+    "lastSeen": "最終アクティブ"
   },
   "emailInbox": {
     "title": "メール受信箱",

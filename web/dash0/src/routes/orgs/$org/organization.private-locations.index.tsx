@@ -69,16 +69,13 @@ import {
   BrowserCapabilityIcon,
   browserCapability,
 } from "@/components/shared/browser-capability";
-import { AgentSystemCell } from "@/components/shared/agent-system";
-import { AgentUptime } from "@/components/shared/agent-uptime";
+import { AgentPresence, AgentSystem, AgentVersion } from "@/components/shared/agent-cells";
 import { AgentSharedIdentityBadge } from "@/components/shared/agent-shared-identity";
-import { AgentVersionCell, followsServerVersion, isAgentOutdated, isAgentUnsupported } from "@/components/shared/agent-version";
-import { LiveDurationAgo } from "@/components/shared/relative-time";
+import { isAgentOutdated, isAgentUnsupported } from "@/components/shared/agent-version";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { RegionKeyCell } from "@/components/shared/region-key-cell";
 import { SecretText } from "@/components/ui/secret-text";
 import { AgentInstallOptions } from "@/components/shared/agent-install-options";
-import { formatDuration } from "@/lib/period-estimate";
 import { copyTextOrToast } from "@/lib/clipboard";
 import { isValidPrivateLocationSlug } from "@/lib/private-location-slug";
 
@@ -742,82 +739,13 @@ function AgentsCard({ org }: { org: string }) {
                       </div>
                     </TableCell>
                     <TableCell>
-                      {agent.description && !followsServerVersion(agent) && (
-                        <div className="text-xs text-muted-foreground" data-testid={`agent-software-${agent.uid}`}>
-                          {agent.description.software}
-                        </div>
-                      )}
-                      <AgentVersionCell
-                        agentVersion={agent.version}
-                        // An agent with its own versions: nothing to compare.
-                        serverVersion={followsServerVersion(agent) ? versionData?.version : agent.version}
-                        pinned={agent.versionPinned}
-                        selfUpdated={agent.selfUpdated}
-                        imageVersion={agent.imageVersion}
-                        runtime={agent.runtime}
-                        upgradeIgnored={agent.upgradeIgnored}
-                        supported={agent.versionSupported !== false}
-                          outdated={agent.outdated}
-                          minVersion={agent.minVersion}
-                        data-testid={`agent-version-${agent.uid}`}
-                      />
+                      <AgentVersion agent={agent} idPrefix="agent" serverVersion={versionData?.version} />
                     </TableCell>
                     <TableCell>
-                      {agent.description?.device && (
-                        <div className="text-xs" data-testid={`agent-device-${agent.uid}`}>
-                          {agent.description.device}
-                        </div>
-                      )}
-                      {(agent.system || !agent.description?.device) && (
-                        <AgentSystemCell
-                          system={agent.system}
-                          data-testid={`agent-system-${agent.uid}`}
-                        />
-                      )}
+                      <AgentSystem agent={agent} idPrefix="agent" />
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {agent.status === "active" && (
-                          <Badge
-                            variant={agent.online ? "success" : "destructive"}
-                            data-testid={`agent-online-${agent.uid}`}
-                            data-online={agent.online ? "true" : "false"}
-                          >
-                            {agent.online
-                              ? t("privateLocations.agents.online", "Online")
-                              : t("privateLocations.agents.offline", "Offline")}
-                          </Badge>
-                        )}
-                        <span data-testid={`agent-last-seen-${agent.uid}`}>
-                          {agent.lastSeenAt ? (
-                            <span title={new Date(agent.lastSeenAt).toLocaleString()}>
-                              <LiveDurationAgo since={agent.lastSeenAt} />
-                            </span>
-                          ) : (
-                            t("privateLocations.agents.never", "never")
-                          )}
-                        </span>
-                      </div>
-                      <AgentUptime
-                        online={agent.online}
-                        startedAt={agent.startedAt}
-                        startReason={agent.startReason}
-                        data-testid={`agent-uptime-${agent.uid}`}
-                      />
-                      {agent.maxIdleSeconds ? (
-                        <div
-                          className="mt-1 text-xs"
-                          data-testid={`agent-idle-window-${agent.uid}`}
-                          title={t("privateLocations.agents.idleWindowHint", {
-                            window: formatDuration(agent.maxIdleSeconds),
-                          })}
-                        >
-                          {t("privateLocations.agents.idleWindow", {
-                            window: formatDuration(agent.maxIdleSeconds),
-                            offline: formatDuration(agent.offlineAfterSeconds ?? 5 * agent.maxIdleSeconds),
-                          })}
-                        </div>
-                      ) : null}
+                    <TableCell>
+                      <AgentPresence agent={agent} idPrefix="agent" />
                     </TableCell>
                     <TableCell>
                       <Badge variant={agent.status === "active" ? "default" : "destructive"}>

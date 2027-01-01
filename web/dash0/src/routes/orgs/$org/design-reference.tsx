@@ -7,7 +7,7 @@ import { copyText } from "@/lib/clipboard";
 import { type ThemeChoice, useThemeChoice } from "@/lib/theme";
 import { ShortcutsList } from "@/components/shortcuts-help";
 import { asTranslateFn } from "@/lib/i18n-types";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Chip } from "@/components/ui/chip";
 import { WebhookHeadersEditor } from "@/components/integrations/webhook-headers-editor";
 import { AuditStreamPanel } from "@/components/integrations/audit-stream-panel";
@@ -208,7 +208,9 @@ import type {
   Event,
   RegionDefinition,
   SloBurndown,
+  SystemWorker,
 } from "@/api/hooks";
+import { AgentPresence, AgentSystem, AgentVersion } from "@/components/shared/agent-cells";
 import { AgentVersionCell } from "@/components/shared/agent-version";
 import { LiveStatusDot } from "@/components/layout/live-status-dot";
 import { ServerVersionIndicator } from "@/components/layout/server-version-indicator";
@@ -732,6 +734,40 @@ function Section({
 
 // Static burn-down fixture for the design reference. Fixed timestamps (not
 // Date.now()) so the rendered example is identical on every visit.
+const designReferenceAgents: SystemWorker[] = [
+  {
+    uid: "design-server-agent",
+    kind: "org-agent",
+    name: "paris-1",
+    slug: "paris-1",
+    region: "@paris",
+    version: "0.80.1",
+    versionPinned: false,
+    versionSupported: true,
+    outdated: false,
+    minVersion: "0.62.0",
+    online: true,
+    lastSeenAt: new Date(Date.now() - 20_000).toISOString(),
+    startedAt: new Date(Date.now() - 7_200_000).toISOString(),
+    system: { os: "linux", arch: "arm64", osName: "Debian GNU/Linux 13", cpus: 4 },
+  },
+  {
+    uid: "design-esp32-agent",
+    kind: "org-agent",
+    name: "office-board",
+    slug: "office-board",
+    region: "@office",
+    version: "0.4.0",
+    versionPinned: false,
+    versionSupported: true,
+    outdated: false,
+    minVersion: "0.62.0",
+    online: false,
+    lastSeenAt: new Date(Date.now() - 900_000).toISOString(),
+    description: { device: "M5Stack NanoC6", software: "esp32-agent", checkTypes: ["http"], capabilities: [] },
+  },
+];
+
 const designReferenceBurndown: SloBurndown = {
   window: {
     start: "2026-08-01T00:00:00Z",
@@ -2821,6 +2857,32 @@ function ButtonsBadgesSection() {
             </div>
           }
           importLine={`import { AgentVersionCell } from "@/components/shared/agent-version";\n\n<AgentVersionCell\n  agentVersion={agent.version}\n  serverVersion={versionData?.version}\n  pinned={agent.versionPinned}\n/>`}
+        />
+
+        <h3 className="text-sm font-medium">Agent cells</h3>
+        <p className="text-sm text-muted-foreground">
+          The version, system and presence of an agent. Every page that lists
+          agents (private locations, server workers) renders them with these
+          three cells, never with its own markup: an ESP32 board shows its
+          device and its firmware, and is not compared with the server.
+        </p>
+        <ExampleRow
+          preview={
+            <div className="grid grid-cols-3 items-start gap-4">
+              {designReferenceAgents.map((agent) => (
+                <Fragment key={agent.uid}>
+                  <div>
+                    <AgentVersion agent={agent} idPrefix="worker" serverVersion="0.81.0" />
+                  </div>
+                  <div>
+                    <AgentSystem agent={agent} idPrefix="worker" />
+                  </div>
+                  <AgentPresence agent={agent} idPrefix="worker" />
+                </Fragment>
+              ))}
+            </div>
+          }
+          importLine={`import { AgentPresence, AgentSystem, AgentVersion } from "@/components/shared/agent-cells";\n\n<AgentVersion agent={agent} idPrefix="agent" serverVersion={versionData?.version} />\n<AgentSystem agent={agent} idPrefix="agent" />\n<AgentPresence agent={agent} idPrefix="agent" />`}
         />
 
         <h3 className="text-sm font-medium">Check group status header</h3>

@@ -234,12 +234,7 @@
     "name": "Nome",
     "region": "Regione",
     "version": "Versione",
-    "lastSeen": "Ultima attività",
-    "never": "mai",
-    "status": "Stato",
-    "online": "Online",
-    "offline": "Fuori linea",
-    "stale": "Obsoleto"
+    "lastSeen": "Ultima attività"
   },
   "emailInbox": {
     "title": "Casella email",

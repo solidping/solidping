@@ -234,12 +234,7 @@
     "name": "Nombre",
     "region": "Región",
     "version": "Versión",
-    "lastSeen": "Visto por última vez",
-    "never": "nunca",
-    "status": "Estado",
-    "online": "En línea",
-    "offline": "Sin conexión",
-    "stale": "Obsoleto"
+    "lastSeen": "Visto por última vez"
   },
   "emailInbox": {
     "title": "Bandeja de entrada",

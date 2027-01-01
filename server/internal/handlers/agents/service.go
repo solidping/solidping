@@ -1095,7 +1095,6 @@ func (s *Service) agentVersions(ctx context.Context, rows []*models.Agent) (map[
 
 	for _, row := range rows {
 		if worker, ok := bySlug[agentcrypto.WorkerSlug(row.UID)]; ok {
-			target, wasAsked := asked[row.UID]
 			versions[row.UID] = agentVersion{
 				version:        worker.Version,
 				pinned:         worker.VersionPinned,
@@ -1106,7 +1105,7 @@ func (s *Service) agentVersions(ctx context.Context, rows []*models.Agent) (map[
 				lanAccess:      worker.AgentLANAccess,
 				startedAt:      worker.StartedAt,
 				startReason:    worker.StartReason,
-				upgradeIgnored: wasAsked && worker.Version != nil && *worker.Version != target,
+				upgradeIgnored: upgradeIgnored(worker, asked, row.UID),
 			}
 		}
 	}
@@ -1141,6 +1140,14 @@ func (s *Service) upgradeTargets(ctx context.Context) (map[string]string, error)
 	}
 
 	return targets, nil
+}
+
+// upgradeIgnored reports whether the agent was asked to upgrade and runs another
+// version than the one asked for.
+func upgradeIgnored(worker *models.Worker, asked map[string]string, agentUID string) bool {
+	target, wasAsked := asked[agentUID]
+
+	return wasAsked && worker.Version != nil && *worker.Version != target
 }
 
 // identitySharedSince maps each agent whose identity two live processes share
@@ -1277,6 +1284,16 @@ type WorkerResponse struct {
 	Runtime     *string      `json:"runtime"`
 	SelfUpdated bool         `json:"selfUpdated"`
 	System      *AgentSystem `json:"system"`
+	// UpgradeIgnored is set when the server asked the agent to upgrade and it
+	// came back on its old version.
+	UpgradeIgnored bool `json:"upgradeIgnored"`
+	// Description is what the agent says it is. Null on a built-in worker and
+	// on an agent that predates it.
+	Description *models.AgentDescription `json:"description"`
+	// MaxIdleSeconds and OfflineAfterSeconds are the agent's idle window, as on
+	// AgentResponse. Agents only.
+	MaxIdleSeconds      *int `json:"maxIdleSeconds,omitempty"`
+	OfflineAfterSeconds int  `json:"offlineAfterSeconds,omitempty"`
 	// StartedAt is when the agent started, and StartReason why (a
 	// models.StartReason* value). Absent when it did not report them.
 	StartedAt   *time.Time `json:"startedAt,omitempty"`
@@ -1318,10 +1335,15 @@ func (s *Service) ListSystemWorkers(ctx context.Context) (*ListWorkersResponse, 
 		agentBySlug[agentcrypto.WorkerSlug(row.UID)] = row
 	}
 
+	asked, err := s.upgradeTargets(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	data := make([]WorkerResponse, 0, len(workers))
 
 	for _, worker := range workers {
-		data = append(data, workerRow(worker, agentBySlug[worker.Slug], slugByUID, now))
+		data = append(data, workerRow(worker, agentBySlug[worker.Slug], slugByUID, asked, now))
 	}
 
 	slices.SortStableFunc(data, func(left, right WorkerResponse) int {
@@ -1336,9 +1358,9 @@ func (s *Service) ListSystemWorkers(ctx context.Context) (*ListWorkersResponse, 
 }
 
 // workerRow builds a worker's row; agent is the agent behind it, nil for a
-// built-in worker.
+// built-in worker, and asked the version each agent was asked to upgrade to.
 func workerRow(
-	worker *models.Worker, agent *models.Agent, slugByUID map[string]string, now time.Time,
+	worker *models.Worker, agent *models.Agent, slugByUID, asked map[string]string, now time.Time,
 ) WorkerResponse {
 	item := WorkerResponse{
 		UID:              worker.UID,
@@ -1365,24 +1387,42 @@ func workerRow(
 	}
 
 	if agent != nil {
-		agentUID := agent.UID
-		item.AgentUID = &agentUID
-		item.Name = agent.Name
-		item.Region = agent.Region
-		item.Kind = WorkerKindOrgAgent
-
-		if agent.Kind == models.AgentKindSystem {
-			item.Kind = WorkerKindSystemAgent
-		}
-
-		if agent.OrganizationUID != nil {
-			if slug, found := slugByUID[*agent.OrganizationUID]; found {
-				item.Org = &slug
-			}
-		}
+		item.describeAgent(worker, agent, slugByUID, asked)
 	}
 
 	return item
+}
+
+// describeAgent fills what only the agent behind a worker row knows.
+func (item *WorkerResponse) describeAgent(
+	worker *models.Worker, agent *models.Agent, slugByUID, asked map[string]string,
+) {
+	agentUID := agent.UID
+	item.AgentUID = &agentUID
+	item.Name = agent.Name
+	item.Region = agent.Region
+	item.Kind = WorkerKindOrgAgent
+	item.Description = agent.Description
+	item.UpgradeIgnored = upgradeIgnored(worker, asked, agent.UID)
+	item.MaxIdleSeconds = agent.MaxIdleSeconds()
+	item.OfflineAfterSeconds = offlineAfterSeconds(agent.MaxIdleSeconds())
+
+	// An agent with its own versions (an ESP32 board) is not judged by
+	// the server's.
+	if !agent.FollowsServerVersion() {
+		item.VersionSupported = true
+		item.Outdated = false
+	}
+
+	if agent.Kind == models.AgentKindSystem {
+		item.Kind = WorkerKindSystemAgent
+	}
+
+	if agent.OrganizationUID != nil {
+		if slug, found := slugByUID[*agent.OrganizationUID]; found {
+			item.Org = &slug
+		}
+	}
 }
 
 // RevokeAgent revokes an agent. A revoked agent can no longer authenticate (any

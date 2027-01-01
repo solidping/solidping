@@ -234,12 +234,7 @@
     "name": "Naam",
     "region": "Regio",
     "version": "Versie",
-    "lastSeen": "Laatst gezien",
-    "never": "nooit",
-    "status": "Status",
-    "online": "Online",
-    "offline": "Offline",
-    "stale": "Verouderd"
+    "lastSeen": "Laatst gezien"
   },
   "emailInbox": {
     "title": "E-mailinbox",

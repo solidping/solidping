@@ -234,12 +234,7 @@
     "name": "名称",
     "region": "区域",
     "version": "版本",
-    "lastSeen": "上次在线",
-    "never": "从未",
-    "status": "状态",
-    "online": "在线",
-    "offline": "离线",
-    "stale": "已失联"
+    "lastSeen": "上次在线"
   },
   "emailInbox": {
     "title": "邮件收件箱",

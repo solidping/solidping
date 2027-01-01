@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -219,6 +220,13 @@ func TestListSystemWorkersOneRowPerKind(t *testing.T) {
 	register(orgAgent.UID, agentcrypto.WorkerSlug(orgAgent.UID), "agent:org-agent", &current)
 	register(sysAgent.UID, agentcrypto.WorkerSlug(sysAgent.UID), "agent:sys-agent", &current)
 
+	// The system agent was asked to upgrade and came back on its old version.
+	_, err = dbSvc.DB().NewRaw(
+		"INSERT INTO agent_upgrade_candidates (agent_uid, region_key, target_version, attempts) VALUES (?, ?, ?, 1)",
+		sysAgent.UID, sysAgent.Region, "99.0.0",
+	).Exec(ctx)
+	r.NoError(err)
+
 	list, err := svc.ListSystemWorkers(ctx)
 	r.NoError(err)
 	r.Len(list.Data, 3)
@@ -246,6 +254,30 @@ func TestListSystemWorkersOneRowPerKind(t *testing.T) {
 	sysRow := byKind[agents.WorkerKindSystemAgent]
 	r.Nil(sysRow.Org)
 	r.NotNil(sysRow.AgentUID)
+	r.True(sysRow.UpgradeIgnored)
+	r.False(orgRow.UpgradeIgnored)
+	r.Nil(orgRow.Description)
+	r.Positive(orgRow.OfflineAfterSeconds)
+	r.Zero(builtin.OfflineAfterSeconds)
+
+	// A board has its own versions: described, and never judged by the
+	// server's, however low they are.
+	_, err = dbSvc.DB().NewUpdate().Model((*models.Agent)(nil)).
+		Set("description = ?", `{"device":"Acme Board","software":"esp32-agent"}`).
+		Where("uid = ?", orgAgent.UID).Exec(ctx)
+	r.NoError(err)
+	register(orgAgent.UID, agentcrypto.WorkerSlug(orgAgent.UID), "agent:org-agent", &old)
+
+	list, err = svc.ListSystemWorkers(ctx)
+	r.NoError(err)
+
+	board := list.Data[slices.IndexFunc(list.Data, func(w agents.WorkerResponse) bool {
+		return w.Kind == agents.WorkerKindOrgAgent
+	})]
+	r.Equal("0.0.1", *board.Version)
+	r.Equal("Acme Board", board.Description.Device)
+	r.True(board.VersionSupported)
+	r.False(board.Outdated)
 }
 
 // TestListSystemWorkersDatabaseFailure: a database failure is a 500, not a
