@@ -40,6 +40,14 @@ deterministic, so the blob is addressed by key only. Consequence: anything that
 reaps blobs from `files` rows does not see archives; org deletion removes them
 with `FileStorage.DeletePrefix(org, archives, "")`.
 
+## Retention
+
+`archive.retention_days` (`SP_ARCHIVE_RETENTION_DAYS`), 0 by default: files are
+kept forever. Above 0, `sweepExpiredArchives` (state-cleanup job, every 2 h)
+lists the archives of each live org with `ListPrefix` and deletes the day and
+hour files whose day (from the key, not the modification time) ended more than
+that many days ago, at most 5,000 per run. It runs even with the archive off.
+
 ## Schema
 
 `archive.Row`: one row per raw result, the columns of `models.Result` a raw
