@@ -215,6 +215,36 @@ test.describe("Identity provider of an organization", () => {
     await expect(page.getByTestId("linked-accounts")).toContainText("1");
   });
 
+  test("a sign-in only finishes in the browser that started it", async ({ page, browser }) => {
+    const acme = await seedOrg(page);
+    await passwordSignIn(page, acme);
+    await connect(page, acme);
+    person = { sub: "alice", email: acme.owner, name: "Alice" };
+
+    await signedOut(browser, async (starter) => {
+      // Keeps the address of the callback instead of opening it.
+      let callback = "";
+      const pattern = /\/api\/v1\/auth\/sso\/[^/]+\/callback/;
+      await starter.route(pattern, async (route) => {
+        callback = route.request().url();
+        await route.abort();
+      });
+      await starter.goto(`orgs/${acme.slug}/login`);
+      await starter.getByTestId("login-oauth-org").click();
+      await expect.poll(() => callback, { timeout: 20000 }).not.toBe("");
+      await starter.unroute(pattern);
+
+      await signedOut(browser, async (other) => {
+        await other.goto(callback);
+        await expect(other.getByTestId("login-email")).toBeVisible({ timeout: 20000 });
+        await expect(other).toHaveURL(/error=INVALID_STATE/);
+      });
+
+      await starter.goto(callback);
+      await expect(starter.getByTestId("app-sidebar")).toBeVisible({ timeout: 20000 });
+    });
+  });
+
   test("an address given to another person waits for a decision of the owner", async ({
     page,
     browser,
