@@ -20,12 +20,13 @@ func RedactURLError(err error) error {
 		return err
 	}
 
-	return &url.Error{Op: urlErr.Op, URL: redactedOrigin(urlErr.URL), Err: urlErr.Err}
+	return &url.Error{Op: urlErr.Op, URL: RedactedOrigin(urlErr.URL), Err: urlErr.Err}
 }
 
-// redactedOrigin returns scheme://host of raw, or a fixed placeholder when it
-// does not parse: never the raw string.
-func redactedOrigin(raw string) string {
+// RedactedOrigin returns scheme://host of raw, or a fixed placeholder when it
+// does not parse: never the raw string. Use it to log a URL whose path or query
+// can be a secret.
+func RedactedOrigin(raw string) string {
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Host == "" {
 		return "[redacted]"

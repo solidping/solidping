@@ -72,8 +72,9 @@ type WebhookJobRun struct {
 
 // Run executes the webhook job.
 func (r *WebhookJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) error {
+	// The URL can carry a token in its path or query: log only its origin.
 	jctx.Logger.InfoContext(ctx, "Sending webhook",
-		"url", r.config.URL,
+		"url", httpclientpool.RedactedOrigin(r.config.URL),
 		"method", r.config.Method,
 	)
 
@@ -101,7 +102,7 @@ func (r *WebhookJobRun) Run(ctx context.Context, jctx *jobdef.JobContext) error 
 	// Create request
 	req, err := http.NewRequestWithContext(ctx, r.config.Method, r.config.URL, bytes.NewReader(bodyBytes))
 	if err != nil {
-		return fmt.Errorf("creating webhook request: %w", err)
+		return fmt.Errorf("creating webhook request: %w", httpclientpool.RedactURLError(err))
 	}
 
 	// Set headers
