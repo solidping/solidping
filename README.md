@@ -19,6 +19,7 @@ incidents and on-call escalation, in a single Go binary.
 [![Go Reference](https://pkg.go.dev/badge/github.com/solidping/solidping/server.svg)](https://pkg.go.dev/github.com/solidping/solidping/server)
 [![License](https://img.shields.io/github/license/solidping/solidping?color=blue)](LICENSE)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17405/badge)](https://www.bestpractices.dev/projects/17405)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/solidping/solidping/badge)](https://scorecard.dev/viewer/?uri=github.com/solidping/solidping)
 
 <p align="center">
   <a href="https://docs.solidping.io/tour"><b>Tour</b></a> ·
