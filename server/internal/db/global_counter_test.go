@@ -41,6 +41,7 @@ func TestBumpGlobalCounter_SQLite(t *testing.T) {
 
 	testBumpGlobalCounter(t, svc)
 	testRaiseGlobalCounter(t, svc)
+	testReturnGlobalCounter(t, svc)
 }
 
 // TestBumpGlobalCounter_Postgres is the real-engine twin: Postgres has a
@@ -72,6 +73,7 @@ func TestBumpGlobalCounter_Postgres(t *testing.T) {
 
 	testBumpGlobalCounter(t, svc)
 	testRaiseGlobalCounter(t, svc)
+	testReturnGlobalCounter(t, svc)
 }
 
 // burstGlobalCounter fires n concurrent bumps and returns how many were
@@ -353,4 +355,80 @@ func testRaiseGlobalCounter(t *testing.T, svc db.Service) {
 	raised, err = svc.RaiseGlobalCounter(ctx, expiredKey, 5, time.Minute)
 	r.NoError(err)
 	r.True(raised, "an expired record is ignored")
+}
+
+// testReturnGlobalCounter proves that an attempt can be given back, that the
+// window keeps its end, and that no concurrent write is lost.
+func testReturnGlobalCounter(t *testing.T, svc db.Service) {
+	t.Helper()
+
+	ctx := t.Context()
+	r := require.New(t)
+	key := "test_return:" + t.Name()
+
+	r.NoError(svc.ReturnGlobalCounter(ctx, key), "no counter: nothing to give back")
+	r.Empty(liveCounterRows(ctx, t, svc, key))
+
+	for range 2 {
+		limited, err := svc.BumpGlobalCounter(ctx, key, 2, time.Minute)
+		r.NoError(err)
+		r.False(limited)
+	}
+
+	before := liveCounterRows(ctx, t, svc, key)
+	r.Len(before, 1)
+	r.NoError(svc.ReturnGlobalCounter(ctx, key))
+
+	after := liveCounterRows(ctx, t, svc, key)
+	r.Len(after, 1)
+	r.Equal(1, models.CounterValue(after[0]))
+	r.Equal(before[0].ExpiresAt.UnixMilli(), after[0].ExpiresAt.UnixMilli(), "the window keeps its end")
+
+	limited, err := svc.BumpGlobalCounter(ctx, key, 2, time.Minute)
+	r.NoError(err)
+	r.False(limited, "the attempt given back can be spent again")
+
+	for range 4 {
+		r.NoError(svc.ReturnGlobalCounter(ctx, key))
+	}
+
+	r.Zero(models.CounterValue(liveCounterRows(ctx, t, svc, key)[0]), "never below zero")
+
+	// A window that ended stays ended.
+	expired := -time.Minute
+	expiredKey := key + ":expired"
+	r.NoError(svc.SetStateEntry(ctx, nil, expiredKey, models.NewCounterValue(5), &expired))
+	r.NoError(svc.ReturnGlobalCounter(ctx, expiredKey))
+	r.Empty(liveCounterRows(ctx, t, svc, expiredKey))
+
+	// Concurrent pairs of bump and return cancel out.
+	burstKey := key + ":burst"
+
+	_, err = svc.BumpGlobalCounter(ctx, burstKey, 2*globalCounterBurst, time.Minute)
+	r.NoError(err)
+
+	var (
+		wg   sync.WaitGroup
+		errs atomic.Int32
+	)
+
+	for range globalCounterBurst {
+		wg.Go(func() {
+			if _, bumpErr := svc.BumpGlobalCounter(ctx, burstKey, 2*globalCounterBurst, time.Minute); bumpErr != nil {
+				errs.Add(1)
+			}
+
+			if returnErr := svc.ReturnGlobalCounter(ctx, burstKey); returnErr != nil {
+				errs.Add(1)
+			}
+		})
+	}
+
+	wg.Wait()
+	r.Zero(errs.Load())
+	r.Equal(1, models.CounterValue(liveCounterRows(ctx, t, svc, burstKey)[0]))
+
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	r.ErrorIs(svc.ReturnGlobalCounter(canceled, key), context.Canceled)
 }

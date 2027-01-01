@@ -1235,6 +1235,11 @@ type Service interface {
 	// unit per call. Duplicate rows left by older code are tolerated: the
 	// largest live count wins and every row is rewritten.
 	BumpGlobalCounter(ctx context.Context, key string, limit int, ttl time.Duration) (limited bool, err error)
+	// ReturnGlobalCounter ATOMICALLY takes back one attempt counted by
+	// BumpGlobalCounter at key: the live count goes down by one, never below
+	// zero, and keeps its expiry. A counter that expired or was deleted
+	// meanwhile is left alone. Same serialization as BumpGlobalCounter.
+	ReturnGlobalCounter(ctx context.Context, key string) error
 	// RaiseGlobalCounter ATOMICALLY raises the global (organization_uid IS
 	// NULL) counter at key to value: raised=true, with expires_at = now+ttl,
 	// when the live value is below value (or there is none); raised=false,

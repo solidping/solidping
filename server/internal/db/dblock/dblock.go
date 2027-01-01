@@ -37,7 +37,7 @@
 // 0x5002_0000 + sequence ("SP 02"). A hash collision inside a class only
 // serializes two unrelated keys; it never breaks correctness:
 //
-//	0x50020001  ClassGlobalCounter      per-key BumpGlobalCounter / RaiseGlobalCounter serialization
+//	0x50020001  ClassGlobalCounter      per-key serialization of Bump-, Return- and RaiseGlobalCounter
 //	0x50020002  ClassDiscoveryScanStart per-org discovery scan start (guard + quota + job)
 //	0x50020003  ClassSealingRegionSwitch per-region switch to hybrid sealing keys
 //
@@ -60,7 +60,7 @@ import (
 const KeyJMAPInbox int64 = 0x5001_0001
 
 // ClassGlobalCounter is the two-int4 advisory-lock class under which
-// db.Service.BumpGlobalCounter (and RaiseGlobalCounter) serializes writes of one global counter key
+// db.Service.BumpGlobalCounter (and its Return and Raise siblings) serializes writes of one global counter key
 // (spec 2026-10-16-13): pg_advisory_xact_lock(ClassGlobalCounter, hashtext(key)).
 const ClassGlobalCounter int32 = 0x5002_0001
 

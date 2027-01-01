@@ -5919,6 +5919,50 @@ func (s *Service) BumpGlobalCounter(
 	return limited, nil
 }
 
+// ReturnGlobalCounter atomically takes one attempt back from the global counter
+// at key. Serialized like BumpGlobalCounter.
+func (s *Service) ReturnGlobalCounter(ctx context.Context, key string) error {
+	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if _, err := tx.NewRaw("SELECT pg_advisory_xact_lock(?, hashtext(?))",
+			dblock.ClassGlobalCounter, key).Exec(ctx); err != nil {
+			return fmt.Errorf("lock counter %q: %w", key, err)
+		}
+
+		now := time.Now()
+
+		var live []*models.StateEntry
+		if err := tx.NewSelect().Model(&live).
+			Where("organization_uid IS NULL").
+			Where("key = ?", key).
+			Where("deleted_at IS NULL").
+			Where("(expires_at IS NULL OR expires_at > ?)", now).
+			Scan(ctx); err != nil {
+			return fmt.Errorf("read counter %q: %w", key, err)
+		}
+
+		count := 0
+		for _, entry := range live {
+			count = max(count, models.CounterValue(entry))
+		}
+
+		if count == 0 {
+			return nil
+		}
+
+		// expires_at is left alone: the window neither grows nor restarts.
+		if _, err := tx.NewUpdate().Model((*models.StateEntry)(nil)).
+			Where("organization_uid IS NULL").
+			Where("key = ?", key).
+			Set("value = ?", models.NewCounterValue(count-1)).
+			Set("updated_at = ?", now).
+			Exec(ctx); err != nil {
+			return fmt.Errorf("return counter %q: %w", key, err)
+		}
+
+		return nil
+	})
+}
+
 // RaiseGlobalCounter atomically raises the global counter at key to value
 // when its live value is below it (spec 2026-11-03-03). Serialized like
 // BumpGlobalCounter.
