@@ -163,8 +163,9 @@ func (s *Service) takeLoginAttempt(
 		attempt.proofKeys = append(attempt.proofKeys, attempt.proofKey)
 	}
 
-	for _, budget := range loginBudgets(spelling, account, clientIP) {
-		if err := s.spendLoginBudget(ctx, attempt, budget); err != nil {
+	budgets := loginBudgets(spelling, account, clientIP)
+	for i := range budgets {
+		if err := s.spendLoginBudget(ctx, attempt, &budgets[i]); err != nil {
 			// Nothing was guessed: the other budgets keep their attempt.
 			s.returnLoginBudgets(ctx, attempt.spent)
 
@@ -176,7 +177,7 @@ func (s *Service) takeLoginAttempt(
 }
 
 // spendLoginBudget counts an attempt on a budget, or refuses it.
-func (s *Service) spendLoginBudget(ctx context.Context, attempt *loginAttempt, budget loginBudget) error {
+func (s *Service) spendLoginBudget(ctx context.Context, attempt *loginAttempt, budget *loginBudget) error {
 	// The window is fixed: a right password must not keep older wrong ones
 	// counted for longer.
 	limited, err := s.db.BumpGlobalCounterInWindow(ctx, budget.key, budget.limit, budget.window)
@@ -217,7 +218,7 @@ func (s *Service) hasLoginProof(ctx context.Context, keys []string) (bool, error
 }
 
 // refuseLoginAttempt builds the *LoginLimitedError of an empty budget.
-func (s *Service) refuseLoginAttempt(ctx context.Context, budget loginBudget) error {
+func (s *Service) refuseLoginAttempt(ctx context.Context, budget *loginBudget) error {
 	entry, err := s.db.GetStateEntry(ctx, nil, budget.key)
 	if err != nil {
 		return fmt.Errorf("failed to read a sign-in budget: %w", err)

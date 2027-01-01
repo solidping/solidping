@@ -16,6 +16,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/utils/passwords"
 )
 
 const (
@@ -34,8 +35,18 @@ func newLimitWorld(t *testing.T) *limitWorld {
 
 	f, ctx := newEmailChangeFixture(t, limitEmail)
 	setUsernameRow(t, ctx, f.db, f.user.UID, "alice")
+	skipWrongPasswordHashes(f.svc)
 
 	return &limitWorld{emailChangeFixture: f, ctx: ctx}
+}
+
+// skipWrongPasswordHashes makes a refusal cheap: the windows run on the real
+// clock, and a hundred hashes take minutes on a busy machine.
+func skipWrongPasswordHashes(svc *Service) {
+	svc.hashPassword = func(string) (string, error) { return "", nil }
+	svc.verifyPassword = func(password, hash string) bool {
+		return !strings.HasPrefix(password, "wrong") && passwords.Verify(password, hash)
+	}
 }
 
 func (w *limitWorld) login(identifier, password, clientIP string) error {
@@ -53,7 +64,8 @@ func (w *limitWorld) miss(t *testing.T, identifier, clientIP string, times int) 
 	}
 }
 
-// requireLimited checks a refusal and how long it says to wait.
+// requireLimited checks a refusal and how long it says to wait: what is left of
+// the window since its first attempt.
 func requireLimited(t *testing.T, err error, window time.Duration) {
 	t.Helper()
 
@@ -62,7 +74,8 @@ func requireLimited(t *testing.T, err error, window time.Duration) {
 	var limited *LoginLimitedError
 
 	require.ErrorAs(t, err, &limited)
-	require.InDelta(t, window.Seconds(), limited.RetryAfter.Seconds(), 60)
+	require.LessOrEqual(t, limited.RetryAfter, window)
+	require.Greater(t, limited.RetryAfter, window/2)
 	require.ErrorContains(t, err, "too many failed sign-ins")
 }
 
@@ -516,6 +529,8 @@ func TestPasswordResetClearsTheLoginLimits(t *testing.T) {
 			r := require.New(t)
 
 			w := newResetWorld(t)
+			skipWrongPasswordHashes(w.svc)
+
 			login := func(password, clientIP string) error {
 				_, err := w.svc.Login(w.ctx, "", resetEmail, password, Context{ClientIP: clientIP})
 
