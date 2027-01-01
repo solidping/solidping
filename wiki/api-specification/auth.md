@@ -12,6 +12,8 @@ Password login. Returns access token, refresh token, and user info. Body accepts
 - Every refusal is the same 401 `INVALID_CREDENTIALS`, after two password hashes whoever the identifier names, with one exception:
 - 403 `EMAIL_NOT_CONFIRMED` when the address has a sign-up waiting for its email confirmation **and** the password is the one of that sign-up (spec 2026-12-25-02). It is only checked once the local password and LDAP have refused, and it never signs anybody in. The audit log keeps the reason `invalid_credentials`: an org's admins must not learn that an address has a pending sign-up.
 
+- 429 `RATE_LIMITED` with `Retry-After` after too many wrong passwords on one account (spec 2027-01-01-03): 10 in 15 minutes per account and client IP, 100 in 1 hour per account. Decided before any password hash and before LDAP, for the right password too, with the same body for an unknown identifier. Email and username share the budget. A right password gives its attempt back, a password reset clears both budgets. The audit log gets one `auth.login_failed` with the reason `too_many_attempts` per block.
+
 ### POST /api/v1/auth/refresh
 Refresh an expired access token using a refresh token.
 
