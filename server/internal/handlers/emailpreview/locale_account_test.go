@@ -1202,11 +1202,11 @@ func TestAccountMail_DatesInTheReaderZone(t *testing.T) {
 
 	data := map[string]any{"ChangedAt": fixtureChangedAt(), "OldEmail": "alice@acme.com", "NewEmail": "alice@acme.org"}
 
-	_, html, text := renderAccount(t, "password-changed.html", i18n.New(i18n.LangFrench, "Europe/Paris"), data)
+	_, html, text := renderAccount(t, "password-changed.html", readerLocale(i18n.LangFrench, "Europe/Paris"), data)
 	r.Contains(text, "modifié le 5 juil., 12:00 CEST.")
 	r.Contains(html, "Modification effectuée le 5 juil., 12:00 CEST.")
 
-	_, _, text = renderAccount(t, "email-changed.html", i18n.New(i18n.LangSpanish, "America/Mexico_City"), data)
+	_, _, text = renderAccount(t, "email-changed.html", readerLocale(i18n.LangSpanish, "America/Mexico_City"), data)
 	r.Contains(text, "el 5 jul, 04:00 CST.")
 }
 

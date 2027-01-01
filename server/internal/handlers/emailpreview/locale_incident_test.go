@@ -208,9 +208,9 @@ func TestIncidentTemplatesInTheReadersLanguage(t *testing.T) {
 	formatter := incidentFormatter(t)
 
 	readers := map[string]i18n.Locale{
-		i18n.LangFrench:  i18n.New(i18n.LangFrench, "Europe/Paris"),
-		i18n.LangGerman:  i18n.New(i18n.LangGerman, "Europe/Berlin"),
-		i18n.LangSpanish: i18n.New(i18n.LangSpanish, "America/Mexico_City"),
+		i18n.LangFrench:  readerLocale(i18n.LangFrench, "Europe/Paris"),
+		i18n.LangGerman:  readerLocale(i18n.LangGerman, "Europe/Berlin"),
+		i18n.LangSpanish: readerLocale(i18n.LangSpanish, "America/Mexico_City"),
 	}
 	// startedAt is the fixtures' Jul 5, 10:00 UTC, where each reader lives.
 	startedAt := map[string]string{
@@ -301,7 +301,7 @@ func TestIncidentTemplatesSurviveTheEmailJob(t *testing.T) {
 
 	formatter := incidentFormatter(t)
 
-	loc := i18n.New(i18n.LangFrench, "Europe/Paris")
+	loc := readerLocale(i18n.LangFrench, "Europe/Paris")
 
 	relapsed := fixturePayload(eventCreated)
 	relapsed.Incident.RelapseCount = 2
@@ -478,6 +478,13 @@ func TestCheckDeletedMailSaysClosed(t *testing.T) {
 			}
 		})
 	}
+}
+
+// readerLocale is a reader's locale whose current year is the one of the
+// fixtures. With the real clock, the reader's zone is in another year than the
+// fixtures for a few hours around New Year, and the dates get a year.
+func readerLocale(lang, timezone string) i18n.Locale {
+	return i18n.New(lang, timezone).WithClock(fixtureChangedAt)
 }
 
 // incidentFormatter is the production formatter, with no base URL.
