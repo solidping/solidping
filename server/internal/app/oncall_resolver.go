@@ -12,11 +12,14 @@ import (
 
 // newOnCallResolver adapts the on-call service to the escalation step job: a
 // failed lookup is marked retryable, an answer ("nobody is on call") is not.
-func newOnCallResolver(svc *oncallschedules.Service) jobtypes.OnCallResolverFn {
+//
+// It reads the job's own database: the resolver is one for the whole process,
+// and a test process runs several servers, each with its database.
+func newOnCallResolver() jobtypes.OnCallResolverFn {
 	return func(
-		ctx context.Context, _ *jobdef.JobContext, scheduleUID string, at time.Time,
+		ctx context.Context, jctx *jobdef.JobContext, scheduleUID string, at time.Time,
 	) (*models.User, error) {
-		user, err := svc.Resolve(ctx, scheduleUID, at)
+		user, err := oncallschedules.NewService(jctx.DBService).Resolve(ctx, scheduleUID, at)
 		if oncallschedules.IsLookupFailure(err) {
 			return nil, jobdef.NewRetryableError(err)
 		}
