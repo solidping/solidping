@@ -1014,6 +1014,24 @@ func (m *AuthMiddleware) RequireOrgWrite(next httpx.HandlerFunc) httpx.HandlerFu
 	}
 }
 
+// CanWriteOrg reports whether the caller of this request would pass
+// RequireOrgWrite on a write, for a read whose answer leaves something out for
+// a viewer. It must run behind RequireOrgAccess, which puts the live membership
+// role in the claims: the role the token was minted with never decides.
+func CanWriteOrg(ctx context.Context) bool {
+	if isServiceAuthorized(ctx) {
+		return true
+	}
+
+	if user, ok := GetUserFromContext(ctx); ok && user != nil && user.SuperAdmin {
+		return true
+	}
+
+	claims, ok := GetClaimsFromContext(ctx)
+
+	return ok && claims.HasOrgRole(models.MemberRoleUser)
+}
+
 // RequireOrgAdmin is a middleware that requires the authenticated user to hold
 // at least the admin role in the organization (so an owner passes too) or to be
 // a super admin. Must be used after RequireAuth and RequireOrgAccess (it relies

@@ -170,8 +170,29 @@ func (h *Handler) GetJob(writer http.ResponseWriter, req *http.Request) error {
 	}
 
 	return h.writeJSON(writer, http.StatusOK, map[string]interface{}{
-		responseKeyData: job,
+		responseKeyData: visibleJob(req.Context(), job),
 	})
+}
+
+// visibleJob is the job as the caller may see it. The jobs that send an email
+// carry its address (a report recipient, say) and its content, which a viewer
+// must not read: they get such a job without its config and its output.
+func visibleJob(ctx context.Context, job *models.Job) *models.Job {
+	switch jobdef.JobType(job.Type) { //nolint:exhaustive // only the jobs that carry an address
+	case jobdef.JobTypeEmail, jobdef.JobTypeReportTestSend:
+	default:
+		return job
+	}
+
+	if mw.CanWriteOrg(ctx) {
+		return job
+	}
+
+	redacted := *job
+	redacted.Config = models.JSONMap{}
+	redacted.Output = models.JSONMap{}
+
+	return &redacted
 }
 
 // jobInOrg fetches a job and verifies it belongs to the given organization.
@@ -207,6 +228,10 @@ func (h *Handler) ListJobs(writer http.ResponseWriter, req *http.Request) error 
 	jobs, err := h.jobSvc.ListJobs(req.Context(), orgUID, opts)
 	if err != nil {
 		return h.writeInternalError(writer, err)
+	}
+
+	for i, job := range jobs {
+		jobs[i] = visibleJob(req.Context(), job)
 	}
 
 	return h.writeJSON(writer, http.StatusOK, map[string]interface{}{

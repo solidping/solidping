@@ -11450,7 +11450,10 @@ type InviteResponse struct {
 
 // Job defines model for Job.
 type Job struct {
-	CompletedAt     *time.Time          `json:"completedAt,omitempty"`
+	CompletedAt *time.Time `json:"completedAt,omitempty"`
+
+	// Config Empty for a viewer on the jobs that send an email (`email`,
+	// `report_test_send`): it holds the recipient's address.
 	Config          *map[string]any     `json:"config,omitempty"`
 	CreatedAt       *time.Time          `json:"createdAt,omitempty"`
 	OrganizationUid *openapi_types.UUID `json:"organizationUid,omitempty"`
@@ -13656,7 +13659,12 @@ type ReportSchedule struct {
 	LastRunAt       *time.Time               `json:"lastRunAt,omitempty"`
 	Name            *string                  `json:"name,omitempty"`
 
-	// Recipients PII — returned only to the organization's own admins.
+	// RecipientCount Number of recipients, returned to every member.
+	RecipientCount *int `json:"recipientCount,omitempty"`
+
+	// Recipients PII, returned only to members who can edit report schedules (role
+	// `user` and above). Always empty for a viewer: read
+	// `recipientCount` to tell a schedule without recipients.
 	Recipients *[]string  `json:"recipients,omitempty"`
 	Timezone   *string    `json:"timezone,omitempty"`
 	Uid        *string    `json:"uid,omitempty"`

@@ -25913,6 +25913,9 @@ components:
           type: string
         config:
           type: object
+          description: |
+            Empty for a viewer on the jobs that send an email (`email`,
+            `report_test_send`): it holds the recipient's address.
         status:
           type: string
           enum: [pending, running, completed, failed, cancelled]
@@ -27173,9 +27176,15 @@ components:
           type: string
         recipients:
           type: array
-          description: PII — returned only to the organization's own admins.
+          description: |
+            PII, returned only to members who can edit report schedules (role
+            `user` and above). Always empty for a viewer: read
+            `recipientCount` to tell a schedule without recipients.
           items:
             type: string
+        recipientCount:
+          type: integer
+          description: Number of recipients, returned to every member.
         checkUids:
           type: array
           items:
