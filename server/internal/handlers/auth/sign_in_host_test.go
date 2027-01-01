@@ -24,6 +24,13 @@ func TestRedirectToBaseURL(t *testing.T) {
 			"https://solidping.acme.com/", "http://10.0.0.1:4000/login?org=acme",
 			"https://solidping.acme.com/login?on_base_url=1&org=acme",
 		},
+		"a base URL with a path": {
+			"https://acme.com/solidping/", "http://10.0.0.1/login", "https://acme.com/solidping/login?on_base_url=1",
+		},
+		"an escaped path": {
+			"https://solidping.acme.com", "http://10.0.0.1/sso/a%2Fb/login",
+			"https://solidping.acme.com/sso/a%2Fb/login?on_base_url=1",
+		},
 		"a path that looks like a host": {
 			"https://solidping.acme.com", "http://10.0.0.1//evil.com/login",
 			"https://solidping.acme.com//evil.com/login?on_base_url=1",

@@ -29,12 +29,21 @@ func RedirectToBaseURL(writer http.ResponseWriter, req *http.Request, cfg *confi
 		return false
 	}
 
-	target := *req.URL
-	query := target.Query()
+	// Built from the configured address, and only the path and the query come
+	// from the request: nothing in it can change the host.
+	target, err := url.Parse(strings.TrimRight(cfg.Server.BaseURL, "/"))
+	if err != nil {
+		return false
+	}
+
+	query := req.URL.Query()
 	query.Set(paramOnBaseURL, "1")
+
+	target.RawPath = target.EscapedPath() + req.URL.EscapedPath()
+	target.Path += req.URL.Path
 	target.RawQuery = query.Encode()
 
-	http.Redirect(writer, req, strings.TrimRight(cfg.Server.BaseURL, "/")+target.RequestURI(), http.StatusFound)
+	http.Redirect(writer, req, target.String(), http.StatusFound)
 
 	return true
 }
