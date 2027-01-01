@@ -29,7 +29,9 @@ import (
 // account, yet a directory matches it, and a full budget there would tell that
 // the account blocked under its exact spelling exists. Different accounts can
 // share a folded spelling, so a right password never refills that count: it
-// gives its own attempt back, and a proof lets its owner past the count.
+// gives its own attempt back, and leaves a proof. Under a proof an attempt does
+// not count on the spelling at all, or the owner of one account could fill, from
+// one address, the count that blocks another.
 const (
 	// loginAttemptIPKeyPrefix keys
 	// login_attempt_ip:<account>:<sha256(ip)>.
@@ -72,7 +74,7 @@ type loginBudget struct {
 	key    string
 	limit  int
 	window time.Duration
-	// spelling is true for a count on the folded spelling, which a proof lifts.
+	// spelling is true for a count on the folded spelling, skipped under a proof.
 	spelling bool
 }
 
@@ -81,7 +83,6 @@ type loginAttempt struct {
 	userUID      string // empty when the identifier names nobody
 	accountIPKey string // empty without a client address
 	proofKey     string // of this address, empty without one
-	proofKeys    []string
 	spent        []string
 }
 
@@ -143,14 +144,17 @@ func loginBudgets(spelling, account, clientIP string) []loginBudget {
 }
 
 // takeLoginAttempt spends one attempt of every budget, before the password is
-// looked at, so that parallel guesses each spend their own. It returns a
-// *LoginLimitedError when one of them is empty.
+// looked at, so that parallel guesses each spend their own. Under a live proof it
+// leaves the counts on the spelling alone. Without one, an address adds at most
+// loginAttemptsPerIP per window to the count every address shares. It returns a
+// *LoginLimitedError when a budget is empty.
 func (s *Service) takeLoginAttempt(
 	ctx context.Context, identifier string, user *models.User, clientIP string,
 ) (*loginAttempt, error) {
 	account, spelling := loginBudgetAccount(identifier, user), loginSpelling(identifier)
 	proof := loginProofKeyPrefix + account + ":" + spelling
-	attempt := &loginAttempt{proofKeys: []string{proof}}
+	proofKeys := []string{proof}
+	attempt := &loginAttempt{}
 
 	if user != nil {
 		attempt.userUID = user.UID
@@ -160,11 +164,20 @@ func (s *Service) takeLoginAttempt(
 		address := ":" + sha256Hex(clientIP)
 		attempt.accountIPKey = loginAttemptIPKeyPrefix + account + address
 		attempt.proofKey = proof + address
-		attempt.proofKeys = append(attempt.proofKeys, attempt.proofKey)
+		proofKeys = append(proofKeys, attempt.proofKey)
+	}
+
+	proven, err := s.hasLoginProof(ctx, proofKeys)
+	if err != nil {
+		return nil, err
 	}
 
 	budgets := loginBudgets(spelling, account, clientIP)
 	for i := range budgets {
+		if proven && budgets[i].spelling {
+			continue
+		}
+
 		if err := s.spendLoginBudget(ctx, attempt, &budgets[i]); err != nil {
 			// Nothing was guessed: the other budgets keep their attempt.
 			s.returnLoginBudgets(ctx, attempt.spent)
@@ -189,13 +202,6 @@ func (s *Service) spendLoginBudget(ctx context.Context, attempt *loginAttempt, b
 		attempt.spent = append(attempt.spent, budget.key)
 
 		return nil
-	}
-
-	if budget.spelling {
-		proven, proofErr := s.hasLoginProof(ctx, attempt.proofKeys)
-		if proofErr != nil || proven {
-			return proofErr
-		}
 	}
 
 	return s.refuseLoginAttempt(ctx, budget)

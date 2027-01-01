@@ -133,9 +133,14 @@ func TestLoginRightPasswordKeepsTheWindow(t *testing.T) {
 	w := newLimitWorld(t)
 	w.miss(t, limitEmail, limitAddress, 1)
 
-	keys := []string{loginAttemptKeyPrefix + w.user.UID, loginAttemptKeyPrefix + loginSpelling(limitEmail)}
+	accountKey := loginAttemptKeyPrefix + w.user.UID
+	// What each count ends at: the first right password lifts the spelling's.
+	want := map[string]int{
+		accountKey: loginAttemptsPerAccount - 1,
+		loginAttemptKeyPrefix + loginSpelling(limitEmail): loginAttemptsPerAccount - 2,
+	}
 	age := func(count int, left time.Duration) {
-		for _, key := range keys {
+		for key := range want {
 			r.NoError(w.db.SetStateEntry(w.ctx, nil, key, models.NewCounterValue(count), &left))
 		}
 	}
@@ -146,17 +151,17 @@ func TestLoginRightPasswordKeepsTheWindow(t *testing.T) {
 	w.miss(t, limitEmail, limitAddress, 1)
 	r.NoError(w.login(limitEmail, emailChangePassword, limitAddress))
 
-	for _, key := range keys {
+	for key, count := range want {
 		entry, err := w.db.GetStateEntry(w.ctx, nil, key)
 		r.NoError(err)
-		r.Equal(loginAttemptsPerAccount-1, models.CounterValue(entry))
+		r.Equal(count, models.CounterValue(entry))
 		r.WithinDuration(time.Now().Add(10*time.Minute), *entry.ExpiresAt, time.Minute)
 	}
 
 	// At the end of that hour they are all forgotten.
 	age(loginAttemptsPerAccount-1, -time.Minute)
 	w.miss(t, limitEmail, limitAddress, 2)
-	r.Equal(2, w.attemptsOf(t, keys[0]))
+	r.Equal(2, w.attemptsOf(t, accountKey))
 }
 
 func TestLoginLimitPerAccount(t *testing.T) {
@@ -452,6 +457,65 @@ func TestLoginOwnAccountDoesNotRefillTheDirectory(t *testing.T) {
 	}
 }
 
+// TestLoginOwnAccountDoesNotBlockAnother: the owner of an account whose email
+// folds to somebody else's cannot fill the count they share from one address.
+func TestLoginOwnAccountDoesNotBlockAnother(t *testing.T) {
+	t.Parallel()
+
+	const ownEmail = "alice@\u00e0cme.com"
+
+	setup := func(t *testing.T) (*limitWorld, string) {
+		t.Helper()
+
+		w := newLimitWorld(t)
+		mallory := models.NewUser(ownEmail)
+		mallory.PasswordHash = w.user.PasswordHash
+		require.NoError(t, w.db.CreateUser(w.ctx, mallory))
+		require.Equal(t, loginSpelling(limitEmail), loginSpelling(ownEmail))
+
+		return w, loginProofKeyPrefix + mallory.UID + ":" + loginSpelling(ownEmail) + ":" + sha256Hex(limitAddress)
+	}
+	sharedKey := loginAttemptKeyPrefix + loginSpelling(limitEmail)
+	sharedIPKey := loginAttemptIPKeyPrefix + loginSpelling(limitEmail) + ":" + sha256Hex(limitAddress)
+
+	t.Run("with a proof", func(t *testing.T) {
+		t.Parallel()
+
+		w, _ := setup(t)
+		// Enough rounds to fill the shared count. The account's own count, which
+		// they do fill, is emptied on the way: it blocks nobody else.
+		for range loginAttemptsPerAccount/(loginAttemptsPerIP-1) + 1 {
+			w.miss(t, ownEmail, limitAddress, loginAttemptsPerIP-1)
+			require.NoError(t, w.login(ownEmail, emailChangePassword, limitAddress))
+			// Only the round before the first proof counts, and no attempt that
+			// was not counted is given back.
+			require.Equal(t, loginAttemptsPerIP-1, w.attemptsOf(t, sharedKey))
+			require.Equal(t, loginAttemptsPerIP-1, w.attemptsOf(t, sharedIPKey))
+
+			owner, err := w.db.GetUserByEmail(w.ctx, ownEmail)
+			require.NoError(t, err)
+			w.svc.deleteLoginBudget(w.ctx, loginAttemptKeyPrefix+owner.UID)
+		}
+
+		require.NoError(t, w.login(limitEmail, emailChangePassword, "192.0.2.11"))
+	})
+
+	t.Run("letting each proof end", func(t *testing.T) {
+		t.Parallel()
+
+		w, proof := setup(t)
+		w.miss(t, ownEmail, limitAddress, loginAttemptsPerIP-1)
+		require.NoError(t, w.login(ownEmail, emailChangePassword, limitAddress))
+		w.svc.deleteLoginBudget(w.ctx, proof)
+		w.miss(t, ownEmail, limitAddress, 1)
+
+		// Without a proof the address has its 10 attempts, like a stranger.
+		requireLimited(t, w.login(ownEmail, emailChangePassword, limitAddress), loginAttemptIPWindow)
+		require.Equal(t, loginAttemptsPerIP, w.attemptsOf(t, sharedKey))
+		require.NoError(t, w.login(limitEmail, emailChangePassword, "192.0.2.11"))
+	})
+}
+
 // TestLoginDirectoryPasswordRefillsTheAddress: a person known to the directory
 // only starts over after a right password, like everybody else.
 func TestLoginDirectoryPasswordRefillsTheAddress(t *testing.T) {
@@ -653,7 +717,7 @@ func TestLoginLimitWhenTheStoreFails(t *testing.T) {
 	t.Run("record of a right password", func(t *testing.T) {
 		t.Parallel()
 		w, fault := newFaulty(t)
-		fault.during(t, failingSQL(`"state_entries"`, loginProofKeyPrefix), func() {
+		fault.during(t, failingSQL(`INSERT INTO "state_entries"`, loginProofKeyPrefix), func() {
 			require.NoError(t, w.login(limitEmail, emailChangePassword, limitAddress))
 		})
 	})
