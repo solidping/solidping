@@ -616,7 +616,8 @@ func betterStackPort(raw any) int {
 
 // convertBetterStackHeartbeat maps one heartbeat onto a SolidPing heartbeat
 // check. Better Stack's `period` becomes the check period (the expected
-// interval) and `grace` becomes the incident confirmation period.
+// interval) and `grace` its grace time: the incident opens when the signal is
+// that late, and closes at the first good one.
 func convertBetterStackHeartbeat(
 	item *betterStackItem, slugs *slugSet, warn *warnings,
 ) (checks.ExportCheck, bool) {
@@ -642,7 +643,12 @@ func convertBetterStackHeartbeat(
 	}
 
 	if heartbeat.Grace > 0 {
-		check.ConfirmationPeriodSeconds = intPtr(heartbeat.Grace)
+		grace := min(heartbeat.Grace, checks.MaxHeartbeatSeconds)
+		if grace != heartbeat.Grace {
+			warn.addf(name, "grace", "a grace of %d seconds exceeds SolidPing's 366 days; clamped", heartbeat.Grace)
+		}
+
+		check.Grace = checks.DocumentDurationOf(&grace)
 	}
 
 	return check, true

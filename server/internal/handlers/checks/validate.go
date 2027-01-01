@@ -13,6 +13,7 @@ import (
 	checkjsconfig "github.com/fclairamb/solidping/server/internal/checkers/checkjs/config"
 	"github.com/fclairamb/solidping/server/internal/checkers/configregistry"
 	"github.com/fclairamb/solidping/server/internal/config"
+	"github.com/fclairamb/solidping/server/internal/db/models"
 	entcore "github.com/fclairamb/solidping/server/internal/entitlements"
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/regionquorum"
@@ -241,6 +242,13 @@ type requestFieldValues struct {
 	// FailQuorum is the multi-region quorum setting (spec 2026-09-25-10).
 	FailQuorum *regionquorum.Value
 
+	// Heartbeat is when a heartbeat is expected (spec 2027-01-01-07), read with
+	// the type of a new check or the stored check of an update. Nil skips its
+	// rules: the write paths run them where they need the outcome.
+	Heartbeat *heartbeatRequest
+	Type      string
+	Stored    *models.Check
+
 	// Placement is the placement half of the request (spec 2026-09-25-06).
 	// Nil skips the placement rules (the write paths run them earlier, in
 	// resolveCreatePlacement / resolveUpdatePlacement, with the same
@@ -285,6 +293,7 @@ func requestFieldFindings(values *requestFieldValues) []requestFieldFinding {
 	findings = appendIncidentPeriodFindings(findings, values)
 	findings = appendReminderFinding(findings, values)
 	findings = appendFailQuorumFinding(findings, values)
+	findings = appendHeartbeatFinding(findings, values)
 
 	if values.Placement != nil {
 		findings = append(findings, placementRequestFindings(values.Placement)...)
@@ -948,6 +957,9 @@ func validateRequestFieldFindings(req *ValidateCheckRequest, period time.Duratio
 		MaxRecoveryMultiplier:     req.MaxRecoveryMultiplier,
 		FailQuorum:                req.FailQuorum,
 		Placement:                 validatePlacementRequest(req),
+		Type:                      req.Type,
+		Heartbeat: createHeartbeatRequest(req.Schedule, req.GraceSeconds, req.MaxRunSeconds, &req.Period,
+			req.ConfirmationPeriodSeconds, req.RecoveryPeriodSeconds),
 	})
 	for i := range fieldFindings {
 		findings.addErrorRule(fieldFindings[i].Name, fieldFindings[i].Code, fieldFindings[i].Message, fieldFindings[i].Rule)

@@ -111,6 +111,11 @@ type ValidateCheckRequest struct {
 	// TracerouteOnFailure is the per-check path-trace policy (spec
 	// 2026-08-21-10): `inherit`, `on` or `off`.
 	TracerouteOnFailure *string `json:"tracerouteOnFailure,omitempty"`
+	// Schedule, GraceSeconds and MaxRunSeconds are when a heartbeat is expected
+	// (spec 2027-01-01-07). Schedule excludes period.
+	Schedule      *CheckSchedule `json:"schedule,omitempty"`
+	GraceSeconds  *int           `json:"graceSeconds,omitempty"`
+	MaxRunSeconds *int           `json:"maxRunSeconds,omitempty"`
 	// ReminderIntervalSeconds is checked against 0 or 900..86400 (spec
 	// 2026-10-12-16). Null or absent: inherit the org default.
 	ReminderIntervalSeconds *int `json:"reminderIntervalSeconds,omitempty"`
@@ -1248,6 +1253,15 @@ type CheckResponse struct {
 	// QuietIncidents: the check alerts without a listed incident (spec 2026-12-27-01).
 	QuietIncidents bool `json:"quietIncidents"`
 
+	// Schedule, GraceSeconds and MaxRunSeconds are when a heartbeat is expected
+	// (spec 2027-01-01-07). With a schedule, period is the longest time between
+	// two occurrences.
+	Schedule      *CheckSchedule `json:"schedule,omitempty"`
+	GraceSeconds  *int           `json:"graceSeconds,omitempty"`
+	MaxRunSeconds *int           `json:"maxRunSeconds,omitempty"`
+	// Heartbeat is the live state of a heartbeat. Omitted for another type.
+	Heartbeat *CheckHeartbeatResponse `json:"heartbeat,omitempty"`
+
 	// FlapState is the check's LIVE adaptive-recovery state (spec
 	// 2026-08-24-05) — the effective (lazy-reset-aware) counterpart of the
 	// raw flapping_window_seconds/flap_backoff_factor/max_recovery_multiplier
@@ -1925,6 +1939,11 @@ type CreateCheckRequest struct {
 	Inverted *bool `json:"inverted,omitempty"`
 	// QuietIncidents: the check alerts without a listed incident (spec 2026-12-27-01).
 	QuietIncidents *bool `json:"quietIncidents,omitempty"`
+	// Schedule, GraceSeconds and MaxRunSeconds are when a heartbeat is expected
+	// (spec 2027-01-01-07). Schedule excludes period.
+	Schedule      *CheckSchedule `json:"schedule,omitempty"`
+	GraceSeconds  *int           `json:"graceSeconds,omitempty"`
+	MaxRunSeconds *int           `json:"maxRunSeconds,omitempty"`
 
 	// EscalationPolicyUID points to the escalation policy that fires when
 	// an incident on this check opens.
@@ -2135,6 +2154,8 @@ func (s *Service) CreateCheck(ctx context.Context, orgSlug string, req CreateChe
 	if req.EscalationPolicyUID != nil && *req.EscalationPolicyUID != "" {
 		check.EscalationPolicyUID = req.EscalationPolicyUID
 	}
+
+	plan.heartbeat.applyToCreate(check)
 
 	// Create check in DB. The slug resolved above is an optimistic guess: a
 	// concurrent create in this org can claim it in the gap before the insert,
@@ -2463,6 +2484,12 @@ type UpdateCheckRequest struct {
 	Inverted *bool `json:"inverted,omitempty"`
 	// QuietIncidents: the check alerts without a listed incident (spec 2026-12-27-01).
 	QuietIncidents *bool `json:"quietIncidents,omitempty"`
+	// Schedule, GraceSeconds and MaxRunSeconds are when a heartbeat is expected
+	// (spec 2027-01-01-07): absent leaves them unchanged, null clears them.
+	// "schedule": null needs a period; a schedule excludes one.
+	Schedule      OptionalSchedule `json:"schedule,omitzero"`
+	GraceSeconds  OptionalInt      `json:"graceSeconds,omitzero"`
+	MaxRunSeconds OptionalInt      `json:"maxRunSeconds,omitzero"`
 }
 
 // UpsertCheckRequest represents a request to create or update a check by slug.
@@ -2538,6 +2565,12 @@ type UpsertCheckRequest struct {
 	Inverted *bool `json:"inverted,omitempty"`
 	// QuietIncidents: the check alerts without a listed incident (spec 2026-12-27-01).
 	QuietIncidents *bool `json:"quietIncidents,omitempty"`
+	// Schedule, GraceSeconds and MaxRunSeconds are when a heartbeat is expected
+	// (spec 2027-01-01-07): absent leaves them unchanged, null clears them.
+	// "schedule": null needs a period; a schedule excludes one.
+	Schedule      OptionalSchedule `json:"schedule,omitzero"`
+	GraceSeconds  OptionalInt      `json:"graceSeconds,omitzero"`
+	MaxRunSeconds OptionalInt      `json:"maxRunSeconds,omitzero"`
 
 	DependsOn *[]ExportedDependency `json:"dependsOn,omitempty"`
 
@@ -2881,6 +2914,13 @@ func (s *Service) prepareCheckUpdate(
 		update.RecoveryPeriodSeconds = req.RecoveryPeriodSeconds
 	}
 
+	heartbeat, heartbeatErr := resolveHeartbeat(check.Type, check, req.heartbeat())
+	if heartbeatErr != nil {
+		return nil, heartbeatErr
+	}
+
+	heartbeat.applyToUpdate(check, &update)
+
 	// Send-mode SMTP checks need a period floor so the paired inbox can't be
 	// flooded (spec 2026-08-19-04). Checked here, after both config and period
 	// are finalized, so a PATCH that flips send_email on AND shortens the
@@ -2913,7 +2953,7 @@ func (s *Service) followCheckUpdate(ctx context.Context, plan *checkUpdatePlan, 
 	agentChanged := plan.update.AgentUID != nil || plan.update.ClearAgentUID
 
 	if !plan.regionsChanged && !agentChanged && req.Period == nil && req.RegionSpread == nil &&
-		req.Enabled == nil && req.Config == nil {
+		req.Enabled == nil && req.Config == nil && plan.update.Heartbeat == nil {
 		return nil
 	}
 
@@ -2924,8 +2964,8 @@ func (s *Service) followCheckUpdate(ctx context.Context, plan *checkUpdatePlan, 
 
 	// A region_spread-only edit changes the phase stagger but nothing on the
 	// job row, so force a re-level in that case (period / region changes are
-	// already detected from the row itself).
-	relevel := req.RegionSpread != nil
+	// already detected from the row itself). So does another grace time.
+	relevel := req.RegionSpread != nil || plan.update.Heartbeat != nil
 	if err := s.reconcileCheckJobs(ctx, updatedCheck, relevel); err != nil {
 		return fmt.Errorf("failed to reconcile check jobs: %w", err)
 	}
@@ -3157,9 +3197,9 @@ func (s *Service) UpsertCheck(
 			DegradedEnabled:           req.DegradedEnabled,
 			SlowAuto:                  req.SlowAuto,
 			Inverted:                  req.Inverted,
-			QuietIncidents:            req.QuietIncidents,
 			SealedSecrets:             req.SealedSecrets,
 		}
+		applyUpsertIncidentTiming(&updateReq, req)
 		if len(req.Regions) > 0 {
 			updateReq.Regions = &req.Regions
 		}
@@ -4062,6 +4102,11 @@ func (s *Service) reconcileRegionlessJob(
 ) error {
 	basePeriod := time.Duration(check.Period)
 	nextAligned := func() time.Time {
+		// The evaluator puts the job at the deadline of the state it reads.
+		if check.HeartbeatByDeadline() {
+			return time.Now()
+		}
+
 		return scheduling.NextAlignedOffset(
 			time.Now(), basePeriod, basePeriod, check.UID, check.PhaseOffsetDuration(), nil, nil, 0,
 		)
@@ -4370,6 +4415,10 @@ func (s *Service) convertCheckToResponse(check *models.Check) CheckResponse {
 	failQuorumResponse(check, &response)
 
 	response.AgentUID = check.AgentUID
+	response.Schedule = scheduleOf(&check.HeartbeatSettings)
+	response.GraceSeconds = copyIntPtr(check.GraceSeconds)
+	response.MaxRunSeconds = copyIntPtr(check.MaxRunSeconds)
+	response.Heartbeat = heartbeatResponse(check, time.Now())
 
 	return response
 }
@@ -4695,8 +4744,14 @@ type ExportCheck struct {
 	// absence to omit, so a re-import never reads a stale default into it.
 	Inverted bool `json:"inverted"`
 	// QuietIncidents: the check alerts without a listed incident (spec 2026-12-27-01).
-	QuietIncidents bool                 `json:"quietIncidents"`
-	DependsOn      []ExportedDependency `json:"dependsOn,omitempty"`
+	QuietIncidents bool `json:"quietIncidents"`
+	// Schedule, Grace and MaxRun are when a heartbeat is expected (spec
+	// 2027-01-01-07). A check with a schedule has no period. Absent is imported
+	// as an explicit "none".
+	Schedule  *CheckSchedule       `json:"schedule,omitempty"`
+	Grace     *DocumentDuration    `json:"grace,omitempty"`
+	MaxRun    *DocumentDuration    `json:"maxRun,omitempty"`
+	DependsOn []ExportedDependency `json:"dependsOn,omitempty"`
 	// Knowledge is the check's context and notes (spec 2026-12-11-11),
 	// upserted by apply. Nil leaves them alone.
 	Knowledge *ExportKnowledge `json:"knowledge,omitempty"`
@@ -4988,6 +5043,7 @@ func projectChecksToExport(
 			exported.Description = *check.Description
 		}
 
+		projectHeartbeatToExport(check, &exported)
 		projectPlacementToExport(check, &exported)
 		exported.AgentUID = derefOr(check.AgentUID, "")
 
@@ -5780,6 +5836,7 @@ func buildImportUpsertRequest(exportedCheck *ExportCheck, checkGroupUID *string)
 	// Absent is an explicit inherit, so a re-import resets an override.
 	upsertReq.ReminderIntervalSeconds = optionalIntOf(copyIntPtr(exportedCheck.ReminderIntervalSeconds))
 	upsertReq.FailQuorum = importedFailQuorum(exportedCheck.FailQuorum)
+	importHeartbeat(&upsertReq, exportedCheck)
 	// Absent is an explicit "any agent", so a re-import resets the choice.
 	upsertReq.AgentUID = OptionalString{Set: true, Value: chosenAgentUID(&exportedCheck.AgentUID)}
 
@@ -6090,6 +6147,8 @@ func (s *Service) cloneBuildCheck(
 	// The clone computes its own baseline: that one is state.
 	clone.SlowAuto = source.SlowAuto
 	clone.Inverted = source.Inverted
+	// The schedule is copied, never what was received.
+	clone.HeartbeatSettings = source.HeartbeatSettings
 	clone.QuietIncidents = source.QuietIncidents
 	clone.FailQuorum = source.FailQuorum
 	clone.AgentUID = source.AgentUID
@@ -6104,6 +6163,8 @@ func (s *Service) cloneBuildCheck(
 	if req != nil && req.Enabled != nil {
 		clone.Enabled = *req.Enabled
 	}
+
+	clone.ExpectedAt = firstExpected(clone, time.Now())
 
 	return clone
 }

@@ -679,6 +679,7 @@ func validateCheckFormats(where string, check *ExportCheck) []DocumentIssue {
 	}
 
 	issues = append(issues, documentAgentIssues(check, where)...)
+	issues = append(issues, documentHeartbeatIssues(check, where)...)
 
 	return append(issues, documentPlacementIssues(check, where)...)
 }
