@@ -10981,6 +10981,13 @@ export interface SystemWorker {
   agentUid?: string;
   runtime?: AgentInfo["runtime"];
   selfUpdated?: boolean;
+  /** Asked to upgrade by the server, came back on its old version. */
+  upgradeIgnored?: boolean;
+  /** What the agent says it is; null on a built-in worker. */
+  description?: AgentDescription | null;
+  /** The agent's idle window, as on AgentInfo. */
+  maxIdleSeconds?: number | null;
+  offlineAfterSeconds?: number;
   system?: AgentInfo["system"];
   startedAt?: string;
   startReason?: AgentStartReason;

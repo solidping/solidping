@@ -19,9 +19,7 @@ import {
 } from "@/components/ui/table";
 import { regionDisplayLabel } from "@/lib/region-label";
 import { useSystemWorkers, useRegions, useVersion, type SystemWorker } from "@/api/hooks";
-import { AgentSystemCell } from "@/components/shared/agent-system";
-import { AgentUptime } from "@/components/shared/agent-uptime";
-import { AgentVersionCell } from "@/components/shared/agent-version";
+import { AgentPresence, AgentSystem, AgentVersion } from "@/components/shared/agent-cells";
 
 export const Route = createFileRoute("/orgs/$org/server/workers")({
   component: WorkersPage,
@@ -34,7 +32,7 @@ const KIND_LABEL: Record<SystemWorker["kind"], string> = {
 };
 
 function WorkersPage() {
-  const { t } = useTranslation(["server"]);
+  const { t } = useTranslation(["server", "common"]);
   const { org } = Route.useParams();
   const { data: workers, isLoading } = useSystemWorkers();
   // Region defs are org-scoped, but the display label falls back to the raw
@@ -68,9 +66,8 @@ function WorkersPage() {
                   <TableHead>{t("server:workers.name")}</TableHead>
                   <TableHead>{t("server:workers.region")}</TableHead>
                   <TableHead>{t("server:workers.version")}</TableHead>
-<TableHead>{t("common:agentSystem.column")}</TableHead>
+                  <TableHead>{t("common:agentSystem.column")}</TableHead>
                   <TableHead>{t("server:workers.lastSeen")}</TableHead>
-                  <TableHead>{t("server:workers.status")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -94,43 +91,13 @@ function WorkersPage() {
                       </code>
                     </TableCell>
                     <TableCell>
-                      <AgentVersionCell
-                        agentVersion={worker.version}
-                        serverVersion={versionData?.version}
-                        pinned={worker.versionPinned}
-                        selfUpdated={worker.selfUpdated}
-                        imageVersion={worker.imageVersion}
-                        runtime={worker.runtime}
-                        supported={worker.versionSupported !== false}
-                        outdated={worker.outdated}
-                        minVersion={worker.minVersion}
-                        data-testid={`worker-version-${worker.uid}`}
-                      />
+                      <AgentVersion agent={worker} idPrefix="worker" serverVersion={versionData?.version} />
                     </TableCell>
                     <TableCell>
-                      <AgentSystemCell
-                        system={worker.system}
-                        data-testid={`worker-system-${worker.uid}`}
-                      />
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {worker.lastSeenAt
-                        ? new Date(worker.lastSeenAt).toLocaleString()
-                        : t("server:workers.never")}
+                      <AgentSystem agent={worker} idPrefix="worker" />
                     </TableCell>
                     <TableCell>
-                      <Badge
-                        variant={worker.online ? "default" : "warning"}
-                        data-testid={`worker-status-${worker.uid}`}
-                      >
-                        {worker.online ? t("server:workers.online") : t("server:workers.offline")}
-                      </Badge>
-                      <AgentUptime
-                        online={worker.online}
-                        startedAt={worker.startedAt}
-                        startReason={worker.startReason}
-                        data-testid={`worker-uptime-${worker.uid}`}
-                      />
+                      <AgentPresence agent={worker} idPrefix="worker" />
                     </TableCell>
                   </TableRow>
                 ))}

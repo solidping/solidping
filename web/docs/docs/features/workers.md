@@ -44,5 +44,9 @@ built-in node and an agent are judged the same way:
   (`minVersion` in the API);
 - **unknown**: the worker never reported its version.
 
+An agent with its own versions, such as the [ESP32 agent](/features/private-locations),
+shows its firmware's name and version with no badge: there is nothing to compare
+with the server.
+
 A worker that has not checked in for a few minutes is marked **Offline**, then
 disappears from the list.

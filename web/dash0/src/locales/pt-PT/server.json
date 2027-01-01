@@ -234,12 +234,7 @@
     "name": "Nome",
     "region": "Região",
     "version": "Versão",
-    "lastSeen": "Visto pela última vez",
-    "never": "nunca",
-    "status": "Estado",
-    "online": "Ligado",
-    "offline": "Desligado",
-    "stale": "Desatualizado"
+    "lastSeen": "Visto pela última vez"
   },
   "emailInbox": {
     "title": "Caixa de entrada de e-mail",

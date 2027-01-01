@@ -234,12 +234,7 @@
     "name": "Name",
     "region": "Region",
     "version": "Version",
-    "lastSeen": "Last seen",
-    "never": "never",
-    "status": "Status",
-    "online": "Online",
-    "offline": "Offline",
-    "stale": "Stale"
+    "lastSeen": "Last seen"
   },
   "emailInbox": {
     "title": "Email Inbox",

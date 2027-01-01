@@ -234,12 +234,7 @@
     "name": "Nazwa",
     "region": "Region",
     "version": "Wersja",
-    "lastSeen": "Ostatnio widziany",
-    "never": "nigdy",
-    "status": "Status",
-    "online": "Online",
-    "offline": "Offline",
-    "stale": "Przestarzały"
+    "lastSeen": "Ostatnio widziany"
   },
   "emailInbox": {
     "title": "Skrzynka e-mail",

@@ -479,6 +479,8 @@ paths:
         judged exactly as for agents: `versionSupported` is false below the
         oldest version the server still serves in full, `outdated` below
         `minVersion`, and a `null` version means the worker never reported one.
+        An agent with its own versions (`description.software` is not
+        `solidping`) is never unsupported nor outdated.
         Replaces `GET /system/agents`.
       security:
         - bearerAuth: []
@@ -28514,6 +28516,15 @@ components:
           description: Where the agent runs (kubernetes, docker, podman, binary), agents only
         selfUpdated:
           type: boolean
+        upgradeIgnored:
+          type: boolean
+          description: The server asked the agent to upgrade and it came back on its old version
+        maxIdleSeconds:
+          type: integer
+          description: The longest silence the agent asked for on its connection. Absent when none
+        offlineAfterSeconds:
+          type: integer
+          description: How long the agent may stay silent before it counts as offline, agents only
         system:
           type: object
           nullable: true

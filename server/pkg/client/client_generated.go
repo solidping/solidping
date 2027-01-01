@@ -14956,9 +14956,15 @@ type SystemWorker struct {
 	ImageVersion *string           `json:"imageVersion,omitempty"`
 	Kind         SystemWorkerKind  `json:"kind"`
 	LastSeenAt   *time.Time        `json:"lastSeenAt,omitempty"`
-	MinVersion   string            `json:"minVersion"`
-	Name         string            `json:"name"`
-	Online       bool              `json:"online"`
+
+	// MaxIdleSeconds The longest silence the agent asked for on its connection. Absent when none
+	MaxIdleSeconds *int   `json:"maxIdleSeconds,omitempty"`
+	MinVersion     string `json:"minVersion"`
+	Name           string `json:"name"`
+
+	// OfflineAfterSeconds How long the agent may stay silent before it counts as offline, agents only
+	OfflineAfterSeconds *int `json:"offlineAfterSeconds,omitempty"`
+	Online              bool `json:"online"`
 
 	// Org Owning organization slug, org agents only
 	Org      *string `json:"org,omitempty"`
@@ -14977,11 +14983,14 @@ type SystemWorker struct {
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 
 	// System The host the agent reports it runs on, agents only
-	System           *map[string]any `json:"system"`
-	Uid              string          `json:"uid"`
-	Version          *string         `json:"version"`
-	VersionPinned    bool            `json:"versionPinned"`
-	VersionSupported bool            `json:"versionSupported"`
+	System *map[string]any `json:"system"`
+	Uid    string          `json:"uid"`
+
+	// UpgradeIgnored The server asked the agent to upgrade and it came back on its old version
+	UpgradeIgnored   *bool   `json:"upgradeIgnored,omitempty"`
+	Version          *string `json:"version"`
+	VersionPinned    bool    `json:"versionPinned"`
+	VersionSupported bool    `json:"versionSupported"`
 }
 
 // SystemWorkerKind defines model for SystemWorker.Kind.
@@ -24040,7 +24049,7 @@ type ClientInterface interface {
 
 	// ListSystemWorkers List every live worker with its version
 	//
-	// Super-admin only. Every worker seen within the liveness window: the built-in (in-process) check workers of each server node, the platform's system agents and the organizations' private-location agents. It tells which version each node runs during a rolling upgrade. `kind` is `builtin`, `system-agent` or `org-agent`; `org` is the owning organization slug, set on `org-agent` rows only. The version fields are judged exactly as for agents: `versionSupported` is false below the oldest version the server still serves in full, `outdated` below `minVersion`, and a `null` version means the worker never reported one. Replaces `GET /system/agents`.
+	// Super-admin only. Every worker seen within the liveness window: the built-in (in-process) check workers of each server node, the platform's system agents and the organizations' private-location agents. It tells which version each node runs during a rolling upgrade. `kind` is `builtin`, `system-agent` or `org-agent`; `org` is the owning organization slug, set on `org-agent` rows only. The version fields are judged exactly as for agents: `versionSupported` is false below the oldest version the server still serves in full, `outdated` below `minVersion`, and a `null` version means the worker never reported one. An agent with its own versions (`description.software` is not `solidping`) is never unsupported nor outdated. Replaces `GET /system/agents`.
 	//
 	// Corresponds with GET /api/v1/system/workers (the `ListSystemWorkers` operationId).
 	ListSystemWorkers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -35269,7 +35278,7 @@ func (c *Client) ImpersonateUser(ctx context.Context, uid openapi_types.UUID, bo
 
 // ListSystemWorkers List every live worker with its version
 //
-// Super-admin only. Every worker seen within the liveness window: the built-in (in-process) check workers of each server node, the platform's system agents and the organizations' private-location agents. It tells which version each node runs during a rolling upgrade. `kind` is `builtin`, `system-agent` or `org-agent`; `org` is the owning organization slug, set on `org-agent` rows only. The version fields are judged exactly as for agents: `versionSupported` is false below the oldest version the server still serves in full, `outdated` below `minVersion`, and a `null` version means the worker never reported one. Replaces `GET /system/agents`.
+// Super-admin only. Every worker seen within the liveness window: the built-in (in-process) check workers of each server node, the platform's system agents and the organizations' private-location agents. It tells which version each node runs during a rolling upgrade. `kind` is `builtin`, `system-agent` or `org-agent`; `org` is the owning organization slug, set on `org-agent` rows only. The version fields are judged exactly as for agents: `versionSupported` is false below the oldest version the server still serves in full, `outdated` below `minVersion`, and a `null` version means the worker never reported one. An agent with its own versions (`description.software` is not `solidping`) is never unsupported nor outdated. Replaces `GET /system/agents`.
 //
 // Corresponds with GET /api/v1/system/workers (the `ListSystemWorkers` operationId).
 func (c *Client) ListSystemWorkers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -64181,7 +64190,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListSystemWorkersWithResponse List every live worker with its version
 	//
-	// Super-admin only. Every worker seen within the liveness window: the built-in (in-process) check workers of each server node, the platform's system agents and the organizations' private-location agents. It tells which version each node runs during a rolling upgrade. `kind` is `builtin`, `system-agent` or `org-agent`; `org` is the owning organization slug, set on `org-agent` rows only. The version fields are judged exactly as for agents: `versionSupported` is false below the oldest version the server still serves in full, `outdated` below `minVersion`, and a `null` version means the worker never reported one. Replaces `GET /system/agents`.
+	// Super-admin only. Every worker seen within the liveness window: the built-in (in-process) check workers of each server node, the platform's system agents and the organizations' private-location agents. It tells which version each node runs during a rolling upgrade. `kind` is `builtin`, `system-agent` or `org-agent`; `org` is the owning organization slug, set on `org-agent` rows only. The version fields are judged exactly as for agents: `versionSupported` is false below the oldest version the server still serves in full, `outdated` below `minVersion`, and a `null` version means the worker never reported one. An agent with its own versions (`description.software` is not `solidping`) is never unsupported nor outdated. Replaces `GET /system/agents`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -101171,7 +101180,7 @@ func (c *ClientWithResponses) ImpersonateUserWithResponse(ctx context.Context, u
 
 // ListSystemWorkersWithResponse List every live worker with its version
 //
-// Super-admin only. Every worker seen within the liveness window: the built-in (in-process) check workers of each server node, the platform's system agents and the organizations' private-location agents. It tells which version each node runs during a rolling upgrade. `kind` is `builtin`, `system-agent` or `org-agent`; `org` is the owning organization slug, set on `org-agent` rows only. The version fields are judged exactly as for agents: `versionSupported` is false below the oldest version the server still serves in full, `outdated` below `minVersion`, and a `null` version means the worker never reported one. Replaces `GET /system/agents`.
+// Super-admin only. Every worker seen within the liveness window: the built-in (in-process) check workers of each server node, the platform's system agents and the organizations' private-location agents. It tells which version each node runs during a rolling upgrade. `kind` is `builtin`, `system-agent` or `org-agent`; `org` is the owning organization slug, set on `org-agent` rows only. The version fields are judged exactly as for agents: `versionSupported` is false below the oldest version the server still serves in full, `outdated` below `minVersion`, and a `null` version means the worker never reported one. An agent with its own versions (`description.software` is not `solidping`) is never unsupported nor outdated. Replaces `GET /system/agents`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
