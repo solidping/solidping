@@ -191,6 +191,7 @@ func NewHandler(
 	}
 
 	checksSvc := checks.NewService(dbService, eventNotifier, creds, entSvc)
+	checksSvc.SetRealtime(rtPub)
 	if cfg != nil {
 		checksSvc.SetDeploymentMode(cfg.Deployment.Mode)
 		checksSvc.SetEnvRefAllow(cfg.EnvRefAllowed)

@@ -60,8 +60,15 @@ func TestHostAllowlistRoundTripperRefusesARedirect(t *testing.T) {
 	}))
 	t.Cleanup(start.Close)
 
+	// Its own transport: httptest.Server.Close, in a parallel test, closes the connections of the default one.
+	defaultTransport, ok := http.DefaultTransport.(*http.Transport)
+	r.True(ok)
+
+	transport := defaultTransport.Clone()
+	t.Cleanup(transport.CloseIdleConnections)
+
 	list := egress.NewHostAllowlist([]string{"127.0.0.1"})
-	client := &http.Client{Transport: list.RoundTripper(http.DefaultTransport)}
+	client := &http.Client{Transport: list.RoundTripper(transport)}
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, start.URL, nil)
 	r.NoError(err)
@@ -76,7 +83,7 @@ func TestHostAllowlistRoundTripperRefusesARedirect(t *testing.T) {
 	r.Zero(hits.Load(), "the redirect target never saw the request")
 
 	// Positive control: allowed, the redirect is followed.
-	open := &http.Client{Transport: egress.NewHostAllowlist([]string{"127.0.0.1", "localhost"}).RoundTripper(nil)}
+	open := &http.Client{Transport: egress.NewHostAllowlist([]string{"127.0.0.1", "localhost"}).RoundTripper(transport)}
 	req, err = http.NewRequestWithContext(t.Context(), http.MethodGet, start.URL, nil)
 	r.NoError(err)
 	resp, err = open.Do(req)

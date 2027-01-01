@@ -27,6 +27,8 @@ type clientMessage struct {
 	Type   string `json:"type"`
 	Entity string `json:"entity,omitempty"`
 	UID    string `json:"uid,omitempty"`
+	// Kinds narrows a subscribe to those kinds. Missing or empty: no filter.
+	Kinds []string `json:"kinds,omitempty"`
 }
 
 // helloMessage is sent once, right after authentication succeeds.
@@ -39,15 +41,19 @@ func newHello() helloMessage {
 	return helloMessage{Type: msgTypeHello, Protocol: ProtocolVersion}
 }
 
-// subscribedMessage acknowledges a (possibly duplicate) subscribe.
+// subscribedMessage acknowledges a (possibly duplicate) subscribe. Kinds echoes
+// the filter in force: a client that asked for one and does not read it back is
+// talking to a server that ignored it.
 type subscribedMessage struct {
 	Type   string `json:"type"`
 	Entity string `json:"entity"`
 	UID    string `json:"uid,omitempty"`
+
+	Kinds []realtime.Kind `json:"kinds,omitempty"`
 }
 
-func newSubscribed(scope realtime.Scope) subscribedMessage {
-	return subscribedMessage{Type: msgTypeSubscribed, Entity: string(scope.Entity), UID: scope.UID}
+func newSubscribed(scope realtime.Scope, kinds []realtime.Kind) subscribedMessage {
+	return subscribedMessage{Type: msgTypeSubscribed, Entity: string(scope.Entity), UID: scope.UID, Kinds: kinds}
 }
 
 // updateMessage announces a subscribed scope changed.

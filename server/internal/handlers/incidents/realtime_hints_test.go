@@ -2,6 +2,7 @@ package incidents_test
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -213,4 +214,79 @@ func TestProcessCheckResult_NilPublisherIsSafe(t *testing.T) {
 	result := models.NewResult(org.UID, check.UID, models.ResultStatusDown, 0)
 	r.NoError(dbSvc.CreateResult(ctx, result))
 	r.NoError(svc.ProcessCheckResult(context.Background(), check, result))
+}
+
+// submitAt saves and processes a result of a region at an offset from now.
+func (s *hintSetup) submitAt(t *testing.T, status models.ResultStatus, region string, offset time.Duration) {
+	t.Helper()
+	result := models.NewResult(s.org.UID, s.check.UID, status, 0)
+	result.PeriodStart = time.Now().Add(offset)
+	if region != "" {
+		result.Region = &region
+	}
+	require.NoError(t, s.dbSvc.CreateResult(t.Context(), result))
+	require.NoError(t, s.svc.ProcessCheckResult(context.Background(), s.check, result))
+}
+
+// statusHints counts the hints that carry `status`, once the publisher had the
+// time to flush what it held.
+func (s *hintSetup) statusHints() int {
+	time.Sleep(150 * time.Millisecond)
+	s.rec.mu.Lock()
+	defer s.rec.mu.Unlock()
+
+	count := 0
+	for _, hint := range s.rec.hints {
+		if slices.Contains(hint.Kinds, "status_changed") {
+			count++
+		}
+	}
+
+	return count
+}
+
+// TestProcessCheckResult_HintsStatusOnResultStatusChange: a check that stays
+// down announces the failure that changes, and only that one.
+func TestProcessCheckResult_HintsStatusOnResultStatusChange(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	setup := newHintSetup(t)
+
+	setup.submitAt(t, models.ResultStatusDown, "", -5*time.Minute)
+	r.Equal(1, setup.statusHints(), "the check goes down")
+
+	setup.submitAt(t, models.ResultStatusDown, "", -4*time.Minute)
+	r.Equal(1, setup.statusHints(), "the same failure again changes nothing")
+
+	setup.submitAt(t, models.ResultStatusError, "", -3*time.Minute)
+	r.Equal(2, setup.statusHints(), "still down, for another reason")
+
+	setup.submitAt(t, models.ResultStatusError, "", -2*time.Minute)
+	r.Equal(2, setup.statusHints())
+
+	setup.submitAt(t, models.ResultStatusUp, "", -time.Minute)
+	r.Equal(3, setup.statusHints(), "the check is up again")
+
+	setup.submitAt(t, models.ResultStatusUp, "", 0)
+	r.Equal(3, setup.statusHints())
+}
+
+// TestProcessCheckResult_ResultStatusIsComparedPerRegion: two regions that see
+// two different failures on every round are not a change on every round.
+func TestProcessCheckResult_ResultStatusIsComparedPerRegion(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	setup := newHintSetup(t)
+	setup.submitAt(t, models.ResultStatusDown, "paris", -6*time.Minute)
+	setup.submitAt(t, models.ResultStatusTimeout, "tokyo", -5*time.Minute)
+	before := setup.statusHints()
+
+	setup.submitAt(t, models.ResultStatusDown, "paris", -4*time.Minute)
+	setup.submitAt(t, models.ResultStatusTimeout, "tokyo", -3*time.Minute)
+	r.Equal(before, setup.statusHints())
+
+	setup.submitAt(t, models.ResultStatusError, "tokyo", -2*time.Minute)
+	r.Equal(before+1, setup.statusHints())
 }

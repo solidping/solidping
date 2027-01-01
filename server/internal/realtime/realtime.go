@@ -27,10 +27,30 @@ type Kind string
 // Hint kinds. The client maps each kind to the TanStack Query caches to
 // invalidate.
 const (
-	// KindResults signals new check results (coalesced — high volume).
+	// KindResults signals new check results (coalesced, high volume).
+	//
+	// Legacy: KindResultAdded replaces it. It is what a subscription without a
+	// `kinds` filter receives, or one that still asks for it by name, and what
+	// replicas older than KindResultAdded publish and understand. The publisher
+	// adds it to KindResultAdded, so no caller publishes it directly.
 	KindResults Kind = "results"
-	// KindChecks signals a check status transition or check config change.
+	// KindChecks signals any check change that is not just a new result.
+	//
+	// Legacy, like KindResults: the publisher adds it to each of the precise
+	// kinds below, for subscriptions without a filter and for older replicas.
 	KindChecks Kind = "checks"
+	// KindResultAdded signals new check results, whatever they say (coalesced,
+	// high volume).
+	KindResultAdded Kind = "result_added"
+	// KindCheckCreated signals a new check.
+	KindCheckCreated Kind = "created"
+	// KindCheckUpdated signals an edited, renamed, paused or resumed check.
+	KindCheckUpdated Kind = "updated"
+	// KindCheckDeleted signals a deleted check.
+	KindCheckDeleted Kind = "deleted"
+	// KindCheckStatusChanged signals a check whose status changed, or whose
+	// newest result has another status than the one before it.
+	KindCheckStatusChanged Kind = "status_changed"
 	// KindIncidents signals incident open/close/escalation/acknowledge.
 	KindIncidents Kind = "incidents"
 	// KindEvents signals a new audit/timeline event row.
@@ -38,6 +58,22 @@ const (
 	// KindJobs signals background-job lifecycle changes (coalesced).
 	KindJobs Kind = "jobs"
 )
+
+// legacyKind returns the kind that said the same before this one existed, or
+// false when there is none. Only subscriptions that ask for such a precise kind
+// by name receive it: the others get the legacy one published beside it.
+func legacyKind(kind Kind) (Kind, bool) {
+	switch kind {
+	case KindResultAdded:
+		return KindResults, true
+	case KindCheckCreated, KindCheckUpdated, KindCheckDeleted, KindCheckStatusChanged:
+		return KindChecks, true
+	case KindResults, KindChecks, KindIncidents, KindEvents, KindJobs:
+		return "", false
+	default:
+		return "", false
+	}
+}
 
 // CollapseCheckUids is the storm-collapse threshold: when a flush window
 // accumulates more distinct check uids for an org than this, the publisher

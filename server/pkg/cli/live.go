@@ -31,6 +31,9 @@ const (
 	watchBackoffMax   = 30 * time.Second
 	watchHandshake    = 10 * time.Second
 
+	// liveEntityChecks is the collection of the organization's checks.
+	liveEntityChecks = "checks"
+
 	modeLive    = "live"
 	modePolling = "polling"
 )
@@ -285,12 +288,28 @@ type liveMessage struct {
 	Type string `json:"type"`
 }
 
+type subscribeMessage struct {
+	Type   string   `json:"type"`
+	Entity string   `json:"entity"`
+	Kinds  []string `json:"kinds,omitempty"`
+}
+
+// liveKinds names every change a live view redraws on. Without it, the server
+// answers with the older kinds, one of them deprecated. A server older than v0.82 ignores it.
+func liveKinds(entity string) []string {
+	if entity != liveEntityChecks {
+		return nil
+	}
+
+	return []string{"created", "updated", "deleted", "status_changed", "result_added"}
+}
+
 func (c *watchConfig) handshake(ctx context.Context, conn *websocket.Conn) error {
 	if err := expectMessage(ctx, conn, "hello"); err != nil {
 		return err
 	}
 
-	sub, err := json.Marshal(map[string]string{"type": "subscribe", "entity": c.Entity})
+	sub, err := json.Marshal(subscribeMessage{Type: "subscribe", Entity: c.Entity, Kinds: liveKinds(c.Entity)})
 	if err != nil {
 		return fmt.Errorf("marshal subscribe: %w", err)
 	}

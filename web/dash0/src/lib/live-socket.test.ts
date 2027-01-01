@@ -219,8 +219,8 @@ describe("connectLiveSocket", () => {
     sockets[0].message({ type: "subscribed", entity: "check", uid: "u1" });
     expect(onSubscribed).toHaveBeenCalledWith({ entity: "check", uid: "u1" });
 
-    sockets[0].message({ type: "update", entity: "check", uid: "u1", kinds: ["results"] });
-    expect(onUpdate).toHaveBeenCalledWith({ entity: "check", uid: "u1" }, ["results"]);
+    sockets[0].message({ type: "update", entity: "check", uid: "u1", kinds: ["result_added"] });
+    expect(onUpdate).toHaveBeenCalledWith({ entity: "check", uid: "u1" }, ["result_added"]);
 
     sockets[0].message({ type: "resync" });
     expect(onResync).toHaveBeenCalledTimes(1);
@@ -298,7 +298,7 @@ describe("connectLiveSocket", () => {
     expect(onScopeError).not.toHaveBeenCalled();
   });
 
-  it("send() encodes subscribe/unsubscribe frames with entity and uid", async () => {
+  it("send() encodes subscribe/unsubscribe frames with entity, uid and the kinds of a check", async () => {
     const sockets: FakeSocket[] = [];
     const factory = (url: string) => {
       const s = new FakeSocket(url);
@@ -313,10 +313,15 @@ describe("connectLiveSocket", () => {
 
     const scope: LiveScope = { entity: "check", uid: "u1" };
     handle.send(scope, "subscribe");
+    handle.send({ entity: "checks" }, "subscribe");
+    handle.send({ entity: "incidents" }, "subscribe");
     handle.send({ entity: "checks" }, "unsubscribe");
 
+    const kinds = ["created", "updated", "deleted", "status_changed", "result_added"];
     expect(sockets[0].sent).toEqual([
-      JSON.stringify({ type: "subscribe", entity: "check", uid: "u1" }),
+      JSON.stringify({ type: "subscribe", entity: "check", uid: "u1", kinds: [...kinds, "incidents"] }),
+      JSON.stringify({ type: "subscribe", entity: "checks", kinds }),
+      JSON.stringify({ type: "subscribe", entity: "incidents" }),
       JSON.stringify({ type: "unsubscribe", entity: "checks" }),
     ]);
   });
@@ -365,7 +370,7 @@ describe("connectLiveSocket", () => {
     sockets[0].message({ type: "hello", protocol: 2 });
     handle.send({ entity: "checks" }, "subscribe");
     expect(sockets[0].sent).toEqual([
-      JSON.stringify({ type: "subscribe", entity: "checks" }),
+      expect.stringContaining('"type":"subscribe","entity":"checks"'),
     ]);
   });
 
@@ -394,7 +399,7 @@ describe("connectLiveSocket", () => {
     sockets[1].message({ type: "hello", protocol: 2 });
     handle.send({ entity: "checks" }, "subscribe");
     expect(sockets[1].sent).toEqual([
-      JSON.stringify({ type: "subscribe", entity: "checks" }),
+      expect.stringContaining('"type":"subscribe","entity":"checks"'),
     ]);
   });
 

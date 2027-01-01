@@ -8,6 +8,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/realtime"
 	"github.com/fclairamb/solidping/server/internal/regions"
 )
 
@@ -162,6 +163,8 @@ func (s *Service) switchOneToAuto(ctx context.Context, check *models.Check) erro
 	}); err != nil {
 		return fmt.Errorf("switch check %s to automatic placement: %w", check.UID, err)
 	}
+
+	s.announce(ctx, check, realtime.KindCheckUpdated)
 
 	return nil
 }
