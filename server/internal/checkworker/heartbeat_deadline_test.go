@@ -661,6 +661,11 @@ func TestHeartbeatDeadline_ConcurrentSignal_Postgres(t *testing.T) {
 		t.Log(tt.name)
 		tt.run(t, base)
 	}
+
+	for _, pair := range signalPairs() {
+		t.Log(pair)
+		twoSignalsInOneSecond(t, base, pair[0], pair[1])
+	}
 }
 
 // raceSignalAndEvaluation runs both at once, for 20 occurrences. The signal is
@@ -1123,6 +1128,66 @@ func TestHeartbeatDeadline_LateSignalWhileTheIncidentOpens(t *testing.T) {
 
 			require.Len(t, env.missed(t), 1, "it was late")
 			env.requireIncidents(t, 1, tt.open)
+		})
+	}
+}
+
+// twoSignalsInOneSecond sends two signals 400 ms apart, then misses the next
+// occurrence: the older one is no news, and does not close the incident.
+func twoSignalsInOneSecond(t *testing.T, base *passiveEvalEnv, first, second string) {
+	t.Helper()
+
+	// The evaluator takes every job that is due.
+	_, err := base.db.DB().NewDelete().Model((*models.CheckJob)(nil)).Where("1 = 1").Exec(base.ctx)
+	require.NoError(t, err)
+
+	env := newDeadlineEnv(t, base, func(check *models.Check) {
+		slug := "backup-" + uuid.NewString()[:8]
+		check.Slug, check.Name = &slug, &slug
+	})
+	env.evaluate(t)
+
+	env.goTo(env.at(5, 3, 15).Add(100 * time.Millisecond))
+	env.beat(t, first)
+	env.goTo(env.at(5, 3, 15).Add(500 * time.Millisecond))
+	env.beat(t, second)
+
+	// The failure already opened one, closed or not by the second signal.
+	incidents := 1
+	if first == "down" {
+		incidents = 2
+	}
+
+	env.goTo(env.at(6, 3, 45))
+	env.evaluate(t)
+	require.Len(t, env.missed(t), 1)
+	env.requireIncidents(t, incidents, true)
+	require.Equal(t, models.CheckStatusDown, env.live(t).Status)
+
+	// Nor does the next evaluation, which looks at the signals again.
+	env.goTo(env.at(6, 3, 55))
+	env.evaluate(t)
+	env.requireIncidents(t, incidents, true)
+
+	// Positive control: a new signal closes it.
+	env.goTo(env.at(6, 4, 0))
+	env.beat(t, "up")
+	env.requireIncidents(t, incidents, false)
+}
+
+func signalPairs() [][2]string {
+	return [][2]string{{"up", "up"}, {"up", "down"}, {"down", "up"}, {"up", "running"}}
+}
+
+func TestHeartbeatDeadline_TwoSignalsInOneSecond(t *testing.T) {
+	t.Parallel()
+
+	for _, pair := range signalPairs() {
+		t.Run(pair[0]+", then "+pair[1], func(t *testing.T) {
+			t.Parallel()
+
+			base, _ := newPassiveEvalEnv(t)
+			twoSignalsInOneSecond(t, base, pair[0], pair[1])
 		})
 	}
 }

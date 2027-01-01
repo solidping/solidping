@@ -179,6 +179,7 @@ func TestSignalSince(t *testing.T) {
 	require.True(t, heartbeatschedule.SignalSince(linked, &models.Result{UID: "b"}, &known))
 	require.False(t, heartbeatschedule.SignalSince(rolledUp, signal, &known))
 	require.True(t, heartbeatschedule.SignalSince(rolledUp, signal, ptr(known.Add(time.Hour))))
+	require.True(t, heartbeatschedule.SignalSince(rolledUp, signal, ptr(known.Add(time.Millisecond))))
 	require.True(t, heartbeatschedule.SignalSince(&models.Result{}, signal, &known))
 	require.False(t, heartbeatschedule.SignalSince(&models.Result{}, signal, nil))
 }

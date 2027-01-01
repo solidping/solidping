@@ -43,11 +43,16 @@ func (s *Schedule) Output(overdue *Overdue, state *models.HeartbeatState) map[st
 		KeyExpectedAt:     overdue.ExpectedAt,
 		KeyNextExpectedAt: overdue.NextAt,
 		KeyRunStarted:     overdue.RunStartedAt,
-		KeyLastSignalAt:   state.LastBeatAt,
 	} {
 		if value != nil {
 			output[key] = s.format(*value)
 		}
+	}
+
+	// Exact, unlike the others: it tells this signal from another one of the
+	// same second.
+	if state.LastBeatAt != nil {
+		output[KeyLastSignalAt] = state.LastBeatAt.In(s.loc).Format(time.RFC3339Nano)
 	}
 
 	return output

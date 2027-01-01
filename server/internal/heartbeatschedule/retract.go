@@ -64,11 +64,6 @@ func (s *Schedule) stateBefore(live *models.HeartbeatState, output models.JSONMa
 		}
 
 		before.LastBeatAt, before.LastBeatStatus = lastSignalAt, &status
-
-		// The row has it to the second, the check exactly.
-		if live.LastBeatAt != nil && s.format(*live.LastBeatAt) == s.format(*lastSignalAt) {
-			before.LastBeatAt = live.LastBeatAt
-		}
 	}
 
 	if s.cron == nil {
@@ -114,11 +109,11 @@ func SignalSince(missed, signal *models.Result, lastBeatAt *time.Time) bool {
 	// The evaluation had no raw row to point at: its time tells.
 	known := parseTime(missed.Output, KeyLastSignalAt)
 
-	return lastBeatAt != nil && (known == nil || lastBeatAt.Unix() != known.Unix())
+	return lastBeatAt != nil && (known == nil || !lastBeatAt.Equal(*known))
 }
 
 // KnownSignal is the last signal an evaluation knew of when it wrote a missed
-// row: its time, to the second, and its uid. Both are empty without one.
+// row: its time and its uid. Both are empty without one.
 func KnownSignal(missed *models.Result) (time.Time, string) {
 	uid, _ := missed.Output[KeyLastSignalResultUID].(string)
 
