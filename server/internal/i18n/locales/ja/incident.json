@@ -246,5 +246,15 @@
     "newUsualTitle": "{check} の通常の応答時間が変わりました: {now}（以前は {before}）",
     "newUsualText": "通常の応答時間が {now}（以前は {before}）になったため、性能低下の期間を終了しました。",
     "historyKept": "記録された失敗と遅いレスポンスはチェックの履歴に残ります。パターンが止まっただけです。"
+  },
+  "heartbeat": {
+    "expected": "予定時刻: {at}。",
+    "nothingAt": "猶予時間{grace}を過ぎた{time}の時点で何も受信していません。",
+    "nothingBy": "猶予時間{grace}を過ぎた{at}の時点で何も受信していません。",
+    "nothingNoGrace": "何も受信していません。",
+    "tooLong": "実行は{at}に開始し、{limit}経っても完了していません。",
+    "last": "最後の信号: {at}。",
+    "never": "信号を一度も受信していません。",
+    "next": "次の信号の予定: {at}。"
   }
 }

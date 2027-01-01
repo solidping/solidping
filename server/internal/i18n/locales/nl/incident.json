@@ -246,5 +246,15 @@
     "newUsualTitle": "{check} heeft een nieuwe normale reactietijd: {now} (was {before})",
     "newUsualText": "De normale reactietijd is nu {now} (was {before}), dus de episode is gesloten.",
     "historyKept": "De geregistreerde fouten en trage reacties blijven in de geschiedenis van de check staan. Alleen het patroon is gestopt."
+  },
+  "heartbeat": {
+    "expected": "Verwacht: {at}.",
+    "nothingAt": "Niets ontvangen om {time}, na {grace} speling.",
+    "nothingBy": "Niets ontvangen: {at}, na {grace} speling.",
+    "nothingNoGrace": "Niets ontvangen.",
+    "tooLong": "De uitvoering begon {at} en was na {limit} niet klaar.",
+    "last": "Laatste signaal: {at}.",
+    "never": "Er is nog nooit een signaal ontvangen.",
+    "next": "Volgend signaal verwacht: {at}."
   }
 }

@@ -514,7 +514,7 @@ func (h *Handler) recordResult(
 
 	h.tagMaintenance(ctx, check, result)
 
-	if err := h.db.SaveResultWithStatusTracking(ctx, result); err != nil {
+	if err := db.SaveSignal(ctx, h.db.DB(), result, int(resultinvert.RawStatus(result))); err != nil {
 		return err
 	}
 

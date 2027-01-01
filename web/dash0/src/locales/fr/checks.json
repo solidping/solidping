@@ -480,7 +480,37 @@
     "lookupMethodRdap": "RDAP uniquement",
     "lookupMethodWhois": "WHOIS uniquement",
     "lookupMethodHelp": "Auto essaie d'abord RDAP et se replie sur WHOIS en cas d'échec. RDAP uniquement et WHOIS uniquement ne se replient jamais.",
-    "invalidFields": "Certains champs ne sont pas valides : {{fields}}"
+    "invalidFields": "Certains champs ne sont pas valides : {{fields}}",
+    "heartbeat": {
+      "mode": "Quand le signal est attendu",
+      "modeInterval": "À intervalle régulier",
+      "modeCron": "À heures fixes (cron)",
+      "cron": "Expression cron",
+      "cronHelp": "Minute, heure, jour du mois, mois, jour de la semaine. Aussi @hourly, @daily, @weekly et @monthly.",
+      "timezone": "Fuseau horaire",
+      "timezoneSearch": "Chercher un fuseau horaire…",
+      "timezoneEmpty": "Aucun fuseau horaire trouvé",
+      "presets": {
+        "hourly": "Toutes les heures",
+        "daily": "Tous les jours à 03:00",
+        "weekdays": "Du lundi au vendredi à 03:00",
+        "weekly": "Tous les lundis à 03:00",
+        "monthly": "Le 1er de chaque mois à 03:00"
+      },
+      "grace": "Délai de grâce",
+      "graceHelp": "Le retard accepté avant l’alerte.",
+      "graceInvalid": "Le délai de grâce doit être compris entre 0 et 366 jours",
+      "maxRun": "Durée maximale",
+      "maxRunHelp": "Le temps qu’une exécution peut durer après son signal de départ.",
+      "maxRunInvalid": "La durée maximale doit être comprise entre 1 seconde et 366 jours",
+      "none": "Aucun",
+      "next": "Prochains signaux attendus ({{timezone}})",
+      "alertAt": "Alerte le {{time}}",
+      "previewFailed": "Les prochaines heures n’ont pas pu être calculées",
+      "intervalGraceHint": "Le signal est attendu dans cet intervalle. L’alerte part à la fin du délai de grâce.",
+      "incidentNote": "L’incident s’ouvre à la fin du délai de grâce et se ferme au premier bon signal.",
+      "incidentSummary": "s’ouvre à la fin du délai de grâce, se ferme au premier bon signal"
+    }
   },
   "types": {
     "http": "HTTP",
@@ -1042,7 +1072,18 @@
     "copyCurl": "Copier en cURL",
     "curlCopied": "Requête copiée en cURL",
     "curlCopiedPlaceholders": "Requête copiée en cURL. Les secrets ont été remplacés par des variables.",
-    "copyCurlFailed": "Impossible de copier la requête"
+    "copyCurlFailed": "Impossible de copier la requête",
+    "heartbeat": {
+      "lastSignal": "Dernier signal",
+      "signalAgo": "Signal reçu <time/>",
+      "expectedAt": "Prochain signal attendu",
+      "alertAt": "Alerte si rien avant",
+      "late": "Signal en retard",
+      "runningSince": "En cours depuis",
+      "runningUntil": "En cours au plus tard jusqu’à",
+      "timezone": "Heures en {{timezone}}",
+      "expectedColumn": "Attendu à"
+    }
   },
   "endpoints": {
     "heartbeat": {

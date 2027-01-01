@@ -2359,7 +2359,7 @@ values) of the headers withheld are listed in the
 
 ### Heartbeat {#heartbeat}
 
-Passive monitoring that expects incoming pings at regular intervals. Instead of SolidPing checking a service, the service pings SolidPing to report it's alive.
+Passive monitoring that expects incoming pings, at regular intervals or at the times of a cron expression. Instead of SolidPing checking a service, the service pings SolidPing to report it's alive.
 
 :::tip Microcontrollers and cellular modems
 A device with no room for a TLS stack can push the same heartbeat over raw TCP
@@ -2370,8 +2370,11 @@ RSSI as metrics. See [Embedded devices (TCP/UDP)](./embedded-push.md).
 | Option | Description | Default |
 |--------|-------------|---------|
 | Period | Expected ping interval | `60s` |
+| Schedule | A [cron expression and its timezone](#heartbeat-schedule), instead of the period | None |
+| Grace time | How late a ping may be before the alert | None |
+| Maximum run | How long a run may last after its `running` ping | 2× the period, or the end of the grace time of the next occurrence with a schedule |
 
-There is no separate grace setting. The rule is:
+Without a schedule or a grace time, the rule is:
 
 - the check is **up** while the last beat is at most **1× the period** old;
 - a `running` beat (a job that said "I started") is allowed **2× the period**
@@ -2394,6 +2397,57 @@ accepted and ignored.
 Each ping's caller metadata (User-Agent header, source IP, and HTTP method)
 is recorded and shown on that ping's result detail page — useful for
 confirming which script or host is actually pinging the check.
+
+#### At fixed times, with a cron expression {#heartbeat-schedule}
+
+*Since v0.82.* A job that runs from Monday to Friday has no regular interval. Choose
+**At fixed times (cron)** in the **Scheduling** section and write the expression of the job:
+the form shows the next five signals expected and the time of the alert of each.
+
+- **Expression**: five fields (minute, hour, day of month, month, day of week), with names
+  (`MON`, `JAN`), lists, ranges and steps, or `@hourly`, `@daily`, `@midnight`, `@weekly`,
+  `@monthly`, `@yearly`, `@annually`. When day of month and day of week are both set, either
+  one matches. Seconds, `@reboot`, `L`, `W` and `#` are refused.
+- **Timezone**: where the expression is read. A time skipped when the clocks go forward is not
+  expected that day, and a time repeated when they go back is expected once.
+- **Grace time**: with a schedule, the form proposes 30 minutes, or half the shortest time
+  between two occurrences when that is less. It must be shorter than that time.
+- **Maximum run**: when the job sends `running` as it starts, how long it may take. The form
+  proposes one hour.
+
+A period can have a grace time and a maximum run too. With a schedule or a grace time:
+
+- The incident opens at the end of the grace time, even when the next signal is days away, and
+  closes at the first good signal. There is no confirmation and no recovery period.
+- A `down` or an `error` ping opens the incident at once.
+- A late ping is up and closes the incident. The missed signal stays in the results.
+- A ping counts for the coming occurrence when it is at most 5 minutes early, and at most 10 %
+  of the time between the two occurrences. Earlier, it is recorded and the occurrence is still
+  awaited.
+- During a run, nothing else is expected. Past its maximum, the check times out.
+- The first occurrence expected is at least one hour after the check is created.
+- An occurrence that was met writes no evaluation row: only the missed ones do, with
+  `expectedAt`, `deadlineAt` and `timezone`.
+
+The page of the check shows the last signal, the next one expected, the time of its alert, and
+**Signal late** during the grace time.
+
+```bash
+curl -X POST -H "Authorization: Bearer <API_TOKEN>" -H "Content-Type: application/json" \
+  -d '{
+    "type": "heartbeat",
+    "name": "Nightly backup",
+    "config": {},
+    "schedule": {"cron": "15 3 * * 1-5", "timezone": "Europe/Paris"},
+    "graceSeconds": 1800,
+    "maxRunSeconds": 3600
+  }' \
+  "https://your-solidping.example.com/api/v1/orgs/default/checks"
+```
+
+`schedule` excludes `period`. To go back to an interval, send `"schedule": null` with a
+`period`. `GET /api/v1/orgs/{org}/schedule-preview?cron=…&timezone=…&graceSeconds=…` returns
+what the form shows. See [Config as code](./config-as-code.md#heartbeat-schedule) for a file.
 
 #### Two kinds of result rows {#heartbeat-result-rows}
 
@@ -2435,10 +2489,10 @@ Evaluation messages:
 | No beat on record at all | `No heartbeat received` |
 
 :::note Raw retention
-The evaluation reads the newest stored beat. Raw results are kept for a limited
-window (24 h by default) before being rolled up, so a check that has been silent
-for longer than that has no beat left to point at and its evaluations read
-`No heartbeat received` — the same message a check that was never pinged gets.
+Raw results are kept for a limited window (24 h by default) before being rolled up.
+Since v0.82 the check remembers its last beat after that, so a period of several days
+works. Before, such a check went down with `No heartbeat received`, the message of a
+check that was never pinged. The link to the beat is there as long as its result is.
 :::
 
 The keys above are part of the documented API surface: anything reading

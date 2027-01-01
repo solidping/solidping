@@ -1,0 +1,9 @@
+-- Reverse of 073_v0_82_0.tx.up.sql.
+alter table checks drop constraint if exists checks_cron_timezone_check;
+alter table checks drop column if exists last_beat_status;
+alter table checks drop column if exists last_beat_at;
+alter table checks drop column if exists expected_at;
+alter table checks drop column if exists max_run_seconds;
+alter table checks drop column if exists grace_seconds;
+alter table checks drop column if exists cron_timezone;
+alter table checks drop column if exists cron_expression;

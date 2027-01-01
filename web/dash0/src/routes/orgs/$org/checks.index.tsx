@@ -629,7 +629,7 @@ function CheckRow({
 
   const durationMs = check.lastResult?.durationMs;
   const periodSeconds = check.period ? hmsToSeconds(check.period) : 0;
-  const interval = periodLabel(t, periodSeconds);
+  const interval = check.schedule ? check.schedule.cron : periodLabel(t, periodSeconds);
   const selection = useChecksSelection();
   const preview = useChecksPreview();
   const previewed = preview.active && preview.previewUid === check.uid;

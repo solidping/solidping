@@ -11,9 +11,9 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
+# Read only: a job that writes declares it itself.
 permissions:
   contents: read
-  packages: write
   pull-requests: read
 
 # A new push to a PR cancels the run still going for the previous commit.

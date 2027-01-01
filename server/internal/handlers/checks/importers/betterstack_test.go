@@ -147,12 +147,13 @@ func TestBetterStackConverterFollowsPaginationAndFetchesHeartbeats(t *testing.T)
 	backup := checkBySlug(t, doc, "nightly-backup")
 	r.Equal("heartbeat", backup.Type)
 	r.Equal("24h", backup.Period)
-	r.NotNil(backup.ConfirmationPeriodSeconds)
-	r.Equal(3600, *backup.ConfirmationPeriodSeconds)
+	r.NotNil(backup.Grace)
+	r.EqualValues(3600, *backup.Grace)
+	r.Nil(backup.ConfirmationPeriodSeconds, "the grace time replaces it")
 
 	paused := checkBySlug(t, doc, "hourly-sync")
 	r.False(paused.Enabled)
-	r.Nil(paused.ConfirmationPeriodSeconds)
+	r.Nil(paused.Grace)
 
 	r.True(warningMentions(result.Warnings, "repoint every"), "heartbeat URL change must be surfaced")
 }

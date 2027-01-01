@@ -93,7 +93,7 @@ Every heartbeat becomes a SolidPing [heartbeat check](/features/check-types):
 |---|---|
 | `name` | check name |
 | `period` | the expected ping interval (check period) |
-| `grace` | the incident confirmation period |
+| `grace` | the [grace time](/features/check-types#heartbeat-schedule) (since v0.82; the incident confirmation period before) |
 | `paused` | the check is imported disabled |
 
 :::warning Repoint your cron jobs

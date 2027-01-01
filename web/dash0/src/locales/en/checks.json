@@ -480,7 +480,37 @@
     "lookupMethodRdap": "RDAP only",
     "lookupMethodWhois": "WHOIS only",
     "lookupMethodHelp": "Auto tries RDAP first and falls back to WHOIS on any failure. RDAP only and WHOIS only never fall back.",
-    "invalidFields": "Some fields are not valid: {{fields}}"
+    "invalidFields": "Some fields are not valid: {{fields}}",
+    "heartbeat": {
+      "mode": "When the signal is expected",
+      "modeInterval": "At a regular interval",
+      "modeCron": "At fixed times (cron)",
+      "cron": "Cron expression",
+      "cronHelp": "Minute, hour, day of month, month, day of week. Also @hourly, @daily, @weekly and @monthly.",
+      "timezone": "Timezone",
+      "timezoneSearch": "Search a timezone…",
+      "timezoneEmpty": "No timezone found",
+      "presets": {
+        "hourly": "Every hour",
+        "daily": "Every day at 03:00",
+        "weekdays": "Monday to Friday at 03:00",
+        "weekly": "Every Monday at 03:00",
+        "monthly": "The 1st of each month at 03:00"
+      },
+      "grace": "Grace time",
+      "graceHelp": "How late the signal may be before the alert.",
+      "graceInvalid": "The grace time must be between 0 and 366 days",
+      "maxRun": "Maximum run",
+      "maxRunHelp": "How long a run may last after its start signal.",
+      "maxRunInvalid": "The maximum run must be between 1 second and 366 days",
+      "none": "None",
+      "next": "Next signals expected ({{timezone}})",
+      "alertAt": "Alert at {{time}}",
+      "previewFailed": "The next times could not be computed",
+      "intervalGraceHint": "The signal is expected within this interval. The alert comes at the end of the grace time.",
+      "incidentNote": "The incident opens at the end of the grace time and closes at the first good signal.",
+      "incidentSummary": "opens at the end of the grace time, closes at the first good signal"
+    }
   },
   "types": {
     "http": "HTTP",
@@ -1042,7 +1072,18 @@
     "copyCurl": "Copy as cURL",
     "curlCopied": "Request copied as cURL",
     "curlCopiedPlaceholders": "Request copied as cURL. Secrets were replaced with placeholders.",
-    "copyCurlFailed": "Could not copy the request"
+    "copyCurlFailed": "Could not copy the request",
+    "heartbeat": {
+      "lastSignal": "Last signal",
+      "signalAgo": "Signal received <time/>",
+      "expectedAt": "Next signal expected",
+      "alertAt": "Alert if nothing by",
+      "late": "Signal late",
+      "runningSince": "Running since",
+      "runningUntil": "Running at most until",
+      "timezone": "Times in {{timezone}}",
+      "expectedColumn": "Expected at"
+    }
   },
   "endpoints": {
     "heartbeat": {

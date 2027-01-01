@@ -459,9 +459,7 @@ func snapshotPatch(current, target *checkversion.Snapshot) *UpdateCheckRequest {
 		req.Enabled = &target.Enabled
 	}
 
-	if current.Period != target.Period && target.Period != "" {
-		req.Period = &target.Period
-	}
+	patchHeartbeat(req, current, target)
 
 	if current.FailQuorum != target.FailQuorum {
 		value := regionquorum.Value(regionquorum.KeywordDefault)
@@ -578,6 +576,9 @@ func diffSnapshots(from, target *checkversion.Snapshot) []CheckFieldChange {
 
 	add("enabled", enabledBefore, strconv.FormatBool(target.Enabled))
 	add("period", from.Period, target.Period)
+	add(fieldSchedule, scheduleText(from.Schedule), scheduleText(target.Schedule))
+	add(fieldGraceSeconds, intPtrString(from.GraceSeconds), intPtrString(target.GraceSeconds))
+	add(fieldMaxRunSeconds, intPtrString(from.MaxRunSeconds), intPtrString(target.MaxRunSeconds))
 	add("placement", from.Placement, target.Placement)
 	add("regions", strings.Join(from.Regions, ","), strings.Join(target.Regions, ","))
 	add("regionCount", intPtrString(from.RegionCount), intPtrString(target.RegionCount))

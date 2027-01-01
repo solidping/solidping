@@ -160,6 +160,30 @@ export type CheckPlacement = "pinned" | "auto";
 export type SampleState = "pending" | "ok" | "unavailable";
 
 /** The usual response time of a check in one region (spec 2026-12-26-04). */
+/** The times a heartbeat expects its job (spec 2027-01-01-07). */
+export interface CheckSchedule {
+  cron: string;
+  timezone: string;
+}
+
+/** What a heartbeat received and what it waits for. Read-only. */
+export interface CheckHeartbeat {
+  /** Absent while disabled, and before the first signal of a regular interval. */
+  expectedAt?: string;
+  /** When the alert goes out, or when the run in progress has lasted too long.
+   * Absent at a regular interval without a grace time. */
+  deadlineAt?: string;
+  lastBeatAt?: string;
+  runStartedAt?: string;
+}
+
+/** The next occurrences of a cron expression. */
+export interface SchedulePreview {
+  occurrences: { expectedAt: string; deadlineAt: string }[];
+  shortestGapSeconds: number;
+  longestGapSeconds: number;
+}
+
 export interface SlowBaselineRegion {
   region: string;
   usualMs: number;
@@ -357,6 +381,12 @@ export interface Check {
    * are quiet. The form shows the opposite, "Create incidents automatically".
    */
   quietIncidents?: boolean;
+  /** When a heartbeat is expected (spec 2027-01-01-07). Absent at a regular
+   * interval; `period` is then the longest time between two occurrences. */
+  schedule?: CheckSchedule;
+  graceSeconds?: number;
+  maxRunSeconds?: number;
+  heartbeat?: CheckHeartbeat;
   createdAt?: string;
   /**
    * The uid of whoever created this check, absent when nobody did — the
@@ -600,6 +630,10 @@ export interface CreateCheckRequest {
    * are quiet. The form shows the opposite, "Create incidents automatically".
    */
   quietIncidents?: boolean;
+  /** A heartbeat only (spec 2027-01-01-07). A schedule excludes `period`. */
+  schedule?: CheckSchedule;
+  graceSeconds?: number;
+  maxRunSeconds?: number;
 }
 
 export interface UpdateCheckRequest {
@@ -666,6 +700,11 @@ export interface UpdateCheckRequest {
    * are quiet. The form shows the opposite, "Create incidents automatically".
    */
   quietIncidents?: boolean;
+  /** A heartbeat only (spec 2027-01-01-07): null removes the value, omit leaves
+   * it. `schedule: null` needs a `period`. */
+  schedule?: CheckSchedule | null;
+  graceSeconds?: number | null;
+  maxRunSeconds?: number | null;
 }
 
 export interface OrgResult {
@@ -7526,6 +7565,25 @@ export function useCheckConfigSchema(org: string, checkType: string, enabled = t
       ),
     staleTime: 5 * 60 * 1000,
     enabled: enabled && !!org && !!checkType,
+  });
+}
+
+/** The next occurrences of a cron expression, or the field the server refuses. */
+export function useSchedulePreview(
+  org: string,
+  { cron, timezone, graceSeconds }: CheckSchedule & { graceSeconds: number },
+  enabled: boolean,
+  keepPrevious = false,
+) {
+  return useQuery({
+    queryKey: ["schedule-preview", org, cron, timezone, graceSeconds],
+    queryFn: () => {
+      const params = new URLSearchParams({ cron, timezone, graceSeconds: String(graceSeconds) });
+      return apiFetch<SchedulePreview>(`/api/v1/orgs/${org}/schedule-preview?${params}`);
+    },
+    enabled,
+    staleTime: 60_000,
+    placeholderData: keepPrevious ? keepPreviousData : undefined,
   });
 }
 

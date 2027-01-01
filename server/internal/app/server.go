@@ -1391,6 +1391,8 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	// The routes a team right opens to a viewer (spec 2026-12-08-03).
 	orgTeamChecks := orgTeamGroup("/orgs/:org/checks")
 	orgTeamChecks.GET("", checksHandler.ListChecks)
+	// What a cron gives, for the form of a heartbeat (spec 2027-01-01-07).
+	orgTeamGroup("/orgs/:org/schedule-preview").GET("", checksHandler.PreviewSchedule)
 	// Aggregate counters for the org dashboard (spec 2026-08-02-06). Registered
 	// here, ahead of the "/:checkUid" routes below, so the literal "stats"
 	// segment is never captured as a check UID.
