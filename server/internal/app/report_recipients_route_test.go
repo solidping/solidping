@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -160,6 +161,8 @@ func TestReportRecipientsHiddenInJobs(t *testing.T) {
 		r.Equal(http.StatusOK, status, body)
 
 		byType := make(map[string]models.Job, len(list.Data))
+		bodies := make([]string, 0, 1+len(list.Data))
+		bodies = append(bodies, body)
 
 		for i := range list.Data {
 			byType[list.Data[i].Type] = list.Data[i]
@@ -167,10 +170,10 @@ func TestReportRecipientsHiddenInJobs(t *testing.T) {
 			single, _, singleBody := env.getJSON(jobsPath+"/"+list.Data[i].UID, token, nil)
 			r.Equal(http.StatusOK, single, singleBody)
 
-			body += singleBody
+			bodies = append(bodies, singleBody)
 		}
 
-		return byType, body
+		return byType, strings.Join(bodies, "")
 	}
 
 	byType, body := read(env.jwts[models.MemberRoleViewer])

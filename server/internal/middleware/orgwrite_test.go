@@ -300,19 +300,23 @@ func TestCanWriteOrg(t *testing.T) {
 	}
 	viewer := string(models.MemberRoleViewer)
 
-	for name, tc := range map[string]struct {
-		ctx  context.Context
-		want bool
-	}{
-		"owner":                      {withRole(string(models.MemberRoleOwner)), true},
-		"admin":                      {withRole(string(models.MemberRoleAdmin)), true},
-		"user":                       {withRole(string(models.MemberRoleUser)), true},
-		"viewer":                     {withUser(withRole(viewer), false), false},
-		"super admin, viewer member": {withUser(withRole(viewer), true), true},
-		"no role":                    {withRole(""), false},
-		"unauthenticated":            {t.Context(), false},
-		"trusted service, no claims": {context.WithValue(t.Context(), serviceAuthContextKey{}, true), true},
-	} {
-		require.Equal(t, tc.want, CanWriteOrg(tc.ctx), name)
+	allowed := map[string]context.Context{
+		"owner":                      withRole(string(models.MemberRoleOwner)),
+		"admin":                      withRole(string(models.MemberRoleAdmin)),
+		"user":                       withRole(string(models.MemberRoleUser)),
+		"super admin, viewer member": withUser(withRole(viewer), true),
+		"trusted service, no claims": context.WithValue(t.Context(), serviceAuthContextKey{}, true),
+	}
+	for name, ctx := range allowed {
+		require.True(t, CanWriteOrg(ctx), name)
+	}
+
+	refused := map[string]context.Context{
+		"viewer":          withUser(withRole(viewer), false),
+		"no role":         withRole(""),
+		"unauthenticated": t.Context(),
+	}
+	for name, ctx := range refused {
+		require.False(t, CanWriteOrg(ctx), name)
 	}
 }
