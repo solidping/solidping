@@ -68,8 +68,8 @@ const (
 //   - it depends on no region and no check worker being alive — only on a node
 //     running the jobs role;
 //   - a restart loses nothing: claimed-but-unevaluated jobs are released on
-//     shutdown, and a crash only waits out the lease (scheduled_at + period +
-//     30s) before the next claim picks the job up;
+//     shutdown, and a crash only waits out the lease (2 minutes at most)
+//     before the next claim picks the job up;
 //   - two jobs nodes never evaluate one tick twice: the claim locks rows
 //     (FOR UPDATE SKIP LOCKED on Postgres) and leases them in one transaction,
 //     and the release moves scheduled_at to the next tick.
@@ -95,6 +95,9 @@ type PassiveEvaluator struct {
 	// disables it. lastWatch is the previous sweep, owned by the Run loop.
 	watch     *DeliveryWatch
 	lastWatch time.Time
+
+	// now is the clock of the evaluations.
+	now func() time.Time
 }
 
 // NewPassiveEvaluator builds the jobs node's passive evaluator, writing its
@@ -129,6 +132,7 @@ func newPassiveEvaluator(
 		logger:  slog.Default().With("component", "passive_evaluator"),
 		batch:   passiveEvalBatch,
 		poll:    passiveEvalFallbackPoll,
+		now:     time.Now,
 	}
 }
 
@@ -311,7 +315,15 @@ var errPassiveEvaluatorNotRegistered = errors.New("passive evaluator is not regi
 // not open the customer's incident. If it persists, the freshness sweep
 // reports the check as stale, which is the honest signal.
 func (e *PassiveEvaluator) evaluate(ctx context.Context, job *models.CheckJob, workerUID string) error {
-	now := time.Now()
+	now := e.now()
+
+	if evaluator, ok := e.backend.(backend.HeartbeatEvaluator); ok && job.Check != nil && job.Check.HeartbeatByDeadline() {
+		evalCtx, cancel := submitContext(ctx)
+		defer cancel()
+
+		return evaluator.EvaluateDeadline(evalCtx, job, workerUID, now)
+	}
+
 	next := nextPassiveScheduledAt(job, now)
 
 	status, output, grace, err := passiveVerdict(ctx, e.backend, job, now)

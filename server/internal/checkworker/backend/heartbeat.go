@@ -1,0 +1,247 @@
+package backend
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/uptrace/bun"
+
+	"github.com/fclairamb/solidping/server/internal/checkworker/checkjobsvc"
+	"github.com/fclairamb/solidping/server/internal/db"
+	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/heartbeatschedule"
+	"github.com/fclairamb/solidping/server/internal/resultinvert"
+)
+
+// HeartbeatEvaluator is what the evaluation of a heartbeat needs on top of
+// WorkerBackend (spec 2027-01-01-07). Like PrivateLocationReader it is not part
+// of it: only the jobs node evaluates passive checks.
+type HeartbeatEvaluator interface {
+	// EvaluateDeadline evaluates a heartbeat with a cron or a grace time at now,
+	// writes what it finds and releases the job at the next deadline.
+	EvaluateDeadline(ctx context.Context, job *models.CheckJob, workerUID string, now time.Time) error
+	// FillLastSignal records the newest raw signal of a check that has none
+	// recorded yet.
+	FillLastSignal(ctx context.Context, checkUID string, signalAt time.Time, status int) error
+}
+
+// FillLastSignal implements HeartbeatEvaluator.
+func (b *DirectBackend) FillLastSignal(
+	ctx context.Context, checkUID string, signalAt time.Time, status int,
+) error {
+	return db.FillLastSignal(ctx, b.dbService.DB(), checkUID, signalAt, status)
+}
+
+// EvaluateDeadline implements HeartbeatEvaluator.
+//
+// The decision, the missed row, the next awaited occurrence and, when nothing
+// is overdue, the release are one transaction that holds the row of the check:
+// a signal is recorded either before it, and it counts, or after it. The
+// incident follows, outside of the transaction. A crash in between leaves the
+// job leased: the next claim finds the row without its incident and resumes
+// there.
+func (b *DirectBackend) EvaluateDeadline(
+	ctx context.Context, job *models.CheckJob, workerUID string, now time.Time,
+) error {
+	if err := b.resumeDeadline(ctx, job); err != nil {
+		return err
+	}
+
+	// Read before the transaction: it goes through another connection.
+	maintenance := &models.Result{CheckUID: job.CheckUID}
+	b.tagResultMaintenance(ctx, maintenance)
+
+	var (
+		check  *models.Check
+		missed *models.Result
+		dueAt  time.Time
+	)
+
+	err := db.WithHeartbeatLock(ctx, b.dbService.DB(), job.CheckUID,
+		func(ctx context.Context, tx bun.Tx, live *models.Check) error {
+			check, missed, dueAt = live, nil, now
+
+			// Deleted, or edited since the claim: the next claim has its new rules.
+			if live == nil || !live.HeartbeatByDeadline() {
+				return b.releaseIn(ctx, tx, job, workerUID, dueAt)
+			}
+
+			var err error
+			if missed, dueAt, err = evaluateLive(ctx, tx, live, workerUID, maintenance.Maintenance, now); err != nil {
+				return err
+			}
+
+			if missed != nil {
+				return nil
+			}
+
+			return b.releaseIn(ctx, tx, job, workerUID, dueAt)
+		})
+	if err != nil || missed == nil {
+		return err
+	}
+
+	job.Check = check
+	b.processIncidents(ctx, job, missed)
+	b.replayNewerSignal(ctx, job, missed)
+
+	return b.releaseAfterResult(ctx, job, workerUID, &SubmitResultRequest{NextScheduledAt: dueAt})
+}
+
+func (b *DirectBackend) releaseIn(
+	ctx context.Context, tx bun.Tx, job *models.CheckJob, workerUID string, dueAt time.Time,
+) error {
+	err := b.checkJobSvc.WithTx(tx).ReleaseLease(ctx, checkjobsvc.LeaseOf(job, workerUID), dueAt)
+	if errors.Is(err, checkjobsvc.ErrJobGone) {
+		return nil
+	}
+
+	return err
+}
+
+// evaluateLive decides on the row held by the transaction and writes the
+// outcome. It returns the row of what is overdue, nil when nothing is, and the
+// next deadline.
+func evaluateLive(
+	ctx context.Context, tx bun.Tx, live *models.Check, workerUID string, inMaintenance bool, now time.Time,
+) (*models.Result, time.Time, error) {
+	sched, err := heartbeatschedule.For(live)
+	if err != nil {
+		return nil, now, fmt.Errorf("read the schedule: %w", err)
+	}
+
+	evaluation, err := sched.Evaluate(live.HeartbeatState, live.LastResultAt, now)
+	if err != nil {
+		return nil, now, fmt.Errorf("evaluate the schedule: %w", err)
+	}
+
+	if err = db.SetHeartbeatState(ctx, tx, live.UID, &evaluation.State); err != nil {
+		return nil, now, err
+	}
+
+	if evaluation.Overdue == nil {
+		return nil, evaluation.DueAt, nil
+	}
+
+	output := sched.Output(evaluation.Overdue, &live.HeartbeatState)
+	if err = linkLastSignal(ctx, tx, live, output); err != nil {
+		return nil, now, err
+	}
+
+	missed, err := missedRow(live, workerUID, evaluation.Overdue.Status, output, now)
+	if err != nil {
+		return nil, now, err
+	}
+
+	missed.Maintenance = inMaintenance
+
+	if err = db.InsertResult(ctx, tx, missed); err != nil {
+		return nil, now, err
+	}
+
+	return missed, evaluation.DueAt, nil
+}
+
+// linkLastSignal points at the raw row of the last signal while it exists.
+func linkLastSignal(ctx context.Context, tx bun.Tx, live *models.Check, output map[string]any) error {
+	if live.LastBeatAt == nil {
+		return nil
+	}
+
+	var uid string
+
+	err := tx.NewSelect().Model((*models.Result)(nil)).Column("uid").
+		Where("organization_uid = ?", live.OrganizationUID).
+		Where("check_uid = ?", live.UID).
+		Where("period_type = ?", models.PeriodTypeRaw).
+		Where("period_start = ?", *live.LastBeatAt).
+		Limit(1).
+		Scan(ctx, &uid)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("find the row of the last signal: %w", err)
+	}
+
+	output[heartbeatschedule.KeyLastSignalResultUID] = uid
+
+	return nil
+}
+
+func missedRow(
+	check *models.Check, workerUID string, resultStatus models.ResultStatus, output map[string]any, now time.Time,
+) (*models.Result, error) {
+	resultUID, err := uuid.NewV7()
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate result UID: %w", err)
+	}
+
+	status := int(resultStatus)
+	duration := float32(0)
+
+	result := &models.Result{
+		UID: resultUID.String(), OrganizationUID: check.OrganizationUID, CheckUID: check.UID,
+		PeriodType: models.PeriodTypeRaw, PeriodStart: now, WorkerUID: &workerUID,
+		Status: &status, Duration: &duration, Metrics: models.JSONMap{}, Output: output, CreatedAt: now,
+	}
+
+	resultinvert.ApplyInverted(check, result)
+
+	return result, nil
+}
+
+// resumeDeadline opens the incident of a missed row that an evaluation wrote
+// before it was cut short. checks.last_result_at tells: the incident pipeline
+// is what moves it.
+func (b *DirectBackend) resumeDeadline(ctx context.Context, job *models.CheckJob) error {
+	newest, err := b.LastEvaluation(ctx, job.OrganizationUID, job.CheckUID)
+	if err != nil {
+		return fmt.Errorf("read the newest result: %w", err)
+	}
+
+	if newest == nil || newest.Output[heartbeatschedule.KeyDeadlineAt] == nil {
+		return nil
+	}
+
+	check, err := b.dbService.GetCheck(ctx, job.OrganizationUID, job.CheckUID)
+	if err != nil {
+		return fmt.Errorf("read the check: %w", err)
+	}
+
+	if check.LastResultAt != nil && !check.LastResultAt.Before(newest.PeriodStart) {
+		return nil
+	}
+
+	if err = b.incidentSvc.ProcessCheckResult(ctx, check, newest); err != nil {
+		return fmt.Errorf("resume the evaluation: %w", err)
+	}
+
+	return nil
+}
+
+// replayNewerSignal handles a signal recorded while the incident of a missed
+// row was being opened: it found no incident to close. Going through it again
+// closes the one that opened since.
+func (b *DirectBackend) replayNewerSignal(ctx context.Context, job *models.CheckJob, missed *models.Result) {
+	signals, err := b.LastSignals(ctx, job.OrganizationUID, []string{job.CheckUID})
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to read the last signal", "error", err, "check_uid", job.CheckUID)
+
+		return
+	}
+
+	signal := signals[job.CheckUID]
+	if signal == nil || signal.Status == nil || *signal.Status == int(models.ResultStatusRunning) ||
+		!signal.PeriodStart.After(missed.PeriodStart) {
+		return
+	}
+
+	b.processIncidents(ctx, job, signal)
+}

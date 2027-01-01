@@ -137,6 +137,13 @@ type Service struct {
 	// that forgets SetPushTimestampWindow gets the safe value rather than a
 	// zero-width window that would reject every clock-carrying device.
 	pushTimestampWindow time.Duration
+	// clock times the beats.
+	clock clock.Clock
+}
+
+// SetClock replaces the clock that times the beats, for tests.
+func (s *Service) SetClock(beatClock clock.Clock) {
+	s.clock = beatClock
 }
 
 // SetPushTimestampWindow configures the SP2 freshness window used by the
@@ -199,6 +206,7 @@ func NewService(
 		incidentSvc: incidentSvc,
 		rt:          realtimePublisher,
 		scriptBeats: resultscript.NewBeatLimiter(),
+		clock:       clock.Real{},
 	}
 }
 
@@ -352,19 +360,20 @@ func (s *Service) recordBeat(
 
 	status := int(checkerStatus)
 	durationMs := req.DurationMs
+	now := s.clock.Now()
 
 	result := &models.Result{
 		UID:             resultUID.String(),
 		OrganizationUID: org.UID,
 		CheckUID:        check.UID,
 		PeriodType:      "raw",
-		PeriodStart:     time.Now(),
+		PeriodStart:     now,
 		Status:          &status,
 		Duration:        &durationMs,
 		Metrics:         metrics,
 		Output: buildHeartbeatOutput(
 			outputMessage, req.UserAgent, req.RemoteAddr, req.HTTPMethod, callerData),
-		CreatedAt: time.Now(),
+		CreatedAt: now,
 	}
 
 	if err := s.applyResultScript(ctx, check, result); err != nil {
@@ -377,7 +386,7 @@ func (s *Service) recordBeat(
 
 	s.tagMaintenance(ctx, check.UID, result)
 
-	if err := s.db.SaveResultWithStatusTracking(ctx, result); err != nil {
+	if err := s.saveBeat(ctx, result); err != nil {
 		return err
 	}
 

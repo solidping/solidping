@@ -757,3 +757,31 @@ func TestConfirmationHold_Postgres(t *testing.T) {
 func orgSlugForCase(index int) string {
 	return "hold-pg-" + string(rune('a'+index))
 }
+
+// A heartbeat evaluated by deadline is not held: nothing would read its
+// incident again before the next occurrence, days later (spec 2027-01-01-07).
+func TestConfirmationHold_HeartbeatByDeadlineIsNotHeld(t *testing.T) {
+	t.Parallel()
+
+	dbSvc, err := sqlite.New(t.Context(), sqlite.Config{InMemory: true})
+	require.NoError(t, err)
+	require.NoError(t, dbSvc.Initialize(t.Context()))
+	t.Cleanup(func() { _ = dbSvc.Close() })
+
+	setup := newHoldSetup(t, dbSvc, "acme")
+	parent := setup.check(t, "parent", nil)
+	setup.freezeValidating(t, parent, setup.base)
+
+	grace := 60
+	heartbeat := func(slug string, settings models.HeartbeatSettings) *models.Check {
+		child := setup.check(t, slug, func(check *models.Check) {
+			check.Type, check.ConfirmationPeriodSeconds, check.HeartbeatSettings = "heartbeat", 0, settings
+		})
+		setup.hardEdge(t, parent, child)
+
+		return setup.fail(t, child)
+	}
+
+	setup.noActiveIncident(t, heartbeat("plain", models.HeartbeatSettings{}))
+	setup.activeIncident(t, heartbeat("by-deadline", models.HeartbeatSettings{GraceSeconds: &grace}))
+}

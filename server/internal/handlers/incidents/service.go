@@ -1125,7 +1125,9 @@ func (s *Service) holdForValidatingAncestor(
 	ctx context.Context, check *models.Check, isFailure bool,
 	activeIncident *models.Incident, now time.Time,
 ) bool {
-	if !isFailure || activeIncident != nil {
+	// A heartbeat evaluated by deadline gets no second result to open on: its
+	// incident opens at the deadline (spec 2027-01-01-07).
+	if !isFailure || activeIncident != nil || check.HeartbeatByDeadline() {
 		return false
 	}
 
