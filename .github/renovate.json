@@ -39,6 +39,11 @@
       "automerge": false
     },
     {
+      "description": "Trivy binary: same 7 days as the GitHub Actions, for the same reason. A Trivy release was compromised before.",
+      "matchDepNames": ["aquasecurity/trivy"],
+      "minimumReleaseAge": "7 days"
+    },
+    {
       "description": "Runtime base image, pinned by digest in Dockerfile and Dockerfile.sp. A new digest is how its Debian security fixes reach us: go ahead of the other updates (prConcurrentLimit is 1) and use `fix`, not the default `chore`, so that release-please releases the rebuilt image.",
       "matchPackageNames": ["gcr.io/distroless/static-debian13"],
       "semanticCommitType": "fix",
@@ -103,6 +108,14 @@
     }
   },
   "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Trivy version installed by trivy-action",
+      "managerFilePatterns": ["/^\\.github/workflows/trivy\\.yml$/"],
+      "matchStrings": ["\\sversion: (?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "aquasecurity/trivy",
+      "datasourceTemplate": "github-releases"
+    },
     {
       "customType": "regex",
       "description": "SolidPing image pinned in the one-click templates and their install guides (the docker-compose manager does not read these files)",
