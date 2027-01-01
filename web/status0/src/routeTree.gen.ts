@@ -10,16 +10,23 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TvRouteImport } from './routes/tv'
+import { Route as SubscriptionRouteImport } from './routes/subscription'
 import { Route as OrgRouteImport } from './routes/$org'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as OrgIndexRouteImport } from './routes/$org.index'
 import { Route as OrgTvRouteImport } from './routes/$org.tv'
 import { Route as OrgSlugRouteImport } from './routes/$org.$slug'
 import { Route as OrgSlugTvRouteImport } from './routes/$org.$slug_.tv'
+import { Route as OrgSlugSubscriptionRouteImport } from './routes/$org.$slug_.subscription'
 
 const TvRoute = TvRouteImport.update({
   id: '/tv',
   path: '/tv',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SubscriptionRoute = SubscriptionRouteImport.update({
+  id: '/subscription',
+  path: '/subscription',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrgRoute = OrgRouteImport.update({
@@ -52,32 +59,43 @@ const OrgSlugTvRoute = OrgSlugTvRouteImport.update({
   path: '/$slug/tv',
   getParentRoute: () => OrgRoute,
 } as any)
+const OrgSlugSubscriptionRoute = OrgSlugSubscriptionRouteImport.update({
+  id: '/$slug_/subscription',
+  path: '/$slug/subscription',
+  getParentRoute: () => OrgRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$org': typeof OrgRouteWithChildren
+  '/subscription': typeof SubscriptionRoute
   '/tv': typeof TvRoute
   '/$org/$slug': typeof OrgSlugRoute
   '/$org/tv': typeof OrgTvRoute
   '/$org/': typeof OrgIndexRoute
+  '/$org/$slug/subscription': typeof OrgSlugSubscriptionRoute
   '/$org/$slug/tv': typeof OrgSlugTvRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/subscription': typeof SubscriptionRoute
   '/tv': typeof TvRoute
   '/$org/$slug': typeof OrgSlugRoute
   '/$org/tv': typeof OrgTvRoute
   '/$org': typeof OrgIndexRoute
+  '/$org/$slug/subscription': typeof OrgSlugSubscriptionRoute
   '/$org/$slug/tv': typeof OrgSlugTvRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$org': typeof OrgRouteWithChildren
+  '/subscription': typeof SubscriptionRoute
   '/tv': typeof TvRoute
   '/$org/$slug': typeof OrgSlugRoute
   '/$org/tv': typeof OrgTvRoute
   '/$org/': typeof OrgIndexRoute
+  '/$org/$slug_/subscription': typeof OrgSlugSubscriptionRoute
   '/$org/$slug_/tv': typeof OrgSlugTvRoute
 }
 export interface FileRouteTypes {
@@ -85,27 +103,40 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$org'
+    | '/subscription'
     | '/tv'
     | '/$org/$slug'
     | '/$org/tv'
     | '/$org/'
+    | '/$org/$slug/subscription'
     | '/$org/$slug/tv'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/tv' | '/$org/$slug' | '/$org/tv' | '/$org' | '/$org/$slug/tv'
+  to:
+    | '/'
+    | '/subscription'
+    | '/tv'
+    | '/$org/$slug'
+    | '/$org/tv'
+    | '/$org'
+    | '/$org/$slug/subscription'
+    | '/$org/$slug/tv'
   id:
     | '__root__'
     | '/'
     | '/$org'
+    | '/subscription'
     | '/tv'
     | '/$org/$slug'
     | '/$org/tv'
     | '/$org/'
+    | '/$org/$slug_/subscription'
     | '/$org/$slug_/tv'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   OrgRoute: typeof OrgRouteWithChildren
+  SubscriptionRoute: typeof SubscriptionRoute
   TvRoute: typeof TvRoute
 }
 
@@ -116,6 +147,13 @@ declare module '@tanstack/react-router' {
       path: '/tv'
       fullPath: '/tv'
       preLoaderRoute: typeof TvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/subscription': {
+      id: '/subscription'
+      path: '/subscription'
+      fullPath: '/subscription'
+      preLoaderRoute: typeof SubscriptionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$org': {
@@ -160,6 +198,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgSlugTvRouteImport
       parentRoute: typeof OrgRoute
     }
+    '/$org/$slug_/subscription': {
+      id: '/$org/$slug_/subscription'
+      path: '/$slug/subscription'
+      fullPath: '/$org/$slug/subscription'
+      preLoaderRoute: typeof OrgSlugSubscriptionRouteImport
+      parentRoute: typeof OrgRoute
+    }
   }
 }
 
@@ -167,6 +212,7 @@ interface OrgRouteChildren {
   OrgSlugRoute: typeof OrgSlugRoute
   OrgTvRoute: typeof OrgTvRoute
   OrgIndexRoute: typeof OrgIndexRoute
+  OrgSlugSubscriptionRoute: typeof OrgSlugSubscriptionRoute
   OrgSlugTvRoute: typeof OrgSlugTvRoute
 }
 
@@ -174,6 +220,7 @@ const OrgRouteChildren: OrgRouteChildren = {
   OrgSlugRoute: OrgSlugRoute,
   OrgTvRoute: OrgTvRoute,
   OrgIndexRoute: OrgIndexRoute,
+  OrgSlugSubscriptionRoute: OrgSlugSubscriptionRoute,
   OrgSlugTvRoute: OrgSlugTvRoute,
 }
 
@@ -182,6 +229,7 @@ const OrgRouteWithChildren = OrgRoute._addFileChildren(OrgRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   OrgRoute: OrgRouteWithChildren,
+  SubscriptionRoute: SubscriptionRoute,
   TvRoute: TvRoute,
 }
 export const routeTree = rootRouteImport

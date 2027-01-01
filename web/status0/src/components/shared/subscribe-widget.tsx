@@ -2,13 +2,20 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Rss } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useSubscribe } from "@/api/hooks";
+import { useSubscribe, type StatusPageSection } from "@/api/hooks";
 import { ApiError } from "@/api/client";
+import { ComponentChoice } from "@/components/shared/component-choice";
+import {
+  WHOLE_PAGE,
+  choiceToSend,
+  followableSections,
+} from "@/lib/component-choice";
 import { PRIMARY_BUTTON_CLASSES } from "@/lib/primary-button";
 
 interface SubscribeWidgetProps {
   org: string;
   statusPageUid: string;
+  sections?: StatusPageSection[];
   feedUrl: string;
 }
 
@@ -17,16 +24,29 @@ interface SubscribeWidgetProps {
 export function SubscribeWidget({
   org,
   statusPageUid,
+  sections,
   feedUrl,
 }: SubscribeWidgetProps) {
   const { t } = useTranslation();
   const [email, setEmail] = useState("");
+  const [choice, setChoice] = useState(WHOLE_PAGE);
   const subscribe = useSubscribe();
+
+  const followable = followableSections(sections);
+  // With one component, the component and the page are the same thing.
+  const canChoose =
+    followable.reduce((n, section) => n + section.components.length, 0) > 1;
+  const componentUids = canChoose ? choiceToSend(choice, followable) : null;
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
-    subscribe.mutate({ org, statusPageUid, email: email.trim() });
+    if (!email.trim() || componentUids === undefined) return;
+    subscribe.mutate({
+      org,
+      statusPageUid,
+      email: email.trim(),
+      componentUids,
+    });
   };
 
   return (
@@ -50,9 +70,11 @@ export function SubscribeWidget({
         ) : (
           <form
             onSubmit={onSubmit}
-            className="flex flex-col gap-3 sm:flex-row sm:items-start"
+            className={`flex flex-col gap-3 ${
+              canChoose ? "sm:items-start" : "sm:flex-row sm:items-start"
+            }`}
           >
-            <div className="flex-1">
+            <div className={canChoose ? "w-full" : "flex-1"}>
               <label htmlFor="subscribe-email" className="sr-only">
                 {t("subscribe.emailLabel")}
               </label>
@@ -65,6 +87,7 @@ export function SubscribeWidget({
                 placeholder={t("subscribe.emailPlaceholder")}
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 disabled={subscribe.isPending}
+                data-testid="subscribe-email"
                 aria-invalid={subscribe.isError}
                 aria-describedby={
                   subscribe.isError ? "subscribe-error" : undefined
@@ -95,6 +118,17 @@ export function SubscribeWidget({
                 </p>
               )}
             </div>
+            {canChoose && (
+              <div className="w-full">
+                <ComponentChoice
+                  sections={followable}
+                  value={choice}
+                  onChange={setChoice}
+                  disabled={subscribe.isPending}
+                  incomplete={componentUids === undefined}
+                />
+              </div>
+            )}
             {/* The electric-identity gradient button (see PRIMARY_BUTTON_CLASSES).
                 translate="no" — the label swaps between two strings while the
                 button element itself is reused, so React rewrites this text
@@ -103,7 +137,7 @@ export function SubscribeWidget({
                 status-page-view.tsx. */}
             <button
               type="submit"
-              disabled={subscribe.isPending}
+              disabled={subscribe.isPending || componentUids === undefined}
               className={`${PRIMARY_BUTTON_CLASSES} px-4`}
               data-testid="subscribe-submit"
               translate="no"

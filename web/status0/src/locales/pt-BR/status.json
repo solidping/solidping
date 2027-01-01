@@ -83,7 +83,27 @@
     "error": "Algo deu errado. Por favor, tente novamente.",
     "feedLink": "Receber via RSS",
     "emailOnlyNote": "Notificações por webhook e Slack são configuradas por quem opera esta página — fale com essa pessoa se precisar de uma.",
-    "errorInvalid": "Esse endereço de e-mail não parece válido. Verifique-o e tente novamente."
+    "errorInvalid": "Esse endereço de e-mail não parece válido. Verifique-o e tente novamente.",
+    "followLegend": "O que você quer seguir?",
+    "wholePage": "Página inteira",
+    "someComponents": "Alguns componentes",
+    "chooseOne": "Escolha pelo menos um componente",
+    "laterNote": "Componentes adicionados depois não são seguidos."
+  },
+  "manage": {
+    "title": "Gerenciar minha assinatura",
+    "intro": "Escolha quais atualizações são enviadas para",
+    "save": "Salvar",
+    "saved": "Salvo",
+    "unsubscribe": "Cancelar assinatura",
+    "followsNothing": "Os componentes que você escolheu saíram desta página. Agora você só recebe os comunicados gerais. Escolha outros ou siga a página inteira.",
+    "invalidTitle": "Este link não funciona",
+    "invalidBody": "Ele pode estar incompleto, ou a assinatura deste endereço já foi cancelada.",
+    "expiredTitle": "Este link expirou",
+    "expiredBody": "Os links expiram após um ano. Podemos enviar um novo para o endereço da sua assinatura.",
+    "sendFreshLink": "Enviar um novo link",
+    "freshSentTitle": "Confira sua caixa de entrada",
+    "freshSentBody": "Se este endereço ainda estiver inscrito, um novo link chegará em breve."
   },
   "servicesOperational": "{{ok}} de {{total}} serviços operacionais",
   "activeIncidents": "Incidentes ativos",

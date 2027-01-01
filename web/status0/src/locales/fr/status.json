@@ -83,7 +83,27 @@
     "error": "Une erreur s'est produite. Veuillez réessayer.",
     "feedLink": "S'abonner via RSS",
     "emailOnlyNote": "Les notifications par webhook et Slack sont configurées par l’exploitant de cette page — demandez-lui si vous en avez besoin.",
-    "errorInvalid": "Cette adresse e-mail semble incorrecte. Veuillez la vérifier et réessayer."
+    "errorInvalid": "Cette adresse e-mail semble incorrecte. Veuillez la vérifier et réessayer.",
+    "followLegend": "Que voulez-vous suivre ?",
+    "wholePage": "Toute la page",
+    "someComponents": "Certains composants",
+    "chooseOne": "Choisissez au moins un composant",
+    "laterNote": "Les composants ajoutés plus tard ne sont pas suivis."
+  },
+  "manage": {
+    "title": "Gérer mon abonnement",
+    "intro": "Choisissez les mises à jour envoyées à",
+    "save": "Enregistrer",
+    "saved": "Enregistré",
+    "unsubscribe": "Se désabonner",
+    "followsNothing": "Les composants choisis ont quitté cette page. Vous ne recevez plus que les annonces générales. Choisissez-en d’autres, ou suivez toute la page.",
+    "invalidTitle": "Ce lien ne fonctionne pas",
+    "invalidBody": "Il est peut-être incomplet, ou cette adresse a déjà été désabonnée.",
+    "expiredTitle": "Ce lien a expiré",
+    "expiredBody": "Les liens expirent au bout d’un an. Nous pouvons en envoyer un nouveau à l’adresse de votre abonnement.",
+    "sendFreshLink": "Envoyez-moi un nouveau lien",
+    "freshSentTitle": "Consultez votre boîte de réception",
+    "freshSentBody": "Si cette adresse est toujours abonnée, un nouveau lien va arriver."
   },
   "servicesOperational": "{{ok}} service(s) opérationnel(s) sur {{total}}",
   "activeIncidents": "Incidents en cours",

@@ -4146,7 +4146,7 @@ func (s *Server) serveStatus0Static(writer http.ResponseWriter, req *http.Reques
 		meta := status0MetaForPage(req, &page, orgSlug)
 		doc := injectStatus0Meta(string(data), &meta)
 		data = []byte(injectStatus0NoScript(req, doc, &page, orgSlug))
-	} else if isStatus0PageHidden(err) {
+	} else if isStatus0PageHidden(err) || isSubscriptionPath(reqPath) {
 		writer.Header().Set(headerRobotsTag, "noindex")
 	}
 

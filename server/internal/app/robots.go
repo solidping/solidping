@@ -2,6 +2,7 @@ package app
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/fclairamb/solidping/server/internal/httpx"
 )
@@ -9,6 +10,21 @@ import (
 // headerRobotsTag carries indexing rules for one response. robots.txt must let
 // a crawler fetch the page for it to be seen.
 const headerRobotsTag = "X-Robots-Tag"
+
+// subscriptionSegment ends the address of the page a subscriber changes their
+// subscription on: `/{org}/{slug}/subscription` under the status base path, and
+// `/subscription` on a custom domain.
+const subscriptionSegment = "subscription"
+
+// isSubscriptionPath reports whether a shell path is a subscription page, which
+// is private to one subscriber and never indexed. `/{org}/subscription` is a
+// status page that has this slug.
+func isSubscriptionPath(reqPath string) bool {
+	segments := strings.Split(strings.Trim(reqPath, "/"), "/")
+	last := len(segments) - 1
+
+	return segments[last] == subscriptionSegment && last != 1
+}
 
 // robotsStatusPages opens the public status pages and what they load: the
 // pages, their data and their images. It is served on every host, so that a

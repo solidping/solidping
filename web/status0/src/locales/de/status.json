@@ -83,7 +83,27 @@
     "error": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
     "feedLink": "Per RSS abonnieren",
     "emailOnlyNote": "Webhook- und Slack-Benachrichtigungen richtet der Betreiber dieser Seite ein — fragen Sie ihn, wenn Sie eine brauchen.",
-    "errorInvalid": "Diese E-Mail-Adresse scheint nicht zu stimmen. Bitte überprüfen Sie sie und versuchen Sie es erneut."
+    "errorInvalid": "Diese E-Mail-Adresse scheint nicht zu stimmen. Bitte überprüfen Sie sie und versuchen Sie es erneut.",
+    "followLegend": "Was möchten Sie abonnieren?",
+    "wholePage": "Gesamte Seite",
+    "someComponents": "Einzelne Komponenten",
+    "chooseOne": "Wählen Sie mindestens eine Komponente aus",
+    "laterNote": "Später hinzugefügte Komponenten sind nicht enthalten."
+  },
+  "manage": {
+    "title": "Mein Abonnement verwalten",
+    "intro": "Wählen Sie die Nachrichten aus für",
+    "save": "Speichern",
+    "saved": "Gespeichert",
+    "unsubscribe": "Abmelden",
+    "followsNothing": "Die ausgewählten Komponenten sind nicht mehr auf dieser Seite. Sie erhalten nur noch allgemeine Ankündigungen. Wählen Sie andere aus oder abonnieren Sie die gesamte Seite.",
+    "invalidTitle": "Dieser Link funktioniert nicht",
+    "invalidBody": "Er ist möglicherweise unvollständig, oder diese Adresse wurde bereits abgemeldet.",
+    "expiredTitle": "Dieser Link ist abgelaufen",
+    "expiredBody": "Links laufen nach einem Jahr ab. Wir können einen neuen an die Adresse Ihres Abonnements senden.",
+    "sendFreshLink": "Neuen Link senden",
+    "freshSentTitle": "Prüfen Sie Ihren Posteingang",
+    "freshSentBody": "Wenn diese Adresse noch abonniert ist, ist ein neuer Link unterwegs."
   },
   "servicesOperational": "{{ok}} von {{total}} Diensten betriebsbereit",
   "activeIncidents": "Laufende Störungen",
