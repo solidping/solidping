@@ -147,6 +147,8 @@ func setAccessTokenCookie(writer http.ResponseWriter, req *http.Request, accessT
 		Secure:   httpx.IsTLS(req),
 		SameSite: http.SameSiteLaxMode,
 	})
+
+	setSignedInCookie(writer, req, "1", int(signedInCookieTTL.Seconds()))
 }
 
 // Login handles user login with email and password.
@@ -728,6 +730,8 @@ func (h *Handler) clearAuthCookie(writer http.ResponseWriter, req *http.Request)
 		Secure:   httpx.IsTLS(req),
 		SameSite: http.SameSiteLaxMode,
 	})
+
+	setSignedInCookie(writer, req, "", -1)
 }
 
 // getClaimsFromContext retrieves the JWT claims set by the auth middleware.
