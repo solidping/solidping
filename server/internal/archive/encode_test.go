@@ -3,11 +3,13 @@ package archive_test
 import (
 	"bytes"
 	"database/sql"
+	"encoding/binary"
 	"encoding/json"
 	"testing"
 	"time"
 
 	vortex "github.com/fclairamb/vortex-go"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/archive"
@@ -180,4 +182,54 @@ func TestMergeDropsRollups(t *testing.T) {
 	)
 	require.Len(t, merged, 1)
 	require.Equal(t, "raw-1", merged[0].UID)
+}
+
+// The UID was the largest column of an archive while its random part changed
+// on every row. This pins the gain of models.NewResultUID on a day of results,
+// against the same day with fully random UUIDv7s.
+func TestEncodeSharedUIDEndingIsSmaller(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	const rowCount = 1440
+
+	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	tail := uuid.MustParse(models.NewResultUID())
+
+	build := func(shared bool) []archive.Row {
+		rows := make([]archive.Row, 0, rowCount)
+
+		for i := range rowCount {
+			at := start.Add(time.Duration(i)*time.Minute + time.Duration(i*7919%997)*time.Microsecond)
+
+			uid := uuid.New()
+			binary.BigEndian.PutUint64(uid[:8], uint64(at.UnixMilli())<<16|0x7000|uint64(i*7919%4096))
+
+			if shared {
+				copy(uid[8:], tail[8:])
+			}
+
+			rows = append(rows, archive.Row{
+				UID: uid.String(), CheckUID: "check", PeriodType: models.PeriodTypeRaw, PeriodStart: at, CreatedAt: at,
+			})
+		}
+
+		return rows
+	}
+
+	random, err := archive.Encode(build(false))
+	r.NoError(err)
+
+	rows := build(true)
+	shared, err := archive.Encode(rows)
+	r.NoError(err)
+
+	saved := float64(len(random)-len(shared)) / rowCount
+	t.Logf("bytes per row: random ending %.1f, shared ending %.1f",
+		float64(len(random))/rowCount, float64(len(shared))/rowCount)
+	r.Greater(saved, 7.0)
+
+	decoded, err := archive.Decode(t.Context(), shared)
+	r.NoError(err)
+	r.Equal(rows, decoded)
 }

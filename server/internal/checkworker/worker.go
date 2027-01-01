@@ -2901,15 +2901,9 @@ func (r *CheckWorker) reportStats(reported stats.ReportedStats) {
 		status = int(models.ResultStatusDown)
 	}
 
-	resultUID, err := uuid.NewV7()
-	if err != nil {
-		r.logger.Error("Failed to generate result UID for self-stats", "error", err)
-		return
-	}
-
 	worker := r.getWorker()
 	result := &models.Result{
-		UID:             resultUID.String(),
+		UID:             models.NewResultUID(),
 		OrganizationUID: r.defaultOrgUID,
 		CheckUID:        r.internalCheckUID,
 		PeriodType:      periodTypeRaw,

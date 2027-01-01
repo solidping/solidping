@@ -1353,7 +1353,7 @@ func (s *Store) CreateCheck(ctx context.Context, check *models.Check) error {
 		// Create initial result to mark check creation
 		initialStatus := int(models.ResultStatusCreated)
 		initialResult := models.Result{
-			UID:             uuid.Must(uuid.NewV7()).String(),
+			UID:             models.NewResultUID(),
 			OrganizationUID: check.OrganizationUID,
 			CheckUID:        check.UID,
 			PeriodType:      "raw",

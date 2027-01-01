@@ -19,8 +19,6 @@ import (
 	"maps"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/fclairamb/solidping/server/internal/activation"
 	"github.com/fclairamb/solidping/server/internal/baselinecapture"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
@@ -220,17 +218,12 @@ func (s *Service) RecordResult(ctx context.Context, job *models.CheckJob, req *S
 	}
 
 	// 2. Build the result.
-	resultUID, err := uuid.NewV7()
-	if err != nil {
-		return fmt.Errorf("failed to generate result UID: %w", err)
-	}
-
 	// Copy the status: ApplyInverted flips *result.Status in place, and the
 	// raw verdict (req.Status) is still what releaseLease's TimedOut flag and
 	// listingtask.AfterResult must read (issue #1732).
 	status := req.Status
 	result := &models.Result{
-		UID:             resultUID.String(),
+		UID:             models.NewResultUID(),
 		OrganizationUID: job.OrganizationUID,
 		CheckUID:        job.CheckUID,
 		PeriodType:      "raw",
@@ -253,6 +246,8 @@ func (s *Service) RecordResult(ctx context.Context, job *models.CheckJob, req *S
 	// here and reused by afterSave instead of a second fetch.
 	check := job.Check
 	if check == nil {
+		var err error
+
 		check, err = s.db.GetCheck(ctx, job.OrganizationUID, job.CheckUID)
 		if err != nil {
 			slog.WarnContext(ctx, "Failed to fetch check for result inversion",
