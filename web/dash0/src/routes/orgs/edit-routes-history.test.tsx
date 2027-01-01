@@ -71,6 +71,12 @@ vi.mock("@/api/hooks", async (importOriginal) => {
     defaultRegions: ["eu-west"],
   };
   const lists = ["useMaintenanceWindowChecks", "useCheckConnections", "useCheckGroups"];
+  const overrides: Record<string, unknown> = {
+    useStatusPageSubscribers: {
+      subscribers: [{ uid: "u1", channel: "webhook", scope: "page", componentUids: null }],
+      count: 1,
+    },
+  };
   const result = (data: unknown) => ({
     data,
     isLoading: false,
@@ -84,7 +90,7 @@ vi.mock("@/api/hooks", async (importOriginal) => {
     Object.entries(original).map(([name, value]) => {
       if (!/^use[A-Z]/.test(name)) return [name, value];
       // One object per hook: a fresh one per render would loop effects.
-      const stub = result(lists.includes(name) ? [] : entity);
+      const stub = result(overrides[name] ?? (lists.includes(name) ? [] : entity));
       return [name, () => stub];
     }),
   );
@@ -100,6 +106,9 @@ vi.mock("@/components/slos/slo-form", () => ({ SloForm: formMock }));
 vi.mock("@/components/oncall/on-call-schedule-form", () => ({ OnCallScheduleForm: formMock }));
 vi.mock("@/components/shared/maintenance-window-form", () => ({ MaintenanceWindowForm: formMock }));
 vi.mock("@/components/shared/status-update-form", () => ({ StatusUpdateForm: formMock }));
+vi.mock("@/components/shared/subscriber-components-form", () => ({
+  SubscriberComponentsForm: formMock,
+}));
 vi.mock("@/components/shared/status-page-form", () => ({ StatusPageForm: formMock }));
 vi.mock("@/components/shared/status-page-branding", () => ({ StatusPageBranding: () => null }));
 vi.mock("@/components/shared/status-page-custom-domain", () => ({ StatusPageCustomDomain: () => null }));

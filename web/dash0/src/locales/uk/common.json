@@ -235,7 +235,8 @@
     "check": "Перевірка",
     "statusPage": "Сторінка статусу",
     "incidentPublication": "Публікація інциденту",
-    "statusUpdate": "Оновлення статусу"
+    "statusUpdate": "Оновлення статусу",
+    "subscription": "Підписка"
   },
   "apiErrors": {
     "generic": "Сталася помилка",

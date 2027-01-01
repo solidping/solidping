@@ -235,7 +235,8 @@
     "check": "Check",
     "statusPage": "Status page",
     "incidentPublication": "Incident publication",
-    "statusUpdate": "Status update"
+    "statusUpdate": "Status update",
+    "subscription": "Subscription"
   },
   "apiErrors": {
     "generic": "An error occurred",

@@ -235,7 +235,8 @@
     "check": "监控项",
     "statusPage": "状态页",
     "incidentPublication": "故障公告",
-    "statusUpdate": "状态更新"
+    "statusUpdate": "状态更新",
+    "subscription": "订阅"
   },
   "apiErrors": {
     "generic": "发生错误",

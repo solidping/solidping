@@ -1,15 +1,24 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { Plus, Trash2, Users } from "lucide-react";
+import { Pencil, Plus, Trash2, TriangleAlert, Users } from "lucide-react";
 import { toast } from "sonner";
 import {
+  useStatusPage,
   useStatusPageSubscribers,
   useDeleteStatusPageSubscriber,
   useCreateEndpointSubscriber,
+  type StatusPageSubscriber,
   type StatusPageSubscriberChannel,
 } from "@/api/hooks";
 import { ApiError } from "@/api/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { StatusPageComponentPicker } from "@/components/shared/status-page-component-picker";
+import {
+  WHOLE_PAGE,
+  choiceToSend,
+  componentsOf,
+} from "@/lib/status-page-components";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -76,6 +85,14 @@ export function StatusPageSubscribers({
     !canList || (error instanceof ApiError && error.status === 403);
   const deleteSubscriber = useDeleteStatusPageSubscriber(org, statusPageUid);
   const createEndpoint = useCreateEndpointSubscriber(org, statusPageUid);
+  const { data: page } = useStatusPage(org, statusPageUid, {
+    with: "sections",
+  });
+  const components = componentsOf(page?.sections);
+  const [choice, setChoice] = useState(WHOLE_PAGE);
+  // With one component, the component and the page are the same thing.
+  const canChoose = components.length > 1;
+  const componentUids = canChoose ? choiceToSend(choice, components) : null;
   const [deleteUid, setDeleteUid] = useState<string | null>(null);
   const [channel, setChannel] =
     useState<Exclude<StatusPageSubscriberChannel, "email">>("webhook");
@@ -89,16 +106,19 @@ export function StatusPageSubscribers({
   const handleAdd = async (event: React.FormEvent) => {
     event.preventDefault();
     setAddError(null);
+    if (componentUids === undefined) return;
 
     try {
       const created = await createEndpoint.mutateAsync({
         channel,
         url: url.trim(),
+        componentUids,
         // Omitted when the operator left the field empty, so the server
         // generates one and hands it back below.
         ...(secret.trim() === "" ? {} : { signingSecret: secret.trim() }),
       });
       setUrl("");
+      setChoice(WHOLE_PAGE);
       // Only surface a secret the operator does NOT already have. One they
       // typed themselves needs no "save this now" banner.
       setIssuedSecret(secret.trim() === "" ? created.data.signingSecret : null);
@@ -112,6 +132,7 @@ export function StatusPageSubscribers({
     }
   };
 
+  const names = new Map(components.map((c) => [c.uid, c.name]));
   const subscribers = data?.subscribers ?? [];
   const count = data?.count ?? 0;
 
@@ -166,7 +187,7 @@ export function StatusPageSubscribers({
               <TableRow>
                 <TableHead>{t("subscribers.destination")}</TableHead>
                 <TableHead>{t("subscribers.channel")}</TableHead>
-                <TableHead>{t("subscribers.scope")}</TableHead>
+                <TableHead>{t("subscribers.follows")}</TableHead>
                 <TableHead>{t("subscribers.status")}</TableHead>
                 <TableHead className="text-right">
                   {t("subscribers.actions")}
@@ -187,7 +208,7 @@ export function StatusPageSubscribers({
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline">{sub.scope}</Badge>
+                    <Follows sub={sub} names={names} />
                   </TableCell>
                   <TableCell>
                     {sub.disabled ? (
@@ -208,6 +229,26 @@ export function StatusPageSubscribers({
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center justify-end">
+                      {/* Only the subscriber changes an email subscription,
+                          from the link in their emails. An incident one
+                          follows no component. */}
+                      {sub.channel !== "email" && sub.scope === "page" && (
+                        <Button
+                          asChild
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          data-testid="subscriber-row-edit"
+                        >
+                          <Link
+                            to="/orgs/$org/status-pages/$statusPageUid/subscribers/$uid/edit"
+                            params={{ org, statusPageUid, uid: sub.uid }}
+                            aria-label={t("subscribers.edit")}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Link>
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="icon"
@@ -231,7 +272,11 @@ export function StatusPageSubscribers({
             visitor pasting an incoming-webhook URL has no verification story.
             The note below says so, so nobody goes looking for the missing
             public control. */}
-        <form onSubmit={handleAdd} className="mt-6 space-y-3 border-t pt-6">
+        <form
+          onSubmit={handleAdd}
+          className="mt-6 space-y-3 border-t pt-6"
+          data-testid="subscriber-add-form"
+        >
           <p className="text-sm font-medium">{t("subscribers.addEndpoint")}</p>
           <p className="text-xs text-muted-foreground">
             {t("subscribers.addEndpointHint")}
@@ -278,13 +323,28 @@ export function StatusPageSubscribers({
             </div>
             <Button
               type="submit"
-              disabled={createEndpoint.isPending || url.trim() === ""}
+              disabled={
+                createEndpoint.isPending ||
+                url.trim() === "" ||
+                componentUids === undefined
+              }
               data-testid="subscriber-add-endpoint"
             >
               <Plus className="mr-2 h-4 w-4" />
               {t("subscribers.add")}
             </Button>
           </div>
+
+          {canChoose && (
+            <div className="space-y-2">
+              <Label>{t("subscribers.follows")}</Label>
+              <StatusPageComponentPicker
+                sections={page?.sections}
+                value={choice}
+                onChange={setChoice}
+              />
+            </div>
+          )}
 
           {/* Optional own-secret field. Only meaningful for a generic webhook:
               Slack does not verify signatures, so offering the field there
@@ -348,7 +408,7 @@ export function StatusPageSubscribers({
         open={!!deleteUid}
         onOpenChange={(o) => !o && setDeleteUid(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent data-testid="subscriber-remove-dialog">
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t("subscribers.removeConfirmTitle")}
@@ -369,5 +429,67 @@ export function StatusPageSubscribers({
         </AlertDialogContent>
       </AlertDialog>
     </Card>
+  );
+}
+
+/** How many component names a row shows before "+ N". */
+const NAMES_SHOWN = 2;
+
+/** What a subscription follows: the page, some components, or one incident. */
+function Follows({
+  sub,
+  names,
+}: {
+  sub: StatusPageSubscriber;
+  names: Map<string, string>;
+}) {
+  const { t } = useTranslation("statusPages");
+
+  if (sub.scope === "incident") {
+    return (
+      <Badge variant="outline" data-testid="subscriber-follows">
+        {t("subscribers.oneIncident")}
+      </Badge>
+    );
+  }
+
+  if (!sub.componentUids) {
+    return (
+      <Badge variant="outline" data-testid="subscriber-follows">
+        {t("subscribers.wholePage")}
+      </Badge>
+    );
+  }
+
+  // Its components left the page: it only gets the general announcements.
+  if (sub.componentUids.length === 0) {
+    return (
+      <Badge variant="warning" data-testid="subscriber-follows">
+        <TriangleAlert className="mr-1 h-3 w-3" aria-hidden="true" />
+        {t("subscribers.noComponent")}
+      </Badge>
+    );
+  }
+
+  const followed = sub.componentUids.map(
+    (uid) => names.get(uid) || t("subscribers.unnamedComponent"),
+  );
+  const hidden = followed.length - NAMES_SHOWN;
+
+  return (
+    <div
+      className="flex flex-wrap items-center gap-1"
+      title={followed.join(", ")}
+      data-testid="subscriber-follows"
+    >
+      {followed.slice(0, NAMES_SHOWN).map((name, index) => (
+        <Badge key={sub.componentUids?.[index]} variant="outline">
+          {name}
+        </Badge>
+      ))}
+      {hidden > 0 && (
+        <span className="text-xs text-muted-foreground">+ {hidden}</span>
+      )}
+    </div>
   );
 }

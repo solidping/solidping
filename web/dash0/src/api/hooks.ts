@@ -5305,6 +5305,12 @@ export interface StatusPageSubscriber {
   endpoint?: string;
   scope: string;
   incidentUid?: string;
+  /**
+   * Components of the page it follows (spec 2027-01-01-07). null is the whole
+   * page; an empty list means the chosen components left the page, so it only
+   * gets the general announcements.
+   */
+  componentUids: string[] | null;
   confirmed: boolean;
   /** Consecutive delivery failures; reset by a success. */
   failureCount?: number;
@@ -5322,6 +5328,8 @@ export interface CreateEndpointSubscriberRequest {
    * never readable again afterwards.
    */
   signingSecret?: string;
+  /** Components it follows; null is the whole page. */
+  componentUids: string[] | null;
 }
 
 /**
@@ -5383,6 +5391,28 @@ export function useStatusPageSubscribers(
       };
     },
     enabled: !!org && !!statusPageUid && (options.enabled ?? true),
+  });
+}
+
+/** Changes the components a webhook or Slack delivery follows. */
+export function useUpdateStatusPageSubscriber(
+  org: string,
+  statusPageUid: string,
+  uid: string,
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (request: { componentUids: string[] | null }) =>
+      apiFetch<{ data: StatusPageSubscriber }>(
+        `/api/v1/orgs/${org}/status-pages/${statusPageUid}/subscribers/${uid}`,
+        { method: "PATCH", body: JSON.stringify(request) },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["statusPageSubscribers", org, statusPageUid],
+      });
+    },
   });
 }
 
