@@ -29,12 +29,23 @@
       "dec": "diciembre"
     }
   },
+  "weekdays": {
+    "mon": "lunes",
+    "tue": "martes",
+    "wed": "miércoles",
+    "thu": "jueves",
+    "fri": "viernes",
+    "sat": "sábado",
+    "sun": "domingo"
+  },
   "date": {
     "dateTime": "{day} {month}, {time} {zone}",
     "dateTimeYear": "{day} {month} {year}, {time} {zone}",
     "day": "{day} {month}",
     "dayYear": "{day} {month} {year}",
-    "month": "{month} de {year}"
+    "month": "{month} de {year}",
+    "weekdayTime": "{weekday} {day} de {month} a las {time}",
+    "weekdayTimeYear": "{weekday} {day} de {month} de {year} a las {time}"
   },
   "duration": {
     "days": "{n} d",

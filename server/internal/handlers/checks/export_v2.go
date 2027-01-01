@@ -134,9 +134,16 @@ type exportCheckV2 struct {
 	// entry is unchanged from before the field existed.
 	Inverted bool `json:"inverted,omitempty"`
 	// QuietIncidents: the check alerts without a listed incident (spec 2026-12-27-01).
-	QuietIncidents bool                 `json:"quietIncidents,omitempty"`
-	DependsOn      []ExportedDependency `json:"dependsOn,omitempty"`
-	Knowledge      *ExportKnowledge     `json:"knowledge,omitempty"`
+	QuietIncidents bool `json:"quietIncidents,omitempty"`
+	// Schedule, Grace and MaxRun are when a heartbeat is expected (spec
+	// 2027-01-01-07). The document defaults of period never apply to a check
+	// with a schedule, nor those of confirmationPeriod and recoveryPeriod to one
+	// with a schedule or a grace.
+	Schedule  *CheckSchedule       `json:"schedule,omitempty"`
+	Grace     *DocumentDuration    `json:"grace,omitempty"`
+	MaxRun    *DocumentDuration    `json:"maxRun,omitempty"`
+	DependsOn []ExportedDependency `json:"dependsOn,omitempty"`
+	Knowledge *ExportKnowledge     `json:"knowledge,omitempty"`
 }
 
 // MarshalExportDocument renders a canonical ExportDocument as pretty-printed
@@ -183,6 +190,9 @@ func buildExportDocumentV2(doc *ExportDocument) (*exportDocumentV2, error) {
 	// period to seconds as we go so the modal math and the per-check override
 	// rendering share the result.
 	periodSecs := make([]int, len(doc.Checks))
+	// The values that feed the defaults of the three fields a scheduled heartbeat
+	// does not take from them.
+	var modal heartbeatModal
 	// Only pinned checks feed the modal regions default: an auto check's
 	// regions are not part of the document.
 	regionsList := make([][]string, 0, len(doc.Checks))
@@ -213,14 +223,15 @@ func buildExportDocumentV2(doc *ExportDocument) (*exportDocumentV2, error) {
 		flappingList[i] = deref(check.FlappingWindowSeconds)
 		backoffList[i] = deref(check.FlapBackoffFactor)
 		maxRecoveryList[i] = deref(check.MaxRecoveryMultiplier)
+		modal.add(check, secs, confirmationList[i], recoveryList[i])
 	}
 
 	// Modal (most frequent) default for every defaulted field.
 	defRegions := modalRegions(regionsList)
-	defPeriod := modalInt(periodSecs)
-	defConfirmation := modalInt(confirmationList)
+	defPeriod := modalInt(modal.periods)
+	defConfirmation := modalInt(modal.confirmations)
 	defEscalation := modalInt(escalationList)
-	defRecovery := modalInt(recoveryList)
+	defRecovery := modalInt(modal.recoveries)
 	defFlappingWindow := modalInt(flappingList)
 	defFlapBackoff := modalInt(backoffList)
 	defMaxRecovery := modalInt(maxRecoveryList)
@@ -234,6 +245,9 @@ func buildExportDocumentV2(doc *ExportDocument) (*exportDocumentV2, error) {
 		FlappingWindow:        formatDurationSecondsCompact(defFlappingWindow),
 		FlapBackoffFactor:     intPtr(defFlapBackoff),
 		MaxRecoveryMultiplier: intPtr(defMaxRecovery),
+	}
+	if len(modal.periods) == 0 {
+		out.Defaults.Period = ""
 	}
 
 	for i := range doc.Checks {
@@ -266,6 +280,9 @@ func buildExportDocumentV2(doc *ExportDocument) (*exportDocumentV2, error) {
 			SlowAuto:               check.SlowAuto,
 			Inverted:               check.Inverted,
 			QuietIncidents:         check.QuietIncidents,
+			Schedule:               check.Schedule,
+			Grace:                  check.Grace,
+			MaxRun:                 check.MaxRun,
 			DependsOn:              check.DependsOn,
 			Knowledge:              check.Knowledge,
 		}
@@ -278,9 +295,13 @@ func buildExportDocumentV2(doc *ExportDocument) (*exportDocumentV2, error) {
 		} else if !equalStringSlice(check.Regions, defRegions) {
 			entry.Regions = check.Regions
 		}
-		entry.Period = durationOverride(periodSecs[i], defPeriod)
-		entry.ConfirmationPeriod = durationOverride(confirmationList[i], defConfirmation)
-		entry.RecoveryPeriod = durationOverride(recoveryList[i], defRecovery)
+		if check.Schedule == nil {
+			entry.Period = durationOverride(periodSecs[i], defPeriod)
+		}
+		if !check.byDeadline() {
+			entry.ConfirmationPeriod = durationOverride(confirmationList[i], defConfirmation)
+			entry.RecoveryPeriod = durationOverride(recoveryList[i], defRecovery)
+		}
 		entry.FlappingWindow = durationOverride(flappingList[i], defFlappingWindow)
 		entry.EscalationThreshold = intOverride(escalationList[i], defEscalation)
 		entry.FlapBackoffFactor = intOverride(backoffList[i], defFlapBackoff)
@@ -402,6 +423,9 @@ func resolveCheckV2(wire *exportCheckV2, defaults *exportDefaultsV2) (ExportChec
 		SlowAuto:               wire.SlowAuto,
 		Inverted:               wire.Inverted,
 		QuietIncidents:         wire.QuietIncidents,
+		Schedule:               wire.Schedule,
+		Grace:                  wire.Grace,
+		MaxRun:                 wire.MaxRun,
 		DependsOn:              wire.DependsOn,
 		Knowledge:              wire.Knowledge,
 		Placement:              wire.Placement,
@@ -418,6 +442,8 @@ func resolveCheckV2(wire *exportCheckV2, defaults *exportDefaultsV2) (ExportChec
 	case len(defaults.Regions) > 0 && wire.Placement != models.PlacementAuto:
 		out.Regions = defaults.Regions
 	}
+
+	defaults = heartbeatDefaults(wire, defaults)
 
 	// Period stays a string; the create/update path scans it (Go-style,
 	// HH:MM:SS, or ISO8601 are all accepted).

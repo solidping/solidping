@@ -44,6 +44,30 @@ type Snapshot struct {
 	Enabled       bool              `json:"enabled"`
 	Period        string            `json:"period"`
 	Labels        map[string]string `json:"labels,omitempty"`
+	Heartbeat
+}
+
+// Heartbeat is when a heartbeat is expected (spec 2027-01-01-07). Empty for
+// another check, and then absent from the JSON, so older hashes still match.
+type Heartbeat struct {
+	Schedule      *Schedule `json:"schedule,omitempty"`
+	GraceSeconds  *int      `json:"graceSeconds,omitempty"`
+	MaxRunSeconds *int      `json:"maxRunSeconds,omitempty"`
+}
+
+// Schedule is the cron of a heartbeat and its timezone.
+type Schedule struct {
+	Cron     string `json:"cron"`
+	Timezone string `json:"timezone"`
+}
+
+func heartbeatOf(settings *models.HeartbeatSettings) Heartbeat {
+	out := Heartbeat{GraceSeconds: settings.GraceSeconds, MaxRunSeconds: settings.MaxRunSeconds}
+	if settings.CronExpression != nil && settings.CronTimezone != nil {
+		out.Schedule = &Schedule{Cron: *settings.CronExpression, Timezone: *settings.CronTimezone}
+	}
+
+	return out
 }
 
 // HiddenConfigKeys is the set of config keys a snapshot never carries: the
@@ -99,6 +123,7 @@ func Build(check *models.Check, labels map[string]string) *Snapshot {
 		AgentUID:    deref(check.AgentUID),
 		Enabled:     check.Enabled,
 		Period:      FormatPeriod(check.Period),
+		Heartbeat:   heartbeatOf(&check.HeartbeatSettings),
 	}
 
 	if check.CheckGroupUID != nil {

@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import type { Check, RegionDefinition } from "@/api/hooks";
 import { flappingSummaryParams } from "@/lib/flap-summary";
-import { parsePeriodMs } from "@/lib/check-detail-format";
+import { formatDuration } from "@/lib/period-estimate";
+import { CheckExpectation } from "@/components/checks/check-expectation";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -15,7 +16,6 @@ import {
   CheckTypeBadge,
   CheckTypeIcon,
 } from "@/components/shared/check-type-identity";
-import { formatDurationCoarse } from "@/components/shared/relative-time";
 import { TunnelDependents, TunnelVia } from "@/components/checks/tunnel-detail";
 import {
   DeliverySources,
@@ -73,7 +73,6 @@ export function CheckConfigurationCard({
 }) {
   const { t } = useTranslation(["checks", "common"]);
   const headerStatus = check.status ?? check.lastResult?.status;
-  const headerPeriodMs = parsePeriodMs(check.period);
   const flapSummary = flappingSummaryParams(check);
 
   return (
@@ -112,14 +111,23 @@ export function CheckConfigurationCard({
             {/* Same wording as the header ("Every 10s"), never the raw
                 HH:MM:SS wire format. */}
             <div>
-              {headerPeriodMs != null
-                ? t("checks:detail.every", {
-                    period: formatDurationCoarse(headerPeriodMs),
-                  })
-                : check.period}
+              <CheckExpectation check={check} />
             </div>
           </div>
         )}
+        {(["graceSeconds", "maxRunSeconds"] as const).map((key) => {
+          const seconds = check[key];
+          return (
+            seconds != null && (
+              <div key={key} data-testid={key === "graceSeconds" ? "check-grace" : "check-max-run"}>
+                <div className="text-sm font-medium text-muted-foreground">
+                  {t(key === "graceSeconds" ? "checks:form.heartbeat.grace" : "checks:form.heartbeat.maxRun")}
+                </div>
+                <div>{formatDuration(seconds)}</div>
+              </div>
+            )
+          );
+        })}
         {/* Placement + regions + per-region last result + the automatic
             moves (spec 2026-09-25-06). */}
         <CheckPlacementDetail

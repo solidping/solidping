@@ -235,11 +235,11 @@
         "config": {},
         "enabled": true,
         "period": "24h",
-        "confirmationPeriodSeconds": 3600,
         "degradedEnabled": false,
         "slowAuto": false,
         "inverted": false,
-        "quietIncidents": false
+        "quietIncidents": false,
+        "grace": "1h"
       },
       {
         "name": "Hourly sync",
@@ -260,11 +260,11 @@
         "config": {},
         "enabled": true,
         "period": "168h",
-        "confirmationPeriodSeconds": 2592000,
         "degradedEnabled": false,
         "slowAuto": false,
         "inverted": false,
-        "quietIncidents": false
+        "quietIncidents": false,
+        "grace": "1000h"
       }
     ]
   },
@@ -309,11 +309,6 @@
     },
     {
       "message": "3 heartbeat(s) were imported: SolidPing issues its own ping URLs, so repoint every cron job or agent at the new URL after the import"
-    },
-    {
-      "item": "Weekly report",
-      "field": "confirmationPeriodSeconds",
-      "message": "confirmationPeriodSeconds of 1000h exceeds SolidPing's 720h maximum; clamped to 720h"
     }
   ]
 }

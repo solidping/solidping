@@ -1,0 +1,24 @@
+-- v0.82.0 — postgres migration. 072 carries the same version in its name and shipped in v0.81.0.
+--
+--   SECTION: heartbeat-schedule   settings and live state of a heartbeat on checks (spec 2027-01-01-07)
+
+-- ==========================================================================
+-- SECTION: heartbeat-schedule
+-- ==========================================================================
+alter table checks add column if not exists cron_expression  text;
+alter table checks add column if not exists cron_timezone    text;
+alter table checks add column if not exists grace_seconds    integer check (grace_seconds >= 0);
+alter table checks add column if not exists max_run_seconds  integer check (max_run_seconds > 0);
+alter table checks add column if not exists expected_at      timestamptz;
+alter table checks add column if not exists last_beat_at     timestamptz;
+alter table checks add column if not exists last_beat_status smallint;
+alter table checks add constraint checks_cron_timezone_check
+  check ((cron_expression is null) = (cron_timezone is null));
+
+comment on column checks.cron_expression is 'When the job of a heartbeat runs, as a 5-field cron expression. NULL: the check follows period.';
+comment on column checks.cron_timezone is 'IANA timezone of cron_expression. Set if and only if cron_expression is.';
+comment on column checks.grace_seconds is 'Accepted delay of a heartbeat signal. NULL: none, and the signal is evaluated once per period.';
+comment on column checks.max_run_seconds is 'How long a started run of a heartbeat may last. NULL: 2 periods, or with a cron the next occurrence plus the grace.';
+comment on column checks.expected_at is 'Live state: the occurrence of cron_expression that is awaited. NULL without a cron, or until the next evaluation computes it.';
+comment on column checks.last_beat_at is 'Live state: time of the last inbound signal. When it was running, the start of the run.';
+comment on column checks.last_beat_status is 'Live state: status of the last inbound signal (results.status), before inversion. A running signal becomes timeout (5) once the run has lasted too long.';

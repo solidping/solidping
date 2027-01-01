@@ -171,6 +171,33 @@ read-only `agent: {uid, name, status}` (`online`, `offline`, `revoked`,
 `AGENT_CHOICE_SUGGESTED`, `AGENT_CANNOT_RUN_TYPE`, `AGENT_NO_ICMP`,
 `AGENT_CANNOT_READ_SECRETS`, `AGENT_NOT_MONITORED`.
 
+`schedule` (`{cron, timezone}`), `graceSeconds` and `maxRunSeconds` (spec
+2027-01-01-07; heartbeat only; POST, PATCH, PUT-by-slug, `/validate`, clone, and
+`schedule` / `grace` / `maxRun` in import and apply) say when a heartbeat is
+expected. On PATCH and PUT, absent leaves a value, `null` removes it. `schedule`
+excludes `period`: both, or `period` alone on a check with a schedule, is a
+`VALIDATION_ERROR`, and `"schedule": null` needs a `period`. With a schedule,
+`period` is read-only, the longest time between two occurrences. With a schedule
+or a grace time, `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are
+stored as 0 and another value is refused; going back restores the defaults of a
+new check. Also refused: another check type, an unknown timezone, a grace time
+not shorter than the shortest time between two occurrences. Errors name
+`schedule.cron`, `schedule.timezone`, `graceSeconds`, `maxRunSeconds`, `period`,
+`confirmationPeriodSeconds` or `recoveryPeriodSeconds`.
+
+A heartbeat's responses add a read-only `heartbeat: {expectedAt, deadlineAt,
+lastBeatAt, runStartedAt}`, each absent when it does not apply: no `expectedAt`
+while the check is disabled, no `deadlineAt` without a schedule or a grace time
+unless a run is in progress.
+
+### GET /api/v1/orgs/:org/schedule-preview
+The next five occurrences of a cron expression. Auth: required
+
+Query parameters: `cron`, `timezone` (default `UTC`), `graceSeconds` (default 0).
+Answers `{occurrences: [{expectedAt, deadlineAt}], shortestGapSeconds,
+longestGapSeconds}`, or the `422 VALIDATION_ERROR` a create would give. Writes
+nothing. The check form shows this answer.
+
 ### GET /api/v1/orgs/:org/checks/:checkUid
 Get a single check by UID or slug. Auth: required
 

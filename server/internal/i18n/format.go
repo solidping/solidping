@@ -442,3 +442,42 @@ func toFloat(value any) (float64, bool) {
 		return 0, false
 	}
 }
+
+// weekdayKeys are the catalog leaf names of the days, Sunday first as in
+// time.Weekday.
+//
+//nolint:gochecknoglobals // constant table; Go has no const arrays.
+var weekdayKeys = [7]string{"sun", "mon", "tue", "wed", "thu", "fri", "sat"}
+
+// WeekdayTime renders an instant with its day of the week, in the locale's
+// timezone and without naming it: "Tuesday 5 January at 03:15", "mardi 5
+// janvier à 03:15", "1月5日星期二 03:15". The year is added only when it is not
+// the current one. Same inputs as Date.
+func (l Locale) WeekdayTime(value any) string {
+	when, raw, ok := toTime(value)
+	if !ok {
+		return raw
+	}
+
+	local := when.In(l.Location())
+
+	key := "common.date.weekdayTime"
+	if !l.isCurrentYear(local) {
+		key = "common.date.weekdayTimeYear"
+	}
+
+	// The long names are those of a month alone. These languages decline them
+	// after a day.
+	form := "long"
+	if lang := l.Lang(); lang == LangRussian || lang == LangPolish || lang == LangUkrainian {
+		form = "short"
+	}
+
+	return l.T(key,
+		"weekday", l.T("common.weekdays."+weekdayKeys[local.Weekday()]),
+		"day", l.dayOfMonth(local.Day()),
+		"month", l.monthName(local.Month(), form),
+		"year", local.Year(),
+		"time", local.Format(clockLayout),
+	)
+}

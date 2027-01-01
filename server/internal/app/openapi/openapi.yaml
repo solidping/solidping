@@ -4045,6 +4045,53 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/orgs/{org}/schedule-preview:
+    get:
+      tags: [Checks]
+      summary: Preview a cron expression
+      description: >-
+        The next five occurrences of a cron expression with the time of the alert
+        of each, and the shortest and longest time between two occurrences. Writes
+        nothing. Since v0.82.
+      operationId: previewSchedule
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: cron
+          in: query
+          required: true
+          schema: {type: string}
+          description: The cron expression, e.g. `15 3 * * 1-5`.
+        - name: timezone
+          in: query
+          schema: {type: string}
+          description: IANA timezone, `UTC` when absent.
+        - name: graceSeconds
+          in: query
+          schema: {type: integer, minimum: 0}
+          description: The grace time, 0 when absent.
+      responses:
+        "200":
+          description: The next occurrences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchedulePreview"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: >-
+            The expression, the timezone or the grace time is refused
+            (`VALIDATION_ERROR`, the field is named `schedule.cron`,
+            `schedule.timezone` or `graceSeconds`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/orgs/{org}/checks/validate:
     post:
       tags: [Checks]
@@ -20003,6 +20050,32 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any.
+        schedule:
+          allOf:
+            - $ref: "#/components/schemas/CheckSchedule"
+          description: >-
+            When the job of a heartbeat runs, instead of `period`. Absent for a
+            heartbeat at a regular interval and for every other type.
+        graceSeconds:
+          type: integer
+          minimum: 0
+          maximum: 31622400
+          description: >-
+            Heartbeat only: how long an expected signal may be late before the
+            alert. With a schedule or a grace time the incident opens at the end of
+            the grace and closes at the first good signal, so
+            `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any
+            other value is refused. With a schedule it must be shorter than the
+            shortest time between two occurrences.
+        maxRunSeconds:
+          type: integer
+          minimum: 1
+          maximum: 31622400
+          description: >-
+            Heartbeat only: how long a run may last after its `running` signal
+            before the alert.
+        heartbeat:
+          $ref: "#/components/schemas/CheckHeartbeat"
         quietIncidents:
           type: boolean
           default: false
@@ -20769,6 +20842,30 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any.
+        schedule:
+          allOf:
+            - $ref: "#/components/schemas/CheckSchedule"
+          description: >-
+            When the job of a heartbeat runs, instead of `period`. Absent for a
+            heartbeat at a regular interval and for every other type.
+        graceSeconds:
+          type: integer
+          minimum: 0
+          maximum: 31622400
+          description: >-
+            Heartbeat only: how long an expected signal may be late before the
+            alert. With a schedule or a grace time the incident opens at the end of
+            the grace and closes at the first good signal, so
+            `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any
+            other value is refused. With a schedule it must be shorter than the
+            shortest time between two occurrences.
+        maxRunSeconds:
+          type: integer
+          minimum: 1
+          maximum: 31622400
+          description: >-
+            Heartbeat only: how long a run may last after its `running` signal
+            before the alert.
         quietIncidents:
           type: boolean
           default: false
@@ -21078,6 +21175,35 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any. Omit to leave unchanged.
+        schedule:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/CheckSchedule"
+          description: >-
+            When the job of a heartbeat runs, instead of `period`. Omit to leave
+            unchanged. `null`, sent with a `period`, goes back to a regular
+            interval. Sent with a `period`, or a `period` alone on a check that has
+            a schedule, is a `VALIDATION_ERROR`.
+        graceSeconds:
+          type: integer
+          minimum: 0
+          maximum: 31622400
+          nullable: true
+          description: >-
+            Heartbeat only: how long an expected signal may be late before the
+            alert. With a schedule or a grace time the incident opens at the end of
+            the grace and closes at the first good signal, so
+            `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any
+            other value is refused. With a schedule it must be shorter than the
+            shortest time between two occurrences. Omit to leave unchanged, `null` removes it.
+        maxRunSeconds:
+          type: integer
+          minimum: 1
+          maximum: 31622400
+          nullable: true
+          description: >-
+            Heartbeat only: how long a run may last after its `running` signal
+            before the alert. Omit to leave unchanged, `null` removes it.
         quietIncidents:
           type: boolean
           description: >-
@@ -21124,6 +21250,35 @@ components:
             Sent explicitly by import/apply: `null` moves a check back to the
             organization default; omit to leave unchanged.
           example: 3600
+        schedule:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/CheckSchedule"
+          description: >-
+            When the job of a heartbeat runs, instead of `period`. Omit to leave
+            unchanged. `null`, sent with a `period`, goes back to a regular
+            interval. Sent with a `period`, or a `period` alone on a check that has
+            a schedule, is a `VALIDATION_ERROR`.
+        graceSeconds:
+          type: integer
+          minimum: 0
+          maximum: 31622400
+          nullable: true
+          description: >-
+            Heartbeat only: how long an expected signal may be late before the
+            alert. With a schedule or a grace time the incident opens at the end of
+            the grace and closes at the first good signal, so
+            `confirmationPeriodSeconds` and `recoveryPeriodSeconds` are 0 and any
+            other value is refused. With a schedule it must be shorter than the
+            shortest time between two occurrences. Omit to leave unchanged, `null` removes it.
+        maxRunSeconds:
+          type: integer
+          minimum: 1
+          maximum: 31622400
+          nullable: true
+          description: >-
+            Heartbeat only: how long a run may last after its `running` signal
+            before the alert. Omit to leave unchanged, `null` removes it.
         quietIncidents:
           type: boolean
           default: false
@@ -21396,6 +21551,10 @@ components:
         period:
           type: string
           example: "00:01:00"
+        schedule:
+          $ref: "#/components/schemas/CheckSchedule"
+        graceSeconds: {type: integer}
+        maxRunSeconds: {type: integer}
         labels:
           type: object
           additionalProperties:
@@ -21482,6 +21641,72 @@ components:
                     items:
                       $ref: "#/components/schemas/CheckFieldChange"
 
+    CheckSchedule:
+      type: object
+      required: [cron]
+      description: The times a heartbeat expects its job (since v0.82).
+      properties:
+        cron:
+          type: string
+          description: >-
+            A cron expression of five fields, or a macro (`@hourly`, `@daily`,
+            `@weekly`, `@monthly`, `@yearly`).
+          example: "15 3 * * 1-5"
+        timezone:
+          type: string
+          description: IANA timezone the expression is read in. `UTC` when absent.
+          example: Europe/Paris
+    CheckHeartbeat:
+      type: object
+      readOnly: true
+      description: What a heartbeat received and what it waits for. Absent for every other type.
+      properties:
+        expectedAt:
+          type: string
+          format: date-time
+          description: >-
+            When the next signal is expected. Absent while the check is disabled,
+            and for a heartbeat at a regular interval that received nothing yet.
+        deadlineAt:
+          type: string
+          format: date-time
+          description: >-
+            When the absence of the signal opens an incident, or when the run in
+            progress has lasted too long. Absent for a heartbeat without a schedule
+            or a grace time and with no run in progress.
+        lastBeatAt:
+          type: string
+          format: date-time
+          description: Time of the last signal.
+        runStartedAt:
+          type: string
+          format: date-time
+          description: Set while a run is in progress.
+    SchedulePreview:
+      type: object
+      required: [occurrences, shortestGapSeconds, longestGapSeconds]
+      properties:
+        occurrences:
+          type: array
+          description: The next five occurrences.
+          items:
+            type: object
+            required: [expectedAt, deadlineAt]
+            properties:
+              expectedAt:
+                type: string
+                format: date-time
+                description: When the signal is expected, with the offset of the timezone.
+              deadlineAt:
+                type: string
+                format: date-time
+                description: The end of the grace time, when the alert goes out.
+        shortestGapSeconds:
+          type: integer
+          description: The shortest time between two occurrences. The grace time must be shorter.
+        longestGapSeconds:
+          type: integer
+          description: The longest time between two occurrences, stored as the period of the check.
     ValidateCheckRequest:
       type: object
       required: [type, config]
@@ -21537,6 +21762,20 @@ components:
             Proposed execution interval (`HH:MM:SS` or a Go duration). Optional;
             when absent, neither the per-type period bounds nor the
             checks-per-minute projection are evaluated.
+        schedule:
+          $ref: "#/components/schemas/CheckSchedule"
+        graceSeconds:
+          type: integer
+          description: Heartbeat only. Validated by the same rules as create.
+        maxRunSeconds:
+          type: integer
+          description: Heartbeat only. Validated by the same rules as create.
+        confirmationPeriodSeconds:
+          type: integer
+          description: Validated against the schedule and the grace time of a heartbeat.
+        recoveryPeriodSeconds:
+          type: integer
+          description: Validated against the schedule and the grace time of a heartbeat.
         enabled:
           type: boolean
           description: >

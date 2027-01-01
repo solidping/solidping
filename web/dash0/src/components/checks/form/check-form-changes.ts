@@ -20,6 +20,9 @@ export interface CheckFormSnapshot {
   checkGroupUid: string;
   escalationPolicyUid: string;
   periodSeconds: number;
+  /** When a heartbeat is expected, null for another type. The cron is "" at a
+   * regular interval. */
+  heartbeat: { cron: string; graceSeconds: number | null; maxRunSeconds: number | null } | null;
   /** The type module's state, not the submitted config. */
   config: unknown;
   timeoutSeconds: string;
@@ -159,7 +162,9 @@ function describe(s: CheckFormSnapshot, names: CheckFormNames, t: TFunction): Fi
     hours: "form.unitHours",
   };
 
-  const { regions, flapping, incident, degraded } = s;
+  const { regions, flapping, incident, degraded, heartbeat } = s;
+  const duration = (value: number | null | undefined) =>
+    value === null || value === undefined ? "" : formatDuration(value);
 
   return [
     { key: "type", label: t("checks:form.type"), raw: s.type, text: s.type },
@@ -170,6 +175,9 @@ function describe(s: CheckFormSnapshot, names: CheckFormNames, t: TFunction): Fi
     { key: "group", label: t("checks:form.group"), raw: s.checkGroupUid, text: names.group(s.checkGroupUid) },
     { key: "labels", label: t("checks:form.labels"), raw: s.labels, text: valueText(s.labels, onOff) },
     { key: "period", label: t("checks:form.checkInterval"), raw: s.periodSeconds, text: formatDuration(s.periodSeconds) },
+    text("schedule", t("checks:form.heartbeat.cron"), heartbeat?.cron ?? ""),
+    text("grace", t("checks:form.heartbeat.grace"), duration(heartbeat?.graceSeconds)),
+    text("maxRun", t("checks:form.heartbeat.maxRun"), duration(heartbeat?.maxRunSeconds)),
     {
       key: "regions",
       label: t("checks:form.regions"),

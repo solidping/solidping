@@ -129,6 +129,28 @@ l'export le porte et un import ou un apply le restaure.
 `quietIncidents` fonctionne de la même façon : il n'est exporté sous `quietIncidents: true` que
 lorsqu'il est défini (voir [Alertes sans incident](./incidents.md#quiet)).
 
+## Planification d'un heartbeat {#heartbeat-schedule}
+
+*Depuis v0.82.* Un [heartbeat](./check-types.md#heartbeat-schedule) accepte `schedule` à la place
+de `period` et, avec l'un ou l'autre, `grace` et `maxRun` :
+
+```yaml
+checks:
+  - name: Nightly backup
+    slug: nightly-backup
+    type: heartbeat
+    schedule:
+      cron: "15 3 * * 1-5"
+      timezone: Europe/Paris
+    grace: 30m
+    maxRun: 1h
+```
+
+`timezone` vaut `UTC` s'il est omis. La période et les périodes de confirmation et de
+rétablissement de `defaults` ne s'appliquent pas à un contrôle avec une planification, et lui
+donner une `period` est une erreur. Omettre `grace`, `maxRun` ou `schedule` le retire du contrôle,
+et le plan montre le changement.
+
 ## Ce que signifie `secrets: stripped` {#what-secrets-stripped-means}
 
 Chaque export porte `secrets: stripped`, et c'est une promesse sur deux ensembles de clés :

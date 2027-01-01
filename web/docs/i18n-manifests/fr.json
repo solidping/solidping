@@ -132,11 +132,11 @@
     },
     "features/check-types.md": {
       "sourceHash": "sha256:73e7dec4d208b1e185fa1867bb23785dc3ef6a2ef9d7c9ed3b95368b2ad4ccb9",
-      "translatedHash": "sha256:0809314fe61741ca937e29d7cb16a44a5aeaa0443afa93e4108378199c27d474"
+      "translatedHash": "sha256:3ec4afaf26689fa2622485591cd12f4daf10c6099c9e75434fef5c5a1d5b3e90"
     },
     "features/config-as-code.md": {
       "sourceHash": "sha256:028d860bd037570192ed19ddf839852a5b4e118e68b6eac505f776b24cb81cdc",
-      "translatedHash": "sha256:8046d9a5f90585badc7e62c22336b19f5ef4cead321a5ba6b6e258ca83cadacf"
+      "translatedHash": "sha256:c42cd01f952bd946b4eabee4a3d1bd809ea1b7539339c6872a065d00845baa9c"
     },
     "features/custom-domains.md": {
       "sourceHash": "sha256:b11d4770200ab3252663af71144b9a042ff78b34a6cf7fcea4b32222f92906a4",
@@ -180,7 +180,7 @@
     },
     "features/incidents.md": {
       "sourceHash": "sha256:83d3d51beba929f3cc3a7fe713a423bbd9fae7504f172af0b504ca5975200522",
-      "translatedHash": "sha256:3fc245b8226579d113059c711d7448d97315a5ddb7e944951f24a69dacac866f"
+      "translatedHash": "sha256:e7576c96b909b137f9f548be81a4f11959d3367b8a24a81f25008aab1e870a10"
     },
     "features/javascript-checks.md": {
       "sourceHash": "sha256:fb34bd5e40fa011f26a610d58aad7de875a54fe3bd15c69b8d8565f6d2a88641",
@@ -207,8 +207,8 @@
       "translatedHash": "sha256:af64ce8b8424ab03a107eb14d8d72ecc0bd9498866fc46ff5a0614bdf742f182"
     },
     "features/migrate/from-better-stack.md": {
-      "sourceHash": "sha256:287beaa64010249b5682e274cc7939665b34fbb691b4266ec51a72fcb895315a",
-      "translatedHash": "sha256:889edc04a3b86a9689ad73028542e6df15c04fcf95412ad0376d23f84ce20eac"
+      "sourceHash": "sha256:f9908e21a8d2fa4ee26335f5e92cc638354d4bed622ce4834605b23610059f03",
+      "translatedHash": "sha256:0b630642ca904152fd489f25e7f7d61f1483fb5c5e222dd5e3c775c409a4dc24"
     },
     "features/migrate/from-chrome-recorder.md": {
       "sourceHash": "sha256:0831aafbc4001f360ab13943a89f5d62104714db8ef2ec3c43cfa0883a52d681",

@@ -8,6 +8,8 @@ import (
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/failurereason"
+	"github.com/fclairamb/solidping/server/internal/heartbeattext"
+	"github.com/fclairamb/solidping/server/internal/i18n"
 )
 
 // Keys written into incident.Details. failureReasonDetailsKey and
@@ -106,6 +108,11 @@ func lastFailureDetails(existing models.JSONMap, result *models.Result) models.J
 	}
 	merged[lastFailureDetailsKey] = resultSnapshot(result)
 
+	// The cause of a missed heartbeat names a date: the one of the relapse.
+	if reason := missedHeartbeatReason(result); reason != "" {
+		merged[failureReasonDetailsKey] = reason
+	}
+
 	// A reopen is a NEW onset, so the capture describes the relapse, not the
 	// original outage. When the relapse produced no capture (the check was
 	// opted out since, or this failure never got a response at all) the stale
@@ -128,10 +135,25 @@ func failureReasonFromResult(result *models.Result) string {
 		if errStr := failurereason.OutputError(result.Output); errStr != "" {
 			return errStr
 		}
+
+		if reason := missedHeartbeatReason(result); reason != "" {
+			return reason
+		}
 	}
 
 	// nil-safe: StatusFallback(nil) returns failurereason.ReasonDown.
 	return failurereason.StatusFallback(resultStatus(result))
+}
+
+// missedHeartbeatReason words a row written at the deadline of a heartbeat, in
+// English like every recorded cause. The mails word it again in the language of
+// their reader.
+func missedHeartbeatReason(result *models.Result) string {
+	if result == nil {
+		return ""
+	}
+
+	return heartbeattext.Reason(i18n.New(i18n.LangEnglish, ""), result.Output)
 }
 
 // resultStatus extracts the result's status pointer, nil-safe.

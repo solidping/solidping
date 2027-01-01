@@ -246,5 +246,15 @@
     "newUsualTitle": "{check} ha un nuovo tempo di risposta abituale: {now} (prima {before})",
     "newUsualText": "Il tempo di risposta abituale è ora {now} (prima {before}), quindi l'episodio di degradazione è stato chiuso.",
     "historyKept": "Gli errori e le risposte lente registrati restano nella cronologia del controllo: si è fermato solo il pattern."
+  },
+  "heartbeat": {
+    "expected": "Previsto: {at}.",
+    "nothingAt": "Nulla ricevuto alle {time}, dopo {grace} di tolleranza.",
+    "nothingBy": "Nulla ricevuto: {at}, dopo {grace} di tolleranza.",
+    "nothingNoGrace": "Nulla ricevuto.",
+    "tooLong": "L'esecuzione è iniziata {at} e non era terminata dopo {limit}.",
+    "last": "Ultimo segnale: {at}.",
+    "never": "Nessun segnale è mai stato ricevuto.",
+    "next": "Prossimo segnale previsto: {at}."
   }
 }

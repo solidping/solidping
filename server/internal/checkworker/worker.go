@@ -2486,13 +2486,13 @@ func passiveFailedSignalMessage(noun string, signalStatus int) string {
 // Split out of executePassiveJob so the message table and the marking rules
 // below read as one thing rather than as a tail on the job plumbing.
 func passiveEvaluation(
-	noun string, period time.Duration, lastSignal *models.Result,
+	noun string, period, runLimit time.Duration, lastSignal *models.Result, now time.Time,
 ) (checkerdef.Status, map[string]any) {
 	status := checkerdef.StatusDown
 	output := map[string]any{outputKeyMessage: "No " + strings.ToLower(noun) + " received"}
 
 	if lastSignal != nil && lastSignal.Status != nil {
-		elapsed := time.Since(lastSignal.PeriodStart)
+		elapsed := now.Sub(lastSignal.PeriodStart)
 
 		// The raw verdict of the last signal (issue #1732): the signal row of
 		// an inverted check is stored already-flipped, and reading it back
@@ -2536,21 +2536,21 @@ func passiveEvaluation(
 				outputKeyOverdueBy: (elapsed - period).String(),
 			}
 
-		// Last signal was RUNNING and still within grace period (2x period)
-		case rawStatus == checkerdef.StatusRunning && elapsed <= period*2:
+		// Last signal was RUNNING and may still last
+		case rawStatus == checkerdef.StatusRunning && elapsed <= runLimit:
 			status = checkerdef.StatusRunning
 			output = map[string]any{
 				outputKeyMessage:    "Run in progress",
 				outputKeyRunStarted: lastSignal.PeriodStart.Format(time.RFC3339),
 			}
 
-		// Last signal was RUNNING but exceeded grace period — stale run
+		// Last signal was RUNNING for longer than the limit — stale run
 		case rawStatus == checkerdef.StatusRunning:
 			status = checkerdef.StatusTimeout
 			output = map[string]any{
 				outputKeyMessage:    "Run started but never completed",
 				outputKeyRunStarted: lastSignal.PeriodStart.Format(time.RFC3339),
-				outputKeyOverdueBy:  (elapsed - period*2).String(),
+				outputKeyOverdueBy:  (elapsed - runLimit).String(),
 			}
 
 		// A signal exists but reports a non-Up, non-Running status (a `down`
@@ -2572,7 +2572,11 @@ func passiveEvaluation(
 		// lastSignalResultUid is what lets the UI offer "open the signal"
 		// instead of leaving the reader to hunt for it by timestamp.
 		output[outputKeyLastSignalAt] = lastSignal.PeriodStart.Format(time.RFC3339)
-		output[outputKeyLastSignalResultUID] = lastSignal.UID
+
+		// A signal whose raw row was rolled up is known from the check alone.
+		if lastSignal.UID != "" {
+			output[outputKeyLastSignalResultUID] = lastSignal.UID
+		}
 	}
 
 	// The row's self-declaration (spec 2026-09-02-04). Unconditional, and
@@ -2654,12 +2658,10 @@ func passiveVerdict(
 	period := time.Duration(checkJob.Period)
 	noun := passiveSignalNoun(checkerdef.CheckType(checkJob.Type))
 
-	lastSignals, err := workerBackend.LastSignals(ctx, checkJob.OrganizationUID, []string{checkJob.CheckUID})
+	lastSignal, err := lastPassiveSignal(ctx, workerBackend, checkJob)
 	if err != nil {
-		return 0, nil, false, fmt.Errorf("failed to get last signal: %w", err)
+		return 0, nil, false, err
 	}
-
-	lastSignal := lastSignals[checkJob.CheckUID]
 
 	if inFirstSignalGrace(checkJob.Check, lastSignal, period, now) {
 		return 0, nil, true, nil
@@ -2669,9 +2671,76 @@ func passiveVerdict(
 		return checkerdef.StatusDown, held, false, nil
 	}
 
-	status, output := passiveEvaluation(noun, period, lastSignal)
+	status, output := passiveEvaluation(noun, period, runLimit(checkJob.Check, period), lastSignal, now)
 
 	return status, output, false, nil
+}
+
+// staleRunPeriods is how long a run may last, in periods, without a limit of
+// its own.
+const staleRunPeriods = 2
+
+// runLimit is how long a started run may last.
+func runLimit(check *models.Check, period time.Duration) time.Duration {
+	if check != nil && check.MaxRunSeconds != nil {
+		return time.Duration(*check.MaxRunSeconds) * time.Second
+	}
+
+	return staleRunPeriods * period
+}
+
+// lastPassiveSignal is the newest inbound signal of a check. The check carries
+// its time and status (spec 2027-01-01-07): raw rows are rolled up and deleted
+// after their retention, 24 h by default, and a signal with a longer period
+// would be forgotten with them. The raw row, while it is there, adds its link
+// and its script reason. nil when no signal was ever received.
+func lastPassiveSignal(
+	ctx context.Context, workerBackend backend.WorkerBackend, checkJob *models.CheckJob,
+) (*models.Result, error) {
+	signals, err := workerBackend.LastSignals(ctx, checkJob.OrganizationUID, []string{checkJob.CheckUID})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get last signal: %w", err)
+	}
+
+	signal, check := signals[checkJob.CheckUID], checkJob.Check
+	if check == nil {
+		return signal, nil
+	}
+
+	if check.LastBeatAt == nil || check.LastBeatStatus == nil {
+		fillLastSignal(ctx, workerBackend, checkJob, signal)
+
+		return signal, nil
+	}
+
+	if signal != nil && !signal.PeriodStart.Before(*check.LastBeatAt) {
+		return signal, nil
+	}
+
+	status := *check.LastBeatStatus
+	// A run reported as too long by a deadline the check no longer has.
+	if status == int(models.ResultStatusTimeout) {
+		status = int(models.ResultStatusRunning)
+	}
+
+	return &models.Result{CheckUID: check.UID, PeriodStart: *check.LastBeatAt, Status: &status}, nil
+}
+
+// fillLastSignal records a signal received before the check carried its last
+// one. Best effort: the next evaluation does it otherwise.
+func fillLastSignal(
+	ctx context.Context, workerBackend backend.WorkerBackend, checkJob *models.CheckJob, signal *models.Result,
+) {
+	writer, ok := workerBackend.(backend.HeartbeatEvaluator)
+	if !ok || signal == nil || signal.Status == nil {
+		return
+	}
+
+	if err := writer.FillLastSignal(
+		ctx, checkJob.CheckUID, signal.PeriodStart, int(resultinvert.RawStatus(signal)),
+	); err != nil {
+		slog.WarnContext(ctx, "Failed to record the last signal", "check_uid", checkJob.CheckUID, "error", err)
+	}
 }
 
 // heldDeliveryTimeout keeps an email check down after the DeliveryWatch
@@ -2720,6 +2789,11 @@ func heldDeliveryTimeout(
 // a passive row that somehow reached a worker is still evaluated correctly
 // rather than handed to a checker that makes an outbound request.
 func (r *CheckWorker) executePassiveJob(ctx context.Context, logger *slog.Logger, checkJob *models.CheckJob) error {
+	if evaluator, ok := r.backend.(backend.HeartbeatEvaluator); ok &&
+		checkJob.Check != nil && checkJob.Check.HeartbeatByDeadline() {
+		return evaluator.EvaluateDeadline(ctx, checkJob, r.getWorker().UID, time.Now())
+	}
+
 	status, output, grace, err := passiveVerdict(ctx, r.backend, checkJob, time.Now())
 	if err != nil {
 		return r.saveErrorResult(ctx, checkJob, err)

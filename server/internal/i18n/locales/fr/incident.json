@@ -246,5 +246,15 @@
     "newUsualTitle": "{check} a un nouveau temps de réponse habituel : {now} (avant : {before})",
     "newUsualText": "Le temps de réponse habituel est maintenant de {now} (avant : {before}), l'épisode de dégradation a donc été clos.",
     "historyKept": "Les échecs et les réponses lentes enregistrés restent dans l'historique du contrôle : seul le comportement intermittent a cessé."
+  },
+  "heartbeat": {
+    "expected": "Attendu {at}.",
+    "nothingAt": "Rien reçu à {time}, après {grace} de tolérance.",
+    "nothingBy": "Rien reçu : {at}, après {grace} de tolérance.",
+    "nothingNoGrace": "Rien reçu.",
+    "tooLong": "L'exécution a commencé {at} et n'était pas terminée après {limit}.",
+    "last": "Dernier signal : {at}.",
+    "never": "Aucun signal n'a jamais été reçu.",
+    "next": "Prochain signal attendu : {at}."
   }
 }
