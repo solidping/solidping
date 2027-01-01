@@ -627,6 +627,11 @@ domaine personnalisé ne voyage jamais ailleurs. Tout ce que la page expose est
 fermé derrière lui : la page elle-même, l'historique des incidents, le flux
 Atom, l'endpoint de résumé, le badge et le formulaire d'abonnement.
 
+Les moteurs de recherche et les autres robots peuvent lire les pages
+**publiques**, à l'adresse de SolidPing comme sur un domaine personnalisé. Les
+pages privées et protégées par mot de passe demandent à ne pas être indexées
+(`X-Robots-Tag: noindex`).
+
 Deux choses à savoir :
 
 - **Changer le mot de passe déconnecte tout le monde immédiatement.** Il n'y a
