@@ -96,7 +96,7 @@ Frontend rules:
 - Editing always navigates to a dedicated route (`/<resource>/new`, `/<resource>/$id`) — never in a modal dialog.
 - Row actions: prefer two ghost icon buttons (`Pencil` / `Trash2`) over a `MoreVertical` menu.
 - Every page runs under a Content-Security-Policy (spec 2026-09-25-28, `server/internal/securityheaders`, docs `web/docs/docs/configuration/security-headers.md`).
-  - No `eval` / `new Function` anywhere (dash0 sets zod `jitless` for this).
+  - No `eval` / `new Function` anywhere, libraries included (zod, for one, needs `config({ jitless: true })`).
   - No new inline `<script>` outside the SPA shell (shell scripts are hashed from the embedded build).
   - status0 may only fetch first-party (`img-src` / `font-src` / `connect-src 'self'`).
   - Add a new external origin dash0 needs to `dashboardPolicy()` with a comment saying why. Otherwise prod blocks it silently (`make dev` proxies to Vite, no CSP).

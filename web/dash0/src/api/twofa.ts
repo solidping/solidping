@@ -73,32 +73,6 @@ export async function stepUp2FA(code: string): Promise<Verify2FAResponse> {
   });
 }
 
-// The temp token from the 2FA login challenge travels as a Bearer header —
-// the backend never reads it from the body.
-export async function verify2FA(
-  tempToken: string,
-  code: string,
-): Promise<Verify2FAResponse> {
-  return apiFetch<Verify2FAResponse>("/api/v1/auth/2fa/verify", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${tempToken}` },
-    body: JSON.stringify({ code }),
-    skipAuth: true,
-  });
-}
-
-export async function recovery2FA(
-  tempToken: string,
-  recoveryCode: string,
-): Promise<Verify2FAResponse> {
-  return apiFetch<Verify2FAResponse>("/api/v1/auth/2fa/recovery", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${tempToken}` },
-    body: JSON.stringify({ recoveryCode }),
-    skipAuth: true,
-  });
-}
-
 // A wrong code answers 401 INVALID_2FA_CODE: that is about the code in the
 // body, not the session. Without suppress401Handling the client would
 // refresh-and-retry (spending two attempts of the per-user 2FA budget per

@@ -97,11 +97,6 @@ export function availabilityDotClass(status: AvailabilityStatus): string {
   }
 }
 
-/** i18n key under the `checks` namespace for a status word. */
-export function availabilityStatusLabelKey(status: AvailabilityStatus): string {
-  return `detail.availabilityStrip.status.${status}`;
-}
-
 /**
  * The canonical availability percentage format: exactly 100 stays "100%",
  * anything at or above 99 gets two decimals (99.9% and 99.0% are a factor of
