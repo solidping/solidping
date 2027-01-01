@@ -9,6 +9,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/realtime"
 	"github.com/fclairamb/solidping/server/internal/regions"
 )
 
@@ -148,6 +149,7 @@ func (s *Service) replaceOne(
 	}
 
 	check.Regions = next
+	s.announce(ctx, check, realtime.KindCheckUpdated)
 
 	if err := s.reconcileCheckJobs(ctx, check, false); err != nil {
 		return PlacementChange{}, false, fmt.Errorf("reconcile re-placed check %s: %w", check.UID, err)

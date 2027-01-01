@@ -103,7 +103,7 @@ func checksListAction(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	if cmd.Bool("watch") {
-		return runWatchCommand(ctx, cliCtx, "checks list", "checks", func(ctx context.Context) error {
+		return runWatchCommand(ctx, cliCtx, "checks list", liveEntityChecks, func(ctx context.Context) error {
 			return checksListRun(ctx, cmd, cliCtx)
 		})
 	}

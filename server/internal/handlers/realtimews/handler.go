@@ -15,6 +15,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -353,6 +354,14 @@ func (h *Handler) handleSubscribe(
 		return
 	}
 
+	kinds, ok := parseKinds(scope, msg.Kinds)
+	if !ok {
+		_ = writeJSON(ctx, conn, newError(
+			string(base.ErrorCodeValidationError), "Invalid subscription kinds", msg.Entity, msg.UID))
+
+		return
+	}
+
 	if scope.Entity == realtime.EntityCheck && !checkedUIDs[scope.UID] {
 		if _, err := h.dbService.GetCheck(ctx, org.UID, scope.UID); err != nil {
 			_ = writeJSON(ctx, conn, newError(
@@ -363,7 +372,7 @@ func (h *Handler) handleSubscribe(
 		checkedUIDs[scope.UID] = true
 	}
 
-	if err := sub.AddScope(scope); err != nil {
+	if err := sub.AddScope(scope, kinds...); err != nil {
 		if errors.Is(err, realtime.ErrTooManySubscriptions) {
 			_ = writeJSON(ctx, conn, newError(
 				string(base.ErrorCodeConcurrencyLimited), "Subscription limit reached", msg.Entity, msg.UID))
@@ -378,7 +387,7 @@ func (h *Handler) handleSubscribe(
 
 	prommetrics.RealtimeSubscriptions.Set(float64(sub.ScopeCount()))
 	// Duplicate subscribe is idempotent, not an error: always ack normally.
-	_ = writeJSON(ctx, conn, newSubscribed(scope))
+	_ = writeJSON(ctx, conn, newSubscribed(scope, kinds))
 }
 
 // handleUnsubscribe drops a scope subscription. Removing a scope that was
@@ -407,6 +416,26 @@ func parseScope(msg clientMessage) (realtime.Scope, bool) {
 	default:
 		return realtime.Scope{}, false
 	}
+}
+
+// parseKinds validates the kind filter of a subscribe and returns it sorted,
+// without duplicates. An unknown kind refuses the whole subscribe: a client
+// that misspelled one must not wait for updates that never come.
+func parseKinds(scope realtime.Scope, names []string) ([]realtime.Kind, bool) {
+	kinds := make([]realtime.Kind, 0, len(names))
+
+	for _, name := range names {
+		kind := realtime.Kind(name)
+		if !scope.CanFilter(kind) {
+			return nil, false
+		}
+
+		kinds = append(kinds, kind)
+	}
+
+	slices.Sort(kinds)
+
+	return slices.Compact(kinds), true
 }
 
 // pumpMessages reads and decodes frames from conn until it errors or ctx is

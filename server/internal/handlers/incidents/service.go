@@ -12,6 +12,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/uptrace/bun"
+
 	"github.com/fclairamb/solidping/server/internal/checkagent"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/checkfilter"
@@ -796,7 +798,7 @@ func (s *Service) processCheckResult(ctx context.Context, check *models.Check, r
 	// Live hint: a result has been persisted for this org (this runs after
 	// every save path — executor, remote worker, heartbeat, email check).
 	// Coalesced: the publisher bounds bus traffic to ~1 hint/org/sec.
-	s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindResults)
+	s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindResultAdded)
 
 	if result.Status == nil {
 		return nil // Skip results without status
@@ -813,6 +815,8 @@ func (s *Service) processCheckResult(ctx context.Context, check *models.Check, r
 	s.recordRegionState(ctx, check, result, resultStatus)
 
 	if done {
+		s.publishResultStatusHint(ctx, check, result, resultStatus)
+
 		return err
 	}
 
@@ -855,7 +859,6 @@ func (s *Service) processCheckResult(ctx context.Context, check *models.Check, r
 	holdConfirmation := s.holdForValidatingAncestor(ctx, check, isFailure && sig.openable, activeIncident, now)
 
 	newStatus, newStreak, statusChangedAt := deriveCheckStatus(check, sig, activeIncident, holdConfirmation, now)
-	statusChanged := check.Status != newStatus
 
 	// Warning is clock-neutral: it never arms or clears the confirmation /
 	// recovery clocks, so a pre-incident failure streak or an open incident's
@@ -874,7 +877,7 @@ func (s *Service) processCheckResult(ctx context.Context, check *models.Check, r
 		return fmt.Errorf("failed to update check status and clocks: %w", err)
 	}
 
-	s.publishStatusHint(ctx, check.OrganizationUID, check.UID, statusChanged)
+	s.publishStatusHints(ctx, check, result, newStatus, resultStatus)
 
 	// The status-change line is written here, after the write landed, from the
 	// in-memory row: the one INFO line a healthy check run can produce.
@@ -1028,7 +1031,7 @@ func (s *Service) establishStatusInMaintenance(
 		return fmt.Errorf("failed to establish status during maintenance: %w", err)
 	}
 
-	s.publishStatusHint(ctx, check.OrganizationUID, check.UID, true)
+	s.publishStatusHint(ctx, check)
 	logStatusChange(ctx, check, check.Status, newStatus, result, nil)
 
 	if wasStale {
@@ -1135,14 +1138,95 @@ func (s *Service) holdForValidatingAncestor(
 	return s.hardAncestorGatesConfirmation(ctx, check, now)
 }
 
-// publishStatusHint emits the immediate `checks` live hint when the visible
-// check status flipped — dashboards must show a transition within ~2s, so it
-// bypasses the coalescing window. No-op when the status is unchanged.
-func (s *Service) publishStatusHint(ctx context.Context, orgUID, checkUID string, statusChanged bool) {
-	if !statusChanged {
+// publishStatusHints announces what this result changed: the visible status of
+// the check, whose previous value check still holds, or else the status of its
+// newest result.
+func (s *Service) publishStatusHints(
+	ctx context.Context, check *models.Check, result *models.Result,
+	newStatus models.CheckStatus, resultStatus models.ResultStatus,
+) {
+	if check.Status != newStatus {
+		s.publishStatusHint(ctx, check)
+
 		return
 	}
-	s.rt.PublishImmediate(ctx, orgUID, checkUID, realtime.KindChecks)
+
+	// A passing result on a check that is up follows another passing one:
+	// nothing to look up on the path nearly every run of every check takes.
+	if newStatus == models.CheckStatusUp && resultStatus == models.ResultStatusUp {
+		return
+	}
+
+	s.publishResultStatusHint(ctx, check, result, resultStatus)
+}
+
+// publishStatusHint emits the immediate `status` live hint when the visible
+// check status flipped: dashboards must show a transition within ~2s, so it
+// bypasses the coalescing window.
+func (s *Service) publishStatusHint(ctx context.Context, check *models.Check) {
+	s.rt.PublishImmediate(ctx, check.OrganizationUID, check.UID, realtime.KindCheckStatusChanged)
+}
+
+// publishResultStatusHint emits the `status` live hint when this result has
+// another status than the one before it in the same region, while the check's own
+// status did not move: a check that stays down and goes from `down` to `error`.
+// Clients that skip `results` hints have no other way to hear about it.
+//
+// Per region, because the regions of a split check answer differently on every
+// round without anything changing. Best-effort, like every hint.
+func (s *Service) publishResultStatusHint(
+	ctx context.Context, check *models.Check, result *models.Result, status models.ResultStatus,
+) {
+	if s.rt == nil || !status.IsRealForFreshness() {
+		return
+	}
+
+	previous, err := s.previousResultStatus(ctx, result)
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to read the previous result's status",
+			"checkUID", check.UID, "error", err)
+
+		return
+	}
+
+	if previous != nil && *previous != status {
+		s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindCheckStatusChanged)
+	}
+}
+
+// previousResultStatus returns the status of the newest real result before this
+// one in the same region, nil when there is none.
+func (s *Service) previousResultStatus(ctx context.Context, result *models.Result) (*models.ResultStatus, error) {
+	query := s.db.DB().NewSelect().
+		Model((*models.Result)(nil)).
+		Column("status").
+		Where("organization_uid = ?", result.OrganizationUID).
+		Where("check_uid = ?", result.CheckUID).
+		Where("period_type = 'raw'").
+		Where("period_start <= ?", result.PeriodStart).
+		Where("uid <> ?", result.UID).
+		Where("status IN (?)", bun.List(models.RealResultStatuses())).
+		Order("period_start DESC").
+		Limit(1)
+
+	if result.Region == nil {
+		query = query.Where("region IS NULL")
+	} else {
+		query = query.Where("region = ?", *result.Region)
+	}
+
+	var status models.ResultStatus
+
+	err := query.Scan(ctx, &status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil //nolint:nilnil // documented "no previous result" signal
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("select previous result: %w", err)
+	}
+
+	return &status, nil
 }
 
 // deriveIncidentClocks computes the FirstFailureAt and

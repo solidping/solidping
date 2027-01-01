@@ -56,6 +56,18 @@ interface ServerMessage {
   title?: string;
 }
 
+/** What can change about a check. Asked for by name: without `kinds` the server
+ * answers with the older `checks` and `results` (deprecated) instead. A server
+ * older than v0.82 ignores the field and sends those, which LiveEventsContext
+ * still maps. */
+const CHECK_KINDS = ["created", "updated", "deleted", "status_changed", "result_added"] as const;
+
+/** Kinds sent with a subscribe. The other entities have a single kind. */
+const SUBSCRIBE_KINDS: Partial<Record<LiveEntity, readonly string[]>> = {
+  checks: CHECK_KINDS,
+  check: [...CHECK_KINDS, "incidents"],
+};
+
 const LIVE_ENTITIES: readonly LiveEntity[] = [
   "check",
   "checks",
@@ -210,8 +222,12 @@ export function connectLiveSocket(
 
   const send = (scope: LiveScope, action: "subscribe" | "unsubscribe") => {
     if (!activeSocket) return; // not authenticated yet — drop; onOpen replays scopes
-    const payload: Record<string, string> = { type: action, entity: scope.entity };
+    const payload: { type: string; entity: LiveEntity; uid?: string; kinds?: readonly string[] } = {
+      type: action,
+      entity: scope.entity,
+    };
     if (scope.uid) payload.uid = scope.uid;
+    if (action === "subscribe") payload.kinds = SUBSCRIBE_KINDS[scope.entity];
     activeSocket.send(JSON.stringify(payload));
   };
 

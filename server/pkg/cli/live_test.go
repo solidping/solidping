@@ -72,11 +72,12 @@ func newLiveServer(t *testing.T) *liveServer {
 		}
 
 		var msg struct {
-			Type   string `json:"type"`
-			Entity string `json:"entity"`
+			Type   string   `json:"type"`
+			Entity string   `json:"entity"`
+			Kinds  []string `json:"kinds"`
 		}
 		_ = json.Unmarshal(data, &msg)
-		ls.subscribe <- msg.Type + ":" + msg.Entity
+		ls.subscribe <- msg.Type + ":" + msg.Entity + ":" + strings.Join(msg.Kinds, ",")
 
 		_ = conn.Write(ctx, websocket.MessageText, []byte(`{"type":"subscribed","entity":"`+msg.Entity+`"}`))
 
@@ -169,7 +170,7 @@ func TestWatchSubscribesAndRefetchesOnHints(t *testing.T) {
 	cancel, done := startWatch(t, testWatchConfig(ls.srv.URL, &refreshes, out))
 
 	conn := ls.next(t)
-	require.Equal(t, "subscribe:checks", <-ls.subscribe)
+	require.Equal(t, "subscribe:checks:created,updated,deleted,status_changed,result_added", <-ls.subscribe)
 	require.Equal(t, "Bearer tok", ls.auth.Load())
 
 	// Initial draw after subscribe.

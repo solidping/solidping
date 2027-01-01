@@ -645,7 +645,7 @@ func TestServe_DefaultSilent_NoSubscriptionsReceivesNoUpdate(t *testing.T) {
 	_ = readJSON[helloFrame](t, conn)
 	fr := newFrameReader(t, conn)
 
-	fx.pub.PublishImmediate(t.Context(), org.UID, check.UID, realtime.KindResults, realtime.KindChecks)
+	fx.pub.PublishImmediate(t.Context(), org.UID, check.UID, realtime.KindResultAdded, realtime.KindChecks)
 
 	fr.expectNoMessage(t, 500*time.Millisecond)
 }
@@ -672,11 +672,11 @@ func TestServe_SubscribeCheckThenUpdateOnMatchingCheckOnly(t *testing.T) {
 	fr := newFrameReader(t, conn)
 
 	// Activity on the other check must not arrive.
-	fx.pub.PublishImmediate(t.Context(), org.UID, other.UID, realtime.KindResults)
+	fx.pub.PublishImmediate(t.Context(), org.UID, other.UID, realtime.KindResultAdded)
 	fr.expectNoMessage(t, 300*time.Millisecond)
 
 	// Activity on the watched check arrives.
-	fx.pub.PublishImmediate(t.Context(), org.UID, watched.UID, realtime.KindResults)
+	fx.pub.PublishImmediate(t.Context(), org.UID, watched.UID, realtime.KindResultAdded)
 	var upd updateFrame
 	fr.nextJSON(t, &upd)
 	r.Equal("update", upd.Type)
@@ -836,9 +836,9 @@ func TestServe_StormCollapseWildcardReachesPerCheckSubscriber(t *testing.T) {
 	// the publisher collapses to the wildcard, then confirm the watched
 	// check's subscriber still gets the update.
 	for i := 0; i < realtime.CollapseCheckUids+5; i++ {
-		fx.pub.Publish(t.Context(), org.UID, "storm-check", realtime.KindResults)
+		fx.pub.Publish(t.Context(), org.UID, "storm-check", realtime.KindResultAdded)
 	}
-	fx.pub.PublishImmediate(t.Context(), org.UID, watched.UID, realtime.KindResults)
+	fx.pub.PublishImmediate(t.Context(), org.UID, watched.UID, realtime.KindResultAdded)
 
 	upd := readJSON[updateFrame](t, conn)
 	r.Equal("update", upd.Type)
