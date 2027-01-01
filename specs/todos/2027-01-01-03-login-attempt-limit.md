@@ -49,6 +49,6 @@ What exists does not replace it:
 - `server/internal/app`: the answer is `429` with `Retry-After`, and a changing `X-Forwarded-For` from an undeclared proxy gives no fresh budget.
 - `web/dash0/e2e`: the message on the sign-in page. The suites sign in many times as the same user: check that they stay under the limit.
 
-## Open questions
+## Resolved open questions
 
-1. **May somebody block the password sign-in of a colleague by spending the account budget on purpose?** Recommended: yes, for at most 1 hour, and only with guesses from 10 addresses or more. The person still has the password reset, a passkey or single sign-on. Without that budget, a botnet has no limit at all.
+1. **May somebody block the password sign-in of a colleague by spending the account budget on purpose?** Yes, accept it: keep the account budget (100 failed sign-ins in 1 hour), which blocks the password sign-in for at most 1 hour and only with guesses from 10 addresses or more. The password reset, passkeys and single sign-on must keep working for that person. (autopilot: recommended answer)
