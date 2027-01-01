@@ -66,8 +66,8 @@ Wrong passwords are counted per account, whether the email address or the userna
 | One account, from one client IP | 10 wrong passwords in 15 minutes |
 | One account, from any address | 100 wrong passwords in 1 hour |
 
-- Past either limit, the sign-in answers `429 RATE_LIMITED` with a `Retry-After` header. The right password is refused too, and LDAP is not contacted. An account that does not exist gets the same answers.
-- The sign-in opens again once 15 minutes (or 1 hour) have passed since the last password that was checked. Attempts refused in between do not extend the wait.
+- Past either limit, the sign-in answers `429 RATE_LIMITED` with a `Retry-After` header. The right password is refused too, and LDAP is not contacted. An account that does not exist gets the same answers, and so does another spelling of the same identifier (case, spaces, accents, invisible characters).
+- Each limit has a fixed window, which starts at the first wrong password it counts. The sign-in opens again when that window ends. Neither refused attempts nor right passwords extend it.
 - Signing in with the right password does not count. It also gives the client IP its 10 attempts back.
 - Resetting the password opens the sign-in at once. Passkeys, single sign-on and open sessions are never blocked.
 - Someone can spend the second limit on purpose to block the password sign-in of a colleague, from at least 10 addresses and for an hour at most after they stop. The password reset, passkeys and single sign-on keep working for that person.
