@@ -32,13 +32,13 @@ of how many dashboard tabs or subscriptions are open. Single-node SQLite
 deployments get the same behavior through in-process channels.
 
 Each client decides what a hint is worth refetching. The dashboard's **checks
-list** refreshes immediately on a status transition (`checks`), but not on
-every individual result (`results`) — a busy organization writes results
+list** refreshes immediately on a status transition (`status_changed`), but not on
+every individual result (`result_added`) — a busy organization writes results
 continuously, and refetching the whole list per result costs far more than it
 buys. Per-run detail on that page (the latency cell, "last checked") instead
 refreshes on the page's own 10-second poll, while result-derived views (a
 check's result history and availability charts) still refresh straight off the
-`results` hint.
+`result_added` hint.
 
 High-volume kinds (results, jobs) are coalesced server-side to at most about
 one hint per organization per second per instance; status transitions and
@@ -64,13 +64,54 @@ whole org; subscribing to one `check` narrows that down to a single entity,
 which is what a check detail page wants instead of refetching on every other
 check's activity.
 
+### Choose the kinds you receive
+
+*Since v0.82.* Add `kinds` to a `check` or `checks` subscription to receive only
+those changes:
+
+```json
+{"type":"subscribe","entity":"checks","kinds":["created","updated","deleted","status_changed"]}
+```
+
+| Kind | Sent when |
+|---|---|
+| `created` | A check is added, by hand, by an import or as a copy. |
+| `updated` | A check is edited, renamed, paused or resumed. |
+| `deleted` | A check is deleted. |
+| `status_changed` | The status of a check changes, or its newest result has another status than the one before (a check that stays down and goes from `down` to `error`). |
+| `result_added` | A new result was recorded, whether anything changed or not. |
+| `incidents` | An incident of the check changed. For a `check` subscription only. |
+| `results` | Deprecated: the former name of `result_added`. |
+
+With the first four kinds, a client that shows the current state (a wall
+display, a menu bar icon) receives nothing but pings while no check changes,
+however many checks run. Add a separate `incidents` subscription to follow
+incidents.
+
+The ack echoes the filter: `{"type":"subscribed","entity":"checks","kinds":["created","deleted","status_changed","updated"]}`.
+A server older than v0.82 ignores `kinds`, acks without it, and sends every
+hint. A kind that the scope does not have is refused with `VALIDATION_ERROR`.
+Subscribing again to the same scope replaces its filter.
+
+Without `kinds`, a subscription receives `results` for a new result and `checks`
+for any other change, never the kinds that replace them.
+
+:::warning `results` is deprecated
+A later version removes `results`. Until then it is sent to the subscriptions that
+ask for it and to those without `kinds`. Send `kinds`, and ask for `result_added`
+if you follow the results.
+:::
+
+A hint is advisory, so a client that filters should still read everything once in
+a while: once an hour is enough.
+
 Server replies:
 
 | Message | Meaning |
 |---|---|
 | `{"type":"hello","protocol":2}` | Auth accepted. |
-| `{"type":"subscribed","entity":...,"uid":...}` | Subscription ack (duplicate subscribes are idempotent — always acked, never an error). |
-| `{"type":"update","entity":"check","uid":"...","kinds":["results"]}` | The subscribed check changed; `kinds` narrows which query roots to invalidate (empty/missing = "all"). |
+| `{"type":"subscribed","entity":...,"uid":...,"kinds":[...]}` | Subscription ack, with the `kinds` filter if there is one (duplicate subscribes are idempotent — always acked, never an error). |
+| `{"type":"update","entity":"check","uid":"...","kinds":["status_changed"]}` | The subscribed check changed; `kinds` narrows which query roots to invalidate (empty/missing = "all"). |
 | `{"type":"update","entity":"checks"}` (etc.) | The subscribed collection changed. |
 | `{"type":"resync"}` | Bus transport gap: invalidate every currently subscribed scope once. |
 | `{"type":"error","code":"...","title":"...","entity":...,"uid":...}` | Per-message failure (`NOT_FOUND`, `VALIDATION_ERROR`, `CONCURRENCY_LIMITED`). The socket stays open. |
@@ -152,13 +193,13 @@ websocat -H="Authorization: Bearer $TOKEN" \
 Then subscribe to whatever you're interested in:
 
 ```json
-{"type":"subscribe","entity":"checks"}
+{"type":"subscribe","entity":"checks","kinds":["status_changed","result_added"]}
 ```
 
 ```text
 {"type":"hello","protocol":2}
-{"type":"subscribed","entity":"checks"}
-{"type":"update","entity":"checks","kinds":["results"]}
+{"type":"subscribed","entity":"checks","kinds":["result_added","status_changed"]}
+{"type":"update","entity":"checks","kinds":["result_added"]}
 ```
 
 From browser JavaScript, pass the token via the subprotocol list instead of a

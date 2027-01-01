@@ -217,7 +217,7 @@ describe("LiveRegistry scope-accurate invalidation", () => {
     expect(staleKeys(client)).toContain(JSON.stringify(["checks", "infinite", ORG, {}]));
   });
 
-  it("a 'checks' kind hint (status transition) invalidates the infinite checks list", () => {
+  it("a 'status_changed' hint (status transition) invalidates the infinite checks list", () => {
     const { client, conn, registry } = setup();
     registry.addScope({ entity: "checks" });
     registry.start();
@@ -226,13 +226,13 @@ describe("LiveRegistry scope-accurate invalidation", () => {
     client.getQueryCache().getAll().forEach((q) => client.resetQueries({ queryKey: q.queryKey }));
 
     vi.advanceTimersByTime(LIVE_INVALIDATE_MIN_INTERVAL_MS);
-    conn.update({ entity: "checks" }, ["checks"]);
+    conn.update({ entity: "checks" }, ["status_changed"]);
     expect(staleKeys(client)).toContain(JSON.stringify(["checks", "infinite", ORG, {}]));
   });
 
-  it("a 'checks' kind hint also invalidates check-stats", () => {
+  it("a 'status_changed' hint also invalidates check-stats", () => {
     // Spec 2026-09-01-01: check-stats gates the dashboard's empty-org
-    // onboarding hero. An MCP- or API-created check publishes kind "checks"
+    // onboarding hero. An MCP- or API-created check publishes kind "created"
     // (a real membership transition), so that hint must refresh the stats
     // query too — otherwise the hero can sit over a non-empty org for up to
     // LIVE_LAZY_POLL_MS (5 minutes) waiting on the lazy safety-net poll.
@@ -244,11 +244,17 @@ describe("LiveRegistry scope-accurate invalidation", () => {
     client.getQueryCache().getAll().forEach((q) => client.resetQueries({ queryKey: q.queryKey }));
 
     vi.advanceTimersByTime(LIVE_INVALIDATE_MIN_INTERVAL_MS);
-    conn.update({ entity: "checks" }, ["checks"]);
+    conn.update({ entity: "checks" }, ["status_changed"]);
     expect(staleKeys(client)).toContain(JSON.stringify(["check-stats", ORG]));
   });
 
   it.each([
+    ["created", true],
+    ["updated", true],
+    ["deleted", true],
+    ["status_changed", true],
+    ["result_added", false],
+    // The names of a server older than v0.82.
     ["checks", true],
     ["results", false],
   ])("a '%s' kind hint invalidating the recent failures: %s", (kind, stale) => {
@@ -266,7 +272,7 @@ describe("LiveRegistry scope-accurate invalidation", () => {
     expect(staleKeys(client).includes(JSON.stringify(["recent-failures", ORG, {}]))).toBe(stale);
   });
 
-  it("a 'checks' kind hint also invalidates the onboarding progress", () => {
+  it("a 'status_changed' hint also invalidates the onboarding progress", () => {
     // Spec 2026-12-16-10: a check created from another tab or through the
     // API must tick the getting-started guide's "check" step.
     const { client, conn, registry } = setup();
@@ -277,11 +283,11 @@ describe("LiveRegistry scope-accurate invalidation", () => {
     client.getQueryCache().getAll().forEach((q) => client.resetQueries({ queryKey: q.queryKey }));
 
     vi.advanceTimersByTime(LIVE_INVALIDATE_MIN_INTERVAL_MS);
-    conn.update({ entity: "checks" }, ["checks"]);
+    conn.update({ entity: "checks" }, ["status_changed"]);
     expect(staleKeys(client)).toContain(JSON.stringify(["onboarding-progress", ORG]));
   });
 
-  it("a 'checks' kind hint also invalidates the check groups", () => {
+  it("a 'status_changed' hint also invalidates the check groups", () => {
     // Spec 2026-09-25-02: a group's status is rolled up from its members, so
     // a member going stale (a region went dark) must repaint the group row
     // too — otherwise the group keeps reading up over members nobody measures.
@@ -293,13 +299,13 @@ describe("LiveRegistry scope-accurate invalidation", () => {
     client.getQueryCache().getAll().forEach((q) => client.resetQueries({ queryKey: q.queryKey }));
 
     vi.advanceTimersByTime(LIVE_INVALIDATE_MIN_INTERVAL_MS);
-    conn.update({ entity: "checks" }, ["checks"]);
+    conn.update({ entity: "checks" }, ["status_changed"]);
     expect(staleKeys(client)).toContain(JSON.stringify(["checkGroups", ORG]));
   });
 
-  it("a 'results' kind hint does NOT invalidate check-stats", () => {
+  it("a 'result_added' hint does NOT invalidate check-stats", () => {
     // The negative guard for the layer-3 constraint: check-stats must be
-    // reachable only through the "checks" kind, never through "results" —
+    // reachable only through a change of a check, never through "result_added" —
     // that firehose (check workers write results continuously) is exactly
     // what spec 2026-08-09-07 keeps away from org-wide refetches, and
     // wiring check-stats to it would reproduce the same request-rate
@@ -312,7 +318,7 @@ describe("LiveRegistry scope-accurate invalidation", () => {
     client.getQueryCache().getAll().forEach((q) => client.resetQueries({ queryKey: q.queryKey }));
 
     vi.advanceTimersByTime(LIVE_INVALIDATE_MIN_INTERVAL_MS);
-    conn.update({ entity: "checks" }, ["results"]);
+    conn.update({ entity: "checks" }, ["result_added"]);
     expect(staleKeys(client)).not.toContain(JSON.stringify(["check-stats", ORG]));
   });
 
@@ -330,7 +336,7 @@ describe("LiveRegistry scope-accurate invalidation", () => {
     client.getQueryCache().getAll().forEach((q) => client.resetQueries({ queryKey: q.queryKey }));
 
     vi.advanceTimersByTime(LIVE_INVALIDATE_MIN_INTERVAL_MS);
-    conn.update({ entity: "check", uid: "uid-1" }, ["results"]);
+    conn.update({ entity: "check", uid: "uid-1" }, ["result_added"]);
     const stale = staleKeys(client);
     // results for uid-1 (nested checkUid) invalidated, uid-2's left alone.
     expect(stale).toContain(JSON.stringify(["results", ORG, { checkUid: "uid-1" }]));
@@ -338,7 +344,7 @@ describe("LiveRegistry scope-accurate invalidation", () => {
     expect(stale).not.toContain(JSON.stringify(["check", ORG, "uid-2"]));
   });
 
-  it("a 'results' kind update on a check scope also invalidates that check's own detail query", () => {
+  it("a 'result_added' update on a check scope also invalidates that check's own detail query", () => {
     // realtime.KindChecks is published only on an actual status transition;
     // a plain result write (the common, steady-state case) publishes only
     // kind "results" — so the check's own detail query (which embeds
@@ -353,19 +359,19 @@ describe("LiveRegistry scope-accurate invalidation", () => {
     client.getQueryCache().getAll().forEach((q) => client.resetQueries({ queryKey: q.queryKey }));
 
     vi.advanceTimersByTime(LIVE_INVALIDATE_MIN_INTERVAL_MS);
-    conn.update({ entity: "check", uid: "uid-1" }, ["results"]);
+    conn.update({ entity: "check", uid: "uid-1" }, ["result_added"]);
     const stale = staleKeys(client);
     expect(stale).toContain(JSON.stringify(["check", ORG, "uid-1"]));
     expect(stale).not.toContain(JSON.stringify(["check", ORG, "uid-2"]));
   });
 
-  it("a 'results' kind update on the checks collection scope does NOT invalidate the checks list", () => {
+  it("a 'result_added' update on the checks collection scope does NOT invalidate the checks list", () => {
     // Spec 2026-08-09-07: check workers write results continuously, so this
     // hint arrives essentially without pause; refetching the org's whole
     // checks list (lastResult embedded for every check) on each one is what
     // made one open tab worth ~0.5 list requests per second. Result-derived
     // caches still refresh here; the list itself refreshes on a real status
-    // transition (kind "checks") and on its own CHECKS_LIST_POLL_MS poll.
+    // transition (kind "status_changed") and on its own CHECKS_LIST_POLL_MS poll.
     const { client, conn, registry } = setup();
     registry.addScope({ entity: "checks" });
     registry.start();
@@ -374,7 +380,7 @@ describe("LiveRegistry scope-accurate invalidation", () => {
     client.getQueryCache().getAll().forEach((q) => client.resetQueries({ queryKey: q.queryKey }));
 
     vi.advanceTimersByTime(LIVE_INVALIDATE_MIN_INTERVAL_MS);
-    conn.update({ entity: "checks" }, ["results"]);
+    conn.update({ entity: "checks" }, ["result_added"]);
     const stale = staleKeys(client);
     expect(stale).not.toContain(JSON.stringify(["checks", ORG, { limit: 1000 }]));
     expect(stale).not.toContain(JSON.stringify(["checks", "infinite", ORG, {}]));
@@ -469,7 +475,7 @@ describe("LiveRegistry hint damping (refetch storm protection)", () => {
   it("the first hint after a quiet period invalidates immediately", () => {
     const { client, conn } = liveChecksScope();
 
-    conn.update({ entity: "checks" }, ["results"]);
+    conn.update({ entity: "checks" }, ["result_added"]);
     expect(staleKeys(client)).toContain(
       JSON.stringify(["checkAvailability", ORG, "uid-1", ["24h"], undefined]),
     );
@@ -479,16 +485,16 @@ describe("LiveRegistry hint damping (refetch storm protection)", () => {
     const { client, conn } = liveChecksScope();
     const invalidate = vi.spyOn(client, "invalidateQueries");
 
-    conn.update({ entity: "checks" }, ["results"]); // immediate — starts cooldown
+    conn.update({ entity: "checks" }, ["result_added"]); // immediate — starts cooldown
     expect(invalidate).toHaveBeenCalledTimes(1);
     resetAll(client);
 
     // The ~1 s server flush cadence: hints keep arriving inside the cooldown.
-    conn.update({ entity: "checks" }, ["results"]);
+    conn.update({ entity: "checks" }, ["result_added"]);
     vi.advanceTimersByTime(1_000);
-    conn.update({ entity: "checks" }, ["results"]);
+    conn.update({ entity: "checks" }, ["result_added"]);
     vi.advanceTimersByTime(1_000);
-    conn.update({ entity: "checks" }, ["results"]);
+    conn.update({ entity: "checks" }, ["result_added"]);
     expect(invalidate).toHaveBeenCalledTimes(1); // nothing yet — all damped
     expect(staleKeys(client)).toEqual([]);
 
@@ -519,7 +525,7 @@ describe("LiveRegistry hint damping (refetch storm protection)", () => {
     // Two different kinds inside the cooldown — the deferred invalidation
     // must cover both kinds' roots.
     conn.update({ entity: "check", uid: "uid-1" }, ["incidents"]);
-    conn.update({ entity: "check", uid: "uid-1" }, ["results"]);
+    conn.update({ entity: "check", uid: "uid-1" }, ["result_added"]);
     expect(staleKeys(client)).toEqual([]);
 
     vi.advanceTimersByTime(LIVE_INVALIDATE_MIN_INTERVAL_MS);
@@ -531,10 +537,10 @@ describe("LiveRegistry hint damping (refetch storm protection)", () => {
   it("an empty-kinds ('all') hint during the cooldown subsumes pending kinds", () => {
     const { client, conn } = liveChecksScope();
 
-    conn.update({ entity: "checks" }, ["checks"]); // immediate
+    conn.update({ entity: "checks" }, ["status_changed"]); // immediate
     resetAll(client);
 
-    conn.update({ entity: "checks" }, ["checks"]);
+    conn.update({ entity: "checks" }, ["status_changed"]);
     conn.update({ entity: "checks" }, []); // "all"
     vi.advanceTimersByTime(LIVE_INVALIDATE_MIN_INTERVAL_MS);
 
@@ -548,14 +554,14 @@ describe("LiveRegistry hint damping (refetch storm protection)", () => {
   it("a hint after the cooldown expires quietly is immediate again", () => {
     const { client, conn } = liveChecksScope();
 
-    conn.update({ entity: "checks" }, ["results"]); // immediate
+    conn.update({ entity: "checks" }, ["result_added"]); // immediate
     resetAll(client);
 
     // Quiet period: cooldown passes with no further hints, no timer pending.
     vi.advanceTimersByTime(LIVE_INVALIDATE_MIN_INTERVAL_MS);
     expect(staleKeys(client)).toEqual([]);
 
-    conn.update({ entity: "checks" }, ["results"]);
+    conn.update({ entity: "checks" }, ["result_added"]);
     expect(staleKeys(client)).toContain(
       JSON.stringify(["checkAvailability", ORG, "uid-1", ["24h"], undefined]),
     );
@@ -564,7 +570,7 @@ describe("LiveRegistry hint damping (refetch storm protection)", () => {
   it("onSubscribed catch-up stays immediate even during a hint cooldown", () => {
     const { client, conn } = liveChecksScope();
 
-    conn.update({ entity: "checks" }, ["results"]); // immediate — cooldown running
+    conn.update({ entity: "checks" }, ["result_added"]); // immediate — cooldown running
     resetAll(client);
 
     // A resubscribe ack (e.g. after a reconnect replay) must not be damped.
@@ -575,7 +581,7 @@ describe("LiveRegistry hint damping (refetch storm protection)", () => {
   it("resync stays immediate even during a hint cooldown", () => {
     const { client, conn } = liveChecksScope();
 
-    conn.update({ entity: "checks" }, ["results"]); // immediate — cooldown running
+    conn.update({ entity: "checks" }, ["result_added"]); // immediate — cooldown running
     resetAll(client);
 
     conn.resync();
@@ -586,8 +592,8 @@ describe("LiveRegistry hint damping (refetch storm protection)", () => {
     const { client, conn } = liveChecksScope();
     const invalidate = vi.spyOn(client, "invalidateQueries");
 
-    conn.update({ entity: "checks" }, ["results"]); // immediate (1)
-    conn.update({ entity: "checks" }, ["results"]); // damped — deferred scheduled
+    conn.update({ entity: "checks" }, ["result_added"]); // immediate (1)
+    conn.update({ entity: "checks" }, ["result_added"]); // damped — deferred scheduled
     conn.subscribed({ entity: "checks" }); // catch-up (2) — clears the deferred work
 
     vi.advanceTimersByTime(LIVE_INVALIDATE_MIN_INTERVAL_MS * 2);
@@ -597,9 +603,9 @@ describe("LiveRegistry hint damping (refetch storm protection)", () => {
   it("stop() cancels pending deferred invalidations", () => {
     const { client, conn, registry } = liveChecksScope();
 
-    conn.update({ entity: "checks" }, ["results"]); // immediate
+    conn.update({ entity: "checks" }, ["result_added"]); // immediate
     resetAll(client);
-    conn.update({ entity: "checks" }, ["results"]); // damped — deferred scheduled
+    conn.update({ entity: "checks" }, ["result_added"]); // damped — deferred scheduled
 
     registry.stop();
     vi.advanceTimersByTime(LIVE_INVALIDATE_MIN_INTERVAL_MS * 2);
@@ -617,7 +623,7 @@ describe("LiveRegistry hint damping (refetch storm protection)", () => {
     vi.advanceTimersByTime(LIVE_INVALIDATE_MIN_INTERVAL_MS);
     client.getQueryCache().getAll().forEach((q) => client.resetQueries({ queryKey: q.queryKey }));
 
-    conn.update({ entity: "checks" }, ["results"]); // starts checks' cooldown
+    conn.update({ entity: "checks" }, ["result_added"]); // starts checks' cooldown
     client.getQueryCache().getAll().forEach((q) => client.resetQueries({ queryKey: q.queryKey }));
 
     // incidents' first hint is untouched by checks' running cooldown.

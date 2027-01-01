@@ -6,7 +6,6 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/url"
 	"path"
@@ -20,6 +19,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/handlers/files"
 	"github.com/fclairamb/solidping/server/internal/handlers/statuspageassets"
 	"github.com/fclairamb/solidping/server/internal/handlers/statuspages"
+	"github.com/fclairamb/solidping/server/internal/httpx"
 	"github.com/fclairamb/solidping/server/internal/i18n"
 	"github.com/fclairamb/solidping/server/internal/statuspagecache"
 	"github.com/fclairamb/solidping/server/internal/statuspagekiosk"
@@ -212,12 +212,7 @@ func (s *Server) handlerWithCustomDomains(next http.Handler) http.Handler {
 // (dot-less) custom domain and fell through to the instance's own routing,
 // serving the dashboard under the customer's status hostname.
 func hostOnly(reqHost string) string {
-	host := reqHost
-	if h, _, err := net.SplitHostPort(reqHost); err == nil {
-		host = h
-	}
-
-	return strings.ToLower(strings.TrimSuffix(host, "."))
+	return httpx.HostOnly(reqHost)
 }
 
 // isReservedCustomHost reports whether a host is one of the instance's own
@@ -357,7 +352,7 @@ func serveCustomDomainUnavailable(writer http.ResponseWriter, req *http.Request,
 	// Never cached: the state flips the moment DNS is fixed or an operator
 	// clicks Verify, and a cached error page would outlive the fix.
 	writer.Header().Set("Cache-Control", "no-store")
-	writer.Header().Set("X-Robots-Tag", "noindex")
+	writer.Header().Set(headerRobotsTag, "noindex")
 	writer.WriteHeader(http.StatusServiceUnavailable)
 
 	if req.Method == http.MethodHead {
@@ -412,9 +407,8 @@ func (s *Server) serveCustomHost(writer http.ResponseWriter, req *http.Request, 
 
 	switch {
 	case reqPath == "/robots.txt":
-		// Not the status SPA: a custom domain is never solidping.io, so this
-		// is the Disallow-all robots.txt (see serveRobotsTxt).
-		_ = s.serveRobotsTxt(writer, req)
+		// Not the status SPA.
+		writeRobotsTxt(writer, robotsCustomDomain)
 	case reqPath == routeLegacyStatus0 || strings.HasPrefix(reqPath, routeLegacyStatus0+"/"):
 		// The retired prefix, on the customer's own host: a permanent redirect
 		// to the same path under /s, on the SAME host, query preserved. There
@@ -603,6 +597,12 @@ func (s *Server) serveStatus0IndexForCustomHost(
 	// On a custom domain the document origin IS the application origin, so
 	// the status-page policy matters here at least as much as on /s/.
 	s.applyStatusPageHeaders(writer, true, page.EmbedOrigins)
+
+	// The shell names the page even before the password is entered.
+	if page.Visibility != models.StatusPageVisibilityPublic {
+		writer.Header().Set(headerRobotsTag, "noindex")
+	}
+
 	writer.Header().Set("Content-Type", contentTypeHTML)
 	_, _ = writer.Write(data)
 }

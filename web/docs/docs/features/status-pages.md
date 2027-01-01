@@ -551,6 +551,10 @@ obtained on your custom domain never travels anywhere else. Everything the page
 exposes is gated behind it: the page itself, the incident history, the Atom feed,
 the summary endpoint, the badge, and the subscribe form.
 
+Search engines and other robots may read **public** pages, on SolidPing's own
+address and on a custom domain. Private and password-protected pages ask not to
+be indexed (`X-Robots-Tag: noindex`).
+
 Two things worth knowing:
 
 - **Changing the password signs everyone out immediately.** There is no separate
