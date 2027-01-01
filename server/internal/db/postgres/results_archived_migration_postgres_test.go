@@ -10,6 +10,7 @@ import (
 	"github.com/uptrace/bun"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/db/sqlbase"
 )
 
 // TestResultsArchivedColumnPG: migration 044 adds a nullable results.archived,
@@ -92,6 +93,6 @@ func TestUpsertAggregatedResultKeepsArchivedFlagPG(t *testing.T) {
 	cancel()
 
 	r.Error(s.db.RunInTx(ctx, nil, func(_ context.Context, tx bun.Tx) error {
-		return upsertAggregatedResultTx(canceledCtx, tx, rollup(nil))
+		return sqlbase.UpsertAggregatedResultTx(canceledCtx, tx, rollup(nil))
 	}))
 }

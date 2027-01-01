@@ -15,7 +15,7 @@ import (
 // the SQLite check-info test for spec 2026-08-18-07: ListResultsFilter.
 // IncludeCheckInfo joins `checks` and populates the scan-only
 // CheckSlug/CheckName columns on models.Result. This test must fail against
-// the pre-fix code (applyResultsFilter never read IncludeCheckInfo, so both
+// the pre-fix code (sqlbase.ApplyResultsFilter never read IncludeCheckInfo, so both
 // fields stayed nil regardless of the flag).
 func TestListResults_IncludeCheckInfo_Postgres(t *testing.T) {
 	t.Parallel()
