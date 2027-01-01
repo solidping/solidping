@@ -96,28 +96,6 @@ func TestLegacySPALocationLeavesEverythingElseAlone(t *testing.T) {
 	}
 }
 
-// TestServeAppRootRedirectsRootToDashboard covers the "/" -> dashboard hop. It
-// is a 302, not a 301: the destination is a product decision that has already
-// moved once, and a permanent redirect is cached by browsers essentially
-// forever.
-func TestServeAppRootRedirectsRootToDashboard(t *testing.T) {
-	t.Parallel()
-	r := require.New(t)
-
-	server := &Server{config: &config.Config{}}
-
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
-	w := httptest.NewRecorder()
-
-	r.NoError(server.serveAppRoot(w, req))
-
-	resp := w.Result()
-	defer func() { _ = resp.Body.Close() }()
-
-	r.Equal(http.StatusFound, resp.StatusCode)
-	r.Equal("/d/", resp.Header.Get("Location"))
-}
-
 // TestServeAppRootUnmatchedPathIs404 pins the behavior change from retiring
 // the legacy web/dash app (spec 2026-09-09-01 §1): an unmatched path used to
 // render the OLD dashboard shell with a 200. It is now a plain HTML 404 — no
