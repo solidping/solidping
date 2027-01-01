@@ -120,6 +120,39 @@ func EvaluationsSince(
 	return rows, nil
 }
 
+// NewestSignalSince returns the newest inbound signal of a check received after
+// an instant, nil when there is none. It leaves out the signal exceptUID, those
+// received during a maintenance and those whose status is in ignored.
+func NewestSignalSince(
+	ctx context.Context, idb bun.IDB, check *models.Check, since time.Time, exceptUID string,
+	ignored ...models.ResultStatus,
+) (*models.Result, error) {
+	signal := new(models.Result)
+
+	err := idb.NewSelect().
+		Model(signal).
+		Where("organization_uid = ?", check.OrganizationUID).
+		Where("check_uid = ?", check.UID).
+		Where("period_type = ?", models.PeriodTypeRaw).
+		Where("period_start > ?", since.UTC()).
+		Where("worker_uid IS NULL").
+		Where("maintenance = ?", false).
+		Where("CAST(uid AS text) <> ?", exceptUID).
+		Where("status NOT IN (?)", bun.List(ignored)).
+		Order("period_start DESC").
+		Limit(1).
+		Scan(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil //nolint:nilnil // documented "no such signal" answer
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("find the newest signal: %w", err)
+	}
+
+	return signal, nil
+}
+
 // DeleteResults deletes raw rows of a check.
 func DeleteResults(ctx context.Context, idb bun.IDB, check *models.Check, uids []string) error {
 	if _, err := idb.NewDelete().

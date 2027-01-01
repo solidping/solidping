@@ -117,6 +117,18 @@ func SignalSince(missed, signal *models.Result, lastBeatAt *time.Time) bool {
 	return lastBeatAt != nil && (known == nil || lastBeatAt.Unix() != known.Unix())
 }
 
+// KnownSignal is the last signal an evaluation knew of when it wrote a missed
+// row: its time, to the second, and its uid. Both are empty without one.
+func KnownSignal(missed *models.Result) (time.Time, string) {
+	uid, _ := missed.Output[KeyLastSignalResultUID].(string)
+
+	if at := parseTime(missed.Output, KeyLastSignalAt); at != nil {
+		return *at, uid
+	}
+
+	return time.Time{}, uid
+}
+
 func parseTime(output models.JSONMap, key string) *time.Time {
 	raw, ok := output[key].(string)
 	if !ok {

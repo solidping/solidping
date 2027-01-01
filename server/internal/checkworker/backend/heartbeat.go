@@ -221,28 +221,51 @@ func (b *DirectBackend) resumeDeadline(ctx context.Context, job *models.CheckJob
 	resumed := *job
 	resumed.Check = check
 
-	signal := newest
-
 	if newest.Output[heartbeatschedule.KeyDeadlineAt] != nil {
 		if check.LastResultAt == nil || check.LastResultAt.Before(newest.PeriodStart) {
-			if err = b.settleMissed(ctx, &resumed, newest); err != nil {
-				return fmt.Errorf("resume the evaluation: %w", err)
-			}
-
-			return nil
+			err = b.settleMissed(ctx, &resumed, newest)
+		} else if check.Status == models.CheckStatusDown {
+			err = b.followSignals(ctx, &resumed, newest)
 		}
 
-		if signal, err = b.signalSince(ctx, job, newest); err != nil {
-			return err
+		if err != nil {
+			return fmt.Errorf("resume the evaluation: %w", err)
 		}
+
+		return nil
 	}
 
-	if signal != nil && signal.Status != nil && *signal.Status == int(models.ResultStatusUp) &&
-		!signal.Maintenance && check.Status == models.CheckStatusDown {
-		b.processIncidents(ctx, &resumed, signal)
+	if check.Status != models.CheckStatusDown || newest.Status == nil {
+		return nil
+	}
+
+	if *newest.Status != int(models.ResultStatusUp) {
+		return b.resumeRetracted(ctx, &resumed, newest)
+	}
+
+	if !newest.Maintenance {
+		b.processIncidents(ctx, &resumed, newest)
 	}
 
 	return nil
+}
+
+// resumeRetracted closes the incident of a missed row that newest, a signal
+// that closes nothing itself, deleted before the incident opened. That row was
+// written after the signal arrived: an onset older than the newest row is one
+// that the retention deleted.
+func (b *DirectBackend) resumeRetracted(ctx context.Context, job *models.CheckJob, newest *models.Result) error {
+	onset, err := b.incidentSvc.OpenOnset(ctx, job.Check)
+	if err != nil {
+		return fmt.Errorf("read the onset of the incident: %w", err)
+	}
+
+	if onset == nil || onset.Output[heartbeatschedule.KeyDeadlineAt] == nil ||
+		!onset.PeriodStart.After(newest.PeriodStart) {
+		return nil
+	}
+
+	return b.followSignals(ctx, job, onset)
 }
 
 // settleMissed opens the incident of a missed row, then lets a signal recorded
@@ -261,20 +284,27 @@ func (b *DirectBackend) settleMissed(ctx context.Context, job *models.CheckJob, 
 		return fmt.Errorf("process the missed row: %w", err)
 	}
 
-	signal, err := b.signalSince(ctx, job, missed)
-	if err != nil || signal == nil || signal.Status == nil {
+	return b.followSignals(ctx, job, missed)
+}
+
+// followSignals gives the signals recorded since a missed row the last word on
+// its incident. Those that decide do; a run that starts and a warning only
+// close the incident when they deleted the row.
+func (b *DirectBackend) followSignals(ctx context.Context, job *models.CheckJob, missed *models.Result) error {
+	since, knownUID := heartbeatschedule.KnownSignal(missed)
+
+	decided, err := b.incidentSvc.FollowSignals(ctx, job.Check, since, knownUID)
+	if err != nil || decided {
 		return err
 	}
 
-	// A run that starts and a warning close nothing by themselves.
-	if status := models.ResultStatus(*signal.Status); status != models.ResultStatusRunning &&
-		status != models.ResultStatusWarning {
-		b.processIncidents(ctx, job, signal)
-
-		return nil
+	stands, err := b.missedStands(ctx, missed)
+	if err != nil || stands {
+		return err
 	}
 
-	if stands, err = b.missedStands(ctx, missed); err != nil || stands {
+	signal, err := b.signalSince(ctx, job, missed)
+	if err != nil || signal == nil {
 		return err
 	}
 
@@ -282,7 +312,10 @@ func (b *DirectBackend) settleMissed(ctx context.Context, job *models.CheckJob, 
 		return fmt.Errorf("withdraw the incident: %w", err)
 	}
 
-	return nil
+	// One that decides may have been recorded meanwhile.
+	_, err = b.incidentSvc.FollowSignals(ctx, job.Check, since, knownUID)
+
+	return err
 }
 
 // missedStands reports whether a missed row is still there.

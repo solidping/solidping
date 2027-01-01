@@ -656,6 +656,11 @@ func TestHeartbeatDeadline_ConcurrentSignal_Postgres(t *testing.T) {
 		t.Log(tt.name)
 		tt.run(t, base)
 	}
+
+	for _, tt := range crossedSignals() {
+		t.Log(tt.name)
+		tt.run(t, base)
+	}
 }
 
 // raceSignalAndEvaluation runs both at once, for 20 occurrences. The signal is
@@ -870,6 +875,220 @@ func TestHeartbeatDeadline_SignalInTimeRecordedAfterALateOne(t *testing.T) {
 	env.requireIncidents(t, 1, false)
 	requireSameTime(t, env.at(5, 3, 46), env.live(t).LastBeatAt)
 	requireSameTime(t, env.at(6, 3, 15), env.live(t).ExpectedAt)
+}
+
+// crossedSignal is a beat in time recorded last, after newer ones.
+type crossedSignal struct {
+	name   string
+	first  string   // recorded last, received one second before the deadline
+	newer  []string // received 1, 2… minutes after the deadline
+	script string
+	want   models.CheckStatus
+	// during: the newer ones are processed after the beat in time was recorded,
+	// in the middle of its own incident processing.
+	during bool
+}
+
+func crossedSignals() []crossedSignal {
+	const script = `return { status: value.says };`
+
+	return []crossedSignal{
+		{name: "up, then down", first: "up", newer: []string{"down"}, want: models.CheckStatusDown},
+		{name: "start, then down", first: "running", newer: []string{"down"}, want: models.CheckStatusDown},
+		{name: "warning, then down", first: "warning", newer: []string{"down"}, script: script, want: models.CheckStatusDown},
+		{name: "up, then down and start", first: "up", newer: []string{"down", "running"}, want: models.CheckStatusDown},
+		{
+			name: "start, then down and start", first: "running", newer: []string{"down", "running"},
+			want: models.CheckStatusDown,
+		},
+		{name: "start, then start", first: "running", newer: []string{"running"}, want: models.CheckStatusUp},
+		{name: "up, then start", first: "up", newer: []string{"running"}, want: models.CheckStatusUp},
+		{name: "down, then up", first: "down", newer: []string{"up"}, want: models.CheckStatusUp},
+		{name: "up, then warning", first: "up", newer: []string{"warning"}, script: script, want: models.CheckStatusWarning},
+		{name: "up, down meanwhile", first: "up", newer: []string{"down"}, want: models.CheckStatusDown, during: true},
+		{
+			name: "start, down meanwhile", first: "running", newer: []string{"down"},
+			want: models.CheckStatusDown, during: true,
+		},
+	}
+}
+
+func (tt *crossedSignal) run(t *testing.T, base *passiveEvalEnv) {
+	t.Helper()
+
+	// The evaluator takes every job that is due.
+	_, err := base.db.DB().NewDelete().Model((*models.CheckJob)(nil)).Where("1 = 1").Exec(base.ctx)
+	require.NoError(t, err)
+
+	env := newDeadlineEnv(t, base, func(check *models.Check) {
+		slug := "backup-" + uuid.NewString()[:8]
+		check.Slug, check.Name = &slug, &slug
+
+		if tt.script != "" {
+			check.Config[checkerdef.ResultScriptConfigKey] = tt.script
+		}
+	})
+	env.evaluate(t)
+
+	deadline := env.at(5, 3, 45)
+	env.goTo(deadline)
+	env.evaluate(t)
+	env.requireIncidents(t, 1, true)
+
+	send := func(beats *heartbeat.Service, status string, at time.Time) {
+		beats.SetClock(clock.NewFake(at))
+
+		data := map[string]any{"says": status}
+		if status == "warning" {
+			status = "up"
+		}
+
+		require.NoError(t, beats.ReceiveHeartbeat(
+			env.ctx, env.org.Slug, *env.check.Slug, "secret-token", status, "", 0, "test", "", "POST", data))
+	}
+	sendNewer := func() {
+		for i, status := range tt.newer {
+			send(env.beats, status, deadline.Add(time.Duration(i+1)*time.Minute))
+		}
+	}
+
+	last := env.beats
+
+	if tt.during {
+		last = heartbeat.NewService(&pausedDB{Service: env.db, hook: sendNewer}, env.svc.Jobs, nil, nil, 0)
+	} else {
+		sendNewer()
+	}
+
+	send(last, tt.first, deadline.Add(-time.Second))
+
+	env.requireFollowsTheNewest(t, tt.want)
+	require.Empty(t, env.missed(t))
+	requireSameTime(t, deadline.Add(time.Duration(len(tt.newer))*time.Minute), env.live(t).LastBeatAt)
+	requireSameTime(t, env.at(6, 3, 15), env.live(t).ExpectedAt)
+
+	// The next evaluation changes nothing.
+	env.evaluator.now = func() time.Time { return deadline.Add(10 * time.Minute) }
+	env.evaluate(t)
+	env.requireFollowsTheNewest(t, tt.want)
+}
+
+func (env *deadlineEnv) requireFollowsTheNewest(t *testing.T, want models.CheckStatus) {
+	t.Helper()
+
+	require.Equal(t, want, env.live(t).Status)
+
+	active, err := env.db.FindActiveIncidentByCheckUID(env.ctx, env.check.UID)
+	if want == models.CheckStatusDown {
+		require.NoError(t, err)
+		require.NotNil(t, active)
+
+		return
+	}
+
+	require.True(t, errors.Is(err, sql.ErrNoRows) || active == nil, "an incident stayed open")
+}
+
+// A beat in time is recorded after a newer one that says something else.
+func TestHeartbeatDeadline_SignalInTimeRecordedAfterANewerOne(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range crossedSignals() {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			base, _ := newPassiveEvalEnv(t)
+			tt.run(t, base)
+		})
+	}
+}
+
+// The beats of a heartbeat without a deadline count in the order they are
+// recorded, as before.
+func TestHeartbeatPlain_SignalRecordedAfterANewerOne(t *testing.T) {
+	t.Parallel()
+
+	base, _ := newPassiveEvalEnv(t)
+	env := newDeadlineEnv(t, base, func(check *models.Check) { check.HeartbeatSettings = models.HeartbeatSettings{} })
+
+	env.goTo(env.at(5, 3, 46))
+	env.beat(t, "down")
+	env.requireIncidents(t, 1, true)
+
+	env.beats.SetClock(clock.NewFake(env.at(5, 3, 44)))
+	env.beat(t, "up")
+	env.requireIncidents(t, 1, false)
+	require.Equal(t, models.CheckStatusUp, env.live(t).Status)
+}
+
+// The evaluator stopped after it opened the incident of a row that a start or a
+// warning had deleted meanwhile, before it looked at that signal.
+func TestHeartbeatDeadline_CrashBeforeAWithdrawal(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		status string
+		want   models.CheckStatus
+		script string
+		purged bool
+	}{
+		{name: "start", status: "running", want: models.CheckStatusUp},
+		{
+			name: "warning", status: "up", want: models.CheckStatusWarning,
+			script: `return { status: "warning" };`,
+		},
+		{
+			name: "a start after the evaluation, row deleted by the retention", status: "running",
+			want: models.CheckStatusDown, purged: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			base, ctx := newPassiveEvalEnv(t)
+			env := newDeadlineEnv(t, base, func(check *models.Check) {
+				if tt.script != "" {
+					check.Config[checkerdef.ResultScriptConfigKey] = tt.script
+				}
+			})
+			env.evaluate(t)
+
+			deadline := env.at(5, 3, 45)
+			env.goTo(deadline)
+			env.evaluate(t)
+
+			incident, err := env.db.FindActiveIncidentByCheckUID(ctx, env.check.UID)
+			require.NoError(t, err)
+
+			if tt.purged {
+				env.goTo(deadline.Add(time.Minute))
+				_, err = env.db.DB().NewDelete().Model((*models.Result)(nil)).
+					Where("uid = ?", env.missed(t)[0].UID).Exec(ctx)
+				require.NoError(t, err)
+			} else {
+				env.beats.SetClock(clock.NewFake(deadline.Add(-time.Second)))
+			}
+
+			env.beat(t, tt.status)
+
+			require.Empty(t, env.missed(t))
+
+			// As if the incident had opened after the signal was processed.
+			state := models.IncidentStateActive
+			require.NoError(t, env.db.UpdateIncident(ctx, incident.UID,
+				&models.IncidentUpdate{State: &state, ClearResolvedAt: true}))
+			require.NoError(t, env.db.UpdateCheckStatusAndClocks(
+				ctx, env.check.UID, models.CheckStatusDown, 1, nil, models.IncidentClockUpdate{}))
+
+			env.evaluator.now = func() time.Time { return deadline.Add(2 * time.Minute) }
+			env.evaluate(t)
+			env.requireFollowsTheNewest(t, tt.want)
+			require.Empty(t, env.missed(t))
+		})
+	}
 }
 
 // A late signal is processed while the incident of the missed row opens: it

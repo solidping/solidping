@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
@@ -17,17 +18,9 @@ import (
 func (s *Service) WithdrawIncident(
 	ctx context.Context, check *models.Check, onsetResultUID string, signal *models.Result,
 ) error {
-	incident, err := s.db.FindActiveIncidentByCheckUID(ctx, check.UID)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && incident == nil) {
-		return nil
-	}
-
-	if err != nil {
-		return fmt.Errorf("find active incident: %w", err)
-	}
-
-	if onsetResult(incident) != onsetResultUID {
-		return nil
+	onset, err := s.OpenOnset(ctx, check)
+	if err != nil || onset == nil || onset.UID != onsetResultUID {
+		return err
 	}
 
 	good := *signal
@@ -45,16 +38,32 @@ func (s *Service) WithdrawIncident(
 	return nil
 }
 
-// onsetResult is the uid of the result that opened an incident, or that
-// reopened it last.
-func onsetResult(incident *models.Incident) string {
+// OpenOnset is the result that opened the open incident of a check, or that
+// reopened it last, as the incident keeps it: its uid, time and output. Nil
+// when no incident is open.
+func (s *Service) OpenOnset(ctx context.Context, check *models.Check) (*models.Result, error) {
+	incident, err := s.db.FindActiveIncidentByCheckUID(ctx, check.UID)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && incident == nil) {
+		return nil, nil //nolint:nilnil // documented "no open incident" answer
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("find active incident: %w", err)
+	}
+
+	onset := &models.Result{OrganizationUID: check.OrganizationUID, CheckUID: check.UID}
+
 	for _, key := range []string{lastFailureDetailsKey, firstResultDetailsKey} {
 		if snapshot, ok := incident.Details[key].(map[string]any); ok {
-			uid, _ := snapshot[snapshotKeyResultUID].(string)
+			onset.UID, _ = snapshot[snapshotKeyResultUID].(string)
+			onset.Output, _ = snapshot[snapshotKeyOutput].(map[string]any)
 
-			return uid
+			startedAt, _ := snapshot[snapshotKeyPeriodStart].(string)
+			onset.PeriodStart, _ = time.Parse(time.RFC3339Nano, startedAt)
+
+			break
 		}
 	}
 
-	return ""
+	return onset, nil
 }

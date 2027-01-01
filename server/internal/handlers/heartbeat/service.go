@@ -397,8 +397,37 @@ func (s *Service) recordBeat(
 }
 
 // processBeat is what follows the record of a beat: its live hint and its
-// incidents.
+// incidents. With a cron or a grace time, a beat recorded after a newer one
+// does not undo what that one said.
 func (s *Service) processBeat(
+	ctx context.Context, check *models.Check, result *models.Result, retracted []string,
+) {
+	if !check.HeartbeatByDeadline() {
+		s.applyBeat(ctx, check, result, retracted)
+
+		return
+	}
+
+	overtaken, err := s.incidentSvc.SignalOvertaken(ctx, check, result)
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to look for a newer heartbeat", "check_uid", check.UID, "error", err)
+	}
+
+	if overtaken {
+		s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindResultAdded)
+
+		return
+	}
+
+	s.applyBeat(ctx, check, result, retracted)
+
+	// A newer one may have been processed meanwhile.
+	if _, err = s.incidentSvc.FollowSignals(ctx, check, result.PeriodStart, result.UID); err != nil {
+		slog.WarnContext(ctx, "Failed to follow a newer heartbeat", "check_uid", check.UID, "error", err)
+	}
+}
+
+func (s *Service) applyBeat(
 	ctx context.Context, check *models.Check, result *models.Result, retracted []string,
 ) {
 	// Skip incident processing for non-terminal statuses
