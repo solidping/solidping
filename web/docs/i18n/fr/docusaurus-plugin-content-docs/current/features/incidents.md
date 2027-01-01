@@ -252,6 +252,10 @@ période de confirmation retarde aussi l'alerte : pour être prévenu sans un in
 panne, voir [Alertes sans incident](#quiet). L'API prend des secondes,
 le config as code une durée telle que `90s` ou `2m`.
 
+Un [heartbeat avec une planification ou un délai de grâce](./check-types.md#heartbeat-schedule)
+n'a aucune des deux périodes (depuis v0.82) : son incident s'ouvre à la fin du délai de grâce et se
+résout au premier bon signal. L'API refuse une autre valeur que `0`.
+
 **L'escalade** reste un compte. `incident.escalated` est envoyé une seule fois, lorsque
 l'incident a compté 10 résultats en échec (le résultat qui l'a ouvert est le
 premier). L'export le porte comme `escalationThreshold`, mais ni l'API
