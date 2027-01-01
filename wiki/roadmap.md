@@ -135,10 +135,10 @@ delivery card) and the docs (`features/audit-log.md` § Streaming to a SIEM,
 The stalled notice, OTLP logs, syslog and the server-wide streams follow.
 
 ### 3.2 On-call maturity
-Business-hours restriction windows, layered/concurrent rotations, per-user
-quiet hours / holiday mode. Backlog spec:
-`../specs/backlog/2026/05/2026-05-08-05-on-call-multi-rotation-and-override-as-event.md`;
-design notes in `research/alerting-patterns.md` §5.
+Spec filed (2027-01-01): hours per schedule and a next schedule that takes over
+outside them, `../specs/todos/2027-01-01-08-on-call-active-hours.md`. It replaces
+the cancelled plan of several rotations per schedule. Still open: per-user quiet
+hours, holiday mode. Design notes in `research/alerting-patterns.md` §5.
 
 ### 3.3 Terraform provider import fixes
 The provider lives out of tree (`fclairamb/terraform-provider-solidping`, v0.1.0 released
