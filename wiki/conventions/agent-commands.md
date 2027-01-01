@@ -19,7 +19,7 @@ Ensure SQLite matches PostgreSQL implementation.
 
 **Verify**:
 1. Migration files have SQLite equivalents with matching `NNN` prefix (both engines share the same sequence number per release)
-2. SQL queries work on both databases
+2. SQL queries work on both databases. A query that is the same on both lives once, in `server/internal/db/sqlbase` (see [database.md](database.md#where-a-query-lives-shared-or-per-engine))
 3. Data types are compatible
 4. Tests run on both backends
 

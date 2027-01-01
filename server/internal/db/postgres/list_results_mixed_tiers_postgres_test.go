@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/db/sqlbase"
 	"github.com/fclairamb/solidping/server/internal/handlers/results"
 	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
@@ -25,7 +26,7 @@ func assertMixedTierParity(t *testing.T, s *Service, name string, filter *models
 
 	reference := *filter
 	reference.Limit = 0
-	r.NoError(applyResultsFilter(selectResults(s.db, &want, &reference), &reference).Scan(ctx), name)
+	r.NoError(sqlbase.ApplyResultsFilter(sqlbase.SelectResults(s.db, &want, &reference), &reference).Scan(ctx), name)
 	r.GreaterOrEqual(len(want), minRows, "%s: the fixture must return rows", name)
 
 	unlimited, err := s.ListResults(ctx, &reference)

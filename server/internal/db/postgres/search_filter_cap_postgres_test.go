@@ -8,6 +8,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/pgdialect"
+
+	"github.com/fclairamb/solidping/server/internal/db/sqlbase"
 )
 
 func TestApplyCheckSearchFilterCapsTerms(t *testing.T) {
@@ -15,7 +17,7 @@ func TestApplyCheckSearchFilterCapsTerms(t *testing.T) {
 
 	database := bun.NewDB(&sql.DB{}, pgdialect.New())
 	build := func(q string) string {
-		return applyCheckSearchFilter(database.NewSelect().TableExpr("checks"), q).String()
+		return sqlbase.ApplyCheckSearchFilter(database.NewSelect().TableExpr("checks"), q).String()
 	}
 
 	// 5,000 words must produce at most 8 name/slug LIKE pairs.

@@ -13,6 +13,7 @@ import (
 	"github.com/uptrace/bun/dialect/sqlitedialect"
 
 	"github.com/fclairamb/solidping/server/internal/db"
+	"github.com/fclairamb/solidping/server/internal/db/sqlbase"
 	"github.com/fclairamb/solidping/server/internal/db/sqlitedriver"
 )
 
@@ -149,7 +150,7 @@ func TestMigration024HashesUserTokens(t *testing.T) {
 		r.NotContains(hashes[tok.uid], tok.value)
 	}
 
-	svc := &Service{db: bunDB}
+	svc := &Service{Store: sqlbase.New(bunDB), db: bunDB}
 
 	for _, tok := range hashUserTokensSeed() {
 		row, lookupErr := svc.GetUserTokenByToken(ctx, tok.value)

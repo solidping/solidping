@@ -6,16 +6,8 @@ import (
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/db/sqlbase"
 )
-
-// HeartbeatCounterKey builds the state_entries key holding a check's last
-// accepted SP2 replay counter.
-//
-// Slash-namespaced, per the documented convention for that table's `key`
-// column (see the column comment in 001_v0_1_0.up.sql).
-func HeartbeatCounterKey(checkUID string) string {
-	return "heartbeat_counter/" + checkUID
-}
 
 // advanceHeartbeatCounterQuery is the whole replay guard, in one statement.
 //
@@ -83,7 +75,7 @@ func (s *Service) TryAdvanceHeartbeatCounter(
 
 	res, err := s.db.NewRaw(
 		advanceHeartbeatCounterQuery,
-		orgUID, HeartbeatCounterKey(checkUID), counter, expiresAt,
+		orgUID, sqlbase.HeartbeatCounterKey(checkUID), counter, expiresAt,
 	).Exec(ctx)
 	if err != nil {
 		return false, fmt.Errorf("advance heartbeat counter: %w", err)
@@ -109,7 +101,7 @@ WHERE organization_uid = ? AND key = ?`
 
 	var found []int64
 
-	if err := s.db.NewRaw(query, orgUID, HeartbeatCounterKey(checkUID)).Scan(ctx, &found); err != nil {
+	if err := s.db.NewRaw(query, orgUID, sqlbase.HeartbeatCounterKey(checkUID)).Scan(ctx, &found); err != nil {
 		return 0, false, fmt.Errorf("get heartbeat counter: %w", err)
 	}
 

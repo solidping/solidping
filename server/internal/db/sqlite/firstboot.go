@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 
 	"github.com/uptrace/bun/migrate"
+
+	"github.com/fclairamb/solidping/server/internal/db/sqlbase"
 )
 
 // initSuffix is appended to the database path for the database being built on
@@ -55,7 +57,7 @@ func bootstrapDatabase(ctx context.Context, cfg *Config, dbPath string, migratio
 		return err
 	}
 
-	tmp := &Service{db: bunDB, guardMode: cfg.GuardMode, migrations: migrations}
+	tmp := &Service{Store: sqlbase.New(bunDB), db: bunDB, guardMode: cfg.GuardMode, migrations: migrations}
 
 	err = tmp.migrate(ctx)
 	if err == nil {
