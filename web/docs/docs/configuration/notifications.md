@@ -9,32 +9,59 @@ SolidPing supports multiple notification channels to alert you when incidents oc
 
 ## Supported Channels
 
-| Channel | Status | Configuration |
-|---------|--------|---------------|
-| [Slack](#slack) | Available | OAuth integration |
-| [Slack (webhook)](#slack-webhook) | Available | Incoming webhook URL (one-way, no app install) |
-| [Teams (bot)](#teams-bot--the-slack-grade-option) | Available | Azure Bot / Bot Framework (two-way) |
-| [Teams (webhook)](#teams-webhook--the-zero-infra-option) | Available | Teams Workflow webhook (one-way) |
-| [Discord](#discord) | Available | Bot (OAuth install, two-way) or webhook (one-way) |
-| [Email](#email-smtp) | Available | SMTP |
-| [Webhooks](#webhooks) | Available | HTTP POST |
-| [Google Chat](#google-chat) | Available | Webhook |
-| [Mattermost](#mattermost) | Available | Webhook |
-| [ntfy](#ntfy) | Available | HTTP push |
-| [Gotify](#gotify) | Available | HTTP push |
-| [WAHA (self-hosted WhatsApp)](#waha) | Available | Self-hosted WhatsApp HTTP API (unofficial — ban risk) |
-| [MQTT](#mqtt) | Available | MQTT broker (Home Assistant, Node-RED, n8n) |
-| [Matrix](#matrix) | Available | Client-Server API |
-| [Zulip](#zulip) | Available | Bot API |
-| [PagerDuty](#pagerduty) | Available | Events API v2 |
-| [AI agent (A2A)](../features/ai-agent-a2a.md) | Available | [Agent2Agent protocol](../features/ai-agent-a2a.md) |
-| [Pushover](#pushover) | Available | API integration |
-| [Web Push](#web-push) | Available | Browser push (VAPID) |
-| [SMS / Voice](./sms.md) | Available | [SMS & Voice](./sms.md) (server-provided by default, per-organization Twilio as an override) |
-| [SMS Factor](#sms-factor) | Available | SMS Factor API token (SMS only) |
-| [WhatsApp](./whatsapp.md) | Available | [Meta WhatsApp Business Cloud API](./whatsapp.md) (instance-level) |
-| [Telegram](./telegram.md) | Available | [Telegram Bot API](./telegram.md) (instance-level bot, free per message) |
-| [Telegram (your own bot)](#telegram-your-own-bot) | Available | Your own @BotFather bot token + chat id (per organization) |
+SolidPing runs in two ways, and some channels are not set up the same way on both:
+
+- **Hosted**: you use solidping.io. We run the server and its Slack app, its bots
+  and its email, SMS and WhatsApp accounts.
+- **Self-hosted**: you run the server, so you create those apps and accounts.
+
+On this page, the sections marked *(self-hosted)* are only for the person who runs
+the server. On solidping.io, skip them.
+
+### Channels you set up in the dashboard {#dashboard-channels}
+
+The setup is the same on solidping.io and on your own server: add the integration
+and fill in its form.
+
+| Channel | What you need |
+|---------|---------------|
+| [Slack (webhook)](#slack-webhook) | An incoming webhook URL (one-way, no app install) |
+| [Teams (webhook)](#teams-webhook--the-zero-infra-option) | A Teams Workflow URL (one-way) |
+| [Discord (webhook)](#setting-up-a-webhook-instead) | A Discord webhook URL (one-way) |
+| [Webhooks](#webhooks) | A URL that accepts an HTTP POST |
+| [Google Chat](#google-chat) | A webhook URL |
+| [Mattermost](#mattermost) | A webhook URL |
+| [ntfy](#ntfy) | A topic |
+| [Gotify](#gotify) | Your Gotify server and an application token |
+| [WAHA (WhatsApp, unofficial)](#waha) | Your own WAHA server (ban risk) |
+| [MQTT](#mqtt) | An MQTT broker (Home Assistant, Node-RED, n8n) |
+| [Matrix](#matrix) | A bot account and its access token |
+| [Zulip](#zulip) | A bot and its API key |
+| [PagerDuty](#pagerduty) | An Events API v2 integration key |
+| [AI agent (A2A)](../features/ai-agent-a2a.md) | An agent that speaks the Agent2Agent protocol |
+| [Pushover](#pushover) | A user key and an API token |
+| [SMS Factor](#sms-factor) | An SMS Factor API token (SMS only) |
+| [Twilio](./sms.md#bring-your-own-mode-per-organization-twilio-or-sms-factor) | Your own Twilio account (SMS and voice) |
+| [Telegram (your own bot)](#telegram-your-own-bot) | A @BotFather bot token and a chat ID |
+
+:::note Servers on your own network
+solidping.io only sends to public addresses. A Mattermost, ntfy, Gotify, WAHA,
+Matrix or Zulip server, a webhook receiver or an MQTT broker on a private network
+needs a self-hosted SolidPing.
+:::
+
+### Channels that need something on the server {#server-channels}
+
+| Channel | On solidping.io | Self-hosted |
+|---------|-----------------|-------------|
+| [Email](#email-smtp) | Nothing to set up | Configure an SMTP server |
+| [Slack](#slack) | Click **Install Slack app** | Create a Slack app first |
+| [Discord (bot)](#discord) | Click **Install Discord bot** | Create a Discord application first |
+| [Teams (bot)](#teams-bot--the-slack-grade-option) | Add **Teams (bot)**. If the form says that the bot is disabled, use Teams (webhook) | Register an Azure Bot first (public HTTPS needed) |
+| [Telegram](./telegram.md) | Connect your chat under **Account → Notifications** | Create a bot first |
+| [WhatsApp](./whatsapp.md) | Add your number under **Account → Notifications** | Set up a WhatsApp Business Account first |
+| [SMS / Voice](./sms.md) | Add your number under **Account → Notifications** (allowance by plan) | Configure an SMS and voice provider, or let each organization bring its own |
+| [Web Push](#web-push) | Turn it on in your browser under **Account → Notifications** | The same: the server creates its keys at its first start |
 
 Only organization admins can add, edit, delete or reconnect an integration. Every member can
 read one, but webhook URLs (Slack, Discord, Google Chat, Mattermost, Teams and
@@ -73,9 +100,10 @@ notifies nobody through its integrations. Over the API, send
 
 ## Email (SMTP)
 
-Configure email notifications via SMTP.
+On solidping.io, email works out of the box. On your own server, configure the SMTP
+server that sends it: everything below is for self-hosted servers.
 
-### Environment Variables
+### Environment Variables (self-hosted) {#environment-variables}
 
 ```bash
 SP_EMAIL_ENABLED=true
@@ -92,7 +120,7 @@ SP_EMAIL_MAX_CONCURRENT_SENDS=2
 SP_EMAIL_MAX_SENDS_PER_SECOND=3
 ```
 
-### Configuration File
+### Configuration File (self-hosted) {#configuration-file}
 
 ```yaml
 email:
@@ -223,9 +251,20 @@ SP_EMAIL_AUTHTYPE=login
 
 ## Slack
 
-Slack integration uses OAuth for secure access.
+The Slack app posts alerts with buttons and threads, and answers commands.
 
-### Environment Variables
+### Connect your workspace {#connect-your-workspace}
+
+1. Go to **Integrations** → **New** → **Slack** and click **Install Slack app**.
+2. Approve the app for your workspace in Slack.
+3. Back in SolidPing, open the integration and pick the channel alerts should go to.
+
+On solidping.io, that is all. On your own server, the operator first
+[creates a Slack app](#setting-up-a-slack-app) and sets its credentials, as described
+in the sections marked *(self-hosted)*. Without one, use
+[Slack (webhook)](#slack-webhook).
+
+### Environment Variables (self-hosted) {#environment-variables-1}
 
 ```bash
 SP_SLACK_APP_ID=A0XXXXXXXXX
@@ -234,7 +273,7 @@ SP_SLACK_CLIENT_SECRET=your-client-secret
 SP_SLACK_SIGNING_SECRET=your-signing-secret
 ```
 
-### Configuration File
+### Configuration File (self-hosted) {#configuration-file-1}
 
 ```yaml
 slack:
@@ -244,7 +283,7 @@ slack:
   signing_secret: your-signing-secret
 ```
 
-### Signing secret
+### Signing secret (self-hosted) {#signing-secret}
 
 How Slack reaches SolidPing decides whether the signing secret is needed:
 
@@ -263,7 +302,7 @@ settings**, restart the server.
 Inbound Slack requests are capped at 1 MiB. A slash command follow-up is only
 ever posted to a `https://hooks.slack.com/` response URL.
 
-### Setting Up a Slack App
+### Setting Up a Slack App (self-hosted) {#setting-up-a-slack-app}
 
 1. Go to https://api.slack.com/apps
 2. Click "Create New App" → "From scratch"
@@ -442,7 +481,11 @@ will not work.
 
 ### Teams (bot) — the Slack-grade option
 
-:::warning Public HTTPS endpoint required
+On your own server, do steps 1 and 2 first. If the bot is already enabled on the
+server you use, go straight to
+[step 3](#3-install-the-app-in-teams-and-link-your-tenant).
+
+:::warning Self-hosted: public HTTPS endpoint required
 The Bot Framework has **no Socket-Mode equivalent**: Microsoft's servers push
 activities to your instance, they never dial out from it. Your SolidPing
 instance must therefore be reachable from the public internet over HTTPS at:
@@ -456,7 +499,7 @@ the Teams bot**. Use the `msteams` webhook integration instead — it only makes
 outbound requests.
 :::
 
-#### 1. Register the Entra app and Azure Bot
+#### 1. Register the Entra app and Azure Bot (self-hosted) {#1-register-the-entra-app-and-azure-bot}
 
 1. In the [Azure portal](https://portal.azure.com), create an **Azure Bot**
    resource (multi-tenant for a shared deployment, single-tenant for your own).
@@ -465,7 +508,7 @@ outbound requests.
    `https://<your-base-url>/api/v1/integrations/msteams/messages`.
 4. Enable the **Microsoft Teams** channel on the bot.
 
-#### 2. Configure SolidPing
+#### 2. Configure SolidPing (self-hosted) {#2-configure-solidping}
 
 ```bash
 SP_MSTEAMS_ENABLED=true
@@ -617,7 +660,7 @@ Discord comes in two flavours, and an organization may use either.
 | Direct message to one person | Yes | No |
 | Slash + mention commands | Yes | No |
 | Thread replies → incident comments | Yes (needs the Gateway) | No |
-| Needs instance-level configuration | Yes | No |
+| Needs a Discord application on the server | Yes (already there on solidping.io) | No |
 
 The bot is the recommended mode when the instance has one. The webhook mode
 needs no Discord application, so it is what an instance without a Discord bot
@@ -723,9 +766,9 @@ When a refusal happens during real paging, SolidPing treats it as *this route
 cannot be used* and falls through to the member's next notification route. It is
 not counted as a delivery and not reported as an outage.
 
-### Instance-level configuration (operators)
+### Server configuration (self-hosted) {#instance-level-configuration-operators}
 
-The bot is a single Discord application per SolidPing instance. Configure it
+The bot is a single Discord application per SolidPing server. Configure it
 under **Server → Discord**:
 
 | Setting | Env var | Purpose |
@@ -738,7 +781,7 @@ under **Server → Discord**:
 | Gateway enabled | `SP_DISCORD_GATEWAY_ENABLED` | Turns on the inbound WebSocket |
 | Read every message | `SP_DISCORD_MESSAGE_CONTENT_INTENT` | Asks Discord for the `MESSAGE_CONTENT` intent (default `true`). Since v0.79 |
 
-#### Discord application setup
+#### Discord application setup (self-hosted) {#discord-application-setup}
 
 Create the application at the [Discord Developer Portal](https://discord.com/developers/applications),
 then fill in these pages in the order the portal shows them. **Server → Discord**
@@ -1293,15 +1336,18 @@ Web Push delivers browser notifications straight to a user's device — no third
 service required. It is typically used as an on-call/escalation contact so an operator
 gets paged even when the dashboard tab is closed.
 
+Web Push is ready to use on solidping.io and on your own server. The settings below are
+optional.
+
 Web Push relies on [VAPID](https://datatracker.ietf.org/doc/html/rfc8292) keys that the
-server holds. Once configured, each user opts in from their notification settings, and
+server holds. Each user opts in from their notification settings, and
 the browser registers a push subscription.
 
 Pushes for an incident that opens, reopens or escalates, and test pushes, are sent with
 `Urgency: high` so that a sleeping phone receives them at once. The other events
 (recovery, comments, acknowledgements) use normal urgency.
 
-### Environment Variables
+### Environment Variables (self-hosted) {#environment-variables-2}
 
 ```bash
 SP_WEBPUSH_ENABLED=true
@@ -1311,7 +1357,7 @@ SP_WEBPUSH_VAPID_PRIVATE_KEY=your-vapid-private-key
 SP_WEBPUSH_SUBJECT=mailto:admin@example.com
 ```
 
-### Configuration File
+### Configuration File (self-hosted) {#configuration-file-2}
 
 ```yaml
 webpush:
@@ -1322,8 +1368,9 @@ webpush:
 ```
 
 :::note Generating VAPID keys
-Generate a VAPID key pair with any web-push tooling (e.g. `npx web-push generate-vapid-keys`).
-Keep the private key secret.
+Without the two keys, the server generates a pair at its first start and stores it in its
+database. To set your own, generate a pair with any web-push tooling (e.g.
+`npx web-push generate-vapid-keys`). Keep the private key secret.
 :::
 
 ## Webhooks

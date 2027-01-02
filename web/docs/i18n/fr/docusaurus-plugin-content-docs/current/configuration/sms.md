@@ -10,6 +10,19 @@ Ce sont les deux canaux qui réveillent quelqu'un de manière fiable à 3 h du m
 et un appel vocal peut être **acquiteté depuis le clavier du téléphone** sans
 déverrouiller l'écran.
 
+:::info Service hébergé ou auto-hébergé ?
+- **Sur solidping.io**, nous gérons le fournisseur de SMS et d'appels. Vous n'avez aucun
+  réglage serveur à faire : [vérifiez votre numéro](#verify-a-phone-number). Le quota
+  mensuel dépend de votre [offre](https://www.solidping.io/pricing). Pour utiliser votre
+  propre compte, ajoutez une
+  [intégration Twilio ou SMS Factor](#bring-your-own-mode-per-organization-twilio-or-sms-factor).
+- **Sur votre propre serveur**, soit vous configurez un fournisseur pour toutes les
+  organisations ([mode fourni par le serveur](#server-provided-mode)), soit chaque
+  organisation apporte son propre compte.
+
+Les sections marquées *(auto-hébergé)* ne concernent que la personne qui gère le serveur.
+:::
+
 ## Les deux modes {#the-two-modes}
 
 Une organisation reçoit les SMS de l'une de deux façons, et elle n'a **pas** à
@@ -61,7 +74,7 @@ l'historique des notifications affiche l'état propre du fournisseur
 delivered / pending / failed — voir [Accusés de livraison](#delivery-receipts).
 Les envois SMS Factor ne rapportent aucun accusé de livraison.
 
-## Mode fourni par le serveur {#server-provided-mode}
+## Mode fourni par le serveur (auto-hébergé) {#server-provided-mode}
 
 ### Choisir un fournisseur {#choosing-a-provider}
 

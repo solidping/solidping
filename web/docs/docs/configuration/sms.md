@@ -9,6 +9,19 @@ SolidPing pages on-call engineers over **SMS** and **voice calls**. These are
 the two channels that reliably wake someone at 3 a.m., and a voice call can be
 **acknowledged from the phone keypad** without unlocking the screen.
 
+:::info Hosted or self-hosted?
+- **On solidping.io**, we run the SMS and voice provider. There is no server
+  setting for you to change: [verify your number](#verify-a-phone-number). The
+  monthly allowance depends on your [plan](https://www.solidping.io/pricing).
+  To use your own account instead, add a
+  [Twilio or SMS Factor integration](#bring-your-own-mode-per-organization-twilio-or-sms-factor).
+- **On your own server**, either you set up a provider for every organization
+  ([server-provided mode](#server-provided-mode)), or each organization brings
+  its own account.
+
+The sections marked *(self-hosted)* are only for the person who runs the server.
+:::
+
 ## The two modes
 
 An organization gets SMS in one of two ways, and it does **not** have to choose
@@ -57,7 +70,7 @@ notification history shows the provider's own delivered / pending / failed
 state — see [Delivery receipts](#delivery-receipts). SMS Factor sends report
 no delivery receipts.
 
-## Server-provided mode
+## Server-provided mode (self-hosted) {#server-provided-mode}
 
 ### Choosing a provider
 

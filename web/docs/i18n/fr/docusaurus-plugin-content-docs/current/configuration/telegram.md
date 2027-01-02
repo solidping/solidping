@@ -14,11 +14,20 @@ Telegram se situe aux côtés de SMS, de la voix et de WhatsApp comme un **canal
 direct** : un utilisateur connecte son propre chat, et les sévérités y sont routées avec le
 jeton de canal `telegram`.
 
+:::info Service hébergé ou auto-hébergé ?
+- **Sur solidping.io**, nous gérons le bot. Il n'y a rien à créer ni à configurer :
+  [connectez votre chat](#step-4--users-connect-their-chats), puis
+  [choisissez les sévérités](#step-5--route-severities-to-telegram) qui y arrivent.
+- **Sur votre propre serveur**, vous créez d'abord le bot. Suivez les étapes 1 à 3,
+  puis vos utilisateurs connectent leurs chats.
+
+Les sections marquées *(auto-hébergé)* ne concernent que la personne qui gère le serveur.
+:::
+
 ## Fonctionnement {#how-it-works}
 
-- **Un bot par installation.** Les identifiants sont au niveau de l'instance, exactement comme
-  SMTP — pas par organisation. Un déploiement SaaS en fournit un jeu ; un auto-hébergeur
-  fournit les siens. Aucun chemin de code ne diffère.
+- **Un bot par serveur.** Toutes les organisations d'un serveur SolidPing partagent son
+  bot. L'opérateur du serveur le configure une fois, comme le SMTP.
 - **Les utilisateurs se connectent, ils ne vérifient pas.** Un utilisateur clique sur **Connect Telegram** sous
   **Account → Notifications**, ce qui ouvre `t.me/<yourbot>?start=<token>` et il
   appuie sur **Start**. C'est tout — il n'y a aucun code à taper. Appuyer sur Start
@@ -37,14 +46,7 @@ jeton de canal `telegram`.
   `/incidents`, `/ack`, `/incident`, `/help`) couvrent les parcours de lecture et le
   repli — voir [Commandes dans le chat](#in-chat-commands).
 
-## Étape 1 — Créer les bots avec @BotFather {#step-1--create-the-bots-with-botfather}
-
-:::caution Vous avez besoin de DEUX bots : un pour le dev, un pour la production
-Un bot Telegram ne peut détenir qu'exactement **une** URL de webhook. Pointer votre bot de
-production vers un hôte de staging casse silencieusement l'alerting de production, et il
-n'y a aucun moyen d'avoir les deux à la fois. La séparation dev/prod est une contrainte
-de plateforme, pas une convention — créez `YourApp` et `YourApp (dev)` dès le début.
-:::
+## Étape 1 — Créer le bot avec @BotFather (auto-hébergé) {#step-1--create-the-bots-with-botfather}
 
 Parlez à [@BotFather](https://t.me/BotFather) et exécutez :
 
@@ -69,7 +71,14 @@ messages directs par utilisateur. Le routage de groupe est une addition plausibl
 le laisser activé signifie que l'ajouter serait additif plutôt qu'une ré-enregistrement
 cassant du bot.
 
-## Étape 2 — Configurer SolidPing {#step-2--configure-solidping}
+:::note Plusieurs serveurs SolidPing
+Un bot suffit pour un serveur. Si vous décidez d'utiliser plusieurs serveurs SolidPing
+(un serveur de test à côté du principal, par exemple), créez un bot pour chacun. Un bot
+Telegram n'a qu'une seule URL de webhook, et chaque serveur enregistre la sienne au
+démarrage : avec un bot partagé, le dernier serveur démarré reçoit tous les messages.
+:::
+
+## Étape 2 — Configurer SolidPing (auto-hébergé) {#step-2--configure-solidping}
 
 **Un jeton de bot suffit.** Tout le reste, SolidPing le déduit lui-même à son
 premier démarrage et s'en souvient.
@@ -218,7 +227,7 @@ d'autre, aussi la timeline de l'incident enregistre-t-elle en plus
 `via Telegram (<prénom>)`. Un mapping complet utilisateur Telegram → membre de l'org n'est pas
 encore implémenté.
 
-## Étape 3 — Enregistrer le webhook {#step-3--register-the-webhook}
+## Étape 3 — Enregistrer le webhook (auto-hébergé) {#step-3--register-the-webhook}
 
 Les mises à jour entrantes (les commandes, le bouton Acknowledge, les notifications de blocage)
 arrivent à :
