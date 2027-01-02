@@ -227,7 +227,7 @@ func TestServeStartsAndStopsInTestMode(t *testing.T) {
 		defer func() { _ = resp.Body.Close() }()
 
 		return resp.StatusCode == http.StatusOK
-	}, 60*time.Second, 100*time.Millisecond)
+	}, mcpStdioTimeout, 100*time.Millisecond)
 
 	cancel()
 
