@@ -385,6 +385,7 @@ func scenarios() map[string]func(*testing.T, *engine) {
 		"maintenance":      scenarioMaintenance,
 		"hostile-values":   scenarioHostileValues,
 		"sources-separate": scenarioSourcesAreSeparate,
+		"on-call-hours":    scenarioOnCallHours,
 	}
 }
 
