@@ -394,6 +394,9 @@ var errBadChallenge = errors.New("vnc auth challenge must be 16 bytes")
 // errNoFrame is a frame read that ended before any framebuffer update.
 var errNoFrame = errors.New("no frame received")
 
+// errUpdatePanic is a server message that made the update loop panic.
+var errUpdatePanic = errors.New("the server's message made the client fail")
+
 // readFrame reads server messages until the first FramebufferUpdate carrying
 // at least one rectangle, decoding it into an RGBA image. Bell,
 // SetColorMapEntries and ServerCutText are skipped; an unknown message type
@@ -514,6 +517,12 @@ func decodeCopyRect(reader io.Reader, img *image.RGBA, area image.Rectangle) err
 	var src [2]uint16
 	if err := binary.Read(reader, binary.BigEndian, &src); err != nil {
 		return fmt.Errorf("%w: %w", errNoFrame, err)
+	}
+
+	// image.Rectangle.In is true for an empty rectangle wherever it is, so an
+	// empty copy would pass the check below with a source outside the image.
+	if area.Empty() {
+		return nil
 	}
 
 	srcRect := image.Rect(int(src[0]), int(src[1]), int(src[0])+area.Dx(), int(src[1])+area.Dy())

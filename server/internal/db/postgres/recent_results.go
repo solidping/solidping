@@ -8,6 +8,7 @@ import (
 	"github.com/uptrace/bun/dialect/pgdialect"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/db/sqlbase"
 )
 
 // recentResultsPerCheckSQL builds the statement RecentResultsPerCheck runs, as
@@ -57,7 +58,7 @@ func recentResultsPerCheckSQL(filter *models.RecentResultsPerCheckFilter) (strin
 			 WHERE res.organization_uid = ?
 				AND res.check_uid = cu.uid
 				AND res.period_type IN (?)
-				AND res.period_type `+recentResultsTierPredicate(tier)+`
+				AND res.period_type `+sqlbase.RecentResultsTierPredicate(tier)+`
 				AND res.period_start >= ?
 			 ORDER BY res.period_start DESC
 			 LIMIT cu.lim)`)
@@ -72,18 +73,6 @@ func recentResultsPerCheckSQL(filter *models.RecentResultsPerCheckFilter) (strin
 		) AS r`
 
 	return query, args
-}
-
-// recentResultsTierPredicate is the restated side of the raw/rollup index split
-// for one branch, as the operator+literal following `res.period_type`. Validate
-// has already ruled out models.PeriodTierMixed; the default is there so a new
-// tier side can never silently produce an unindexable branch.
-func recentResultsTierPredicate(tier *models.RecentResultsTier) string {
-	if models.PeriodTypesTierSide(tier.PeriodTypes) == models.PeriodTierRaw {
-		return "= '" + models.PeriodTypeRaw + "'"
-	}
-
-	return "!= '" + models.PeriodTypeRaw + "'"
 }
 
 // recentResultsLimits materializes the per-check budgets in the same order as

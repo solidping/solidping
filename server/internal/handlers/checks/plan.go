@@ -90,6 +90,9 @@ type createPlan struct {
 	placement *placementOutcome
 	// agentUID is the one agent the check runs on; nil is any.
 	agentUID *string
+	// heartbeat is when a heartbeat is expected; nil when the request does not
+	// say.
+	heartbeat *heartbeatOutcome
 }
 
 // planCreateCheck runs every request-level rule the create path enforces and
@@ -294,10 +297,29 @@ func (s *Service) planCreateCheck(
 		}
 	}
 
-	// The remaining request-level guards — regionSpread's bound, the
-	// tracerouteOnFailure enum, the flapping knobs' floors and the incident
-	// periods' bound — through the same shared list ValidateCheck uses (spec
-	// 2026-08-28-14), against the EFFECTIVE period.
+	heartbeat, settingsErr := planCreateSettings(&req, effectivePeriod)
+	if settingsErr != nil {
+		return nil, settingsErr
+	}
+
+	return &createPlan{
+		spec:             spec,
+		period:           period,
+		regions:          resolvedRegions,
+		effective:        effective,
+		userProvidedSlug: userProvidedSlug,
+		placement:        placement,
+		agentUID:         agentUID,
+		heartbeat:        heartbeat,
+	}, nil
+}
+
+// planCreateSettings runs the remaining request-level guards — regionSpread's bound, the
+// tracerouteOnFailure enum, the flapping knobs' floors and the incident
+// periods' bound — through the same shared list ValidateCheck uses (spec
+// 2026-08-28-14), against the EFFECTIVE period. Then it
+// resolves when a heartbeat is expected.
+func planCreateSettings(req *CreateCheckRequest, effectivePeriod time.Duration) (*heartbeatOutcome, error) {
 	if findings := requestFieldFindings(&requestFieldValues{
 		RegionSpreadPeriod:        effectivePeriod,
 		RegionSpread:              req.RegionSpread,
@@ -313,15 +335,9 @@ func (s *Service) planCreateCheck(
 		return nil, findings[0].Err
 	}
 
-	return &createPlan{
-		spec:             spec,
-		period:           period,
-		regions:          resolvedRegions,
-		effective:        effective,
-		userProvidedSlug: userProvidedSlug,
-		placement:        placement,
-		agentUID:         agentUID,
-	}, nil
+	return resolveHeartbeat(req.Type, nil, createHeartbeatRequest(
+		req.Schedule, req.GraceSeconds, req.MaxRunSeconds, req.Period,
+		req.ConfirmationPeriodSeconds, req.RecoveryPeriodSeconds))
 }
 
 // planPeriod parses an optional period string and enforces the per-type bounds
@@ -494,6 +510,8 @@ func (s *Service) planUpdateCheck(
 		RecoveryPeriodSeconds:     req.RecoveryPeriodSeconds,
 		TracerouteOnFailure:       req.TracerouteOnFailure,
 		ReminderIntervalSeconds:   req.ReminderIntervalSeconds.Value,
+		Stored:                    existing,
+		Heartbeat:                 req.heartbeat(),
 		FlappingWindowSeconds:     req.FlappingWindowSeconds,
 		FlapBackoffFactor:         req.FlapBackoffFactor,
 		MaxRecoveryMultiplier:     req.MaxRecoveryMultiplier,
@@ -668,6 +686,9 @@ func upsertToCreateRequest(slug string, req *UpsertCheckRequest) CreateCheckRequ
 		SlowAuto:                  req.SlowAuto,
 		Inverted:                  req.Inverted,
 		QuietIncidents:            req.QuietIncidents,
+		Schedule:                  req.Schedule.Value,
+		GraceSeconds:              copyIntPtr(req.GraceSeconds.Value),
+		MaxRunSeconds:             copyIntPtr(req.MaxRunSeconds.Value),
 		SealedSecrets:             req.SealedSecrets,
 	}
 }

@@ -310,6 +310,8 @@ func (s *Service) diffCheck(
 		}
 	}
 
+	diffHeartbeat(current, desired, add)
+
 	// A document that names no group leaves the check's group alone
 	// (CheckGroupUID stays nil on the upsert). Names are matched the way the
 	// importer matches them: case-insensitively.

@@ -7,8 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
 	checkemailconfig "github.com/fclairamb/solidping/server/internal/checkers/checkemail/config"
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	checksmtpconfig "github.com/fclairamb/solidping/server/internal/checkers/checksmtp/config"
@@ -220,7 +218,7 @@ func (w *DeliveryWatch) recordTimeout(
 	status := int(checkerdef.StatusDown)
 	duration := float32(0)
 	result := &models.Result{
-		UID:             uuid.Must(uuid.NewV7()).String(),
+		UID:             models.NewResultUID(),
 		OrganizationUID: target.check.OrganizationUID,
 		CheckUID:        target.check.UID,
 		PeriodType:      models.PeriodTypeRaw,

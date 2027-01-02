@@ -13,6 +13,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/checkworker/checkjobsvc"
 	"github.com/fclairamb/solidping/server/internal/config"
+	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
 	"github.com/fclairamb/solidping/server/internal/handlers/checks"
@@ -29,7 +30,7 @@ import (
 // in a test shares.
 type passiveEvalEnv struct {
 	ctx context.Context //nolint:containedctx // the test's own context, shared by its helpers
-	db  *sqlite.Service
+	db  db.Service
 	svc *services.Registry
 	org *models.Organization
 }
@@ -44,6 +45,15 @@ func newPassiveEvalEnv(t *testing.T) (*passiveEvalEnv, context.Context) {
 	require.NoError(t, dbSvc.Initialize(ctx))
 	t.Cleanup(func() { _ = dbSvc.Close() })
 
+	return newPassiveEvalEnvOn(t, dbSvc), ctx
+}
+
+// newPassiveEvalEnvOn is newPassiveEvalEnv on an initialized database.
+func newPassiveEvalEnvOn(t *testing.T, dbSvc db.Service) *passiveEvalEnv {
+	t.Helper()
+
+	ctx := t.Context()
+
 	registry := services.NewRegistry()
 	registry.CheckJobs = checkjobsvc.NewService(dbSvc.DB())
 
@@ -54,7 +64,7 @@ func newPassiveEvalEnv(t *testing.T) (*passiveEvalEnv, context.Context) {
 	org := models.NewOrganization("passive-eval-org", "")
 	require.NoError(t, dbSvc.CreateOrganization(ctx, org))
 
-	return &passiveEvalEnv{ctx: ctx, db: dbSvc, svc: registry, org: org}, ctx
+	return &passiveEvalEnv{ctx: ctx, db: dbSvc, svc: registry, org: org}
 }
 
 // evaluator builds and registers one jobs node's evaluator. nodeName is its
@@ -509,6 +519,12 @@ func TestPassiveEvaluatorGraceDoesNotReopenAfterSignalRollsUp(t *testing.T) {
 		Where("worker_uid IS NULL").
 		Where("status = ?", int(models.ResultStatusUp)).
 		Exec(ctx)
+	r.NoError(err)
+
+	// The ping came before the check carried its last signal (v0.82.0).
+	_, err = env.db.DB().NewUpdate().Model((*models.Check)(nil)).
+		Set("last_beat_at = NULL").Set("last_beat_status = NULL").
+		Where("uid = ?", check.UID).Exec(ctx)
 	r.NoError(err)
 
 	// Still well inside the 2-period grace window by age alone.

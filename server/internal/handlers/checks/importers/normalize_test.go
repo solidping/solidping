@@ -5,7 +5,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/fclairamb/solidping/server/internal/handlers/checks"
 	"github.com/fclairamb/solidping/server/internal/handlers/checks/importers"
 )
 
@@ -48,9 +47,9 @@ func TestKumaDefaultTimeoutIsClampedNotRejected(t *testing.T) {
 	r.Equal("30s", check.Config["timeout"])
 }
 
-// TestBetterStackLongGraceIsClampedNotRejected covers the same failure on the
-// Better Stack side, where a heartbeat grace period of several days is normal.
-func TestBetterStackLongGraceIsClampedNotRejected(t *testing.T) {
+// TestBetterStackLongGraceIsKept: a grace of several days is normal on Better
+// Stack, and the grace time of a heartbeat takes it as it is.
+func TestBetterStackLongGraceIsKept(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 
@@ -60,13 +59,11 @@ func TestBetterStackLongGraceIsClampedNotRejected(t *testing.T) {
 	result := decodeConvert(t, harness.post(t, "betterstack", false, betterStackBody(t)))
 
 	r.Empty(result.Errors)
-	r.True(warningMentions(result.Warnings, "exceeds SolidPing's 720h maximum"), "%+v", result.Warnings)
-
-	// 3600000s (~41 days) of grace became the 2592000s (30 days) cap.
 	check, err := harness.dbSvc.GetCheckByUidOrSlug(t.Context(), harness.org.UID, "weekly-report")
 	r.NoError(err)
-	r.Equal(checks.MaxIncidentPeriodSeconds, check.ConfirmationPeriodSeconds)
-	r.Equal(2592000, check.ConfirmationPeriodSeconds)
+	r.NotNil(check.GraceSeconds)
+	r.Equal(3600000, *check.GraceSeconds)
+	r.Zero(check.ConfirmationPeriodSeconds)
 }
 
 // TestGatusOverCapTimeoutIsClampedNotRejected covers the Gatus client.timeout

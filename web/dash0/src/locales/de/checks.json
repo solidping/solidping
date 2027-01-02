@@ -480,7 +480,37 @@
     "lookupMethodRdap": "Nur RDAP",
     "lookupMethodWhois": "Nur WHOIS",
     "lookupMethodHelp": "Automatisch versucht zuerst RDAP und weicht bei jedem Fehler auf WHOIS aus. Nur RDAP und Nur WHOIS weichen nie aus.",
-    "invalidFields": "Einige Felder sind ungültig: {{fields}}"
+    "invalidFields": "Einige Felder sind ungültig: {{fields}}",
+    "heartbeat": {
+      "mode": "Wann das Signal erwartet wird",
+      "modeInterval": "In regelmäßigem Intervall",
+      "modeCron": "Zu festen Zeiten (Cron)",
+      "cron": "Cron-Ausdruck",
+      "cronHelp": "Minute, Stunde, Tag des Monats, Monat, Wochentag. Auch @hourly, @daily, @weekly und @monthly.",
+      "timezone": "Zeitzone",
+      "timezoneSearch": "Zeitzone suchen…",
+      "timezoneEmpty": "Keine Zeitzone gefunden",
+      "presets": {
+        "hourly": "Jede Stunde",
+        "daily": "Täglich um 03:00",
+        "weekdays": "Montag bis Freitag um 03:00",
+        "weekly": "Jeden Montag um 03:00",
+        "monthly": "Am 1. jedes Monats um 03:00"
+      },
+      "grace": "Kulanzzeit",
+      "graceHelp": "Wie spät das Signal vor dem Alarm kommen darf.",
+      "graceInvalid": "Die Kulanzzeit muss zwischen 0 und 366 Tagen liegen",
+      "maxRun": "Maximale Laufzeit",
+      "maxRunHelp": "Wie lange ein Lauf nach seinem Startsignal dauern darf.",
+      "maxRunInvalid": "Die maximale Laufzeit muss zwischen 1 Sekunde und 366 Tagen liegen",
+      "none": "Keine",
+      "next": "Nächste erwartete Signale ({{timezone}})",
+      "alertAt": "Alarm am {{time}}",
+      "previewFailed": "Die nächsten Zeiten konnten nicht berechnet werden",
+      "intervalGraceHint": "Das Signal wird innerhalb dieses Intervalls erwartet. Der Alarm kommt am Ende der Kulanzzeit.",
+      "incidentNote": "Der Vorfall wird am Ende der Kulanzzeit eröffnet und beim ersten guten Signal geschlossen.",
+      "incidentSummary": "öffnet am Ende der Kulanzzeit, schließt beim ersten guten Signal"
+    }
   },
   "types": {
     "http": "HTTP",
@@ -1042,7 +1072,18 @@
     "copyCurl": "Als cURL kopieren",
     "curlCopied": "Anfrage als cURL kopiert",
     "curlCopiedPlaceholders": "Anfrage als cURL kopiert. Geheimnisse wurden durch Platzhalter ersetzt.",
-    "copyCurlFailed": "Anfrage konnte nicht kopiert werden"
+    "copyCurlFailed": "Anfrage konnte nicht kopiert werden",
+    "heartbeat": {
+      "lastSignal": "Letztes Signal",
+      "signalAgo": "Signal empfangen <time/>",
+      "expectedAt": "Nächstes Signal erwartet",
+      "alertAt": "Alarm, wenn nichts bis",
+      "late": "Signal verspätet",
+      "runningSince": "Läuft seit",
+      "runningUntil": "Läuft höchstens bis",
+      "timezone": "Zeiten in {{timezone}}",
+      "expectedColumn": "Erwartet um"
+    }
   },
   "endpoints": {
     "heartbeat": {

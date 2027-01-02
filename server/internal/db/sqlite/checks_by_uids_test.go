@@ -14,7 +14,7 @@ import (
 
 // checksByUIDsQueryCounter is a bun.QueryHook that counts how many SELECT
 // queries a call issues — used below to prove GetChecksByUIDs genuinely
-// splits a large UID list into checksByUIDsChunkSize-sized batches rather
+// splits a large UID list into sqlbase.ChecksByUIDsChunkSize-sized batches rather
 // than sending it all as one query.
 //
 // Why this proves chunking rather than a SQLite bound-parameter error:
@@ -40,7 +40,7 @@ func (c *checksByUIDsQueryCounter) AfterQuery(_ context.Context, _ *bun.QueryEve
 }
 
 // TestGetChecksByUIDs_ChunksLargeInputAcrossMultipleQueries proves
-// GetChecksByUIDs splits an input larger than checksByUIDsChunkSize into
+// GetChecksByUIDs splits an input larger than sqlbase.ChecksByUIDsChunkSize into
 // multiple batched queries (rather than one unbounded IN(...) query), and
 // correctly merges every chunk's results into a single map.
 //
@@ -68,7 +68,7 @@ func TestGetChecksByUIDs_ChunksLargeInputAcrossMultipleQueries(t *testing.T) {
 	r.NoError(s.CreateOrganization(ctx, org))
 
 	const (
-		totalUIDs  = 1200 // spans 3 chunks at checksByUIDsChunkSize (500)
+		totalUIDs  = 1200 // spans 3 chunks at sqlbase.ChecksByUIDsChunkSize (500)
 		realChecks = 60   // seeded at evenly spread positions so every chunk gets some
 	)
 

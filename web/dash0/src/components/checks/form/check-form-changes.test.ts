@@ -15,6 +15,7 @@ const snapshot = (patch: Partial<CheckFormSnapshot> = {}): CheckFormSnapshot => 
   checkGroupUid: "",
   escalationPolicyUid: "",
   periodSeconds: 60,
+  heartbeat: null,
   config: http({ url: "https://acme.com" }),
   timeoutSeconds: "",
   tunnelCheckUid: "",
@@ -137,6 +138,20 @@ describe("checkFormChanges", () => {
     const off = http({ url: "https://acme.com", followRedirects: false });
     expect(changes({ config: off })).toEqual([
       expect.objectContaining({ label: "Follow redirects", before: "On", after: "Off" }),
+    ]);
+  });
+});
+
+describe("the schedule of a heartbeat", () => {
+  it("lists the cron, the grace time and the run limit", () => {
+    const interval = { cron: "", graceSeconds: null, maxRunSeconds: null };
+    const cron = { cron: "15 3 * * 1-5 (Europe/Paris)", graceSeconds: 1800, maxRunSeconds: 3600 };
+    expect(
+      changes({ heartbeat: cron }, { heartbeat: interval }).map(({ key, before, after }) => [key, before, after]),
+    ).toEqual([
+      ["schedule", "", "15 3 * * 1-5 (Europe/Paris)"],
+      ["grace", "", "30 min"],
+      ["maxRun", "", "1 h"],
     ]);
   });
 });

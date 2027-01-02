@@ -1,6 +1,6 @@
 .PHONY: test-upgrade docker-build check-image-icmp build build-backend build-dash0 build-status0 build-docs copy-dash0 copy-status0 embed-placeholders cloud-setup check-clean-clone \
 	build-cli install-cli clean clean-all run run-test dev dev-test dev-saas dev-browser dev-dash0 dev-status0 dev-docs dev-backend \
-	test test-cover test-postgres test-slow test-scenario test-dash0 test-docs lint lint-agent-docs lint-action-pins lint-docs-media lint-i18n lint-migrations lint-back lint-dash0 lint-status0 fmt deps migrate help sync-brand-assets build-favicons \
+	test test-cover test-postgres test-slow fuzz test-scenario test-dash0 test-docs lint lint-agent-docs lint-action-pins lint-docs-media lint-i18n lint-migrations lint-back lint-dash0 lint-status0 fmt deps migrate help sync-brand-assets build-favicons \
 	showcase showcase-terminal showcase-cut showcase-take showcase-stills showcase-mqtt-listening \
 	build-loadgen bench-checks bench-checks-sqlite bench-checks-postgres bench-compare \
 	build-scenario scenario-test
@@ -460,6 +460,9 @@ test-slow: ## Run the slowtests layer (live network + Docker; nightly in CI)
 	@cd $(BACK_DIR) && go test -count=1 -p 1 -tags slowtests -v \
 		./internal/checkers/... ./internal/tlsedge/... ./internal/notifications/...
 	@echo "Slow test layer complete"
+
+fuzz: ## Run every Go fuzz target for FUZZ_TIME each (default 30s, nightly in CI)
+	@scripts/fuzz.sh
 
 test-scenario: ## Run full-pipeline scenario tests (requires Docker / embedded Postgres)
 	@echo "Running scenario integration tests..."

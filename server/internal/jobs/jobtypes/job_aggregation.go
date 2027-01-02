@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/fclairamb/solidping/server/internal/archive"
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -1469,7 +1467,7 @@ func buildAggregatedResult(
 	maintenanceSuccessfulChecksInt := state.maintenanceSuccessCount
 
 	return &models.Result{
-		UID:              uuid.Must(uuid.NewV7()).String(),
+		UID:              models.NewResultUID(),
 		OrganizationUID:  results[0].OrganizationUID,
 		CheckUID:         results[0].CheckUID,
 		PeriodType:       targetPeriodType,

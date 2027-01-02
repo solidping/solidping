@@ -366,6 +366,9 @@ func PerCheckTimeout(config map[string]any) (time.Duration, bool) {
 	return min(duration, MaxPerCheckTimeout), true
 }
 
+// maxPassiveLease caps the lease of a passive job (spec 2027-01-01-07).
+const maxPassiveLease = 2 * time.Minute
+
 // LeaseDuration is how long a lease taken on job lasts, counted from
 // max(scheduled_at, now): max(period, check timeout) + margin (spec
 // 2026-11-11-06). The check timeout is the job's own `timeout` when set,
@@ -379,7 +382,15 @@ func LeaseDuration(job *models.CheckJob, defaultTimeout, margin time.Duration) t
 		timeout = perCheck
 	}
 
-	return max(time.Duration(job.Period), timeout) + margin
+	duration := max(time.Duration(job.Period), timeout) + margin
+
+	// Evaluating a passive check is a few queries. A lease as long as its period
+	// would keep a weekday job from being picked up for days after a crash.
+	if checkerdef.CheckType(job.Type).IsPassive() {
+		return min(duration, maxPassiveLease)
+	}
+
+	return duration
 }
 
 // ClaimJobs atomically claims check jobs using lease mechanism, one

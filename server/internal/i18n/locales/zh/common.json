@@ -29,12 +29,23 @@
       "dec": "12月"
     }
   },
+  "weekdays": {
+    "mon": "星期一",
+    "tue": "星期二",
+    "wed": "星期三",
+    "thu": "星期四",
+    "fri": "星期五",
+    "sat": "星期六",
+    "sun": "星期日"
+  },
   "date": {
     "dateTime": "{month}{day}日 {time} {zone}",
     "dateTimeYear": "{year}年{month}{day}日 {time} {zone}",
     "day": "{month}{day}日",
     "dayYear": "{year}年{month}{day}日",
-    "month": "{year}年{month}"
+    "month": "{year}年{month}",
+    "weekdayTime": "{month}{day}日{weekday} {time}",
+    "weekdayTimeYear": "{year}年{month}{day}日{weekday} {time}"
   },
   "duration": {
     "days": "{n}天",

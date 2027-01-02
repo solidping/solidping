@@ -83,6 +83,48 @@ jobs:
           awk -v n=${{ matrix.shard }} 'NR % 3 == n % 3' /tmp/packages > /tmp/shard
           xargs go test -race -short -count=1 -timeout 30m < /tmp/shard
 
+  # The Go fuzz targets (every `func Fuzz...`), one minute each. `go test` only
+  # replays their saved inputs, so a pull request never searches for new ones.
+  # The cache keeps what earlier nights found, so that each night goes further.
+  fuzz:
+    name: Fuzzing
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: Restore the inputs of earlier nights
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/go-build/fuzz
+          key: go-fuzz-${{ github.run_id }}
+          restore-keys: go-fuzz-
+
+      - name: Create embed placeholders
+        run: ../scripts/embed-placeholders.sh
+
+      - name: Fuzz every target
+        env:
+          FUZZ_TIME: 60s
+        run: ../scripts/fuzz.sh
+
+      # The input that fails is the bug report: keep it.
+      - name: Upload the failing inputs
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: fuzz-failures
+          path: server/internal/**/testdata/fuzz/
+          if-no-files-found: ignore
+
   # Known-vulnerability scan of the Go dependencies and the standard library,
   # reachable-symbol based (no false positive for code we never call). Nightly
   # rather than per PR, so a newly published advisory turns this red the next

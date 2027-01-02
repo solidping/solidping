@@ -85,7 +85,7 @@ import {
   CheckTypeTile,
   translatedCheckTypeLabel,
 } from "@/components/shared/check-type-identity";
-import { formatDurationCoarse } from "@/components/shared/relative-time";
+import { CheckExpectation } from "@/components/checks/check-expectation";
 import { docsHrefForType } from "@/components/shared/check-type-docs-anchors";
 import { SloCoverageChip } from "@/components/slos/slo-coverage-chip";
 import { ResetHistoryDialog } from "@/components/checks/reset-history-dialog";
@@ -318,7 +318,9 @@ export function CheckDetailHeader({
     ? /^https?:\/\//i.test(headerTarget)
     : false;
   const headerPeriodMs = parsePeriodMs(check.period);
-  const headerLastResultAt = lastRealResultAt(check);
+  // A heartbeat says when it last received something, not when it was looked at.
+  const isHeartbeat = check.type === "heartbeat";
+  const headerLastResultAt = isHeartbeat ? check.heartbeat?.lastBeatAt : lastRealResultAt(check);
 
   return (
     <div className="flex flex-col gap-3" data-testid="check-detail-header">
@@ -423,15 +425,13 @@ export function CheckDetailHeader({
                   )}
                 </span>
               )}
-              {headerPeriodMs != null && (
+              {(check.schedule || headerPeriodMs != null) && (
                 <span
                   className="hidden items-center gap-1.5 md:inline-flex"
                   data-testid="check-meta-interval"
                 >
                   <Timer className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t("checks:detail.every", {
-                    period: formatDurationCoarse(headerPeriodMs),
-                  })}
+                  <CheckExpectation check={check} />
                 </span>
               )}
               {check.regions && (
@@ -455,7 +455,7 @@ export function CheckDetailHeader({
                   <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                   <Trans
                     t={t}
-                    i18nKey="checks:detail.checkedAgo"
+                    i18nKey={isHeartbeat ? "checks:detail.heartbeat.signalAgo" : "checks:detail.checkedAgo"}
                     components={{ time: <TimeAgo date={headerLastResultAt} /> }}
                   />
                 </span>

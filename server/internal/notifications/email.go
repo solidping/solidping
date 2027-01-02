@@ -12,6 +12,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/email"
+	"github.com/fclairamb/solidping/server/internal/heartbeattext"
 	"github.com/fclairamb/solidping/server/internal/i18n"
 	"github.com/fclairamb/solidping/server/internal/i18n/recipient"
 	"github.com/fclairamb/solidping/server/internal/incidentlinks"
@@ -889,7 +890,7 @@ func buildIncidentViewModel(
 
 	// The cause and the probed target are what an on-call reader needs to
 	// triage from the lock screen; chat senders already show both.
-	if reason := payload.Incident.FailureReason(); reason != "" {
+	if reason := heartbeattext.IncidentReason(loc, payload.Incident); reason != "" {
 		viewModel["FailureReason"] = reason
 	}
 

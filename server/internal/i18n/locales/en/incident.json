@@ -246,5 +246,15 @@
     "newUsualTitle": "{check} has a new usual response time: {now} (was {before})",
     "newUsualText": "The usual response time is now {now} (was {before}), so the degraded episode was closed.",
     "historyKept": "The failures and slow responses that were recorded stay in the check's history - only the pattern stopped."
+  },
+  "heartbeat": {
+    "expected": "Expected {at}.",
+    "nothingAt": "Nothing received at {time}, after {grace} of grace.",
+    "nothingBy": "Nothing received by {at}, after {grace} of grace.",
+    "nothingNoGrace": "Nothing received.",
+    "tooLong": "The run started {at} and was not finished after {limit}.",
+    "last": "Last signal: {at}.",
+    "never": "No signal was ever received.",
+    "next": "Next signal expected: {at}."
   }
 }

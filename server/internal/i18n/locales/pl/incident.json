@@ -246,5 +246,15 @@
     "newUsualTitle": "{check} ma nowy typowy czas odpowiedzi: {now} (wcześniej {before})",
     "newUsualText": "Typowy czas odpowiedzi wynosi teraz {now} (wcześniej {before}), więc epizod ograniczonej wydajności został zamknięty.",
     "historyKept": "Zarejestrowane niepowodzenia i wolne odpowiedzi pozostają w historii kontroli - ustał tylko wzorzec."
+  },
+  "heartbeat": {
+    "expected": "Oczekiwano: {at}.",
+    "nothingAt": "Do {time} nic nie odebrano, po {grace} tolerancji.",
+    "nothingBy": "Nic nie odebrano: {at}, po {grace} tolerancji.",
+    "nothingNoGrace": "Nic nie odebrano.",
+    "tooLong": "Początek uruchomienia: {at}. Nie zakończyło się po {limit}.",
+    "last": "Ostatni sygnał: {at}.",
+    "never": "Nigdy nie odebrano żadnego sygnału.",
+    "next": "Następny oczekiwany sygnał: {at}."
   }
 }

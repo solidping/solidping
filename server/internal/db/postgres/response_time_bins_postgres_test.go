@@ -493,7 +493,7 @@ func TestResponseTimeBinsUseIndexes_Postgres(t *testing.T) {
 				"buys (plan:\n%s)", name, plan)
 
 		// Never a sort to disk. The row path this replaces inherited
-		// applyResultsFilter's `ORDER BY period_start DESC, uid DESC` and the planner
+		// sqlbase.ApplyResultsFilter's `ORDER BY period_start DESC, uid DESC` and the planner
 		// answered it with an external merge; a bin fold that gave that back would
 		// have bought nothing.
 		r.NotContains(plan, "Sort Method: external",

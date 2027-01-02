@@ -9,16 +9,6 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
-// CreateSeverity inserts a new severity row.
-func (s *Service) CreateSeverity(ctx context.Context, severity *models.Severity) error {
-	if severity.Channels == "" {
-		severity.Channels = "[]"
-	}
-	_, err := s.db.NewInsert().Model(severity).Exec(ctx)
-
-	return err
-}
-
 // GetSeverity fetches a live severity by uid OR slug, scoped to the org.
 func (s *Service) GetSeverity(
 	ctx context.Context, orgUID, identifier string,
@@ -36,24 +26,6 @@ func (s *Service) GetSeverity(
 	}
 
 	return &sev, nil
-}
-
-// ListSeverities returns every live severity in the org.
-func (s *Service) ListSeverities(
-	ctx context.Context, filter *models.ListSeveritiesFilter,
-) ([]*models.Severity, error) {
-	var rows []*models.Severity
-	query := s.db.NewSelect().Model(&rows).Where("deleted_at IS NULL")
-	if filter != nil && filter.OrganizationUID != "" {
-		query = query.Where("organization_uid = ?", filter.OrganizationUID)
-	}
-	query = query.Order("is_default DESC", "slug ASC")
-
-	if err := query.Scan(ctx); err != nil {
-		return nil, err
-	}
-
-	return rows, nil
 }
 
 // UpdateSeverity applies a partial update.

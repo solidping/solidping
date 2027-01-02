@@ -1122,7 +1122,9 @@ func (s *Service) holdForValidatingAncestor(
 	ctx context.Context, check *models.Check, isFailure bool,
 	activeIncident *models.Incident, now time.Time,
 ) bool {
-	if !isFailure || activeIncident != nil {
+	// A heartbeat evaluated by deadline gets no second result to open on: its
+	// incident opens at the deadline (spec 2027-01-01-07).
+	if !isFailure || activeIncident != nil || check.HeartbeatByDeadline() {
 		return false
 	}
 
@@ -1278,6 +1280,10 @@ func deriveIncidentClocks(
 		// needed.
 		if staleOrUnarmedRecoveryClock(check, activeIncident) {
 			t := now
+			// The incident may carry the time of a server whose clock is ahead.
+			if floor := incidentClockFloor(activeIncident); t.Before(floor) {
+				t = floor
+			}
 			out.FirstSuccessSinceFailureAt = &t
 		}
 	}
@@ -1610,7 +1616,9 @@ func recoveryElapsed(check *models.Check, incident *models.Incident, now time.Ti
 		return false
 	}
 
-	return !now.Before(check.FirstSuccessSinceFailureAt.Add(check.EffectiveRecoveryPeriod()))
+	period := check.EffectiveRecoveryPeriod()
+
+	return period <= 0 || !now.Before(check.FirstSuccessSinceFailureAt.Add(period))
 }
 
 // bumpFlap updates the check's rolling flap counter for an outage onset at
@@ -1750,6 +1758,12 @@ func (s *Service) resolveIncident(
 	resolvedState := models.IncidentStateResolved
 	resolvedAt := result.PeriodStart
 	resolutionType := models.ResolutionTypeAuto
+
+	// A heartbeat received just before its deadline closes the incident that
+	// was opened at the deadline.
+	if resolvedAt.Before(incident.StartedAt) {
+		resolvedAt = incident.StartedAt
+	}
 
 	update := models.IncidentUpdate{
 		State:          &resolvedState,

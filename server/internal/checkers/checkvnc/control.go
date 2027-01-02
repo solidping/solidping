@@ -268,8 +268,16 @@ func startSession(stream *bufferedConn) (*vncSession, error) {
 	}, nil
 }
 
-// readLoop paints updates until the connection ends.
+// readLoop paints updates until the connection ends. It runs in its own
+// goroutine, where the worker recovers no panic: one on a hostile server's
+// message would end the whole process, so it ends the session instead.
 func (s *vncSession) readLoop() {
+	defer func() {
+		if cause := recover(); cause != nil {
+			s.fail(fmt.Errorf("%w: %v", errUpdatePanic, cause))
+		}
+	}()
+
 	work := image.NewRGBA(s.shown.Bounds())
 
 	for {

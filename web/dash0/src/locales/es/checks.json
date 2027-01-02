@@ -480,7 +480,37 @@
     "lookupMethodRdap": "Solo RDAP",
     "lookupMethodWhois": "Solo WHOIS",
     "lookupMethodHelp": "Automático prueba primero RDAP y recurre a WHOIS ante cualquier fallo. Solo RDAP y Solo WHOIS nunca recurren a la alternativa.",
-    "invalidFields": "Algunos campos no son válidos: {{fields}}"
+    "invalidFields": "Algunos campos no son válidos: {{fields}}",
+    "heartbeat": {
+      "mode": "Cuándo se espera la señal",
+      "modeInterval": "A intervalos regulares",
+      "modeCron": "A horas fijas (cron)",
+      "cron": "Expresión cron",
+      "cronHelp": "Minuto, hora, día del mes, mes, día de la semana. También @hourly, @daily, @weekly y @monthly.",
+      "timezone": "Zona horaria",
+      "timezoneSearch": "Buscar una zona horaria…",
+      "timezoneEmpty": "No se encontró ninguna zona horaria",
+      "presets": {
+        "hourly": "Cada hora",
+        "daily": "Todos los días a las 03:00",
+        "weekdays": "De lunes a viernes a las 03:00",
+        "weekly": "Todos los lunes a las 03:00",
+        "monthly": "El día 1 de cada mes a las 03:00"
+      },
+      "grace": "Tiempo de gracia",
+      "graceHelp": "Cuánto puede retrasarse la señal antes de la alerta.",
+      "graceInvalid": "El tiempo de gracia debe estar entre 0 y 366 días",
+      "maxRun": "Duración máxima",
+      "maxRunHelp": "Cuánto puede durar una ejecución después de su señal de inicio.",
+      "maxRunInvalid": "La duración máxima debe estar entre 1 segundo y 366 días",
+      "none": "Ninguno",
+      "next": "Próximas señales esperadas ({{timezone}})",
+      "alertAt": "Alerta el {{time}}",
+      "previewFailed": "No se pudieron calcular las próximas horas",
+      "intervalGraceHint": "La señal se espera dentro de este intervalo. La alerta llega al final del tiempo de gracia.",
+      "incidentNote": "El incidente se abre al final del tiempo de gracia y se cierra con la primera señal correcta.",
+      "incidentSummary": "se abre al final del tiempo de gracia, se cierra con la primera señal correcta"
+    }
   },
   "types": {
     "http": "HTTP",
@@ -1042,7 +1072,18 @@
     "copyCurl": "Copiar como cURL",
     "curlCopied": "Solicitud copiada como cURL",
     "curlCopiedPlaceholders": "Solicitud copiada como cURL. Los secretos se sustituyeron por marcadores.",
-    "copyCurlFailed": "No se pudo copiar la solicitud"
+    "copyCurlFailed": "No se pudo copiar la solicitud",
+    "heartbeat": {
+      "lastSignal": "Última señal",
+      "signalAgo": "Señal <time/>",
+      "expectedAt": "Próxima señal esperada",
+      "alertAt": "Alerta si no llega antes de",
+      "late": "Señal con retraso",
+      "runningSince": "En ejecución desde",
+      "runningUntil": "En ejecución como máximo hasta",
+      "timezone": "Horas en {{timezone}}",
+      "expectedColumn": "Esperada a las"
+    }
   },
   "endpoints": {
     "heartbeat": {

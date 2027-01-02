@@ -20,19 +20,29 @@ versions.
 
 | Dans le panneau | Dans SolidPing |
 |---|---|
-| **Connect** | Crée un contrôle `pterodactyl` du panneau avec `allServers` et la [création automatique](./discovery.md), avec une clé de l'API Client |
+| **Connect** | Crée un contrôle `pterodactyl` du panneau avec `allServers` et la [création automatique](./discovery.md), avec une clé du panneau en lecture seule |
 | Fin de l'installation d'un serveur | Liste le panneau tout de suite, sans attendre le prochain relevé |
 | Suppression d'un serveur | Désactive les contrôles de ce serveur, avant que les relevés ne le remarquent |
 | **Sync now** | Liste le panneau maintenant |
 
 Seul SolidPing crée, renomme, met en pause et relance les contrôles. L'extension
 n'appelle que SolidPing et n'envoie aucune télémétrie. Elle transmet l'adresse du
-panneau, une clé de son API Client et l'UUID des serveurs supprimés. SolidPing lit
+panneau, une clé d'API en lecture seule et l'UUID des serveurs supprimés. SolidPing lit
 ensuite les noms, les nœuds et les adresses des serveurs par l'API Client du
 panneau.
 
-La clé a les droits de l'administrateur qui appuie sur **Connect** : utilisez un
-administrateur dédié.
+**La clé est en lecture seule.** **Connect** crée un compte dans le panneau,
+`solidping`, dont le rôle permet de lister et de voir les serveurs, et rien
+d'autre. SolidPing reçoit une clé de ce compte : elle ne peut ni démarrer, ni
+arrêter, ni modifier, ni supprimer un serveur, ni lire ses fichiers ou ses
+variables de démarrage. Elle permet de lire la sortie de la console, ce que
+SolidPing ne fait pas. Pour ne montrer que certains nœuds à SolidPing, limitez-y le
+rôle `SolidPing (read only)`.
+
+Jusqu'à la version 0.1.1, l'extension envoyait une clé qui avait les droits de
+l'administrateur ayant appuyé sur **Connect** : elle pouvait donc aussi écrire.
+Après la mise à jour, appuyez une fois sur **Connect** : SolidPing reçoit une clé en
+lecture seule, et l'ancienne est supprimée.
 
 ## Installation {#installation}
 
@@ -68,6 +78,9 @@ sur **Test connection**, puis sur **Connect**. Un nouvel appui sur **Connect** m
 à jour le même contrôle avec la même clé. Refaites-le après tout changement de
 réglage.
 
+Un panneau sans aucun serveur affiche son contrôle en panne, avec un message sur la
+clé, jusqu'à la création de son premier serveur.
+
 ## Un panneau sur un réseau privé {#a-panel-on-a-private-network}
 
 Si SolidPing ne peut pas joindre le panneau, faites tourner un
@@ -85,6 +98,6 @@ Désinstaller l'extension laisse en place :
 
 - les contrôles dans SolidPing : supprimez ou mettez en pause le contrôle
   `Pelican panel` et ceux des serveurs (libellé `discovery-source`) ;
-- la clé d'API dans le panneau : supprimez la clé au mémo `SolidPing` dans votre
-  profil ;
+- le compte dans le panneau : supprimez l'utilisateur `solidping`, ce qui supprime sa
+  clé d'API, puis le rôle `SolidPing (read only)` ;
 - les lignes `SOLIDPING_*` du fichier `.env` du panneau.

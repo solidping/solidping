@@ -21,8 +21,7 @@ Shared rules (all sources):
     whose own config struct has no `Timeout` field. Uptime Kuma's 48s default
     timeout lands here on essentially every import;
   - **`confirmationPeriodSeconds`** / **`recoveryPeriodSeconds`** are clamped to
-    `checks.MaxIncidentPeriodSeconds` (2592000, 30 days). Better Stack routinely allows
-    multi-day heartbeat grace periods, and Kuma's
+    `checks.MaxIncidentPeriodSeconds` (2592000, 30 days). Kuma's
     `maxretries × retryInterval` product easily exceeds a day.
 - **Credentials are never imported — deliberately** (Gatus, Better Stack,
   Uptime Kuma). SolidPing *does* have somewhere to put them
@@ -187,7 +186,7 @@ pointing at a different host aborts the fetch.
 |---|---|
 | `name` | `name` (+ derived `slug`) |
 | `period` | `period` (the expected interval) |
-| `grace` | `confirmationPeriodSeconds` |
+| `grace` | `grace` (`graceSeconds` in the API, 366 days at most). The incident opens when a signal is that late and closes at the first good one, so the check has no confirmation or recovery period |
 | `paused` | `enabled: false` |
 
 A document-level warning always reminds the operator that SolidPing issues its

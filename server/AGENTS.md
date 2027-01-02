@@ -71,6 +71,7 @@ The Go backend follows a clean architecture pattern with strict separation of co
   - Services are injected into handlers, never the reverse
 - **`internal/handlers/base/`**: Common handler functionality (`HandlerBase`) for error handling and JSON responses
 - **`internal/models/`**: Bun ORM models for database entities with custom types
+- **`internal/db/sqlbase/`**: the `db.Service` methods shared by PostgreSQL and SQLite, embedded by both. A query goes to `db/postgres` and `db/sqlite` only when its SQL differs (`wiki/conventions/database.md`)
 - **`internal/db/postgres/migrations/`** and **`internal/db/sqlite/migrations/`**: Database migration files (one consolidated `NNN_vX_Y_Z.up.sql` per release)
 
 ### Released migrations are frozen (hard rule)

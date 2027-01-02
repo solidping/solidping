@@ -80,6 +80,7 @@ func Run(t *testing.T, svc db.Service) {
 		{"coverage_queries", runCoverageQueries},
 		{"incident_members", runIncidentMembers},
 		{"quiet_incidents", runQuietIncidents},
+		{"heartbeat_state", runHeartbeatState},
 		{"open_incident_flags", runOpenIncidentFlags},
 		{"open_incident_flags_after_degraded", runOpenIncidentFlagsAfterDegraded},
 		{"incident_targets", runIncidentTargets},

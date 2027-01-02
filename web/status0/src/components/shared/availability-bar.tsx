@@ -356,44 +356,46 @@ export function AvailabilityBar({
           non-pointer equivalent of the bar and its tooltip (WCAG 1.1.1).
           Rendered even with no data so the caption and the "No data" row
           still say something. translate="no" for the same poll-driven-text
-          reason as the tooltip above. */}
-      <table
-        className="sr-only"
-        data-testid="availability-data-table"
-        translate="no"
-      >
-        <caption>{t("availabilityHistoryCaption")}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t("availabilityTableDate")}</th>
-            <th scope="col">{t("availabilityTableStatus")}</th>
-            <th scope="col">{t("availabilityTableUptime")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {tableRows.length === 0 ? (
-            <tr data-testid="availability-data-row">
-              <td colSpan={3}>{t("noData")}</td>
+          reason as the tooltip above.
+          `sr-only` sits on a wrapper, never on the <table>: overflow and
+          clip-path do not reach a table's <caption> in Firefox, which drew it
+          over the page, and a table ignores `height: 1px`, which left blank
+          space below the footer in every browser. */}
+      <div className="sr-only">
+        <table data-testid="availability-data-table" translate="no">
+          <caption>{t("availabilityHistoryCaption")}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("availabilityTableDate")}</th>
+              <th scope="col">{t("availabilityTableStatus")}</th>
+              <th scope="col">{t("availabilityTableUptime")}</th>
             </tr>
-          ) : (
-            tableRows.map((row) => (
-              <tr key={row.date} data-testid="availability-data-row">
-                <td>{formatDate(row.date)}</td>
-                <td>
-                  {row.status === "noData"
-                    ? t("noData")
-                    : t(tableStatusKey(row.status))}
-                </td>
-                <td>
-                  {row.availabilityPct == null
-                    ? t("noData")
-                    : `${row.availabilityPct.toFixed(2)}%`}
-                </td>
+          </thead>
+          <tbody>
+            {tableRows.length === 0 ? (
+              <tr data-testid="availability-data-row">
+                <td colSpan={3}>{t("noData")}</td>
               </tr>
-            ))
-          )}
-        </tbody>
-      </table>
+            ) : (
+              tableRows.map((row) => (
+                <tr key={row.date} data-testid="availability-data-row">
+                  <td>{formatDate(row.date)}</td>
+                  <td>
+                    {row.status === "noData"
+                      ? t("noData")
+                      : t(tableStatusKey(row.status))}
+                  </td>
+                  <td>
+                    {row.availabilityPct == null
+                      ? t("noData")
+                      : `${row.availabilityPct.toFixed(2)}%`}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
       <AvailabilityAxis
         isHourly={isHourly}
         historyDays={historyDays}

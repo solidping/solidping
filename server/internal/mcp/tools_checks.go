@@ -195,6 +195,76 @@ func quietIncidentsProp() map[string]any {
 	)
 }
 
+// The timing of a heartbeat (spec 2027-01-01-07).
+const (
+	graceDescription = "A heartbeat only: how many seconds an expected signal may be late before the alert. " +
+		"The incident then opens at the end of the grace time and closes at the first good signal, so " +
+		"confirmationPeriodSeconds and recoveryPeriodSeconds must be 0 or omitted. It must be shorter than the " +
+		"shortest time between two occurrences of the schedule."
+	maxRunDescription = "A heartbeat only: how many seconds a run may last after its start signal before the alert."
+)
+
+// withHeartbeatProps adds the timing of a heartbeat to the schema of a tool.
+func withHeartbeatProps(suffix string, props map[string]any) map[string]any {
+	props[schemaKeySchedule] = scheduleProp(
+		"A heartbeat only: the times its job runs, instead of period. null, with a period, is a regular interval.")
+	props[schemaKeyGraceSeconds] = intProp(graceDescription + suffix)
+	props[schemaKeyMaxRunSeconds] = intProp(maxRunDescription + suffix)
+
+	return props
+}
+
+func scheduleProp(desc string) map[string]any {
+	prop := objectSchema(map[string]any{
+		"cron":     stringProp("Cron expression of five fields, e.g. \"15 3 * * 1-5\", or a macro such as \"@daily\"."),
+		"timezone": stringProp("IANA timezone the expression is read in, e.g. \"Europe/Paris\". Default UTC."),
+	}, []string{"cron"})
+	prop[schemaKeyDescription] = desc
+
+	return prop
+}
+
+// scheduleArg reads the schedule argument: absent leaves it alone, null removes
+// it.
+func scheduleArg(args map[string]any) (checks.OptionalSchedule, error) {
+	raw, ok := args[schemaKeySchedule]
+	if !ok {
+		return checks.OptionalSchedule{}, nil
+	}
+
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return checks.OptionalSchedule{}, fmt.Errorf("schedule: %w", err)
+	}
+
+	var schedule checks.OptionalSchedule
+	if err := json.Unmarshal(encoded, &schedule); err != nil {
+		return checks.OptionalSchedule{}, fmt.Errorf("schedule is an object with cron and timezone: %w", err)
+	}
+
+	return schedule, nil
+}
+
+func applyHeartbeatArgs(req *checks.UpdateCheckRequest, args map[string]any) error {
+	schedule, err := scheduleArg(args)
+	req.Schedule = schedule
+	req.GraceSeconds = nullableIntArg(args, schemaKeyGraceSeconds)
+	req.MaxRunSeconds = nullableIntArg(args, schemaKeyMaxRunSeconds)
+
+	return err
+}
+
+// nullableIntArg is the integer argument key: absent leaves the setting alone,
+// null removes it.
+func nullableIntArg(args map[string]any, key string) checks.OptionalInt {
+	raw, ok := args[key]
+	if ok && raw == nil {
+		return checks.OptionalInt{Set: true}
+	}
+
+	return checks.OptionalInt{Set: ok, Value: optionalIntArg(args, key)}
+}
+
 func createCheckDef() ToolDefinition {
 	return ToolDefinition{
 		Name: toolCreateCheck,
@@ -206,7 +276,7 @@ func createCheckDef() ToolDefinition {
 			"duplicate slug fails with a conflict and is never merged: use update_check for an " +
 			"existing check. A create over the organization's MaxChecks quota is refused. Reversible " +
 			"with delete_check.",
-		InputSchema: objectSchema(map[string]any{
+		InputSchema: objectSchema(withHeartbeatProps("", map[string]any{
 			schemaKeyName: stringProp(
 				"Human-readable name, e.g. \"API production\". Auto-generated from URL if omitted.",
 			),
@@ -272,7 +342,7 @@ func createCheckDef() ToolDefinition {
 			),
 			"failQuorum": stringProp(failQuorumDescription + " Omit for the default."),
 			"agentUid":   stringProp(agentUIDDescription + " Omit for any agent of the location."),
-		}, []string{schemaKeyConfig}),
+		}), []string{schemaKeyConfig}),
 		OutputSchema: checkOutputSchema(),
 		Annotations:  createAnnotations("Create check"),
 	}
@@ -320,6 +390,15 @@ func (h *Handler) toolCreateCheck(ctx context.Context, orgSlug string, args map[
 	req.RegionPool = getStringSliceArg(args, "regionPool")
 	req.SealedSecrets = sealedSecretsArg(args)
 
+	schedule, err := scheduleArg(args)
+	if err != nil {
+		return errorResult(err.Error())
+	}
+
+	req.Schedule = schedule.Value
+	req.GraceSeconds = nullableIntArg(args, schemaKeyGraceSeconds).Value
+	req.MaxRunSeconds = nullableIntArg(args, schemaKeyMaxRunSeconds).Value
+
 	req.ConfirmationPeriodSeconds = optionalIntArg(args, "confirmationPeriodSeconds")
 	req.RecoveryPeriodSeconds = optionalIntArg(args, "recoveryPeriodSeconds")
 
@@ -349,7 +428,7 @@ func updateCheckDef() ToolDefinition {
 			"regionCount, is refused. No quota is consumed; reversible by updating again with " +
 			"the previous values. " +
 			"Requires the mcp scope (mcp:read tokens are refused) and at least the user role in the organization.",
-		InputSchema: objectSchema(map[string]any{
+		InputSchema: objectSchema(withHeartbeatProps(" Pass null to remove it.", map[string]any{
 			propIdentifier:  stringProp(descIdentifier),
 			schemaKeyName:   stringProp("New human-readable name, e.g. \"API production\"."),
 			schemaKeySlug:   stringProp("New URL-friendly slug, e.g. \"api-prod\"."),
@@ -410,7 +489,7 @@ func updateCheckDef() ToolDefinition {
 			"failQuorum": stringProp(failQuorumDescription +
 				" Pass \"default\" to put the check back on the default."),
 			"agentUid": stringProp(agentUIDDescription + " Pass \"\" to put it back to any agent of the location."),
-		}, []string{propIdentifier}),
+		}), []string{propIdentifier}),
 		OutputSchema: checkOutputSchema(),
 		Annotations:  updateAnnotations("Update check"),
 	}
@@ -458,6 +537,11 @@ func (h *Handler) toolUpdateCheck(ctx context.Context, orgSlug string, args map[
 		g := getStringArg(args, "checkGroupUid")
 		req.CheckGroupUID = &g
 	}
+
+	if err := applyHeartbeatArgs(&req, args); err != nil {
+		return errorResult(err.Error())
+	}
+
 	req.ConfirmationPeriodSeconds = optionalIntArg(args, "confirmationPeriodSeconds")
 	req.RecoveryPeriodSeconds = optionalIntArg(args, "recoveryPeriodSeconds")
 
@@ -528,15 +612,20 @@ func checkResponseOutputProps() map[string]any {
 		),
 		schemaKeyQuietIncidents: boolProp("True when the check alerts without creating a listed incident."),
 		schemaKeyPeriod:         stringProp("Check interval as HH:MM:SS."),
-		propStatus:              stringProp("Synthesized status: up, down, validating, created or degraded."),
-		schemaKeyRegions:        arrayOfStringsProp("Regions the check runs from."),
-		schemaKeyPlacement:      stringProp("\"pinned\" or \"auto\"."),
-		"labels":                objectProp("Key-value labels."),
-		"checkGroupUid":         stringProp("Check group UID, when the check belongs to a group."),
-		schemaKeyDescription:    stringProp("Free-text description."),
-		"statusChangedAt":       stringProp("RFC3339 timestamp of the last status change."),
-		"lastResultAt":          stringProp("RFC3339 timestamp of the newest real result."),
-		schemaKeyCreatedAt:      stringProp("RFC3339 creation timestamp."),
+		schemaKeySchedule:       scheduleProp("When a heartbeat expects its job. Absent with a regular interval."),
+		schemaKeyGraceSeconds:   intProp("Heartbeat: seconds an expected signal may be late."),
+		schemaKeyMaxRunSeconds:  intProp("Heartbeat: seconds a run may last."),
+		"heartbeat": objectProp(
+			"Heartbeat, read-only: expectedAt, deadlineAt, lastBeatAt and runStartedAt, in RFC3339."),
+		propStatus:           stringProp("Synthesized status: up, down, validating, created or degraded."),
+		schemaKeyRegions:     arrayOfStringsProp("Regions the check runs from."),
+		schemaKeyPlacement:   stringProp("\"pinned\" or \"auto\"."),
+		"labels":             objectProp("Key-value labels."),
+		"checkGroupUid":      stringProp("Check group UID, when the check belongs to a group."),
+		schemaKeyDescription: stringProp("Free-text description."),
+		"statusChangedAt":    stringProp("RFC3339 timestamp of the last status change."),
+		"lastResultAt":       stringProp("RFC3339 timestamp of the newest real result."),
+		schemaKeyCreatedAt:   stringProp("RFC3339 creation timestamp."),
 	}
 }
 

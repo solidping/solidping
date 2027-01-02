@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/uptrace/bun"
 
 	"github.com/fclairamb/solidping/server/internal/baselinecapture"
@@ -298,11 +297,6 @@ func (b *DirectBackend) SubmitResult(
 	workerUID string,
 	req *SubmitResultRequest,
 ) error {
-	resultUID, err := uuid.NewV7()
-	if err != nil {
-		return fmt.Errorf("failed to generate result UID: %w", err)
-	}
-
 	// Every result of this path goes through here, whatever executor and version
 	// produced it: none may show an internal error of Go.
 	req.Output = checkerdef.PlainOutput(req.Output)
@@ -316,7 +310,7 @@ func (b *DirectBackend) SubmitResult(
 	status := req.Status
 	duration := req.Duration
 	result := &models.Result{
-		UID:             resultUID.String(),
+		UID:             models.NewResultUID(),
 		OrganizationUID: job.OrganizationUID,
 		CheckUID:        job.CheckUID,
 		PeriodType:      models.PeriodTypeRaw,

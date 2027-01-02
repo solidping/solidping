@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db"
@@ -137,6 +135,13 @@ type Service struct {
 	// that forgets SetPushTimestampWindow gets the safe value rather than a
 	// zero-width window that would reject every clock-carrying device.
 	pushTimestampWindow time.Duration
+	// clock times the beats.
+	clock clock.Clock
+}
+
+// SetClock replaces the clock that times the beats, for tests.
+func (s *Service) SetClock(beatClock clock.Clock) {
+	s.clock = beatClock
 }
 
 // SetPushTimestampWindow configures the SP2 freshness window used by the
@@ -199,6 +204,7 @@ func NewService(
 		incidentSvc: incidentSvc,
 		rt:          realtimePublisher,
 		scriptBeats: resultscript.NewBeatLimiter(),
+		clock:       clock.Real{},
 	}
 }
 
@@ -345,26 +351,22 @@ func (s *Service) recordBeat(
 		callerData["transport"] = req.Transport
 	}
 
-	resultUID, err := uuid.NewV7()
-	if err != nil {
-		return err
-	}
-
 	status := int(checkerStatus)
 	durationMs := req.DurationMs
+	now := s.clock.Now()
 
 	result := &models.Result{
-		UID:             resultUID.String(),
+		UID:             models.NewResultUID(),
 		OrganizationUID: org.UID,
 		CheckUID:        check.UID,
 		PeriodType:      "raw",
-		PeriodStart:     time.Now(),
+		PeriodStart:     now,
 		Status:          &status,
 		Duration:        &durationMs,
 		Metrics:         metrics,
 		Output: buildHeartbeatOutput(
 			outputMessage, req.UserAgent, req.RemoteAddr, req.HTTPMethod, callerData),
-		CreatedAt: time.Now(),
+		CreatedAt: now,
 	}
 
 	if err := s.applyResultScript(ctx, check, result); err != nil {
@@ -377,17 +379,58 @@ func (s *Service) recordBeat(
 
 	s.tagMaintenance(ctx, check.UID, result)
 
-	if err := s.db.SaveResultWithStatusTracking(ctx, result); err != nil {
+	retracted, err := s.saveBeat(ctx, result)
+	if err != nil {
 		return err
 	}
 
+	s.processBeat(ctx, check, result, retracted)
+
+	return nil
+}
+
+// processBeat is what follows the record of a beat: its live hint and its
+// incidents. With a cron or a grace time, a beat recorded after a newer one
+// does not undo what that one said.
+func (s *Service) processBeat(
+	ctx context.Context, check *models.Check, result *models.Result, retracted []string,
+) {
+	if !check.HeartbeatByDeadline() {
+		s.applyBeat(ctx, check, result, retracted)
+
+		return
+	}
+
+	overtaken, err := s.incidentSvc.SignalOvertaken(ctx, check, result)
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to look for a newer heartbeat", "check_uid", check.UID, "error", err)
+	}
+
+	if overtaken {
+		s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindResultAdded)
+
+		return
+	}
+
+	s.applyBeat(ctx, check, result, retracted)
+
+	// A newer one may have been processed meanwhile.
+	if _, err = s.incidentSvc.FollowSignals(ctx, check, result.PeriodStart, result.UID); err != nil {
+		slog.WarnContext(ctx, "Failed to follow a newer heartbeat", "check_uid", check.UID, "error", err)
+	}
+}
+
+func (s *Service) applyBeat(
+	ctx context.Context, check *models.Check, result *models.Result, retracted []string,
+) {
 	// Skip incident processing for non-terminal statuses
-	if checkerStatus == checkerdef.StatusRunning {
+	if *result.Status == int(checkerdef.StatusRunning) {
 		// Live hint: the result is persisted even though incident processing
 		// is skipped — ProcessCheckResult publishes for every other status.
-		s.rt.Publish(ctx, org.UID, check.UID, realtime.KindResultAdded)
+		s.rt.Publish(ctx, check.OrganizationUID, check.UID, realtime.KindResultAdded)
+		s.withdrawIncidents(ctx, check, result, retracted)
 
-		return nil
+		return
 	}
 
 	// Process incidents (may trigger recovery or creation)
@@ -396,7 +439,24 @@ func (s *Service) recordBeat(
 		_ = err
 	}
 
-	return nil
+	// A warning neither opens nor closes an incident.
+	if *result.Status == int(checkerdef.StatusWarning) {
+		s.withdrawIncidents(ctx, check, result, retracted)
+	}
+}
+
+// withdrawIncidents closes the incident of a missed row that this beat proved
+// wrong, when the beat itself closes nothing. An evaluation that has not opened
+// it yet finds its row gone.
+func (s *Service) withdrawIncidents(
+	ctx context.Context, check *models.Check, result *models.Result, retracted []string,
+) {
+	for _, missedUID := range retracted {
+		if err := s.incidentSvc.WithdrawIncident(ctx, check, missedUID, result); err != nil {
+			slog.WarnContext(ctx, "Failed to withdraw the incident of a heartbeat received in time",
+				"check_uid", check.UID, "error", err)
+		}
+	}
 }
 
 // applyAnnotation folds a beat annotation into the two places it belongs:

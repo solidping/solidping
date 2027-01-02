@@ -7,8 +7,6 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/checkworker/checkjobsvc"
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -176,11 +174,6 @@ func signalStatus(status checkerdef.Status) checkerdef.Status {
 func (b *DirectBackend) recordBrokerSignal(
 	ctx context.Context, check *models.Check, signal *checkerdef.BrokerSignal, region *string,
 ) error {
-	resultUID, err := uuid.NewV7()
-	if err != nil {
-		return err
-	}
-
 	status := int(signalStatus(signal.Status))
 
 	output := make(models.JSONMap, len(signal.Output)+2)
@@ -202,7 +195,7 @@ func (b *DirectBackend) recordBrokerSignal(
 	now := time.Now()
 
 	result := &models.Result{
-		UID:             resultUID.String(),
+		UID:             models.NewResultUID(),
 		OrganizationUID: check.OrganizationUID,
 		CheckUID:        check.UID,
 		PeriodType:      models.PeriodTypeRaw,
