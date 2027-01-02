@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.82.0](https://github.com/solidping/solidping/compare/v0.81.0...v0.82.0) (2027-01-02)
+
+
+### Features
+
+* **heartbeat:** expect a job at the times of a cron expression ([#2012](https://github.com/solidping/solidping/issues/2012)) ([b2e07c4](https://github.com/solidping/solidping/commit/b2e07c4185bc208eac4fa9ffa1401bd5e328f867))
+* **incidents:** open and close incidents from the alerts of other tools ([#2030](https://github.com/solidping/solidping/issues/2030)) ([26f7106](https://github.com/solidping/solidping/commit/26f71064eabe3674af1a6b4ed1770a3302f970a4))
+* **oncall:** give a schedule its hours and a next schedule ([#2015](https://github.com/solidping/solidping/issues/2015)) ([d503f74](https://github.com/solidping/solidping/commit/d503f745b2a6628330795f81fb736f5853dfccdb))
+* **realtime:** let a client choose which check changes it is told ([#1995](https://github.com/solidping/solidping/issues/1995)) ([7599769](https://github.com/solidping/solidping/commit/7599769be1c755531f439ff911a11e1a57a9e34f))
+* **status-pages:** subscribe to chosen components of a status page ([#2013](https://github.com/solidping/solidping/issues/2013)) ([d90b738](https://github.com/solidping/solidping/commit/d90b738be2be7edaa32b22f3851b8630b53af8ac))
+
+
+### Bug Fixes
+
+* **dash0:** show agents the same way on the workers and private locations pages ([#2009](https://github.com/solidping/solidping/issues/2009)) ([49f1f84](https://github.com/solidping/solidping/commit/49f1f84a280b0235bc82af82032a96bd1bb9c272))
+* **deps:** update github.com/dop251/goja digest to 4d46305 ([#2022](https://github.com/solidping/solidping/issues/2022)) ([9b46a36](https://github.com/solidping/solidping/commit/9b46a36a332b1e3f654f28786c36358a7db343d7))
+* **deps:** update github.com/dop251/goja digest to 7afbd42 ([#2010](https://github.com/solidping/solidping/issues/2010)) ([e7e39bc](https://github.com/solidping/solidping/commit/e7e39bc89805610c60c75e15010b08e1540b7349))
+* **deps:** update github.com/dop251/goja digest to d7dc9c6 ([#2026](https://github.com/solidping/solidping/issues/2026)) ([be0ef39](https://github.com/solidping/solidping/commit/be0ef395b0bc89a97955a617f1acab455aa8c336))
+* **deps:** update github.com/dop251/goja digest to e5fa230 ([#2019](https://github.com/solidping/solidping/issues/2019)) ([88b7b6e](https://github.com/solidping/solidping/commit/88b7b6e97a91e17b82c333716aaaef5d18ff04f9))
+* **deps:** update module github.com/dlclark/regexp2/v2 to v2.20.0 ([#2016](https://github.com/solidping/solidping/issues/2016)) ([30e947d](https://github.com/solidping/solidping/commit/30e947d649f7fcb06651d4a38164b8c50fe39334))
+* **deps:** update module github.com/shirou/gopsutil/v4 to v4.26.12 ([#1998](https://github.com/solidping/solidping/issues/1998)) ([20f203b](https://github.com/solidping/solidping/commit/20f203bb39045ff2f369225ad519cf0c1f57b1cd))
+* **deps:** update the packages with known vulnerabilities ([#2023](https://github.com/solidping/solidping/issues/2023)) ([7a7de8e](https://github.com/solidping/solidping/commit/7a7de8e4478cf22b9a87551853dbb88ac63ba682))
+* **escalation:** give each server its own on-call resolver ([#2001](https://github.com/solidping/solidping/issues/2001)) ([c50b8e4](https://github.com/solidping/solidping/commit/c50b8e4dd128cf674b6a8ef2c4683a533aa3d819))
+* **notifications:** page PagerDuty from an escalation step ([#2041](https://github.com/solidping/solidping/issues/2041)) ([9483bad](https://github.com/solidping/solidping/commit/9483bad3e710e16fa24437183c71862221478dd9))
+* **security:** a limited single sign-on session can no longer link a Telegram account ([#2002](https://github.com/solidping/solidping/issues/2002)) ([503fe60](https://github.com/solidping/solidping/commit/503fe600e6a4a69940415bb00db9d0a159dc3ef2))
+* **security:** drop the old session handoff, hide internal errors, limit test reports ([#2035](https://github.com/solidping/solidping/issues/2035)) ([9fd5b53](https://github.com/solidping/solidping/commit/9fd5b53a198b6201833bd67c3e48ff13c9f65c9a))
+* **security:** keep a hostile VNC server from stopping the worker ([#2024](https://github.com/solidping/solidping/issues/2024)) ([139e151](https://github.com/solidping/solidping/commit/139e1519313a9dd108e354801f9bc54b9ca5ffd0))
+* **security:** keep the path and query of webhook URLs out of the logs ([#2006](https://github.com/solidping/solidping/issues/2006)) ([e55cc70](https://github.com/solidping/solidping/commit/e55cc700737621f70a6bd7575a85befe2c8db99b))
+* **security:** limit login attempts, stop LDAP account takeover by email, bind single sign-on links to the browser ([#2003](https://github.com/solidping/solidping/issues/2003)) ([10b8faf](https://github.com/solidping/solidping/commit/10b8faf3f2c0f153ad3d1e63f78dc6c3d4f88c33))
+* **security:** limit the cost of parsing a cron expression ([#2033](https://github.com/solidping/solidping/issues/2033)) ([78270f1](https://github.com/solidping/solidping/commit/78270f1d25fea4f09732c597d723a92544b3cff9))
+* **security:** limit the work of finding who is on call ([#2034](https://github.com/solidping/solidping/issues/2034)) ([03793c9](https://github.com/solidping/solidping/commit/03793c96b970650fe916a27204a3743a2f874f22))
+* send new visitors of solidping.io to the website ([#1994](https://github.com/solidping/solidping/issues/1994)) ([a72fd2b](https://github.com/solidping/solidping/commit/a72fd2bd76733c8a862dfa7db82694e0f0b7968b))
+* **status-pages:** fold the response time charts, and hide their data tables in Firefox ([#2025](https://github.com/solidping/solidping/issues/2025)) ([507df5e](https://github.com/solidping/solidping/commit/507df5ebbdac14c4e3b5f03b73e4d1ab09073d66))
+* **status-pages:** let robots read every public status page ([#2004](https://github.com/solidping/solidping/issues/2004)) ([b76e9c2](https://github.com/solidping/solidping/commit/b76e9c24eb86c4546c8b9358e66d0dcd4968d5c5))
+* **tests:** keep the nightly race job green on a slow runner ([#2038](https://github.com/solidping/solidping/issues/2038)) ([1c9cc23](https://github.com/solidping/solidping/commit/1c9cc23bf72a8eaf5feb5891f42c88dd7974c03c))
+
+
+### Performance Improvements
+
+* **results:** draw the random part of result UIDs once per process ([#2018](https://github.com/solidping/solidping/issues/2018)) ([fcbdf45](https://github.com/solidping/solidping/commit/fcbdf4530af395ad3167bd90e25941ac00fe1639))
+
 ## [0.81.0](https://github.com/solidping/solidping/compare/v0.80.0...v0.81.0) (2027-01-01)
 
 
