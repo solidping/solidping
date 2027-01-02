@@ -1,6 +1,7 @@
 package oncall
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -13,6 +14,19 @@ import (
 // ~547 years of daily handoffs, ~3,800 years of weekly ones.
 const maxHandoffs = 200_000
 
+// walkCheck is how many handoffs are walked between two looks at the context.
+const walkCheck = 256
+
+// offsetMargin is how close to a turn a change of the offset of the zone may move
+// its hours. No zone ever changed its offset by more than 24 hours.
+const offsetMargin = 25 * time.Hour
+
+// weekdayCount is whether the turns that start on a weekday move the rotation on.
+type weekdayCount struct {
+	known  bool
+	counts bool
+}
+
 // period is one turn of the rotation, from a handoff to the next.
 type period struct {
 	start time.Time
@@ -24,8 +38,9 @@ type period struct {
 // periodAt returns the turn of the rotation that contains instant. Walking
 // handoff by handoff from the start, rather than dividing, is DST-safe: a local
 // week across a clock change keeps the handoff at HH:MM local. The last answer
-// is kept, so a caller that moves forward in time does not walk again.
-func (s *Schedule) periodAt(instant time.Time) (period, error) {
+// is kept, so a caller that moves forward in time does not walk again. The walk
+// stops with the error of ctx when it ends.
+func (s *Schedule) periodAt(ctx context.Context, instant time.Time) (period, error) {
 	hour, minute, err := ParseClock(s.Model.HandoffTime)
 	if err != nil {
 		return period{}, err
@@ -36,20 +51,28 @@ func (s *Schedule) periodAt(instant time.Time) (period, error) {
 		return period{}, err
 	}
 
+	if !s.outOfReach.IsZero() && !instant.Before(s.outOfReach) {
+		return period{}, ErrRotationOutOfBounds
+	}
+
 	turn := s.turn
 	if turn.end.IsZero() || instant.Before(turn.start) {
 		start := s.Model.StartAt.In(loc)
 		turn = period{start: start, end: s.handoffAfter(start, hour, minute, loc)}
 	}
 
-	for range maxHandoffs {
+	for step := range maxHandoffs {
+		if step%walkCheck == 0 && ctx.Err() != nil {
+			return period{}, ctx.Err()
+		}
+
 		if turn.end.After(instant) {
 			s.turn = turn
 
 			return turn, nil
 		}
 
-		counts, err := s.counts(turn)
+		counts, err := s.counts(turn, hour, minute)
 		if err != nil {
 			return period{}, err
 		}
@@ -62,17 +85,56 @@ func (s *Schedule) periodAt(instant time.Time) (period, error) {
 		turn = period{start: turn.end, end: s.handoffAfter(turn.end, hour, minute, loc), index: index}
 	}
 
+	s.outOfReach = instant
+
 	return period{}, ErrRotationOutOfBounds
 }
 
 // counts tells whether a turn moves the rotation on. A day without any active
 // time does not: over weekdays, 2 of 7 people would never be on call.
-func (s *Schedule) counts(turn period) (bool, error) {
+//
+// The hours repeat every week, so the answer is worked out once per weekday for
+// the ordinary turns, and each time for the others.
+func (s *Schedule) counts(turn period, hour, minute int) (bool, error) {
 	if s.Model.ActiveHours == nil || s.Model.RotationType != models.RotationTypeDaily {
 		return true, nil
 	}
 
-	return s.worksBetween(turn.start, turn.end)
+	if !ordinary(turn, hour, minute) {
+		return s.worksBetween(turn.start, turn.end)
+	}
+
+	kept := &s.weekdays[turn.start.Weekday()]
+	if !kept.known {
+		counts, err := s.worksBetween(turn.start, turn.end)
+		if err != nil {
+			return false, err
+		}
+
+		*kept = weekdayCount{known: true, counts: counts}
+	}
+
+	return kept.counts, nil
+}
+
+// ordinary tells whether a daily turn goes from the handoff time of a day to the
+// one of the next day, away from any change of the offset of the zone. The first
+// turn of a schedule starts at any time.
+func ordinary(turn period, hour, minute int) bool {
+	start := turn.start
+	if start.Hour() != hour || start.Minute() != minute || start.Second() != 0 || start.Nanosecond() != 0 {
+		return false
+	}
+
+	// With one offset all along, 24 hours later is the same time of the next day.
+	if turn.end.Sub(start) != 24*time.Hour {
+		return false
+	}
+
+	since, until := start.ZoneBounds()
+
+	return (since.IsZero() || !start.Add(-offsetMargin).Before(since)) &&
+		(until.IsZero() || turn.end.Add(offsetMargin).Before(until))
 }
 
 func (s *Schedule) handoffAfter(current time.Time, hour, minute int, loc *time.Location) time.Time {
@@ -107,7 +169,7 @@ func nextHandoff(
 	case models.RotationTypeDaily:
 		next := time.Date(current.Year(), current.Month(), current.Day(), hour, minute, 0, 0, loc)
 		for !next.After(current) {
-			next = next.AddDate(0, 0, 1)
+			next = dayAfter(next)
 		}
 
 		return next
@@ -119,13 +181,25 @@ func nextHandoff(
 
 		next := time.Date(current.Year(), current.Month(), current.Day(), hour, minute, 0, 0, loc)
 		for next.Weekday() != target || !next.After(current) {
-			next = next.AddDate(0, 0, 1)
+			next = dayAfter(next)
 		}
 
 		return next
 	}
 
 	return current
+}
+
+// dayAfter is the same time on the next day. A zone that moves across the date
+// line skips a whole day, which time.Date turns back into the day before it: the
+// day after that one is then the next.
+func dayAfter(instant time.Time) time.Time {
+	next := instant.AddDate(0, 0, 1)
+	if !next.After(instant) {
+		next = instant.AddDate(0, 0, 2)
+	}
+
+	return next
 }
 
 // mondayBased converts a Mon=0..Sun=6 index to time.Weekday (Sun=0..Sat=6).
