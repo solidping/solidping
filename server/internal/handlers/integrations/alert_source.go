@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 
 	"github.com/google/uuid"
 
@@ -94,10 +95,8 @@ func generateAlertToken() string {
 // prepareAlertSourceCreateSettings gives a new alert source its token. One sent
 // by the client is ignored.
 func prepareAlertSourceCreateSettings(settings models.JSONMap) models.JSONMap {
-	out := make(models.JSONMap, len(settings)+1)
-	for key, value := range settings {
-		out[key] = value
-	}
+	out := models.JSONMap{}
+	maps.Copy(out, settings)
 
 	out[SettingsKeyAlertToken] = generateAlertToken()
 
