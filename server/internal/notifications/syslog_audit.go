@@ -38,6 +38,11 @@ const (
 	// syslogProbeTimeout is how long the liveness probe reads after a batch:
 	// a receiver sends nothing, so a timeout means the connection is open.
 	syslogProbeTimeout = 200 * time.Millisecond
+	// syslogFirstProbeTimeout is the probe of the first batch of a TLS
+	// connection. With TLS 1.3 the receiver checks the client certificate
+	// after the handshake has completed on this side, so its refusal comes a
+	// round trip and its own processing later.
+	syslogFirstProbeTimeout = time.Second
 	// syslogIdleTimeout closes a kept connection nobody wrote to.
 	syslogIdleTimeout = 5 * time.Minute
 
@@ -98,6 +103,15 @@ type syslogConfig struct {
 }
 
 func (c *syslogConfig) addr() string { return net.JoinHostPort(c.host, strconv.Itoa(c.port)) }
+
+// firstProbeTimeout is the probe of the first batch of a new connection.
+func (c *syslogConfig) firstProbeTimeout() time.Duration {
+	if c.tls {
+		return syslogFirstProbeTimeout
+	}
+
+	return syslogProbeTimeout
+}
 
 func syslogInvalid(key, format string, args ...any) error {
 	return fmt.Errorf("%w: %s %s", ErrSyslogSettingsInvalid, key, fmt.Sprintf(format, args...))
@@ -397,7 +411,7 @@ func dialSyslog(ctx context.Context, guard *egress.Guard, cfg *syslogConfig) (ne
 // liveness probe: a read that times out means the peer is still there; end
 // of file, a reset or any other error means it closed, and nothing of the
 // batch counts as accepted. The caller closes the connection on an error.
-func writeSyslogBatch(conn net.Conn, frames []byte) error {
+func writeSyslogBatch(conn net.Conn, frames []byte, probe time.Duration) error {
 	if err := conn.SetWriteDeadline(time.Now().Add(syslogWriteTimeout)); err != nil {
 		return fmt.Errorf("writing to the syslog receiver: %w", err)
 	}
@@ -406,7 +420,7 @@ func writeSyslogBatch(conn net.Conn, frames []byte) error {
 		return fmt.Errorf("writing to the syslog receiver: %w", err)
 	}
 
-	if err := conn.SetReadDeadline(time.Now().Add(syslogProbeTimeout)); err != nil {
+	if err := conn.SetReadDeadline(time.Now().Add(probe)); err != nil {
 		return fmt.Errorf("probing the syslog receiver: %w", err)
 	}
 
@@ -472,7 +486,7 @@ func (s SyslogAuditSink) Deliver(
 			_ = conn.Close()
 		}()
 
-		if err := writeSyslogBatch(conn, frames.Bytes()); err != nil {
+		if err := writeSyslogBatch(conn, frames.Bytes(), cfg.firstProbeTimeout()); err != nil {
 			return 0, err
 		}
 

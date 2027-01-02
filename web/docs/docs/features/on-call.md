@@ -18,7 +18,7 @@ A schedule defines a rotation of users who take turns being on call.
 | Rotation Type | `daily` or `weekly` |
 | Handoff Time | Wall-clock time of day the rotation hands off (`HH:MM`) |
 | Handoff Weekday | Day of week for weekly rotations |
-| Start At | Anchor point for the first handoff |
+| Start At | Anchor point for the first handoff, at most 10 years ago (since v0.82.0) |
 | Roster | Ordered list of users in the rotation |
 | On-call hours | `Always`, or certain hours of the week (since v0.82.0) |
 | Outside these hours | Nobody, or another schedule that takes over (since v0.82.0) |
@@ -29,7 +29,7 @@ A schedule has at most one person on call at a time. Without on-call hours, some
 
 *Since v0.82.0.*
 
-By default a schedule is on call 24 hours a day. Pick **Certain hours** to limit it: one or several ranges, each with its days, a start and an end, in the timezone of the schedule. An end before the start, or equal to it, is on the next day, so `Monday 18:00 to 09:00` ends on Tuesday morning. On the days the clocks change, the hours follow the local time.
+By default a schedule is on call 24 hours a day. Pick **Certain hours** to limit it: 1 to 20 ranges, each with its days, a start and an end, in the timezone of the schedule. An end before the start, or equal to it, is on the next day, so `Monday 18:00 to 09:00` ends on Tuesday morning. On the days the clocks change, the hours follow the local time.
 
 The hours change who is paged, not the rotation: handoffs stay at their usual time. With a daily rotation, the days without any on-call hours are skipped, so a team on call from Monday to Friday shares the weekdays evenly.
 

@@ -19,6 +19,7 @@ var (
 
 	errRangeCount = fmt.Errorf("%w: give 1 to %d ranges, or null for always", ErrInvalidHours, MaxRanges)
 	errRangeDays  = fmt.Errorf("%w: a range needs at least one day", ErrInvalidHours)
+	errRangeTwice = fmt.Errorf("%w: a range names each day once", ErrInvalidHours)
 	errRangeDay   = fmt.Errorf("%w: a day is between 0 (Mon) and 6 (Sun)", ErrInvalidHours)
 	errRangeClock = fmt.Errorf("%w: a time is HH:MM, from 00:00 to 23:59", ErrInvalidHours)
 )
@@ -36,10 +37,18 @@ func ValidateHours(hours models.ActiveHours) error {
 			return errRangeDays
 		}
 
+		var named [7]bool
+
 		for _, day := range hours[i].Days {
 			if day < 0 || day > 6 {
 				return errRangeDay
 			}
+
+			if named[day] {
+				return errRangeTwice
+			}
+
+			named[day] = true
 		}
 
 		if !clockPattern.MatchString(hours[i].From) || !clockPattern.MatchString(hours[i].To) {
@@ -126,6 +135,8 @@ func (s *Schedule) worksBetween(from, until time.Time) (bool, error) {
 // until. A range lasts 24 hours at most, so nothing that touches [from, until) is
 // missing.
 func (s *Schedule) openings(from, until time.Time) ([]interval, error) {
+	s.worked++
+
 	loc, err := s.location()
 	if err != nil {
 		return nil, err

@@ -33,6 +33,7 @@ type syslogListener struct {
 	reply  string
 	closed chan struct{}
 	conns  []net.Conn
+	delay  time.Duration
 }
 
 type listenerOptions struct {
@@ -40,6 +41,9 @@ type listenerOptions struct {
 	newline bool
 	reply   string
 	addr    string
+	// delay is how long the receiver waits before it reads a connection (and
+	// so before it answers the TLS handshake's client certificate).
+	delay time.Duration
 }
 
 func startSyslogListener(t *testing.T, opts listenerOptions) *syslogListener {
@@ -64,7 +68,7 @@ func startSyslogListener(t *testing.T, opts listenerOptions) *syslogListener {
 	require.NoError(t, err)
 
 	l := &syslogListener{
-		t: t, ln: ln, newline: opts.newline, reply: opts.reply,
+		t: t, ln: ln, newline: opts.newline, reply: opts.reply, delay: opts.delay,
 		closed: make(chan struct{}, 16),
 	}
 	t.Cleanup(l.stop)
@@ -116,6 +120,8 @@ func (l *syslogListener) read(conn net.Conn) {
 		_ = conn.Close()
 		l.closed <- struct{}{}
 	}()
+
+	time.Sleep(l.delay)
 
 	reader := bufio.NewReader(conn)
 
@@ -193,6 +199,26 @@ func (l *syslogListener) waitClosed() {
 	case <-time.After(5 * time.Second):
 		l.t.Fatal("the listener's connection was not closed")
 	}
+}
+
+// waitPeerClosed waits until the receiver's close has reached the kept
+// connection. The receiver having closed is not enough: on a loaded machine
+// the loopback FIN can be dropped and only arrive with its retransmission,
+// after the sink's probe.
+func waitPeerClosed(t *testing.T, pool *syslogPool, uid string) {
+	t.Helper()
+
+	entry := pool.entry(uid)
+
+	entry.mu.Lock()
+	defer entry.mu.Unlock()
+
+	require.NotNil(t, entry.conn, "a kept connection")
+	require.NoError(t, entry.conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+
+	_, err := entry.conn.Read(make([]byte, 1))
+	require.ErrorIs(t, err, io.EOF)
+	require.NoError(t, entry.conn.SetReadDeadline(time.Time{}))
 }
 
 func syslogTarget(uid string, settings models.JSONMap) *auditstream.Target {
@@ -393,6 +419,25 @@ func TestSyslogSinkMutualTLS(t *testing.T) {
 	require.NotContains(t, err.Error(), "PRIVATE KEY")
 }
 
+// A receiver far away or busy refuses the client certificate later than the
+// probe of a kept connection: the first batch still waits for the refusal.
+func TestSyslogSinkSlowRefusalIsNotAccepted(t *testing.T) {
+	t.Parallel()
+
+	ca := testsupport.NewTestCA(t)
+	l := startSyslogListener(t, listenerOptions{delay: 2 * syslogProbeTimeout, tls: &tls.Config{
+		Certificates: []tls.Certificate{ca.ServerTLS(t)}, MinVersion: tls.VersionTLS12,
+		ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: ca.Pool(),
+	}})
+	settings := models.JSONMap{"host": "127.0.0.1", "port": float64(l.port()), "caCertificate": ca.PEM()}
+
+	for name, sink := range map[string]SyslogAuditSink{"one-shot": {}, "pooled": {pool: newSyslogPool(time.Minute)}} {
+		accepted, err := sink.Deliver(t.Context(), syslogTarget("chan-slow-"+name, settings), syslogEvents("s1"))
+		require.ErrorIs(t, err, ErrSyslogPeerClosed, name)
+		require.Zero(t, accepted, name)
+	}
+}
+
 func TestSyslogSinkRetriesOnAFreshConnectionWhenThePeerClosed(t *testing.T) {
 	t.Parallel()
 
@@ -408,6 +453,7 @@ func TestSyslogSinkRetriesOnAFreshConnectionWhenThePeerClosed(t *testing.T) {
 	// The receiver drops the idle connection (a restart, a firewall).
 	l.dropConnections()
 	l.waitClosed()
+	waitPeerClosed(t, pool, target.Integration.UID)
 
 	accepted, err := sink.Deliver(t.Context(), target, syslogEvents("c3", "c4"))
 	require.NoError(t, err)
@@ -662,6 +708,7 @@ func TestSyslogSinkKeptConnectionLostAndReceiverGone(t *testing.T) {
 	// The receiver goes away: the kept connection fails, the fresh dial too.
 	l.stop()
 	l.waitClosed()
+	waitPeerClosed(t, pool, target.Integration.UID)
 
 	accepted, err := SyslogAuditSink{pool: pool}.Deliver(t.Context(), target, syslogEvents("k2"))
 	require.Error(t, err)
@@ -677,10 +724,10 @@ func TestWriteSyslogBatchErrors(t *testing.T) {
 
 	client, server := net.Pipe()
 	require.NoError(t, server.Close())
-	require.ErrorContains(t, writeSyslogBatch(client, []byte("1 x")), "writing to the syslog receiver")
+	require.ErrorContains(t, writeSyslogBatch(client, []byte("1 x"), syslogProbeTimeout), "writing to the syslog receiver")
 
 	require.NoError(t, client.Close())
-	require.ErrorContains(t, writeSyslogBatch(client, []byte("1 x")), "writing to the syslog receiver")
+	require.ErrorContains(t, writeSyslogBatch(client, []byte("1 x"), syslogProbeTimeout), "writing to the syslog receiver")
 }
 
 func TestSyslogPortForms(t *testing.T) {
