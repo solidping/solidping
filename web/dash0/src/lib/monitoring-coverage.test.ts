@@ -4,6 +4,7 @@ import {
   coverageLists,
   gapKey,
   isAllClear,
+  isInformation,
   reasonKey,
   ROW_LIMIT,
   visibleRows,
@@ -58,6 +59,8 @@ const policy = (uid: string, gaps: number, unused: boolean) => ({
   usedBy: { checks: unused ? 0 : 1, groups: 0, orgDefault: false },
   unused,
 });
+
+const offHours = { step: 1, kind: "schedule_off_hours" as const, detail: "" };
 
 describe("visibleRows", () => {
   const rows = Array.from({ length: ROW_LIMIT + 1 }, (_, i) => i);
@@ -120,6 +123,48 @@ describe("coverageLists", () => {
     expect(lists.policies.map((row) => row.policyUid)).toEqual(["gap"]);
     expect(lists.unusedPolicies.map((row) => row.policyUid)).toEqual(["idle"]);
     expect(lists.members.map((row) => row.userUid)).toEqual(["u1"]);
+  });
+});
+
+describe("hours without anybody on call", () => {
+  const emptyStep = { step: 2, kind: "empty_step" as const, detail: "" };
+
+  it("is information, every other kind is a gap", () => {
+    expect(isInformation(offHours)).toBe(true);
+    expect(isInformation(emptyStep)).toBe(false);
+  });
+
+  it("keeps a policy with nothing else out of the gaps, under an all clear", () => {
+    const only = report({ policies: [{ ...policy("office", 0, false), gaps: [offHours] }] });
+    const lists = coverageLists(only);
+    expect(lists.policies).toEqual([]);
+    expect(lists.unusedPolicies).toEqual([]);
+    expect(lists.informationPolicies.map((row) => row.policyUid)).toEqual(["office"]);
+    expect(isAllClear(only)).toBe(true);
+  });
+
+  it("lists a policy that also has a real gap once, with the gaps", () => {
+    const lists = coverageLists(
+      report({
+        summary: { ...summary, policiesWithGaps: 1 },
+        policies: [
+          { ...policy("mixed", 0, false), gaps: [offHours, emptyStep] },
+          policy("ok", 0, false),
+        ],
+      }),
+    );
+    expect(lists.policies.map((row) => row.policyUid)).toEqual(["mixed"]);
+    expect(lists.policies[0].gaps).toEqual([offHours, emptyStep]);
+    expect(lists.informationPolicies).toEqual([]);
+  });
+
+  it("lists an unused policy once, with the unused ones", () => {
+    const lists = coverageLists(
+      report({ policies: [{ ...policy("idle", 0, true), gaps: [offHours] }] }),
+    );
+    expect(lists.unusedPolicies.map((row) => row.policyUid)).toEqual(["idle"]);
+    expect(lists.policies).toEqual([]);
+    expect(lists.informationPolicies).toEqual([]);
   });
 });
 

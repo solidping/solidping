@@ -939,6 +939,8 @@
         "policy_reaches_nobody": "Het beleid bereikt niemand: {{policy}}",
         "policy_reaches_no_person": "Het beleid bereikt alleen een kanaal, geen persoon: {{policy}}"
       },
+      "information": "Ter informatie",
+      "informationHelp": "Deze diensturen laten tijd over zonder iemand van dienst. Dat is een keuze, geen gat: de oproep wacht.",
       "gaps": {
         "no_steps": "Het beleid heeft geen stap",
         "empty_step": "Stap {{step}} heeft geen bestemming",

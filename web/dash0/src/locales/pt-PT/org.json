@@ -939,6 +939,8 @@
         "policy_reaches_nobody": "A sua política não alcança ninguém: {{policy}}",
         "policy_reaches_no_person": "A sua política só alcança um canal, nenhuma pessoa: {{policy}}"
       },
+      "information": "Para informação",
+      "informationHelp": "Este horário de piquete deixa tempo sem ninguém. É uma escolha, não uma falha: a chamada espera.",
       "gaps": {
         "no_steps": "A política não tem nenhum passo",
         "empty_step": "O passo {{step}} não tem destino",

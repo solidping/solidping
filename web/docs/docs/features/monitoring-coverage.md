@@ -142,6 +142,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 |---|---|---|
 | `check_routing` | One per enabled check, every check so an auditor can sample from the full list | `paged`, `channel_only`, `none` |
 | `policy_gap` | One per gap; a policy without gap gets one row | the gap kind, or `ok` |
+| `policy_info` | One per finding on a policy that is not a gap (since v0.82.0) | `schedule_off_hours` |
 | `member` | One per member | `covered`, `unreached` |
 | `check_disabled` | One per disabled interval, with `from`, `to`, `seconds` and the `actor` who disabled it | `disabled` |
 

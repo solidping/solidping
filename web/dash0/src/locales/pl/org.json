@@ -961,6 +961,8 @@
         "policy_reaches_nobody": "Jej polityka nie dociera do nikogo: {{policy}}",
         "policy_reaches_no_person": "Jej polityka dociera tylko do kanału, nie do żadnej osoby: {{policy}}"
       },
+      "information": "Dla informacji",
+      "informationHelp": "Te godziny dyżuru pozostawiają czas bez nikogo. To wybór, a nie luka: powiadomienie czeka.",
       "gaps": {
         "no_steps": "Polityka nie ma żadnego kroku",
         "empty_step": "Krok {{step}} nie ma celu",

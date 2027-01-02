@@ -928,6 +928,8 @@
         "policy_reaches_nobody": "ポリシーが誰にも届きません: {{policy}}",
         "policy_reaches_no_person": "ポリシーがチャネルにしか届かず、人に届きません: {{policy}}"
       },
+      "information": "参考情報",
+      "informationHelp": "このオンコール時間には担当者のいない時間帯があります。欠落ではなく意図した設定で、呼び出しは待機します。",
       "gaps": {
         "no_steps": "ポリシーにステップがありません",
         "empty_step": "ステップ {{step}} にターゲットがありません",

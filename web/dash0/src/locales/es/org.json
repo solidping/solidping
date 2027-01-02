@@ -939,6 +939,8 @@
         "policy_reaches_nobody": "Su política no llega a nadie: {{policy}}",
         "policy_reaches_no_person": "Su política solo llega a un canal, a ninguna persona: {{policy}}"
       },
+      "information": "Para información",
+      "informationHelp": "Este horario de guardia deja tiempo sin nadie. Es una decisión, no un hueco: el aviso espera.",
       "gaps": {
         "no_steps": "La política no tiene ningún paso",
         "empty_step": "El paso {{step}} no tiene destino",

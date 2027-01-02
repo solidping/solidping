@@ -939,6 +939,8 @@
         "policy_reaches_nobody": "Its policy reaches nobody: {{policy}}",
         "policy_reaches_no_person": "Its policy only reaches a channel, no person: {{policy}}"
       },
+      "information": "For information",
+      "informationHelp": "These on-call hours leave time without anybody. It is a choice, not a gap: the page waits.",
       "gaps": {
         "no_steps": "The policy has no step",
         "empty_step": "Step {{step}} has no target",

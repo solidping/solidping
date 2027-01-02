@@ -939,6 +939,8 @@
         "policy_reaches_nobody": "Il suo criterio non raggiunge nessuno: {{policy}}",
         "policy_reaches_no_person": "Il suo criterio raggiunge solo un canale, nessuna persona: {{policy}}"
       },
+      "information": "Per informazione",
+      "informationHelp": "Questi orari di reperibilità lasciano del tempo senza nessuno. È una scelta, non una lacuna: l'avviso attende.",
       "gaps": {
         "no_steps": "Il criterio non ha nessun passo",
         "empty_step": "Il passo {{step}} non ha nessun obiettivo",

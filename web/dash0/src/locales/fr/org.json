@@ -939,6 +939,8 @@
         "policy_reaches_nobody": "Sa politique n'atteint personne : {{policy}}",
         "policy_reaches_no_person": "Sa politique n'atteint qu'un canal, aucune personne : {{policy}}"
       },
+      "information": "Pour information",
+      "informationHelp": "Ces heures d'astreinte laissent du temps sans personne. C'est un choix, pas un trou : l'appel attend.",
       "gaps": {
         "no_steps": "La politique n'a aucune étape",
         "empty_step": "L'étape {{step}} n'a aucune cible",

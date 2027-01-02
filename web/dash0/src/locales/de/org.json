@@ -939,6 +939,8 @@
         "policy_reaches_nobody": "Ihre Richtlinie erreicht niemanden: {{policy}}",
         "policy_reaches_no_person": "Ihre Richtlinie erreicht nur einen Kanal, keine Person: {{policy}}"
       },
+      "information": "Zur Information",
+      "informationHelp": "Diese Bereitschaftszeiten lassen Zeit ohne jemanden in Bereitschaft. Das ist eine Entscheidung, keine Lücke: Der Alarm wartet.",
       "gaps": {
         "no_steps": "Die Richtlinie hat keinen Schritt",
         "empty_step": "Schritt {{step}} hat kein Ziel",

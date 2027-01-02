@@ -10,6 +10,7 @@ import {
   AlertCircle,
   BellOff,
   Download,
+  Info,
   Loader2,
   PowerOff,
   ShieldAlert,
@@ -43,6 +44,7 @@ import { formatDurationSeconds } from "@/lib/availability-rows";
 import {
   coverageLists,
   gapKey,
+  isInformation,
   isAllClear,
   reasonKey,
   ROW_LIMIT,
@@ -271,7 +273,21 @@ function CoverageReportView({
         count={summary.policiesWithGaps}
         rows={[...lists.policies, ...lists.unusedPolicies]}
         render={(policy) => <PolicyRow key={policy.policyUid} org={org} policy={policy} />}
-      />
+        open={lists.informationPolicies.length > 0}
+      >
+        {lists.informationPolicies.length > 0 && (
+          <div className="space-y-2 pt-2" data-testid="coverage-policies-information">
+            <div className="text-sm font-medium">{t("compliance.coverage.information")}</div>
+            <p className="text-xs text-muted-foreground">
+              {t("compliance.coverage.informationHelp")}
+            </p>
+            <RowList
+              rows={lists.informationPolicies}
+              render={(policy) => <PolicyRow key={policy.policyUid} org={org} policy={policy} />}
+            />
+          </div>
+        )}
+      </FindingList>
 
       <FindingList
         id="members"
@@ -317,14 +333,16 @@ function CoverageReportView({
   );
 }
 
-// One collapsible list: open when it holds findings, its count beside the
-// title while collapsed, and the rest of a long list behind "Show all".
+// One collapsible list: open when it holds findings (or when `open` says it has
+// something else to show), its count beside the title while collapsed, and the
+// rest of a long list behind "Show all".
 function FindingList<T>({
   id,
   title,
   count,
   rows,
   render,
+  open = false,
   children,
 }: {
   id: string;
@@ -332,6 +350,7 @@ function FindingList<T>({
   count: number;
   rows: T[];
   render: (row: T) => ReactNode;
+  open?: boolean;
   children?: ReactNode;
 }) {
   const { t } = useTranslation("org");
@@ -344,7 +363,7 @@ function FindingList<T>({
             <Badge variant={count > 0 ? "default" : "secondary"}>{count}</Badge>
           </span>
         }
-        defaultOpen={count > 0}
+        defaultOpen={count > 0 || open}
         data-testid={`coverage-list-${id}-toggle`}
       >
         {rows.length === 0 && (
@@ -426,11 +445,27 @@ function PolicyRow({ org, policy }: { org: string; policy: CoveragePolicy }) {
       </div>
       {policy.gaps.length > 0 && (
         <ul className="space-y-0.5 text-sm text-muted-foreground">
-          {policy.gaps.map((gap, index) => (
-            <li key={`${gap.step}-${gap.kind}-${index}`} data-testid="coverage-policy-gap">
-              {t(`compliance.coverage.${gapKey(gap)}`, { step: gap.step })}
-            </li>
-          ))}
+          {policy.gaps.map((gap, index) => {
+            const key = `${gap.step}-${gap.kind}-${index}`;
+            const text = t(`compliance.coverage.${gapKey(gap)}`, { step: gap.step });
+            return isInformation(gap) ? (
+              <li
+                key={key}
+                className="flex flex-wrap items-center gap-x-2 gap-y-0.5"
+                data-testid="coverage-policy-information"
+              >
+                <Badge variant="outline">
+                  <Info className="mr-1 h-3 w-3" aria-hidden="true" />
+                  {t("compliance.coverage.information")}
+                </Badge>
+                <span className="min-w-0">{text}</span>
+              </li>
+            ) : (
+              <li key={key} data-testid="coverage-policy-gap">
+                {text}
+              </li>
+            );
+          })}
         </ul>
       )}
     </li>

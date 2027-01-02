@@ -152,6 +152,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 |---|---|---|
 | `check_routing` | Une par check actif, tous les checks pour qu'un auditeur puisse échantillonner dans la liste complète | `paged`, `channel_only`, `none` |
 | `policy_gap` | Une par trou ; une politique sans trou a une ligne | le type du trou, ou `ok` |
+| `policy_info` | Une par constat sur une politique qui n'est pas un trou (depuis la v0.82.0) | `schedule_off_hours` |
 | `member` | Une par membre | `covered`, `unreached` |
 | `check_disabled` | Une par intervalle de désactivation, avec `from`, `to`, `seconds` et l'`actor` qui l'a désactivé | `disabled` |
 

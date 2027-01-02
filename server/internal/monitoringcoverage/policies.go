@@ -45,6 +45,12 @@ type Gap struct {
 	Detail string  `json:"detail"`
 }
 
+// IsInformation tells whether the finding is a choice worth knowing rather
+// than a gap: it is shown, never counted.
+func (g *Gap) IsInformation() bool {
+	return g.Kind == GapScheduleOffHours
+}
+
 // PolicyUsage says what uses a policy directly.
 type PolicyUsage struct {
 	Checks     int  `json:"checks"`
@@ -322,9 +328,9 @@ func (d *orgData) hasLiveMember(scheduleUID string) bool {
 	})
 }
 
-// countsAsGap tells whether a policy has a gap that is not mere information.
-func (p *PolicyCoverage) countsAsGap() bool {
-	return slices.ContainsFunc(p.Gaps, func(gap Gap) bool { return gap.Kind != GapScheduleOffHours })
+// HasGap tells whether a policy has a gap that is not mere information.
+func (p *PolicyCoverage) HasGap() bool {
+	return slices.ContainsFunc(p.Gaps, func(gap Gap) bool { return !gap.IsInformation() })
 }
 
 func (d *orgData) integrationName(uid string) string {

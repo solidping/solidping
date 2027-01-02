@@ -928,6 +928,8 @@
         "policy_reaches_nobody": "其策略联系不到任何人：{{policy}}",
         "policy_reaches_no_person": "其策略只能联系到频道，联系不到任何人：{{policy}}"
       },
+      "information": "仅供参考",
+      "informationHelp": "这些值班时间之外会有无人值班的时段。这是有意的选择，不是缺口：通知会等待。",
       "gaps": {
         "no_steps": "该策略没有任何步骤",
         "empty_step": "第 {{step}} 步没有目标",

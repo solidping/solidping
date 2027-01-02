@@ -928,6 +928,8 @@
         "policy_reaches_nobody": "정책이 아무에게도 닿지 않습니다: {{policy}}",
         "policy_reaches_no_person": "정책이 채널에만 닿고 사람에게는 닿지 않습니다: {{policy}}"
       },
+      "information": "참고",
+      "informationHelp": "이 온콜 시간에는 담당자가 없는 시간대가 있습니다. 빈틈이 아니라 의도된 설정이며, 호출은 대기합니다.",
       "gaps": {
         "no_steps": "정책에 단계가 없습니다",
         "empty_step": "{{step}} 단계에 대상이 없습니다",
