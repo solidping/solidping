@@ -184,6 +184,7 @@ import { Route as OrgsOrgOrganizationPrivateLocationsRegionsSlugRouteImport } fr
 import { Route as OrgsOrgOrganizationPrivateLocationsAgentsUidRouteImport } from './routes/orgs/$org/organization.private-locations.agents.$uid'
 import { Route as OrgsOrgOrganizationMembersMemberUidPagingRouteImport } from './routes/orgs/$org/organization.members_.$memberUid.paging'
 import { Route as OrgsOrgOrganizationDiscoveryChecksCheckUidRouteImport } from './routes/orgs/$org/organization.discovery.checks.$checkUid'
+import { Route as OrgsOrgOnCallUidOverridesNewRouteImport } from './routes/orgs/$org/on-call.$uid.overrides.new'
 import { Route as OrgsOrgIncidentsIncidentUidNotificationsNotificationUidRouteImport } from './routes/orgs/$org/incidents.$incidentUid_.notifications.$notificationUid'
 import { Route as OrgsOrgChecksCheckUidResultsResultUidRouteImport } from './routes/orgs/$org/checks.$checkUid.results.$resultUid'
 import { Route as OrgsOrgStatusPagesStatusPageUidSubscribersUidEditRouteImport } from './routes/orgs/$org/status-pages.$statusPageUid.subscribers.$uid.edit'
@@ -1142,6 +1143,12 @@ const OrgsOrgOrganizationDiscoveryChecksCheckUidRoute =
     path: '/checks/$checkUid',
     getParentRoute: () => OrgsOrgOrganizationDiscoveryRoute,
   } as any)
+const OrgsOrgOnCallUidOverridesNewRoute =
+  OrgsOrgOnCallUidOverridesNewRouteImport.update({
+    id: '/overrides/new',
+    path: '/overrides/new',
+    getParentRoute: () => OrgsOrgOnCallUidRoute,
+  } as any)
 const OrgsOrgIncidentsIncidentUidNotificationsNotificationUidRoute =
   OrgsOrgIncidentsIncidentUidNotificationsNotificationUidRouteImport.update({
     id: '/$incidentUid_/notifications/$notificationUid',
@@ -1332,6 +1339,7 @@ export interface FileRoutesByFullPath {
   '/orgs/$org/status-pages/$statusPageUid/': typeof OrgsOrgStatusPagesStatusPageUidIndexRoute
   '/orgs/$org/checks/$checkUid/results/$resultUid': typeof OrgsOrgChecksCheckUidResultsResultUidRoute
   '/orgs/$org/incidents/$incidentUid/notifications/$notificationUid': typeof OrgsOrgIncidentsIncidentUidNotificationsNotificationUidRoute
+  '/orgs/$org/on-call/$uid/overrides/new': typeof OrgsOrgOnCallUidOverridesNewRoute
   '/orgs/$org/organization/discovery/checks/$checkUid': typeof OrgsOrgOrganizationDiscoveryChecksCheckUidRoute
   '/orgs/$org/organization/members/$memberUid/paging': typeof OrgsOrgOrganizationMembersMemberUidPagingRoute
   '/orgs/$org/organization/private-locations/agents/$uid': typeof OrgsOrgOrganizationPrivateLocationsAgentsUidRoute
@@ -1487,6 +1495,7 @@ export interface FileRoutesByTo {
   '/orgs/$org/status-pages/$statusPageUid': typeof OrgsOrgStatusPagesStatusPageUidIndexRoute
   '/orgs/$org/checks/$checkUid/results/$resultUid': typeof OrgsOrgChecksCheckUidResultsResultUidRoute
   '/orgs/$org/incidents/$incidentUid/notifications/$notificationUid': typeof OrgsOrgIncidentsIncidentUidNotificationsNotificationUidRoute
+  '/orgs/$org/on-call/$uid/overrides/new': typeof OrgsOrgOnCallUidOverridesNewRoute
   '/orgs/$org/organization/discovery/checks/$checkUid': typeof OrgsOrgOrganizationDiscoveryChecksCheckUidRoute
   '/orgs/$org/organization/members/$memberUid/paging': typeof OrgsOrgOrganizationMembersMemberUidPagingRoute
   '/orgs/$org/organization/private-locations/agents/$uid': typeof OrgsOrgOrganizationPrivateLocationsAgentsUidRoute
@@ -1668,6 +1677,7 @@ export interface FileRoutesById {
   '/orgs/$org/status-pages/$statusPageUid/': typeof OrgsOrgStatusPagesStatusPageUidIndexRoute
   '/orgs/$org/checks/$checkUid/results/$resultUid': typeof OrgsOrgChecksCheckUidResultsResultUidRoute
   '/orgs/$org/incidents/$incidentUid_/notifications/$notificationUid': typeof OrgsOrgIncidentsIncidentUidNotificationsNotificationUidRoute
+  '/orgs/$org/on-call/$uid/overrides/new': typeof OrgsOrgOnCallUidOverridesNewRoute
   '/orgs/$org/organization/discovery/checks/$checkUid': typeof OrgsOrgOrganizationDiscoveryChecksCheckUidRoute
   '/orgs/$org/organization/members_/$memberUid/paging': typeof OrgsOrgOrganizationMembersMemberUidPagingRoute
   '/orgs/$org/organization/private-locations/agents/$uid': typeof OrgsOrgOrganizationPrivateLocationsAgentsUidRoute
@@ -1850,6 +1860,7 @@ export interface FileRouteTypes {
     | '/orgs/$org/status-pages/$statusPageUid/'
     | '/orgs/$org/checks/$checkUid/results/$resultUid'
     | '/orgs/$org/incidents/$incidentUid/notifications/$notificationUid'
+    | '/orgs/$org/on-call/$uid/overrides/new'
     | '/orgs/$org/organization/discovery/checks/$checkUid'
     | '/orgs/$org/organization/members/$memberUid/paging'
     | '/orgs/$org/organization/private-locations/agents/$uid'
@@ -2005,6 +2016,7 @@ export interface FileRouteTypes {
     | '/orgs/$org/status-pages/$statusPageUid'
     | '/orgs/$org/checks/$checkUid/results/$resultUid'
     | '/orgs/$org/incidents/$incidentUid/notifications/$notificationUid'
+    | '/orgs/$org/on-call/$uid/overrides/new'
     | '/orgs/$org/organization/discovery/checks/$checkUid'
     | '/orgs/$org/organization/members/$memberUid/paging'
     | '/orgs/$org/organization/private-locations/agents/$uid'
@@ -2185,6 +2197,7 @@ export interface FileRouteTypes {
     | '/orgs/$org/status-pages/$statusPageUid/'
     | '/orgs/$org/checks/$checkUid/results/$resultUid'
     | '/orgs/$org/incidents/$incidentUid_/notifications/$notificationUid'
+    | '/orgs/$org/on-call/$uid/overrides/new'
     | '/orgs/$org/organization/discovery/checks/$checkUid'
     | '/orgs/$org/organization/members_/$memberUid/paging'
     | '/orgs/$org/organization/private-locations/agents/$uid'
@@ -3446,6 +3459,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgsOrgOrganizationDiscoveryChecksCheckUidRouteImport
       parentRoute: typeof OrgsOrgOrganizationDiscoveryRoute
     }
+    '/orgs/$org/on-call/$uid/overrides/new': {
+      id: '/orgs/$org/on-call/$uid/overrides/new'
+      path: '/overrides/new'
+      fullPath: '/orgs/$org/on-call/$uid/overrides/new'
+      preLoaderRoute: typeof OrgsOrgOnCallUidOverridesNewRouteImport
+      parentRoute: typeof OrgsOrgOnCallUidRoute
+    }
     '/orgs/$org/incidents/$incidentUid_/notifications/$notificationUid': {
       id: '/orgs/$org/incidents/$incidentUid_/notifications/$notificationUid'
       path: '/$incidentUid/notifications/$notificationUid'
@@ -3688,11 +3708,13 @@ const OrgsOrgMeRouteWithChildren = OrgsOrgMeRoute._addFileChildren(
 interface OrgsOrgOnCallUidRouteChildren {
   OrgsOrgOnCallUidEditRoute: typeof OrgsOrgOnCallUidEditRoute
   OrgsOrgOnCallUidIndexRoute: typeof OrgsOrgOnCallUidIndexRoute
+  OrgsOrgOnCallUidOverridesNewRoute: typeof OrgsOrgOnCallUidOverridesNewRoute
 }
 
 const OrgsOrgOnCallUidRouteChildren: OrgsOrgOnCallUidRouteChildren = {
   OrgsOrgOnCallUidEditRoute: OrgsOrgOnCallUidEditRoute,
   OrgsOrgOnCallUidIndexRoute: OrgsOrgOnCallUidIndexRoute,
+  OrgsOrgOnCallUidOverridesNewRoute: OrgsOrgOnCallUidOverridesNewRoute,
 }
 
 const OrgsOrgOnCallUidRouteWithChildren =

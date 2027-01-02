@@ -939,6 +939,8 @@
         "policy_reaches_nobody": "Ihre Richtlinie erreicht niemanden: {{policy}}",
         "policy_reaches_no_person": "Ihre Richtlinie erreicht nur einen Kanal, keine Person: {{policy}}"
       },
+      "information": "Zur Information",
+      "informationHelp": "Diese Bereitschaftszeiten lassen Zeit ohne jemanden in Bereitschaft. Das ist eine Entscheidung, keine Lücke: Der Alarm wartet.",
       "gaps": {
         "no_steps": "Die Richtlinie hat keinen Schritt",
         "empty_step": "Schritt {{step}} hat kein Ziel",
@@ -947,7 +949,8 @@
         "schedule_empty": "Schritt {{step}} zielt auf einen Dienstplan ohne Mitglieder",
         "schedule_not_started": "Schritt {{step}} zielt auf einen Dienstplan, der noch nicht begonnen hat",
         "integration_off": "Schritt {{step}} zielt auf eine gelöschte oder deaktivierte Verbindung",
-        "severity_skips_people": "Schritt {{step}} überspringt seine Personen: sein Schweregrad hat keinen persönlichen Kanal"
+        "severity_skips_people": "Schritt {{step}} überspringt seine Personen: sein Schweregrad hat keinen persönlichen Kanal",
+        "schedule_off_hours": "Schritt {{step}}: außerhalb der Zeiten des Dienstplans ist niemand in Bereitschaft, der Alarm wartet"
       }
     },
     "retentionWarning": "Ein Teil des Audit-Logs dieses Zeitraums wurde bereits gelöscht: Audit-Ereignisse werden {{days}} Tage aufbewahrt, nichts vor dem {{date}} ist übrig. Das Paket weist darauf hin.",

@@ -67,6 +67,7 @@
     "pending": "等待中",
     "failed": "告警升级失败",
     "stepSuffix": "· 第 {{step}} 步",
-    "cycleSuffix": "· 第 {{cycle}} 轮"
+    "cycleSuffix": "· 第 {{cycle}} 轮",
+    "waiting": "等待中"
   }
 }

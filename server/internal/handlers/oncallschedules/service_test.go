@@ -514,8 +514,8 @@ func TestServicePreviewProducesContiguousSlots(t *testing.T) {
 	}
 
 	// User assignment alternates with each handoff.
-	r.Equal(alice.UID, slots[0].UserUID)
+	r.Equal(alice.UID, slots[0].User.UID)
 	if len(slots) >= 2 {
-		r.Equal(bob.UID, slots[1].UserUID)
+		r.Equal(bob.UID, slots[1].User.UID)
 	}
 }

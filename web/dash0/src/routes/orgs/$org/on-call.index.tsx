@@ -39,6 +39,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { QueryErrorView } from "@/components/shared/error-views";
+import { useOnCallNow } from "@/components/oncall/on-call-now";
+import { apiErrorText } from "@/lib/on-call";
 import { PageHeader } from "@/components/shared/page-header";
 
 export const Route = createFileRoute("/orgs/$org/on-call/")({
@@ -76,7 +78,7 @@ function OnCallListPage() {
         toast.success(t("oncall:detail.deleteConfirmAction"));
         setPendingDelete(null);
       },
-      onError: () => toast.error(t("oncall:errors.generic")),
+      onError: (err) => toast.error(apiErrorText(err, t("oncall:errors.deleteFailed"))),
     });
   };
 
@@ -148,6 +150,7 @@ function OnCallListPage() {
                   key={schedule.uid}
                   org={org}
                   schedule={schedule}
+                  all={schedules}
                   onDelete={() => setPendingDelete(schedule)}
                 />
               ))}
@@ -188,11 +191,13 @@ function OnCallListPage() {
 interface ScheduleRowProps {
   org: string;
   schedule: OnCallSchedule;
+  all: OnCallSchedule[];
   onDelete: () => void;
 }
 
-function ScheduleRow({ org, schedule, onDelete }: ScheduleRowProps) {
+function ScheduleRow({ org, schedule, all, onDelete }: ScheduleRowProps) {
   const { t } = useTranslation(["oncall", "common"]);
+  const onCallNow = useOnCallNow();
   const rotationLabel =
     schedule.rotationType === "daily"
       ? t("oncall:detail.rotationDaily")
@@ -208,7 +213,7 @@ function ScheduleRow({ org, schedule, onDelete }: ScheduleRowProps) {
     : "—";
 
   return (
-    <TableRow data-testid="oncall-row" className="hover:bg-muted/40 transition-colors">
+    <TableRow data-testid="oncall-row" data-uid={schedule.uid} className="hover:bg-muted/40 transition-colors">
       <TableCell>
         <Link
           to="/orgs/$org/on-call/$uid"
@@ -236,13 +241,15 @@ function ScheduleRow({ org, schedule, onDelete }: ScheduleRowProps) {
               {initials}
             </span>
             <div className="flex flex-col">
-              <span className="font-medium text-sm text-foreground">{schedule.currentlyOnCall.name}</span>
+              <span className="font-medium text-sm text-foreground" data-testid="oncall-row-now">
+                {onCallNow(schedule, all)}
+              </span>
             </div>
             <span className="flex h-2 w-2 rounded-full bg-emerald-500" title={t("oncall:list.activeOnDuty")} />
           </div>
         ) : (
-          <span className="text-muted-foreground text-xs">
-            {t("oncall:list.noOneOnCall")}
+          <span className="text-muted-foreground text-xs" data-testid="oncall-row-now">
+            {onCallNow(schedule, all)}
           </span>
         )}
       </TableCell>

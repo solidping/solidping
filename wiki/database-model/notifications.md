@@ -120,8 +120,12 @@ itself — escalation policies consume it at fan-out time.
 | handoff_weekday | integer | 0–6 (Mon=0); required for weekly rotations |
 | start_at | timestamptz | First handoff in the rotation cycle |
 | ical_secret | text | SHA-256 hash of the iCal feed secret (NULL = feed disabled) |
+| active_hours | jsonb | On-call hours: `[{"days":[0,1],"from":"09:00","to":"18:00"}]`, Mon=0 (NULL = always) |
+| off_hours_schedule_uid | uuid | FK to on_call_schedules: who takes over outside the hours (NULL = nobody, the page waits). Requires active_hours, and is never the schedule itself |
 
-**Foreign Keys**: `organization_uid` → organizations(uid)
+**Foreign Keys**:
+- `organization_uid` → organizations(uid)
+- `off_hours_schedule_uid` → on_call_schedules(uid)
 
 **Note**: the `slug` column was dropped in migration `005_v0_4_0`.
 

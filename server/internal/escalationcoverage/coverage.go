@@ -14,6 +14,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/oncall"
 )
 
 // CoveredBy says how an escalation policy reaches a member.
@@ -39,7 +40,8 @@ type Paging struct {
 
 // Compute evaluates the coverage of userUID in orgUID. A step targets the
 // member directly (`user`), through `all_admins` when they are an admin, or
-// through a `schedule` they belong to. Soft-deleted policies are ignored.
+// through a `schedule` they belong to, itself or one that takes over outside its
+// hours. Soft-deleted policies are ignored.
 //
 // It loads the org's policies once (LoadOrg) and runs the same matcher as
 // ComputeAll, so a single member and the whole org can never disagree.
@@ -72,8 +74,12 @@ type Org struct {
 	Steps map[string][]*models.EscalationPolicyStep
 	// Targets lists each step's targets, keyed by step UID.
 	Targets map[string][]*models.EscalationPolicyTarget
-	// Rosters lists the user UIDs of each targeted schedule, keyed by schedule UID.
+	// Rosters lists the user UIDs of each schedule that a policy reaches, by
+	// itself or through a chain, keyed by schedule UID.
 	Rosters map[string][]string
+	// Chains lists each targeted schedule followed by the ones that take over
+	// outside its hours, keyed by the UID of the targeted one.
+	Chains map[string][]*models.OnCallSchedule
 	// Assigned counts the live checks and groups that name each policy directly.
 	Assigned map[string]int
 }
@@ -90,6 +96,7 @@ func LoadOrg(ctx context.Context, dbSvc db.Service, orgUID string) (*Org, error)
 		Steps:    make(map[string][]*models.EscalationPolicyStep, len(policies)),
 		Targets:  map[string][]*models.EscalationPolicyTarget{},
 		Rosters:  map[string][]string{},
+		Chains:   map[string][]*models.OnCallSchedule{},
 		Assigned: map[string]int{},
 	}
 
@@ -145,21 +152,53 @@ func (o *Org) loadSteps(ctx context.Context, dbSvc db.Service) error {
 			continue
 		}
 
-		if _, done := o.Rosters[*target.TargetUID]; done {
-			continue
+		if err := o.loadChain(ctx, dbSvc, *target.TargetUID); err != nil {
+			return err
 		}
+	}
 
-		// A deleted schedule, or one of another organization, pages nobody.
-		_, err := dbSvc.GetOnCallSchedule(ctx, o.Organization.UID, *target.TargetUID)
+	return nil
+}
+
+// loadChain loads a targeted schedule, the ones that take over from it, and
+// their rosters. A schedule that is deleted, or of another organization, pages
+// nobody.
+func (o *Org) loadChain(ctx context.Context, dbSvc db.Service, uid string) error {
+	if _, done := o.Chains[uid]; done {
+		return nil
+	}
+
+	lookup := func(uid string) (*models.OnCallSchedule, error) {
+		schedule, err := dbSvc.GetOnCallSchedule(ctx, o.Organization.UID, uid)
 		if errors.Is(err, sql.ErrNoRows) {
-			continue
+			return nil, nil //nolint:nilnil // oncall.Follow reads nil as "no such schedule"
 		}
 
 		if err != nil {
-			return fmt.Errorf("get schedule: %w", err)
+			return nil, fmt.Errorf("get schedule: %w", err)
 		}
 
-		users, err := dbSvc.ListOnCallScheduleUsers(ctx, *target.TargetUID)
+		return schedule, nil
+	}
+
+	head, err := lookup(uid)
+	if err != nil || head == nil {
+		return err
+	}
+
+	chain, _, err := oncall.Follow(head, lookup)
+	if err != nil {
+		return err
+	}
+
+	o.Chains[uid] = chain
+
+	for _, schedule := range chain {
+		if _, done := o.Rosters[schedule.UID]; done {
+			continue
+		}
+
+		users, err := dbSvc.ListOnCallScheduleUsers(ctx, schedule.UID)
 		if err != nil {
 			return fmt.Errorf("list schedule users: %w", err)
 		}
@@ -169,7 +208,7 @@ func (o *Org) loadSteps(ctx context.Context, dbSvc db.Service) error {
 			roster = append(roster, u.UserUID)
 		}
 
-		o.Rosters[*target.TargetUID] = roster
+		o.Rosters[schedule.UID] = roster
 	}
 
 	return nil
@@ -187,7 +226,7 @@ func (o *Org) DefaultPolicyUID() string {
 // Paging evaluates the coverage of one user from the loaded configuration.
 func (o *Org) Paging(userUID string, isAdmin bool) *Paging {
 	paging := &Paging{CoveredBy: CoveredByNone, PolicyCount: len(o.Policies)}
-	matcher := &targetMatcher{rosters: o.Rosters, userUID: userUID, isAdmin: isAdmin}
+	matcher := &targetMatcher{org: o, userUID: userUID, isAdmin: isAdmin}
 	defaultUID := o.DefaultPolicyUID()
 
 	for _, policy := range o.Policies {
@@ -250,7 +289,7 @@ func assignedPolicies(ctx context.Context, dbSvc db.Service, orgUID string) (map
 // which is tied to a live incident and cannot be shared: keep both in sync.
 // Compute and ComputeAll both go through it: one matcher, two callers.
 type targetMatcher struct {
-	rosters map[string][]string
+	org     *Org
 	userUID string
 	isAdmin bool
 }
@@ -266,7 +305,9 @@ func (m *targetMatcher) matches(target *models.EscalationPolicyTarget) bool {
 			return false
 		}
 
-		return slices.Contains(m.rosters[*target.TargetUID], m.userUID)
+		return slices.ContainsFunc(m.org.Chains[*target.TargetUID], func(schedule *models.OnCallSchedule) bool {
+			return slices.Contains(m.org.Rosters[schedule.UID], m.userUID)
+		})
 	case models.EscalationTargetConnection:
 		// Integrations are org-level, not personal.
 	}

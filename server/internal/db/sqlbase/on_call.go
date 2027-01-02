@@ -3,6 +3,7 @@ package sqlbase
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -117,6 +118,23 @@ func (s *Store) UpdateOnCallSchedule(
 
 	query = applyOnCallScheduleSets(query, update)
 
+	if update.ActiveHours != nil {
+		hours, err := json.Marshal(update.ActiveHours)
+		if err != nil {
+			return fmt.Errorf("marshal active hours: %w", err)
+		}
+
+		query = query.Set("active_hours = ?", string(hours))
+	}
+
+	if update.ClearActiveHours {
+		query = query.Set("active_hours = NULL")
+	}
+
+	if update.ClearOffHoursScheduleUID {
+		query = query.Set("off_hours_schedule_uid = NULL")
+	}
+
 	if update.ClearDescription {
 		query = query.Set("description = NULL")
 	}
@@ -159,6 +177,9 @@ func applyOnCallScheduleSets(query *bun.UpdateQuery, update *models.OnCallSchedu
 	}
 	if update.StartAt != nil {
 		query = query.Set("start_at = ?", *update.StartAt)
+	}
+	if update.OffHoursScheduleUID != nil {
+		query = query.Set("off_hours_schedule_uid = ?", *update.OffHoursScheduleUID)
 	}
 	if update.ICalSecret != nil {
 		// The plaintext secret is never stored: hash it on the way in.

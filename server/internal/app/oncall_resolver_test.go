@@ -11,6 +11,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/sqlite"
 	"github.com/fclairamb/solidping/server/internal/handlers/oncallschedules"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
+	"github.com/fclairamb/solidping/server/internal/oncall"
 )
 
 // Only a failed lookup is worth a retry of the escalation step: "nobody is on
@@ -52,6 +53,19 @@ func TestOnCallResolver_MarksFailedLookupsRetryable(t *testing.T) {
 	got, err := resolve(ctx, schedule.UID, later)
 	r.NoError(err)
 	r.Equal(user.UID, got.UID)
+
+	// Closed by its hours: an answer too, with the opening to wait for.
+	tomorrow := (int(later.UTC().Weekday())+6)%7 + 1
+	hours := models.ActiveHours{{Days: []int{tomorrow % 7}, From: "09:00", To: "18:00"}}
+	r.NoError(dbSvc.UpdateOnCallSchedule(ctx, schedule.UID, &models.OnCallScheduleUpdate{ActiveHours: hours}))
+
+	_, err = resolve(ctx, schedule.UID, later)
+
+	var outside *oncall.OutsideHoursError
+
+	r.ErrorAs(err, &outside)
+	r.True(outside.NextActiveAt.After(later))
+	r.False(jobdef.IsRetryable(err))
 
 	_, err = dbSvc.DB().NewUpdate().Model((*models.OnCallSchedule)(nil)).
 		Set("timezone = ?", "Mars/Olympus").Where("uid = ?", schedule.UID).Exec(ctx)

@@ -37,6 +37,7 @@
     "team.updated": "Команду оновлено",
     "team.deleted": "Команду видалено",
     "team.members_changed": "Змінено склад учасників команди",
-    "team.links_changed": "Змінено права команди"
+    "team.links_changed": "Змінено права команди",
+    "incident.escalation_waiting": "Сповіщення чекає"
   }
 }

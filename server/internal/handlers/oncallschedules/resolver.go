@@ -8,35 +8,37 @@ import (
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/oncall"
 )
 
-// Resolve returns the user on call for the given schedule at time t. It
-// honors overrides first, then walks the rotation. Soft-deleted users are
-// skipped (rotation slot stays filled by the next non-deleted user).
-//
-// Implements the Resolver interface; the escalation-policies package
-// depends on the interface, not this concrete implementation.
+// Resolve returns the user on call for the given schedule at time t. See Answer.
 func (s *Service) Resolve(ctx context.Context, scheduleUID string, instant time.Time) (*models.User, error) {
-	schedule, err := s.db.GetOnCallSchedule(ctx, "", scheduleUID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrScheduleNotFound
-	}
-
+	answer, err := s.Answer(ctx, scheduleUID, instant)
 	if err != nil {
 		return nil, err
 	}
 
-	if instant.Before(schedule.StartAt) {
-		return nil, ErrScheduleNotYetActive
+	return answer.User, nil
+}
+
+// Answer returns who is on call at time t and through which schedule. Inside the
+// hours of the schedule, it is the override if there is one, else the rotation,
+// without the deleted users. Outside them, the next schedule is asked. Nobody at
+// all because of the hours is an oncall.OutsideHoursError.
+func (s *Service) Answer(ctx context.Context, scheduleUID string, instant time.Time) (oncall.Answer, error) {
+	head, err := s.getSchedule(ctx, scheduleUID)
+	if err != nil {
+		return oncall.Answer{}, err
 	}
 
-	if user, found, err := s.resolveOverride(ctx, scheduleUID, instant); err != nil {
-		return nil, err
-	} else if found {
-		return user, nil
+	chain, err := s.loadChain(ctx, head, nil, instant, instant)
+	if err != nil {
+		return oncall.Answer{}, err
 	}
 
-	return s.resolveRotation(ctx, schedule, instant)
+	answer, _, err := chain.At(instant)
+
+	return answer, err
 }
 
 // IsLookupFailure tells an error of Resolve that comes from a failed read, worth
@@ -44,257 +46,168 @@ func (s *Service) Resolve(ctx context.Context, scheduleUID string, instant time.
 func IsLookupFailure(err error) bool {
 	for _, answer := range []error{
 		ErrScheduleNotFound, ErrScheduleHasNoUsers, ErrScheduleNotYetActive,
-		ErrRotationOutOfBounds, ErrInvalidHandoffTime, ErrInvalidTimezone, sql.ErrNoRows,
+		ErrRotationOutOfBounds, ErrInvalidHandoffTime, ErrInvalidTimezone, oncall.ErrInvalidHours, sql.ErrNoRows,
 	} {
 		if errors.Is(err, answer) {
 			return false
 		}
 	}
 
-	return err != nil
+	var outside *oncall.OutsideHoursError
+
+	return err != nil && !errors.As(err, &outside)
 }
 
-func (s *Service) resolveOverride(
-	ctx context.Context, scheduleUID string, instant time.Time,
-) (*models.User, bool, error) {
-	overrides, err := s.db.ListOnCallScheduleOverrides(ctx, scheduleUID, &instant, &instant)
-	if err != nil {
-		return nil, false, err
-	}
-
-	var winner *models.OnCallScheduleOverride
-
-	for _, override := range overrides {
-		if !covers(override, instant) {
-			continue
-		}
-
-		if winner == nil || override.CreatedAt.After(winner.CreatedAt) {
-			winner = override
-		}
-	}
-
-	if winner == nil {
-		return nil, false, nil
-	}
-
-	user, err := s.db.GetUser(ctx, winner.UserUID)
-	if err != nil {
-		return nil, false, fmt.Errorf("load override user: %w", err)
-	}
-
-	return user, true, nil
-}
-
-// covers tests whether an override applies at instant t. start is
-// inclusive, end is exclusive.
-func covers(override *models.OnCallScheduleOverride, instant time.Time) bool {
-	return !instant.Before(override.StartAt) && instant.Before(override.EndAt)
-}
-
-func (s *Service) resolveRotation(
-	ctx context.Context, schedule *models.OnCallSchedule, instant time.Time,
-) (*models.User, error) {
-	roster, err := s.db.ListOnCallScheduleUsers(ctx, schedule.UID)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(roster) == 0 {
-		return nil, ErrScheduleHasNoUsers
-	}
-
-	loc, err := time.LoadLocation(schedule.Timezone)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidTimezone, err)
-	}
-
-	periodIndex, err := computePeriodIndex(schedule, instant, loc)
-	if err != nil {
-		return nil, err
-	}
-
-	// Walk the roster starting at the rotation slot, skipping soft-deleted
-	// users until we find a live one. The loop is bounded by len(roster) so
-	// an entirely-deleted rotation surfaces ErrScheduleHasNoUsers cleanly
-	// instead of looping forever.
-	pos := int(periodIndex % int64(len(roster)))
-
-	for i := 0; i < len(roster); i++ {
-		entry := roster[(pos+i)%len(roster)]
-
-		user, err := s.db.GetUser(ctx, entry.UserUID)
-		if errors.Is(err, sql.ErrNoRows) {
-			continue
-		}
-
-		if err != nil {
-			return nil, fmt.Errorf("load roster user: %w", err)
-		}
-
-		if user.DeletedAt != nil {
-			continue
-		}
-
-		return user, nil
-	}
-
-	return nil, ErrScheduleHasNoUsers
-}
-
-// computePeriodIndex returns how many handoffs have happened between
-// schedule.StartAt and t, in the schedule's local timezone. Walking
-// handoff-by-handoff (rather than a single division) is DST-safe — adding
-// one local week across a spring-forward keeps the handoff at HH:MM local.
-func computePeriodIndex(schedule *models.OnCallSchedule, instant time.Time, loc *time.Location) (int64, error) {
-	hour, minute, err := parseHandoffTime(schedule.HandoffTime)
-	if err != nil {
-		return 0, err
-	}
-
-	startLocal := schedule.StartAt.In(loc)
-	atLocal := instant.In(loc)
-
-	current := startLocal
-
-	var idx int64
-
-	guard := 0
-
-	const maxIterations = 200_000 // ~547 years of daily, ~3,800 years of weekly
-
-	for {
-		next := nextHandoff(current, schedule.RotationType, schedule.HandoffWeekday, hour, minute, loc)
-		if !next.Before(atLocal) && !next.Equal(atLocal) {
-			return idx, nil
-		}
-
-		current = next
-		idx++
-
-		guard++
-		if guard > maxIterations {
-			return 0, ErrRotationOutOfBounds
-		}
-	}
-}
-
-// nextHandoff returns the next handoff strictly after current. Computed in
-// local time so DST transitions don't drift the wall-clock handoff.
-func nextHandoff(
-	current time.Time,
-	rotation models.RotationType,
-	weekday *int,
-	hour, minute int,
-	loc *time.Location,
-) time.Time {
-	switch rotation {
-	case models.RotationTypeDaily:
-		next := time.Date(current.Year(), current.Month(), current.Day(), hour, minute, 0, 0, loc)
-		for !next.After(current) {
-			next = next.AddDate(0, 0, 1)
-		}
-
-		return next
-	case models.RotationTypeWeekly:
-		target := time.Monday
-		if weekday != nil {
-			target = mondayBased(*weekday)
-		}
-
-		next := time.Date(current.Year(), current.Month(), current.Day(), hour, minute, 0, 0, loc)
-		for next.Weekday() != target || !next.After(current) {
-			next = next.AddDate(0, 0, 1)
-		}
-
-		return next
-	}
-
-	return current
-}
-
-// mondayBased converts a Mon=0..Sun=6 index to time.Weekday (Sun=0..Sat=6).
-func mondayBased(value int) time.Weekday {
-	value %= 7
-	if value < 0 {
-		value += 7
-	}
-
-	return time.Weekday((value + 1) % 7)
-}
-
-// PreviewSlot is a single rotation slot in a preview window.
-type PreviewSlot struct {
-	UserUID string
-	From    time.Time
-	To      time.Time
-}
-
-// Preview returns the rotation slots intersecting [from, from+window]. The
-// dashboard renders these as a calendar strip; the iCal feed turns each one
-// into a VEVENT.
+// Preview returns who is on call over [from, from+window], one slot per handoff
+// and per start or end of an override or of the hours. The dashboard renders them
+// as a calendar; the iCal feed turns each one into a VEVENT. It gives the answers
+// of Resolve.
 func (s *Service) Preview(
 	ctx context.Context, scheduleUID string, from time.Time, window time.Duration,
-) ([]PreviewSlot, error) {
+) ([]oncall.Slot, error) {
+	head, err := s.getSchedule(ctx, scheduleUID)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.preview(ctx, head, nil, from, window)
+}
+
+// PreviewDraft is Preview for a schedule that is not saved, checked like a new
+// one. uid names the schedule being edited, if any, whose overrides then count.
+func (s *Service) PreviewDraft(
+	ctx context.Context, uid string, input *CreateScheduleInput, from time.Time, window time.Duration,
+) ([]oncall.Slot, error) {
+	if uid != "" {
+		if _, err := s.GetScheduleByUID(ctx, input.OrganizationUID, uid); err != nil {
+			return nil, err
+		}
+	}
+
+	draft, err := s.buildSchedule(ctx, uid, input)
+	if err != nil {
+		return nil, err
+	}
+
+	roster := make([]*models.OnCallScheduleUser, 0, len(input.UserUIDs))
+	for position, userUID := range input.UserUIDs {
+		roster = append(roster, models.NewOnCallScheduleUser(draft.UID, userUID, position))
+	}
+
+	return s.preview(ctx, draft, roster, from, window)
+}
+
+func (s *Service) preview(
+	ctx context.Context, head *models.OnCallSchedule, roster []*models.OnCallScheduleUser,
+	from time.Time, window time.Duration,
+) ([]oncall.Slot, error) {
+	// A calendar that is asked before the start of the schedule begins there.
+	if from.Before(head.StartAt) {
+		from = head.StartAt
+	}
+
+	chain, err := s.loadChain(ctx, head, roster, from, from.Add(window))
+	if err != nil {
+		return nil, err
+	}
+
+	return chain.Slots(from, from.Add(window))
+}
+
+func (s *Service) getSchedule(ctx context.Context, scheduleUID string) (*models.OnCallSchedule, error) {
 	schedule, err := s.db.GetOnCallSchedule(ctx, "", scheduleUID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrScheduleNotFound
 	}
 
-	if err != nil {
-		return nil, err
-	}
+	return schedule, err
+}
 
-	roster, err := s.db.ListOnCallScheduleUsers(ctx, scheduleUID)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(roster) == 0 {
-		return nil, ErrScheduleHasNoUsers
-	}
-
-	loc, err := time.LoadLocation(schedule.Timezone)
-	if err != nil {
-		return nil, fmt.Errorf("load timezone: %w", err)
-	}
-
-	hour, minute, err := parseHandoffTime(schedule.HandoffTime)
-	if err != nil {
-		return nil, err
-	}
-
-	if from.Before(schedule.StartAt) {
-		from = schedule.StartAt
-	}
-
-	until := from.Add(window)
-	cursor := from
-
-	periodIndex, err := computePeriodIndex(schedule, cursor, loc)
-	if err != nil {
-		return nil, err
-	}
-
-	slots := make([]PreviewSlot, 0, 16)
-
-	for cursor.Before(until) {
-		next := nextHandoff(cursor.In(loc), schedule.RotationType, schedule.HandoffWeekday, hour, minute, loc)
-		end := next
-		if end.After(until) {
-			end = until
+// follow returns a schedule and the ones that take over from it.
+func (s *Service) follow(
+	ctx context.Context, head *models.OnCallSchedule,
+) ([]*models.OnCallSchedule, bool, error) {
+	return oncall.Follow(head, func(uid string) (*models.OnCallSchedule, error) {
+		next, err := s.getSchedule(ctx, uid)
+		if errors.Is(err, ErrScheduleNotFound) {
+			return nil, nil
 		}
 
-		userUID := roster[int(periodIndex%int64(len(roster)))].UserUID
-		slots = append(slots, PreviewSlot{
-			UserUID: userUID,
-			From:    cursor,
-			To:      end,
-		})
+		return next, err
+	})
+}
 
-		cursor = next
-		periodIndex++
+// openingHorizon is how far past the window the overrides are read: whoever is
+// outside the hours is told whether somebody answers at the next opening.
+const openingHorizon = 15 * 24 * time.Hour
+
+// loadChain reads what tells who is on call on a schedule, and on the ones that
+// take over from it, between two instants. A roster that is given replaces the
+// saved one of the head.
+func (s *Service) loadChain(
+	ctx context.Context, head *models.OnCallSchedule, roster []*models.OnCallScheduleUser, from, until time.Time,
+) (*oncall.Chain, error) {
+	schedules, missing, err := s.follow(ctx, head)
+	if err != nil {
+		return nil, err
 	}
 
-	return slots, nil
+	// The query excludes an override that starts at its upper bound.
+	until = until.Add(time.Second)
+	if head.ActiveHours != nil {
+		until = until.Add(openingHorizon)
+	}
+
+	chain := &oncall.Chain{Missing: missing}
+	users := map[string]*models.User{}
+
+	for i, schedule := range schedules {
+		link := &oncall.Schedule{Model: schedule, Roster: roster, Users: users}
+
+		if i > 0 || roster == nil {
+			if link.Roster, err = s.db.ListOnCallScheduleUsers(ctx, schedule.UID); err != nil {
+				return nil, err
+			}
+		}
+
+		if link.Overrides, err = s.db.ListOnCallScheduleOverrides(ctx, schedule.UID, &from, &until); err != nil {
+			return nil, err
+		}
+
+		for _, entry := range link.Roster {
+			if err := s.loadUser(ctx, users, entry.UserUID); err != nil {
+				return nil, fmt.Errorf("load roster user: %w", err)
+			}
+		}
+
+		for _, override := range link.Overrides {
+			if err := s.loadUser(ctx, users, override.UserUID); err != nil {
+				return nil, fmt.Errorf("load override user: %w", err)
+			}
+		}
+
+		chain.Links = append(chain.Links, link)
+	}
+
+	return chain, nil
+}
+
+// loadUser adds a user to the live ones, once. A deleted user is left out.
+func (s *Service) loadUser(ctx context.Context, users map[string]*models.User, userUID string) error {
+	if users[userUID] != nil {
+		return nil
+	}
+
+	user, err := s.db.GetUser(ctx, userUID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	users[userUID] = user
+
+	return nil
 }

@@ -78,6 +78,7 @@ Pour chaque politique vivante, une liste de trous, chacun avec son étape
 | `schedule_gone` | Une cible `schedule` dont le planning est supprimé |
 | `schedule_empty` | Un planning dont la liste ne compte aucun membre vivant |
 | `schedule_not_started` | Un planning dont le `start_at` est dans le futur |
+| `schedule_off_hours` | Information, non comptée comme un trou (depuis la v0.82.0) : les [heures d'astreinte](./on-call.md#on-call-hours) laissent du temps sans personne, et l'appel attend |
 | `integration_off` | Une cible `connection` dont l'intégration est supprimée ou désactivée |
 | `severity_skips_people` | Une étape dont la sévérité n'a aucun canal de personne, avec des cibles de personnes |
 
@@ -86,10 +87,12 @@ vivant), `reachesAnyone` (une personne ou une intégration active), `usedBy`
 (`checks`, `groups`, `orgDefault`), et `unused` quand rien ne l'utilise. Les
 politiques inutilisées sont listées à la fin, en grisé.
 
-Un planning d'astreinte est une rotation qui désigne toujours quelqu'un une
-fois qu'elle a commencé et qu'elle a une liste vivante : elle n'a pas de trou
-dans le temps. Les trous sont `schedule_empty`, `schedule_not_started` et
-`schedule_gone`, rapportés à l'instant présent.
+Un planning d'astreinte sans heures d'astreinte désigne toujours quelqu'un une
+fois qu'il a commencé et qu'il a une liste vivante : il n'a pas de trou dans le
+temps. Avec des heures, le rapport suit les plannings qui prennent le relais en
+dehors : un membre atteint seulement par l'un d'eux est couvert, et
+`schedule_empty`, `schedule_not_started` et `schedule_gone` sont rapportés pour
+chacun d'eux, à l'instant présent.
 
 ### Membres qu'aucune politique n'atteint {#members-no-policy-reaches}
 
@@ -149,6 +152,7 @@ curl -H "Authorization: Bearer $TOKEN" \
 |---|---|---|
 | `check_routing` | Une par check actif, tous les checks pour qu'un auditeur puisse échantillonner dans la liste complète | `paged`, `channel_only`, `none` |
 | `policy_gap` | Une par trou ; une politique sans trou a une ligne | le type du trou, ou `ok` |
+| `policy_info` | Une par constat sur une politique qui n'est pas un trou (depuis la v0.82.0) | `schedule_off_hours` |
 | `member` | Une par membre | `covered`, `unreached` |
 | `check_disabled` | Une par intervalle de désactivation, avec `from`, `to`, `seconds` et l'`actor` qui l'a désactivé | `disabled` |
 

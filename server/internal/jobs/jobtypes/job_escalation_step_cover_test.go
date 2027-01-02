@@ -288,10 +288,10 @@ func TestEscalationStepSeverityFilter(t *testing.T) {
 		f := newEscalationFixture(t, 0, nil)
 		run := newRun()
 		step := &models.EscalationPolicyStep{SeverityUID: uidPtr("ghost")}
-		r.Nil(run.resolveSeverityChannels(context.Background(), f.env.jctx, slog.Default(), step, f.env.org.UID))
+		r.Nil(run.resolveSeverityChannels(context.Background(), f.env.jctx, slog.Default(), step.SeverityUID, f.env.org.UID))
 
 		step.SeverityUID = nil
-		r.Nil(run.resolveSeverityChannels(context.Background(), f.env.jctx, slog.Default(), step, f.env.org.UID))
+		r.Nil(run.resolveSeverityChannels(context.Background(), f.env.jctx, slog.Default(), step.SeverityUID, f.env.org.UID))
 	})
 
 	t.Run("connection filter edge cases", func(t *testing.T) {

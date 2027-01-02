@@ -939,6 +939,8 @@
         "policy_reaches_nobody": "Het beleid bereikt niemand: {{policy}}",
         "policy_reaches_no_person": "Het beleid bereikt alleen een kanaal, geen persoon: {{policy}}"
       },
+      "information": "Ter informatie",
+      "informationHelp": "Deze diensturen laten tijd over zonder iemand van dienst. Dat is een keuze, geen gat: de oproep wacht.",
       "gaps": {
         "no_steps": "Het beleid heeft geen stap",
         "empty_step": "Stap {{step}} heeft geen bestemming",
@@ -947,7 +949,8 @@
         "schedule_empty": "Stap {{step}} is bedoeld voor een rooster zonder leden",
         "schedule_not_started": "Stap {{step}} is bedoeld voor een rooster dat nog niet is begonnen",
         "integration_off": "Stap {{step}} is bedoeld voor een integratie die is verwijderd of uitgeschakeld",
-        "severity_skips_people": "Stap {{step}} slaat zijn personen over: de ernst heeft geen persoonlijk kanaal"
+        "severity_skips_people": "Stap {{step}} slaat zijn personen over: de ernst heeft geen persoonlijk kanaal",
+        "schedule_off_hours": "Stap {{step}}: buiten de uren van het rooster heeft niemand dienst, de oproep wacht"
       }
     },
     "retentionWarning": "Een deel van het auditlog van deze periode is al verwijderd: auditgebeurtenissen worden {{days}} dagen bewaard, dus er is niets meer van vóór {{date}}. Dat staat ook in het pakket.",

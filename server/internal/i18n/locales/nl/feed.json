@@ -37,6 +37,7 @@
     "team.updated": "Team bijgewerkt",
     "team.deleted": "Team verwijderd",
     "team.members_changed": "Teamleden gewijzigd",
-    "team.links_changed": "Teamrechten gewijzigd"
+    "team.links_changed": "Teamrechten gewijzigd",
+    "incident.escalation_waiting": "Oproep wacht"
   }
 }

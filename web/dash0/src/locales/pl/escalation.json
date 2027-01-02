@@ -76,6 +76,7 @@
     "pending": "Oczekuje",
     "failed": "Eskalacja nie powiodła się",
     "stepSuffix": "· krok {{step}}",
-    "cycleSuffix": "· cykl {{cycle}}"
+    "cycleSuffix": "· cykl {{cycle}}",
+    "waiting": "Oczekuje"
   }
 }

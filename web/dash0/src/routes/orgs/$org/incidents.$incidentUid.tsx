@@ -2,6 +2,7 @@ import type { TranslateFn } from "@/lib/i18n-types";
 import { useState, useEffect } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { WaitingPageText } from "@/components/oncall/waiting-page-text";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import {
   AlertTriangle,
@@ -1092,7 +1093,8 @@ function IncidentDetailPage() {
           events={events.data.filter(
             (e) =>
               e.eventType === "incident.escalated" ||
-              e.eventType === "incident.escalation_failed",
+              e.eventType === "incident.escalation_failed" ||
+              e.eventType === "incident.escalation_waiting",
           )}
         />
       )}
@@ -1953,23 +1955,28 @@ function EscalationTimelineCard({ events }: EscalationTimelineCardProps) {
       <CardContent className="space-y-2">
         {events.map((event) => {
           const failed = event.eventType === "incident.escalation_failed";
+          const waiting = event.eventType === "incident.escalation_waiting";
           const stepPos = event.payload?.step_position as number | undefined;
           const repeatIdx = event.payload?.repeat_index as number | undefined;
           return (
             <div
               key={event.uid}
-              className="flex items-center gap-3 text-sm py-1 border-b last:border-0"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm py-1 border-b last:border-0"
             >
               <span
                 className={
                   failed
                     ? "text-red-500 font-medium"
-                    : "text-green-600 font-medium"
+                    : waiting
+                      ? "text-amber-600 dark:text-amber-400 font-medium"
+                      : "text-green-600 font-medium"
                 }
               >
                 {failed
                   ? t("escalation:timeline.failed")
-                  : t("escalation:timeline.fired")}
+                  : waiting
+                    ? t("escalation:timeline.waiting")
+                    : t("escalation:timeline.fired")}
               </span>
               <span className="text-muted-foreground">
                 {event.createdAt
@@ -1983,6 +1990,7 @@ function EscalationTimelineCard({ events }: EscalationTimelineCardProps) {
               {failed && typeof event.payload?.reason === "string" && (
                 <span className="text-red-500">· {event.payload.reason}</span>
               )}
+              {waiting && <WaitingPageText event={event} />}
             </div>
           );
         })}

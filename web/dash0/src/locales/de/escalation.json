@@ -70,6 +70,7 @@
     "pending": "Ausstehend",
     "failed": "Eskalation fehlgeschlagen",
     "stepSuffix": "· Stufe {{step}}",
-    "cycleSuffix": "· Durchlauf {{cycle}}"
+    "cycleSuffix": "· Durchlauf {{cycle}}",
+    "waiting": "Wartet"
   }
 }

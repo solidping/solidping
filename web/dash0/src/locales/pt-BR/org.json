@@ -939,6 +939,8 @@
         "policy_reaches_nobody": "A política dele não alcança ninguém: {{policy}}",
         "policy_reaches_no_person": "A política dele só alcança um canal, nenhuma pessoa: {{policy}}"
       },
+      "information": "Para informação",
+      "informationHelp": "Este horário de plantão deixa tempo sem ninguém. É uma escolha, não uma lacuna: o acionamento espera.",
       "gaps": {
         "no_steps": "A política não tem nenhuma etapa",
         "empty_step": "A etapa {{step}} não tem alvo",
@@ -947,7 +949,8 @@
         "schedule_empty": "A etapa {{step}} aponta para uma escala sem ninguém",
         "schedule_not_started": "A etapa {{step}} aponta para uma escala que ainda não começou",
         "integration_off": "A etapa {{step}} aponta para uma conexão excluída ou desativada",
-        "severity_skips_people": "A etapa {{step}} pula as pessoas: a severidade dela não tem canal pessoal"
+        "severity_skips_people": "A etapa {{step}} pula as pessoas: a severidade dela não tem canal pessoal",
+        "schedule_off_hours": "Etapa {{step}}: fora do horário da escala não há ninguém de plantão, o acionamento espera"
       }
     },
     "retentionWarning": "Parte do log de auditoria deste período já foi excluída: os eventos de auditoria são mantidos por {{days}} dias, não resta nada anterior a {{date}}. O pacote vai indicar isso.",

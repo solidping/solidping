@@ -70,6 +70,7 @@
     "pending": "Pendente",
     "failed": "Falha no escalonamento",
     "stepSuffix": "· etapa {{step}}",
-    "cycleSuffix": "· ciclo {{cycle}}"
+    "cycleSuffix": "· ciclo {{cycle}}",
+    "waiting": "Em espera"
   }
 }

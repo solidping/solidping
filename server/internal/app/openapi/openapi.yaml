@@ -13647,6 +13647,47 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/v1/orgs/{org}/on-call-schedules/preview:
+    post:
+      tags: [On-Call Schedules]
+      summary: Preview an on-call schedule that is not saved
+      description: Writes nothing. Answers like the preview of a saved schedule.
+      operationId: previewOncallScheduleDraft
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: from
+          in: query
+          description: Window start (RFC3339). Defaults to now.
+          schema:
+            type: string
+            format: date-time
+        - name: days
+          in: query
+          description: Window length in days (1-365, default 14)
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewOncallScheduleRequest"
+      responses:
+        "200":
+          description: Preview slots
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OncallPreviewResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/v1/orgs/{org}/on-call-schedules/{uid}:
     get:
       tags: [On-Call Schedules]
@@ -13712,6 +13753,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          description: Other schedules hand over to this one outside their hours. The message names them.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/orgs/{org}/on-call-schedules/{uid}/preview:
     get:
@@ -29482,6 +29529,37 @@ components:
           type: string
         email:
           type: string
+        scheduleUid:
+          type: string
+          format: uuid
+          description: >-
+            The schedule that answered: this one, or the one that takes over
+            outside its hours.
+
+    OncallActiveHoursRange:
+      type: object
+      description: >-
+        A range of hours on the clock of the schedule's timezone. It belongs to
+        the days it starts: one that ends at or before its start ends the next
+        day, and one that ends at its start lasts 24 hours.
+      required: [days, from, to]
+      properties:
+        days:
+          type: array
+          description: Days the range starts, 0 (Mon) .. 6 (Sun)
+          minItems: 1
+          items:
+            type: integer
+            minimum: 0
+            maximum: 6
+        from:
+          type: string
+          description: HH:MM (24h)
+          example: "09:00"
+        to:
+          type: string
+          description: HH:MM (24h)
+          example: "18:00"
 
     OncallSchedule:
       type: object
@@ -29526,6 +29604,26 @@ components:
             format: uuid
         currentlyOnCall:
           $ref: "#/components/schemas/OncallUserRef"
+        activeHours:
+          type: array
+          nullable: true
+          description: Hours the schedule covers. Null means always.
+          items:
+            $ref: "#/components/schemas/OncallActiveHoursRange"
+        offHoursScheduleUid:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            The schedule that answers outside activeHours. Null means nobody: a
+            page waits for the next opening.
+        nextActiveAt:
+          type: string
+          format: date-time
+          readOnly: true
+          description: >-
+            When somebody is on call again. Only set when nobody is on call
+            because of the hours.
         createdAt:
           type: string
           format: date-time
@@ -29566,6 +29664,33 @@ components:
           items:
             type: string
             format: uuid
+        activeHours:
+          type: array
+          nullable: true
+          x-omitempty: true
+          maxItems: 20
+          description: Hours the schedule covers. Null or absent means always.
+          items:
+            $ref: "#/components/schemas/OncallActiveHoursRange"
+        offHoursScheduleUid:
+          type: string
+          format: uuid
+          nullable: true
+          x-omitempty: true
+          description: >-
+            The schedule that answers outside activeHours, which must be set.
+
+    PreviewOncallScheduleRequest:
+      allOf:
+        - $ref: "#/components/schemas/CreateOncallScheduleRequest"
+        - type: object
+          properties:
+            uid:
+              type: string
+              format: uuid
+              description: >-
+                The saved schedule this one edits, if any, so that its overrides
+                count.
 
     UpdateOncallScheduleRequest:
       type: object
@@ -29590,6 +29715,24 @@ components:
           items:
             type: string
             format: uuid
+        activeHours:
+          type: array
+          nullable: true
+          x-omitempty: true
+          maxItems: 20
+          description: >-
+            Hours the schedule covers. Null goes back to always, and also clears
+            offHoursScheduleUid. Absent leaves them unchanged.
+          items:
+            $ref: "#/components/schemas/OncallActiveHoursRange"
+        offHoursScheduleUid:
+          type: string
+          format: uuid
+          nullable: true
+          x-omitempty: true
+          description: >-
+            The schedule that answers outside activeHours. Null clears it, absent
+            leaves it unchanged.
 
     OncallOverride:
       type: object
@@ -29655,6 +29798,20 @@ components:
         userUid:
           type: string
           format: uuid
+          nullable: true
+          description: >-
+            Null when nobody is on call, which only a schedule with activeHours
+            returns.
+        scheduleUid:
+          type: string
+          format: uuid
+          nullable: true
+          description: The schedule that answers in this slot. Null with userUid.
+        overrideUid:
+          type: string
+          format: uuid
+          nullable: true
+          description: The override that puts this user on call, if any
         from:
           type: string
           format: date-time
@@ -30493,7 +30650,10 @@ components:
         kind:
           type: string
           enum: [no_steps, empty_step, user_gone, schedule_gone, schedule_empty, schedule_not_started,
-            integration_off, severity_skips_people]
+            schedule_off_hours, integration_off, severity_skips_people]
+          description: |
+            `schedule_off_hours` is information, not counted in `policiesWithGaps`: the hours of
+            a schedule, and of the ones that take over from it, leave time without anybody.
         detail:
           type: string
 

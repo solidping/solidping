@@ -1856,6 +1856,15 @@ func oncallScheduleFlags() []cli.Flag {
 		&cli.IntFlag{Name: flagHandoffWeekday, Usage: "Handoff weekday 0 (Mon)..6 (Sun); weekly only"},
 		&cli.StringFlag{Name: flagStart, Usage: "Rotation start (" + usageRFC3339 + ")"},
 		&cli.StringSliceFlag{Name: flagUser, Usage: "Roster user UID (repeatable)"},
+		&cli.StringSliceFlag{
+			Name:  flagHours,
+			Usage: `On-call hours in the schedule timezone, e.g. "mon-fri 09:00-18:00" (repeatable)`,
+		},
+		&cli.StringFlag{
+			Name:  flagOffHoursSchedule,
+			Usage: "UID of the schedule that takes over outside the hours, or \"none\" (the page then waits)",
+		},
+		&cli.BoolFlag{Name: flagAlways, Usage: "On call at all hours: clears --hours and --off-hours-schedule"},
 	}
 }
 

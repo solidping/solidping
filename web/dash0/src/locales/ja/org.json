@@ -928,6 +928,8 @@
         "policy_reaches_nobody": "ポリシーが誰にも届きません: {{policy}}",
         "policy_reaches_no_person": "ポリシーがチャネルにしか届かず、人に届きません: {{policy}}"
       },
+      "information": "参考情報",
+      "informationHelp": "このオンコール時間には担当者のいない時間帯があります。欠落ではなく意図した設定で、呼び出しは待機します。",
       "gaps": {
         "no_steps": "ポリシーにステップがありません",
         "empty_step": "ステップ {{step}} にターゲットがありません",
@@ -936,7 +938,8 @@
         "schedule_empty": "ステップ {{step}} のターゲットのスケジュールに誰もいません",
         "schedule_not_started": "ステップ {{step}} のターゲットのスケジュールがまだ開始していません",
         "integration_off": "ステップ {{step}} のターゲットの接続が削除または無効です",
-        "severity_skips_people": "ステップ {{step}} は担当者をスキップします。その重要度には個人のチャネルがありません"
+        "severity_skips_people": "ステップ {{step}} は担当者をスキップします。その重要度には個人のチャネルがありません",
+        "schedule_off_hours": "ステップ {{step}}: スケジュールの時間外は担当者がおらず、呼び出しは待機します"
       }
     },
     "retentionWarning": "この期間の監査ログの一部はすでに削除されています。監査イベントは {{days}} 日間保持されるため、{{date}} より前のものは残っていません。パックにもその旨が記載されます。",

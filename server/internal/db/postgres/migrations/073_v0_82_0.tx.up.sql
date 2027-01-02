@@ -3,6 +3,7 @@
 --   SECTION: heartbeat-schedule   settings and live state of a heartbeat on checks (spec 2027-01-01-07)
 --   SECTION: component-subscriptions   status_page_subscriber.component_uids, incident_publications.audience_everyone
 --            (spec 2027-01-01-07)
+--   SECTION: on-call-hours        the hours of an on-call schedule, and the one that takes over (spec 2027-01-01-08)
 --   SECTION: alert-sources   incidents.integration_uid, incidents.alert_key (spec 2027-01-02-02)
 
 -- ==========================================================================
@@ -34,6 +35,20 @@ alter table status_page_subscriber add column if not exists component_uids jsonb
 comment on column status_page_subscriber.component_uids is 'Components (status_page_resources) the subscriber follows, as a JSON array of UIDs. NULL: the whole page, components added later included. Empty, or only UIDs that left the page: no component. A deleted component leaves its UID in the list, which is ignored.';
 alter table incident_publications add column if not exists audience_everyone boolean not null default false;
 comment on column incident_publications.audience_everyone is 'Set when a component the publication affected was deleted: its impact rows are gone with it, so the next messages go to every subscriber of the page instead of the followers of the components left.';
+
+-- ==========================================================================
+-- SECTION: on-call-hours
+-- ==========================================================================
+alter table on_call_schedules add column if not exists active_hours jsonb
+  check (active_hours is null or jsonb_typeof(active_hours) = 'array');
+alter table on_call_schedules add column if not exists off_hours_schedule_uid uuid
+  references on_call_schedules(uid) on delete set null;
+alter table on_call_schedules add constraint on_call_schedules_off_hours_check
+  check (off_hours_schedule_uid is null
+     or (active_hours is not null and off_hours_schedule_uid <> uid));
+
+comment on column on_call_schedules.active_hours is 'Hours the schedule covers, as a list of {days, from, to} on the clock of its timezone. Days: 0 (Mon) to 6 (Sun). NULL: always.';
+comment on column on_call_schedules.off_hours_schedule_uid is 'The schedule that answers outside active_hours. NULL: nobody, and the page waits for the next opening.';
 
 -- ==========================================================================
 -- SECTION: alert-sources

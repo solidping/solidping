@@ -24,6 +24,7 @@ Le filtre par type restreint la chronologie aux événements opérationnels les 
 | `incident.created` | Un nouvel incident s'est ouvert |
 | `incident.acknowledged` | Un incident a été acquis |
 | `incident.escalated` | Un incident a escaladé à l'étape suivante |
+| `incident.escalation_waiting` | Personne n'est d'astreinte [en dehors des heures](./on-call.md#when-nobody-is-on-call-the-page-waits) d'un planning : l'appel attend, jusqu'à l'heure de `waits_until` (depuis la v0.82.0) |
 | `incident.resolved` | Un incident a été résolu |
 
 L'événement `incident.escalated` déclenché par une étape de politique d'escalade enregistre ce qui

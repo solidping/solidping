@@ -2,6 +2,9 @@
 drop index if exists uq_active_alert_incident;
 alter table incidents drop column if exists alert_key;
 alter table incidents drop column if exists integration_uid;
+alter table on_call_schedules drop constraint if exists on_call_schedules_off_hours_check;
+alter table on_call_schedules drop column if exists off_hours_schedule_uid;
+alter table on_call_schedules drop column if exists active_hours;
 alter table incident_publications drop column if exists audience_everyone;
 alter table status_page_subscriber drop column if exists component_uids;
 alter table checks drop constraint if exists checks_cron_timezone_check;

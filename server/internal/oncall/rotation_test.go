@@ -1,4 +1,4 @@
-package oncallschedules
+package oncall
 
 import (
 	"testing"
@@ -9,7 +9,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
-// nextHandoff and computePeriodIndex are the rotation math. The spec calls
+// nextHandoff and periodIndex are the rotation math. The spec calls
 // these out as the place where bugs hide ("Don't skimp"), so the tests
 // exercise the full DST + weekday-arithmetic surface in real IANA zones
 // before any DB-backed flow runs.
@@ -109,25 +109,25 @@ func TestComputePeriodIndexWeeklyParis(t *testing.T) {
 		StartAt:        startAt,
 	}
 
-	// At StartAt itself, no handoff has happened yet (computePeriodIndex
+	// At StartAt itself, no handoff has happened yet (periodIndex
 	// counts handoffs <= instant). Period index = 0 → user position 0.
-	idx, err := computePeriodIndex(schedule, startAt, loc)
+	idx, err := periodIndex(schedule, startAt)
 	r.NoError(err)
 	r.Equal(int64(0), idx)
 
 	// Tuesday — still inside the first slot — period index stays 0.
-	idx, err = computePeriodIndex(schedule, startAt.Add(24*time.Hour), loc)
+	idx, err = periodIndex(schedule, startAt.Add(24*time.Hour))
 	r.NoError(err)
 	r.Equal(int64(0), idx)
 
 	// Next Monday 09:00 — first handoff has happened → period index 1.
-	idx, err = computePeriodIndex(schedule, startAt.Add(7*24*time.Hour), loc)
+	idx, err = periodIndex(schedule, startAt.Add(7*24*time.Hour))
 	r.NoError(err)
 	r.Equal(int64(1), idx)
 
 	// 26 weeks out (calendar-aware so DST doesn't shift the local hour) →
 	// period index 26.
-	idx, err = computePeriodIndex(schedule, startAt.AddDate(0, 0, 26*7), loc)
+	idx, err = periodIndex(schedule, startAt.AddDate(0, 0, 26*7))
 	r.NoError(err)
 	r.Equal(int64(26), idx)
 }
@@ -147,17 +147,17 @@ func TestComputePeriodIndexDaily(t *testing.T) {
 		StartAt:      startAt,
 	}
 
-	idx, err := computePeriodIndex(schedule, startAt, loc)
+	idx, err := periodIndex(schedule, startAt)
 	r.NoError(err)
 	r.Equal(int64(0), idx)
 
 	// One day later, exactly at handoff → 1.
-	idx, err = computePeriodIndex(schedule, startAt.Add(24*time.Hour), loc)
+	idx, err = periodIndex(schedule, startAt.Add(24*time.Hour))
 	r.NoError(err)
 	r.Equal(int64(1), idx)
 
 	// 30 days later → 30.
-	idx, err = computePeriodIndex(schedule, startAt.Add(30*24*time.Hour), loc)
+	idx, err = periodIndex(schedule, startAt.Add(30*24*time.Hour))
 	r.NoError(err)
 	r.Equal(int64(30), idx)
 }
@@ -173,24 +173,24 @@ func TestMondayBased(t *testing.T) {
 	r.Equal(time.Monday, mondayBased(7)) // wraps
 }
 
-func TestParseHandoffTime(t *testing.T) {
+func TestParseClock(t *testing.T) {
 	t.Parallel()
 
 	r := require.New(t)
 
-	hour, minute, err := parseHandoffTime("09:00")
+	hour, minute, err := ParseClock("09:00")
 	r.NoError(err)
 	r.Equal(9, hour)
 	r.Equal(0, minute)
 
-	hour, minute, err = parseHandoffTime("23:59")
+	hour, minute, err = ParseClock("23:59")
 	r.NoError(err)
 	r.Equal(23, hour)
 	r.Equal(59, minute)
 
 	for _, bad := range []string{"", "9", "9:00:00", "24:00", "12:60", "ab:cd", "-1:00"} {
-		_, _, parseErr := parseHandoffTime(bad)
-		r.ErrorIs(parseErr, ErrInvalidHandoffTime, "input=%q", bad)
+		_, _, parseErr := ParseClock(bad)
+		r.ErrorIs(parseErr, ErrInvalidClock, "input=%q", bad)
 	}
 }
 
@@ -206,4 +206,11 @@ func TestCovers(t *testing.T) {
 	r.True(covers(override, start.Add(time.Hour)))
 	r.False(covers(override, end), "end is exclusive")
 	r.False(covers(override, start.Add(-time.Second)))
+}
+
+// periodIndex is the number of handoffs between the start of a schedule and instant.
+func periodIndex(model *models.OnCallSchedule, instant time.Time) (int64, error) {
+	found, err := (&Schedule{Model: model}).periodAt(instant)
+
+	return found.index, err
 }

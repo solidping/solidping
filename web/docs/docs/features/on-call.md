@@ -20,16 +20,53 @@ A schedule defines a rotation of users who take turns being on call.
 | Handoff Weekday | Day of week for weekly rotations |
 | Start At | Anchor point for the first handoff |
 | Roster | Ordered list of users in the rotation |
+| On-call hours | `Always`, or certain hours of the week (since v0.82.0) |
+| Outside these hours | Nobody, or another schedule that takes over (since v0.82.0) |
 
-At any moment, the schedule resolves to exactly one on-call user by walking the rotation from the start anchor.
+A schedule has at most one person on call at a time. Without on-call hours, somebody is always on call once the schedule has started.
+
+### On-call hours
+
+*Since v0.82.0.*
+
+By default a schedule is on call 24 hours a day. Pick **Certain hours** to limit it: one or several ranges, each with its days, a start and an end, in the timezone of the schedule. An end before the start, or equal to it, is on the next day, so `Monday 18:00 to 09:00` ends on Tuesday morning. On the days the clocks change, the hours follow the local time.
+
+The hours change who is paged, not the rotation: handoffs stay at their usual time. With a daily rotation, the days without any on-call hours are skipped, so a team on call from Monday to Friday shares the weekdays evenly.
+
+Then choose what happens **outside these hours**:
+
+- **Another schedule takes over.** It has its own rotation, timezone and hours, and it can hand over to a third one. An escalation policy only targets the first schedule. A schedule that would come back to itself is refused.
+- **Nobody: the page waits** for the next opening (see below).
+
+The form shows the week that results, one row per day, with the hours without anybody. The calendar of the schedule page shows the next 14 days the same way: read the calendar of the schedule your policy targets, because the calendar of a schedule that takes over shows its whole rotation, 24 hours a day.
+
+A schedule that takes over from others cannot be deleted until they stop using it.
+
+### When nobody is on call, the page waits
+
+When an escalation step targets a schedule that is outside its hours and nothing takes over, the page is kept until the schedule opens. The incident timeline says until when: *"Bureau: nobody on call, the page waits until Monday 09:00"*.
+
+- At the opening, SolidPing checks the incident again. If it is still open and nobody acknowledged it, the person on call at that time is paged, once, whatever the number of repeats.
+- Acknowledging, resolving or snoozing the incident cancels the waiting page. Removing the acknowledgment brings it back.
+- The other targets of the step, the next steps and the repeats are not delayed. To be told at once as well, add a channel, or a person, to the policy.
+- Two steps that wait for the same opening keep the time between them: steps 15 minutes apart page at 09:00 and 09:15.
+- Editing the policy does not lose the page. Extending the hours does not bring it forward.
+
+### Examples
+
+**An office and a night team.** Create `Nights and weekends`, always on call, then `Bureau`, on call from Monday to Friday, 09:00 to 18:00, with `Nights and weekends` outside these hours. The policy targets `Bureau` only.
+
+**Three time zones.** One schedule per office, each in its own timezone: `Paris`, 09:00 to 17:00, hands over to `New York`, 10:00 to 21:00, which hands over to `Singapore`, 09:00 to 17:00. Outside its hours, a schedule asks the next one, and the policy targets `Paris` only. Overlaps are fine: the first schedule that is inside its hours answers. Hours that none of the three covers are hatched in the calendar of `Paris`. Leave an hour of margin, because countries do not change their clocks on the same day.
+
+**One person alone.** A schedule with one member, on call every day from 08:00 to 22:00, and nobody outside these hours. An incident of the night pages at 08:00 if it is still open.
 
 ### Overrides
 
-Need someone to cover a shift? Add a time-bounded **override** that temporarily replaces the scheduled user between a start and end time, with an optional reason. Overrides take precedence over the normal rotation. Adding or removing an override is recorded in the [audit log](./audit-log.md), with who made the change.
+Need someone to cover a shift? Add a time-bounded **override** that temporarily replaces the scheduled user between a start and end time, with an optional reason. Overrides take precedence over the normal rotation. An override replaces the person, never the hours: it does not put anybody on call outside the on-call hours of the schedule. Add it from the **Overrides** card of the schedule page. Adding or removing an override is recorded in the [audit log](./audit-log.md), with who made the change.
 
 ### iCal Feed
 
-Each schedule can publish a private **iCal feed**, so on-call shifts show up in Google Calendar, Apple Calendar, or Outlook. The feed token can be enabled, disabled, or rotated at any time.
+Each schedule can publish a private **iCal feed**, so on-call shifts show up in Google Calendar, Apple Calendar, or Outlook. It shows what the calendar of the schedule shows: overrides and the schedules that take over included. The feed token can be enabled, disabled, or rotated at any time.
 
 ## Escalation Policies
 
@@ -42,7 +79,7 @@ Each step waits a configurable delay, then notifies one or more **targets** in p
 | Target Type | Notifies |
 |-------------|----------|
 | `user` | A specific user |
-| `schedule` | Whoever is currently on call for an on-call schedule |
+| `schedule` | Whoever is currently on call for an on-call schedule, or for the one that takes over outside its hours |
 | `connection` | A notification connection (Slack channel, webhook, etc.) |
 | `all_admins` | Every administrator in the organization |
 

@@ -26,6 +26,7 @@ The type filter narrows the timeline to the most common operational events:
 | `incident.created` | A new incident opened |
 | `incident.acknowledged` | An incident was acknowledged |
 | `incident.escalated` | An incident escalated to the next step |
+| `incident.escalation_waiting` | Nobody is on call [outside the hours](./on-call.md#when-nobody-is-on-call-the-page-waits) of a schedule: the page waits, until the time in `waits_until` (since v0.82.0) |
 | `incident.resolved` | An incident resolved |
 
 The `incident.escalated` event raised by an escalation policy step records what

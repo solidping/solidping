@@ -37,6 +37,7 @@
     "team.updated": "Team Updated",
     "team.deleted": "Team Deleted",
     "team.members_changed": "Team Members Changed",
-    "team.links_changed": "Team Rights Changed"
+    "team.links_changed": "Team Rights Changed",
+    "incident.escalation_waiting": "Page Waiting"
   }
 }

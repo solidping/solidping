@@ -1,12 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Save } from "lucide-react";
 
-import { useMembers, type OnCallRotationType } from "@/api/hooks";
+import {
+  useMembers,
+  useOnCallSchedules,
+  type OnCallHoursRange,
+  type OnCallRotationType,
+} from "@/api/hooks";
 import {
   EmailOnlyBadge,
   useEmailOnlyUserUids,
 } from "@/components/notifications/member-coverage";
+import { OnCallHoursField } from "@/components/oncall/on-call-hours-field";
+import { OnCallWeekPreview } from "@/components/oncall/on-call-week-preview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +27,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { TimezoneCombobox } from "@/components/shared/timezone-combobox";
 import { defaultBrowserTimezone } from "@/lib/maintenance-window-timezone";
+import { offHoursCandidates } from "@/lib/on-call";
 
 export interface OnCallScheduleFormValues {
   name: string;
@@ -30,11 +38,16 @@ export interface OnCallScheduleFormValues {
   handoffWeekday: number;
   startAt: string;
   userUids: string[];
+  /** null: always on call. */
+  activeHours: OnCallHoursRange[] | null;
+  offHoursScheduleUid: string | null;
 }
 
 interface Props {
   mode: "create" | "edit";
   org: string;
+  /** The schedule being edited. */
+  scheduleUid?: string;
   initialValues?: Partial<OnCallScheduleFormValues>;
   onSubmit: (values: OnCallScheduleFormValues) => Promise<void> | void;
   onCancel: () => void;
@@ -66,12 +79,15 @@ function buildDefaults(): OnCallScheduleFormValues {
     handoffWeekday: 0,
     startAt: nextMondayAt9amISO(),
     userUids: [],
+    activeHours: null,
+    offHoursScheduleUid: null,
   };
 }
 
 export function OnCallScheduleForm({
   mode,
   org,
+  scheduleUid,
   initialValues,
   onSubmit,
   onCancel,
@@ -85,13 +101,6 @@ export function OnCallScheduleForm({
     ...(initialValues ?? {}),
   }));
 
-  // When editing, the schedule data may load after first render — re-seed
-  // the form once the parent passes a hydrated `initialValues`.
-  useEffect(() => {
-    if (mode !== "edit" || !initialValues) return;
-    setValues((prev) => ({ ...prev, ...initialValues }));
-  }, [mode, initialValues]);
-
   const { data: membersResp } = useMembers(org);
   const members = useMemo(() => membersResp?.data ?? [], [membersResp]);
   // Rostering somebody who can only be reached by email is the failure this
@@ -99,6 +108,42 @@ export function OnCallScheduleForm({
   // makes it look like paging works right up until nobody wakes up.
   const emailOnlyUsers = useEmailOnlyUserUids(org);
   const browserTimezone = useMemo(() => defaultBrowserTimezone(), []);
+
+  const { data: schedules } = useOnCallSchedules(org);
+  const candidates = useMemo(
+    () => offHoursCandidates(schedules ?? [], scheduleUid),
+    [schedules, scheduleUid],
+  );
+  const names = useMemo(
+    () => new Map(members.map((m) => [m.userUid, m.name || m.email])),
+    [members],
+  );
+  // The name does not change the week, so typing it asks nothing.
+  const draft = useMemo(
+    () => ({
+      uid: scheduleUid,
+      name: "draft",
+      timezone: values.timezone,
+      rotationType: values.rotationType,
+      handoffTime: values.handoffTime,
+      handoffWeekday: values.rotationType === "weekly" ? values.handoffWeekday : undefined,
+      startAt: values.startAt,
+      userUids: values.userUids,
+      activeHours: values.activeHours,
+      offHoursScheduleUid: values.offHoursScheduleUid,
+    }),
+    [
+      scheduleUid,
+      values.timezone,
+      values.rotationType,
+      values.handoffTime,
+      values.handoffWeekday,
+      values.startAt,
+      values.userUids,
+      values.activeHours,
+      values.offHoursScheduleUid,
+    ],
+  );
 
   const set = <K extends keyof OnCallScheduleFormValues>(
     key: K,
@@ -284,6 +329,17 @@ export function OnCallScheduleForm({
         </div>
       </div>
 
+      <OnCallHoursField
+        value={{
+          activeHours: values.activeHours,
+          offHoursScheduleUid: values.offHoursScheduleUid,
+        }}
+        onChange={(next) => setValues((prev) => ({ ...prev, ...next }))}
+        candidates={candidates}
+      />
+
+      <OnCallWeekPreview org={org} draft={draft} names={names} />
+
       {error && (
         <p className="text-sm text-destructive" role="alert">
           {error}
@@ -296,7 +352,8 @@ export function OnCallScheduleForm({
         </Button>
         <Button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || values.activeHours?.some((range) => range.days.length === 0)}
+          data-testid="oncall-form-submit"
           aria-label={t("oncall:form.submit")}
         >
           <Save />

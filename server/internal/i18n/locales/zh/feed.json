@@ -37,6 +37,7 @@
     "team.updated": "团队更新",
     "team.deleted": "团队删除",
     "team.members_changed": "团队成员变更",
-    "team.links_changed": "团队权限变更"
+    "team.links_changed": "团队权限变更",
+    "incident.escalation_waiting": "通知等待中"
   }
 }

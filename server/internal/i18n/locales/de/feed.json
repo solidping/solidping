@@ -37,6 +37,7 @@
     "team.updated": "Team aktualisiert",
     "team.deleted": "Team gelöscht",
     "team.members_changed": "Teammitglieder geändert",
-    "team.links_changed": "Teamrechte geändert"
+    "team.links_changed": "Teamrechte geändert",
+    "incident.escalation_waiting": "Alarm wartet"
   }
 }

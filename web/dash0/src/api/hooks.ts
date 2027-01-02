@@ -6360,6 +6360,7 @@ export type CoverageGapKind =
   | "schedule_gone"
   | "schedule_empty"
   | "schedule_not_started"
+  | "schedule_off_hours"
   | "integration_off"
   | "severity_skips_people";
 
@@ -7654,13 +7655,30 @@ export interface OnCallSchedule {
   createdAt: string;
   updatedAt: string;
   userUids?: string[];
-  currentlyOnCall?: OnCallUserRef;
+  /** Missing or null: always on call. */
+  activeHours?: OnCallHoursRange[] | null;
+  /** The schedule that takes over outside the hours. */
+  offHoursScheduleUid?: string | null;
+  /** When nobody is on call because of the hours: when somebody is again. */
+  nextActiveAt?: string | null;
+  /** scheduleUid is the schedule that answers: this one, or one that takes over. */
+  currentlyOnCall?: OnCallUserRef & { scheduleUid?: string };
+}
+
+/** Days from 0 (Monday) to 6, times as HH:MM in the timezone of the schedule. */
+export interface OnCallHoursRange {
+  days: number[];
+  from: string;
+  to: string;
 }
 
 export interface OnCallPreviewSlot {
-  userUid: string;
+  /** null: nobody is on call. */
+  userUid: string | null;
   from: string;
   to: string;
+  scheduleUid?: string | null;
+  overrideUid?: string | null;
 }
 
 export interface OnCallOverride {
@@ -7683,6 +7701,8 @@ export interface CreateOnCallScheduleRequest {
   handoffWeekday?: number;
   startAt: string;
   userUids: string[];
+  activeHours?: OnCallHoursRange[] | null;
+  offHoursScheduleUid?: string | null;
 }
 
 export interface UpdateOnCallScheduleRequest {
@@ -7694,6 +7714,13 @@ export interface UpdateOnCallScheduleRequest {
   handoffWeekday?: number;
   startAt?: string;
   userUids?: string[];
+  activeHours?: OnCallHoursRange[] | null;
+  offHoursScheduleUid?: string | null;
+}
+
+/** A schedule that is not saved; uid names the one being edited, if any. */
+export interface PreviewOnCallDraftRequest extends CreateOnCallScheduleRequest {
+  uid?: string;
 }
 
 export interface CreateOnCallOverrideRequest {
@@ -7738,14 +7765,61 @@ export function useOnCallSchedulePreview(org: string, uid: string, days = 14) {
   });
 }
 
+// The preview of a schedule that is not saved. It writes nothing.
+export function useOnCallDraftPreview(
+  org: string,
+  draft: PreviewOnCallDraftRequest | null,
+  from: string,
+  days: number,
+) {
+  return useQuery({
+    queryKey: ["onCallSchedules", org, "draftPreview", draft, from, days],
+    queryFn: async () => {
+      const response = await apiFetch<{ data?: OnCallPreviewSlot[] }>(
+        `/api/v1/orgs/${org}/on-call-schedules/preview?from=${encodeURIComponent(from)}&days=${days}`,
+        { method: "POST", body: JSON.stringify(draft) },
+      );
+      return response.data || [];
+    },
+    enabled: !!org && !!draft,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+// The overrides route answers in PascalCase (OncallOverride in openapi.yaml).
+interface OnCallOverrideWire {
+  UID: string;
+  ScheduleUID: string;
+  UserUID: string;
+  StartAt: string;
+  EndAt: string;
+  Reason?: string | null;
+  CreatedByUID?: string | null;
+  CreatedAt: string;
+}
+
+export function onCallOverrideFromWire(wire: OnCallOverrideWire): OnCallOverride {
+  return {
+    uid: wire.UID,
+    scheduleUid: wire.ScheduleUID,
+    userUid: wire.UserUID,
+    startAt: wire.StartAt,
+    endAt: wire.EndAt,
+    reason: wire.Reason ?? undefined,
+    createdByUid: wire.CreatedByUID ?? undefined,
+    createdAt: wire.CreatedAt,
+  };
+}
+
 export function useOnCallScheduleOverrides(org: string, uid: string) {
   return useQuery({
     queryKey: ["onCallSchedules", org, uid, "overrides"],
     queryFn: async () => {
-      const response = await apiFetch<{ data?: OnCallOverride[] }>(
+      const response = await apiFetch<{ data?: OnCallOverrideWire[] }>(
         `/api/v1/orgs/${org}/on-call-schedules/${uid}/overrides`,
       );
-      return response.data || [];
+      return (response.data || []).map(onCallOverrideFromWire);
     },
     enabled: !!org && !!uid,
   });
@@ -7792,6 +7866,21 @@ export function useDeleteOnCallSchedule(org: string) {
   });
 }
 
+export function useCreateOnCallOverride(org: string, uid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: CreateOnCallOverrideRequest) =>
+      apiFetch<void>(`/api/v1/orgs/${org}/on-call-schedules/${uid}/overrides`, {
+        method: "POST",
+        body: JSON.stringify(request),
+      }),
+    // Every schedule: another one may hand over to this one.
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["onCallSchedules", org] });
+    },
+  });
+}
+
 export function useDeleteOnCallOverride(org: string, uid: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -7801,12 +7890,7 @@ export function useDeleteOnCallOverride(org: string, uid: string) {
         { method: "DELETE" },
       ),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["onCallSchedules", org, uid, "overrides"],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["onCallSchedules", org, uid, "preview"],
-      });
+      queryClient.invalidateQueries({ queryKey: ["onCallSchedules", org] });
     },
   });
 }

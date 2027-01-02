@@ -961,6 +961,8 @@
         "policy_reaches_nobody": "Jej polityka nie dociera do nikogo: {{policy}}",
         "policy_reaches_no_person": "Jej polityka dociera tylko do kanału, nie do żadnej osoby: {{policy}}"
       },
+      "information": "Dla informacji",
+      "informationHelp": "Te godziny dyżuru pozostawiają czas bez nikogo. To wybór, a nie luka: powiadomienie czeka.",
       "gaps": {
         "no_steps": "Polityka nie ma żadnego kroku",
         "empty_step": "Krok {{step}} nie ma celu",
@@ -969,7 +971,8 @@
         "schedule_empty": "Krok {{step}} wskazuje harmonogram, w którym nikogo nie ma",
         "schedule_not_started": "Krok {{step}} wskazuje harmonogram, który jeszcze się nie rozpoczął",
         "integration_off": "Krok {{step}} wskazuje połączenie, które zostało usunięte lub wyłączone",
-        "severity_skips_people": "Krok {{step}} pomija swoje osoby: jego poziom istotności nie ma kanału osobistego"
+        "severity_skips_people": "Krok {{step}} pomija swoje osoby: jego poziom istotności nie ma kanału osobistego",
+        "schedule_off_hours": "Krok {{step}}: poza godzinami harmonogramu nikt nie jest na dyżurze, powiadomienie czeka"
       }
     },
     "retentionWarning": "Część dziennika audytu z tego okresu została już usunięta: zdarzenia audytu są przechowywane przez {{days}} dni, więc nie zostało nic starszego niż {{date}}. Pakiet będzie o tym informował.",

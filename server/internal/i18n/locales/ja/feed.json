@@ -37,6 +37,7 @@
     "team.updated": "チーム更新",
     "team.deleted": "チーム削除",
     "team.members_changed": "チームメンバーの変更",
-    "team.links_changed": "チーム権限の変更"
+    "team.links_changed": "チーム権限の変更",
+    "incident.escalation_waiting": "呼び出し待機中"
   }
 }
