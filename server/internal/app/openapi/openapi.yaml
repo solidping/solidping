@@ -29546,8 +29546,10 @@ components:
       properties:
         days:
           type: array
-          description: Days the range starts, 0 (Mon) .. 6 (Sun)
+          description: Days the range starts, 0 (Mon) .. 6 (Sun), each one once
           minItems: 1
+          maxItems: 7
+          uniqueItems: true
           items:
             type: integer
             minimum: 0
@@ -29659,6 +29661,9 @@ components:
         startAt:
           type: string
           format: date-time
+          description: >-
+            Anchor of the rotation. At most 10 years ago, except in a preview
+            that sends back the start of the saved schedule it edits.
         userUids:
           type: array
           items:
@@ -29710,6 +29715,8 @@ components:
         startAt:
           type: string
           format: date-time
+          description: >-
+            Anchor of the rotation. A new value is at most 10 years ago.
         userUids:
           type: array
           items:

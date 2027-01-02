@@ -9757,10 +9757,12 @@ type CreateOncallScheduleRequest struct {
 	OffHoursScheduleUid *openapi_types.UUID `json:"offHoursScheduleUid,omitempty"`
 
 	// RotationType One of: daily, weekly
-	RotationType string                `json:"rotationType"`
-	StartAt      time.Time             `json:"startAt"`
-	Timezone     string                `json:"timezone"`
-	UserUids     *[]openapi_types.UUID `json:"userUids,omitempty"`
+	RotationType string `json:"rotationType"`
+
+	// StartAt Anchor of the rotation. At most 10 years ago, except in a preview that sends back the start of the saved schedule it edits.
+	StartAt  time.Time             `json:"startAt"`
+	Timezone string                `json:"timezone"`
+	UserUids *[]openapi_types.UUID `json:"userUids,omitempty"`
 }
 
 // CreateOrgRequest defines model for CreateOrgRequest.
@@ -12714,7 +12716,7 @@ type OnboardingStep struct {
 
 // OncallActiveHoursRange A range of hours on the clock of the schedule's timezone. It belongs to the days it starts: one that ends at or before its start ends the next day, and one that ends at its start lasts 24 hours.
 type OncallActiveHoursRange struct {
-	// Days Days the range starts, 0 (Mon) .. 6 (Sun)
+	// Days Days the range starts, 0 (Mon) .. 6 (Sun), each one once
 	Days []int `json:"days"`
 
 	// From HH:MM (24h)
@@ -13269,9 +13271,11 @@ type PreviewOncallScheduleRequest struct {
 	OffHoursScheduleUid *openapi_types.UUID `json:"offHoursScheduleUid,omitempty"`
 
 	// RotationType One of: daily, weekly
-	RotationType string    `json:"rotationType"`
-	StartAt      time.Time `json:"startAt"`
-	Timezone     string    `json:"timezone"`
+	RotationType string `json:"rotationType"`
+
+	// StartAt Anchor of the rotation. At most 10 years ago, except in a preview that sends back the start of the saved schedule it edits.
+	StartAt  time.Time `json:"startAt"`
+	Timezone string    `json:"timezone"`
 
 	// Uid The saved schedule this one edits, if any, so that its overrides count.
 	Uid      *openapi_types.UUID   `json:"uid,omitempty"`
@@ -15798,11 +15802,13 @@ type UpdateOncallScheduleRequest struct {
 	Name           *string                   `json:"name,omitempty"`
 
 	// OffHoursScheduleUid The schedule that answers outside activeHours. Null clears it, absent leaves it unchanged.
-	OffHoursScheduleUid *openapi_types.UUID   `json:"offHoursScheduleUid,omitempty"`
-	RotationType        *string               `json:"rotationType,omitempty"`
-	StartAt             *time.Time            `json:"startAt,omitempty"`
-	Timezone            *string               `json:"timezone,omitempty"`
-	UserUids            *[]openapi_types.UUID `json:"userUids,omitempty"`
+	OffHoursScheduleUid *openapi_types.UUID `json:"offHoursScheduleUid,omitempty"`
+	RotationType        *string             `json:"rotationType,omitempty"`
+
+	// StartAt Anchor of the rotation. A new value is at most 10 years ago.
+	StartAt  *time.Time            `json:"startAt,omitempty"`
+	Timezone *string               `json:"timezone,omitempty"`
+	UserUids *[]openapi_types.UUID `json:"userUids,omitempty"`
 }
 
 // UpdateOrgDomainRequest defines model for UpdateOrgDomainRequest.
