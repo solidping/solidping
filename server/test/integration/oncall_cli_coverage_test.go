@@ -85,7 +85,8 @@ func TestCLICoverage_OnCallScheduleLifecycle(t *testing.T) {
 	r.NotNil(previewResp.JSON200)
 	r.NotNil(previewResp.JSON200.Data)
 	r.GreaterOrEqual(len(*previewResp.JSON200.Data), 1)
-	r.Equal(userUID, (*previewResp.JSON200.Data)[0].UserUid)
+	r.Equal(userUID, *(*previewResp.JSON200.Data)[0].UserUid)
+	r.Equal(scheduleUID, *(*previewResp.JSON200.Data)[0].ScheduleUid)
 
 	// Create an override.
 	overrideStart := time.Now().UTC().Add(time.Hour).Truncate(time.Second)

@@ -9678,10 +9678,15 @@ type CreateOncallOverrideRequest struct {
 
 // CreateOncallScheduleRequest defines model for CreateOncallScheduleRequest.
 type CreateOncallScheduleRequest struct {
-	Description    *string `json:"description,omitempty"`
-	HandoffTime    string  `json:"handoffTime"`
-	HandoffWeekday *int    `json:"handoffWeekday,omitempty"`
-	Name           string  `json:"name"`
+	// ActiveHours Hours the schedule covers. Null or absent means always.
+	ActiveHours    *[]OncallActiveHoursRange `json:"activeHours,omitempty"`
+	Description    *string                   `json:"description,omitempty"`
+	HandoffTime    string                    `json:"handoffTime"`
+	HandoffWeekday *int                      `json:"handoffWeekday,omitempty"`
+	Name           string                    `json:"name"`
+
+	// OffHoursScheduleUid The schedule that answers outside activeHours, which must be set.
+	OffHoursScheduleUid *openapi_types.UUID `json:"offHoursScheduleUid,omitempty"`
 
 	// RotationType One of: daily, weekly
 	RotationType string                `json:"rotationType"`
@@ -12611,6 +12616,22 @@ type OnboardingStep struct {
 	Id string `json:"id"`
 }
 
+// OncallActiveHoursRange A range of hours on the clock of the schedule's timezone. It belongs to the days it starts: one that ends at or before its start ends the next day, and one that ends at its start lasts 24 hours.
+type OncallActiveHoursRange struct {
+	// Days Days the range starts, 0 (Mon) .. 6 (Sun)
+	Days []int `json:"days"`
+
+	// From HH:MM (24h)
+	//
+	// Example: 09:00
+	From string `json:"from"`
+
+	// To HH:MM (24h)
+	//
+	// Example: 18:00
+	To string `json:"to"`
+}
+
 // OncallIcalFeedResponse defines model for OncallIcalFeedResponse.
 type OncallIcalFeedResponse struct {
 	Secret string `json:"secret"`
@@ -12641,16 +12662,26 @@ type OncallPreviewResponse struct {
 
 // OncallPreviewSlot defines model for OncallPreviewSlot.
 type OncallPreviewSlot struct {
-	From    time.Time          `json:"from"`
-	To      time.Time          `json:"to"`
-	UserUid openapi_types.UUID `json:"userUid"`
+	From time.Time `json:"from"`
+
+	// OverrideUid The override that puts this user on call, if any
+	OverrideUid *openapi_types.UUID `json:"overrideUid"`
+
+	// ScheduleUid The schedule that answers in this slot. Null with userUid.
+	ScheduleUid *openapi_types.UUID `json:"scheduleUid"`
+	To          time.Time           `json:"to"`
+
+	// UserUid Null when nobody is on call, which only a schedule with activeHours returns.
+	UserUid *openapi_types.UUID `json:"userUid"`
 }
 
 // OncallSchedule defines model for OncallSchedule.
 type OncallSchedule struct {
-	CreatedAt       time.Time      `json:"createdAt"`
-	CurrentlyOnCall *OncallUserRef `json:"currentlyOnCall,omitempty"`
-	Description     *string        `json:"description,omitempty"`
+	// ActiveHours Hours the schedule covers. Null means always.
+	ActiveHours     *[]OncallActiveHoursRange `json:"activeHours"`
+	CreatedAt       time.Time                 `json:"createdAt"`
+	CurrentlyOnCall *OncallUserRef            `json:"currentlyOnCall,omitempty"`
+	Description     *string                   `json:"description,omitempty"`
 
 	// HandoffTime Handoff time of day in HH:MM (24h)
 	HandoffTime string `json:"handoffTime"`
@@ -12659,6 +12690,12 @@ type OncallSchedule struct {
 	HandoffWeekday *int   `json:"handoffWeekday,omitempty"`
 	IcalEnabled    bool   `json:"icalEnabled"`
 	Name           string `json:"name"`
+
+	// NextActiveAt When somebody is on call again. Only set when nobody is on call because of the hours.
+	NextActiveAt *time.Time `json:"nextActiveAt,omitempty"`
+
+	// OffHoursScheduleUid The schedule that answers outside activeHours. Null means nobody: a page waits for the next opening.
+	OffHoursScheduleUid *openapi_types.UUID `json:"offHoursScheduleUid"`
 
 	// RotationType One of: daily, weekly
 	RotationType string                `json:"rotationType"`
@@ -12676,9 +12713,12 @@ type OncallScheduleListResponse struct {
 
 // OncallUserRef defines model for OncallUserRef.
 type OncallUserRef struct {
-	Email string             `json:"email"`
-	Name  string             `json:"name"`
-	Uid   openapi_types.UUID `json:"uid"`
+	Email string `json:"email"`
+	Name  string `json:"name"`
+
+	// ScheduleUid The schedule that answered: this one, or the one that takes over outside its hours.
+	ScheduleUid *openapi_types.UUID `json:"scheduleUid,omitempty"`
+	Uid         openapi_types.UUID  `json:"uid"`
 }
 
 // OrgAgent A deported agent. More fields (sealing, system, runtime) may be present.
@@ -13118,6 +13158,28 @@ type PeriodIncidents struct {
 
 	// TotalDowntimeSeconds Sum of clamped incident durations.
 	TotalDowntimeSeconds *int64 `json:"totalDowntimeSeconds,omitempty"`
+}
+
+// PreviewOncallScheduleRequest defines model for PreviewOncallScheduleRequest.
+type PreviewOncallScheduleRequest struct {
+	// ActiveHours Hours the schedule covers. Null or absent means always.
+	ActiveHours    *[]OncallActiveHoursRange `json:"activeHours,omitempty"`
+	Description    *string                   `json:"description,omitempty"`
+	HandoffTime    string                    `json:"handoffTime"`
+	HandoffWeekday *int                      `json:"handoffWeekday,omitempty"`
+	Name           string                    `json:"name"`
+
+	// OffHoursScheduleUid The schedule that answers outside activeHours, which must be set.
+	OffHoursScheduleUid *openapi_types.UUID `json:"offHoursScheduleUid,omitempty"`
+
+	// RotationType One of: daily, weekly
+	RotationType string    `json:"rotationType"`
+	StartAt      time.Time `json:"startAt"`
+	Timezone     string    `json:"timezone"`
+
+	// Uid The saved schedule this one edits, if any, so that its overrides count.
+	Uid      *openapi_types.UUID   `json:"uid,omitempty"`
+	UserUids *[]openapi_types.UUID `json:"userUids,omitempty"`
 }
 
 // PrivateRegion defines model for PrivateRegion.
@@ -15623,14 +15685,19 @@ type UpdateNotificationRouteRequest struct {
 
 // UpdateOncallScheduleRequest defines model for UpdateOncallScheduleRequest.
 type UpdateOncallScheduleRequest struct {
-	Description    *string               `json:"description,omitempty"`
-	HandoffTime    *string               `json:"handoffTime,omitempty"`
-	HandoffWeekday *int                  `json:"handoffWeekday,omitempty"`
-	Name           *string               `json:"name,omitempty"`
-	RotationType   *string               `json:"rotationType,omitempty"`
-	StartAt        *time.Time            `json:"startAt,omitempty"`
-	Timezone       *string               `json:"timezone,omitempty"`
-	UserUids       *[]openapi_types.UUID `json:"userUids,omitempty"`
+	// ActiveHours Hours the schedule covers. Null goes back to always, and also clears offHoursScheduleUid. Absent leaves them unchanged.
+	ActiveHours    *[]OncallActiveHoursRange `json:"activeHours,omitempty"`
+	Description    *string                   `json:"description,omitempty"`
+	HandoffTime    *string                   `json:"handoffTime,omitempty"`
+	HandoffWeekday *int                      `json:"handoffWeekday,omitempty"`
+	Name           *string                   `json:"name,omitempty"`
+
+	// OffHoursScheduleUid The schedule that answers outside activeHours. Null clears it, absent leaves it unchanged.
+	OffHoursScheduleUid *openapi_types.UUID   `json:"offHoursScheduleUid,omitempty"`
+	RotationType        *string               `json:"rotationType,omitempty"`
+	StartAt             *time.Time            `json:"startAt,omitempty"`
+	Timezone            *string               `json:"timezone,omitempty"`
+	UserUids            *[]openapi_types.UUID `json:"userUids,omitempty"`
 }
 
 // UpdateOrgDomainRequest defines model for UpdateOrgDomainRequest.
@@ -17449,6 +17516,15 @@ type ListNotificationsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// PreviewOncallScheduleDraftParams defines parameters for PreviewOncallScheduleDraft.
+type PreviewOncallScheduleDraftParams struct {
+	// From Window start (RFC3339). Defaults to now.
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// Days Window length in days (1-365, default 14)
+	Days *int `form:"days,omitempty" json:"days,omitempty"`
+}
+
 // ListOncallOverridesParams defines parameters for ListOncallOverrides.
 type ListOncallOverridesParams struct {
 	// From Only overrides ending after this instant (RFC3339)
@@ -18116,6 +18192,9 @@ type RejectMembershipRequestJSONRequestBody = RejectMembershipRequestRequest
 
 // CreateOncallScheduleJSONRequestBody defines body for CreateOncallSchedule for application/json ContentType.
 type CreateOncallScheduleJSONRequestBody = CreateOncallScheduleRequest
+
+// PreviewOncallScheduleDraftJSONRequestBody defines body for PreviewOncallScheduleDraft for application/json ContentType.
+type PreviewOncallScheduleDraftJSONRequestBody = PreviewOncallScheduleRequest
 
 // UpdateOncallScheduleJSONRequestBody defines body for UpdateOncallSchedule for application/json ContentType.
 type UpdateOncallScheduleJSONRequestBody = UpdateOncallScheduleRequest
@@ -22383,6 +22462,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/orgs/{org}/on-call-schedules (the `CreateOncallSchedule` operationId).
 	CreateOncallSchedule(ctx context.Context, org OrgPath, body CreateOncallScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewOncallScheduleDraftWithBody Preview an on-call schedule that is not saved
+	//
+	// Writes nothing. Answers like the preview of a saved schedule.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/on-call-schedules/preview (the `PreviewOncallScheduleDraft` operationId).
+	PreviewOncallScheduleDraftWithBody(ctx context.Context, org OrgPath, params *PreviewOncallScheduleDraftParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewOncallScheduleDraft Preview an on-call schedule that is not saved
+	//
+	// Writes nothing. Answers like the preview of a saved schedule.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/on-call-schedules/preview (the `PreviewOncallScheduleDraft` operationId).
+	PreviewOncallScheduleDraft(ctx context.Context, org OrgPath, params *PreviewOncallScheduleDraftParams, body PreviewOncallScheduleDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteOncallSchedule Delete an on-call schedule
 	//
@@ -31370,6 +31467,44 @@ func (c *Client) CreateOncallScheduleWithBody(ctx context.Context, org OrgPath, 
 // Corresponds with POST /api/v1/orgs/{org}/on-call-schedules (the `CreateOncallSchedule` operationId).
 func (c *Client) CreateOncallSchedule(ctx context.Context, org OrgPath, body CreateOncallScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateOncallScheduleRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewOncallScheduleDraftWithBody Preview an on-call schedule that is not saved
+//
+// Writes nothing. Answers like the preview of a saved schedule.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/orgs/{org}/on-call-schedules/preview (the `PreviewOncallScheduleDraft` operationId).
+func (c *Client) PreviewOncallScheduleDraftWithBody(ctx context.Context, org OrgPath, params *PreviewOncallScheduleDraftParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewOncallScheduleDraftRequestWithBody(c.Server, org, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewOncallScheduleDraft Preview an on-call schedule that is not saved
+//
+// Writes nothing. Answers like the preview of a saved schedule.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/orgs/{org}/on-call-schedules/preview (the `PreviewOncallScheduleDraft` operationId).
+func (c *Client) PreviewOncallScheduleDraft(ctx context.Context, org OrgPath, params *PreviewOncallScheduleDraftParams, body PreviewOncallScheduleDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewOncallScheduleDraftRequest(c.Server, org, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -50341,6 +50476,92 @@ func NewCreateOncallScheduleRequestWithBody(server string, org OrgPath, contentT
 	return req, nil
 }
 
+// NewPreviewOncallScheduleDraftRequest calls the generic PreviewOncallScheduleDraft builder with application/json body
+func NewPreviewOncallScheduleDraftRequest(server string, org OrgPath, params *PreviewOncallScheduleDraftParams, body PreviewOncallScheduleDraftJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewOncallScheduleDraftRequestWithBody(server, org, params, "application/json", bodyReader)
+}
+
+// NewPreviewOncallScheduleDraftRequestWithBody constructs an http.Request for the PreviewOncallScheduleDraft method, with any body, and a specified content type
+func NewPreviewOncallScheduleDraftRequestWithBody(server string, org OrgPath, params *PreviewOncallScheduleDraftParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/orgs/" + pathParam0 + "/on-call-schedules/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from", *params.From, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Days != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "days", *params.Days, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDeleteOncallScheduleRequest constructs an http.Request for the DeleteOncallSchedule method
 func NewDeleteOncallScheduleRequest(server string, org OrgPath, uid OncallScheduleUidPath) (*http.Request, error) {
 	var err error
@@ -62401,6 +62622,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/orgs/{org}/on-call-schedules (the `CreateOncallSchedule` operationId).
 	CreateOncallScheduleWithResponse(ctx context.Context, org OrgPath, body CreateOncallScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateOncallScheduleResult, error)
+
+	// PreviewOncallScheduleDraftWithBodyWithResponse Preview an on-call schedule that is not saved
+	//
+	// Writes nothing. Answers like the preview of a saved schedule.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/on-call-schedules/preview (the `PreviewOncallScheduleDraft` operationId).
+	PreviewOncallScheduleDraftWithBodyWithResponse(ctx context.Context, org OrgPath, params *PreviewOncallScheduleDraftParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewOncallScheduleDraftResult, error)
+
+	// PreviewOncallScheduleDraftWithResponse Preview an on-call schedule that is not saved
+	//
+	// Writes nothing. Answers like the preview of a saved schedule.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/orgs/{org}/on-call-schedules/preview (the `PreviewOncallScheduleDraft` operationId).
+	PreviewOncallScheduleDraftWithResponse(ctx context.Context, org OrgPath, params *PreviewOncallScheduleDraftParams, body PreviewOncallScheduleDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewOncallScheduleDraftResult, error)
 
 	// DeleteOncallScheduleWithResponse Delete an on-call schedule
 	//
@@ -81856,6 +82095,68 @@ func (r CreateOncallScheduleResult) ContentType() string {
 	return ""
 }
 
+type PreviewOncallScheduleDraftResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OncallPreviewResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ValidationError
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewOncallScheduleDraftResult) GetJSON200() *OncallPreviewResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PreviewOncallScheduleDraftResult) GetJSON400() *ValidationError {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PreviewOncallScheduleDraftResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PreviewOncallScheduleDraftResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewOncallScheduleDraftResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewOncallScheduleDraftResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewOncallScheduleDraftResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewOncallScheduleDraftResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteOncallScheduleResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -81863,6 +82164,8 @@ type DeleteOncallScheduleResult struct {
 	JSON401 *Unauthorized
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -81873,6 +82176,11 @@ func (r DeleteOncallScheduleResult) GetJSON401() *Unauthorized {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r DeleteOncallScheduleResult) GetJSON404() *NotFound {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeleteOncallScheduleResult) GetJSON409() *Error {
+	return r.JSON409
 }
 
 // GetBody returns the raw response body bytes
@@ -98117,6 +98425,36 @@ func (c *ClientWithResponses) CreateOncallScheduleWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseCreateOncallScheduleResult(rsp)
+}
+
+// PreviewOncallScheduleDraftWithBodyWithResponse Preview an on-call schedule that is not saved
+//
+// Writes nothing. Answers like the preview of a saved schedule.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/orgs/{org}/on-call-schedules/preview (the `PreviewOncallScheduleDraft` operationId).
+func (c *ClientWithResponses) PreviewOncallScheduleDraftWithBodyWithResponse(ctx context.Context, org OrgPath, params *PreviewOncallScheduleDraftParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewOncallScheduleDraftResult, error) {
+	rsp, err := c.PreviewOncallScheduleDraftWithBody(ctx, org, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewOncallScheduleDraftResult(rsp)
+}
+
+// PreviewOncallScheduleDraftWithResponse Preview an on-call schedule that is not saved
+//
+// Writes nothing. Answers like the preview of a saved schedule.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/orgs/{org}/on-call-schedules/preview (the `PreviewOncallScheduleDraft` operationId).
+func (c *ClientWithResponses) PreviewOncallScheduleDraftWithResponse(ctx context.Context, org OrgPath, params *PreviewOncallScheduleDraftParams, body PreviewOncallScheduleDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewOncallScheduleDraftResult, error) {
+	rsp, err := c.PreviewOncallScheduleDraft(ctx, org, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewOncallScheduleDraftResult(rsp)
 }
 
 // DeleteOncallScheduleWithResponse Delete an on-call schedule
@@ -114592,6 +114930,53 @@ func ParseCreateOncallScheduleResult(rsp *http.Response) (*CreateOncallScheduleR
 	return response, nil
 }
 
+// ParsePreviewOncallScheduleDraftResult parses an HTTP response from a PreviewOncallScheduleDraftWithResponse call
+func ParsePreviewOncallScheduleDraftResult(rsp *http.Response) (*PreviewOncallScheduleDraftResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewOncallScheduleDraftResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OncallPreviewResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDeleteOncallScheduleResult parses an HTTP response from a DeleteOncallScheduleWithResponse call
 func ParseDeleteOncallScheduleResult(rsp *http.Response) (*DeleteOncallScheduleResult, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -114622,6 +115007,13 @@ func ParseDeleteOncallScheduleResult(rsp *http.Response) (*DeleteOncallScheduleR
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

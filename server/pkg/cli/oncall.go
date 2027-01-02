@@ -1,9 +1,13 @@
 package cli
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"os"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -36,6 +40,13 @@ const (
 	flagUntil          = "until"
 	flagDays           = "days"
 
+	flagHours            = "hours"
+	flagOffHoursSchedule = "off-hours-schedule"
+	flagAlways           = "always"
+	offHoursNone         = "none"
+	colSchedule          = "SCHEDULE"
+	textNobody           = "nobody"
+
 	msgScheduleUIDRequired = "Error: on-call schedule uid is required"
 	msgOverrideArgsReq     = "Error: <schedule-uid> <override-uid> are required"
 )
@@ -55,8 +66,192 @@ func oncallScheduleUIDArg(cmd *cli.Command) (openapi_types.UUID, error) {
 	return parsed, nil
 }
 
+// oncallHoursInput is what the hours flags ask for.
+type oncallHoursInput struct {
+	ranges *[]client.OncallActiveHoursRange
+	next   *openapi_types.UUID
+	always bool
+	noNext bool
+}
+
+// oncallHoursFlags reads --hours, --off-hours-schedule and --always.
+func oncallHoursFlags(cmd *cli.Command) (*oncallHoursInput, error) {
+	input := &oncallHoursInput{always: cmd.Bool(flagAlways)}
+
+	if input.always {
+		if cmd.IsSet(flagHours) || cmd.IsSet(flagOffHoursSchedule) {
+			return nil, cli.Exit("Error: --always does not go with --hours or --off-hours-schedule", 5)
+		}
+
+		return input, nil
+	}
+
+	if cmd.IsSet(flagHours) {
+		ranges, err := parseOncallHours(cmd.StringSlice(flagHours))
+		if err != nil {
+			return nil, err
+		}
+
+		input.ranges = &ranges
+	}
+
+	switch value := cmd.String(flagOffHoursSchedule); {
+	case !cmd.IsSet(flagOffHoursSchedule):
+	case value == offHoursNone:
+		input.noNext = true
+	default:
+		next, err := uuid.Parse(value)
+		if err != nil {
+			return nil, cli.Exit("Error: invalid off-hours schedule uid: "+err.Error(), 5)
+		}
+
+		input.next = &next
+	}
+
+	return input, nil
+}
+
+// oncallDayNames are the days of --hours, from 0 (Monday).
+func oncallDayNames() []string {
+	return []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
+}
+
+// parseOncallHours reads ranges like "mon-fri 09:00-18:00". The flag splits its
+// values on commas, so days that come without a time belong to the next value:
+// "mon,wed 09:00-12:00" is one range. The server checks the times.
+func parseOncallHours(values []string) ([]client.OncallActiveHoursRange, error) {
+	var (
+		ranges []client.OncallActiveHoursRange
+		days   []int
+	)
+
+	for _, value := range values {
+		fields := strings.Fields(strings.ToLower(value))
+		if len(fields) == 0 || len(fields) > 2 {
+			return nil, invalidOncallHours(value)
+		}
+
+		more, ok := parseOncallDays(fields[0])
+		if !ok {
+			return nil, invalidOncallHours(value)
+		}
+
+		days = append(days, more...)
+
+		if len(fields) == 1 {
+			continue
+		}
+
+		from, to, ok := strings.Cut(fields[1], "-")
+		if !ok {
+			return nil, invalidOncallHours(value)
+		}
+
+		ranges = append(ranges, client.OncallActiveHoursRange{Days: days, From: from, To: to})
+		days = nil
+	}
+
+	if len(days) > 0 || len(ranges) == 0 {
+		return nil, invalidOncallHours(strings.Join(values, ","))
+	}
+
+	return ranges, nil
+}
+
+func invalidOncallHours(value string) error {
+	return cli.Exit(`Error: invalid --hours "`+value+`", expected "mon-fri 09:00-18:00"`, 5)
+}
+
+// parseOncallDays reads "mon" or "mon-fri". A range may go over the week-end.
+func parseOncallDays(value string) ([]int, bool) {
+	first, last, isRange := strings.Cut(value, "-")
+	if !isRange {
+		last = first
+	}
+
+	start, end := slices.Index(oncallDayNames(), first), slices.Index(oncallDayNames(), last)
+	if start < 0 || end < 0 {
+		return nil, false
+	}
+
+	days := []int{start}
+	for day := start; day != end; {
+		day = (day + 1) % 7
+		days = append(days, day)
+	}
+
+	return days, true
+}
+
+// formatOncallHours writes hours as "mon,tue 09:00-18:00; sat 10:00-12:00".
+func formatOncallHours(ranges []client.OncallActiveHoursRange) string {
+	parts := make([]string, 0, len(ranges))
+
+	for i := range ranges {
+		days := make([]string, 0, len(ranges[i].Days))
+		for _, day := range ranges[i].Days {
+			days = append(days, oncallDayNames()[((day%7)+7)%7])
+		}
+
+		parts = append(parts, strings.Join(days, ",")+" "+ranges[i].From+"-"+ranges[i].To)
+	}
+
+	return strings.Join(parts, "; ")
+}
+
+// oncallNames are the names of the schedules, by UID.
+type oncallNames map[openapi_types.UUID]string
+
+// of names a schedule, by its UID when its name is not known.
+func (n oncallNames) of(uid openapi_types.UUID) string {
+	if name := n[uid]; name != "" {
+		return name
+	}
+
+	return uid.String()
+}
+
+// now says who is on call on a schedule: "Dave", "Dave, via Nights" or
+// "nobody until <time>". Empty when nobody is, whatever the hours.
+func (n oncallNames) now(schedule *client.OncallSchedule) string {
+	if schedule.CurrentlyOnCall == nil {
+		if schedule.NextActiveAt == nil {
+			return ""
+		}
+
+		return textNobody + " until " + schedule.NextActiveAt.Format(time.RFC3339)
+	}
+
+	text := schedule.CurrentlyOnCall.Name
+	if via := schedule.CurrentlyOnCall.ScheduleUid; via != nil && *via != schedule.Uid {
+		text += ", via " + n.of(*via)
+	}
+
+	return text
+}
+
+func namesOfSchedules(schedules []client.OncallSchedule) oncallNames {
+	names := make(oncallNames, len(schedules))
+	for i := range schedules {
+		names[schedules[i].Uid] = schedules[i].Name
+	}
+
+	return names
+}
+
+// fetchOncallNames reads the names of the schedules. Without them the UIDs are
+// shown, so a failure is not an error.
+func fetchOncallNames(ctx context.Context, cliCtx *Context, apiClient *client.SolidPingClient) oncallNames {
+	resp, err := apiClient.ListOncallSchedulesWithResponse(ctx, cliCtx.GetOrg())
+	if err != nil || resp.JSON200 == nil || resp.JSON200.Data == nil {
+		return nil
+	}
+
+	return namesOfSchedules(*resp.JSON200.Data)
+}
+
 // renderOncallSchedule prints a single schedule in text mode.
-func renderOncallSchedule(schedule *client.OncallSchedule) {
+func renderOncallSchedule(schedule *client.OncallSchedule, names oncallNames) {
 	output.PrintMessage(os.Stdout, "UID:          "+schedule.Uid.String())
 	output.PrintMessage(os.Stdout, "Name:         "+schedule.Name)
 	output.PrintMessage(os.Stdout, "Timezone:     "+schedule.Timezone)
@@ -74,9 +269,19 @@ func renderOncallSchedule(schedule *client.OncallSchedule) {
 		output.PrintMessage(os.Stdout, "Description:  "+*schedule.Description)
 	}
 
-	if schedule.CurrentlyOnCall != nil {
-		output.PrintMessage(os.Stdout, "On-call now:  "+schedule.CurrentlyOnCall.Name+
-			" <"+schedule.CurrentlyOnCall.Email+">")
+	if schedule.ActiveHours != nil {
+		output.PrintMessage(os.Stdout, "Hours:        "+formatOncallHours(*schedule.ActiveHours))
+
+		next := textNobody + ", a page waits"
+		if schedule.OffHoursScheduleUid != nil {
+			next = names.of(*schedule.OffHoursScheduleUid)
+		}
+
+		output.PrintMessage(os.Stdout, "Other hours:  "+next)
+	}
+
+	if now := names.now(schedule); now != "" {
+		output.PrintMessage(os.Stdout, "On-call now:  "+now)
 	}
 }
 
@@ -114,20 +319,17 @@ func oncallListAction(ctx context.Context, cmd *cli.Command) error {
 	tbl := output.NewTable(os.Stdout)
 	tbl.AppendHeader(table.Row{colUID, colName, colTimezone, colRotation, colOnCall})
 
+	names := namesOfSchedules(*resp.JSON200.Data)
+
 	for i := range *resp.JSON200.Data {
 		schedule := &(*resp.JSON200.Data)[i]
-
-		onCall := ""
-		if schedule.CurrentlyOnCall != nil {
-			onCall = schedule.CurrentlyOnCall.Name
-		}
 
 		tbl.AppendRow(table.Row{
 			schedule.Uid.String(),
 			schedule.Name,
 			schedule.Timezone,
 			schedule.RotationType,
-			onCall,
+			names.now(schedule),
 		})
 	}
 
@@ -178,6 +380,13 @@ func oncallCreateAction(ctx context.Context, cmd *cli.Command) error {
 		body.UserUids = &userUIDs
 	}
 
+	hours, err := oncallHoursFlags(cmd)
+	if err != nil {
+		return err
+	}
+
+	body.ActiveHours, body.OffHoursScheduleUid = hours.ranges, hours.next
+
 	apiClient, err := cliCtx.APIHelper.GetClient(ctx)
 	if err != nil {
 		return cliCtx.HandleAuthError(err)
@@ -197,7 +406,7 @@ func oncallCreateAction(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	output.PrintSuccess(os.Stdout, "Created on-call schedule "+resp.JSON201.Uid.String())
-	renderOncallSchedule(resp.JSON201)
+	renderOncallSchedule(resp.JSON201, fetchOncallNames(ctx, cliCtx, apiClient))
 
 	return nil
 }
@@ -232,7 +441,7 @@ func oncallGetAction(ctx context.Context, cmd *cli.Command) error {
 		return cliCtx.Outputter.Print(resp.JSON200)
 	}
 
-	renderOncallSchedule(resp.JSON200)
+	renderOncallSchedule(resp.JSON200, fetchOncallNames(ctx, cliCtx, apiClient))
 
 	return nil
 }
@@ -273,12 +482,25 @@ func oncallUpdateAction(ctx context.Context, cmd *cli.Command) error {
 		body.UserUids = &userUIDs
 	}
 
+	hours, err := oncallHoursFlags(cmd)
+	if err != nil {
+		return err
+	}
+
+	body.ActiveHours, body.OffHoursScheduleUid = hours.ranges, hours.next
+
+	payload, err := oncallUpdatePayload(&body, hours)
+	if err != nil {
+		return cliCtx.HandleError("Failed to update on-call schedule", err)
+	}
+
 	apiClient, err := cliCtx.APIHelper.GetClient(ctx)
 	if err != nil {
 		return cliCtx.HandleAuthError(err)
 	}
 
-	resp, err := apiClient.UpdateOncallScheduleWithResponse(ctx, cliCtx.GetOrg(), scheduleUID, body)
+	resp, err := apiClient.UpdateOncallScheduleWithBodyWithResponse(
+		ctx, cliCtx.GetOrg(), scheduleUID, "application/json", bytes.NewReader(payload))
 	if err != nil {
 		return cliCtx.HandleError("Failed to update on-call schedule", err)
 	}
@@ -292,9 +514,31 @@ func oncallUpdateAction(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	output.PrintSuccess(os.Stdout, "Updated on-call schedule "+resp.JSON200.Uid.String())
-	renderOncallSchedule(resp.JSON200)
+	renderOncallSchedule(resp.JSON200, fetchOncallNames(ctx, cliCtx, apiClient))
 
 	return nil
+}
+
+// oncallUpdatePayload is the PATCH body. The generated type leaves out an empty
+// field, so a field to clear is added as null by hand.
+func oncallUpdatePayload(body *client.UpdateOncallScheduleJSONRequestBody, hours *oncallHoursInput) ([]byte, error) {
+	payload, err := json.Marshal(body)
+	if err != nil || (!hours.always && !hours.noNext) {
+		return payload, err
+	}
+
+	fields := map[string]any{}
+	if err := json.Unmarshal(payload, &fields); err != nil {
+		return nil, err
+	}
+
+	if hours.always {
+		fields["activeHours"] = nil
+	} else {
+		fields["offHoursScheduleUid"] = nil
+	}
+
+	return json.Marshal(fields)
 }
 
 // oncallRemoveAction deletes an on-call schedule by UID.
@@ -375,12 +619,21 @@ func oncallPreviewAction(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	tbl := output.NewTable(os.Stdout)
-	tbl.AppendHeader(table.Row{colUser, colFrom, colTo})
+	tbl.AppendHeader(table.Row{colUser, colSchedule, colFrom, colTo})
+
+	names := fetchOncallNames(ctx, cliCtx, apiClient)
 
 	for i := range *resp.JSON200.Data {
 		slot := &(*resp.JSON200.Data)[i]
+		user, schedule := textNobody, ""
+
+		if slot.UserUid != nil && slot.ScheduleUid != nil {
+			user, schedule = slot.UserUid.String(), names.of(*slot.ScheduleUid)
+		}
+
 		tbl.AppendRow(table.Row{
-			slot.UserUid.String(),
+			user,
+			schedule,
 			slot.From.Format(time.RFC3339),
 			slot.To.Format(time.RFC3339),
 		})
