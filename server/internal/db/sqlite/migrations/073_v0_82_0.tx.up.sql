@@ -3,6 +3,7 @@
 --   SECTION: heartbeat-schedule   settings and live state of a heartbeat on checks (spec 2027-01-01-07)
 --   SECTION: component-subscriptions   status_page_subscriber.component_uids, incident_publications.audience_everyone
 --            (spec 2027-01-01-07)
+--   SECTION: alert-sources   incidents.integration_uid, incidents.alert_key (spec 2027-01-02-02)
 
 -- ==========================================================================
 -- SECTION: heartbeat-schedule
@@ -28,3 +29,13 @@ alter table status_page_subscriber add column component_uids text
 -- audience_everyone: set when a component the publication affected was deleted: its impact rows are gone with it, so
 -- the next messages go to every subscriber of the page instead of the followers of the components left.
 alter table incident_publications add column audience_everyone integer not null default 0;
+
+-- ==========================================================================
+-- SECTION: alert-sources
+-- ==========================================================================
+alter table incidents add column integration_uid text
+  references integrations(uid) on delete set null; -- Alert source (integration of type alerts) that opened the incident. NULL: opened by a check or by a person
+alter table incidents add column alert_key text; -- Identifier the tool gives to the alert, which links its end to its start. Over 200 bytes it is stored as sha256:<hex>. NULL without integration_uid
+create unique index if not exists uq_active_alert_incident
+  on incidents (integration_uid, alert_key)
+  where state = 1 and integration_uid is not null and deleted_at is null;

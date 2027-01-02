@@ -84,6 +84,8 @@ func Run(t *testing.T, svc db.Service) {
 		{"open_incident_flags", runOpenIncidentFlags},
 		{"open_incident_flags_after_degraded", runOpenIncidentFlagsAfterDegraded},
 		{"incident_targets", runIncidentTargets},
+		{"alert_incidents", runAlertIncidents},
+		{"deleted_alert_sources", runDeletedAlertSources},
 		{"events_and_labels", runEventsAndLabels},
 		{"audit_retention", runAuditRetention},
 		{"bulk_results", runBulkResults},

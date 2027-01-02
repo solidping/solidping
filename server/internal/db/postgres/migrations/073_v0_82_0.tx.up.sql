@@ -3,6 +3,7 @@
 --   SECTION: heartbeat-schedule   settings and live state of a heartbeat on checks (spec 2027-01-01-07)
 --   SECTION: component-subscriptions   status_page_subscriber.component_uids, incident_publications.audience_everyone
 --            (spec 2027-01-01-07)
+--   SECTION: alert-sources   incidents.integration_uid, incidents.alert_key (spec 2027-01-02-02)
 
 -- ==========================================================================
 -- SECTION: heartbeat-schedule
@@ -33,3 +34,16 @@ alter table status_page_subscriber add column if not exists component_uids jsonb
 comment on column status_page_subscriber.component_uids is 'Components (status_page_resources) the subscriber follows, as a JSON array of UIDs. NULL: the whole page, components added later included. Empty, or only UIDs that left the page: no component. A deleted component leaves its UID in the list, which is ignored.';
 alter table incident_publications add column if not exists audience_everyone boolean not null default false;
 comment on column incident_publications.audience_everyone is 'Set when a component the publication affected was deleted: its impact rows are gone with it, so the next messages go to every subscriber of the page instead of the followers of the components left.';
+
+-- ==========================================================================
+-- SECTION: alert-sources
+-- ==========================================================================
+alter table incidents add column if not exists integration_uid uuid
+  references integrations(uid) on delete set null;
+alter table incidents add column if not exists alert_key text;
+create unique index if not exists uq_active_alert_incident
+  on incidents (integration_uid, alert_key)
+  where state = 1 and integration_uid is not null and deleted_at is null;
+
+comment on column incidents.integration_uid is 'Alert source (integration of type alerts) that opened the incident. NULL: opened by a check or by a person.';
+comment on column incidents.alert_key is 'Identifier the tool gives to the alert, which links its end to its start. Over 200 bytes it is stored as sha256:<hex>. NULL without integration_uid.';

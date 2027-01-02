@@ -1,4 +1,7 @@
 -- Reverse of 073_v0_82_0.tx.up.sql.
+drop index if exists uq_active_alert_incident;
+alter table incidents drop column if exists alert_key;
+alter table incidents drop column if exists integration_uid;
 alter table incident_publications drop column if exists audience_everyone;
 alter table status_page_subscriber drop column if exists component_uids;
 alter table checks drop constraint if exists checks_cron_timezone_check;

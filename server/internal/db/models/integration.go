@@ -93,7 +93,16 @@ const (
 	// over TCP or TLS (spec 2026-12-16-06). Like otlp-logs it only streams.
 	// "Syslog (TCP / TLS)" in the UI.
 	ConnectionTypeSyslog ConnectionType = "syslog"
+	// ConnectionTypeAlerts is an alert source (spec 2027-01-02-02): another
+	// tool (Alertmanager, Grafana, Datadog, OpenObserve...) posts its alerts to
+	// /api/v1/alerts/{org}/{source}, which open and close incidents. "Incoming
+	// alerts" in the UI. It neither notifies nor feeds a check.
+	ConnectionTypeAlerts ConnectionType = "alerts"
 )
+
+// SettingsKeyEscalationPolicyUID is the settings key of an alert source naming
+// the escalation policy of its incidents. Absent: the organization's policy.
+const SettingsKeyEscalationPolicyUID = "escalationPolicyUid"
 
 // AllConnectionTypes lists every built-in ConnectionType constant. A test fails
 // when a constant is missing from it.
@@ -106,7 +115,7 @@ func AllConnectionTypes() []ConnectionType {
 		ConnectionTypeKubernetes, ConnectionTypeTwilio, ConnectionTypeMSTeams, ConnectionTypeSlackWebhook,
 		ConnectionTypeMSTeamsBot, ConnectionTypeSMSFactor, ConnectionTypeMatrix, ConnectionTypeZulip,
 		ConnectionTypeA2A, ConnectionTypeTelegramBot, ConnectionTypeMQTT, ConnectionTypeOTLPLogs,
-		ConnectionTypeSyslog,
+		ConnectionTypeSyslog, ConnectionTypeAlerts,
 	}
 }
 
@@ -133,6 +142,10 @@ type Capabilities struct {
 	// audit trail as a stream (spec 2026-12-16-02): webhook, otlp-logs and
 	// syslog.
 	CanStreamAudit bool
+	// CanReceiveAlerts reports whether another tool can post its alerts to the
+	// integration (spec 2027-01-02-02). Distinct from CanSource, which means
+	// "checks read from it".
+	CanReceiveAlerts bool
 }
 
 // CapabilitiesFor returns the capabilities of an integration connection type.
@@ -169,6 +182,9 @@ func CapabilitiesFor(t ConnectionType) Capabilities {
 	case ConnectionTypeOTLPLogs, ConnectionTypeSyslog:
 		// An audit log destination only: never an incident channel.
 		return Capabilities{CanStreamAudit: true}
+	case ConnectionTypeAlerts:
+		// It opens incidents: it is neither told about them nor read by a check.
+		return Capabilities{CanReceiveAlerts: true}
 	default: // all current notification sinks
 		return Capabilities{CanNotify: true}
 	}
