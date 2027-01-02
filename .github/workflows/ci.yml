@@ -2431,7 +2431,7 @@ jobs:
       # few minutes after each of their releases, which broke the one of v0.81.0.
       - name: Publish server.json
         env:
-          MCP_PUBLISHER_VERSION: v1.8.42
+          MCP_PUBLISHER_VERSION: v1.8.43
         run: |
           VERSION="${GITHUB_REF#refs/tags/v}"
           jq --arg v "$VERSION" '.version = $v' server.json > server.release.json
