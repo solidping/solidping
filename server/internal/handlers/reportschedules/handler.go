@@ -3,7 +3,9 @@ package reportschedules
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/config"
@@ -119,20 +121,19 @@ func (h *Handler) TestSend(writer http.ResponseWriter, req *http.Request) error 
 
 	// The caller's own language is the hint for an override address with no
 	// account; an address with an account still reads its own.
-	var hint recipient.Hint
-
-	address := testReq.Recipient
+	input := TestSendInput{Address: testReq.Recipient}
 
 	if user, ok := middleware.GetUserFromContext(req.Context()); ok && user != nil {
-		hint = recipient.HintFromUser(user)
+		input.Hint = recipient.HintFromUser(user)
+		input.CallerEmail = user.Email
 
-		if address == "" {
-			address = user.Email
+		if input.Address == "" {
+			input.Address = user.Email
 		}
 	}
 
 	jobUID, err := h.svc.TestSend(
-		req.Context(), httpx.Param(req, "org"), httpx.Param(req, "uid"), address, hint, time.Now(),
+		req.Context(), httpx.Param(req, "org"), httpx.Param(req, "uid"), input, time.Now(),
 	)
 	if err != nil {
 		return h.handleError(writer, req, err)
@@ -141,8 +142,37 @@ func (h *Handler) TestSend(writer http.ResponseWriter, req *http.Request) error 
 	return h.WriteJSON(writer, http.StatusAccepted, map[string]string{"jobUid": jobUID})
 }
 
+// writeTestSendLimited answers a test send over a budget. The dashboard shows
+// the title as it is.
+func (h *Handler) writeTestSendLimited(
+	writer http.ResponseWriter, request *http.Request, limited *TestSendLimitedError,
+) error {
+	// Rounded up: a client that waits exactly that long gets through.
+	seconds := int((limited.RetryAfter + time.Second - 1) / time.Second)
+	writer.Header().Set("Retry-After", strconv.Itoa(seconds))
+
+	title := "Too many test reports in this organization"
+	if limited.PerAddress {
+		title = "Too many test reports to this address"
+	}
+
+	unit := "minutes"
+
+	minutes := (seconds + 59) / 60
+	if minutes == 1 {
+		unit = "minute"
+	}
+
+	return h.WriteErrorErr(writer, request, http.StatusTooManyRequests, base.ErrorCodeRateLimited,
+		fmt.Sprintf("%s. Try again in %d %s.", title, minutes, unit), limited)
+}
+
 func (h *Handler) handleError(writer http.ResponseWriter, request *http.Request, err error) error {
+	var limited *TestSendLimitedError
+
 	switch {
+	case errors.As(err, &limited):
+		return h.writeTestSendLimited(writer, request, limited)
 	case errors.Is(err, ErrOrganizationNotFound):
 		return h.WriteErrorErr(
 			writer, request, http.StatusNotFound, base.ErrorCodeOrganizationNotFound, "Organization not found", err)

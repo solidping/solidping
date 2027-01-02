@@ -257,6 +257,10 @@ Returns `202`. It deliberately does not fan out to the schedule's recipients:
 "preview this" must never be a button that mails the whole distribution list.
 The suppression list is honored here too.
 
+Budgets, counted only for a test that is queued: 20 per hour for an
+organization, and 3 per hour for an address that is not the caller's, all
+organizations together. Over one: `429 RATE_LIMITED` with `Retry-After`.
+
 ## Delivery
 
 The `uptime_report` job sweeps hourly, looking for schedules whose weekly or

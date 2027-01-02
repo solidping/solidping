@@ -124,6 +124,13 @@ async function openFirstStatusPageEditor(page: Page) {
 }
 
 test.describe("Status page custom domain", () => {
+  // The mocks above fetch the real answer before rewriting it. A refetch still
+  // in flight when a test ends has its response disposed by the context close,
+  // and the handler's error then fails a test whose assertions all passed.
+  test.afterEach(async ({ authenticatedPage }) => {
+    await authenticatedPage.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
   test("set a domain shows a single CNAME record and an unverified chip", async ({
     authenticatedPage,
   }) => {
