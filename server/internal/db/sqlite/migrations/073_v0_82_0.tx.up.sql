@@ -1,6 +1,7 @@
 -- v0.82.0 — sqlite migration. 072 carries the same version in its name and shipped in v0.81.0.
 --
 --   SECTION: heartbeat-schedule   settings and live state of a heartbeat on checks (spec 2027-01-01-07)
+--   SECTION: on-call-hours        the hours of an on-call schedule, and the one that takes over (spec 2027-01-01-08)
 
 -- ==========================================================================
 -- SECTION: heartbeat-schedule
@@ -14,3 +15,13 @@ alter table checks add column max_run_seconds  integer check (max_run_seconds > 
 alter table checks add column expected_at      text; -- Live state: the occurrence of cron_expression that is awaited. NULL without a cron, or until the next evaluation computes it
 alter table checks add column last_beat_at     text; -- Live state: time of the last inbound signal. When it was running, the start of the run
 alter table checks add column last_beat_status integer; -- Live state: status of the last inbound signal (results.status), before inversion. A running signal becomes timeout (5) once the run has lasted too long
+
+-- ==========================================================================
+-- SECTION: on-call-hours
+-- ==========================================================================
+alter table on_call_schedules add column active_hours text -- Hours the schedule covers, as a list of {days, from, to} on the clock of its timezone. Days: 0 (Mon) to 6 (Sun). NULL: always
+  check (active_hours is null or json_type(active_hours) = 'array');
+alter table on_call_schedules add column off_hours_schedule_uid text -- The schedule that answers outside active_hours. NULL: nobody, and the page waits for the next opening
+  references on_call_schedules(uid) on delete set null
+  check (off_hours_schedule_uid is null
+     or (active_hours is not null and off_hours_schedule_uid <> uid));

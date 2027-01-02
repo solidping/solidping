@@ -63,6 +63,7 @@ func Run(t *testing.T, svc db.Service) {
 		{"report_schedules", runReportSchedules},
 		{"escalation_policies", runEscalation},
 		{"on_call", runOnCall},
+		{"on_call_hours", runOnCallHours},
 		{"org_event_feeds", runOrgEventFeeds},
 		{"check_dependencies", runCheckDependencies},
 		{"providers", runProviders},

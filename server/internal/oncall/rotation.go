@@ -17,7 +17,7 @@ const maxHandoffs = 200_000
 type period struct {
 	start time.Time
 	end   time.Time
-	// index counts the turns that came before.
+	// index counts the turns that came before, without the days off.
 	index int64
 }
 
@@ -49,14 +49,30 @@ func (s *Schedule) periodAt(instant time.Time) (period, error) {
 			return turn, nil
 		}
 
-		turn = period{
-			start: turn.end,
-			end:   s.handoffAfter(turn.end, hour, minute, loc),
-			index: turn.index + 1,
+		counts, err := s.counts(turn)
+		if err != nil {
+			return period{}, err
 		}
+
+		index := turn.index
+		if counts {
+			index++
+		}
+
+		turn = period{start: turn.end, end: s.handoffAfter(turn.end, hour, minute, loc), index: index}
 	}
 
 	return period{}, ErrRotationOutOfBounds
+}
+
+// counts tells whether a turn moves the rotation on. A day without any active
+// time does not: over weekdays, 2 of 7 people would never be on call.
+func (s *Schedule) counts(turn period) (bool, error) {
+	if s.Model.ActiveHours == nil || s.Model.RotationType != models.RotationTypeDaily {
+		return true, nil
+	}
+
+	return s.worksBetween(turn.start, turn.end)
 }
 
 func (s *Schedule) handoffAfter(current time.Time, hour, minute int, loc *time.Location) time.Time {

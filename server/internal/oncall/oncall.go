@@ -38,19 +38,17 @@ type Schedule struct {
 
 // Answer is who is on call at an instant.
 type Answer struct {
-	User     *models.User
+	User *models.User
+	// Schedule is the one of the chain that answers.
 	Schedule *models.OnCallSchedule
 	// Override is the one that puts User on call, nil when it is the rotation.
 	Override *models.OnCallScheduleOverride
 }
 
-// At returns who is on call at instant, and the next instant at which the
-// answer may change (zero: never). That instant is also given with an error.
-func (s *Schedule) At(instant time.Time) (Answer, time.Time, error) {
-	if instant.Before(s.Model.StartAt) {
-		return Answer{}, s.Model.StartAt, ErrNotYetActive
-	}
-
+// answerAt returns who is on call at an instant inside the hours of the
+// schedule, and the next instant at which the answer may change (zero: never).
+// That instant is also given with an error.
+func (s *Schedule) answerAt(instant time.Time) (Answer, time.Time, error) {
 	override, until := s.overrideAt(instant)
 	turn, err := s.periodAt(instant)
 
@@ -123,44 +121,4 @@ func earliest(left, right time.Time) time.Time {
 	}
 
 	return left
-}
-
-// Slot is a stretch of time with one answer.
-type Slot struct {
-	Answer
-
-	From time.Time
-	To   time.Time
-}
-
-// Slots cuts [from, until) at each instant where the answer may change: each
-// handoff, and each start and end of an override. A handoff always cuts, even
-// when the same person follows themself: the iCal event UIDs are built from the
-// start of the slots.
-func (s *Schedule) Slots(from, until time.Time) ([]Slot, error) {
-	var (
-		slots  []Slot
-		failed error
-	)
-
-	for cursor := from; cursor.Before(until); {
-		answer, next, err := s.At(cursor)
-		if next.IsZero() || next.After(until) {
-			next = until
-		}
-
-		if err == nil {
-			slots = append(slots, Slot{Answer: answer, From: cursor, To: next})
-		} else if failed == nil {
-			failed = err
-		}
-
-		cursor = next
-	}
-
-	if len(slots) == 0 {
-		return nil, failed
-	}
-
-	return slots, nil
 }

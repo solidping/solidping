@@ -1,6 +1,7 @@
 -- v0.82.0 — postgres migration. 072 carries the same version in its name and shipped in v0.81.0.
 --
 --   SECTION: heartbeat-schedule   settings and live state of a heartbeat on checks (spec 2027-01-01-07)
+--   SECTION: on-call-hours        the hours of an on-call schedule, and the one that takes over (spec 2027-01-01-08)
 
 -- ==========================================================================
 -- SECTION: heartbeat-schedule
@@ -22,3 +23,17 @@ comment on column checks.max_run_seconds is 'How long a started run of a heartbe
 comment on column checks.expected_at is 'Live state: the occurrence of cron_expression that is awaited. NULL without a cron, or until the next evaluation computes it.';
 comment on column checks.last_beat_at is 'Live state: time of the last inbound signal. When it was running, the start of the run.';
 comment on column checks.last_beat_status is 'Live state: status of the last inbound signal (results.status), before inversion. A running signal becomes timeout (5) once the run has lasted too long.';
+
+-- ==========================================================================
+-- SECTION: on-call-hours
+-- ==========================================================================
+alter table on_call_schedules add column if not exists active_hours jsonb
+  check (active_hours is null or jsonb_typeof(active_hours) = 'array');
+alter table on_call_schedules add column if not exists off_hours_schedule_uid uuid
+  references on_call_schedules(uid) on delete set null;
+alter table on_call_schedules add constraint on_call_schedules_off_hours_check
+  check (off_hours_schedule_uid is null
+     or (active_hours is not null and off_hours_schedule_uid <> uid));
+
+comment on column on_call_schedules.active_hours is 'Hours the schedule covers, as a list of {days, from, to} on the clock of its timezone. Days: 0 (Mon) to 6 (Sun). NULL: always.';
+comment on column on_call_schedules.off_hours_schedule_uid is 'The schedule that answers outside active_hours. NULL: nobody, and the page waits for the next opening.';

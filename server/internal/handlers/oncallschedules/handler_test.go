@@ -79,6 +79,12 @@ func newHandlerSetup(t *testing.T) *handlerSetup {
 	handler := oncallschedules.NewHandler(svc, dbSvc, &config.Config{})
 
 	router := httpx.New()
+	router.GET("/api/v1/orgs/:org/on-call-schedules", handler.ListSchedules)
+	router.POST("/api/v1/orgs/:org/on-call-schedules", handler.CreateSchedule)
+	router.POST("/api/v1/orgs/:org/on-call-schedules/preview", handler.PreviewDraft)
+	router.GET("/api/v1/orgs/:org/on-call-schedules/:uid", handler.GetSchedule)
+	router.DELETE("/api/v1/orgs/:org/on-call-schedules/:uid", handler.DeleteSchedule)
+	router.GET("/api/v1/orgs/:org/on-call-schedules/:uid/preview", handler.PreviewSchedule)
 	router.PATCH("/api/v1/orgs/:org/on-call-schedules/:uid", handler.UpdateSchedule)
 	router.GET("/api/v1/orgs/:org/on-call-schedules/:uid/overrides", handler.ListOverrides)
 	router.POST("/api/v1/orgs/:org/on-call-schedules/:uid/overrides", handler.CreateOverride)

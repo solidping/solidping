@@ -89,6 +89,10 @@ func buildOnCallCalendar(
 
 	for i := range slots {
 		slot := &slots[i]
+		if slot.User == nil {
+			continue // hours without anybody
+		}
+
 		// Stable per-slot UID — clients use it for dedup across refreshes.
 		// Format: <scheduleUID>-<unix-start> so a given slot keeps its UID
 		// even when the surrounding window shifts on the next fetch.

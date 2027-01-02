@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/audit"
@@ -34,6 +35,11 @@ var (
 	ErrOverrideEndBeforeStart = errors.New("override end must be after start")
 	ErrOverrideNotFound       = errors.New("on-call override not found")
 	ErrUserNotInOrganization  = errors.New("user is not a member of this organization")
+	ErrOffHoursWithoutHours   = errors.New("offHoursScheduleUid needs activeHours")
+	ErrOffHoursItself         = errors.New("a schedule cannot take over from itself")
+	ErrOffHoursUnknown        = errors.New("offHoursScheduleUid is not a schedule of this organization")
+	ErrOffHoursLoop           = errors.New("the schedules would take over from each other in a loop")
+	ErrScheduleTakesOver      = errors.New("this schedule takes over from others")
 	ErrRotationOutOfBounds    = oncall.ErrRotationOutOfBounds
 )
 
@@ -59,31 +65,18 @@ type CreateScheduleInput struct {
 	HandoffWeekday  *int
 	StartAt         time.Time
 	UserUIDs        []string
+	// ActiveHours are the hours covered, nil for always.
+	ActiveHours models.ActiveHours
+	// OffHoursScheduleUID answers outside ActiveHours, nil for nobody.
+	OffHoursScheduleUID *string
 }
 
 // CreateSchedule validates the input, persists the schedule, and writes the
 // initial roster.
 func (s *Service) CreateSchedule(ctx context.Context, input *CreateScheduleInput) (*models.OnCallSchedule, error) {
-	err := validateScheduleParams(
-		input.Timezone, input.RotationType, input.HandoffTime, input.HandoffWeekday,
-	)
+	schedule, err := s.buildSchedule(ctx, "", input)
 	if err != nil {
 		return nil, err
-	}
-
-	if err := s.requireMembers(ctx, input.OrganizationUID, input.UserUIDs); err != nil {
-		return nil, err
-	}
-
-	schedule := models.NewOnCallSchedule(
-		input.OrganizationUID, input.Name, input.Timezone, input.RotationType,
-	)
-	schedule.HandoffTime = input.HandoffTime
-	schedule.HandoffWeekday = input.HandoffWeekday
-	schedule.StartAt = input.StartAt
-
-	if input.Description != "" {
-		schedule.Description = &input.Description
 	}
 
 	if err := s.db.CreateOnCallSchedule(ctx, schedule); err != nil {
@@ -104,6 +97,92 @@ func (s *Service) CreateSchedule(ctx context.Context, input *CreateScheduleInput
 		})
 
 	return schedule, nil
+}
+
+// buildSchedule checks the input and returns the schedule it describes, not
+// saved. uid is the one it edits, if any.
+func (s *Service) buildSchedule(
+	ctx context.Context, uid string, input *CreateScheduleInput,
+) (*models.OnCallSchedule, error) {
+	err := validateScheduleParams(
+		input.Timezone, input.RotationType, input.HandoffTime, input.HandoffWeekday,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := s.requireMembers(ctx, input.OrganizationUID, input.UserUIDs); err != nil {
+		return nil, err
+	}
+
+	schedule := models.NewOnCallSchedule(
+		input.OrganizationUID, input.Name, input.Timezone, input.RotationType,
+	)
+	schedule.HandoffTime = input.HandoffTime
+	schedule.HandoffWeekday = input.HandoffWeekday
+	schedule.StartAt = input.StartAt
+	schedule.ActiveHours = input.ActiveHours
+	schedule.OffHoursScheduleUID = input.OffHoursScheduleUID
+
+	if uid != "" {
+		schedule.UID = uid
+	}
+
+	if input.Description != "" {
+		schedule.Description = &input.Description
+	}
+
+	if err := s.validateHours(ctx, schedule); err != nil {
+		return nil, err
+	}
+
+	return schedule, nil
+}
+
+// validateHours checks the hours of a schedule as it is about to be saved, and
+// the schedule that takes over outside them.
+func (s *Service) validateHours(ctx context.Context, schedule *models.OnCallSchedule) error {
+	if schedule.ActiveHours != nil {
+		if err := oncall.ValidateHours(schedule.ActiveHours); err != nil {
+			return err
+		}
+	}
+
+	if schedule.OffHoursScheduleUID == nil {
+		return nil
+	}
+
+	if schedule.ActiveHours == nil {
+		return ErrOffHoursWithoutHours
+	}
+
+	if *schedule.OffHoursScheduleUID == schedule.UID {
+		return ErrOffHoursItself
+	}
+
+	next, err := s.GetScheduleByUID(ctx, schedule.OrganizationUID, *schedule.OffHoursScheduleUID)
+	if errors.Is(err, ErrScheduleNotFound) {
+		return ErrOffHoursUnknown
+	}
+
+	if err != nil {
+		return err
+	}
+
+	chain, _, err := s.follow(ctx, next)
+	if err != nil {
+		return err
+	}
+
+	// Follow stops before it comes back to a schedule of the chain, so a loop
+	// shows as the schedule itself among the ones that take over from it.
+	for _, link := range chain {
+		if link.UID == schedule.UID {
+			return ErrOffHoursLoop
+		}
+	}
+
+	return nil
 }
 
 // requireMembers checks that every user UID is an active member of the
@@ -148,6 +227,11 @@ func auditSnapshot(schedule *models.OnCallSchedule) map[string]any {
 		weekday = *schedule.HandoffWeekday
 	}
 
+	offHoursScheduleUID := ""
+	if schedule.OffHoursScheduleUID != nil {
+		offHoursScheduleUID = *schedule.OffHoursScheduleUID
+	}
+
 	return map[string]any{
 		"name":            schedule.Name,
 		"description":     description,
@@ -156,7 +240,26 @@ func auditSnapshot(schedule *models.OnCallSchedule) map[string]any {
 		"handoff_time":    schedule.HandoffTime,
 		"handoff_weekday": weekday,
 		"start_at":        schedule.StartAt.UTC().Format(time.RFC3339),
+
+		"active_hours":           describeHours(schedule.ActiveHours),
+		"off_hours_schedule_uid": offHoursScheduleUID,
 	}
+}
+
+// describeHours writes hours as one line, e.g. "Mon,Tue 09:00-18:00; Sat 10:00-12:00".
+func describeHours(hours models.ActiveHours) string {
+	ranges := make([]string, 0, len(hours))
+
+	for i := range hours {
+		days := make([]string, 0, len(hours[i].Days))
+		for _, day := range hours[i].Days {
+			days = append(days, time.Weekday((day + 1) % 7).String()[:3])
+		}
+
+		ranges = append(ranges, strings.Join(days, ",")+" "+hours[i].From+"-"+hours[i].To)
+	}
+
+	return strings.Join(ranges, "; ")
 }
 
 // GetScheduleByUID returns a schedule by UID within an organization.
@@ -199,8 +302,19 @@ type UpdateScheduleInput struct {
 	StartAt        *time.Time
 	UserUIDs       *[]string
 
+	ActiveHours         models.ActiveHours // nil = unchanged
+	OffHoursScheduleUID *string
+
 	ClearDescription    bool
 	ClearHandoffWeekday bool
+	// ClearActiveHours goes back to "always". It also clears the next schedule.
+	ClearActiveHours         bool
+	ClearOffHoursScheduleUID bool
+}
+
+// changesHours tells whether the update touches the hours or the next schedule.
+func (u *UpdateScheduleInput) changesHours() bool {
+	return u.ActiveHours != nil || u.ClearActiveHours || u.OffHoursScheduleUID != nil || u.ClearOffHoursScheduleUID
 }
 
 // validateUpdate checks the schedule as it would be once the update is
@@ -236,6 +350,30 @@ func (s *Service) validateUpdate(
 		return validateErr
 	}
 
+	if input.changesHours() {
+		updated := *schedule
+
+		if input.ClearActiveHours {
+			updated.ActiveHours, updated.OffHoursScheduleUID = nil, nil
+		}
+
+		if input.ActiveHours != nil {
+			updated.ActiveHours = input.ActiveHours
+		}
+
+		if input.ClearOffHoursScheduleUID {
+			updated.OffHoursScheduleUID = nil
+		}
+
+		if input.OffHoursScheduleUID != nil {
+			updated.OffHoursScheduleUID = input.OffHoursScheduleUID
+		}
+
+		if hoursErr := s.validateHours(ctx, &updated); hoursErr != nil {
+			return hoursErr
+		}
+	}
+
 	if input.UserUIDs != nil {
 		if memberErr := s.requireMembers(ctx, orgUID, *input.UserUIDs); memberErr != nil {
 			return memberErr
@@ -269,6 +407,11 @@ func (s *Service) UpdateSchedule(
 		StartAt:             input.StartAt,
 		ClearDescription:    input.ClearDescription,
 		ClearHandoffWeekday: input.ClearHandoffWeekday,
+
+		ActiveHours:              input.ActiveHours,
+		OffHoursScheduleUID:      input.OffHoursScheduleUID,
+		ClearActiveHours:         input.ClearActiveHours,
+		ClearOffHoursScheduleUID: input.ClearActiveHours || input.ClearOffHoursScheduleUID,
 	}
 
 	if updateErr := s.db.UpdateOnCallSchedule(ctx, schedule.UID, update); updateErr != nil {
@@ -301,11 +444,39 @@ func (s *Service) UpdateSchedule(
 	return refreshed, nil
 }
 
-// DeleteSchedule soft-deletes the schedule.
+// takesOverFrom returns the names of the schedules that hand over to this one.
+func (s *Service) takesOverFrom(ctx context.Context, orgUID, scheduleUID string) ([]string, error) {
+	schedules, err := s.db.ListOnCallSchedules(ctx, orgUID)
+	if err != nil {
+		return nil, err
+	}
+
+	var names []string
+
+	for _, schedule := range schedules {
+		if schedule.OffHoursScheduleUID != nil && *schedule.OffHoursScheduleUID == scheduleUID {
+			names = append(names, schedule.Name)
+		}
+	}
+
+	return names, nil
+}
+
+// DeleteSchedule soft-deletes the schedule. It answers ErrScheduleTakesOver when
+// others hand over to it: outside their hours, nobody would be paged.
 func (s *Service) DeleteSchedule(ctx context.Context, orgUID, scheduleUID string) error {
 	schedule, err := s.GetScheduleByUID(ctx, orgUID, scheduleUID)
 	if err != nil {
 		return err
+	}
+
+	names, err := s.takesOverFrom(ctx, orgUID, schedule.UID)
+	if err != nil {
+		return err
+	}
+
+	if len(names) > 0 {
+		return fmt.Errorf("%w outside their hours: %s", ErrScheduleTakesOver, strings.Join(names, ", "))
 	}
 
 	if deleteErr := s.db.DeleteOnCallSchedule(ctx, scheduleUID); deleteErr != nil {
