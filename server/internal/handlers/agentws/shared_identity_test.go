@@ -686,7 +686,13 @@ func TestLiveProcessKeepsItsLeaseInAFlood(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 	timeout := 1500 * time.Millisecond
-	e := newEnvConfigured(t, nil, signOfLife(timeout))
+	// A fixed clock: on a slow runner the flood takes long enough for the
+	// allowance of new processes to refill.
+	clock := &testClock{now: time.Now()}
+	e := newEnvConfigured(t, nil, func(h *agentws.Handler) {
+		signOfLife(timeout)(h)
+		h.SetBootClock(clock.Now)
+	})
 	drainOnCleanup(t, e)
 
 	check := e.createCheck("web", []string{testRegion})
