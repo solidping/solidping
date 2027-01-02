@@ -149,7 +149,8 @@ h.WriteError(w, http.StatusNotFound, base.ErrorCodeNotFound, "Check not found")
 // this way is reported to Sentry, a 4xx never is.
 h.WriteErrorErr(w, r, http.StatusNotFound, base.ErrorCodeNotFound, "Check not found", err)
 
-// Internal error (returns 500 and reports to Sentry)
+// Internal error: returns 500 without the text of the error, which goes to the
+// log and to Sentry. Do not log it again before the call.
 h.WriteInternalError(w, r, err)
 
 // Success response

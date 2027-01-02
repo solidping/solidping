@@ -154,6 +154,89 @@ func TestHandlerBase_WriteInternalErrorBodyShape(t *testing.T) {
 	r.Equal("application/json", rec.Header().Get("Content-Type"))
 }
 
+// The text of an unexpected error can name tables, paths and internal addresses:
+// a 500 keeps it out of the answer and writes it to the log, once. The other
+// statuses keep their detail and are not logged here.
+func TestHandlerBase_InternalErrorTextIsLoggedNotReturned(t *testing.T) {
+	t.Parallel()
+
+	writeErr := func(status int) func(*base.HandlerBase, http.ResponseWriter, *http.Request) error {
+		return func(h *base.HandlerBase, w http.ResponseWriter, r *http.Request) error {
+			return h.WriteErrorErr(w, r, status, base.ErrorCodeInternalError, "It failed", errDatabaseExploded)
+		}
+	}
+
+	cases := []struct {
+		name       string
+		write      func(*base.HandlerBase, http.ResponseWriter, *http.Request) error
+		wantStatus int
+		wantTitle  string
+		wantDetail bool
+		wantEvents int
+	}{
+		{
+			"WriteInternalError", func(h *base.HandlerBase, w http.ResponseWriter, r *http.Request) error {
+				return h.WriteInternalError(w, r, errDatabaseExploded)
+			}, http.StatusInternalServerError, "Internal server error", false, 1,
+		},
+		{"WriteErrorErr 500", writeErr(http.StatusInternalServerError), 500, "It failed", false, 1},
+		{"WriteErrorErr 502", writeErr(http.StatusBadGateway), 502, "It failed", true, 1},
+		{"WriteErrorErr 422", writeErr(http.StatusUnprocessableEntity), 422, "It failed", true, 0},
+		{"WriteErrorErr 404", writeErr(http.StatusNotFound), 404, "It failed", true, 0},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			r := require.New(t)
+
+			hub, transport, err := errorreporttest.NewHub(t)
+			r.NoError(err)
+
+			var logs bytes.Buffer
+
+			handlerBase := base.NewHandlerBase(nil)
+			handlerBase.SetLogger(slog.New(slog.NewJSONHandler(&logs, nil)))
+
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequestWithContext(sentry.SetHubOnContext(t.Context(), hub),
+				http.MethodPost, "/api/v1/alerts/acme/prod?token=spa_secret", http.NoBody)
+
+			r.NoError(tc.write(&handlerBase, rec, req))
+			r.Equal(tc.wantStatus, rec.Code)
+			r.Equal(tc.wantEvents, transport.Len())
+
+			raw := rec.Body.String()
+
+			var body map[string]any
+
+			r.NoError(json.Unmarshal([]byte(raw), &body))
+			r.Equal(tc.wantTitle, body["title"])
+
+			if tc.wantDetail {
+				r.Equal(errDatabaseExploded.Error(), body["detail"])
+				r.Empty(logs.String())
+
+				return
+			}
+
+			r.NotContains(body, "detail")
+			r.NotContains(raw, errDatabaseExploded.Error())
+
+			// A second line would not parse.
+			var line map[string]any
+
+			r.NoError(json.Unmarshal(logs.Bytes(), &line), logs.String())
+			r.Equal("ERROR", line["level"])
+			r.Equal(http.MethodPost, line["method"])
+			r.Equal("/api/v1/alerts/acme/prod", line["path"])
+			r.Equal(errDatabaseExploded.Error(), line["error"])
+			r.NotContains(logs.String(), "spa_secret")
+		})
+	}
+}
+
 //nolint:paralleltest // binds the process-wide analytics client
 func TestHandlerBase_5xxReachesPostHogWithSessionID(t *testing.T) {
 	handlerBase := base.NewHandlerBase(nil)
@@ -372,9 +455,12 @@ func TestHandlerBase_WriteInternalErrorOnEndedContext(t *testing.T) {
 			r.Equal(tc.wantStatus, rec.Code)
 			r.Equal(tc.wantEvents, transport.Len())
 
-			if tc.wantWarn {
+			switch {
+			case tc.wantWarn:
 				r.Contains(logs.String(), "Database unavailable or too slow, answering 503")
-			} else {
+			case tc.wantStatus == http.StatusInternalServerError:
+				r.Contains(logs.String(), "Internal error, answering 500")
+			default:
 				r.Empty(logs.String())
 			}
 
