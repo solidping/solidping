@@ -308,8 +308,10 @@ Acknowledge continue d'escalader. La chronologie enregistre à la fois votre
 utilisateur SolidPing et votre nom Slack, `via slack`.
 
 Un incident déclaré n'est jamais résolu automatiquement par le rétablissement
-d'un contrôle : seule une personne le résout. Quand il ne nomme aucun contrôle,
-il alerte les canaux par défaut de l'organisation. L'ébauche de post-mortem
+d'un contrôle : seule une personne le résout, ou la
+[source d'alertes](../features/incoming-alerts.md) qui l'a ouvert. Quand il ne
+nomme aucun contrôle, il alerte les canaux par défaut de l'organisation.
+L'ébauche de post-mortem
 laisse Root cause, Impact et Action items à votre charge ; modifiez-la dans
 l'onglet **Post-mortem** de la page de l'incident.
 

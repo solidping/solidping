@@ -327,7 +327,8 @@ alert they press Acknowledge on keeps escalating. The timeline records both your
 user and your Slack name, `via slack`.
 
 A declared incident is never resolved automatically by a check recovering:
-only a person resolves it. When it names no check it pages the organization's
+only a person resolves it, or the [alert source](../features/incoming-alerts.md)
+that opened it. When it names no check it pages the organization's
 default channels. The post-mortem draft leaves Root cause, Impact and Action
 items for you to write; edit it in the **Post-mortem** tab of the incident page.
 
