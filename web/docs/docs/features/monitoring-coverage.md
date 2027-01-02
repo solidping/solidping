@@ -72,6 +72,7 @@ For each live policy, a list of gaps, each with its step (numbered from 1;
 | `schedule_gone` | A `schedule` target whose schedule is deleted |
 | `schedule_empty` | A schedule whose roster has no live member |
 | `schedule_not_started` | A schedule whose `start_at` is in the future |
+| `schedule_off_hours` | Information, not counted as a gap (since v0.82.0): the [on-call hours](./on-call.md#on-call-hours) leave time without anybody, and a page waits |
 | `integration_off` | A `connection` target whose integration is deleted or disabled |
 | `severity_skips_people` | A step whose severity has no person channel, with person targets |
 
@@ -80,10 +81,11 @@ Plus per policy: `reachesPerson` (at least one step reaches a live member),
 `groups`, `orgDefault`), and `unused` when nothing uses it. Unused policies
 are listed at the end, muted.
 
-An on-call schedule is one rotation that always resolves to somebody once it
-has started and has a live roster: it has no hole in time. The holes are
-`schedule_empty`, `schedule_not_started` and `schedule_gone`, reported as of
-now.
+An on-call schedule without on-call hours always resolves to somebody once it
+has started and has a live roster: it has no hole in time. With hours, the
+report follows the schedules that take over outside them: a member reached only
+through one of them is covered, and `schedule_empty`, `schedule_not_started` and
+`schedule_gone` are reported for each of them, as of now.
 
 ### Members no policy reaches
 

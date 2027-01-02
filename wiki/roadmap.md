@@ -135,10 +135,11 @@ delivery card) and the docs (`features/audit-log.md` § Streaming to a SIEM,
 The stalled notice, OTLP logs, syslog and the server-wide streams follow.
 
 ### 3.2 On-call maturity
-Spec filed (2027-01-01): hours per schedule and a next schedule that takes over
-outside them, `../specs/todos/2027-01-01-08-on-call-active-hours.md`. It replaces
-the cancelled plan of several rotations per schedule. Still open: per-user quiet
-hours, holiday mode. Design notes in `research/alerting-patterns.md` §5.
+Done in v0.82.0: hours per schedule, a next schedule that takes over outside
+them, and a page that waits when nobody is on call (spec `2027-01-01-08`, see
+`features/notifications-and-escalation.md`). It replaces the cancelled plan of
+several rotations per schedule. Still open: per-user quiet hours, public
+holidays. Design notes in `research/alerting-patterns.md` §5.
 
 ### 3.3 Terraform provider import fixes
 The provider lives out of tree (`fclairamb/terraform-provider-solidping`, v0.1.0 released

@@ -37,20 +37,37 @@ List on-call schedules. Auth: required
 ### POST /api/v1/orgs/:org/on-call-schedules
 Create an on-call schedule with its initial roster. Auth: required
 
+Optional: `activeHours`, a list of `{days, from, to}` (Mon=0, `HH:MM` in the
+timezone of the schedule, 20 at most), and `offHoursScheduleUid`, the schedule
+that takes over outside them. `400 VALIDATION_ERROR` says what is wrong, loops
+included.
+
 ### GET /api/v1/orgs/:org/on-call-schedules/:uid
 Get a single schedule by **uid**, including the current on-call user.
+`currentlyOnCall.scheduleUid` is the schedule that answers, this one or one that
+takes over. `nextActiveAt` is only set when nobody is on call because of the
+hours.
 Returns `404 NOT_FOUND` for an unknown uid. Auth: required
 
 ### PATCH /api/v1/orgs/:org/on-call-schedules/:uid
 Update a schedule by **uid**. When `userUids` is present the roster
-is rewritten. Auth: required
+is rewritten. `"activeHours": null` goes back to always on call and clears the
+next schedule; `"offHoursScheduleUid": null` clears the next schedule only.
+Auth: required
 
 ### DELETE /api/v1/orgs/:org/on-call-schedules/:uid
-Delete a schedule by **uid** (soft delete). Auth: required
+Delete a schedule by **uid** (soft delete). `409 CONFLICT` when it takes over
+from other schedules, with their names. Auth: required
 
 ### GET /api/v1/orgs/:org/on-call-schedules/:uid/preview
 Preview the rotation over a window. Query: `from` (RFC3339, default now),
-`days` (1–365, default 14). Auth: required
+`days` (1–365, default 14). Each slot has `scheduleUid` and `overrideUid`;
+`userUid` is `null` when nobody is on call. Auth: required
+
+### POST /api/v1/orgs/:org/on-call-schedules/preview
+The same answer for a schedule that is not saved, and the same query. Takes the
+body of a create, plus `uid` for an existing schedule so that its overrides
+count. Writes nothing. Auth: required
 
 ### GET /api/v1/orgs/:org/on-call-schedules/:uid/overrides
 List overrides on the schedule. Query: `from`, `until` (RFC3339). Auth: required
