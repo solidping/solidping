@@ -88,8 +88,9 @@ for (const viewport of [
 
     // The list: the source where the check usually is, and the blue chip.
     await expect(page).toHaveURL(new RegExp(`integrationUid=${uid}`));
-    const row = page.getByTestId("incident-row").filter({ hasText: title });
+    const row = page.getByTestId("incident-row");
     await expect(row).toHaveCount(1);
+    await expect(row.getByTestId("incident-title")).toHaveText(title);
     await expect(row.getByTestId("incident-alert-source")).toHaveText(sourceName);
     await expect(row.locator('[data-kind="alert"]')).toBeVisible();
     await expectNoSidewaysScroll(page);

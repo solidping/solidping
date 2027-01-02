@@ -57,7 +57,7 @@ const KIND_TEXT_CLASS: Record<IncidentLook, string> = {
   check: "text-red-700 dark:text-red-400",
   degraded: "text-amber-700 dark:text-amber-400",
   slo_burn: "text-violet-700 dark:text-violet-400",
-  alert: "text-blue-700 dark:text-blue-400",
+  alert: "text-primary-strong",
 };
 
 /** The kind's text colour, for the chip and for copy that sits next to it. */
@@ -74,7 +74,7 @@ const ACTIVE_ROW_CLASS: Record<IncidentLook, string> = {
     "bg-amber-500/5 hover:bg-amber-500/10 dark:bg-amber-500/10 dark:hover:bg-amber-500/15",
   slo_burn:
     "bg-violet-500/5 hover:bg-violet-500/10 dark:bg-violet-500/10 dark:hover:bg-violet-500/15",
-  alert: "bg-blue-500/5 hover:bg-blue-500/10 dark:bg-blue-500/10 dark:hover:bg-blue-500/15",
+  alert: "bg-primary/5 hover:bg-primary/10 dark:bg-primary/10 dark:hover:bg-primary/15",
 };
 
 /**

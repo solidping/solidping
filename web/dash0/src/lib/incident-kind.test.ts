@@ -35,8 +35,8 @@ describe("incidentLook", () => {
 
   it("keeps the alert colours", () => {
     expect(incidentLookOf("alert")).toBe("alert");
-    expect(incidentKindTextClass("alert")).toContain("blue");
-    expect(incidentRowClass("active", "alert")).toContain("blue");
+    expect(incidentKindTextClass("alert")).toContain("primary");
+    expect(incidentRowClass("active", "alert")).toContain("primary");
   });
 });
 

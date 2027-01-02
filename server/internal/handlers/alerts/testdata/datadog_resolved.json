@@ -1,0 +1,7 @@
+{
+  "status": "Recovered",
+  "groupKey": "6254180217309426915",
+  "title": "[Recovered] [Memory Alert]",
+  "message": "The memory of db-1 is almost full. @webhook-solidping",
+  "externalURL": "https://app.datadoghq.com/event/jump_to?event_id=123456"
+}

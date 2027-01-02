@@ -19,7 +19,7 @@ const KIND_STYLES: Record<IncidentLook, KindStyle> = {
   check: { icon: CircleArrowDown, activeSurface: "border-red-500/30 bg-red-500/10" },
   degraded: { icon: Activity, activeSurface: "border-amber-500/30 bg-amber-500/10" },
   slo_burn: { icon: Flame, activeSurface: "border-violet-500/30 bg-violet-500/10" },
-  alert: { icon: BellRing, activeSurface: "border-blue-500/30 bg-blue-500/10" },
+  alert: { icon: BellRing, activeSurface: "border-primary/30 bg-primary/10" },
 };
 
 /**
