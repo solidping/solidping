@@ -4061,8 +4061,8 @@ paths:
         - name: cron
           in: query
           required: true
-          schema: {type: string}
-          description: The cron expression, e.g. `15 3 * * 1-5`.
+          schema: {type: string, maxLength: 256}
+          description: The cron expression, e.g. `15 3 * * 1-5`. At most 256 bytes.
         - name: timezone
           in: query
           schema: {type: string}
@@ -7102,6 +7102,80 @@ paths:
           $ref: "#/components/responses/NotFound"
 
   # Incident APIs
+  /api/v1/alerts/{org}/{source}:
+    post:
+      tags: [Incidents]
+      summary: Receive an alert of another tool
+      description: >-
+        The address of an alert source (integration of type `alerts`). Takes the
+        webhook payload of Alertmanager, which Grafana also sends; other tools
+        send the same fields with a template. One message is one alert group: it
+        opens an incident, updates the open one of the same `groupKey`, or closes
+        it. Every field is optional, an unknown one is ignored, and so is a field
+        of an unexpected type. The source's token is sent as
+        `Authorization: Bearer spa_…`, or in `token` by a tool that cannot set a
+        header. Any `Content-Type` is accepted. Not rate limited.
+      operationId: receiveAlert
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - name: source
+          in: path
+          required: true
+          description: Slug or UID of the alert source
+          schema:
+            type: string
+        - name: token
+          in: query
+          description: Token of the source, when it is not in the Authorization header
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertMessage"
+      responses:
+        "200":
+          description: Alert accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertReceipt"
+        "400":
+          description: The body is not a JSON object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Wrong or missing token, or unknown source (the same answer)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The source is disabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: The body is larger than 1 MiB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: >-
+            100 incidents of this source are open and this alert would open one
+            more. Updates and ends always pass.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/orgs/{org}/incidents:
     get:
       tags: [Incidents]
@@ -7126,6 +7200,14 @@ paths:
           description: Filter by state (comma-separated, e.g., "active,resolved")
           schema:
             type: string
+        - name: integrationUid
+          in: query
+          description: >-
+            Only the incidents this alert source (integration of type `alerts`)
+            opened. A value that is not a UUID answers 400 VALIDATION_ERROR.
+          schema:
+            type: string
+            format: uuid
         - name: kind
           in: query
           description: >-
@@ -7203,7 +7285,7 @@ paths:
         customers complain"), with `source: declared`. It may cover any number
         of checks and check groups (at most 50 in total), or none. The check
         pipeline never matches, bumps or auto-resolves a declared incident:
-        only a human resolves it. While it is open, the checks it covers
+        only a person, or the alert source that opened it, resolves it. While it is open, the checks it covers
         (directly, or as members of a covered group, resolved live) still open
         their own incidents, attached to it (`causedByIncidentUid`) and
         suppressed (`pagingSuppressed`): they do not page. Their incidents
@@ -8308,6 +8390,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /api/v1/orgs/{org}/channels/{uid}:
     get:
@@ -8364,6 +8448,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
     delete:
       tags: [Channels]
       summary: Delete a notification channel
@@ -21826,9 +21912,10 @@ components:
       properties:
         cron:
           type: string
+          maxLength: 256
           description: >-
             A cron expression of five fields, or a macro (`@hourly`, `@daily`,
-            `@weekly`, `@monthly`, `@yearly`).
+            `@weekly`, `@monthly`, `@yearly`). At most 256 bytes.
           example: "15 3 * * 1-5"
         timezone:
           type: string
@@ -22926,6 +23013,65 @@ components:
         pagination:
           $ref: "#/components/schemas/CursorPagination"
 
+    AlertMessage:
+      type: object
+      additionalProperties: true
+      description: One alert group of another tool. Every field is optional.
+      properties:
+        status:
+          type: string
+          description: >-
+            `resolved`, `ok` and `recovered` (any case) close the incident. Any
+            other value, or none, is firing.
+          example: firing
+        groupKey:
+          type: string
+          description: >-
+            Identifier of the alert in the tool, which links its end to its
+            start. Missing: the title.
+        title:
+          type: string
+          description: >-
+            Title of the incident, cut at 150 characters. Missing:
+            `commonAnnotations.summary`, else `commonLabels.alertname`, else
+            "Alert from <source>".
+        message:
+          type: string
+          description: >-
+            Description of the incident, cut at 3,000 characters. Missing:
+            `commonAnnotations.description`.
+        externalURL:
+          type: string
+          description: Link to the tool (http or https)
+        commonLabels:
+          type: object
+          additionalProperties: true
+        commonAnnotations:
+          type: object
+          additionalProperties: true
+        alerts:
+          type: array
+          description: >-
+            The alerts of the group. The incident keeps the first 50, with
+            `status`, `labels`, `annotations.summary`, `startsAt` and
+            `generatorURL`.
+          items:
+            type: object
+            additionalProperties: true
+
+    AlertReceipt:
+      type: object
+      required: [result]
+      properties:
+        result:
+          type: string
+          enum: [opened, updated, resolved, ignored]
+          description: "`ignored`: the alert ended and no incident was open for it."
+        incidentUid:
+          type: string
+          format: uuid
+          description: Absent when `result` is `ignored`
+
     IncidentDetail:
       type: object
       properties:
@@ -22953,8 +23099,34 @@ components:
           enum: [check, declared]
           description: >-
             Who opened the incident: `check` (the check pipeline, auto-resolved
-            on recovery) or `declared` (a human, from Slack or the API; only a
-            human resolves it).
+            on recovery) or `declared` (a human, from Slack or the API, or an
+            alert source, then named by `alertSource`; only a person, or the
+            source that opened it, resolves it).
+        alertSource:
+          type: object
+          nullable: true
+          description: >-
+            The alert source (integration of type `alerts`) that opened the
+            incident, still named once deleted. Null when a check or a person
+            opened it.
+          required: [uid, slug, name]
+          properties:
+            uid:
+              type: string
+              format: uuid
+            slug:
+              type: string
+            name:
+              type: string
+        resolvedBy:
+          type: string
+          format: uuid
+        resolutionType:
+          type: string
+          description: >-
+            How a resolved incident closed: auto, manual, expired, escalated,
+            disabled, check_deleted, check_disabled or source_removed (the alert
+            source that opened it was deleted or disabled).
         severity:
           type: string
           enum: [critical, major, minor]
@@ -23047,7 +23219,9 @@ components:
           additionalProperties: true
           description: >-
             Snapshot of the failing result captured at incident open/reopen:
-            `failure_reason` (string), `first_result` (object —
+            `alerts`, `alertCount` and `externalUrl` on an incident of an alert
+            source (the first 50 alerts of the group, how many it has, and the link
+            to the tool); `failure_reason` (string), `first_result` (object —
             resultUid/status/region/duration/periodStart/output, plus
             agentUid/agentName when a private location agent ran it, the name
             being the one at that time), and, after a relapse, `last_failure`
@@ -23918,12 +24092,15 @@ components:
           format: uuid
         type:
           type: string
-          description: Integration type (slack, discord, webhook, email, otlp-logs, syslog, ...)
+          description: Integration type (slack, discord, webhook, email, otlp-logs, syslog, alerts, ...)
         name:
           type: string
         slug:
           type: string
-          description: Optional per-organization-unique manifest key set by `sp apply`.
+          description: >-
+            Optional per-organization-unique manifest key set by `sp apply`. An
+            integration of type `alerts` always has one: it is part of the address
+            the other tool posts to, and the server makes it from the name.
         managedBy:
           type: string
           description: Name of the `sp apply` manifest that owns this channel.
@@ -23986,7 +24163,8 @@ components:
             True when credential settings were masked because the caller is not an org admin:
             webhook URLs (`settings.webhook_url` of discord, googlechat, mattermost, msteams and
             slack-webhook, `settings.url` of webhook) keep only their scheme and host
-            (`https://hooks.slack.com/…`), and webhook header values and signing secrets become `…`.
+            (`https://hooks.slack.com/…`), and webhook header values, signing secrets and the token of
+            an alert source (`settings.token` of alerts) become `…`.
             Absent for admins, owners and super admins, who get the stored values.
 
     AuditStreamRequest:
@@ -24087,9 +24265,14 @@ components:
       properties:
         type:
           type: string
-          description: Integration type (slack, discord, webhook, email, otlp-logs, syslog, ...)
+          description: Integration type (slack, discord, webhook, email, otlp-logs, syslog, alerts, ...)
         name:
           type: string
+        slug:
+          type: string
+          description: >-
+            Optional, unique in the organization (409 when taken). Omitted for
+            an integration of type `alerts`: made from the name.
         enabled:
           type: boolean
         isDefault:

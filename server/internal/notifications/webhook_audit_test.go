@@ -231,7 +231,7 @@ func TestWebhookIncidentPayloadUnchangedByAuditSettings(t *testing.T) {
 	must.JSONEq(`{"type":"incident.created","timestamp":"T","data":{
 		"incident":{"uid":"018e4a2b-incident","startedAt":"2026-12-16T09:00:00Z","resolvedAt":null,
 			"durationSeconds":null,"title":"api.example.com -> HTTP 500","failureCount":3,"relapseCount":0,
-			"recoveryPeriodSeconds":null},
+			"recoveryPeriodSeconds":null,"alertSource":null},
 		"check":{"uid":"018e4a1c-check","name":"API health","type":"http"}}}`, body)
 
 	_, err = strconv.Atoi((*got)[0].header.Get(headerWebhookTimestamp))

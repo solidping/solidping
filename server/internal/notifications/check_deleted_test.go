@@ -63,12 +63,10 @@ func TestResolvedByCheckDeletion(t *testing.T) {
 	r.False(ResolvedByCheckDeletion(&models.Incident{}))
 }
 
-// TestCheckDeletedWordingPerSender renders the resolved notification of every
-// sender that words a resolution, for a deleted check and for a recovered one.
-func TestCheckDeletedWordingPerSender(t *testing.T) {
-	t.Parallel()
-
-	renderers := map[string]func(t *testing.T, payload *Payload) string{
+// resolvedRenderers renders the resolved notification of every sender that words
+// a resolution.
+func resolvedRenderers() map[string]func(t *testing.T, payload *Payload) string {
+	return map[string]func(t *testing.T, payload *Payload) string{
 		"slack thread reply": func(t *testing.T, p *Payload) string {
 			t.Helper()
 
@@ -139,8 +137,13 @@ func TestCheckDeletedWordingPerSender(t *testing.T) {
 			return title + "\n" + body
 		},
 	}
+}
 
-	for name, render := range renderers {
+// TestCheckDeletedWordingPerSender covers a deleted check and a recovered one.
+func TestCheckDeletedWordingPerSender(t *testing.T) {
+	t.Parallel()
+
+	for name, render := range resolvedRenderers() {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := require.New(t)

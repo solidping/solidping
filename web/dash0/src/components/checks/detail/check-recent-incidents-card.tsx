@@ -5,6 +5,7 @@ import type { IncidentDetail } from "@/api/hooks";
 import { formatDuration, formatResultTime } from "@/lib/check-detail-format";
 import {
   incidentKindTextClass,
+  incidentLook,
   incidentRowClass,
   incidentStateLabel,
 } from "@/lib/incident-kind";
@@ -110,7 +111,7 @@ export function CheckRecentIncidentsCard({
                   key={incident.uid}
                   className={cn(
                     "transition-colors",
-                    incidentRowClass(incident.state, incident.kind),
+                    incidentRowClass(incident.state, incidentLook(incident)),
                     incident.uid && "cursor-pointer",
                   )}
                   data-testid={`incident-row-${incident.uid}`}
@@ -145,7 +146,7 @@ export function CheckRecentIncidentsCard({
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-1">
                       <IncidentKindChip
-                        kind={incident.kind}
+                        kind={incidentLook(incident)}
                         state={incident.state}
                       />
                       <Badge
@@ -156,13 +157,13 @@ export function CheckRecentIncidentsCard({
                         }
                         className={cn(
                           incident.state === "active" &&
-                            incidentKindTextClass(incident.kind),
+                            incidentKindTextClass(incidentLook(incident)),
                         )}
                         data-testid="incident-state"
                       >
                         {incidentStateLabel(t, incident.state)}
                       </Badge>
-                      {incident.source === "declared" && (
+                      {incident.source === "declared" && !incident.alertSource && (
                         <Badge
                           variant="outline"
                           className="text-xs"

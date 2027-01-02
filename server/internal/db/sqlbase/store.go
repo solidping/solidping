@@ -3166,16 +3166,15 @@ func applyIncidentsCheckFilter(query *bun.SelectQuery, filter *models.ListIncide
 	)
 }
 
-// applyIncidentsFilter applies every ListIncidentsFilter predicate except
-// cursor and limit, so the list query and the COUNT query built from the
-// same filter can never drift apart.
-func applyIncidentsFilter(query *bun.SelectQuery, filter *models.ListIncidentsFilter) *bun.SelectQuery {
-	query = query.
-		Where("organization_uid = ?", filter.OrganizationUID).
-		Where("deleted_at IS NULL")
-
+// applyIncidentsOriginFilter narrows the list to what the incidents are about:
+// checks, a group, a member check, or the alert source that opened them.
+func applyIncidentsOriginFilter(query *bun.SelectQuery, filter *models.ListIncidentsFilter) *bun.SelectQuery {
 	if len(filter.CheckUIDs) > 0 {
 		query = applyIncidentsCheckFilter(query, filter)
+	}
+
+	if filter.IntegrationUID != "" {
+		query = query.Where("integration_uid = ?", filter.IntegrationUID)
 	}
 
 	if filter.CheckGroupUID != "" {
@@ -3191,6 +3190,18 @@ func applyIncidentsFilter(query *bun.SelectQuery, filter *models.ListIncidentsFi
 			filter.MemberCheckUID, filter.MemberCheckUID,
 		)
 	}
+
+	return query
+}
+
+// applyIncidentsFilter applies every ListIncidentsFilter predicate except
+// cursor and limit, so the list query and the COUNT query built from the
+// same filter can never drift apart.
+func applyIncidentsFilter(query *bun.SelectQuery, filter *models.ListIncidentsFilter) *bun.SelectQuery {
+	query = query.
+		Where("organization_uid = ?", filter.OrganizationUID).
+		Where("deleted_at IS NULL")
+	query = applyIncidentsOriginFilter(query, filter)
 
 	if len(filter.States) > 0 {
 		query = query.Where("state IN (?)", bun.List(filter.States))
@@ -3298,6 +3309,12 @@ func (s *Store) UpdateIncident(ctx context.Context, uid string, update *models.I
 }
 
 func UpdateIncidentOn(ctx context.Context, idb bun.IDB, uid string, update *models.IncidentUpdate) error {
+	_, err := incidentUpdateQuery(idb, uid, update).Exec(ctx)
+
+	return err
+}
+
+func incidentUpdateQuery(idb bun.IDB, uid string, update *models.IncidentUpdate) *bun.UpdateQuery {
 	query := idb.NewUpdate().
 		Model((*models.Incident)(nil)).
 		Where("uid = ?", uid).
@@ -3305,11 +3322,44 @@ func UpdateIncidentOn(ctx context.Context, idb bun.IDB, uid string, update *mode
 		Set("updated_at = ?", time.Now())
 
 	query = applyIncidentSetFields(query, update)
-	query = applyClearFields(query, update)
 
-	_, err := query.Exec(ctx)
+	return applyClearFields(query, update)
+}
 
-	return err
+// UpdateActiveIncident updates an incident that is still active. See db.Service.
+func (s *Store) UpdateActiveIncident(
+	ctx context.Context, uid string, update *models.IncidentUpdate,
+) (bool, error) {
+	result, err := incidentUpdateQuery(s.db, uid, update).
+		Where("state = ?", models.IncidentStateActive).
+		Exec(ctx)
+	if err != nil {
+		return false, fmt.Errorf("failed to update active incident: %w", err)
+	}
+
+	rows, err := result.RowsAffected()
+
+	return rows == 1, err
+}
+
+// FindActiveAlertIncident returns the open incident of one alert of a source.
+func (s *Store) FindActiveAlertIncident(
+	ctx context.Context, integrationUID, alertKey string,
+) (*models.Incident, error) {
+	incident := new(models.Incident)
+
+	err := s.db.NewSelect().
+		Model(incident).
+		Where("integration_uid = ?", integrationUID).
+		Where("alert_key = ?", alertKey).
+		Where("state = ?", models.IncidentStateActive).
+		Where("deleted_at IS NULL").
+		Scan(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return incident, nil
 }
 
 func (s *Store) ListExpiredSnoozedIncidents(ctx context.Context, now time.Time) ([]*models.Incident, error) {
@@ -4050,6 +4100,26 @@ func (s *Store) ListChannels(
 	}
 
 	err := query.Scan(ctx)
+
+	return connections, err
+}
+
+// ListChannelsByUIDsIncludingDeleted returns an organization's integrations by
+// UID, deleted ones included.
+func (s *Store) ListChannelsByUIDsIncludingDeleted(
+	ctx context.Context, orgUID string, uids []string,
+) ([]*models.Integration, error) {
+	if len(uids) == 0 {
+		return nil, nil
+	}
+
+	var connections []*models.Integration
+
+	err := s.db.NewSelect().
+		Model(&connections).
+		Where("organization_uid = ?", orgUID).
+		Where("uid IN (?)", bun.List(uids)).
+		Scan(ctx)
 
 	return connections, err
 }

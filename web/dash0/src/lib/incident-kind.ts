@@ -6,6 +6,23 @@ export type IncidentKind = NonNullable<IncidentDetail["kind"]>;
 
 export const INCIDENT_KINDS: IncidentKind[] = ["check", "degraded", "slo_burn"];
 
+/** What the chip and the row say: the kind, or "alert" for an incident another
+ * tool opened (spec 2027-01-02-02), whose kind is "check". */
+export type IncidentLook = IncidentKind | "alert";
+
+/** The look of an incident: pass it as the `kind` of the chip and of the
+ * colour helpers below. */
+export function incidentLook(
+  incident: Pick<IncidentDetail, "kind" | "alertSource">,
+): IncidentLook {
+  return incident.alertSource ? "alert" : incidentKindOf(incident.kind);
+}
+
+/** Like incidentKindOf, and keeps "alert". */
+export function incidentLookOf(kind: string | undefined | null): IncidentLook {
+  return kind === "alert" ? "alert" : incidentKindOf(kind);
+}
+
 /**
  * Normalizes an incident's kind. Every row written before the kind column
  * existed is an outage, and older API builds omit the field, so anything
@@ -36,26 +53,28 @@ export function isDegradedPrecursor(
 
 // One place for the per-kind text colour so the kind chip, the incidents
 // list's "ongoing · 8m" text and the design reference never drift apart.
-const KIND_TEXT_CLASS: Record<IncidentKind, string> = {
+const KIND_TEXT_CLASS: Record<IncidentLook, string> = {
   check: "text-red-700 dark:text-red-400",
   degraded: "text-amber-700 dark:text-amber-400",
   slo_burn: "text-violet-700 dark:text-violet-400",
+  alert: "text-primary-strong",
 };
 
 /** The kind's text colour, for the chip and for copy that sits next to it. */
 export function incidentKindTextClass(kind: string | undefined | null): string {
-  return KIND_TEXT_CLASS[incidentKindOf(kind)];
+  return KIND_TEXT_CLASS[incidentLookOf(kind)];
 }
 
 // One step lighter than the chip's active fill (incident-kind-chip.tsx), so
 // the chip still reads as the stronger element sitting on top of it, and one
 // step stronger in dark mode where 5% disappears into the card.
-const ACTIVE_ROW_CLASS: Record<IncidentKind, string> = {
+const ACTIVE_ROW_CLASS: Record<IncidentLook, string> = {
   check: "bg-red-500/5 hover:bg-red-500/10 dark:bg-red-500/10 dark:hover:bg-red-500/15",
   degraded:
     "bg-amber-500/5 hover:bg-amber-500/10 dark:bg-amber-500/10 dark:hover:bg-amber-500/15",
   slo_burn:
     "bg-violet-500/5 hover:bg-violet-500/10 dark:bg-violet-500/10 dark:hover:bg-violet-500/15",
+  alert: "bg-primary/5 hover:bg-primary/10 dark:bg-primary/10 dark:hover:bg-primary/15",
 };
 
 /**
@@ -75,7 +94,7 @@ export function incidentRowClass(
   kind: string | undefined | null,
 ): string {
   if (state !== "active") return "hover:bg-muted/40";
-  return ACTIVE_ROW_CLASS[incidentKindOf(kind)];
+  return ACTIVE_ROW_CLASS[incidentLookOf(kind)];
 }
 
 /** The incident state as the user reads it ("Résolu", not the raw "resolved"). */

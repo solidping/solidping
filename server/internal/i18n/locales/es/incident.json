@@ -23,6 +23,7 @@
     "recovered": "Recuperado",
     "checkDeleted": "Comprobación eliminada",
     "checkDisabled": "Comprobación desactivada",
+    "sourceRemoved": "Fuente retirada",
     "escalated": "Escalado",
     "reopened": "Reabierto",
     "comment": "Comentario",
@@ -101,6 +102,10 @@
     "disabledTitle": "Se desactivó {check}",
     "disabledPreheader": "Se desactivó {check}, por lo que su incidente se cerró.",
     "disabledBody": "La comprobación se desactivó, por lo que este incidente se cerró. No necesariamente se recuperó.",
+    "sourceRemovedSubject": "{check}: incidente cerrado, su fuente de alertas ya no existe",
+    "sourceRemovedTitle": "Se cerró {check}",
+    "sourceRemovedPreheader": "La fuente de alertas de {check} se eliminó o desactivó, por lo que el incidente se cerró.",
+    "sourceRemovedBody": "La fuente de alertas se eliminó o desactivó, por lo que este incidente se cerró. La alerta no ha terminado necesariamente.",
     "closedQuietBody": "Eso no significa que el servicio se haya recuperado.",
     "textTitle": "{check} se ha recuperado",
     "textBody": "El incidente de {check} se ha resuelto."

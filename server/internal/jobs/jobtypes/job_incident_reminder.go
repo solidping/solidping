@@ -131,9 +131,16 @@ func (r *IncidentReminderJobRun) Run(ctx context.Context, jctx *jobdef.JobContex
 // paused reports whether the check is paused or inside an active maintenance
 // window. A resolver error counts as "not in maintenance": a database blip
 // must not silence a reminder.
+//
+// The stand-in check of a declared incident or of an alert (LoadIncidentCheck)
+// is no stored check: nobody can pause it, and no window covers it.
 func (r *IncidentReminderJobRun) paused(
 	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger, check *models.Check, now time.Time,
 ) bool {
+	if check.UID == "" {
+		return false
+	}
+
 	if !check.Enabled {
 		return true
 	}

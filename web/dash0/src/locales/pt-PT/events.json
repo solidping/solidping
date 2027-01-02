@@ -146,6 +146,7 @@
     "knowledge.deleted": "Conhecimento eliminado",
     "knowledge.reverted": "Conhecimento revertido",
     "knowledge.validated": "Conhecimento validado",
+    "incident.escalation_waiting": "Chamada em espera",
     "org": {
       "audit_log": {
         "exported": "Registo de auditoria exportado"
@@ -153,8 +154,7 @@
       "evidence_pack": {
         "generated": "Pacote de evidências gerado"
       }
-    },
-    "incident.escalation_waiting": "Chamada em espera"
+    }
   },
   "descriptions": {
     "org.activation.signup_completed": "A organização está configurada e pronta a ser utilizada.",

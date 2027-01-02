@@ -393,7 +393,8 @@
     "msteams-bot": "双方向の Teams ボット: アラート、@メンションコマンド、インシデント更新のスレッド",
     "a2a": "インシデントを調査する AI エージェントに引き継ぐ",
     "otlp-logs": "監査ログを OpenTelemetry ログとしてストリーミング（Grafana、Datadog、Elastic、任意の Collector）",
-    "syslog": "監査ログを syslog としてオンプレミスの SIEM にストリーミング（Wazuh、Graylog、rsyslog、QRadar）"
+    "syslog": "監査ログを syslog としてオンプレミスの SIEM にストリーミング（Wazuh、Graylog、rsyslog、QRadar）",
+    "alerts": "Alertmanager、Grafana、Datadog、OpenObserve、またはスクリプトのアラートごとにインシデントを作成します"
   },
   "sms": {
     "title": "SMS と音声通話",
@@ -546,7 +547,8 @@
     "phone": "電話（SMS）",
     "slackDm": "Slack DM",
     "discordDm": "Discord DM",
-    "webpush": "ブラウザプッシュ"
+    "webpush": "ブラウザプッシュ",
+    "alerts": "受信アラート"
   },
   "webPushButton": {
     "enable": "ブラウザ通知を有効化",
@@ -641,5 +643,36 @@
     "added_other": "{{count}} 件のチェックに追加しました",
     "partial_other": "{{count}} 件のチェックは変更されませんでした",
     "failed": "インテグレーションをチェックに追加できませんでした"
+  },
+  "alertSource": {
+    "policy": "エスカレーションポリシー",
+    "policyOrg": "組織のポリシー",
+    "policyDeleted": "削除されたポリシー：組織のポリシーが使われます",
+    "policyHelp": "このソースのアラートで呼び出す相手です。ポリシーが異なる 2 チームには 2 つのソースが必要です。",
+    "enabledHelp": "無効なソースはアラートを拒否し、無効にすると進行中のインシデントは終了します。",
+    "title": "アラートの送信先",
+    "description": "他のツールのアラートごとにインシデントが作成され、アラートが終わるとインシデントも終了します。",
+    "address": "アドレス",
+    "token": "トークン",
+    "tokenHidden": "トークンを表示できるのは管理者だけです。",
+    "other": "その他のツール",
+    "alertmanagerNote": "group_by は残してください。ないと、ルートのすべてのアラートが 1 つのインシデントになります。",
+    "grafanaSteps": "Webhook タイプの連絡先を作成します。アドレスを「URL」に、トークンを「Authorization Header, Credentials」に貼り付けます。",
+    "grafanaNote": "Grafana の「Test」ボタンは実際のインシデントを作成し、自動では終了しません。手動で解決してください。",
+    "datadogSteps": "Webhooks インテグレーションで、このアドレス、ペイロード、カスタムヘッダーを使って Webhook を作成します。",
+    "datadogPayload": "ペイロード",
+    "datadogHeaders": "カスタムヘッダー",
+    "datadogNote": "次に、@webhook- と Webhook の名前をモニターのメッセージに追加します。",
+    "openobserveSteps": "この本文で Web Hook タイプのテンプレートを作成し、それを使う宛先を作成します。メソッドは POST、URL はこのアドレス、ヘッダーは以下です。",
+    "openobserveTemplate": "テンプレート",
+    "openobserveHeader": "ヘッダー",
+    "openobserveNote": "OpenObserve がアラートの終了を通知するのは、アラートで「Notify on recovery」を有効にした場合だけです。既定では無効で、バージョン 1.1.0 から利用でき、リアルタイムアラートでは使えません。無効の場合は、人がインシデントを解決する必要があります。",
+    "otherNote": "同じ groupKey で \"status\": \"resolved\" を送ると、インシデントが終了します。",
+    "lastTitle": "最新のアラート",
+    "lastFailed": "インシデントを読み込めませんでした。",
+    "none": "まだアラートを受信していません",
+    "all": "このソースのすべてのインシデントを見る",
+    "nobodyTold": "誰にも通知されません。組織に既定のチャネルがなく、このソースにも組織にもエスカレーションポリシーがありません。",
+    "deleteBody": "アドレスは応答しなくなり、進行中のインシデントは終了します。この操作は元に戻せません。"
   }
 }

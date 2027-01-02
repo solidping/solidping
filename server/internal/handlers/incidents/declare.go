@@ -15,9 +15,9 @@ import (
 // check failure produced ("payments are slow, customers complain"). It may
 // cover any number of checks and check groups (spec 2026-12-07-01), or none;
 // the check pipeline never matches, bumps or auto-resolves it
-// (FindActiveIncidentByCheckUID filters on source = check), so only a human
-// resolves it. The automatic incidents of the checks it covers attach to it
-// and stop paging (coverage.go).
+// (FindActiveIncidentByCheckUID filters on source = check), so only a person,
+// or the source that opened it (alert_source.go), resolves it. The automatic
+// incidents of the checks it covers attach to it and stop paging (coverage.go).
 
 // Severity levels a declared incident accepts. Stored in the incident details
 // under detailsKeySeverity: incidents have no severity column, and check

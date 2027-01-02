@@ -880,20 +880,8 @@ func (s *SlackSender) buildIncidentResolvedThreadReply(payload *Payload) *slack.
 		)}
 	}
 
-	if ResolvedByCheckDeletion(payload.Incident) {
-		return &slack.MessageResponse{Text: fmt.Sprintf(
-			":white_circle: %s%s was deleted after %s, so its incident was closed. "+
-				"The check did not necessarily recover.",
-			refLink, nameLink, duration,
-		)}
-	}
-
-	if ResolvedByCheckDisable(payload.Incident) {
-		return &slack.MessageResponse{Text: fmt.Sprintf(
-			":white_circle: %s%s was disabled after %s, so its incident was closed. "+
-				"The check did not necessarily recover.",
-			refLink, nameLink, duration,
-		)}
+	if format := closedReplyFormat(payload.Incident); format != "" {
+		return &slack.MessageResponse{Text: fmt.Sprintf(format, refLink, nameLink, duration)}
 	}
 
 	if isQuietIncident(payload.Incident) {
@@ -908,6 +896,25 @@ func (s *SlackSender) buildIncidentResolvedThreadReply(payload *Payload) *slack.
 	)
 
 	return &slack.MessageResponse{Text: text}
+}
+
+// closedReplyFormat is the sentence of an incident closed because its check or
+// its alert source is gone, "" for any other. It takes the reference, the name
+// and the duration.
+func closedReplyFormat(incident *models.Incident) string {
+	switch {
+	case ResolvedByCheckDeletion(incident):
+		return ":white_circle: %s%s was deleted after %s, so its incident was closed. " +
+			"The check did not necessarily recover."
+	case ResolvedByCheckDisable(incident):
+		return ":white_circle: %s%s was disabled after %s, so its incident was closed. " +
+			"The check did not necessarily recover."
+	case ResolvedBySourceRemoval(incident):
+		return ":white_circle: %s%s was closed after %s: its alert source was deleted or disabled. " +
+			"The alert did not necessarily end."
+	default:
+		return ""
+	}
 }
 
 // buildIncidentEscalatedMessage builds a rich Block Kit message for escalation.
@@ -1118,6 +1125,8 @@ func slackResolvedHeadline(incident *models.Incident, checkName string) string {
 		return checkName + " was " + closedKind(incident)
 	case isQuietIncident(incident) && !isDegradedIncident(incident):
 		return checkName + " is back up"
+	case ResolvedBySourceRemoval(incident):
+		return fmt.Sprintf("Closed %s incident: the alert source was deleted or disabled", checkName)
 	case ResolvedByCheckDisable(incident):
 		return fmt.Sprintf("Closed %s incident: the check was disabled", checkName)
 	case ResolvedByCheckDeletion(incident):

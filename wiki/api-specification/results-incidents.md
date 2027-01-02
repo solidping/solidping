@@ -96,6 +96,8 @@ List incidents. Auth: required
 Query parameters:
 - `checkUid` - comma-separated check UIDs
 - `state` - comma-separated states (e.g., `open`, `resolved`)
+- `integrationUid` - incidents opened by this alert source
+  (`400 VALIDATION_ERROR` when it is not a UUID)
 - `kind` - comma-separated incident kinds: `check` (outage), `degraded`,
   `slo_burn` (e.g. `?kind=check,degraded`). Absent or empty means every kind;
   any other value answers `400 VALIDATION_ERROR`

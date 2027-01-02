@@ -4,16 +4,19 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
   BarChart3,
+  BellRing,
   Check,
   CheckCircle,
   Layers,
   Plus,
   RefreshCw,
+  X,
 } from "lucide-react";
 import {
   useCheckGroups,
   useChecks,
   useIncidents,
+  useIntegrations,
   type IncidentDetail,
 } from "@/api/hooks";
 import {
@@ -29,6 +32,7 @@ import {
   INCIDENT_KINDS,
   incidentKindOf,
   incidentKindTextClass,
+  incidentLook,
   incidentRowClass,
   type IncidentKind,
 } from "@/lib/incident-kind";
@@ -78,7 +82,11 @@ interface IncidentsSearch {
   // have to spell out `kind: undefined`.
   kind?: IncidentKind;
   showQuiet?: true;
+  // Only the incidents of this alert source: the link of its page.
+  integrationUid?: string;
 }
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export const Route = createFileRoute("/orgs/$org/incidents/")({
   validateSearch: (search: Record<string, unknown>): IncidentsSearch => ({
@@ -107,6 +115,10 @@ export const Route = createFileRoute("/orgs/$org/incidents/")({
     showQuiet:
       search.showQuiet === true || search.showQuiet === "true"
         ? true
+        : undefined,
+    integrationUid:
+      typeof search.integrationUid === "string" && UUID.test(search.integrationUid)
+        ? search.integrationUid
         : undefined,
   }),
   component: IncidentsIndexPage,
@@ -157,7 +169,7 @@ function IncidentWhen({ incident }: { incident: IncidentDetail }) {
   if (incident.state === "active" && !incident.resolvedAt) {
     return (
       <span
-        className={cn("font-medium", incidentKindTextClass(incident.kind))}
+        className={cn("font-medium", incidentKindTextClass(incidentLook(incident)))}
         data-testid="incident-when"
       >
         {t("when.ongoing", { duration })}
@@ -261,6 +273,36 @@ function GroupHeaderRow({ row }: { row: IncidentGroupRow }) {
   );
 }
 
+/** The active "alerts of one source" filter: its name, and a button to drop it. */
+function AlertSourceFilter({
+  org,
+  integrationUid,
+  onClear,
+}: {
+  org: string;
+  integrationUid: string;
+  onClear: () => void;
+}) {
+  const { t } = useTranslation("incidents");
+  const { data: integrations } = useIntegrations(org);
+  const name = integrations?.find((i) => i.uid === integrationUid)?.name;
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className="max-w-full"
+      onClick={onClear}
+      aria-label={t("alerts.clearFilter")}
+      data-testid="incidents-alert-source-filter"
+    >
+      <BellRing className="h-4 w-4 shrink-0" />
+      <span className="truncate">{name ?? t("kind.alert")}</span>
+      <X className="h-4 w-4 shrink-0" />
+    </Button>
+  );
+}
+
 function IncidentsIndexPage() {
   const { t } = useTranslation("incidents");
   const { org } = Route.useParams();
@@ -273,6 +315,7 @@ function IncidentsIndexPage() {
     checkUid,
     kind: kindFilter,
     showQuiet,
+    integrationUid,
   } = Route.useSearch();
   const navigate = useNavigate();
   // Below `sm` the start time moves from the When cell to the end of the
@@ -295,6 +338,7 @@ function IncidentsIndexPage() {
     state: stateFilter === "all" ? undefined : stateFilter,
     kind: kindFilter,
     checkUid: checkUid || undefined,
+    integrationUid,
     size: 50,
     with: "check",
     hideSuppressed: !showSuppressed,
@@ -448,6 +492,19 @@ function IncidentsIndexPage() {
               triggerTestId="incidents-check-filter"
             />
           </div>
+          {integrationUid && (
+            <AlertSourceFilter
+              org={org}
+              integrationUid={integrationUid}
+              onClear={() =>
+                navigate({
+                  to: ".",
+                  search: (prev) => ({ ...prev, integrationUid: undefined }),
+                  replace: true,
+                })
+              }
+            />
+          )}
           <label className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground cursor-pointer">
             <Switch
               checked={!!showSuppressed}
@@ -541,13 +598,13 @@ function IncidentsIndexPage() {
                         data-incident-kind={incidentKindOf(incident.kind)}
                         className={cn(
                           "transition-colors",
-                          incidentRowClass(incident.state, incident.kind),
+                          incidentRowClass(incident.state, incidentLook(incident)),
                         )}
                       >
                         <TableCell className="align-top">
                           <div className="flex flex-wrap items-center gap-2">
                             <IncidentKindChip
-                              kind={incident.kind}
+                              kind={incidentLook(incident)}
                               state={incident.state}
                             />
                             {incident.number ? (
@@ -665,6 +722,13 @@ function IncidentsIndexPage() {
                             >
                               {incident.checkName || incident.checkSlug}
                             </Link>
+                          ) : incident.alertSource ? (
+                            <div
+                              className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]"
+                              data-testid="incident-alert-source"
+                            >
+                              {incident.alertSource.name}
+                            </div>
                           ) : null}
                         </TableCell>
                         <TableCell className="w-px whitespace-nowrap align-top text-xs font-mono">

@@ -604,6 +604,9 @@ func TestTelegramResolvedDetail_ClosedWithoutRecovery(t *testing.T) {
 		telegramResolvedDetail(&models.Incident{StartedAt: started, ResolutionType: &disabled}))
 	r.Equal("closed because the check was deleted",
 		telegramResolvedDetail(&models.Incident{StartedAt: started, ResolutionType: &deleted}))
+	removed := models.ResolutionTypeSourceRemoved
+	r.Equal("closed because the alert source was deleted or disabled",
+		telegramResolvedDetail(&models.Incident{StartedAt: started, ResolutionType: &removed}))
 	// A resolution dated before the start (clock skew) has no duration to show.
 	r.Empty(telegramResolvedDetail(&models.Incident{StartedAt: started, ResolvedAt: &before}))
 }

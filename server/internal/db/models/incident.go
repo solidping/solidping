@@ -47,6 +47,10 @@ const (
 	// was disabled by hand with resolveOpenIncidents (spec 2026-10-23-01). The
 	// check did not necessarily recover: it simply stopped running.
 	ResolutionTypeCheckDisabled = "check_disabled"
+	// ResolutionTypeSourceRemoved closes an active incident because the alert
+	// source that opened it was deleted or disabled (spec 2027-01-02-02): the
+	// end of the alert can no longer arrive. The alert did not necessarily end.
+	ResolutionTypeSourceRemoved = "source_removed"
 )
 
 // Incident kinds. `kind` discriminates what an incident row is ABOUT. It is a
@@ -146,9 +150,16 @@ type Incident struct {
 	SLOUID            *string `bun:"slo_uid"`
 	SLOAlertPolicyUID *string `bun:"slo_alert_policy_uid"`
 	// Source is IncidentSourceCheck (opened by the check pipeline) or
-	// IncidentSourceDeclared (declared by a human from Slack or the API). The
-	// check pipeline never matches, bumps or auto-resolves a declared incident.
+	// IncidentSourceDeclared (declared by a human from Slack or the API, or
+	// opened by an alert source: IntegrationUID is then set). The check
+	// pipeline never matches, bumps or auto-resolves a declared incident.
 	Source string `bun:"source,notnull"`
+	// IntegrationUID is the alert source that opened the incident (spec
+	// 2027-01-02-02). Nil: opened by a check or by a person.
+	IntegrationUID *string `bun:"integration_uid"`
+	// AlertKey is the identifier the tool gives to the alert, which links its
+	// end to its start. At most one active incident per (IntegrationUID, AlertKey).
+	AlertKey *string `bun:"alert_key"`
 	// Postmortem is the markdown post-mortem, one per incident. Nil: none yet.
 	Postmortem          *string    `bun:"postmortem"`
 	PostmortemUpdatedAt *time.Time `bun:"postmortem_updated_at"`
@@ -162,14 +173,26 @@ type Incident struct {
 const (
 	// IncidentSourceCheck is an incident the check pipeline opened.
 	IncidentSourceCheck = "check"
-	// IncidentSourceDeclared is an incident a human declared. Only a human
-	// resolves it.
+	// IncidentSourceDeclared is an incident a human declared, or an alert
+	// source opened (spec 2027-01-02-02). Only a person, or the source that
+	// opened it, resolves it.
 	IncidentSourceDeclared = "declared"
 )
 
-// IsDeclared reports whether a human declared this incident.
+// IsDeclared reports whether a human or an alert source, and not the check
+// pipeline, opened this incident.
 func (i *Incident) IsDeclared() bool {
 	return i != nil && i.Source == IncidentSourceDeclared
+}
+
+// AlertSourceUID is the UID of the alert source that opened the incident, ""
+// when a check or a person opened it.
+func (i *Incident) AlertSourceUID() string {
+	if i == nil || i.IntegrationUID == nil {
+		return ""
+	}
+
+	return *i.IntegrationUID
 }
 
 // OptionalCheckUID returns a pointer to the incident's check UID, or nil for
@@ -291,6 +314,7 @@ type ListIncidentsFilter struct {
 	OrganizationUID string          // Required: organization scope
 	CheckUIDs       []string        // Optional: filter by check UIDs
 	CheckGroupUID   string          // Optional: filter to group incidents on this group
+	IntegrationUID  string          // Optional: filter to the incidents an alert source opened
 	MemberCheckUID  string          // Optional: incidents that contain this check (per-check or group member)
 	States          []IncidentState // Optional: filter by states (active, resolved)
 	// Kinds restricts to these incident kinds. EMPTY MEANS ALL, on purpose:

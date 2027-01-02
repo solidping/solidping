@@ -139,6 +139,12 @@ func (s *Service) planChannel(
 		return op{}, fmt.Errorf("channel %q: %w", channel.Slug, err)
 	}
 
+	// The server makes the token of an alert source: one in the manifest is
+	// ignored, and must not show as a change at every apply.
+	if channel.Type == string(models.ConnectionTypeAlerts) {
+		delete(settings, integrations.SettingsKeyAlertToken)
+	}
+
 	entry := checks.ApplyPlanEntry{Kind: checks.KindChannel, Slug: channel.Slug}
 
 	if existing == nil {

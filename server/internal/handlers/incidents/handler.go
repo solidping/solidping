@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/fclairamb/solidping/server/internal/checkfilter"
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -56,10 +58,11 @@ func (h *Handler) ListIncidents(writer http.ResponseWriter, req *http.Request) e
 // Sentinel errors for query parsing. Capitalized strings are kept after
 // translation in the handler so the API user-facing message reads naturally.
 var (
-	errInvalidSince = errors.New("invalid since: must be RFC3339")
-	errInvalidUntil = errors.New("invalid until: must be RFC3339")
-	errInvalidKind  = errors.New("invalid kind: must be one of check, degraded, slo_burn")
-	errInvalidQuiet = errors.New("invalid quiet: must be one of exclude, include, only")
+	errInvalidSince          = errors.New("invalid since: must be RFC3339")
+	errInvalidUntil          = errors.New("invalid until: must be RFC3339")
+	errInvalidKind           = errors.New("invalid kind: must be one of check, degraded, slo_burn")
+	errInvalidIntegrationUID = errors.New("invalid integrationUid: must be a UUID")
+	errInvalidQuiet          = errors.New("invalid quiet: must be one of exclude, include, only")
 )
 
 // parseIncidentKinds reads the comma-separated `kind` filter. Empty or absent
@@ -103,6 +106,10 @@ func parseListIncidentsOptions(query url.Values) (*ListIncidentsOptions, error) 
 
 	if v := query.Get("memberCheckUid"); v != "" {
 		opts.MemberCheckUID = v
+	}
+
+	if opts.IntegrationUID = query.Get("integrationUid"); !isUUIDOrEmpty(opts.IntegrationUID) {
+		return nil, errInvalidIntegrationUID
 	}
 
 	if v := query.Get("state"); v != "" {
@@ -151,6 +158,10 @@ func parseListIncidentsOptions(query url.Values) (*ListIncidentsOptions, error) 
 	applyListIncidentsExtras(query, opts)
 
 	return opts, nil
+}
+
+func isUUIDOrEmpty(value string) bool {
+	return value == "" || uuid.Validate(value) == nil
 }
 
 // applyListIncidentsExtras handles the secondary query parameters (with,
@@ -356,7 +367,7 @@ func (h *Handler) UnacknowledgeIncident(writer http.ResponseWriter, req *http.Re
 		return h.handleError(writer, req, err)
 	}
 
-	return h.WriteJSON(writer, http.StatusOK, incidentToResponse(incident))
+	return h.WriteJSON(writer, http.StatusOK, h.svc.IncidentResponseFor(req.Context(), incident))
 }
 
 // SnoozeIncident handles POST /api/v1/orgs/:org/incidents/:uid/snooze.
@@ -398,7 +409,7 @@ func (h *Handler) SnoozeIncident(writer http.ResponseWriter, req *http.Request) 
 		return h.handleError(writer, req, err)
 	}
 
-	return h.WriteJSON(writer, http.StatusOK, incidentToResponse(incident))
+	return h.WriteJSON(writer, http.StatusOK, h.svc.IncidentResponseFor(req.Context(), incident))
 }
 
 // UnsnoozeIncident handles POST /api/v1/orgs/:org/incidents/:uid/unsnooze.
@@ -411,7 +422,7 @@ func (h *Handler) UnsnoozeIncident(writer http.ResponseWriter, req *http.Request
 		return h.handleError(writer, req, err)
 	}
 
-	return h.WriteJSON(writer, http.StatusOK, incidentToResponse(incident))
+	return h.WriteJSON(writer, http.StatusOK, h.svc.IncidentResponseFor(req.Context(), incident))
 }
 
 // ResolveIncident handles POST /api/v1/orgs/:org/incidents/:uid/resolve.
@@ -437,7 +448,7 @@ func (h *Handler) ResolveIncident(writer http.ResponseWriter, req *http.Request)
 		return h.handleError(writer, req, err)
 	}
 
-	return h.WriteJSON(writer, http.StatusOK, incidentToResponse(incident))
+	return h.WriteJSON(writer, http.StatusOK, h.svc.IncidentResponseFor(req.Context(), incident))
 }
 
 // commentEventResponse mirrors the events-list DTO shape so the dashboard can
@@ -587,7 +598,7 @@ func (h *Handler) UpdatePostmortem(writer http.ResponseWriter, req *http.Request
 		return h.handleError(writer, req, err)
 	}
 
-	response := incidentToResponse(incident)
+	response := h.svc.IncidentResponseFor(req.Context(), incident)
 	response.Postmortem = incident.Postmortem
 
 	return h.WriteJSON(writer, http.StatusOK, response)
@@ -603,7 +614,7 @@ func (h *Handler) DraftPostmortem(writer http.ResponseWriter, req *http.Request)
 		return h.handleError(writer, req, err)
 	}
 
-	response := incidentToResponse(incident)
+	response := h.svc.IncidentResponseFor(req.Context(), incident)
 	response.Postmortem = incident.Postmortem
 
 	status := http.StatusOK

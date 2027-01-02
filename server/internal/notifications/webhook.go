@@ -95,7 +95,8 @@ type WebhookIncident struct {
 	RelapseCount          int        `json:"relapseCount"`
 	RecoveryPeriodSeconds *int       `json:"recoveryPeriodSeconds"`
 	// ResolutionType says how a resolved incident closed (auto | manual |
-	// expired | escalated | disabled | check_deleted | check_disabled). Omitted while active.
+	// expired | escalated | disabled | check_deleted | check_disabled |
+	// source_removed). Omitted while active.
 	ResolutionType *string `json:"resolutionType,omitempty"`
 	// Regions says which regions saw the failure. A snapshot taken when the
 	// incident opened (or reopened) and refreshed on escalation. Omitted when
@@ -111,6 +112,16 @@ type WebhookIncident struct {
 	// Quiet is true for an incident of a check that alerts without a listed
 	// incident (spec 2026-12-27-01). Omitted otherwise.
 	Quiet bool `json:"quiet,omitempty"`
+	// AlertSource is the alert source that opened the incident (spec
+	// 2027-01-02-02). Null when a check or a person opened it.
+	AlertSource *AlertSource `json:"alertSource"`
+}
+
+// AlertSource names the alert source that opened an incident.
+type AlertSource struct {
+	UID  string `json:"uid"`
+	Slug string `json:"slug"`
+	Name string `json:"name"`
 }
 
 // WebhookRegions is the regions block of a webhook incident. FailingRegions
@@ -482,6 +493,7 @@ func (s *WebhookSender) buildPayload(payload *Payload) WebhookPayload {
 	}
 
 	incident.Targets = payload.Targets
+	incident.AlertSource = payload.AlertSource
 
 	if payload.Incident.ResolvedAt != nil {
 		duration := int(payload.Incident.ResolvedAt.Sub(payload.Incident.StartedAt).Seconds())

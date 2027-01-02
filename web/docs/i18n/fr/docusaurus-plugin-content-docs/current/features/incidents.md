@@ -5,7 +5,7 @@ title: Incidents
 
 # Gestion des incidents
 
-SolidPing crée, suit et résout automatiquement des incidents à partir des résultats des contrôles. Cette page explique le fonctionnement du système d'incidents et comment le configurer.
+SolidPing crée, suit et résout automatiquement des incidents à partir des résultats des contrôles. Une personne peut aussi [en déclarer un](#declaring-an-incident-from-the-dashboard), et un autre outil comme Alertmanager ou Grafana peut en ouvrir un avec ses [alertes entrantes](./incoming-alerts.md). Cette page explique le fonctionnement du système d'incidents et comment le configurer.
 
 ## Fonctionnement des incidents {#how-incidents-work}
 
@@ -525,6 +525,7 @@ Paramètres de requête (tous optionnels, camelCase) :
 - `checkUid` - UIDs ou slugs de contrôles, séparés par des virgules
 - `checkGroupUid` - Incidents des contrôles de ce groupe de contrôles
 - `memberCheckUid` - Incidents impliquant ce contrôle, seul ou comme membre d'un groupe de contrôles
+- `integrationUid` - Incidents ouverts par cette [source d'alertes](./incoming-alerts.md)
 - `kind` - Séparés par des virgules : `check` (panne), `degraded` (intermittence ou latence), `slo_burn` (brûlage du budget d'erreur SLO). Absent signifie tous les types. Toute autre valeur renvoie `400 VALIDATION_ERROR`
 - `since` / `until` - Horodatages RFC 3339. Filtre sur l'heure de début de l'incident : `since` est inclusif, `until` est exclusif
 - `with` - Champs optionnels séparés par des virgules : `check` (ajoute le contrôle) et `members` (ajoute les membres du groupe de contrôles). Aucun n'est inclus par défaut

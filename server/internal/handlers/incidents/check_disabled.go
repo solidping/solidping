@@ -41,7 +41,8 @@ func (s *Service) ResolveOnCheckDisable(ctx context.Context, orgUID, checkUID st
 
 	for _, incident := range active {
 		// A declared incident names the check, but the check did not open
-		// it: only a human resolves it (spec 2026-11-29-04).
+		// it: only a person, or the source that opened it, resolves it (spec
+		// 2026-11-29-04).
 		if incident.IsDeclared() {
 			continue
 		}

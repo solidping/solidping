@@ -929,7 +929,7 @@ func (ds *DiscordSender) buildResolvedUpdateMessage(payload *Payload) *discord.M
 		title = fmt.Sprintf("%sClosed %s incident: the check was disabled", incidentRefPrefix(payload.Incident), checkName)
 	}
 
-	if isQuietIncident(payload.Incident) {
+	if isQuietIncident(payload.Incident) || ResolvedBySourceRemoval(payload.Incident) {
 		title = slackResolvedHeadline(payload.Incident, checkName)
 	}
 

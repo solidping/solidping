@@ -1,0 +1,364 @@
+{
+  "receiver": "solidping",
+  "status": "firing",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-0",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-0",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "b87e9f7219a1ae11"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-1",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-1",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "9b56a5e3550570f8"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-10",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-10",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "557e5ccbe6984c28"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-11",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-11",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "5688d439d74eb181"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-12",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-12",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "25ddbaef746b2e1e"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-13",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-13",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "0e976377768f5f37"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-14",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-14",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "a72cee5bdfef6b4c"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-15",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-15",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "11e873d89a9ae135"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-16",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-16",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "9153c4e81d49e062"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-17",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-17",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "afea9f0859a5b71b"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-18",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-18",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "8df621be846fcac0"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-19",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-19",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "6c0c8cf6c57982d9"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-2",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-2",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "58853af745264cc7"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-3",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-3",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "a80c232db92241ae"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-4",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-4",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "c406cdfaecf1c745"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-5",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-5",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "168d251be718fb1c"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-6",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-6",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "49641e0a3519f46b"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-7",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-7",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "89a376b286befef2"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-8",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-8",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "28ea68afd99ec1a9"
+    },
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "NodeDown",
+        "instance": "web-9",
+        "service": "web",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on web-9",
+        "summary": "NodeDown on web"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "cda89682d5dcc190"
+    }
+  ],
+  "notification_reason": "new alerts added",
+  "groupLabels": {
+    "alertname": "NodeDown",
+    "service": "web"
+  },
+  "commonLabels": {
+    "alertname": "NodeDown",
+    "service": "web",
+    "severity": "critical"
+  },
+  "commonAnnotations": {
+    "summary": "NodeDown on web"
+  },
+  "routeLabels": {},
+  "externalURL": "http://21f68e517649:9093",
+  "version": "4",
+  "groupKey": "{}:{alertname=\"NodeDown\", service=\"web\"}",
+  "truncatedAlerts": 0
+}

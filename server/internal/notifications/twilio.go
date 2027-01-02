@@ -139,6 +139,11 @@ func buildSMSBody(jctx *jobdef.JobContext, payload *Payload, toNumbers []string,
 				productName, org, checkName, closedConsequence(payload.Incident)) + footer
 		}
 
+		if ResolvedBySourceRemoval(payload.Incident) {
+			return fmt.Sprintf("[%s] %s: %s was closed, its alert source is gone. It did not necessarily end.",
+				productName, org, checkName) + footer
+		}
+
 		return fmt.Sprintf("[%s] %s: %s RECOVERED.", productName, org, checkName) +
 			smsRegionSentence(payload) + footer
 	case eventTypeIncidentEscalated:
