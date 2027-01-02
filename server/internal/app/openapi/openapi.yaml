@@ -30272,7 +30272,10 @@ components:
         kind:
           type: string
           enum: [no_steps, empty_step, user_gone, schedule_gone, schedule_empty, schedule_not_started,
-            integration_off, severity_skips_people]
+            schedule_off_hours, integration_off, severity_skips_people]
+          description: |
+            `schedule_off_hours` is information, not counted in `policiesWithGaps`: the hours of
+            a schedule, and of the ones that take over from it, leave time without anybody.
         detail:
           type: string
 

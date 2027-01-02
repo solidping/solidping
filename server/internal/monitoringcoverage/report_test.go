@@ -27,6 +27,7 @@ const day = 24 * time.Hour
 var scenarios = map[string]func(*testing.T, db.Service){
 	"routing":         testRouting,
 	"gaps":            testGaps,
+	"schedule chain":  testScheduleChain,
 	"two_step":        testTwoStepPolicy,
 	"members":         testMembers,
 	"disabled":        testDisabled,
@@ -432,6 +433,94 @@ func testGaps(t *testing.T, svc db.Service) {
 	must.False(row.Unused)
 	must.Equal(len(cases)+1, report.Summary.PoliciesWithGaps)
 	must.Equal(len(cases)+1, report.Summary.PoliciesReachingNobody)
+}
+
+// testScheduleChain covers the schedules that take over outside the hours of
+// another one: each shows its own gaps, and any of them may reach somebody.
+func testScheduleChain(t *testing.T, svc db.Service) {
+	t.Helper()
+
+	f := newFixture(t, svc)
+	must := require.New(t)
+	weekdays := models.ActiveHours{{Days: []int{0, 1, 2, 3, 4}, From: "09:00", To: "18:00"}}
+
+	schedule := func(name string, hours models.ActiveHours, next *models.OnCallSchedule, users ...string,
+	) *models.OnCallSchedule {
+		sched := models.NewOnCallSchedule(f.org.UID, name, "UTC", models.RotationTypeDaily)
+		sched.ActiveHours = hours
+
+		if next != nil {
+			sched.OffHoursScheduleUID = &next.UID
+		}
+
+		must.NoError(svc.CreateOnCallSchedule(f.ctx, sched))
+		must.NoError(svc.ReplaceOnCallScheduleUsers(f.ctx, sched.UID, users))
+
+		return sched
+	}
+
+	policy := func(sched *models.OnCallSchedule) *models.EscalationPolicy {
+		return f.policy(sched.Name, nil, []target{{kind: models.EscalationTargetSchedule, uid: &sched.UID}})
+	}
+
+	nights := schedule("nights", nil, nil, f.admin.UID)
+	emptyNights := schedule("empty nights", nil, nil)
+	gone := schedule("gone nights", nil, nil, f.admin.UID)
+
+	future := models.NewOnCallSchedule(f.org.UID, "future nights", "UTC", models.RotationTypeDaily)
+	future.StartAt = time.Now().Add(30 * day)
+	must.NoError(svc.CreateOnCallSchedule(f.ctx, future))
+	must.NoError(svc.ReplaceOnCallScheduleUsers(f.ctx, future.UID, []string{f.admin.UID}))
+
+	cases := []struct {
+		policy  *models.EscalationPolicy
+		kinds   []monitoringcoverage.GapKind
+		reaches bool
+		counts  bool
+	}{
+		{policy(schedule("office", weekdays, nil, f.admin.UID)),
+			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleOffHours}, true, false},
+		{policy(schedule("office and nights", weekdays, nights, f.admin.UID)), nil, true, false},
+		{policy(schedule("nobody, then nights", weekdays, nights)),
+			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleEmpty}, true, true},
+		{policy(schedule("then nobody", weekdays, emptyNights, f.admin.UID)),
+			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleEmpty}, true, true},
+		{policy(schedule("then later", weekdays, future, f.admin.UID)),
+			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleNotStarted}, true, true},
+		{policy(schedule("nobody, then later", weekdays, future)), []monitoringcoverage.GapKind{
+			monitoringcoverage.GapScheduleEmpty, monitoringcoverage.GapScheduleNotStarted,
+		}, false, true},
+		{policy(schedule("then gone", weekdays, gone, f.admin.UID)),
+			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleGone}, true, true},
+	}
+
+	_, err := svc.DB().NewUpdate().Model((*models.OnCallSchedule)(nil)).
+		Set("deleted_at = ?", time.Now()).Where("uid = ?", gone.UID).Exec(f.ctx)
+	must.NoError(err)
+
+	report := f.buildNow()
+	counted := 0
+
+	for _, tt := range cases {
+		row := policyOf(report, tt.policy.UID)
+		kinds := make([]monitoringcoverage.GapKind, 0, len(row.Gaps))
+
+		for _, gap := range row.Gaps {
+			must.Equal(1, gap.Step)
+			must.NotEmpty(gap.Detail)
+
+			kinds = append(kinds, gap.Kind)
+		}
+
+		must.ElementsMatch(tt.kinds, kinds, tt.policy.Name)
+		must.Equal(tt.reaches, row.ReachesPerson, tt.policy.Name)
+
+		if tt.counts {
+			counted++
+		}
+	}
+
+	must.Equal(counted, report.Summary.PoliciesWithGaps, "the hours without anybody are not counted")
 }
 
 func testTwoStepPolicy(t *testing.T, svc db.Service) {

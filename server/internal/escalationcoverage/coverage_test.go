@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -146,6 +147,52 @@ func TestCompute_OutsideTheOrganization(t *testing.T) {
 	got := f.coverage(t, stranger)
 	require.Equal(t, escalationcoverage.CoveredByNone, got.CoveredBy)
 	require.Equal(t, 2, got.PolicyCount)
+}
+
+// A member of the schedule that takes over outside the hours is covered, and not
+// any more once that schedule is deleted.
+func TestCompute_FollowsTheScheduleThatTakesOver(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := context.Background()
+
+	nights := models.NewOnCallSchedule(f.org.UID, "nights", "UTC", models.RotationTypeDaily)
+	require.NoError(t, f.db.CreateOnCallSchedule(ctx, nights))
+	require.NoError(t, f.db.ReplaceOnCallScheduleUsers(ctx, nights.UID, []string{f.member.UID}))
+
+	office := models.NewOnCallSchedule(f.org.UID, "office", "UTC", models.RotationTypeDaily)
+	office.ActiveHours = models.ActiveHours{{Days: []int{0}, From: "09:00", To: "18:00"}}
+	office.OffHoursScheduleUID = &nights.UID
+	require.NoError(t, f.db.CreateOnCallSchedule(ctx, office))
+	require.NoError(t, f.db.ReplaceOnCallScheduleUsers(ctx, office.UID, []string{f.admin.UID}))
+
+	f.setDefault(t, f.policy(t, models.EscalationTargetSchedule, &office.UID))
+	require.Equal(t, escalationcoverage.CoveredByOrgDefault, f.coverage(t, f.member).CoveredBy)
+	require.Equal(t, escalationcoverage.CoveredByOrgDefault, f.coverage(t, f.admin).CoveredBy)
+
+	_, err := escalationcoverage.Compute(ctx, failingSchedule{f.db, nights.UID}, f.org.UID, f.member.UID)
+	require.ErrorIs(t, err, errLookup)
+
+	_, err = f.db.DB().NewUpdate().Model((*models.OnCallSchedule)(nil)).
+		Set("deleted_at = ?", time.Now()).Where("uid = ?", nights.UID).Exec(ctx)
+	require.NoError(t, err)
+	require.Equal(t, escalationcoverage.CoveredByNone, f.coverage(t, f.member).CoveredBy)
+}
+
+// failingSchedule fails the lookup of one schedule.
+type failingSchedule struct {
+	db.Service
+
+	uid string
+}
+
+func (s failingSchedule) GetOnCallSchedule(ctx context.Context, orgUID, uid string) (*models.OnCallSchedule, error) {
+	if uid == s.uid {
+		return nil, errLookup
+	}
+
+	return s.Service.GetOnCallSchedule(ctx, orgUID, uid)
 }
 
 var errLookup = errors.New("lookup unavailable")

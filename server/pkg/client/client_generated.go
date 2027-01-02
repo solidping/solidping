@@ -3731,6 +3731,7 @@ const (
 	MonitoringCoverageGapKindScheduleEmpty       MonitoringCoverageGapKind = "schedule_empty"
 	MonitoringCoverageGapKindScheduleGone        MonitoringCoverageGapKind = "schedule_gone"
 	MonitoringCoverageGapKindScheduleNotStarted  MonitoringCoverageGapKind = "schedule_not_started"
+	MonitoringCoverageGapKindScheduleOffHours    MonitoringCoverageGapKind = "schedule_off_hours"
 	MonitoringCoverageGapKindSeveritySkipsPeople MonitoringCoverageGapKind = "severity_skips_people"
 	MonitoringCoverageGapKindUserGone            MonitoringCoverageGapKind = "user_gone"
 )
@@ -3749,6 +3750,8 @@ func (e MonitoringCoverageGapKind) Valid() bool {
 	case MonitoringCoverageGapKindScheduleGone:
 		return true
 	case MonitoringCoverageGapKindScheduleNotStarted:
+		return true
+	case MonitoringCoverageGapKindScheduleOffHours:
 		return true
 	case MonitoringCoverageGapKindSeveritySkipsPeople:
 		return true
@@ -12395,14 +12398,18 @@ type MonitoringCoverageDisabledCheck struct {
 
 // MonitoringCoverageGap defines model for MonitoringCoverageGap.
 type MonitoringCoverageGap struct {
-	Detail string                    `json:"detail"`
-	Kind   MonitoringCoverageGapKind `json:"kind"`
+	Detail string `json:"detail"`
+
+	// Kind `schedule_off_hours` is information, not counted in `policiesWithGaps`: the hours of
+	// a schedule, and of the ones that take over from it, leave time without anybody.
+	Kind MonitoringCoverageGapKind `json:"kind"`
 
 	// Step 1-based step number; 0 for a policy-wide gap
 	Step int `json:"step"`
 }
 
-// MonitoringCoverageGapKind defines model for MonitoringCoverageGap.Kind.
+// MonitoringCoverageGapKind `schedule_off_hours` is information, not counted in `policiesWithGaps`: the hours of
+// a schedule, and of the ones that take over from it, leave time without anybody.
 type MonitoringCoverageGapKind string
 
 // MonitoringCoverageMember defines model for MonitoringCoverageMember.

@@ -136,7 +136,7 @@ func summarize(report *Report) Summary {
 	}
 
 	for i := range report.Policies {
-		if len(report.Policies[i].Gaps) > 0 {
+		if report.Policies[i].countsAsGap() {
 			summary.PoliciesWithGaps++
 		}
 
