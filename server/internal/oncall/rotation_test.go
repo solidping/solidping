@@ -442,3 +442,17 @@ func TestOnlyOrdinaryTurnsAreKept(t *testing.T) {
 	r.False(ordinary(nextDay(at(t, paris, "2026-03-27 09:00")), 9, 0), "the day before")
 	r.False(ordinary(nextDay(at(t, paris, "2026-03-29 09:00")), 9, 0), "the day after")
 }
+
+// Hours that cannot be read are an error for an ordinary turn too, and nothing is
+// kept of it.
+func TestBrokenHoursAreNotKept(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	link := newLink(paris, hoursOf(allDays(), "x", "18:00"), "alice")
+	start := at(t, paris, "2026-06-01 09:00")
+
+	_, err := link.counts(period{start: start, end: start.AddDate(0, 0, 1)}, 9, 0)
+	r.ErrorIs(err, ErrInvalidHours)
+	r.Equal([7]weekdayCount{}, link.weekdays)
+}
