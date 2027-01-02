@@ -367,7 +367,7 @@ func (h *Handler) PreviewSchedule(writer http.ResponseWriter, req *http.Request)
 	out := make([]previewSlotJSON, 0, len(slots))
 	for i := range slots {
 		out = append(out, previewSlotJSON{
-			UserUID: slots[i].UserUID,
+			UserUID: slots[i].User.UID,
 			From:    slots[i].From,
 			To:      slots[i].To,
 		})

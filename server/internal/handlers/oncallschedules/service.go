@@ -12,22 +12,21 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/audit"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/oncall"
 )
 
 // Service errors.
 var (
-	ErrScheduleNotFound       = errors.New("on-call schedule not found")
-	ErrScheduleHasNoUsers     = errors.New("on-call schedule has no users in the rotation")
-	ErrScheduleNotYetActive   = errors.New("on-call schedule has not started yet")
-	ErrInvalidTimezone        = errors.New("invalid IANA timezone")
-	ErrInvalidHandoffTime     = errors.New("invalid handoff time, expected HH:MM")
+	ErrScheduleNotFound       = oncall.ErrScheduleNotFound
+	ErrScheduleHasNoUsers     = oncall.ErrNoUsers
+	ErrScheduleNotYetActive   = oncall.ErrNotYetActive
+	ErrInvalidTimezone        = oncall.ErrInvalidTimezone
+	ErrInvalidHandoffTime     = oncall.ErrInvalidClock
 	ErrWeekdayRequired        = errors.New("handoffWeekday is required for weekly rotation")
 	ErrWeekdayUnused          = errors.New("handoffWeekday is only allowed for weekly rotation")
 	ErrInvalidRotationType    = errors.New("rotationType must be 'daily' or 'weekly'")
@@ -35,7 +34,7 @@ var (
 	ErrOverrideEndBeforeStart = errors.New("override end must be after start")
 	ErrOverrideNotFound       = errors.New("on-call override not found")
 	ErrUserNotInOrganization  = errors.New("user is not a member of this organization")
-	ErrRotationOutOfBounds    = errors.New("rotation index exceeded safety bound")
+	ErrRotationOutOfBounds    = oncall.ErrRotationOutOfBounds
 )
 
 // Service provides on-call schedule management.
@@ -507,7 +506,7 @@ func validateScheduleParams(timezone string, rotation models.RotationType, hando
 		return ErrInvalidTimezone
 	}
 
-	if _, _, err := parseHandoffTime(handoffTime); err != nil {
+	if _, _, err := oncall.ParseClock(handoffTime); err != nil {
 		return err
 	}
 
@@ -529,24 +528,4 @@ func validateScheduleParams(timezone string, rotation models.RotationType, hando
 	}
 
 	return nil
-}
-
-// parseHandoffTime accepts HH:MM in 24h form.
-func parseHandoffTime(value string) (int, int, error) {
-	parts := strings.Split(value, ":")
-	if len(parts) != 2 {
-		return 0, 0, ErrInvalidHandoffTime
-	}
-
-	hour, err := strconv.Atoi(parts[0])
-	if err != nil || hour < 0 || hour > 23 {
-		return 0, 0, ErrInvalidHandoffTime
-	}
-
-	minute, err := strconv.Atoi(parts[1])
-	if err != nil || minute < 0 || minute > 59 {
-		return 0, 0, ErrInvalidHandoffTime
-	}
-
-	return hour, minute, nil
 }
