@@ -23,6 +23,9 @@ import (
 // ErrInvalid is wrapped by every parse error.
 var ErrInvalid = errors.New("invalid cron expression")
 
+// MaxLength is the longest expression accepted, in bytes.
+const MaxLength = 256
+
 const (
 	fieldCount  = 5
 	hoursPerDay = 24
@@ -49,7 +52,7 @@ var gapStart = time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC) //nolint:g
 
 // Schedule is a parsed expression.
 type Schedule struct {
-	// times are the minutes of the day, ascending.
+	// times are the minutes of the day, ascending, each one once.
 	times []int
 	days  [32]bool
 	month [13]bool
@@ -58,6 +61,23 @@ type Schedule struct {
 	anyDay, anyWeek bool
 	// realHours is true when the hour field starts with "*".
 	realHours bool
+}
+
+// fieldValues is the set of the values a field accepts, indexed by value. Its
+// size does not depend on the text: a repeated item costs nothing. The minute
+// field has the highest value of all.
+type fieldValues [minsPerHour]bool
+
+func (v *fieldValues) count() int {
+	count := 0
+
+	for _, accepted := range v {
+		if accepted {
+			count++
+		}
+	}
+
+	return count
 }
 
 type fieldSpec struct {
@@ -100,6 +120,10 @@ func expandAlias(alias string) (string, error) {
 
 // Parse reads an expression. Its error names the field that is wrong.
 func Parse(expression string) (*Schedule, error) {
+	if len(expression) > MaxLength {
+		return nil, fmt.Errorf("%w: the expression has %d bytes, the limit is %d", ErrInvalid, len(expression), MaxLength)
+	}
+
 	parts := strings.Fields(expression)
 	if len(parts) == 0 {
 		return nil, fmt.Errorf("%w: the expression is empty", ErrInvalid)
@@ -124,7 +148,7 @@ func Parse(expression string) (*Schedule, error) {
 			"%w: expected 5 fields (minute hour day month weekday), found %d", ErrInvalid, len(parts))
 	}
 
-	var values [fieldCount][]int
+	var values [fieldCount]fieldValues
 
 	specs := fieldSpecs()
 	for i := range specs {
@@ -133,37 +157,37 @@ func Parse(expression string) (*Schedule, error) {
 			return nil, err
 		}
 
-		values[i] = parsed
+		values[i] = *parsed
 	}
 
 	return newSchedule(&values, parts)
 }
 
-func newSchedule(values *[fieldCount][]int, parts []string) (*Schedule, error) {
+func newSchedule(values *[fieldCount]fieldValues, parts []string) (*Schedule, error) {
 	schedule := &Schedule{
 		anyDay: isAny(parts[2]), anyWeek: isAny(parts[4]), realHours: strings.HasPrefix(parts[1], "*"),
 	}
 
-	for _, hour := range values[1] {
-		for _, minute := range values[0] {
-			schedule.times = append(schedule.times, hour*minsPerHour+minute)
+	minutes, hours := &values[0], &values[1]
+	schedule.times = make([]int, 0, minutes.count()*hours.count())
+
+	for hour := range hoursPerDay {
+		if !hours[hour] {
+			continue
+		}
+
+		for minute, accepted := range minutes {
+			if accepted {
+				schedule.times = append(schedule.times, hour*minsPerHour+minute)
+			}
 		}
 	}
 
-	slices.Sort(schedule.times)
-	schedule.times = slices.Compact(schedule.times)
-
-	for _, day := range values[2] {
-		schedule.days[day] = true
-	}
-
-	for _, month := range values[3] {
-		schedule.month[month] = true
-	}
-
-	for _, day := range values[4] {
-		schedule.week[day%daysPerWeek] = true
-	}
+	copy(schedule.days[:], values[2][:])
+	copy(schedule.month[:], values[3][:])
+	copy(schedule.week[:], values[4][:])
+	// 0 and 7 are both Sunday.
+	schedule.week[0] = schedule.week[0] || values[4][daysPerWeek]
 
 	if longest, _ := schedule.dayGaps(); longest == 0 {
 		return nil, fmt.Errorf(
@@ -184,8 +208,8 @@ func (f *fieldSpec) errorf(format string, args ...any) error {
 	return fmt.Errorf("%w: %s field: %s", ErrInvalid, f.name, fmt.Sprintf(format, args...))
 }
 
-func (f *fieldSpec) parse(text string) ([]int, error) {
-	var values []int
+func (f *fieldSpec) parse(text string) (*fieldValues, error) {
+	var values fieldValues
 
 	for part := range strings.SplitSeq(text, ",") {
 		if part == "" {
@@ -198,11 +222,11 @@ func (f *fieldSpec) parse(text string) ([]int, error) {
 		}
 
 		for value := first; value <= last; value += step {
-			values = append(values, value)
+			values[value] = true
 		}
 	}
 
-	return values, nil
+	return &values, nil
 }
 
 // parsePart reads one item of a list as a range and a step.

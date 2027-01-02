@@ -8875,7 +8875,7 @@ type CheckRun struct {
 
 // CheckSchedule The times a heartbeat expects its job (since v0.82).
 type CheckSchedule struct {
-	// Cron A cron expression of five fields, or a macro (`@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`).
+	// Cron A cron expression of five fields, or a macro (`@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`). At most 256 bytes.
 	//
 	// Example: 15 3 * * 1-5
 	Cron string `json:"cron"`
@@ -17636,7 +17636,7 @@ type ListOrgResultsParams struct {
 
 // PreviewScheduleParams defines parameters for PreviewSchedule.
 type PreviewScheduleParams struct {
-	// Cron The cron expression, e.g. `15 3 * * 1-5`.
+	// Cron The cron expression, e.g. `15 3 * * 1-5`. At most 256 bytes.
 	Cron string `form:"cron" json:"cron"`
 
 	// Timezone IANA timezone, `UTC` when absent.

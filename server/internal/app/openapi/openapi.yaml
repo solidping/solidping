@@ -4061,8 +4061,8 @@ paths:
         - name: cron
           in: query
           required: true
-          schema: {type: string}
-          description: The cron expression, e.g. `15 3 * * 1-5`.
+          schema: {type: string, maxLength: 256}
+          description: The cron expression, e.g. `15 3 * * 1-5`. At most 256 bytes.
         - name: timezone
           in: query
           schema: {type: string}
@@ -21826,9 +21826,10 @@ components:
       properties:
         cron:
           type: string
+          maxLength: 256
           description: >-
             A cron expression of five fields, or a macro (`@hourly`, `@daily`,
-            `@weekly`, `@monthly`, `@yearly`).
+            `@weekly`, `@monthly`, `@yearly`). At most 256 bytes.
           example: "15 3 * * 1-5"
         timezone:
           type: string

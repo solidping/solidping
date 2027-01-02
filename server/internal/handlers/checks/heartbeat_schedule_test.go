@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/checkers/checkerdef"
 	"github.com/fclairamb/solidping/server/internal/config"
+	"github.com/fclairamb/solidping/server/internal/cronexpr"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/checks"
@@ -103,6 +105,10 @@ func TestHeartbeatSchedule_Refusals(t *testing.T) {
 		field string
 	}{
 		{"a broken cron", func(r *checks.CreateCheckRequest) { r.Schedule.Cron = "61 * * * *" }, "schedule.cron"},
+		{
+			"a cron over the limit",
+			func(r *checks.CreateCheckRequest) { r.Schedule.Cron = overlongCron() }, "schedule.cron",
+		},
 		{"no cron", func(r *checks.CreateCheckRequest) { r.Schedule.Cron = "" }, "schedule.cron"},
 		{
 			"an unknown timezone",
@@ -171,6 +177,76 @@ func TestHeartbeatSchedule_Refusals(t *testing.T) {
 			require.Contains(t, names, tt.field)
 		})
 	}
+}
+
+// overlongCron is valid but for its length, one byte over the limit.
+func overlongCron() string {
+	return strings.Repeat("0", cronexpr.MaxLength+1-len(" 0 * * *")) + " 0 * * *"
+}
+
+func TestHeartbeatSchedule_OverlongCronIsNotStored(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	svc, dbSvc, org := setupApplyService(t, true)
+	ctx := t.Context()
+	overlong := &checks.CheckSchedule{Cron: overlongCron()}
+
+	req := cronReq("backup")
+	req.Schedule = overlong
+	_, err := svc.CreateCheck(ctx, org.Slug, req)
+	requireRefusal(t, err, "schedule.cron")
+	r.ErrorContains(err, "the limit is 256")
+	r.NotContains(err.Error(), "000", "the expression is not repeated")
+
+	stored, _, err := dbSvc.ListChecks(ctx, org.UID, &models.ListChecksFilter{})
+	r.NoError(err)
+	r.Empty(stored)
+
+	// An existing check keeps its schedule.
+	_, err = svc.CreateCheck(ctx, org.Slug, cronReq("backup"))
+	r.NoError(err)
+	_, err = svc.UpdateCheck(ctx, org.Slug, "backup", &checks.UpdateCheckRequest{
+		Schedule: checks.OptionalSchedule{Set: true, Value: overlong},
+	})
+	requireRefusal(t, err, "schedule.cron")
+	r.Equal("15 3 * * 1-5", *storedCheck(t, dbSvc, org.UID, "backup").CronExpression)
+}
+
+// A server built between two releases may have stored an expression over the
+// limit: the check shows without its times, the list works, and a new schedule
+// repairs it.
+func TestHeartbeatSchedule_OverlongCronAlreadyStored(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+	svc, dbSvc, org := setupApplyService(t, true)
+	ctx := t.Context()
+
+	for _, slug := range []string{"backup", "healthy"} {
+		_, err := svc.CreateCheck(ctx, org.Slug, cronReq(slug))
+		r.NoError(err)
+	}
+
+	_, err := dbSvc.DB().NewUpdate().Model((*models.Check)(nil)).
+		Set("cron_expression = ?", overlongCron()).
+		Where("uid = ?", storedCheck(t, dbSvc, org.UID, "backup").UID).Exec(ctx)
+	r.NoError(err)
+
+	list, err := svc.ListChecks(ctx, org.Slug, checks.ListChecksOptions{Limit: 10})
+	r.NoError(err)
+	r.Len(list.Data, 2)
+
+	for i := range list.Data {
+		check := &list.Data[i]
+		r.NotNil(check.Heartbeat)
+		r.Equal(*check.Slug == "healthy", check.Heartbeat.ExpectedAt != nil, *check.Slug)
+		r.Equal(*check.Slug == "healthy", check.Heartbeat.DeadlineAt != nil, *check.Slug)
+	}
+
+	repaired, err := svc.UpdateCheck(ctx, org.Slug, "backup", &checks.UpdateCheckRequest{
+		Schedule: checks.OptionalSchedule{Set: true, Value: &checks.CheckSchedule{Cron: "15 3 * * 1-5"}},
+	})
+	r.NoError(err)
+	r.NotNil(repaired.Heartbeat.ExpectedAt)
 }
 
 func TestHeartbeatSchedule_SwitchInBothDirections(t *testing.T) {
@@ -531,18 +607,19 @@ func TestHeartbeatSchedule_DocumentIssues(t *testing.T) {
 		return &document, err
 	}
 
-	for field, entry := range map[string]string{
-		"grace":         `"schedule":{"cron":"*/5 * * * *"},"grace":"5m"`,
-		"maxRun":        `"period":"1h","maxRun":"0s"`,
-		"schedule.cron": `"schedule":{"cron":"@reboot"}`,
-		"period":        `"schedule":{"cron":"@daily"},"period":"1h"`,
+	for _, tc := range []struct{ field, entry string }{
+		{"grace", `"schedule":{"cron":"*/5 * * * *"},"grace":"5m"`},
+		{"maxRun", `"period":"1h","maxRun":"0s"`},
+		{"schedule.cron", `"schedule":{"cron":"@reboot"}`},
+		{"schedule.cron", `"schedule":{"cron":"` + overlongCron() + `"}`},
+		{"period", `"schedule":{"cron":"@daily"},"period":"1h"`},
 	} {
-		document, err := parse(entry)
+		document, err := parse(tc.entry)
 		require.NoError(t, err)
 
 		issues := checks.ValidateDocument(document)
-		require.Len(t, issues, 1, field)
-		require.Equal(t, field, issues[0].Field)
+		require.Len(t, issues, 1, tc.field)
+		require.Equal(t, tc.field, issues[0].Field)
 		require.Equal(t, checks.CodeInvalidSchedule, issues[0].Code)
 	}
 
