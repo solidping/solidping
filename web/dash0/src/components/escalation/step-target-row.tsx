@@ -9,6 +9,7 @@ import { AlertTriangle, UserRound } from "lucide-react";
 import {
   type EscalationPolicyTarget,
   type EscalationTargetType,
+  type OnCallSchedule,
   useIntegrations,
   useMembers,
   useOnCallSchedule,
@@ -23,6 +24,7 @@ import {
   EmailOnlyBadge,
   useEmailOnlyUserUids,
 } from "@/components/notifications/member-coverage";
+import { useOnCallNow } from "@/components/oncall/on-call-now";
 import {
   Select,
   SelectContent,
@@ -128,15 +130,24 @@ function ScheduleSelect({
         </SelectContent>
       </Select>
       {missing ? <MissingTargetWarning kind="schedule" /> : null}
-      {value && !missing ? <CurrentOnCall org={org} scheduleUid={value} /> : null}
+      {value && !missing ? <CurrentOnCall org={org} scheduleUid={value} all={list} /> : null}
     </div>
   );
 }
 
 // Who the picked schedule pages right now. Fetched on its own, after the
 // picker renders, so the step shows a person rather than only a rotation name.
-function CurrentOnCall({ org, scheduleUid }: { org: string; scheduleUid: string }) {
+function CurrentOnCall({
+  org,
+  scheduleUid,
+  all,
+}: {
+  org: string;
+  scheduleUid: string;
+  all: OnCallSchedule[];
+}) {
   const { t } = useTranslation(["escalation", "oncall"]);
+  const onCallNow = useOnCallNow();
   const { data: schedule, isLoading, isError } = useOnCallSchedule(org, scheduleUid);
 
   if (isError) {
@@ -144,10 +155,10 @@ function CurrentOnCall({ org, scheduleUid }: { org: string; scheduleUid: string 
   }
 
   const person = schedule?.currentlyOnCall;
-  const label = isLoading
-    ? t("escalation:editor.loadingTargets")
-    : person
-      ? person.name || person.email
+  const label = schedule
+    ? onCallNow(schedule, all)
+    : isLoading
+      ? t("escalation:editor.loadingTargets")
       : t("oncall:list.noOneOnCall");
 
   return (

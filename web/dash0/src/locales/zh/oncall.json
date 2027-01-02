@@ -1,7 +1,7 @@
 {
   "list": {
     "title": "值班表",
-    "subtitle": "定义轮换、时区和交接时间，让告警升级策略找到当前值班的人",
+    "subtitle": "设置谁在什么时间值班，以及其余时间由谁接替。何时通知值班表，由告警升级策略决定。",
     "empty": "还没有值班表。",
     "emptyHint": "创建一个轮换，在排定的班次里把告警发给当前值班人。",
     "create": "新建值班表",
@@ -15,7 +15,9 @@
       "rotation": "轮换",
       "currentlyOnCall": "当前值班"
     },
-    "activeOnDuty": "当前在岗"
+    "activeOnDuty": "当前在岗",
+    "via": "{{name}}，来自「{{schedule}}」",
+    "nobodyUntil": "无人值班，{{when}} 恢复"
   },
   "detail": {
     "back": "返回值班表列表",
@@ -52,7 +54,15 @@
       "rotateConfirmTitle": "轮换订阅源 URL？",
       "rotateConfirmBody": "现有订阅者会立即开始收到 410 Gone 响应，需要换用新的 URL 才能继续接收更新。"
     },
-    "v1Notes": "值班表功能目前为 v1，每个值班表只是一个按天或按周轮换的名单。需要主值班和备值班吗？请使用告警升级策略：把两个值班表分别设为先后触发的步骤，先通知主值班，无人确认时再通知备值班。"
+    "v1Notes": "同一时间只有一人值班，按天或按周轮换。值班时间之外可以由另一个值班表接替。如需在第一人未响应时通知第二人，请在告警升级策略中添加步骤。",
+    "until": "直到 {{when}}",
+    "then": "之后是 {{name}}",
+    "nobody": "无人",
+    "calendarLabel": "值班日历",
+    "override": "{{name}}（代班）",
+    "takesOverFrom": "接替「{{name}}」",
+    "takesOverHint": "此日历全天候显示整个轮换。要了解实际通知谁，请查看它所接替的值班表的日历。",
+    "offHours": "其余时间：{{name}}"
   },
   "form": {
     "create": "新建值班表",
@@ -83,7 +93,24 @@
     "userUidsHelp": "第一位用户从 start_at 开始值班，之后的轮换按列表顺序依次下移。",
     "submit": "保存",
     "cancel": "取消",
-    "startAtWarning": "修改轮换起点会改变当前值班的人。"
+    "startAtWarning": "修改轮换起点会改变当前值班的人。",
+    "hours": "值班时间",
+    "hoursAlways": "始终",
+    "hoursCertain": "特定时间",
+    "hoursFrom": "开始",
+    "hoursTo": "结束",
+    "hoursHelp": "结束时间早于或等于开始时间时，表示次日。",
+    "hoursAdd": "添加时间段",
+    "hoursRemove": "删除此时间段",
+    "hoursNoDay": "请至少选择一天。",
+    "offHours": "其余时间",
+    "offHoursNobody": "无人，通知等待",
+    "offHoursNobodyHelp": "仍未解决且未确认的事件会在值班时间再次开始时发出通知。",
+    "week": "一周",
+    "weekNobody": "本周无人值班的小时数：{{hours}}。通知会等到值班时间再次开始。",
+    "weekCovered": "整周都有人值班。",
+    "weekNoMembers": "添加成员后即可查看一周安排。",
+    "weekUnavailable": "无法用这些值显示一周安排。"
   },
   "toast": {
     "updated": "值班表已更新。",
@@ -103,7 +130,8 @@
     "invalidRotation": "轮换必须按天或按周。",
     "noUsers": "给轮换添加至少一个用户。",
     "notYetActive": "值班表尚未开始。",
-    "generic": "保存值班表失败。"
+    "generic": "保存值班表失败。",
+    "deleteFailed": "无法删除值班表。"
   },
   "override": {
     "title": "添加代班",

@@ -947,7 +947,8 @@
         "schedule_empty": "Step {{step}} targets a schedule with nobody in it",
         "schedule_not_started": "Step {{step}} targets a schedule that has not started yet",
         "integration_off": "Step {{step}} targets a connection that is deleted or disabled",
-        "severity_skips_people": "Step {{step}} skips its people: its severity has no personal channel"
+        "severity_skips_people": "Step {{step}} skips its people: its severity has no personal channel",
+        "schedule_off_hours": "Step {{step}}: nobody is on call outside the hours of the schedule, the page waits"
       }
     },
     "retentionWarning": "Part of this period's audit log has already been deleted: audit events are kept {{days}} days, so nothing older than {{date}} is left. The pack will say so.",

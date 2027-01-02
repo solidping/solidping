@@ -27,6 +27,7 @@ import {
   getEventSampleError,
   getEventTeamMember,
 } from "@/components/dashboard/event-display";
+import { WaitingPageText } from "@/components/oncall/waiting-page-text";
 import { DurationAgo } from "@/components/shared/relative-time";
 import {
   Table,
@@ -166,6 +167,10 @@ function getEventDetail(
         {sampleError}
       </span>
     );
+  }
+
+  if (event.eventType === "incident.escalation_waiting") {
+    return <WaitingPageText event={event} />;
   }
 
   const escalated = getEscalatedDetail(event);

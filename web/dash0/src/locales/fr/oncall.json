@@ -1,7 +1,7 @@
 {
   "list": {
     "title": "Astreintes",
-    "subtitle": "Une rotation, un fuseau horaire, une heure de relais. Utilisez les politiques d'escalade pour brancher les astreintes sur les notifications.",
+    "subtitle": "Qui est d'astreinte, quand, et qui prend le relais en dehors de ces heures. Une politique d'escalade décide quand prévenir une astreinte.",
     "empty": "Aucune astreinte pour le moment.",
     "emptyHint": "Créez une rotation pour acheminer les alertes vers les répondants actifs pendant les créneaux planifiés.",
     "create": "Créer une astreinte",
@@ -15,7 +15,9 @@
       "rotation": "Rotation",
       "currentlyOnCall": "D'astreinte maintenant"
     },
-    "activeOnDuty": "En astreinte actuellement"
+    "activeOnDuty": "En astreinte actuellement",
+    "via": "{{name}}, via {{schedule}}",
+    "nobodyUntil": "Personne, reprise {{when}}"
   },
   "detail": {
     "back": "Retour aux astreintes",
@@ -52,7 +54,15 @@
       "rotateConfirmTitle": "Régénérer l'URL du flux ?",
       "rotateConfirmBody": "Les abonnés actuels recevront immédiatement 410 Gone et auront besoin de la nouvelle URL."
     },
-    "v1Notes": "v1 supporte une seule couche avec rotation quotidienne ou hebdomadaire. Besoin d'astreintes primaire + secondaire ? Utilisez les politiques d'escalade — les astreintes représentent une rotation."
+    "v1Notes": "Une seule personne est d'astreinte à la fois, en rotation quotidienne ou hebdomadaire. Une autre astreinte peut prendre le relais en dehors des heures d'astreinte. Pour prévenir une deuxième personne quand la première ne répond pas, ajoutez une étape à une politique d'escalade.",
+    "until": "Jusqu'à {{when}}",
+    "then": "puis {{name}}",
+    "nobody": "Personne",
+    "calendarLabel": "Calendrier de l'astreinte",
+    "override": "{{name}} (remplacement)",
+    "takesOverFrom": "Prend le relais de {{name}}",
+    "takesOverHint": "Ce calendrier montre toute la rotation, 24 heures sur 24. Pour savoir qui est prévenu, lisez le calendrier de l'astreinte dont celle-ci prend le relais.",
+    "offHours": "En dehors de ces heures : {{name}}"
   },
   "form": {
     "create": "Créer une astreinte",
@@ -83,7 +93,24 @@
     "userUidsHelp": "Le premier utilisateur est d'astreinte à partir de start_at ; les rotations suivantes descendent la liste.",
     "submit": "Enregistrer",
     "cancel": "Annuler",
-    "startAtWarning": "Modifier l'origine de la rotation décale la personne actuellement d'astreinte."
+    "startAtWarning": "Modifier l'origine de la rotation décale la personne actuellement d'astreinte.",
+    "hours": "Heures d'astreinte",
+    "hoursAlways": "Toujours",
+    "hoursCertain": "Certaines heures",
+    "hoursFrom": "De",
+    "hoursTo": "À",
+    "hoursHelp": "Une fin avant le début, ou égale au début, tombe le lendemain.",
+    "hoursAdd": "Ajouter des heures",
+    "hoursRemove": "Supprimer ces heures",
+    "hoursNoDay": "Choisissez au moins un jour.",
+    "offHours": "En dehors de ces heures",
+    "offHoursNobody": "Personne, l'appel attend",
+    "offHoursNobodyHelp": "Un incident toujours ouvert et non acquitté prévient à la reprise des heures.",
+    "week": "Une semaine",
+    "weekNobody": "Heures sans personne cette semaine : {{hours}}. Un appel attend la reprise des heures.",
+    "weekCovered": "Quelqu'un est d'astreinte toute la semaine.",
+    "weekNoMembers": "Ajoutez des membres pour voir la semaine.",
+    "weekUnavailable": "La semaine ne peut pas être affichée avec ces valeurs."
   },
   "toast": {
     "updated": "Astreinte mise à jour.",
@@ -103,7 +130,8 @@
     "invalidRotation": "La rotation doit être quotidienne ou hebdomadaire.",
     "noUsers": "Ajoutez au moins un utilisateur à la rotation.",
     "notYetActive": "L'astreinte n'a pas encore commencé.",
-    "generic": "Échec de l'enregistrement de l'astreinte."
+    "generic": "Échec de l'enregistrement de l'astreinte.",
+    "deleteFailed": "L'astreinte n'a pas pu être supprimée."
   },
   "override": {
     "title": "Ajouter un remplacement",

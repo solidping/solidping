@@ -15,7 +15,7 @@ const RAW_BLUE =
 const ALLOWLIST: Record<string, string> = {
   "components/shared/check-type-identity.tsx":
     "per-check-type family tones (http blue, databases indigo, infra sky) are categorical identities, pinned by check-type-identity.test.ts",
-  "routes/orgs/$org/on-call.$uid.index.tsx":
+  "components/oncall/on-call-calendar.tsx":
     "per-participant calendar palette with text-white on it; dark --primary is a light blue white text cannot sit on",
 };
 

@@ -37,6 +37,7 @@
     "team.updated": "Equipe atualizada",
     "team.deleted": "Equipe excluída",
     "team.members_changed": "Membros da equipe alterados",
-    "team.links_changed": "Permissões da equipe alteradas"
+    "team.links_changed": "Permissões da equipe alteradas",
+    "incident.escalation_waiting": "Acionamento em espera"
   }
 }

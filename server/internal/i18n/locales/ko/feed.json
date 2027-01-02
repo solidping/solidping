@@ -37,6 +37,7 @@
     "team.updated": "팀 수정됨",
     "team.deleted": "팀 삭제됨",
     "team.members_changed": "팀 멤버 변경됨",
-    "team.links_changed": "팀 권한 변경됨"
+    "team.links_changed": "팀 권한 변경됨",
+    "incident.escalation_waiting": "호출 대기 중"
   }
 }

@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { ArrowLeft, Calendar, Pencil, Plus, Trash2 } from "lucide-react";
 
 import {
   useOnCallSchedule,
+  useOnCallSchedules,
   useOnCallSchedulePreview,
   useOnCallScheduleOverrides,
   useDeleteOnCallSchedule,
@@ -18,7 +20,9 @@ import {
   EmailOnlyBadge,
   useEmailOnlyUserUids,
 } from "@/components/notifications/member-coverage";
-import { Badge } from "@/components/ui/badge";
+import { OnCallCalendar } from "@/components/oncall/on-call-calendar";
+import { useOnCallNow } from "@/components/oncall/on-call-now";
+import { apiErrorText, currentShift, formatHoursRange, formatWhen } from "@/lib/on-call";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -51,21 +55,6 @@ export const Route = createFileRoute("/orgs/$org/on-call/$uid/")({
   component: OnCallDetailPage,
 });
 
-// Categorical, per-participant palette for the calendar strip — kept as raw
-// Tailwind hues on purpose (spec 2026-09-24-01 §4). These are identities, not
-// the product blue, and the strip renders text-white on them: --primary would
-// not work here, because in dark mode it is a LIGHT blue white text can't sit on.
-const COLOR_PALETTE = [
-  "bg-blue-500",
-  "bg-emerald-500",
-  "bg-amber-500",
-  "bg-rose-500",
-  "bg-violet-500",
-  "bg-cyan-500",
-  "bg-orange-500",
-  "bg-pink-500",
-];
-
 function OnCallDetailPage() {
   const { t, i18n } = useTranslation(["oncall", "common"]);
   const { org, uid } = Route.useParams();
@@ -77,6 +66,8 @@ function OnCallDetailPage() {
     error,
     refetch,
   } = useOnCallSchedule(org, uid);
+  const { data: schedules } = useOnCallSchedules(org);
+  const onCallNow = useOnCallNow();
   const { data: slots } = useOnCallSchedulePreview(org, uid);
   const { data: overrides } = useOnCallScheduleOverrides(org, uid);
   const { data: membersResp } = useMembers(org);
@@ -118,8 +109,14 @@ function OnCallDetailPage() {
   }
 
   const handleConfirmDelete = async () => {
-    await deleteMutation.mutateAsync(uid);
     setDeleteOpen(false);
+    try {
+      await deleteMutation.mutateAsync(uid);
+    } catch (err) {
+      // A schedule that takes over from others cannot go: the answer names them.
+      toast.error(apiErrorText(err, t("oncall:errors.deleteFailed")));
+      return;
+    }
     navigate({ to: "/orgs/$org/on-call", params: { org } });
   };
 
@@ -138,6 +135,15 @@ function OnCallDetailPage() {
     await disableFeed.mutateAsync();
     setFeedURL(null);
   };
+
+  const all = schedules ?? [];
+  const takesOverFrom = all.filter((s) => s.offHoursScheduleUid === uid);
+  const next = all.find((s) => s.uid === schedule.offHoursScheduleUid);
+  // The preview starts now, unless the schedule has not started.
+  const shift =
+    schedule.currentlyOnCall || schedule.nextActiveAt ? currentShift(slots ?? []) : null;
+  const nameOf = (userUid: string | null) =>
+    userUid === null ? t("oncall:detail.nobody") : (userByUID.get(userUid) ?? userUid);
 
   const formatInZone = (iso: string) =>
     new Date(iso).toLocaleString(i18n.language, {
@@ -177,6 +183,39 @@ function OnCallDetailPage() {
                   time: schedule.handoffTime,
                 })}
           </p>
+          {schedule.activeHours && (
+            <div className="text-sm text-muted-foreground" data-testid="oncall-detail-hours">
+              {schedule.activeHours.map((range, idx) => (
+                <p key={idx}>{formatHoursRange(range, i18n.language)}</p>
+              ))}
+              <p>
+                {next ? (
+                  <Link
+                    to="/orgs/$org/on-call/$uid"
+                    params={{ org, uid: next.uid }}
+                    className="text-primary hover:underline"
+                    data-testid="oncall-detail-next-schedule"
+                  >
+                    {t("oncall:detail.offHours", { name: next.name })}
+                  </Link>
+                ) : (
+                  t("oncall:detail.offHours", { name: t("oncall:form.offHoursNobody") })
+                )}
+              </p>
+            </div>
+          )}
+          {takesOverFrom.map((s) => (
+            <p key={s.uid} className="text-sm">
+              <Link
+                to="/orgs/$org/on-call/$uid"
+                params={{ org, uid: s.uid }}
+                className="text-primary hover:underline"
+                data-testid="oncall-takes-over-from"
+              >
+                {t("oncall:detail.takesOverFrom", { name: s.name })}
+              </Link>
+            </p>
+          ))}
         </div>
         <div
           className="flex max-w-full shrink-0 flex-wrap items-center gap-2 sm:ml-auto"
@@ -221,10 +260,22 @@ function OnCallDetailPage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {schedule.currentlyOnCall ? (
-            <p className="text-2xl font-medium">{schedule.currentlyOnCall.name}</p>
-          ) : (
-            <p className="text-muted-foreground">{t("oncall:list.noOneOnCall")}</p>
+          <p
+            className={
+              schedule.currentlyOnCall ? "text-2xl font-medium" : "text-muted-foreground"
+            }
+            data-testid="oncall-detail-now"
+          >
+            {onCallNow(schedule, all)}
+          </p>
+          {shift && shift.nextUserUid !== undefined && (
+            <p className="text-sm text-muted-foreground" data-testid="oncall-detail-next">
+              {t("oncall:detail.until", {
+                when: formatWhen(shift.until, schedule.timezone, i18n.language),
+              })}
+              {", "}
+              {t("oncall:detail.then", { name: nameOf(shift.nextUserUid) })}
+            </p>
           )}
         </CardContent>
       </Card>
@@ -232,6 +283,11 @@ function OnCallDetailPage() {
       <Card>
         <CardHeader>
           <CardTitle>{t("oncall:detail.previewTitle")}</CardTitle>
+          {takesOverFrom.length > 0 && (
+            <CardDescription data-testid="oncall-takes-over-hint">
+              {t("oncall:detail.takesOverHint")}
+            </CardDescription>
+          )}
         </CardHeader>
         <CardContent>
           {!slots || slots.length === 0 ? (
@@ -239,7 +295,7 @@ function OnCallDetailPage() {
               {t("oncall:detail.noUsers")}
             </p>
           ) : (
-            <CalendarStrip slots={slots} userByUID={userByUID} />
+            <OnCallCalendar slots={slots} timezone={schedule.timezone} names={userByUID} />
           )}
         </CardContent>
       </Card>
@@ -396,70 +452,6 @@ function OnCallDetailPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
-  );
-}
-
-interface CalendarStripProps {
-  slots: { userUid: string; from: string; to: string }[];
-  userByUID: Map<string, string>;
-}
-
-function CalendarStrip({ slots, userByUID }: CalendarStripProps) {
-  const colorByUser = useMemo(() => {
-    const m = new Map<string, string>();
-    let idx = 0;
-    for (const slot of slots) {
-      if (!m.has(slot.userUid)) {
-        m.set(slot.userUid, COLOR_PALETTE[idx % COLOR_PALETTE.length]);
-        idx++;
-      }
-    }
-    return m;
-  }, [slots]);
-
-  const totalMs = useMemo(() => {
-    if (slots.length === 0) return 1;
-    const start = new Date(slots[0].from).getTime();
-    const end = new Date(slots[slots.length - 1].to).getTime();
-    return end - start || 1;
-  }, [slots]);
-
-  const startMs = slots.length > 0 ? new Date(slots[0].from).getTime() : 0;
-
-  return (
-    <div className="space-y-3">
-      <div className="flex h-10 rounded overflow-hidden border">
-        {slots.map((slot, idx) => {
-          const slotStart = new Date(slot.from).getTime();
-          const slotEnd = new Date(slot.to).getTime();
-          const widthPct = ((slotEnd - slotStart) / totalMs) * 100;
-          return (
-            <div
-              key={`${slot.userUid}-${idx}-${slot.from}`}
-              className={`${colorByUser.get(slot.userUid) ?? "bg-muted"} text-xs text-white flex items-center justify-center overflow-hidden whitespace-nowrap`}
-              style={{ width: `${widthPct}%` }}
-              title={`${userByUID.get(slot.userUid) ?? slot.userUid}: ${new Date(slot.from).toLocaleString()} → ${new Date(slot.to).toLocaleString()}`}
-            >
-              {widthPct > 8 ? (userByUID.get(slot.userUid) ?? slot.userUid) : ""}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-wrap gap-3 text-xs">
-        {Array.from(colorByUser.entries()).map(([uid, color]) => (
-          <div key={uid} className="flex items-center gap-1">
-            <span className={`inline-block w-3 h-3 rounded ${color}`} />
-            <span>{userByUID.get(uid) ?? uid}</span>
-          </div>
-        ))}
-      </div>
-
-      <Badge variant="outline" className="text-xs">
-        {new Date(startMs).toLocaleDateString()} →{" "}
-        {new Date(startMs + totalMs).toLocaleDateString()}
-      </Badge>
     </div>
   );
 }

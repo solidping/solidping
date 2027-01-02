@@ -52,6 +52,7 @@ export const ALL_EVENT_TYPES = [
   "incident.created",
   "incident.escalated",
   "incident.escalation_failed",
+  "incident.escalation_waiting",
   "incident.resolved",
   "incident.reopened",
   "incident.reminder",

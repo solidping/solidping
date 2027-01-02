@@ -936,7 +936,8 @@
         "schedule_empty": "{{step}} 단계의 대상 일정에 아무도 없습니다",
         "schedule_not_started": "{{step}} 단계의 대상 일정이 아직 시작되지 않았습니다",
         "integration_off": "{{step}} 단계의 대상 연결이 삭제되었거나 비활성입니다",
-        "severity_skips_people": "{{step}} 단계가 담당자를 건너뜁니다: 이 심각도에는 개인 채널이 없습니다"
+        "severity_skips_people": "{{step}} 단계가 담당자를 건너뜁니다: 이 심각도에는 개인 채널이 없습니다",
+        "schedule_off_hours": "{{step}} 단계: 일정 시간 외에는 온콜 담당자가 없어 호출이 대기합니다"
       }
     },
     "retentionWarning": "이 기간 감사 로그의 일부가 이미 삭제되었습니다: 감사 이벤트는 {{days}}일 동안 보관되므로 {{date}}보다 오래된 기록은 남아 있지 않습니다. 팩에도 그렇게 표기됩니다.",

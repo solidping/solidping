@@ -147,7 +147,8 @@
     "knowledge.archived": "知识已归档",
     "knowledge.deleted": "知识已删除",
     "knowledge.reverted": "知识已还原",
-    "knowledge.validated": "知识已验证"
+    "knowledge.validated": "知识已验证",
+    "incident.escalation_waiting": "通知等待中"
   },
   "descriptions": {
     "org.activation.signup_completed": "你的组织已设置好，可以开始使用。",
@@ -158,7 +159,8 @@
     "login_failed_count": "× {{count}}",
     "escalated_step": "第 {{position}} 步",
     "escalated_all_admins": "所有管理员",
-    "org.activation.first_incident_paged": "你的第一条故障通知已送达。"
+    "org.activation.first_incident_paged": "你的第一条故障通知已送达。",
+    "escalation_waiting": "{{schedule}}：无人值班，通知等待至 {{when}}"
   },
   "memberRoles": {
     "owner": "所有者",

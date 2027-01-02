@@ -6316,6 +6316,7 @@ export type CoverageGapKind =
   | "schedule_gone"
   | "schedule_empty"
   | "schedule_not_started"
+  | "schedule_off_hours"
   | "integration_off"
   | "severity_skips_people";
 
@@ -7610,13 +7611,30 @@ export interface OnCallSchedule {
   createdAt: string;
   updatedAt: string;
   userUids?: string[];
-  currentlyOnCall?: OnCallUserRef;
+  /** Missing or null: always on call. */
+  activeHours?: OnCallHoursRange[] | null;
+  /** The schedule that takes over outside the hours. */
+  offHoursScheduleUid?: string | null;
+  /** When nobody is on call because of the hours: when somebody is again. */
+  nextActiveAt?: string | null;
+  /** scheduleUid is the schedule that answers: this one, or one that takes over. */
+  currentlyOnCall?: OnCallUserRef & { scheduleUid?: string };
+}
+
+/** Days from 0 (Monday) to 6, times as HH:MM in the timezone of the schedule. */
+export interface OnCallHoursRange {
+  days: number[];
+  from: string;
+  to: string;
 }
 
 export interface OnCallPreviewSlot {
-  userUid: string;
+  /** null: nobody is on call. */
+  userUid: string | null;
   from: string;
   to: string;
+  scheduleUid?: string | null;
+  overrideUid?: string | null;
 }
 
 export interface OnCallOverride {
@@ -7639,6 +7657,8 @@ export interface CreateOnCallScheduleRequest {
   handoffWeekday?: number;
   startAt: string;
   userUids: string[];
+  activeHours?: OnCallHoursRange[] | null;
+  offHoursScheduleUid?: string | null;
 }
 
 export interface UpdateOnCallScheduleRequest {
@@ -7650,6 +7670,13 @@ export interface UpdateOnCallScheduleRequest {
   handoffWeekday?: number;
   startAt?: string;
   userUids?: string[];
+  activeHours?: OnCallHoursRange[] | null;
+  offHoursScheduleUid?: string | null;
+}
+
+/** A schedule that is not saved; uid names the one being edited, if any. */
+export interface PreviewOnCallDraftRequest extends CreateOnCallScheduleRequest {
+  uid?: string;
 }
 
 export interface CreateOnCallOverrideRequest {
@@ -7691,6 +7718,28 @@ export function useOnCallSchedulePreview(org: string, uid: string, days = 14) {
       return response.data || [];
     },
     enabled: !!org && !!uid,
+  });
+}
+
+// The preview of a schedule that is not saved. It writes nothing.
+export function useOnCallDraftPreview(
+  org: string,
+  draft: PreviewOnCallDraftRequest | null,
+  from: string,
+  days: number,
+) {
+  return useQuery({
+    queryKey: ["onCallSchedules", org, "draftPreview", draft, from, days],
+    queryFn: async () => {
+      const response = await apiFetch<{ data?: OnCallPreviewSlot[] }>(
+        `/api/v1/orgs/${org}/on-call-schedules/preview?from=${encodeURIComponent(from)}&days=${days}`,
+        { method: "POST", body: JSON.stringify(draft) },
+      );
+      return response.data || [];
+    },
+    enabled: !!org && !!draft,
+    placeholderData: keepPreviousData,
+    retry: false,
   });
 }
 

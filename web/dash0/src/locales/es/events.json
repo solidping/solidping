@@ -147,7 +147,8 @@
     "knowledge.archived": "Conocimiento archivado",
     "knowledge.deleted": "Conocimiento eliminado",
     "knowledge.reverted": "Conocimiento restaurado",
-    "knowledge.validated": "Conocimiento validado"
+    "knowledge.validated": "Conocimiento validado",
+    "incident.escalation_waiting": "Aviso en espera"
   },
   "descriptions": {
     "org.activation.signup_completed": "Tu organización está configurada y lista para empezar.",
@@ -158,7 +159,8 @@
     "login_failed_count": "× {{count}}",
     "escalated_step": "Paso {{position}}",
     "escalated_all_admins": "todos los admins",
-    "org.activation.first_incident_paged": "Se ha entregado tu primera notificación de incidente."
+    "org.activation.first_incident_paged": "Se ha entregado tu primera notificación de incidente.",
+    "escalation_waiting": "{{schedule}}: nadie de guardia, el aviso espera hasta: {{when}}"
   },
   "memberRoles": {
     "owner": "Propietario",

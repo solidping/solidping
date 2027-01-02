@@ -947,7 +947,8 @@
         "schedule_empty": "El paso {{step}} apunta a un calendario sin nadie",
         "schedule_not_started": "El paso {{step}} apunta a un calendario que aún no ha empezado",
         "integration_off": "El paso {{step}} apunta a una conexión eliminada o desactivada",
-        "severity_skips_people": "El paso {{step}} omite a sus personas: su severidad no tiene canal personal"
+        "severity_skips_people": "El paso {{step}} omite a sus personas: su severidad no tiene canal personal",
+        "schedule_off_hours": "Paso {{step}}: fuera del horario del calendario no hay nadie de guardia, el aviso espera"
       }
     },
     "retentionWarning": "Parte del registro de auditoría de este periodo ya se ha eliminado: los eventos de auditoría se conservan {{days}} días, no queda nada anterior al {{date}}. El paquete lo indicará.",

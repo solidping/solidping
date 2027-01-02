@@ -947,7 +947,8 @@
         "schedule_empty": "Il passo {{step}} punta a una pianificazione senza nessuno dentro",
         "schedule_not_started": "Il passo {{step}} punta a una pianificazione non ancora avviata",
         "integration_off": "Il passo {{step}} punta a una connessione eliminata o disattivata",
-        "severity_skips_people": "Il passo {{step}} salta le sue persone: la sua gravità non ha nessun canale personale"
+        "severity_skips_people": "Il passo {{step}} salta le sue persone: la sua gravità non ha nessun canale personale",
+        "schedule_off_hours": "Passo {{step}}: al di fuori degli orari della pianificazione nessuno è reperibile, l'avviso attende"
       }
     },
     "retentionWarning": "Parte del registro di audit di questo periodo è già stata eliminata: gli eventi di audit sono conservati {{days}} giorni, quindi nulla più vecchio di {{date}} resta. Il pacchetto lo dirà.",

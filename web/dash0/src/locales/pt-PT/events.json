@@ -153,7 +153,8 @@
       "evidence_pack": {
         "generated": "Pacote de evidências gerado"
       }
-    }
+    },
+    "incident.escalation_waiting": "Chamada em espera"
   },
   "descriptions": {
     "org.activation.signup_completed": "A organização está configurada e pronta a ser utilizada.",
@@ -164,7 +165,8 @@
     "login_failed_count": "× {{count}}",
     "escalated_step": "Passo {{position}}",
     "escalated_all_admins": "todos os administradores",
-    "org.activation.first_incident_paged": "A primeira notificação de incidente foi entregue."
+    "org.activation.first_incident_paged": "A primeira notificação de incidente foi entregue.",
+    "escalation_waiting": "{{schedule}}: ninguém de piquete, a chamada espera até {{when}}"
   },
   "memberRoles": {
     "owner": "Proprietário",

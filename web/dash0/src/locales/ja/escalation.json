@@ -67,6 +67,7 @@
     "pending": "待機中",
     "failed": "エスカレーション失敗",
     "stepSuffix": "· ステップ {{step}}",
-    "cycleSuffix": "· サイクル {{cycle}}"
+    "cycleSuffix": "· サイクル {{cycle}}",
+    "waiting": "待機中"
   }
 }

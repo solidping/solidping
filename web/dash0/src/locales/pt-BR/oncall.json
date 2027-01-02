@@ -1,7 +1,7 @@
 {
   "list": {
     "title": "Agendas de plantão",
-    "subtitle": "Uma rotação, um fuso, um horário de passagem. Use políticas de escalonamento para conectar as agendas ao acionamento.",
+    "subtitle": "Quem está de plantão, quando, e quem assume fora desse horário. Uma política de escalonamento decide quando acionar uma agenda.",
     "empty": "Nenhuma agenda de plantão ainda.",
     "emptyHint": "Crie uma rotação para rotear alertas a responsáveis ativos durante turnos programados.",
     "create": "Criar agenda",
@@ -15,7 +15,9 @@
       "rotation": "Rotação",
       "currentlyOnCall": "De plantão agora"
     },
-    "activeOnDuty": "Em serviço"
+    "activeOnDuty": "Em serviço",
+    "via": "{{name}}, por meio de {{schedule}}",
+    "nobodyUntil": "Ninguém, volta {{when}}"
   },
   "detail": {
     "back": "Voltar às agendas",
@@ -52,7 +54,15 @@
       "rotateConfirmTitle": "Rotacionar a URL do feed?",
       "rotateConfirmBody": "Os assinantes atuais passarão a ver 410 Gone imediatamente e precisarão da nova URL para continuar recebendo atualizações."
     },
-    "v1Notes": "A v1 suporta uma única camada com rotação diária ou semanal. Precisa de plantão primário + secundário? Use políticas de escalonamento — cada agenda representa uma rotação."
+    "v1Notes": "Uma pessoa fica de plantão por vez, com rotação diária ou semanal. Outra agenda pode assumir fora do horário de plantão. Para acionar uma segunda pessoa quando a primeira não responde, adicione uma etapa a uma política de escalonamento.",
+    "until": "Até {{when}}",
+    "then": "depois {{name}}",
+    "nobody": "Ninguém",
+    "calendarLabel": "Calendário de plantão",
+    "override": "{{name}} (substituição)",
+    "takesOverFrom": "Assume depois de {{name}}",
+    "takesOverHint": "Este calendário mostra a rotação inteira, 24 horas por dia. Para saber quem é acionado, veja o calendário da agenda que esta substitui.",
+    "offHours": "Fora desse horário: {{name}}"
   },
   "form": {
     "create": "Criar agenda de plantão",
@@ -83,7 +93,24 @@
     "userUidsHelp": "O primeiro usuário fica de plantão a partir de start_at; as rotações seguintes descem pela lista.",
     "submit": "Salvar",
     "cancel": "Cancelar",
-    "startAtWarning": "Alterar a época da rotação muda quem está de plantão neste momento."
+    "startAtWarning": "Alterar a época da rotação muda quem está de plantão neste momento.",
+    "hours": "Horário de plantão",
+    "hoursAlways": "Sempre",
+    "hoursCertain": "Certos horários",
+    "hoursFrom": "Das",
+    "hoursTo": "Às",
+    "hoursHelp": "Um fim anterior ou igual ao início cai no dia seguinte.",
+    "hoursAdd": "Adicionar horário",
+    "hoursRemove": "Remover este horário",
+    "hoursNoDay": "Escolha pelo menos um dia.",
+    "offHours": "Fora desse horário",
+    "offHoursNobody": "Ninguém, o acionamento espera",
+    "offHoursNobodyHelp": "Um incidente ainda aberto e não reconhecido aciona quando o horário recomeça.",
+    "week": "Uma semana",
+    "weekNobody": "Horas sem ninguém nesta semana: {{hours}}. Um acionamento espera até o horário recomeçar.",
+    "weekCovered": "Há alguém de plantão a semana toda.",
+    "weekNoMembers": "Adicione membros para ver a semana.",
+    "weekUnavailable": "Não é possível mostrar a semana com estes valores."
   },
   "toast": {
     "updated": "Agenda atualizada.",
@@ -103,7 +130,8 @@
     "invalidRotation": "A rotação deve ser diária ou semanal.",
     "noUsers": "Adicione ao menos um usuário à rotação.",
     "notYetActive": "A agenda ainda não começou.",
-    "generic": "Falha ao salvar a agenda."
+    "generic": "Falha ao salvar a agenda.",
+    "deleteFailed": "Não foi possível excluir a agenda."
   },
   "override": {
     "title": "Adicionar uma substituição",

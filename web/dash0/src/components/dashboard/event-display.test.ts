@@ -223,6 +223,7 @@ describe("EVENT_TYPE_REGISTRY pins the binding emoji per event type", () => {
     ["incident.reopened", "🔁"],
     ["incident.escalated", "⚠️"],
     ["incident.escalation_failed", "❌"],
+    ["incident.escalation_waiting", "⏳"],
     ["incident.resolved", "🟢"],
     ["incident.acknowledged", "✅"],
     ["incident.unacknowledged", "↩️"],

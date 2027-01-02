@@ -947,7 +947,8 @@
         "schedule_empty": "O passo {{step}} visa uma escala sem ninguém",
         "schedule_not_started": "O passo {{step}} visa uma escala que ainda não começou",
         "integration_off": "O passo {{step}} visa uma ligação eliminada ou desativada",
-        "severity_skips_people": "O passo {{step}} salta as pessoas: a sua severidade não tem canal pessoal"
+        "severity_skips_people": "O passo {{step}} salta as pessoas: a sua severidade não tem canal pessoal",
+        "schedule_off_hours": "Passo {{step}}: fora do horário da escala não há ninguém de piquete, a chamada espera"
       }
     },
     "retentionWarning": "Parte do registo de auditoria deste período já foi eliminada: os eventos de auditoria são mantidos durante {{days}} dias, não resta nada anterior a {{date}}. O pacote vai indicá-lo.",

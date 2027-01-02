@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { apiErrorText } from "@/lib/on-call";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { ArrowLeft } from "lucide-react";
 
@@ -44,13 +45,15 @@ function NewOnCallSchedulePage() {
           values.rotationType === "weekly" ? values.handoffWeekday : undefined,
         startAt: values.startAt,
         userUids: values.userUids,
+        activeHours: values.activeHours,
+        offHoursScheduleUid: values.offHoursScheduleUid,
       });
       navigate({
         to: "/orgs/$org/on-call/$uid",
         params: { org, uid: created.uid },
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("oncall:errors.generic"));
+      setError(apiErrorText(err, t("oncall:errors.generic")));
     }
   };
 

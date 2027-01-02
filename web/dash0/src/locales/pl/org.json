@@ -969,7 +969,8 @@
         "schedule_empty": "Krok {{step}} wskazuje harmonogram, w którym nikogo nie ma",
         "schedule_not_started": "Krok {{step}} wskazuje harmonogram, który jeszcze się nie rozpoczął",
         "integration_off": "Krok {{step}} wskazuje połączenie, które zostało usunięte lub wyłączone",
-        "severity_skips_people": "Krok {{step}} pomija swoje osoby: jego poziom istotności nie ma kanału osobistego"
+        "severity_skips_people": "Krok {{step}} pomija swoje osoby: jego poziom istotności nie ma kanału osobistego",
+        "schedule_off_hours": "Krok {{step}}: poza godzinami harmonogramu nikt nie jest na dyżurze, powiadomienie czeka"
       }
     },
     "retentionWarning": "Część dziennika audytu z tego okresu została już usunięta: zdarzenia audytu są przechowywane przez {{days}} dni, więc nie zostało nic starszego niż {{date}}. Pakiet będzie o tym informował.",

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { apiErrorText } from "@/lib/on-call";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
@@ -60,6 +61,8 @@ function EditOnCallSchedulePage() {
     handoffWeekday: schedule.handoffWeekday ?? 0,
     startAt: schedule.startAt,
     userUids: schedule.userUids ?? [],
+    activeHours: schedule.activeHours ?? null,
+    offHoursScheduleUid: schedule.offHoursScheduleUid ?? null,
   };
 
   const handleSubmit = async (values: OnCallScheduleFormValues) => {
@@ -75,6 +78,8 @@ function EditOnCallSchedulePage() {
           values.rotationType === "weekly" ? values.handoffWeekday : undefined,
         startAt: values.startAt,
         userUids: values.userUids,
+        activeHours: values.activeHours,
+        offHoursScheduleUid: values.offHoursScheduleUid,
       });
       toast.success(t("oncall:toast.updated"));
       navigate({
@@ -83,9 +88,7 @@ function EditOnCallSchedulePage() {
         replace: true,
       });
     } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : t("oncall:toast.updateFailed"),
-      );
+      setSubmitError(apiErrorText(err, t("oncall:toast.updateFailed")));
     }
   };
 
@@ -114,8 +117,12 @@ function EditOnCallSchedulePage() {
         </CardHeader>
         <CardContent>
           <OnCallScheduleForm
+            // Start again from the values of the server when they are newer than
+            // the cached ones, and only then: a mere refetch keeps the edits.
+            key={schedule.updatedAt}
             mode="edit"
             org={org}
+            scheduleUid={uid}
             initialValues={initialValues}
             onSubmit={handleSubmit}
             onCancel={() =>
