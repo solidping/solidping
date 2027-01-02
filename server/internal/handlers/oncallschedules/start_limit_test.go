@@ -30,13 +30,18 @@ func TestStartTooOldIsRefused(t *testing.T) {
 	setup.request(t, http.MethodPost, schedulesPath+"/preview", draft("Old", users, oldEnough), http.StatusOK, nil)
 	setup.request(t, http.MethodPost, schedulesPath, draft("Old", users, oldEnough), http.StatusCreated, nil)
 
+	// Read back rather than taken from the setup: the database keeps microseconds,
+	// and the clock of Linux has nanoseconds.
+	before, err := setup.svc.GetScheduleByUID(t.Context(), setup.acme.org.UID, setup.acme.schedule.UID)
+	r.NoError(err)
+
 	schedulePath := schedulesPath + "/" + setup.acme.schedule.UID
 	body := setup.request(t, http.MethodPatch, schedulePath, tooOld, http.StatusBadRequest, nil)
 	r.Contains(body, "startAt must be less than 10 years ago")
 
 	saved, err := setup.svc.GetScheduleByUID(t.Context(), setup.acme.org.UID, setup.acme.schedule.UID)
 	r.NoError(err)
-	r.True(saved.StartAt.Equal(setup.acme.schedule.StartAt), "a refused update changes nothing")
+	r.True(saved.StartAt.Equal(before.StartAt), "a refused update changes nothing")
 }
 
 func TestRepeatedDayIsRefusedOverTheAPI(t *testing.T) {
