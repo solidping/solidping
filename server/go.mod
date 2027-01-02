@@ -31,7 +31,7 @@ require (
 	github.com/crewjam/saml v0.6.5
 	github.com/dlclark/regexp2/v2 v2.20.0
 	github.com/docker/go-units v0.5.0
-	github.com/dop251/goja v0.0.0-20270101215057-4d463052826b
+	github.com/dop251/goja v0.0.0-20270101231914-ac483033daac
 	github.com/dustin/go-humanize v1.1.0
 	github.com/eclipse/paho.mqtt.golang v1.5.2
 	github.com/emersion/go-msgauth v0.7.3
@@ -71,7 +71,7 @@ require (
 	github.com/moby/moby/api v1.57.1
 	github.com/moby/moby/client v0.6.4
 	github.com/oapi-codegen/oapi-codegen/v2 v2.9.0
-	github.com/oapi-codegen/runtime v1.11.0
+	github.com/oapi-codegen/runtime v1.11.1
 	github.com/ohler55/ojg v1.28.10
 	github.com/pires/go-proxyproto v0.16.0
 	github.com/pkg/sftp v1.13.13
