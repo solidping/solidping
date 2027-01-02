@@ -104,13 +104,24 @@ func (s *PagerDutySender) Send(ctx context.Context, _ *jobdef.JobContext, payloa
 		// exactly. It MUST be explicit: the default branch below is `trigger`,
 		// which would re-open a resolved incident on an ack.
 		return s.acknowledge(ctx, settings, payload)
-	case eventTypeIncidentEscalated, eventTypeIncidentComment, eventTypeIncidentUnacknowledged,
+	case eventTypeIncidentEscalated:
+		// A step that targets this integration may be the first thing PagerDuty
+		// hears about the incident, so it pages. When PagerDuty already has the
+		// incident, the shared dedup_key groups both alerts. The other
+		// escalation event only reaches channels that got the `trigger` when the
+		// incident opened. A late job must not re-open a resolved incident.
+		if !payload.FromEscalationStep || payload.Incident.ResolvedAt != nil {
+			return nil
+		}
+
+		return s.trigger(ctx, settings, payload)
+	case eventTypeIncidentComment, eventTypeIncidentUnacknowledged,
 		// A reminder is never fanned out to PagerDuty (NotifiesReminders is
 		// false); should one arrive anyway, re-triggering adds nothing.
 		eventTypeIncidentReminder:
 		// Events API v2 has no note/annotation concept, and a `trigger` call
 		// reusing an already-resolved incident's dedup_key would RE-OPEN it.
-		// A comment or an escalation must therefore send NOTHING at all — not
+		// A comment must therefore send NOTHING at all — not
 		// even a best-effort annotation, since this API simply cannot express
 		// one. This drop is deliberate and load-bearing: see spec 2026-08-19-02.
 		//
