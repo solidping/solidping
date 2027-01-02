@@ -193,6 +193,10 @@ func describePostmortemEvent(event *models.Event, names map[string]string) strin
 
 	switch event.EventType { //nolint:exhaustive // every other type is left out of the post-mortem
 	case models.EventTypeIncidentCreated:
+		if name, _ := event.Payload[payloadKeyAlertSourceName].(string); name != "" {
+			return "Incident opened by an alert of " + oneLine(name)
+		}
+
 		if source, _ := event.Payload[payloadKeySource].(string); source == models.IncidentSourceDeclared {
 			return "Incident declared" + byWho + viaSuffix(event)
 		}
@@ -235,6 +239,14 @@ func waitingLine(event *models.Event) string {
 }
 
 func resolvedLine(event *models.Event, byWho string) string {
+	if name, _ := event.Payload[payloadKeyAlertSourceName].(string); name != "" {
+		if kind, _ := event.Payload[keyResolutionType].(string); kind == models.ResolutionTypeSourceRemoved {
+			return "Closed: the alert source " + oneLine(name) + " was deleted or disabled"
+		}
+
+		return "Resolved: " + oneLine(name) + " announced the end of the alert"
+	}
+
 	line := "Resolved" + byWho + viaSuffix(event)
 	if kind, _ := event.Payload[keyResolutionType].(string); kind == models.ResolutionTypeAuto {
 		line = "Resolved automatically: the check recovered"

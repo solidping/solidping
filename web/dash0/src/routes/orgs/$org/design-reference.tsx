@@ -2600,7 +2600,13 @@ function ButtonsBadgesSection() {
           What an incident is <em>about</em> (spec 2026-09-27-02):{" "}
           <strong>Down</strong> (red, an outage), <strong>Degraded</strong>{" "}
           (amber, intermittence or latency) and <strong>SLO burn</strong>{" "}
-          (violet, an error-budget burn alert). Kind and state read
+          (violet, an error-budget burn alert). An incident that another tool
+          opened (spec 2027-01-02-02) reads <strong>Alert</strong> (blue):
+          pass{" "}
+          <code className="mx-1 rounded bg-muted px-1 py-0.5 text-xs">
+            incidentLook(incident)
+          </code>
+          . Kind and state read
           independently: an active incident gets a tinted fill and border, a
           resolved one a transparent fill and a neutral border while the icon
           and label keep the kind colour. A missing or unknown kind renders as
@@ -2616,11 +2622,11 @@ function ButtonsBadgesSection() {
         <ExampleRow
           preview={
             <div
-              className="grid grid-cols-3 gap-2"
+              className="grid grid-cols-2 gap-2 sm:grid-cols-4"
               data-testid="incident-kind-chip-matrix"
             >
               {(["active", "resolved"] as const).map((state) =>
-                (["check", "degraded", "slo_burn"] as const).map((kind) => (
+                (["check", "degraded", "slo_burn", "alert"] as const).map((kind) => (
                   <IncidentKindChip
                     key={`${state}-${kind}`}
                     kind={kind}
@@ -2630,7 +2636,7 @@ function ButtonsBadgesSection() {
               )}
             </div>
           }
-          importLine={`import { IncidentKindChip } from "@/components/shared/incident-kind-chip";\n\n<IncidentKindChip kind={incident.kind} state={incident.state} />`}
+          importLine={`import { IncidentKindChip } from "@/components/shared/incident-kind-chip";\n\n<IncidentKindChip kind={incidentLook(incident)} state={incident.state} />`}
         />
 
         <h3 className="text-sm font-medium">Quiet incident badge</h3>
@@ -2654,7 +2660,7 @@ function ButtonsBadgesSection() {
           it twice. The colour follows the kind, one step lighter than the
           chip&apos;s fill so the chip stays the stronger element on top of it:
           light red for an outage, light amber for a degraded check, light
-          violet for an SLO burn. A resolved row keeps the card&apos;s own
+          violet for an SLO burn, light blue for an alert. A resolved row keeps the card&apos;s own
           background — the tint is the whole signal.{" "}
           <code className="mx-1 rounded bg-muted px-1 py-0.5 text-xs">
             incidentRowClass

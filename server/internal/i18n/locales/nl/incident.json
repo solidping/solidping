@@ -23,6 +23,7 @@
     "recovered": "Hersteld",
     "checkDeleted": "Check verwijderd",
     "checkDisabled": "Check uitgeschakeld",
+    "sourceRemoved": "Bron verwijderd",
     "escalated": "Geëscaleerd",
     "reopened": "Heropend",
     "comment": "Opmerking",
@@ -101,6 +102,10 @@
     "disabledTitle": "{check} is uitgeschakeld",
     "disabledPreheader": "{check} is uitgeschakeld, dus het incident is gesloten.",
     "disabledBody": "De check is uitgeschakeld, dus dit incident is gesloten. Dat betekent niet dat het probleem is opgelost.",
+    "sourceRemovedSubject": "{check} is gesloten, de alertbron is verwijderd",
+    "sourceRemovedTitle": "{check} is gesloten",
+    "sourceRemovedPreheader": "De alertbron van {check} is verwijderd of uitgeschakeld, dus het incident is gesloten.",
+    "sourceRemovedBody": "De alertbron is verwijderd of uitgeschakeld, dus dit incident is gesloten. De alert is niet per se voorbij.",
     "closedQuietBody": "Dat betekent niet dat het probleem is opgelost.",
     "textTitle": "{check} is hersteld",
     "textBody": "Het incident voor {check} is opgelost."

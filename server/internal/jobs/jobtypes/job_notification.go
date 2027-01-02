@@ -303,7 +303,8 @@ func (r *NotificationJobRun) buildPayload(
 		// 2026-10-12-15). Nil when none is known.
 		Regions: resolveRegionInfo(ctx, jctx, log, incident),
 		// What a declared incident covers (spec 2026-12-07-01). Nil otherwise.
-		Targets: resolveIncidentTargets(ctx, jctx, log, incident),
+		Targets:     resolveIncidentTargets(ctx, jctx, log, incident),
+		AlertSource: resolveAlertSource(ctx, jctx, log, incident),
 		// Stable across retries of this delivery (spec 2026-10-18-02).
 		EventKey: rootJobUID(ctx, jctx),
 		// What earlier attempts of this delivery already served.
@@ -617,4 +618,35 @@ func resolveIncidentTargets(
 	}
 
 	return targets
+}
+
+// resolveAlertSource names the alert source that opened the incident, deleted
+// or not, nil for any other incident. Best-effort: a lookup failure sends the
+// notification with the UID alone.
+func resolveAlertSource(
+	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger, incident *models.Incident,
+) *notifications.AlertSource {
+	sourceUID := incident.AlertSourceUID()
+	if sourceUID == "" {
+		return nil
+	}
+
+	out := &notifications.AlertSource{UID: sourceUID}
+
+	sources, err := jctx.DBService.ListChannelsByUIDsIncludingDeleted(
+		ctx, incident.OrganizationUID, []string{sourceUID})
+	if err != nil {
+		log.WarnContext(ctx, "Failed to load the alert source of an incident", "error", err)
+
+		return out
+	}
+
+	for _, source := range sources {
+		out.Name = source.Name
+		if source.Slug != nil {
+			out.Slug = *source.Slug
+		}
+	}
+
+	return out
 }

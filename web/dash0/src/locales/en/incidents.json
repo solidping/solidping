@@ -32,7 +32,8 @@
   "kind": {
     "check": "Down",
     "degraded": "Degraded",
-    "slo_burn": "SLO burn"
+    "slo_burn": "SLO burn",
+    "alert": "Alert"
   },
   "noIncidentsOfKind": {
     "check": "No down incidents",
@@ -217,7 +218,9 @@
       "telegram": "Telegram",
       "email": "email",
       "phone": "phone"
-    }
+    },
+    "resolvedAlertEnded": "{{name}} announced the end of the alert",
+    "resolvedSourceRemoved": "Closed because the alert source was deleted or disabled"
   },
   "eventLog": {
     "title": "Event Log",
@@ -556,5 +559,15 @@
     "ackInternal": "Acknowledging is internal: your status page is unchanged.",
     "alsoResolveIncident": "Also resolve incident #{{number}}",
     "resolveIncidentFailed": "The publication is resolved, but resolving the incident failed."
+  },
+  "alerts": {
+    "title": "Alerts",
+    "description": "The last list the tool sent.",
+    "truncated": "The first {{shown}} of {{total}} alerts.",
+    "openIn": "Open in {{name}}",
+    "openAlert": "Open the alert",
+    "firing": "Firing",
+    "ended": "Ended",
+    "clearFilter": "Show the incidents of every source"
   }
 }

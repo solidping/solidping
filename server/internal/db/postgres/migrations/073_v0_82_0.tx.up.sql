@@ -4,6 +4,7 @@
 --   SECTION: component-subscriptions   status_page_subscriber.component_uids, incident_publications.audience_everyone
 --            (spec 2027-01-01-07)
 --   SECTION: on-call-hours        the hours of an on-call schedule, and the one that takes over (spec 2027-01-01-08)
+--   SECTION: alert-sources   incidents.integration_uid, incidents.alert_key (spec 2027-01-02-02)
 
 -- ==========================================================================
 -- SECTION: heartbeat-schedule
@@ -48,3 +49,16 @@ alter table on_call_schedules add constraint on_call_schedules_off_hours_check
 
 comment on column on_call_schedules.active_hours is 'Hours the schedule covers, as a list of {days, from, to} on the clock of its timezone. Days: 0 (Mon) to 6 (Sun). NULL: always.';
 comment on column on_call_schedules.off_hours_schedule_uid is 'The schedule that answers outside active_hours. NULL: nobody, and the page waits for the next opening.';
+
+-- ==========================================================================
+-- SECTION: alert-sources
+-- ==========================================================================
+alter table incidents add column if not exists integration_uid uuid
+  references integrations(uid) on delete set null;
+alter table incidents add column if not exists alert_key text;
+create unique index if not exists uq_active_alert_incident
+  on incidents (integration_uid, alert_key)
+  where state = 1 and integration_uid is not null and deleted_at is null;
+
+comment on column incidents.integration_uid is 'Alert source (integration of type alerts) that opened the incident. NULL: opened by a check or by a person.';
+comment on column incidents.alert_key is 'Identifier the tool gives to the alert, which links its end to its start. Over 200 bytes it is stored as sha256:<hex>. NULL without integration_uid.';

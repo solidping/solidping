@@ -23,6 +23,7 @@
     "recovered": "Rétabli",
     "checkDeleted": "Contrôle supprimé",
     "checkDisabled": "Contrôle désactivé",
+    "sourceRemoved": "Source retirée",
     "escalated": "Escaladé",
     "reopened": "Rouvert",
     "comment": "Commentaire",
@@ -101,6 +102,10 @@
     "disabledTitle": "Le contrôle {check} a été désactivé",
     "disabledPreheader": "Le contrôle {check} a été désactivé, son incident a donc été clos.",
     "disabledBody": "Le contrôle a été désactivé, cet incident a donc été clos. Il n'est pas forcément rétabli.",
+    "sourceRemovedSubject": "{check} : incident clos, sa source d'alertes n'existe plus",
+    "sourceRemovedTitle": "L'incident {check} a été clos",
+    "sourceRemovedPreheader": "La source d'alertes de {check} a été supprimée ou désactivée, l'incident a donc été clos.",
+    "sourceRemovedBody": "La source d'alertes a été supprimée ou désactivée, cet incident a donc été clos. L'alerte n'est pas forcément terminée.",
     "closedQuietBody": "Cela ne veut pas dire que le service est rétabli.",
     "textTitle": "Rétablissement de {check}",
     "textBody": "L'incident de {check} est résolu."

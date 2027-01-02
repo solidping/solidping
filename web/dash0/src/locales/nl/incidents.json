@@ -32,7 +32,8 @@
   "kind": {
     "check": "Down",
     "degraded": "Verminderd",
-    "slo_burn": "SLO-verbruik"
+    "slo_burn": "SLO-verbruik",
+    "alert": "Melding"
   },
   "noIncidentsOfKind": {
     "check": "Geen incidenten van het type down",
@@ -217,7 +218,9 @@
       "telegram": "Telegram",
       "email": "e-mail",
       "phone": "telefoon"
-    }
+    },
+    "resolvedAlertEnded": "{{name}} heeft het einde van de alert gemeld",
+    "resolvedSourceRemoved": "Gesloten omdat de alertbron is verwijderd of uitgeschakeld"
   },
   "eventLog": {
     "title": "Gebeurtenissenlog",
@@ -556,5 +559,15 @@
     "ackInternal": "Bevestigen is intern: je statuspagina verandert niet.",
     "alsoResolveIncident": "Ook incident #{{number}} oplossen",
     "resolveIncidentFailed": "De publicatie is opgelost, maar het oplossen van het incident is mislukt."
+  },
+  "alerts": {
+    "title": "Meldingen",
+    "description": "De laatste lijst die de tool heeft gestuurd.",
+    "truncated": "De eerste {{shown}} van {{total}} meldingen.",
+    "openIn": "Openen in {{name}}",
+    "openAlert": "De melding openen",
+    "firing": "Actief",
+    "ended": "Beëindigd",
+    "clearFilter": "Incidenten van alle bronnen tonen"
   }
 }

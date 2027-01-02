@@ -53,8 +53,9 @@ func listIntegrationsDef() ToolDefinition {
 		InputSchema: objectSchema(map[string]any{
 			schemaKeyType: stringProp(
 				"Filter by integration type. Allowed: slack, slack-webhook, webhook, email, " +
-					"msteams, msteams-bot. Example: \"slack\". (\"msteams\" is the one-way Teams " +
-					"Workflow webhook; \"msteams-bot\" is the two-way Teams bot.)",
+					"msteams, msteams-bot, alerts. Example: \"slack\". (\"msteams\" is the one-way Teams " +
+					"Workflow webhook; \"msteams-bot\" is the two-way Teams bot; \"alerts\" receives the " +
+					"alerts of another tool.)",
 			),
 		}, nil),
 		OutputSchema: dataOutputSchema(
@@ -90,7 +91,7 @@ func createIntegrationDef() ToolDefinition {
 			"least the user role in the organization.",
 		InputSchema: objectSchema(map[string]any{
 			schemaKeyType: stringProp(
-				"Integration type. Allowed: webhook, email, msteams. Example: \"webhook\". " +
+				"Integration type. Allowed: webhook, email, msteams, alerts. Example: \"webhook\". " +
 					"(\"slack\" and \"msteams-bot\" are both rejected here — they carry a " +
 					"provider-side identity that must be proven, not asserted, so they are " +
 					"created by their own install flows in the dashboard.)",
@@ -104,7 +105,9 @@ func createIntegrationDef() ToolDefinition {
 				"Type-specific settings. For webhook: {\"url\":\"https://...\"}. " +
 					"Slack cannot be created here — Slack integrations are installed via the " +
 					"dashboard OAuth flow only, and creating type \"slack\" through this tool is rejected. " +
-					"For email: {\"to\":\"oncall@example.com\"}.",
+					"For email: {\"to\":\"oncall@example.com\"}. " +
+					"For alerts (receives the alerts of another tool): {} or " +
+					"{\"escalationPolicyUid\":\"…\"}; the server makes the token.",
 			),
 		}, []string{schemaKeyType, schemaKeyName}),
 		OutputSchema: integrationOutputSchema(),

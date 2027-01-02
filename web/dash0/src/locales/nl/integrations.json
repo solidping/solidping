@@ -393,7 +393,8 @@
     "msteams-bot": "Teams-bot in twee richtingen: alerts, commando’s met @vermelding en incidentupdates in threads",
     "a2a": "Geef incidenten aan een AI-agent die ze onderzoekt",
     "otlp-logs": "Stuur het auditlog door als OpenTelemetry-logs (Grafana, Datadog, Elastic, elke Collector)",
-    "syslog": "Stuur het auditlog door als syslog naar een eigen SIEM (Wazuh, Graylog, rsyslog, QRadar)"
+    "syslog": "Stuur het auditlog door als syslog naar een eigen SIEM (Wazuh, Graylog, rsyslog, QRadar)",
+    "alerts": "Opent een incident voor elke alert van Alertmanager, Grafana, Datadog, OpenObserve of een script"
   },
   "sms": {
     "title": "Sms en bellen",
@@ -546,7 +547,8 @@
     "phone": "Telefoon (sms)",
     "slackDm": "Slack-privébericht",
     "discordDm": "Discord-privébericht",
-    "webpush": "Browserpush"
+    "webpush": "Browserpush",
+    "alerts": "Inkomende alerts"
   },
   "webPushButton": {
     "enable": "Browsermeldingen inschakelen",
@@ -645,5 +647,36 @@
     "partial_one": "{{count}} check is niet gewijzigd",
     "partial_other": "{{count}} checks zijn niet gewijzigd",
     "failed": "Kan de integratie niet aan de checks toevoegen"
+  },
+  "alertSource": {
+    "policy": "Escalatiebeleid",
+    "policyOrg": "Beleid van de organisatie",
+    "policyDeleted": "Verwijderd beleid: dat van de organisatie wordt gebruikt",
+    "policyHelp": "Wie de alerts van deze bron oproepen. Twee teams met twee beleidsregels hebben twee bronnen nodig.",
+    "enabledHelp": "Een uitgeschakelde bron weigert alerts, en uitschakelen sluit de open incidenten ervan.",
+    "title": "Stuur je alerts hierheen",
+    "description": "Elke alert van de andere tool opent een incident, en het einde ervan sluit het.",
+    "address": "Adres",
+    "token": "Token",
+    "tokenHidden": "Alleen een beheerder kan het token lezen.",
+    "other": "Andere tool",
+    "alertmanagerNote": "Behoud group_by: zonder delen alle alerts van de route één incident.",
+    "grafanaSteps": "Maak een contactpunt van het type Webhook. Plak het adres in \"URL\" en het token in \"Authorization Header, Credentials\".",
+    "grafanaNote": "De knop \"Test\" van Grafana opent een echt incident dat niemand sluit: los het zelf op.",
+    "datadogSteps": "Maak in de integratie Webhooks een webhook met het adres, deze inhoud en deze aangepaste headers.",
+    "datadogPayload": "Inhoud (payload)",
+    "datadogHeaders": "Aangepaste headers",
+    "datadogNote": "Voeg daarna @webhook- en de naam van de webhook toe aan het bericht van je monitors.",
+    "openobserveSteps": "Maak een sjabloon van het type Web Hook met deze inhoud en daarna een bestemming die het gebruikt: methode POST, het adres en deze header.",
+    "openobserveTemplate": "Sjabloon",
+    "openobserveHeader": "HTTP-header",
+    "openobserveNote": "OpenObserve meldt het einde van een alert alleen als \"Notify on recovery\" in de alert aanstaat. De optie staat standaard uit, bestaat sinds versie 1.1.0 en wordt geweigerd bij realtime alerts. Zonder deze optie moet een persoon het incident oplossen.",
+    "otherNote": "Stuur \"status\": \"resolved\" met dezelfde groupKey om het incident te sluiten.",
+    "lastTitle": "Laatste alert",
+    "lastFailed": "De incidenten konden niet worden geladen.",
+    "none": "Nog geen alert ontvangen",
+    "all": "Alle incidenten van deze bron bekijken",
+    "nobodyTold": "Niemand zou iets horen: de organisatie heeft geen standaardkanaal, en noch deze bron noch de organisatie heeft een escalatiebeleid.",
+    "deleteBody": "Het adres antwoordt niet meer en de open incidenten ervan worden gesloten. Deze actie kan niet ongedaan worden gemaakt."
   }
 }

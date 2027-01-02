@@ -2610,6 +2610,7 @@ type ListIncidentsOptions struct {
 	CheckUIDs      []string
 	CheckGroupUID  string
 	MemberCheckUID string
+	IntegrationUID string   // Only the incidents this alert source opened
 	States         []string // "active", "resolved"
 	Kinds          []string // models.IncidentKind*; empty means every kind
 	Since          *time.Time
@@ -2675,8 +2676,12 @@ type IncidentResponse struct {
 	// without being told which it is looking at.
 	Kind string `json:"kind"`
 	// Source says who opened it: `check` (the check pipeline) or `declared`
-	// (a human, spec 2026-11-29-04). A declared incident may have no checkUid.
+	// (a human, spec 2026-11-29-04, or an alert source: alertSource is then
+	// set). A declared incident may have no checkUid.
 	Source string `json:"source"`
+	// AlertSource is the alert source that opened the incident (spec
+	// 2027-01-02-02). Null when a check or a person opened it.
+	AlertSource *AlertSourceResponse `json:"alertSource"`
 	// Severity is set on declared incidents only: critical | major | minor.
 	Severity string `json:"severity,omitempty"`
 	// Postmortem is the markdown post-mortem. Only the detail endpoint
@@ -3032,6 +3037,7 @@ func buildListIncidentsFilter(orgUID string, opts *ListIncidentsOptions) *models
 		CheckUIDs:       opts.CheckUIDs,
 		CheckGroupUID:   opts.CheckGroupUID,
 		MemberCheckUID:  opts.MemberCheckUID,
+		IntegrationUID:  opts.IntegrationUID,
 		Since:           opts.Since,
 		Until:           opts.Until,
 		HideSuppressed:  opts.HideSuppressed,
@@ -3190,6 +3196,7 @@ func (s *Service) ListIncidents(
 	}
 
 	s.applyTargets(ctx, org.UID, incidents, responses)
+	s.applyAlertSources(ctx, org.UID, incidents, responses)
 
 	response.Pagination.Cursor = nextListCursor(incidents, hasMore, opts)
 
@@ -3272,6 +3279,7 @@ func (s *Service) GetIncident(
 	response.AcknowledgedByActor = s.resolveAckActor(ctx, org.UID, incident)
 
 	s.applyTargets(ctx, org.UID, []*models.Incident{incident}, []*IncidentResponse{&response})
+	s.applyAlertSources(ctx, org.UID, []*models.Incident{incident}, []*IncidentResponse{&response})
 
 	s.loadIncidentAttachments(ctx, org.UID, incident, &response)
 

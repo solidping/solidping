@@ -23,6 +23,7 @@
     "recovered": "Ripristinato",
     "checkDeleted": "Controllo eliminato",
     "checkDisabled": "Controllo disattivato",
+    "sourceRemoved": "Fonte rimossa",
     "escalated": "In escalation",
     "reopened": "Riaperto",
     "comment": "Commento",
@@ -101,6 +102,10 @@
     "disabledTitle": "{check} è stato disattivato",
     "disabledPreheader": "{check} è stato disattivato, quindi il suo incidente è stato chiuso.",
     "disabledBody": "Il controllo è stato disattivato, quindi questo incidente è stato chiuso. Non è detto che si sia ripristinato.",
+    "sourceRemovedSubject": "{check}: incidente chiuso, la fonte di avvisi non esiste più",
+    "sourceRemovedTitle": "{check} è stato chiuso",
+    "sourceRemovedPreheader": "La fonte di avvisi di {check} è stata eliminata o disattivata, quindi l'incidente è stato chiuso.",
+    "sourceRemovedBody": "La fonte di avvisi è stata eliminata o disattivata, quindi questo incidente è stato chiuso. L'avviso non è necessariamente terminato.",
     "closedQuietBody": "Non è detto che si sia ripristinato.",
     "textTitle": "{check} si è ripristinato",
     "textBody": "L'incidente di {check} è stato risolto."

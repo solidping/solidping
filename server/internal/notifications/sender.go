@@ -96,6 +96,9 @@ type Payload struct {
 	// (spec 2026-12-07-01), named at send time. Nil for every other incident.
 	// Senders render them through TargetsLine; the webhook carries them all.
 	Targets []IncidentTarget
+	// AlertSource is the alert source that opened the incident (spec
+	// 2027-01-02-02). Nil otherwise.
+	AlertSource *AlertSource
 	// ReminderSeq is the 1-based number of an `incident.reminder` (spec
 	// 2026-10-12-16), printed as "reminder 3". Zero for every other event.
 	ReminderSeq int

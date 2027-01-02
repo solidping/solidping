@@ -32,7 +32,8 @@
   "kind": {
     "check": "Caído",
     "degraded": "Degradado",
-    "slo_burn": "Consumo SLO"
+    "slo_burn": "Consumo SLO",
+    "alert": "Alerta"
   },
   "noIncidentsOfKind": {
     "check": "No hay incidentes de caída",
@@ -217,7 +218,9 @@
       "telegram": "Telegram",
       "email": "correo",
       "phone": "teléfono"
-    }
+    },
+    "resolvedAlertEnded": "{{name}} anunció el fin de la alerta",
+    "resolvedSourceRemoved": "Cerrado porque se eliminó o se desactivó la fuente de alertas"
   },
   "eventLog": {
     "title": "Registro de eventos",
@@ -556,5 +559,15 @@
     "ackInternal": "Reconocer es interno: su página de estado no cambia.",
     "alsoResolveIncident": "Resolver también la incidencia n.º {{number}}",
     "resolveIncidentFailed": "La publicación está resuelta, pero falló la resolución de la incidencia."
+  },
+  "alerts": {
+    "title": "Alertas",
+    "description": "La última lista que envió la herramienta.",
+    "truncated": "Las primeras {{shown}} de {{total}} alertas.",
+    "openIn": "Abrir en {{name}}",
+    "openAlert": "Abrir la alerta",
+    "firing": "Activa",
+    "ended": "Terminada",
+    "clearFilter": "Mostrar los incidentes de todas las fuentes"
   }
 }

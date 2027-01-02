@@ -346,6 +346,8 @@ func incidentOutputProps() map[string]any {
 		propTitle:            stringProp("Custom title, when one was set."),
 		schemaKeyDescription: stringProp("Custom description, when one was set."),
 		schemaKeyCheck:       objectProp("Underlying check, when requested with with=check."),
+		"alertSource": objectProp("Alert source (integration of type alerts) that opened the incident: " +
+			"{uid, slug, name}. Null when a check or a person opened it."),
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
@@ -42,7 +43,8 @@ func TestComponentSubscriptionsMigrationPostgres(t *testing.T) {
 
 		r.NoError(svc.db.NewRaw(`select count(*) from information_schema.columns
 			where (table_name, column_name) in
-				(('status_page_subscriber', 'component_uids'), ('incident_publications', 'audience_everyone'))`).
+				(('status_page_subscriber', 'component_uids'), ('incident_publications', 'audience_everyone'),
+				('incidents', 'integration_uid'), ('incidents', 'alert_key'))`).
 			Scan(ctx, &count))
 
 		return count
@@ -64,7 +66,18 @@ func TestComponentSubscriptionsMigrationPostgres(t *testing.T) {
 		(uid, organization_uid, status_page_uid, public_title) values (?, ?, ?, 'Trouble')`, pubUID, org.UID, page.UID)
 	r.NoError(err)
 
+	existing := models.NewIncident(org.UID, "", time.Now(), "Trouble")
+	_, err = svc.db.ExecContext(ctx, `insert into incidents (uid, organization_uid, state, started_at, title)
+		values (?, ?, 1, now(), 'Trouble')`, existing.UID, org.UID)
+	r.NoError(err)
+
 	run("073_v0_82_0.tx.up.sql")
+	r.Equal(4, columns())
+
+	kept, err := svc.GetIncident(ctx, org.UID, existing.UID)
+	r.NoError(err)
+	r.Nil(kept.IntegrationUID, "no existing incident has an alert source")
+	r.Nil(kept.AlertKey)
 
 	subs, err := svc.ListSubscribers(ctx, page.UID)
 	r.NoError(err)
@@ -81,7 +94,7 @@ func TestComponentSubscriptionsMigrationPostgres(t *testing.T) {
 	run("073_v0_82_0.tx.down.sql")
 	r.Zero(columns())
 
-	for _, table := range []string{"status_page_subscriber", "incident_publications"} {
+	for _, table := range []string{"status_page_subscriber", "incident_publications", "incidents"} {
 		var rows int
 
 		r.NoError(svc.db.NewRaw("select count(*) from ?", bun.Ident(table)).Scan(ctx, &rows))

@@ -1,11 +1,14 @@
 package dbcontract
 
 import (
+	"database/sql"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
@@ -257,4 +260,109 @@ func runBulkResults(t *testing.T, fix *fixture) {
 	})
 	must.NoError(err)
 	must.Len(listed.Results, 5)
+}
+
+// runAlertIncidents pins the incidents of an alert source (spec 2027-01-02-02):
+// one open incident per alert, an update that only reaches an open one, and the
+// filter of the list.
+func runAlertIncidents(t *testing.T, fix *fixture) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+	org, sources := addAlertSources(t, svc, "alert-incidents-org")
+	first, second := sources[0], sources[1]
+
+	const key = "disk"
+
+	open := func(source *models.Integration) (*models.Incident, error) {
+		alertKey := key
+		incident := models.NewIncident(org.UID, "", time.Now(), key)
+		incident.Source = models.IncidentSourceDeclared
+		incident.IntegrationUID, incident.AlertKey = &source.UID, &alertKey
+
+		return incident, svc.CreateIncident(ctx, incident)
+	}
+
+	_, err := svc.FindActiveAlertIncident(ctx, first.UID, key)
+	must.ErrorIs(err, sql.ErrNoRows)
+
+	disk, err := open(first)
+	must.NoError(err)
+
+	_, err = open(first)
+	must.True(db.IsUniqueViolation(err), "one open incident per alert, got %v", err)
+
+	_, err = open(second)
+	must.NoError(err, "the key belongs to its source")
+
+	found, err := svc.FindActiveAlertIncident(ctx, first.UID, key)
+	must.NoError(err)
+	must.Equal(disk.UID, found.UID)
+	must.Equal(first.UID, *found.IntegrationUID)
+	must.Equal(key, *found.AlertKey)
+
+	resolved := models.IncidentStateResolved
+	closed, err := svc.UpdateActiveIncident(ctx, disk.UID, &models.IncidentUpdate{State: &resolved})
+	must.NoError(err)
+	must.True(closed)
+
+	closed, err = svc.UpdateActiveIncident(ctx, disk.UID, &models.IncidentUpdate{State: &resolved})
+	must.NoError(err)
+	must.False(closed, "the second end closes nothing")
+
+	again, err := open(first)
+	must.NoError(err, "a closed alert can open again")
+
+	listed, total, err := svc.ListIncidents(ctx, &models.ListIncidentsFilter{
+		OrganizationUID: org.UID, IntegrationUID: first.UID,
+	})
+	must.NoError(err)
+	must.EqualValues(2, total)
+	must.ElementsMatch([]string{disk.UID, again.UID}, []string{listed[0].UID, listed[1].UID})
+}
+
+func addAlertSources(t *testing.T, svc db.Service, slug string) (*models.Organization, []*models.Integration) {
+	t.Helper()
+
+	org := models.NewOrganization(slug, "Acme")
+	require.NoError(t, svc.CreateOrganization(t.Context(), org))
+
+	sources := make([]*models.Integration, 0, 2)
+
+	for _, name := range []string{"first", "second"} {
+		source := models.NewIntegration(org.UID, models.ConnectionTypeAlerts, name)
+		require.NoError(t, svc.CreateChannel(t.Context(), source))
+
+		sources = append(sources, source)
+	}
+
+	return org, sources
+}
+
+// runDeletedAlertSources: the source of an old incident is still named once
+// deleted, and only in its own organization.
+func runDeletedAlertSources(t *testing.T, fix *fixture) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+	org, sources := addAlertSources(t, svc, "deleted-sources-org")
+	uids := []string{sources[0].UID, sources[1].UID, uuid.NewString()}
+
+	must.NoError(svc.DeleteChannel(ctx, sources[0].UID))
+
+	found, err := svc.ListChannelsByUIDsIncludingDeleted(ctx, org.UID, uids)
+	must.NoError(err)
+	must.Len(found, 2)
+
+	found, err = svc.ListChannelsByUIDsIncludingDeleted(ctx, org.UID, nil)
+	must.NoError(err)
+	must.Empty(found)
+
+	found, err = svc.ListChannelsByUIDsIncludingDeleted(ctx, uuid.NewString(), uids)
+	must.NoError(err)
+	must.Empty(found)
 }

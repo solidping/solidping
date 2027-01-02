@@ -4,6 +4,7 @@
 --   SECTION: component-subscriptions   status_page_subscriber.component_uids, incident_publications.audience_everyone
 --            (spec 2027-01-01-07)
 --   SECTION: on-call-hours        the hours of an on-call schedule, and the one that takes over (spec 2027-01-01-08)
+--   SECTION: alert-sources   incidents.integration_uid, incidents.alert_key (spec 2027-01-02-02)
 
 -- ==========================================================================
 -- SECTION: heartbeat-schedule
@@ -39,3 +40,13 @@ alter table on_call_schedules add column off_hours_schedule_uid text -- The sche
   references on_call_schedules(uid) on delete set null
   check (off_hours_schedule_uid is null
      or (active_hours is not null and off_hours_schedule_uid <> uid));
+
+-- ==========================================================================
+-- SECTION: alert-sources
+-- ==========================================================================
+alter table incidents add column integration_uid text
+  references integrations(uid) on delete set null; -- Alert source (integration of type alerts) that opened the incident. NULL: opened by a check or by a person
+alter table incidents add column alert_key text; -- Identifier the tool gives to the alert, which links its end to its start. Over 200 bytes it is stored as sha256:<hex>. NULL without integration_uid
+create unique index if not exists uq_active_alert_incident
+  on incidents (integration_uid, alert_key)
+  where state = 1 and integration_uid is not null and deleted_at is null;

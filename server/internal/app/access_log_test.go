@@ -74,3 +74,24 @@ func TestAccessLogCarriesStatus(t *testing.T) {
 		})
 	}
 }
+
+// TestAccessLogHidesTheQuery: the token of an alert source or of a heartbeat
+// may come in the query string (spec 2027-01-02-02).
+func TestAccessLogHidesTheQuery(t *testing.T) {
+	t.Parallel()
+
+	var out bytes.Buffer
+
+	logger := slog.New(slog.NewTextHandler(&out, nil))
+	handler := accessLogMiddleware(func() *slog.Logger { return logger })(
+		func(http.ResponseWriter, *http.Request) error { return errAccessLogBoom })
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost,
+		"/api/v1/alerts/acme/prometheus-prod?token=spa_secret", nil)
+	req.Header.Set("Authorization", "Bearer spa_secret")
+
+	_ = handler(httptest.NewRecorder(), req)
+
+	require.Contains(t, out.String(), "path=/api/v1/alerts/acme/prometheus-prod")
+	require.NotContains(t, out.String(), "spa_secret")
+}

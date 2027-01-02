@@ -366,6 +366,7 @@ func (s *Service) incidentResponseWithTargets(
 func (s *Service) IncidentResponseFor(ctx context.Context, incident *models.Incident) IncidentResponse {
 	response := incidentToResponse(incident)
 	s.applyTargets(ctx, incident.OrganizationUID, []*models.Incident{incident}, []*IncidentResponse{&response})
+	s.applyAlertSources(ctx, incident.OrganizationUID, []*models.Incident{incident}, []*IncidentResponse{&response})
 
 	return response
 }

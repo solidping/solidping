@@ -1,0 +1,53 @@
+{
+  "receiver": "solidping",
+  "status": "resolved",
+  "alerts": [
+    {
+      "status": "resolved",
+      "labels": {
+        "alertname": "High error rate",
+        "grafana_folder": "acme",
+        "service": "api"
+      },
+      "annotations": {
+        "description": "More than 5 percent of the requests fail",
+        "grafana_state_reason": "Updated",
+        "summary": "The error rate is high"
+      },
+      "startsAt": "2027-01-02T04:40:10Z",
+      "endsAt": "2027-01-02T04:41:10.172949693Z",
+      "generatorURL": "http://localhost:3000/alerting/grafana/r1/view?orgId=1",
+      "fingerprint": "8963a637f8de527b",
+      "silenceURL": "http://localhost:3000/alerting/silence/new?alertmanager=grafana&matcher=__alert_rule_uid__%3Dr1&matcher=service%3Dapi&orgId=1",
+      "dashboardURL": "",
+      "panelURL": "",
+      "ruleUID": "r1",
+      "values": null,
+      "valueString": "[ var='A' labels={} type='math' value=1 ]",
+      "orgId": 1
+    }
+  ],
+  "groupLabels": {
+    "alertname": "High error rate",
+    "grafana_folder": "acme"
+  },
+  "commonLabels": {
+    "alertname": "High error rate",
+    "grafana_folder": "acme",
+    "service": "api"
+  },
+  "commonAnnotations": {
+    "description": "More than 5 percent of the requests fail",
+    "grafana_state_reason": "Updated",
+    "summary": "The error rate is high"
+  },
+  "externalURL": "http://localhost:3000/",
+  "appVersion": "13.4.1",
+  "version": "1",
+  "groupKey": "{}:{alertname=\"High error rate\", grafana_folder=\"acme\"}",
+  "truncatedAlerts": 0,
+  "orgId": 1,
+  "title": "[RESOLVED] High error rate acme (api)",
+  "state": "ok",
+  "message": "**Resolved**\n\nValue: [no value]\nLabels:\n - alertname = High error rate\n - grafana_folder = acme\n - service = api\nAnnotations:\n - description = More than 5 percent of the requests fail\n - grafana_state_reason = Updated\n - summary = The error rate is high\nSource: http://localhost:3000/alerting/grafana/r1/view?orgId=1\nSilence: http://localhost:3000/alerting/silence/new?alertmanager=grafana&matcher=__alert_rule_uid__%3Dr1&matcher=service%3Dapi&orgId=1\n"
+}
