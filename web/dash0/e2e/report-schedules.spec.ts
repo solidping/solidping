@@ -116,6 +116,54 @@ test.describe("Uptime report schedules", () => {
       );
     }
   });
+
+  // Spec 2027-01-02-08. The answer is mocked: 20 real tests would use the
+  // hourly budget of the seeded org for every other test. The real 429 is
+  // covered by TestReportTestSendBudgetRoute.
+  test("shows the message of the server when too many tests were sent", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+    const token = await getAuthToken(page);
+    const headers = { Authorization: `Bearer ${token}` };
+    const title =
+      "Too many test reports in this organization. Try again in 42 minutes.";
+
+    const createResp = await page.request.post(
+      `${API_BASE}/api/v1/orgs/test/report-schedules`,
+      {
+        headers,
+        data: {
+          name: `E2E Test Limit ${Date.now()}`,
+          frequency: "monthly",
+          recipients: [`e2e-test-limit-${Date.now()}@acme.com`],
+        },
+      },
+    );
+    expect(createResp.status()).toBe(201);
+    const { uid } = await createResp.json();
+
+    try {
+      await page.route(`**/report-schedules/${uid}/test`, (route) =>
+        route.fulfill({
+          status: 429,
+          headers: { "Retry-After": "2520" },
+          json: { title, code: "RATE_LIMITED" },
+        }),
+      );
+      await page.goto(`orgs/test/organization/report-schedules/${uid}`);
+      await page.getByTestId("report-test").click();
+
+      const toaster = page.locator("[data-sonner-toaster]");
+      await expect(toaster).toContainText(title);
+      await expect(toaster).not.toContainText("Test report queued");
+    } finally {
+      await page.request.delete(
+        `${API_BASE}/api/v1/orgs/test/report-schedules/${uid}`,
+        { headers },
+      );
+    }
+  });
 });
 
 test.describe("Organization breadcrumb", () => {
