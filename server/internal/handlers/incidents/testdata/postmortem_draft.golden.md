@@ -15,6 +15,9 @@ Checkout takes 30 s; customers complain on the support line.
 - **2026-11-29 09:58 UTC** — Incident declared by @bob (via slack)
 - **2026-11-29 10:01 UTC** — Acknowledged by @alice (via slack)
 - **2026-11-29 10:08 UTC** — Escalated
+- **2026-11-29 10:09 UTC** — Bureau: nobody on call, the page waits until Monday 2026-11-30 09:00 (Europe/Paris)
+- **2026-11-29 10:10 UTC** — Bureau: nobody on call, the page waits until Monday 2026-11-30 08:00 (UTC)
+- **2026-11-29 10:11 UTC** — Bureau: nobody on call, the page waits
 - **2026-11-29 10:18 UTC** — Comment by @bob: Update (identified): the payment provider is rate limiting us
 - **2026-11-29 10:28 UTC** — Published to a status page
 - **2026-11-29 10:38 UTC** — Comment by Bob Martin: web note

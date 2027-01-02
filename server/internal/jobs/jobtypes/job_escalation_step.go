@@ -30,6 +30,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/integrations/twilio"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobsvc"
+	"github.com/fclairamb/solidping/server/internal/oncall"
 	"github.com/fclairamb/solidping/server/internal/webpush"
 )
 
@@ -75,6 +76,9 @@ type EscalationStepJobConfig struct {
 	// earlier attempt could not queue in full. Without RetryTargets next to it
 	// everybody was settled: the retry queues the cycle and pages nobody.
 	NextCycle *EscalationNextCycle `json:"nextCycle,omitempty"`
+	// Hold is set on a page that waits for a schedule to open. Such a job pages
+	// that one schedule, and is never the last step.
+	Hold *EscalationHold `json:"hold,omitempty"`
 }
 
 // EscalationNextCycle is how far the scheduling of a repeat cycle got.
@@ -138,6 +142,11 @@ type EscalationStepJobRun struct {
 	// in this run, so pageAllAdmins can tell "nothing was tried" apart from
 	// "everything failed".
 	attempts int
+	// stepGone is set when a held page outlived its step: the audit rows cannot
+	// reference it any more.
+	stepGone bool
+	// stepSeverityUID is the severity of the step, carried by a held page.
+	stepSeverityUID string
 	// discordClientFactory overrides how the Discord bot client is built. Nil in
 	// production. A per-run field rather than a package-level seam so the tests
 	// that point it at an httptest server stay parallel-safe.
@@ -160,6 +169,10 @@ func (r *EscalationStepJobRun) Run(ctx context.Context, jctx *jobdef.JobContext)
 		"stepUid", r.config.StepUID,
 		"repeatIndex", r.config.RepeatIndex,
 	)
+
+	if r.config.Hold != nil {
+		return r.runHold(ctx, jctx, log)
+	}
 
 	step, err := jctx.DBService.GetEscalationPolicyStep(ctx, r.config.StepUID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -184,12 +197,7 @@ func (r *EscalationStepJobRun) Run(ctx context.Context, jctx *jobdef.JobContext)
 		return retryFailedLoad(fmt.Errorf("%w: %w", ErrIncidentNotFound, err))
 	}
 
-	pagingNow := time.Now()
-	if jctx.Services != nil && jctx.Services.Clock != nil {
-		pagingNow = jctx.Services.Clock.Now()
-	}
-
-	if !incidentNeedsPaging(incident, pagingNow) {
+	if !incidentNeedsPaging(incident, mentionResolveTime(jctx)) {
 		log.InfoContext(ctx, "escalation step skipped — incident already handled")
 
 		return nil
@@ -233,13 +241,18 @@ func (r *EscalationStepJobRun) pageStep(
 	// explicit severity narrows: only deliveries whose channel-type is
 	// in the severity's channels[] are fired; the rest are skipped with
 	// an audit log entry.
-	channelFilter := r.resolveSeverityChannels(ctx, jctx, log, step, policy.OrganizationUID)
+	channelFilter := r.resolveSeverityChannels(ctx, jctx, log, step.SeverityUID, policy.OrganizationUID)
+
+	if step.SeverityUID != nil {
+		r.stepSeverityUID = *step.SeverityUID
+	}
 
 	stats := r.fanOutWithSeverity(ctx, jctx, log, incident, targets, channelFilter)
 
-	// The targets left for the retry are counted by its own event. An attempt
-	// that settled nothing has nothing to tell.
-	if settled := len(targets) - len(stats.LookupFailed); settled > 0 || len(targets) == 0 {
+	// The targets left for the retry are counted by its own event, and the ones
+	// that wait by the event of their hold. An attempt that settled nothing has
+	// nothing to tell.
+	if settled := len(targets) - len(stats.LookupFailed) - stats.Waiting; settled > 0 || len(targets) == 0 {
 		r.emitEscalatedEvent(ctx, jctx, log, incident, policy, step, settled, stats)
 	}
 
@@ -346,6 +359,9 @@ type fanOutStats struct {
 	// LookupFailed lists the target rows that could not be read, neither paged
 	// nor skipped: the retry of the step takes them.
 	LookupFailed []string
+	// Waiting counts the schedules with nobody on call because of their hours:
+	// their page waits for the next opening (holdTarget).
+	Waiting int
 }
 
 // fanOut dispatches each target. `connection` targets enqueue a
@@ -378,6 +394,9 @@ func (r *EscalationStepJobRun) fanOutWithSeverity(
 		switch {
 		case err == nil:
 			r.pageTarget(ctx, jctx, log, incident, target, resolved, filter, &stats)
+		case r.config.Hold != nil && errors.Is(err, escalationtarget.ErrNotInOrganization):
+			r.recordHeldScheduleGone(ctx, jctx, log, incident)
+			stats.Skipped++
 		case isTargetRefusal(err):
 			r.skipTarget(ctx, jctx, log, incident, target, err)
 			stats.Skipped++
@@ -454,6 +473,12 @@ func (r *EscalationStepJobRun) pageTarget(
 		stats.DirectEmails += r.pageUser(ctx, jctx, log, incident, resolved.User, filter)
 		stats.Paged = append(stats.Paged, userEntry(resolved.User))
 	case models.EscalationTargetSchedule:
+		if outside := new(oncall.OutsideHoursError); errors.As(resolved.onCallErr, &outside) {
+			r.holdOrRetry(ctx, jctx, log, incident, target, resolved.Schedule, filter, outside.NextActiveAt, stats)
+
+			return
+		}
+
 		if resolved.onCall == nil {
 			r.recordNobodyOnCall(ctx, jctx, log, incident, resolved)
 		} else {
@@ -609,15 +634,15 @@ func scheduleEntry(schedule *models.OnCallSchedule, onCall *models.User) models.
 // "slack", "sms", …).
 func (r *EscalationStepJobRun) resolveSeverityChannels(
 	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
-	step *models.EscalationPolicyStep, orgUID string,
+	severityUID *string, orgUID string,
 ) map[string]bool {
-	if step.SeverityUID == nil || *step.SeverityUID == "" {
+	if severityUID == nil || *severityUID == "" {
 		return nil
 	}
-	sev, err := jctx.DBService.GetSeverity(ctx, orgUID, *step.SeverityUID)
+	sev, err := jctx.DBService.GetSeverity(ctx, orgUID, *severityUID)
 	if err != nil {
 		log.WarnContext(ctx, "severity lookup failed; firing without filter",
-			"severityUID", *step.SeverityUID, "error", err)
+			"severityUID", *severityUID, "error", err)
 
 		return nil
 	}
@@ -1053,13 +1078,13 @@ func (r *EscalationStepJobRun) sendWebPush(
 		return 0
 	}
 
-	stepUID := r.config.StepUID
+	stepUID := r.auditStepUID()
 	repeatIndex := r.config.RepeatIndex
 
 	n := models.NewIncidentNotificationForUser(
 		incident.OrganizationUID, incident.UID, string(models.EventTypeIncidentEscalated),
 		models.IncidentNotificationSourceEscalationUser, route.UserUID, "webpush",
-		&stepUID, &repeatIndex,
+		stepUID, &repeatIndex,
 	)
 	if auditErr := jctx.DBService.CreateIncidentNotification(ctx, n); auditErr != nil {
 		log.WarnContext(ctx, "failed to create web push notification audit row", "error", auditErr)
@@ -1321,12 +1346,12 @@ func (r *EscalationStepJobRun) auditPhoneSkip(
 	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
 	incident *models.Incident, reason string,
 ) {
-	stepUID := r.config.StepUID
+	stepUID := r.auditStepUID()
 	repeatIndex := r.config.RepeatIndex
 	n := models.NewSkippedIncidentNotification(
 		incident.OrganizationUID, incident.UID, string(models.EventTypeIncidentEscalated),
 		models.IncidentNotificationSourceEscalationUser, reason,
-		&stepUID, &repeatIndex,
+		stepUID, &repeatIndex,
 	)
 	if auditErr := jctx.DBService.CreateIncidentNotification(ctx, n); auditErr != nil {
 		log.WarnContext(ctx, "failed to create quota-skip audit row", "error", auditErr)
@@ -1545,13 +1570,13 @@ func (r *EscalationStepJobRun) auditPhoneSend(
 	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
 	incident *models.Incident, userUID, channel, messageID string,
 ) {
-	stepUID := r.config.StepUID
+	stepUID := r.auditStepUID()
 	repeatIndex := r.config.RepeatIndex
 
 	n := models.NewIncidentNotificationForUser(
 		incident.OrganizationUID, incident.UID, string(models.EventTypeIncidentEscalated),
 		models.IncidentNotificationSourceEscalationUser, userUID, channel,
-		&stepUID, &repeatIndex,
+		stepUID, &repeatIndex,
 	)
 	if auditErr := jctx.DBService.CreateIncidentNotification(ctx, n); auditErr != nil {
 		log.WarnContext(ctx, "failed to create phone notification audit row", "error", auditErr)
@@ -1608,9 +1633,9 @@ func (r *EscalationStepJobRun) recordNobodyOnCall(
 ) {
 	log.WarnContext(ctx, "on-call schedule resolution failed",
 		"scheduleUid", resolved.Schedule.UID, "error", resolved.onCallErr)
-	r.emitEscalationFailed(ctx, jctx, incident, "schedule_resolve_failed", resolved.onCallErr.Error())
+	r.emitEscalationFailed(ctx, jctx, incident, reasonScheduleResolveFailed, resolved.onCallErr.Error())
 	r.auditSkip(ctx, jctx, log, incident,
-		models.IncidentNotificationSourceEscalationSchedule, "schedule_resolve_failed")
+		models.IncidentNotificationSourceEscalationSchedule, reasonScheduleResolveFailed)
 }
 
 // pageSchedule pages the member a schedule puts on call right now.
@@ -1695,12 +1720,12 @@ func (r *EscalationStepJobRun) auditSkip(
 	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
 	incident *models.Incident, source, reason string,
 ) {
-	stepUID := r.config.StepUID
+	stepUID := r.auditStepUID()
 	repeatIndex := r.config.RepeatIndex
 	n := models.NewSkippedIncidentNotification(
 		incident.OrganizationUID, incident.UID, string(models.EventTypeIncidentEscalated),
 		source, reason,
-		&stepUID, &repeatIndex,
+		stepUID, &repeatIndex,
 	)
 	if auditErr := jctx.DBService.CreateIncidentNotification(ctx, n); auditErr != nil {
 		log.WarnContext(ctx, "failed to create skipped notification audit row", "error", auditErr)
@@ -1767,12 +1792,12 @@ func (r *EscalationStepJobRun) sendEscalationEmail(
 
 	r.attempts++
 
-	stepUID := r.config.StepUID
+	stepUID := r.auditStepUID()
 	repeatIndex := r.config.RepeatIndex
 
 	n := models.NewIncidentNotificationForUser(
 		incident.OrganizationUID, incident.UID, string(models.EventTypeIncidentEscalated),
-		source, userUID, "email", &stepUID, &repeatIndex,
+		source, userUID, "email", stepUID, &repeatIndex,
 	)
 
 	auditErr := jctx.DBService.CreateIncidentNotification(ctx, n)
@@ -2073,16 +2098,24 @@ func (r *EscalationStepJobRun) emitEscalatedEvent(
 	event.IncidentUID = &incident.UID
 	event.CheckUID = incident.OptionalCheckUID()
 	event.Payload = models.JSONMap{
-		"step_uid":          step.UID,
-		"step_position":     step.Position,
+		"step_uid":          r.config.StepUID,
 		"repeat_index":      r.config.RepeatIndex,
 		"target_count":      targetCount,
 		"notification_jobs": stats.NotificationJobs,
 		"direct_emails":     stats.DirectEmails,
 		"skipped":           stats.Skipped,
 		"source":            "escalation_policy",
-		"policy_uid":        policy.UID,
-		"policy_name":       policy.Name,
+		"policy_uid":        r.config.PolicyUID,
+	}
+
+	// A held page outlives its step, or its policy.
+	if step != nil {
+		event.Payload["step_position"] = step.Position
+	}
+
+	if policy != nil {
+		event.Payload["policy_uid"] = policy.UID
+		event.Payload["policy_name"] = policy.Name
 	}
 
 	paged := stats.Paged

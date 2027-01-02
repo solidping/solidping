@@ -45,6 +45,13 @@ func TestRenderPostmortemDraftGolden(t *testing.T) {
 			"via": "slack", "slack_username": "alice",
 		}),
 		event(10*time.Minute, models.EventTypeIncidentEscalated, nil, models.JSONMap{}),
+		event(11*time.Minute, models.EventTypeIncidentEscalationWaiting, nil, models.JSONMap{
+			"schedule_name": "Bureau", "timezone": "Europe/Paris", "waits_until": "2026-11-30T08:00:00Z",
+		}),
+		event(12*time.Minute, models.EventTypeIncidentEscalationWaiting, nil, models.JSONMap{
+			"schedule_name": "Bureau", "timezone": "Mars/Olympus", "waits_until": "2026-11-30T08:00:00Z",
+		}),
+		event(13*time.Minute, models.EventTypeIncidentEscalationWaiting, nil, models.JSONMap{"schedule_name": "Bureau"}),
 		event(20*time.Minute, models.EventTypeIncidentComment, &bob, models.JSONMap{
 			"text": "Update (identified): the payment\nprovider is rate limiting us", "authorName": "bob",
 		}),

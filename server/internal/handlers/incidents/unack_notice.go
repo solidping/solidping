@@ -154,7 +154,9 @@ func (s *Service) queueTelegramUnackNotice(ctx context.Context, orgUID, incident
 // A rung that fell due during the acknowledgment fires immediately; a rung
 // still in the future keeps the wait it had left. Repeat cycles ride along on
 // the untouched isLastStep/repeatIndex pair, so the policy continues from the
-// cycle the ack interrupted rather than from cycle 0.
+// cycle the ack interrupted rather than from cycle 0. A page that waits for a
+// schedule to open is not part of the block: it keeps its own due time, or now
+// if that is past.
 //
 // CALL ORDER IS LOAD-BEARING: this must run AFTER cancelPendingNotifications,
 // or the sweep would immediately cancel what it just scheduled.
@@ -181,14 +183,20 @@ func (s *Service) resumeEscalationAfterUnack(ctx context.Context, incident *mode
 		return
 	}
 
-	shift := s.clock.Now().Sub(steps[0].dueAt)
-	if shift < 0 {
-		shift = 0
-	}
+	now := s.clock.Now()
+	shift := resumeShift(steps, now)
 
 	for i := range steps {
 		step := &steps[i]
+
 		fireAt := step.dueAt.Add(shift)
+		if step.config.Hold != nil {
+			// A page that waits for an opening keeps its own time.
+			fireAt = step.dueAt
+			if fireAt.Before(now) {
+				fireAt = now
+			}
+		}
 
 		if _, err := s.jobsSvc.CreateJob(
 			ctx, step.orgUID, string(jobdef.JobTypeEscalationStep), step.rawConfig,
@@ -206,6 +214,19 @@ func (s *Service) resumeEscalationAfterUnack(ctx context.Context, incident *mode
 			"repeatIndex", step.config.RepeatIndex,
 			"fireAt", fireAt)
 	}
+}
+
+// resumeShift is how much later the interrupted rungs fire. The pages that wait
+// for a schedule to open are left out: their time is the opening, not a place
+// in the cycle.
+func resumeShift(steps []escalationRung, now time.Time) time.Duration {
+	for i := range steps {
+		if steps[i].config.Hold == nil {
+			return max(0, now.Sub(steps[i].dueAt))
+		}
+	}
+
+	return 0
 }
 
 // escalationRung is one (stepUid, repeatIndex) rung of a policy cycle,
@@ -236,7 +257,8 @@ type escalationRung struct {
 // cycle may be brought back, given the incident's FULL escalation-step job
 // history, and returns them ordered by due time.
 //
-// A rung is identified by (stepUid, repeatIndex), NOT by job row: repeated
+// A rung is identified by (stepUid, repeatIndex), plus the target and the
+// opening for a page that waits for a schedule, NOT by job row: repeated
 // ack → unack cycles accumulate several generations of the same rung, and the
 // only correct question is about the rung, not about any one row.
 //
@@ -318,6 +340,11 @@ func escalationRungFor(
 	}
 
 	key := cfg.StepUID + "|" + strconv.Itoa(cfg.RepeatIndex)
+	if cfg.Hold != nil {
+		// The job that queued it has the same step and repeat, and did run. A
+		// page held again at an opening waits for another one.
+		key += "|" + cfg.Hold.TargetUID + "|" + cfg.Hold.OpensAt.UTC().Format(time.RFC3339)
+	}
 
 	rung, seen := rungs[key]
 	if !seen {
