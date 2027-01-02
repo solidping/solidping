@@ -26538,8 +26538,10 @@ components:
           format: uuid
           nullable: true
           description: >-
-            Set/change the incident, or clear it with null. Omit the field to
-            leave it unchanged; "" is a VALIDATION_ERROR (send null to clear).
+            Set/change the incident, or clear it with null. It must belong to
+            the organization (404 otherwise) and match the update's check, which
+            is filled from the incident when the update has none. Omit the field
+            to leave it unchanged; "" is a VALIDATION_ERROR (send null to clear).
         title:
           type: string
         bodyMarkdown:

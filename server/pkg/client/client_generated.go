@@ -16039,7 +16039,7 @@ type UpdateStatusUpdateRequest struct {
 	// CheckUid Set/change the check (must be a resource of the update's status page), or clear it with null. Omit the field to leave it unchanged; "" is a VALIDATION_ERROR (send null to clear). Clearing checkUid does not implicitly clear sectionUid.
 	CheckUid *openapi_types.UUID `json:"checkUid"`
 
-	// IncidentUid Set/change the incident, or clear it with null. Omit the field to leave it unchanged; "" is a VALIDATION_ERROR (send null to clear).
+	// IncidentUid Set/change the incident, or clear it with null. It must belong to the organization (404 otherwise) and match the update's check, which is filled from the incident when the update has none. Omit the field to leave it unchanged; "" is a VALIDATION_ERROR (send null to clear).
 	IncidentUid *openapi_types.UUID `json:"incidentUid"`
 	Kind        *string             `json:"kind,omitempty"`
 
