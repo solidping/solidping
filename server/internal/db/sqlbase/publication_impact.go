@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/dialect"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
@@ -118,4 +119,65 @@ func ApplyImpactChanges(
 	}
 
 	return transitions, nil
+}
+
+// deleteComponents hard-deletes components of a section and returns how many
+// there were. It is the only way to delete one: the impact rows of a component
+// are deleted with it, so the publications it was affected by are first marked
+// to write to everyone, or its followers would miss the rest of the incident.
+//
+// Resolved publications are marked too: a relapse or a late update sends again.
+func deleteComponents(ctx context.Context, tx bun.Tx, sectionUID string, uids []string) (int64, error) {
+	if err := widenAudiences(ctx, tx, sectionUID, uids); err != nil {
+		return 0, err
+	}
+
+	if tx.Dialect().Name() == dialect.PG {
+		// An impact written since the statement above is not marked yet. The lock
+		// waits for it and refuses the next ones, then the second pass sees it.
+		// The publications come first, in the order SetPublicationImpacts locks.
+		if _, err := tx.NewSelect().Model((*models.StatusPageResource)(nil)).Column("uid").
+			Where("section_uid = ?", sectionUID).
+			Where("uid IN (?)", bun.List(uids)).
+			Order("uid ASC").
+			For("UPDATE").Exec(ctx); err != nil {
+			return 0, fmt.Errorf("lock components: %w", err)
+		}
+
+		if err := widenAudiences(ctx, tx, sectionUID, uids); err != nil {
+			return 0, err
+		}
+	}
+
+	res, err := tx.NewDelete().
+		Model((*models.StatusPageResource)(nil)).
+		Where("section_uid = ?", sectionUID).
+		Where("uid IN (?)", bun.List(uids)).
+		Exec(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("delete components: %w", err)
+	}
+
+	return res.RowsAffected()
+}
+
+// widenAudiences marks the publications that affected one of the components.
+func widenAudiences(ctx context.Context, tx bun.Tx, sectionUID string, uids []string) error {
+	_, err := tx.NewUpdate().
+		Model((*models.IncidentPublication)(nil)).
+		Set("audience_everyone = ?", true).
+		Where("audience_everyone = ?", false).
+		Where("uid IN (?)", tx.NewSelect().
+			TableExpr("incident_publication_impacts AS i").
+			Join("JOIN status_page_resources AS r ON r.uid = i.status_page_resource_uid").
+			ColumnExpr("i.incident_publication_uid").
+			Where("r.section_uid = ?", sectionUID).
+			Where("r.uid IN (?)", bun.List(uids)).
+			Where("i.impact <> ?", string(models.ComponentImpactOperational))).
+		Exec(ctx)
+	if err != nil {
+		return fmt.Errorf("widen publication audiences: %w", err)
+	}
+
+	return nil
 }

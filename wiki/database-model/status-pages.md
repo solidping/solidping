@@ -80,6 +80,7 @@ Double opt-in via `confirm_token`; one-click opt-out via `unsubscribe_token`.
 | unsubscribe_token | text | SHA-256 hash of the signed unsubscribe token (globally unique) |
 | scope | text | page (all updates) or incident (one incident only) |
 | incident_uid | uuid | FK to incidents; set when scope = incident |
+| component_uids | jsonb | Components (`status_page_resources`) followed. NULL = the whole page; a list = those only; `[]`, or only dead UIDs, = none. UIDs of components that left the page stay in the column and are filtered on read |
 
 **Foreign Keys**:
 - `organization_uid` → organizations(uid)
@@ -155,6 +156,7 @@ probe's output could be written into.
 | resolved_at | timestamptz | When it was closed |
 | notify_window_start | timestamptz | Storm-cap window start. **Internal, never public** |
 | notify_window_count | integer | Subscriber fan-out waves sent inside that window |
+| audience_everyone | boolean | Set when a component the publication affected is deleted, in the same transaction: its impact rows cascade, so the next messages go to every subscriber of the page. **Internal, never public** |
 
 **Foreign Keys**:
 - `organization_uid` → organizations(uid)

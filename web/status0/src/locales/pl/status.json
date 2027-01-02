@@ -83,7 +83,27 @@
     "error": "Coś poszło nie tak. Spróbuj ponownie.",
     "feedLink": "Subskrybuj przez RSS",
     "emailOnlyNote": "Powiadomienia webhook i Slack są konfigurowane przez operatora tej strony - zapytaj go, jeśli ich potrzebujesz.",
-    "errorInvalid": "Ten adres e-mail wygląda na nieprawidłowy. Sprawdź go i spróbuj ponownie."
+    "errorInvalid": "Ten adres e-mail wygląda na nieprawidłowy. Sprawdź go i spróbuj ponownie.",
+    "followLegend": "Co chcesz obserwować?",
+    "wholePage": "Cała strona",
+    "someComponents": "Wybrane komponenty",
+    "chooseOne": "Wybierz co najmniej jeden komponent",
+    "laterNote": "Komponenty dodane później nie są obserwowane."
+  },
+  "manage": {
+    "title": "Zarządzaj subskrypcją",
+    "intro": "Wybierz aktualizacje wysyłane na adres",
+    "save": "Zapisz",
+    "saved": "Zapisano",
+    "unsubscribe": "Anuluj subskrypcję",
+    "followsNothing": "Wybranych komponentów nie ma już na tej stronie. Otrzymujesz teraz tylko ogólne ogłoszenia. Wybierz inne albo obserwuj całą stronę.",
+    "invalidTitle": "Ten link nie działa",
+    "invalidBody": "Może być niekompletny albo subskrypcja tego adresu została już anulowana.",
+    "expiredTitle": "Ten link wygasł",
+    "expiredBody": "Linki wygasają po roku. Możemy wysłać nowy na adres, którego użyto do subskrypcji.",
+    "sendFreshLink": "Wyślij mi nowy link",
+    "freshSentTitle": "Sprawdź skrzynkę odbiorczą",
+    "freshSentBody": "Jeśli ten adres nadal ma subskrypcję, nowy link jest już w drodze."
   },
   "servicesOperational": "{{ok}} z {{total}} usług działa",
   "activeIncidents": "Aktywne incydenty",

@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Lock } from "lucide-react";
 import { useUnlockStatusPage } from "@/api/hooks";
@@ -38,11 +38,14 @@ export function UnlockForm({
   org,
   slug,
   onUnlocked,
+  footer,
 }: {
   org: string;
   slug?: string;
   /** Called after a successful unlock so the caller can refetch the page. */
   onUnlocked: () => void;
+  /** Shown under the form: what the visitor can do without the password. */
+  footer?: ReactNode;
 }) {
   const { t } = useTranslation();
   const [password, setPassword] = useState("");
@@ -113,6 +116,7 @@ export function UnlockForm({
             {unlock.isPending ? t("unlockSubmitting") : t("unlockSubmit")}
           </button>
         </form>
+        {footer}
       </div>
     </div>
   );

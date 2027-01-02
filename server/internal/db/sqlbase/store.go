@@ -4701,11 +4701,7 @@ func (s *Store) CreateStatusPageResources(
 ) error {
 	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		if len(dropUIDs) > 0 {
-			if _, err := tx.NewDelete().
-				Model((*models.StatusPageResource)(nil)).
-				Where("section_uid = ?", sectionUID).
-				Where("uid IN (?)", bun.List(dropUIDs)).
-				Exec(ctx); err != nil {
+			if _, err := deleteComponents(ctx, tx, sectionUID, dropUIDs); err != nil {
 				return err
 			}
 		}
@@ -4751,6 +4747,53 @@ func (s *Store) ListStatusPageResources(
 		Scan(ctx)
 
 	return resources, err
+}
+
+// ListStatusPageComponents returns every component of a page's live sections,
+// in display order, with the name the public page shows.
+func (s *Store) ListStatusPageComponents(
+	ctx context.Context, statusPageUID string,
+) ([]*db.StatusPageComponent, error) {
+	type row struct {
+		UID           string  `bun:"uid"`
+		SectionUID    string  `bun:"section_uid"`
+		Name          string  `bun:"name"`
+		CheckUID      *string `bun:"check_uid"`
+		CheckGroupUID *string `bun:"check_group_uid"`
+		Active        bool    `bun:"active"`
+	}
+
+	var rows []row
+
+	// Raw SQL like ListStatusPageTargetsForCheck: a projection of four tables,
+	// not a row of any of them.
+	err := s.db.NewRaw(
+		`SELECT r.uid, r.section_uid, r.check_uid, r.check_group_uid,
+		        COALESCE(NULLIF(r.public_name, ''), g.name, c.name, '') AS name,
+		        CASE WHEN r.check_uid IS NOT NULL THEN COALESCE(c.enabled, ?)
+		             WHEN r.check_group_uid IS NOT NULL THEN g.uid IS NOT NULL
+		             ELSE ? END AS active
+		 FROM status_page_resources r
+		 JOIN status_page_sections sec ON sec.uid = r.section_uid
+		 LEFT JOIN checks c ON c.uid = r.check_uid AND c.deleted_at IS NULL
+		 LEFT JOIN check_groups g ON g.uid = r.check_group_uid AND g.deleted_at IS NULL
+		 WHERE sec.status_page_uid = ? AND sec.deleted_at IS NULL
+		 ORDER BY sec.position ASC, sec.created_at ASC, r.position ASC, r.created_at ASC`,
+		false, true, statusPageUID,
+	).Scan(ctx, &rows)
+	if err != nil {
+		return nil, fmt.Errorf("list status page components: %w", err)
+	}
+
+	components := make([]*db.StatusPageComponent, len(rows))
+	for i := range rows {
+		components[i] = &db.StatusPageComponent{
+			UID: rows[i].UID, SectionUID: rows[i].SectionUID, Name: rows[i].Name,
+			CheckUID: rows[i].CheckUID, CheckGroupUID: rows[i].CheckGroupUID, Active: rows[i].Active,
+		}
+	}
+
+	return components, nil
 }
 
 // MaxStatusPageResourcePosition returns the largest position currently used by
@@ -4972,25 +5015,18 @@ func (s *Store) UpdateStatusPageResourceMembers(
 // DeleteStatusPageResource hard-deletes a resource, scoped to its section.
 // It returns sql.ErrNoRows when no resource of that UID lives in the section.
 func (s *Store) DeleteStatusPageResource(ctx context.Context, sectionUID, uid string) error {
-	res, err := s.db.NewDelete().
-		Model((*models.StatusPageResource)(nil)).
-		Where("uid = ?", uid).
-		Where("section_uid = ?", sectionUID).
-		Exec(ctx)
-	if err != nil {
-		return err
-	}
+	return s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		affected, err := deleteComponents(ctx, tx, sectionUID, []string{uid})
+		if err != nil {
+			return err
+		}
 
-	affected, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
+		if affected == 0 {
+			return sql.ErrNoRows
+		}
 
-	if affected == 0 {
-		return sql.ErrNoRows
-	}
-
-	return nil
+		return nil
+	})
 }
 
 // CheckGroup operations

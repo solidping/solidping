@@ -105,6 +105,10 @@ func testService(t *testing.T, svc db.Service) {
 		testUserStateEntries(ctx, t, svc)
 	})
 
+	t.Run("StatusPageComponents", func(t *testing.T) {
+		testStatusPageComponents(ctx, t, svc)
+	})
+
 	t.Run("StatusPageSubscribers", func(t *testing.T) {
 		testStatusPageSubscribers(ctx, t, svc)
 	})
@@ -2655,11 +2659,15 @@ func testStatusPageSubscribers(ctx context.Context, t *testing.T, svc db.Service
 		r.Error(err)
 
 		// Resubscribe soft-undeletes and resets confirmation.
-		r.NoError(svc.ResubscribeSubscriber(ctx, sub.UID, "ct-c2", "ut-c2"))
+		r.NoError(svc.ResubscribeSubscriber(ctx, sub.UID, "ct-c2", "ut-c2", nil))
 		revived, err := svc.GetSubscriber(ctx, page.UID, sub.UID)
 		r.NoError(err)
 		r.Equal(sub.UID, revived.UID)
 		r.Nil(revived.ConfirmedAt)
+	})
+
+	t.Run("FollowedComponents", func(t *testing.T) {
+		testSubscriberComponents(ctx, t, svc, org.UID, page.UID)
 	})
 
 	t.Run("ListSubscribersAdmin", func(_ *testing.T) {
@@ -2667,6 +2675,140 @@ func testStatusPageSubscribers(ctx context.Context, t *testing.T, svc db.Service
 		r.NoError(err)
 		r.NotEmpty(subs)
 	})
+}
+
+// testSubscriberComponents pins component_uids (spec 2027-01-01-07): NULL, an
+// empty list and a list never become one another, whichever write path is used.
+func testSubscriberComponents(ctx context.Context, t *testing.T, svc db.Service, orgUID, pageUID string) {
+	t.Helper()
+
+	r := require.New(t)
+
+	read := func(uid string) []string {
+		sub, err := svc.GetSubscriber(ctx, pageUID, uid)
+		r.NoError(err)
+
+		return sub.ComponentUIDs
+	}
+	create := func(name string, scope models.SubscriberScope, components []string) (string, error) {
+		sub := models.NewStatusPageSubscriber(orgUID, pageUID, name+"@acme.com", scope)
+		sub.ConfirmToken, sub.UnsubscribeToken = "ct-"+name, "ut-"+name
+		sub.ComponentUIDs = components
+
+		return sub.UID, svc.CreateSubscriber(ctx, sub)
+	}
+
+	choices := map[string][]string{"whole": nil, "nothing": {}, "two": {"a", "b"}}
+	uids := map[string]string{}
+
+	for name, want := range choices {
+		uid, err := create("components-"+name, models.SubscriberScopePage, want)
+		r.NoError(err)
+		r.Equal(want, read(uid), "insert %s", name)
+		uids[name] = uid
+	}
+
+	for from, uid := range uids {
+		for to, want := range choices {
+			r.NoError(svc.UpdateSubscriberComponents(ctx, uid, want))
+			r.Equal(want, read(uid), "update %s to %s", from, to)
+
+			r.NoError(svc.SoftDeleteSubscriber(ctx, uid))
+			r.ErrorIs(svc.UpdateSubscriberComponents(ctx, uid, want), sql.ErrNoRows, "the row is gone")
+			r.NoError(svc.ResubscribeSubscriber(ctx, uid, "ct2-"+from+to, "ut2-"+from, want))
+			r.Equal(want, read(uid), "revive %s as %s", from, to)
+		}
+	}
+
+	_, err := create("components-incident", models.SubscriberScopeIncident, []string{"a"})
+	r.Error(err, "only a page subscription follows components")
+
+	// A recreated component moves its followers, and only them.
+	r.NoError(svc.UpdateSubscriberComponents(ctx, uids["whole"], nil))
+	r.NoError(svc.UpdateSubscriberComponents(ctx, uids["nothing"], []string{}))
+	r.NoError(svc.UpdateSubscriberComponents(ctx, uids["two"], []string{"a", "b", "c"}))
+	r.NoError(svc.ReplaceSubscriberComponents(ctx, pageUID, nil))
+	r.NoError(svc.ReplaceSubscriberComponents(ctx, uuid.NewString(), map[string]string{"a": "z"}))
+	r.Equal([]string{"a", "b", "c"}, read(uids["two"]))
+	r.NoError(svc.ReplaceSubscriberComponents(ctx, pageUID, map[string]string{"b": "new", "c": "a"}))
+	r.Equal([]string{"a", "new"}, read(uids["two"]), "a UID is kept once")
+	r.Nil(read(uids["whole"]))
+	r.Equal([]string{}, read(uids["nothing"]))
+}
+
+// testStatusPageComponents pins ListStatusPageComponents: the display order,
+// the public names and the targets that are disabled or gone.
+func testStatusPageComponents(ctx context.Context, t *testing.T, svc db.Service) {
+	t.Helper()
+
+	r := require.New(t)
+
+	org := models.NewOrganization("components-org", "")
+	r.NoError(svc.CreateOrganization(ctx, org))
+
+	page := models.NewStatusPage(org.UID, "Components", "components")
+	r.NoError(svc.CreateStatusPage(ctx, page))
+
+	second := models.NewStatusPageSection(page.UID, "Second", "second", 2)
+	first := models.NewStatusPageSection(page.UID, "First", "first", 1)
+	gone := models.NewStatusPageSection(page.UID, "Gone", "gone", 3)
+
+	for _, section := range []*models.StatusPageSection{second, first, gone} {
+		r.NoError(svc.CreateStatusPageSection(ctx, section))
+	}
+
+	newCheck := func(slug string, name *string, enabled bool) *models.Check {
+		check := models.NewCheck(org.UID, slug, "http")
+		check.Name, check.Enabled = name, enabled
+		r.NoError(svc.CreateCheck(ctx, check))
+
+		return check
+	}
+
+	api := newCheck("api", strPtr("API"), true)
+	paused := newCheck("paused", strPtr("Paused"), false)
+	unnamed := newCheck("unnamed", nil, true)
+	group := models.NewCheckGroup(org.UID, "Payments", "payments")
+	r.NoError(svc.CreateCheckGroup(ctx, group))
+
+	aggregate := models.NewStatusPageAggregateResource(
+		first.UID, &models.ResourceSelector{CheckUIDs: []string{api.UID}}, 3)
+	aggregate.PublicName = strPtr("Everything")
+	renamed := models.NewStatusPageResource(first.UID, paused.UID, 1)
+	renamed.PublicName = strPtr("Batch")
+
+	resources := []*models.StatusPageResource{
+		models.NewStatusPageResource(second.UID, unnamed.UID, 1),
+		aggregate,
+		models.NewStatusPageGroupResource(first.UID, group.UID, 2),
+		renamed,
+		models.NewStatusPageResource(second.UID, api.UID, 2),
+		models.NewStatusPageResource(gone.UID, api.UID, 1),
+	}
+	for _, resource := range resources {
+		r.NoError(svc.CreateStatusPageResource(ctx, resource))
+	}
+
+	r.NoError(svc.DeleteStatusPageSection(ctx, gone.UID))
+
+	components, err := svc.ListStatusPageComponents(ctx, page.UID)
+	r.NoError(err)
+
+	names := make([]string, len(components))
+	active := make([]bool, len(components))
+
+	for i, component := range components {
+		names[i], active[i] = component.Name, component.Active
+	}
+
+	r.Equal([]string{"Batch", "Payments", "Everything", "", "API"}, names)
+	r.Equal([]bool{false, true, true, true, true}, active)
+	r.Equal(first.UID, components[0].SectionUID)
+	r.Equal(paused.UID, *components[0].CheckUID)
+	r.Equal(group.UID, *components[1].CheckGroupUID)
+	r.Nil(components[2].CheckUID)
+	r.Equal([]string{renamed.UID, resources[2].UID, aggregate.UID, resources[0].UID, resources[4].UID},
+		db.StatusPageComponentUIDs(components))
 }
 
 func subscriberEmails(subs []*models.StatusPageSubscriber) []string {

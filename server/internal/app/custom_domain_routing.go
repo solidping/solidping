@@ -599,7 +599,7 @@ func (s *Server) serveStatus0IndexForCustomHost(
 	s.applyStatusPageHeaders(writer, true, page.EmbedOrigins)
 
 	// The shell names the page even before the password is entered.
-	if page.Visibility != models.StatusPageVisibilityPublic {
+	if page.Visibility != models.StatusPageVisibilityPublic || isSubscriptionPath(req.URL.Path) {
 		writer.Header().Set(headerRobotsTag, "noindex")
 	}
 

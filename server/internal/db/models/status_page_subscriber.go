@@ -95,6 +95,15 @@ type StatusPageSubscriber struct {
 	UnsubscribeToken string          `bun:"unsubscribe_token,notnull"`
 	Scope            SubscriberScope `bun:"scope,notnull"`
 	IncidentUID      *string         `bun:"incident_uid"`
+	// ComponentUIDs are the components (status page resources) followed, page
+	// scope only. nil is the whole page, components added later included; an
+	// empty list, or one that only holds UIDs that left the page, follows
+	// nothing. A deleted component keeps its UID here: every reader ignores it.
+	//
+	// nullzero is required: without it bun writes nil as the JSON value null,
+	// which the column's check refuses. For the same reason, write the column
+	// through the model, never with Set("component_uids = ?", slice).
+	ComponentUIDs []string `bun:"component_uids,type:jsonb,nullzero"`
 	// EndpointPrivate is the AES-GCM envelope holding {url, signingSecret} for
 	// an endpoint channel. NEVER serialized.
 	EndpointPrivate *string `bun:"endpoint_private"`

@@ -74,6 +74,10 @@ func TestCustomDomainRobots(t *testing.T) {
 		page := get(host, "/")
 		r.Equal(http.StatusOK, page.Code, host)
 		r.Equal(tag, page.Header().Get(headerRobotsTag), host)
+
+		manage := get(host, "/subscription?token=t")
+		r.Equal(http.StatusOK, manage.Code, host)
+		r.Equal("noindex", manage.Header().Get(headerRobotsTag), host)
 	}
 }
 
@@ -88,11 +92,12 @@ func TestPathShellNoindex(t *testing.T) {
 	srv.status0FS = newTestStatus0FS()
 
 	for path, tag := range map[string]string{
-		"/s/acme/open":    "",
-		"/s/acme/locked":  "noindex",
-		"/s/acme/missing": "noindex",
-		"/s/nobody/main":  "noindex",
-		"/s/":             "",
+		"/s/acme/open":              "",
+		"/s/acme/locked":            "noindex",
+		"/s/acme/missing":           "noindex",
+		"/s/acme/open/subscription": "noindex",
+		"/s/nobody/main":            "noindex",
+		"/s/":                       "",
 	} {
 		rec := httptest.NewRecorder()
 		r.NoError(srv.serveStatus0Static(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, path, http.NoBody)))

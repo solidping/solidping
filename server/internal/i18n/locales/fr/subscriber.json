@@ -6,7 +6,8 @@
     "intro": "Vous avez demandé à recevoir les mises à jour concernant <strong>{page}</strong>. Confirmez votre adresse e-mail pour activer les notifications.",
     "button": "Confirmer l'abonnement",
     "ignore": "Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail.",
-    "textIntro": "Vous avez demandé à recevoir les mises à jour de cette page de statut. Confirmez votre adresse e-mail :"
+    "textIntro": "Vous avez demandé à recevoir les mises à jour de cette page de statut. Confirmez votre adresse e-mail :",
+    "components": "Vous ne recevrez que les messages concernant ces composants :"
   },
   "update": {
     "subject": "{page} : {title}",
@@ -27,7 +28,9 @@
       "degraded_performance": "Performances dégradées",
       "partial_outage": "Panne partielle",
       "major_outage": "Panne majeure"
-    }
+    },
+    "manage": "Gérer mon abonnement",
+    "following": "Composants suivis : {count}."
   },
   "landing": {
     "confirmed": {
@@ -60,5 +63,9 @@
   "freshLink": {
     "title": "Votre nouveau lien de désabonnement",
     "body": "Vous avez demandé un nouveau lien de désabonnement. Utilisez le lien de désabonnement en bas de cet e-mail."
+  },
+  "manageLink": {
+    "title": "Vous êtes déjà abonné",
+    "body": "Quelqu'un, sans doute vous, a saisi cette adresse sur la page. Rien n'a changé. Les liens en bas de cet e-mail permettent de choisir les composants suivis ou de vous désabonner."
   }
 }

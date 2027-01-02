@@ -235,7 +235,8 @@
     "check": "Contrôle",
     "statusPage": "Page de statut",
     "incidentPublication": "Publication d'incident",
-    "statusUpdate": "Mise à jour"
+    "statusUpdate": "Mise à jour",
+    "subscription": "Abonnement"
   },
   "apiErrors": {
     "generic": "Une erreur est survenue",

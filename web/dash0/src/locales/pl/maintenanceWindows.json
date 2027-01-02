@@ -136,6 +136,8 @@
     "updated": "Zaktualizowano okno serwisowe",
     "deleted": "Usunięto okno serwisowe",
     "createFailed": "Nie udało się utworzyć okna serwisowego",
+    "createdNotAnnounced": "Okno serwisowe zostało utworzone, ale jego ogłoszenie nie zostało potwierdzone. Sprawdź okno poniżej, a następnie je zapisz.",
+    "createdWithoutChecks": "Okno serwisowe zostało utworzone, ale jego kontrole nie zostały potwierdzone. Sprawdź okno poniżej, a następnie je zapisz.",
     "updateFailed": "Nie udało się zaktualizować okna serwisowego",
     "ended": "Okno serwisowe zakończone",
     "endFailed": "Nie udało się zakończyć okna serwisowego",

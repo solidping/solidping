@@ -235,7 +235,8 @@
     "check": "Comprobación",
     "statusPage": "Página de estado",
     "incidentPublication": "Publicación de incidencia",
-    "statusUpdate": "Aviso"
+    "statusUpdate": "Aviso",
+    "subscription": "Suscripción"
   },
   "apiErrors": {
     "generic": "Se ha producido un error",

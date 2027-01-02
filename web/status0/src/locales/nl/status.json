@@ -83,7 +83,27 @@
     "error": "Er is iets misgegaan. Probeer het opnieuw.",
     "feedLink": "Abonneren via RSS",
     "emailOnlyNote": "Webhook- en Slack-meldingen worden ingesteld door de beheerder van deze pagina. Vraag het hun als je er een nodig hebt.",
-    "errorInvalid": "Dat e-mailadres lijkt niet te kloppen. Controleer het en probeer het opnieuw."
+    "errorInvalid": "Dat e-mailadres lijkt niet te kloppen. Controleer het en probeer het opnieuw.",
+    "followLegend": "Wat wil je volgen?",
+    "wholePage": "Hele pagina",
+    "someComponents": "Sommige onderdelen",
+    "chooseOne": "Kies minstens één onderdeel",
+    "laterNote": "Onderdelen die later worden toegevoegd, volg je niet."
+  },
+  "manage": {
+    "title": "Mijn abonnement beheren",
+    "intro": "Kies welke updates worden gestuurd naar",
+    "save": "Opslaan",
+    "saved": "Opgeslagen",
+    "unsubscribe": "Afmelden",
+    "followsNothing": "De onderdelen die je koos, staan niet meer op deze pagina. Je krijgt nu alleen algemene aankondigingen. Kies andere onderdelen of volg de hele pagina.",
+    "invalidTitle": "Deze link werkt niet",
+    "invalidBody": "Misschien is hij onvolledig, of is dit adres al afgemeld.",
+    "expiredTitle": "Deze link is verlopen",
+    "expiredBody": "Links verlopen na een jaar. We kunnen een nieuwe sturen naar het adres waarmee je je hebt geabonneerd.",
+    "sendFreshLink": "Stuur me een nieuwe link",
+    "freshSentTitle": "Controleer je inbox",
+    "freshSentBody": "Als dit adres nog geabonneerd is, is er een nieuwe link onderweg."
   },
   "servicesOperational": "{{ok}} van {{total}} diensten operationeel",
   "activeIncidents": "Actieve incidenten",

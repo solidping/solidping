@@ -65,6 +65,12 @@ func TestOpenAPI_StatusPageSubscriberAndUnlockRoutesDocumented(t *testing.T) {
 			"/api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/endpoints",
 			"post", "createStatusPageEndpointSubscriber",
 		},
+		{
+			"/api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/{uid}",
+			"patch", "updateStatusPageSubscriber",
+		},
+		{"/api/v1/public/status-subscribers/manage", "get", "getManagedStatusPageSubscription"},
+		{"/api/v1/public/status-subscribers/manage", "patch", "updateManagedStatusPageSubscription"},
 		{"/api/v1/status-pages/{org}/{slug}/unlock", "post", "unlockStatusPage"},
 		{"/api/v1/status-pages/{org}/unlock", "post", "unlockDefaultStatusPage"},
 	}
@@ -77,6 +83,13 @@ func TestOpenAPI_StatusPageSubscriberAndUnlockRoutesDocumented(t *testing.T) {
 		r.True(ok, "%s must declare %s", tc.path, tc.method)
 		r.Equal(tc.operationID, op.OperationID,
 			"the operationId names the generated client method and the docs page filename")
+	}
+
+	for _, schema := range []string{
+		"StatusPageSubscriber", "StatusPageSubscribeRequest", "CreateStatusPageEndpointSubscriberRequest",
+		"UpdateSubscriptionComponentsRequest", "ManagedStatusPageSubscription",
+	} {
+		r.Contains(spec.Components.Schemas[schema].Properties, "componentUids", schema)
 	}
 
 	// The list route keeps its GET — a failure above must read as "the POST is

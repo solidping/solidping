@@ -26,6 +26,13 @@ async function seedStatusPage(
   return { uid: body.uid, slug: body.slug };
 }
 
+/** Picks a check in the window form, and closes the picker. */
+async function pickCheck(page: Page, checkUid: string) {
+  await page.getByTestId("mw-checks-select").getByRole("button").first().click();
+  await page.getByTestId(`mw-checks-select-option-${checkUid}`).click();
+  await page.keyboard.press("Escape");
+}
+
 test.describe("Maintenance windows published on status pages", () => {
   test("picks a page and the detail page lists it", async ({
     authenticatedPage,
@@ -74,6 +81,93 @@ test.describe("Maintenance windows published on status pages", () => {
     const body = await res.json();
     expect(body.statusPageUids).toEqual([statusPage.uid]);
   });
+
+  // The window is created, then gets its checks, then is announced. A later step
+  // that fails leaves a window behind: submitting again would make a second one.
+  for (const { step, notify, toast } of [
+    { step: "PUT", notify: true, toast: /announcement was not confirmed/ },
+    { step: "PATCH", notify: true, toast: /announcement was not confirmed/ },
+    { step: "PUT", notify: false, toast: /checks were not confirmed/ },
+  ]) {
+    test(`a failed ${step} (notify: ${notify}) leads to the edit page of the one window`, async ({
+      authenticatedPage,
+    }) => {
+      const page = authenticatedPage;
+      const suffix = `${Date.now().toString().slice(-9)}${step.toLowerCase()}`;
+      await page.goto("orgs/test/maintenance-windows");
+      await page.waitForLoadState("networkidle");
+      const statusPage = await seedStatusPage(page, suffix);
+      const headers = { Authorization: `Bearer ${await token(page)}` };
+      const check = await page.request.post(
+        `${API_BASE}/api/v1/orgs/test/checks`,
+        {
+          headers,
+          data: {
+            name: `E2E announce ${suffix}`,
+            slug: `e2e-announce-${suffix}`,
+            type: "http",
+            config: { url: "https://example.com" },
+          },
+        },
+      );
+      expect(check.ok(), await check.text()).toBeTruthy();
+      const { uid: checkUid } = await check.json();
+
+      let posts = 0;
+      let failing = true;
+      await page.route(/\/api\/v1\/orgs\/test\/maintenance-windows/, (route) => {
+        const method = route.request().method();
+        if (method === "POST") posts++;
+        if (method === step && failing) {
+          failing = false;
+          return route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({ title: "Try later", code: "UNAVAILABLE" }),
+          });
+        }
+        return route.continue();
+      });
+
+      await page.goto("orgs/test/maintenance-windows/new");
+      const title = `e2e announce ${suffix}`;
+      await page.getByTestId("mw-title-input").fill(title);
+      await page.getByTestId("mw-start-input").fill("2030-01-01T02:00");
+      await page.getByTestId("mw-end-input").fill("2030-01-01T04:00");
+      await page.getByTestId(`maintenance-status-page-${statusPage.slug}`).click();
+      if (notify) await page.getByTestId("maintenance-notify-subscribers").click();
+      await pickCheck(page, checkUid);
+      await page.getByTestId("mw-submit-button").click();
+
+      await page.waitForURL(/\/maintenance-windows\/[^/]+\/edit$/);
+      await expect(page.locator("[data-sonner-toaster]")).toContainText(toast);
+      await expect(page.getByTestId("mw-title-input")).toHaveValue(title);
+
+      // Saving there finishes the same window.
+      if (step === "PUT") await pickCheck(page, checkUid);
+      if (notify) await page.getByTestId("maintenance-notify-subscribers").click();
+      await page.getByTestId("mw-submit-button").click();
+      await page.waitForURL(/\/maintenance-windows\/[^/]+(?<!new)$/);
+      expect(posts).toBe(1);
+
+      const list = await page.request.get(
+        `${API_BASE}/api/v1/orgs/test/maintenance-windows?limit=100`,
+        { headers },
+      );
+      const windows = (await list.json()).data.filter(
+        (w: { title: string }) => w.title === title,
+      );
+      expect(windows).toHaveLength(1);
+      expect(windows[0].notifySubscribers).toBe(notify);
+      const checks = await page.request.get(
+        `${API_BASE}/api/v1/orgs/test/maintenance-windows/${windows[0].uid}/checks`,
+        { headers },
+      );
+      expect(
+        (await checks.json()).data.map((c: { checkUid: string }) => c.checkUid),
+      ).toEqual([checkUid]);
+    });
+  }
 
   // Issue #1877: a page with a blank name was an empty row, next to which the
   // default-page icon of the list read as a star emoji name. The API refuses

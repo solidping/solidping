@@ -2,7 +2,9 @@ package sqlbase
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -157,21 +159,111 @@ func (s *Store) ConfirmSubscriber(ctx context.Context, uid string, confirmedAt t
 // confirm token's issue time (confirm_sent_at) restarts its expiry. Both
 // tokens arrive as plaintext and are hashed before the update; the
 // unsubscribe token is deterministic (a signed link token), so it does not
-// rotate across re-subscribes.
+// rotate across re-subscribes. The row takes the new choice of components, nil
+// (the whole page) included.
 func (s *Store) ResubscribeSubscriber(
-	ctx context.Context, uid, confirmToken, unsubscribeToken string,
+	ctx context.Context, uid, confirmToken, unsubscribeToken string, componentUIDs []string,
 ) error {
+	sentAt := time.Now().UTC()
+
 	_, err := s.db.NewUpdate().
-		Model((*models.StatusPageSubscriber)(nil)).
-		Set("deleted_at = NULL").
-		Set("confirmed_at = NULL").
-		Set("confirm_token = ?", hashStoredConfirmToken(confirmToken)).
-		Set("unsubscribe_token = ?", hashStoredUnsubscribeToken(unsubscribeToken)).
-		Set("confirm_sent_at = ?", time.Now().UTC()).
-		Where("uid = ?", uid).
+		Model(&models.StatusPageSubscriber{
+			UID:              uid,
+			ConfirmToken:     hashStoredConfirmToken(confirmToken),
+			UnsubscribeToken: hashStoredUnsubscribeToken(unsubscribeToken),
+			ConfirmSentAt:    &sentAt,
+			ComponentUIDs:    componentUIDs,
+		}).
+		// deleted_at and confirmed_at are nil in the model: both are cleared.
+		Column("deleted_at", "confirmed_at", "confirm_token", "unsubscribe_token",
+			"confirm_sent_at", columnComponentUIDs).
+		WherePK().
 		Exec(ctx)
 
 	return err
+}
+
+// columnComponentUIDs is written through the model only, so that nil reaches
+// the database as NULL and not as the JSON value null.
+const columnComponentUIDs = "component_uids"
+
+// UpdateSubscriberComponents replaces the components a live subscriber
+// follows; nil is the whole page. Returns sql.ErrNoRows when the row is gone.
+func (s *Store) UpdateSubscriberComponents(ctx context.Context, uid string, componentUIDs []string) error {
+	result, err := s.db.NewUpdate().
+		Model(&models.StatusPageSubscriber{UID: uid, ComponentUIDs: componentUIDs}).
+		Column(columnComponentUIDs).
+		WherePK().
+		Where("deleted_at IS NULL").
+		Exec(ctx)
+	if err != nil {
+		return err
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if rows == 0 {
+		return sql.ErrNoRows
+	}
+
+	return nil
+}
+
+// ApplyComponentReplacements is ReplaceSubscriberComponents inside its
+// transaction. subs are the page's subscribers that follow chosen components.
+func ApplyComponentReplacements(
+	ctx context.Context, tx bun.Tx, subs []*models.StatusPageSubscriber, replacements map[string]string,
+) error {
+	for _, sub := range subs {
+		next, changed := replaceComponentUIDs(sub.ComponentUIDs, replacements)
+		if !changed {
+			continue
+		}
+
+		sub.ComponentUIDs = next
+
+		if _, err := tx.NewUpdate().Model(sub).Column(columnComponentUIDs).WherePK().Exec(ctx); err != nil {
+			return fmt.Errorf("replace subscriber components: %w", err)
+		}
+	}
+
+	return nil
+}
+
+// replaceComponentUIDs swaps the replaced UIDs of a list, each UID kept once,
+// and reports whether anything changed.
+func replaceComponentUIDs(current []string, replacements map[string]string) ([]string, bool) {
+	out := make([]string, 0, len(current))
+	changed := false
+
+	for _, uid := range current {
+		if next, ok := replacements[uid]; ok {
+			uid, changed = next, true
+		}
+
+		if !slices.Contains(out, uid) {
+			out = append(out, uid)
+		}
+	}
+
+	return out, changed
+}
+
+// SubscribersWithComponentsQuery selects the live subscribers of a page that
+// follow chosen components, in a stable order so that two locking readers
+// cannot deadlock.
+func SubscribersWithComponentsQuery(
+	idb bun.IDB, subs *[]*models.StatusPageSubscriber, statusPageUID string,
+) *bun.SelectQuery {
+	return idb.NewSelect().
+		Model(subs).
+		Where("status_page_uid = ?", statusPageUID).
+		Where("component_uids IS NOT NULL").
+		Where("deleted_at IS NULL").
+		Order("uid ASC")
 }
 
 // DeleteExpiredUnconfirmedSubscribers hard-deletes subscriptions that were

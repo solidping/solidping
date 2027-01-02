@@ -133,6 +133,8 @@
     "updated": "维护窗口已更新",
     "deleted": "维护窗口已删除",
     "createFailed": "创建维护窗口失败",
+    "createdNotAnnounced": "维护窗口已创建，但其公告未得到确认。请检查下面的窗口，然后保存。",
+    "createdWithoutChecks": "维护窗口已创建，但其监控项未得到确认。请检查下面的窗口，然后保存。",
     "updateFailed": "更新维护窗口失败",
     "ended": "维护窗口已结束",
     "endFailed": "结束维护窗口失败",

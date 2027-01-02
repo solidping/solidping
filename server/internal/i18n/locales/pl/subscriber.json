@@ -6,7 +6,8 @@
     "intro": "Poprosiłeś o otrzymywanie aktualizacji statusu dla <strong>{page}</strong>. Potwierdź swój adres e-mail, aby zacząć otrzymywać powiadomienia.",
     "button": "Potwierdź subskrypcję",
     "ignore": "Jeśli o to nie prosiłeś, możesz zignorować tę wiadomość.",
-    "textIntro": "Poprosiłeś o otrzymywanie aktualizacji statusu. Potwierdź swój adres e-mail:"
+    "textIntro": "Poprosiłeś o otrzymywanie aktualizacji statusu. Potwierdź swój adres e-mail:",
+    "components": "Będziesz otrzymywać wiadomości tylko o tych komponentach:"
   },
   "update": {
     "subject": "{page}: {title}",
@@ -27,7 +28,9 @@
       "degraded_performance": "Ograniczona wydajność",
       "partial_outage": "Częściowa awaria",
       "major_outage": "Poważna awaria"
-    }
+    },
+    "manage": "Zarządzaj subskrypcją",
+    "following": "Obserwowane komponenty: {count}."
   },
   "landing": {
     "confirmed": {
@@ -60,5 +63,9 @@
   "freshLink": {
     "title": "Twój nowy link do wypisu",
     "body": "Poprosiłeś o nowy link do wypisu. Użyj linku do wypisu na dole tej wiadomości."
+  },
+  "manageLink": {
+    "title": "Masz już subskrypcję",
+    "body": "Ktoś, prawdopodobnie Ty, podał ten adres na stronie. Nic się nie zmieniło. Linki na dole tej wiadomości pozwalają wybrać obserwowane komponenty lub anulować subskrypcję."
   }
 }

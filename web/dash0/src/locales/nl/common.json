@@ -235,7 +235,8 @@
     "check": "Check",
     "statusPage": "Statuspagina",
     "incidentPublication": "Incidentpublicatie",
-    "statusUpdate": "Statusupdate"
+    "statusUpdate": "Statusupdate",
+    "subscription": "Abonnement"
   },
   "apiErrors": {
     "generic": "Er is een fout opgetreden",

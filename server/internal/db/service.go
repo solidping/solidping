@@ -88,6 +88,32 @@ type StatusPageTarget struct {
 	ViaAggregate bool
 }
 
+// StatusPageComponent is one live component of a status page with the name the
+// page shows. Returned by ListStatusPageComponents.
+type StatusPageComponent struct {
+	UID        string
+	SectionUID string
+	// Name is the public name, else the name of the check or of the group. Empty
+	// for a check without a name, or a target that is gone.
+	Name string
+	// CheckUID and CheckGroupUID say what the component shows. Both nil: an
+	// aggregate.
+	CheckUID      *string
+	CheckGroupUID *string
+	// Active is false when the check is disabled, or the target deleted.
+	Active bool
+}
+
+// StatusPageComponentUIDs returns the UIDs of components, in their order.
+func StatusPageComponentUIDs(components []*StatusPageComponent) []string {
+	uids := make([]string, len(components))
+	for i, component := range components {
+		uids[i] = component.UID
+	}
+
+	return uids
+}
+
 // PublicStatusUpdate holds a status update row for public status page display.
 // This type is used by ListPublicStatusUpdates and is independent of the admin
 // models so the DB layer does not need to know about the full status_updates model.
@@ -1618,7 +1644,17 @@ type Service interface {
 		ctx context.Context, statusPageUID, email string, scope models.SubscriberScope, incidentUID *string,
 	) (*models.StatusPageSubscriber, error)
 	ConfirmSubscriber(ctx context.Context, uid string, confirmedAt time.Time) error
-	ResubscribeSubscriber(ctx context.Context, uid, confirmToken, unsubscribeToken string) error
+	// ResubscribeSubscriber revives a row, which takes the new choice of
+	// components (nil: the whole page).
+	ResubscribeSubscriber(
+		ctx context.Context, uid, confirmToken, unsubscribeToken string, componentUIDs []string,
+	) error
+	// UpdateSubscriberComponents replaces the components a live subscriber
+	// follows (nil: the whole page); sql.ErrNoRows when the row is gone.
+	UpdateSubscriberComponents(ctx context.Context, uid string, componentUIDs []string) error
+	// ReplaceSubscriberComponents swaps recreated components (old UID to new
+	// UID) in the lists of the page's live subscribers, in one transaction.
+	ReplaceSubscriberComponents(ctx context.Context, statusPageUID string, replacements map[string]string) error
 	// DeleteExpiredUnconfirmedSubscribers hard-deletes never-confirmed rows
 	// whose confirm token was issued before `before`; returns the count.
 	DeleteExpiredUnconfirmedSubscribers(ctx context.Context, before time.Time) (int64, error)
@@ -1695,6 +1731,9 @@ type Service interface {
 	) error
 	GetStatusPageResource(ctx context.Context, sectionUID, uid string) (*models.StatusPageResource, error)
 	ListStatusPageResources(ctx context.Context, sectionUID string) ([]*models.StatusPageResource, error)
+	// ListStatusPageComponents returns every component of a page's live
+	// sections, in display order, with its public name.
+	ListStatusPageComponents(ctx context.Context, statusPageUID string) ([]*StatusPageComponent, error)
 	MaxStatusPageResourcePosition(ctx context.Context, sectionUID string) (int, error)
 	ReorderStatusPageResources(ctx context.Context, sectionUID string, orderedUIDs []string) error
 	ReorderStatusPageSections(ctx context.Context, statusPageUID string, orderedUIDs []string) error

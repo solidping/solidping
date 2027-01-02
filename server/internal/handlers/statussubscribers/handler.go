@@ -34,6 +34,8 @@ const (
 	fieldURL       = "url"
 	fieldChannel   = "channel"
 	fieldBodyInput = "body"
+
+	fieldComponentUIDs = "componentUids"
 )
 
 // Handler provides HTTP handlers for subscriber management + the Atom feed.
@@ -86,9 +88,7 @@ func (h *Handler) Subscribe(writer http.ResponseWriter, req *http.Request) error
 
 	var body SubscribeRequest
 	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
-		return h.WriteValidationError(writer, "Invalid JSON", []base.ValidationErrorField{
-			{Name: fieldBodyInput, Message: "Invalid JSON format"},
-		})
+		return h.writeInvalidJSON(writer)
 	}
 
 	result, err := h.svc.Subscribe(req.Context(), orgSlug, statusPageUID, h.clientIP(req), &body)
@@ -98,6 +98,15 @@ func (h *Handler) Subscribe(writer http.ResponseWriter, req *http.Request) error
 
 	if result.NeedsConfirmMail() {
 		h.sendConfirmMail(req.Context(), result)
+	}
+
+	// A confirmed subscription is not touched, whoever submitted the form: its
+	// owner gets the link to change it. The answer is the same.
+	if result.AlreadyConfirmed {
+		if err := h.svc.SendManageLink(req.Context(), result.Subscriber, h.clientIP(req)); err != nil {
+			h.logger.ErrorContext(req.Context(), "status subscriber manage link failed",
+				"subscriberUid", result.Subscriber.UID, "error", err)
+		}
 	}
 
 	return h.WriteJSON(writer, http.StatusAccepted, map[string]any{
@@ -122,6 +131,8 @@ func (h *Handler) sendConfirmMail(ctx context.Context, result *SubscribeResult) 
 	viewModel := map[string]any{
 		"PageName":   data.PageName,
 		"ConfirmURL": data.ConfirmURL,
+
+		"FollowedComponents": result.ComponentNames,
 	}
 	// Status page branding, honoring hide_branding — never the org's.
 	email.ApplyStatusPageBranding(viewModel, data.PageName, result.PageLogoURL, result.PageHideBranding)
@@ -289,9 +300,7 @@ func (h *Handler) CreateEndpointSubscriber(writer http.ResponseWriter, req *http
 
 	var body CreateEndpointSubscriberRequest
 	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
-		return h.WriteValidationError(writer, "Invalid JSON", []base.ValidationErrorField{
-			{Name: fieldBodyInput, Message: "Invalid JSON format"},
-		})
+		return h.writeInvalidJSON(writer)
 	}
 
 	created, err := h.svc.CreateEndpointSubscriber(req.Context(), orgSlug, statusPageUID, &body)
@@ -331,6 +340,87 @@ func (h *Handler) RemoveSubscriber(writer http.ResponseWriter, req *http.Request
 	writer.WriteHeader(http.StatusNoContent)
 
 	return nil
+}
+
+// UpdateSubscriber handles
+// PATCH /api/v1/orgs/:org/status-pages/:statusPageUid/subscribers/:uid (authed):
+// it changes the components a webhook or Slack delivery follows.
+func (h *Handler) UpdateSubscriber(writer http.ResponseWriter, req *http.Request) error {
+	var body UpdateComponentsRequest
+	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+		return h.writeInvalidJSON(writer)
+	}
+
+	updated, err := h.svc.UpdateEndpointSubscriber(req.Context(),
+		httpx.Param(req, "org"), httpx.Param(req, "statusPageUid"), httpx.Param(req, "uid"), &body)
+	if err != nil {
+		return h.handleError(writer, req, err)
+	}
+
+	return h.WriteJSON(writer, http.StatusOK, map[string]any{respKeyData: updated})
+}
+
+// ManagedSubscription handles GET /api/v1/public/status-subscribers/manage?token=… .
+// It writes nothing, so a mail scanner that opens the link changes nothing.
+func (h *Handler) ManagedSubscription(writer http.ResponseWriter, req *http.Request) error {
+	managed, err := h.svc.ManagedSubscription(req.Context(), req.URL.Query().Get("token"))
+
+	return h.writeManaged(writer, req, managed, err)
+}
+
+// UpdateManagedSubscription handles PATCH /api/v1/public/status-subscribers/manage?token=… .
+func (h *Handler) UpdateManagedSubscription(writer http.ResponseWriter, req *http.Request) error {
+	var body UpdateComponentsRequest
+	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+		return h.writeInvalidJSON(writer)
+	}
+
+	managed, err := h.svc.UpdateManagedSubscription(req.Context(), req.URL.Query().Get("token"), &body)
+
+	return h.writeManaged(writer, req, managed, err)
+}
+
+// writeManaged answers both manage routes. An expired link has its own code:
+// the page then offers a fresh one.
+func (h *Handler) writeManaged(
+	writer http.ResponseWriter, req *http.Request, managed *ManagedSubscription, err error,
+) error {
+	writer.Header().Set("Cache-Control", "no-store")
+
+	switch {
+	case errors.Is(err, ErrTokenExpired):
+		return h.WriteError(writer, http.StatusGone, base.ErrorCodeSubscriptionLinkExpired,
+			"This link has expired")
+	case errors.Is(err, ErrInvalidToken):
+		return h.WriteError(writer, http.StatusNotFound, base.ErrorCodeNotFound, "Subscription not found")
+	case err != nil:
+		return h.handleError(writer, req, err)
+	}
+
+	return h.WriteJSON(writer, http.StatusOK, map[string]any{respKeyData: managed})
+}
+
+func (h *Handler) writeInvalidJSON(writer http.ResponseWriter) error {
+	return h.WriteValidationError(writer, "Invalid JSON", []base.ValidationErrorField{
+		{Name: fieldBodyInput, Message: "Invalid JSON format"},
+	})
+}
+
+// componentsErrorMessage is the message of a refused choice of components, ""
+// for any other error.
+func componentsErrorMessage(err error) string {
+	switch {
+	case errors.Is(err, ErrInvalidComponents):
+		return "Must be null for the whole page, or list at least one component of this status page"
+	case errors.Is(err, ErrComponentsPageScopeOnly):
+		return "Components can only be chosen with the page scope"
+	case errors.Is(err, ErrComponentsRequired):
+		return "componentUids is required; null is the whole page"
+	case errors.Is(err, ErrEmailChoiceIsTheirs):
+		return "Only the subscriber can change an email subscription"
+	default:
+		return ""
+	}
 }
 
 // handleError maps domain errors to HTTP responses (JSON).
@@ -381,8 +471,19 @@ func (h *Handler) handleError(writer http.ResponseWriter, request *http.Request,
 			{Name: fieldURL, Message: "Must be an https URL pointing at a publicly reachable host"},
 		})
 	default:
-		return h.WriteInternalError(writer, request, err)
+		return h.handleComponentsError(writer, request, err)
 	}
+}
+
+// handleComponentsError maps the errors of a choice of components.
+func (h *Handler) handleComponentsError(writer http.ResponseWriter, request *http.Request, err error) error {
+	if message := componentsErrorMessage(err); message != "" {
+		return h.WriteValidationError(writer, "Invalid components", []base.ValidationErrorField{
+			{Name: fieldComponentUIDs, Message: message},
+		})
+	}
+
+	return h.WriteInternalError(writer, request, err)
 }
 
 // writeLandingError renders an HTML landing page for token failures.

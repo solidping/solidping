@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"net/url"
 	"time"
 
@@ -95,6 +96,11 @@ type SubscriberUpdateEvent struct {
 	// Components are the incident's current affected components, sent with
 	// the first mail of an incident (IncidentUpdateCount 0).
 	Components []ComponentChange
+	// ComponentUIDs are the components (status page resources) the message is
+	// about: a subscriber that chose components receives it when they follow
+	// one of them. Empty: the message is about no component in particular and
+	// goes to everyone, which is also what a producer that cannot tell sends.
+	ComponentUIDs []string
 }
 
 // ComponentChange is one component impact level in a subscriber mail: From is
@@ -502,6 +508,7 @@ func (s *Service) dispatchSubscriberNotification(
 		IncidentUpdateCount: priorCount,
 		PageLogoURL:         statuspageassets.PublicURL(page.Settings.LogoFileUID()),
 		PageHideBranding:    page.Settings.HideBranding(),
+		ComponentUIDs:       s.updateComponents(ctx, page, update),
 	}
 
 	// Detach from the request context (preserving its values) so the goroutine
@@ -509,6 +516,77 @@ func (s *Service) dispatchSubscriberNotification(
 	bgCtx := context.WithoutCancel(ctx)
 
 	go s.notifier.NotifyStatusUpdate(bgCtx, event)
+}
+
+// updateComponents returns the components a hand-written update is about, which
+// decides the subscribers that receive it (spec 2027-01-01-07): those of its
+// section, and those that show its check, directly, through a group or through an
+// aggregate. nil means everyone: an update about neither, about a check the page
+// does not show, or whose components cannot be read.
+func (s *Service) updateComponents(
+	ctx context.Context, page *models.StatusPage, update *models.StatusUpdate,
+) []string {
+	var uids []string
+
+	if update.SectionUID != nil && *update.SectionUID != "" {
+		resources, err := s.db.ListStatusPageResources(ctx, *update.SectionUID)
+		if err != nil {
+			logComponentsUnknown(ctx, update, err)
+
+			return nil
+		}
+
+		for _, resource := range resources {
+			uids = append(uids, resource.UID)
+		}
+	}
+
+	if update.CheckUID == nil || *update.CheckUID == "" {
+		return uids
+	}
+
+	shown, err := s.componentsOfCheck(ctx, page, *update.CheckUID)
+	if err != nil {
+		logComponentsUnknown(ctx, update, err)
+
+		return nil
+	}
+
+	if len(shown) == 0 {
+		return nil
+	}
+
+	return append(uids, shown...)
+}
+
+// componentsOfCheck returns the components of a page that show a check.
+func (s *Service) componentsOfCheck(
+	ctx context.Context, page *models.StatusPage, checkUID string,
+) ([]string, error) {
+	check, err := s.db.GetCheck(ctx, page.OrganizationUID, checkUID)
+	if err != nil {
+		return nil, err
+	}
+
+	targets, err := s.db.ListStatusPageTargetsForCheck(ctx, check.UID, check.CheckGroupUID)
+	if err != nil {
+		return nil, err
+	}
+
+	var uids []string
+
+	for _, target := range targets {
+		if target.PageUID == page.UID {
+			uids = append(uids, target.ResourceUID)
+		}
+	}
+
+	return uids, nil
+}
+
+func logComponentsUnknown(ctx context.Context, update *models.StatusUpdate, err error) {
+	slog.WarnContext(ctx, "Components of a status update unknown, sending it to every subscriber",
+		"statusUpdateUid", update.UID, "error", err)
 }
 
 // resolveIncidentCheck looks up the incident and returns the check UID to use,

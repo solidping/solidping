@@ -11447,6 +11447,12 @@ paths:
         and the URL is itself a credential. Webhook and Slack deliveries are
         registered by an operator through
         POST .../subscribers/endpoints instead.
+
+
+        `componentUids` limits the subscription to some components of the page.
+        The choice takes effect when the address is confirmed. A confirmed
+        address that submits the form again gets a link to change its
+        subscription by email; the answer here stays the same.
       operationId: subscribeToStatusPage
       parameters:
         - $ref: "#/components/parameters/OrgPath"
@@ -11553,6 +11559,123 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Status Pages]
+      summary: Change the components a webhook or Slack delivery follows
+      description: >-
+        Only the components can change: the URL and the signing secret stay as
+        they are. An email subscription is refused with VALIDATION_ERROR, only
+        the subscriber changes it, from the link in their emails.
+      operationId: updateStatusPageSubscriber
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/OrgPath"
+        - $ref: "#/components/parameters/StatusPageUidPath"
+        - $ref: "#/components/parameters/SubscriberUidPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSubscriptionComponentsRequest"
+      responses:
+        "200":
+          description: The updated subscription.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/StatusPageSubscriber"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /api/v1/public/status-subscribers/manage:
+    get:
+      tags: [Status Pages]
+      summary: Read the email subscription a manage link points at
+      description: >-
+        Public: the signed token of the link is the authorization. Reading
+        changes nothing. The answer carries no component name, so it says
+        nothing about a password-protected page.
+      operationId: getManagedStatusPageSubscription
+      parameters:
+        - $ref: "#/components/parameters/StatusSubscriptionToken"
+      responses:
+        "200":
+          description: The subscription.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ManagedStatusPageSubscription"
+        "404":
+          description: >-
+            The token is unknown or altered, the address unsubscribed, or the
+            subscription is for one incident.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: >-
+            The link has expired (code SUBSCRIPTION_LINK_EXPIRED). The
+            subscriber can have a fresh one sent to their own address.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      tags: [Status Pages]
+      summary: Change the components an email subscription follows
+      description: >-
+        Public: the signed token of the link is the authorization. Applies at
+        once, without a new confirmation.
+      operationId: updateManagedStatusPageSubscription
+      parameters:
+        - $ref: "#/components/parameters/StatusSubscriptionToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSubscriptionComponentsRequest"
+      responses:
+        "200":
+          description: The subscription.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ManagedStatusPageSubscription"
+        "404":
+          description: >-
+            The token is unknown or altered, the address unsubscribed, or the
+            subscription is for one incident.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: >-
+            The link has expired (code SUBSCRIPTION_LINK_EXPIRED). The
+            subscriber can have a fresh one sent to their own address.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   # Incident publication APIs (spec 2026-08-19-08)
   /api/v1/orgs/{org}/status-pages/{statusPageUid}/incidents:
@@ -16659,6 +16782,14 @@ components:
         Incident UID. Distinct from IncidentUidPath, which is named `uid` — the
         publication sub-routes need both an incident UID and a publication UID
         in the same path, so the incident half is named explicitly.
+
+    StatusSubscriptionToken:
+      name: token
+      in: query
+      required: true
+      description: Signed token of the link in the subscriber's emails.
+      schema:
+        type: string
 
     SubscriberUidPath:
       name: uid
@@ -25872,7 +26003,7 @@ components:
 
     StatusPageSubscriber:
       type: object
-      required: [uid, channel, scope, confirmed, createdAt]
+      required: [uid, channel, scope, componentUids, confirmed, createdAt]
       properties:
         uid:
           type: string
@@ -25904,6 +26035,16 @@ components:
         incidentUid:
           type: string
           format: uuid
+        componentUids:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          description: >-
+            Components of the page the subscription follows. Null is the whole
+            page. An empty list follows no component any more: it only gets the
+            general announcements. Always present.
         confirmed:
           type: boolean
         createdAt:
@@ -25937,6 +26078,16 @@ components:
           type: string
           format: uuid
           description: Required when scope is "incident".
+        componentUids:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          description: >-
+            Components of the page to follow. Absent or null is the whole page.
+            An empty list, a UID that is not a live component of the page, or a
+            list with scope "incident" is a VALIDATION_ERROR.
 
     CreateStatusPageEndpointSubscriberRequest:
       type: object
@@ -25963,6 +26114,51 @@ components:
         incidentUid:
           type: string
           format: uuid
+        componentUids:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          description: >-
+            Components of the page this delivery follows. Absent or null is the
+            whole page; the rules are those of StatusPageSubscribeRequest.
+
+    UpdateSubscriptionComponentsRequest:
+      type: object
+      required: [componentUids]
+      properties:
+        componentUids:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          description: >-
+            Components of the page to follow, or null for the whole page. The
+            field must be present. An empty list, or a UID that is not a live
+            component of the page, is a VALIDATION_ERROR.
+
+    ManagedStatusPageSubscription:
+      type: object
+      required: [email, statusPageUid, componentUids]
+      properties:
+        email:
+          type: string
+          description: Masked address, e.g. "a***@acme.com".
+        statusPageUid:
+          type: string
+          format: uuid
+        componentUids:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+          description: >-
+            Components the subscription follows. Null is the whole page. An
+            empty list means the chosen components left the page: only the
+            general announcements still arrive.
 
     StatusPageEndpointSubscriber:
       allOf:

@@ -185,7 +185,9 @@ func createMaintenanceWindowDef() ToolDefinition {
 			),
 			propNotifySubs: boolProp(
 				"Optional (default false): mail the subscribers of the selected pages once, " +
-					"when the window is published. Ignored without statusPageUids.",
+					"when the window is published. Ignored without statusPageUids. To limit the mail to the " +
+					"subscribers that follow the covered checks, set the checks first, then turn it on " +
+					"with an update.",
 			),
 		}, []string{propTitle, propStartAt}),
 		OutputSchema: maintenanceWindowOutputSchema(),

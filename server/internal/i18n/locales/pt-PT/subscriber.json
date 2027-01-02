@@ -6,7 +6,8 @@
     "intro": "Recebemos um pedido para receber as atualizações de estado de <strong>{page}</strong>. Confirme o seu endereço de e-mail para começar a receber as notificações.",
     "button": "Confirmar subscrição",
     "ignore": "Se não fez este pedido, pode ignorar este e-mail sem problema.",
-    "textIntro": "Recebemos um pedido para receber as atualizações de estado. Confirme o seu endereço de e-mail:"
+    "textIntro": "Recebemos um pedido para receber as atualizações de estado. Confirme o seu endereço de e-mail:",
+    "components": "Receberá apenas mensagens sobre estes componentes:"
   },
   "update": {
     "subject": "{page}: {title}",
@@ -27,7 +28,9 @@
       "degraded_performance": "Desempenho degradado",
       "partial_outage": "Indisponibilidade parcial",
       "major_outage": "Indisponibilidade grave"
-    }
+    },
+    "manage": "Gerir a minha subscrição",
+    "following": "Componentes que segue: {count}."
   },
   "landing": {
     "confirmed": {
@@ -60,5 +63,9 @@
   "freshLink": {
     "title": "O seu novo link de cancelamento",
     "body": "Pediu um novo link de cancelamento. Utilize o link de cancelamento no fim deste e-mail."
+  },
+  "manageLink": {
+    "title": "Já tem uma subscrição",
+    "body": "Alguém, provavelmente o próprio, introduziu este endereço na página. Nada mudou. As ligações no fim deste e-mail permitem escolher os componentes que segue ou cancelar a subscrição."
   }
 }

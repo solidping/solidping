@@ -264,6 +264,11 @@ func (s *Service) CreateEndpointSubscriber(
 		return nil, err
 	}
 
+	components, _, err := s.resolveComponents(ctx, page.UID, scope, req.ComponentUIDs)
+	if err != nil {
+		return nil, err
+	}
+
 	envelope, secret, err := s.sealFor(ctx, org.UID, normalized, req.SigningSecret)
 	if err != nil {
 		return nil, err
@@ -271,6 +276,7 @@ func (s *Service) CreateEndpointSubscriber(
 
 	sub := models.NewEndpointSubscriber(org.UID, page.UID, channel, scope)
 	sub.IncidentUID = incidentUID
+	sub.ComponentUIDs = components
 	sub.EndpointPrivate = &envelope
 	sub.EndpointKey = strPtr(endpointKeyFor(normalized))
 	sub.EndpointHint = strPtr(maskEndpoint(normalized))
@@ -292,15 +298,8 @@ func (s *Service) CreateEndpointSubscriber(
 	}
 
 	return &CreateEndpointSubscriberResponse{
-		SubscriberResponse: SubscriberResponse{
-			UID:       sub.UID,
-			Channel:   string(sub.Channel),
-			Endpoint:  sub.EndpointHint,
-			Scope:     string(sub.Scope),
-			Confirmed: true,
-			CreatedAt: sub.CreatedAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
-		},
-		SigningSecret: secret,
+		SubscriberResponse: subscriberResponse(sub, components),
+		SigningSecret:      secret,
 	}, nil
 }
 

@@ -2543,10 +2543,9 @@ func (s *Service) CreateResource(
 	// operator's perfectly reasonable "pin this component" would come back as
 	// a constraint failure. Dropping the managed row hands ownership over —
 	// the reconciler then skips the check, because it is manual now.
-	if checkUID != nil {
-		if errDrop := s.dropManagedRowForCheck(ctx, page.UID, section.UID, *checkUID); errDrop != nil {
-			return StatusPageResourceResponse{}, errDrop
-		}
+	recreated, err := s.replaceManagedRow(ctx, page.UID, resource)
+	if err != nil {
+		return StatusPageResourceResponse{}, err
 	}
 
 	if err := s.createStatusPageResourceRow(
@@ -2554,6 +2553,8 @@ func (s *Service) CreateResource(
 	); err != nil {
 		return StatusPageResourceResponse{}, fmt.Errorf("failed to create resource: %w", err)
 	}
+
+	s.moveFollowers(ctx, page.UID, recreated)
 
 	// Manual placement wins: if a selector had already materialized this check
 	// somewhere on the page, the reconcile below drops that managed row so the
@@ -2677,13 +2678,23 @@ func (s *Service) insertBulkResources(
 		return BulkCreateResourcesResponse{}, err
 	}
 
-	dropUIDs, err := s.managedRowUIDsForChecks(ctx, sectionUID, checkUIDs)
+	replaced, err := s.managedRowsForChecks(ctx, sectionUID, checkUIDs)
 	if err != nil {
 		return BulkCreateResourcesResponse{}, err
 	}
 
+	recreated := newRecreatedComponents(nil)
+	dropUIDs := make([]string, len(replaced))
+
+	for i, resource := range replaced {
+		recreated.drop(resource)
+		dropUIDs[i] = resource.UID
+	}
+
 	for _, checkUID := range checkUIDs {
-		created = append(created, models.NewStatusPageResource(sectionUID, checkUID, position))
+		resource := models.NewStatusPageResource(sectionUID, checkUID, position)
+		recreated.show(resource)
+		created = append(created, resource)
 		position++
 	}
 
@@ -2692,6 +2703,8 @@ func (s *Service) insertBulkResources(
 	); errCreate != nil {
 		return BulkCreateResourcesResponse{}, fmt.Errorf("failed to create resources: %w", errCreate)
 	}
+
+	s.moveFollowers(ctx, pageUID, recreated)
 
 	if len(created) > 0 {
 		s.reconcilePageBestEffort(ctx, orgUID, pageUID)
@@ -5535,11 +5548,11 @@ func derefOrEmpty(v *string) string {
 	return *v
 }
 
-// managedRowUIDsForChecks returns the UIDs of the selector-managed rows of a
+// managedRowsForChecks returns the selector-managed rows of a
 // section that hold one of the checks, which a manual placement replaces.
-func (s *Service) managedRowUIDsForChecks(
+func (s *Service) managedRowsForChecks(
 	ctx context.Context, sectionUID string, checkUIDs []string,
-) ([]string, error) {
+) ([]*models.StatusPageResource, error) {
 	resources, err := s.db.ListStatusPageResources(ctx, sectionUID)
 	if err != nil {
 		return nil, err
@@ -5550,13 +5563,13 @@ func (s *Service) managedRowUIDsForChecks(
 		wanted[uid] = true
 	}
 
-	uids := []string{}
+	managed := make([]*models.StatusPageResource, 0, len(resources))
 
 	for _, resource := range resources {
 		if resource.ManagedBySelector && resource.CheckUID != nil && wanted[*resource.CheckUID] {
-			uids = append(uids, resource.UID)
+			managed = append(managed, resource)
 		}
 	}
 
-	return uids, nil
+	return managed, nil
 }

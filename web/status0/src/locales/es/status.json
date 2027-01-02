@@ -83,7 +83,27 @@
     "error": "Algo salió mal. Inténtalo de nuevo.",
     "feedLink": "Suscribirse por RSS",
     "emailOnlyNote": "Las notificaciones por webhook y Slack las configura quien gestiona esta página: pídeselas si las necesitas.",
-    "errorInvalid": "Esa dirección de correo no parece correcta. Revísala e inténtalo de nuevo."
+    "errorInvalid": "Esa dirección de correo no parece correcta. Revísala e inténtalo de nuevo.",
+    "followLegend": "¿Qué quieres seguir?",
+    "wholePage": "Toda la página",
+    "someComponents": "Algunos componentes",
+    "chooseOne": "Elige al menos un componente",
+    "laterNote": "Los componentes que se añadan después no se siguen."
+  },
+  "manage": {
+    "title": "Gestionar mi suscripción",
+    "intro": "Elige qué novedades se envían a",
+    "save": "Guardar",
+    "saved": "Guardado",
+    "unsubscribe": "Cancelar la suscripción",
+    "followsNothing": "Los componentes que elegiste ya no están en esta página. Ahora solo recibes los anuncios generales. Elige otros o sigue toda la página.",
+    "invalidTitle": "Este enlace no funciona",
+    "invalidBody": "Puede que esté incompleto o que esta dirección ya se haya dado de baja.",
+    "expiredTitle": "Este enlace ha caducado",
+    "expiredBody": "Los enlaces caducan al cabo de un año. Podemos enviar uno nuevo a la dirección de tu suscripción.",
+    "sendFreshLink": "Enviarme un nuevo enlace",
+    "freshSentTitle": "Revisa tu bandeja de entrada",
+    "freshSentBody": "Si esta dirección sigue suscrita, recibirás un nuevo enlace en breve."
   },
   "servicesOperational": "{{ok}} de {{total}} servicios operativos",
   "activeIncidents": "Incidencias activas",

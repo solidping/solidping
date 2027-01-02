@@ -83,7 +83,27 @@
     "error": "Something went wrong. Please try again.",
     "feedLink": "Subscribe via RSS",
     "emailOnlyNote": "Webhook and Slack notifications are set up by this page's operator — ask them if you need one.",
-    "errorInvalid": "That email address doesn't look right. Please check it and try again."
+    "errorInvalid": "That email address doesn't look right. Please check it and try again.",
+    "followLegend": "What do you want to follow?",
+    "wholePage": "Whole page",
+    "someComponents": "Some components",
+    "chooseOne": "Choose at least one component",
+    "laterNote": "Components added later are not followed."
+  },
+  "manage": {
+    "title": "Manage my subscription",
+    "intro": "Choose which updates are sent to",
+    "save": "Save",
+    "saved": "Saved",
+    "unsubscribe": "Unsubscribe",
+    "followsNothing": "The components you chose have left this page. You now only get general announcements. Choose others, or follow the whole page.",
+    "invalidTitle": "This link does not work",
+    "invalidBody": "It may be incomplete, or this address has already been unsubscribed.",
+    "expiredTitle": "This link has expired",
+    "expiredBody": "Links expire after a year. We can send a fresh one to the address you subscribed with.",
+    "sendFreshLink": "Send me a new link",
+    "freshSentTitle": "Check your inbox",
+    "freshSentBody": "If this address is still subscribed, a new link is on its way."
   },
   "servicesOperational": "{{ok}} of {{total}} services operational",
   "activeIncidents": "Active incidents",
