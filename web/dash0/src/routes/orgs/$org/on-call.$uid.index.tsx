@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Calendar, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Calendar, Pencil, Plus, Trash2 } from "lucide-react";
 
 import {
   useOnCallSchedule,
@@ -67,7 +67,7 @@ const COLOR_PALETTE = [
 ];
 
 function OnCallDetailPage() {
-  const { t } = useTranslation(["oncall", "common"]);
+  const { t, i18n } = useTranslation(["oncall", "common"]);
   const { org, uid } = Route.useParams();
   const navigate = useNavigate();
 
@@ -138,6 +138,13 @@ function OnCallDetailPage() {
     await disableFeed.mutateAsync();
     setFeedURL(null);
   };
+
+  const formatInZone = (iso: string) =>
+    new Date(iso).toLocaleString(i18n.language, {
+      timeZone: schedule.timezone,
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
 
   return (
     <div className="space-y-6">
@@ -269,8 +276,19 @@ function OnCallDetailPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>{t("oncall:detail.overrides")}</CardTitle>
-          <CardDescription>{t("oncall:detail.overrides")}</CardDescription>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle>{t("oncall:detail.overrides")}</CardTitle>
+            <Button asChild variant="outline" size="sm" data-testid="oncall-add-override-button">
+              <Link
+                to="/orgs/$org/on-call/$uid/overrides/new"
+                params={{ org, uid }}
+                data-testid="oncall-add-override"
+              >
+                <Plus />
+                {t("oncall:detail.addOverride")}
+              </Link>
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           {!overrides || overrides.length === 0 ? (
@@ -281,23 +299,32 @@ function OnCallDetailPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("oncall:list.currentlyOnCall")}</TableHead>
-                  <TableHead>{t("oncall:detail.overrideRange", { from: "from", to: "to" })}</TableHead>
+                  <TableHead>{t("oncall:override.member")}</TableHead>
+                  <TableHead>{t("oncall:override.period")}</TableHead>
                   <TableHead className="w-12" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {overrides.map((o) => (
-                  <TableRow key={o.uid}>
-                    <TableCell>{userByUID.get(o.userUid) ?? o.userUid}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {new Date(o.startAt).toLocaleString()} →{" "}
-                      {new Date(o.endAt).toLocaleString()}
+                  <TableRow key={o.uid} data-testid="oncall-override-row">
+                    <TableCell>
+                      {userByUID.get(o.userUid) ?? o.userUid}
+                      {o.reason && (
+                        <p className="text-xs text-muted-foreground">{o.reason}</p>
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-normal text-sm text-muted-foreground">
+                      {t("oncall:detail.overrideRange", {
+                        from: formatInZone(o.startAt),
+                        to: formatInZone(o.endAt),
+                      })}
                     </TableCell>
                     <TableCell>
                       <Button
-                        size="sm"
+                        size="icon"
                         variant="ghost"
+                        className="text-destructive hover:text-destructive"
+                        data-testid="oncall-override-delete"
                         onClick={() => deleteOverride.mutate(o.uid)}
                         aria-label={t("oncall:detail.removeOverride")}
                       >

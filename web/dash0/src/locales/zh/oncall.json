@@ -104,5 +104,19 @@
     "noUsers": "给轮换添加至少一个用户。",
     "notYetActive": "值班表尚未开始。",
     "generic": "保存值班表失败。"
+  },
+  "override": {
+    "title": "添加代班",
+    "description": "由其他成员临时负责「{{schedule}}」的值班，轮换顺序不变。",
+    "member": "值班人员",
+    "pickMember": "选择成员",
+    "start": "开始",
+    "end": "结束",
+    "timezone": "时间采用值班表所在时区：{{tz}}。",
+    "reason": "原因（可选）",
+    "endBeforeStart": "结束时间必须晚于开始时间。",
+    "period": "时段",
+    "created": "已添加代班。",
+    "failed": "无法添加代班。"
   }
 }

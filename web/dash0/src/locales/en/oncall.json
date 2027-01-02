@@ -104,5 +104,19 @@
     "noUsers": "Add at least one user to the rotation.",
     "notYetActive": "Schedule has not started yet.",
     "generic": "Failed to save schedule."
+  },
+  "override": {
+    "title": "Add an override",
+    "description": "Somebody is on call on {{schedule}} for a while. The rotation does not change.",
+    "member": "Who is on call",
+    "pickMember": "Pick a member",
+    "start": "Start",
+    "end": "End",
+    "timezone": "These times are in the timezone of the schedule, {{tz}}.",
+    "reason": "Reason (optional)",
+    "endBeforeStart": "The end must be after the start.",
+    "period": "Period",
+    "created": "Override added.",
+    "failed": "The override could not be added."
   }
 }

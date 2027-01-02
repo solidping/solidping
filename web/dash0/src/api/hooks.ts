@@ -7694,14 +7694,39 @@ export function useOnCallSchedulePreview(org: string, uid: string, days = 14) {
   });
 }
 
+// The overrides route answers in PascalCase (OncallOverride in openapi.yaml).
+interface OnCallOverrideWire {
+  UID: string;
+  ScheduleUID: string;
+  UserUID: string;
+  StartAt: string;
+  EndAt: string;
+  Reason?: string | null;
+  CreatedByUID?: string | null;
+  CreatedAt: string;
+}
+
+export function onCallOverrideFromWire(wire: OnCallOverrideWire): OnCallOverride {
+  return {
+    uid: wire.UID,
+    scheduleUid: wire.ScheduleUID,
+    userUid: wire.UserUID,
+    startAt: wire.StartAt,
+    endAt: wire.EndAt,
+    reason: wire.Reason ?? undefined,
+    createdByUid: wire.CreatedByUID ?? undefined,
+    createdAt: wire.CreatedAt,
+  };
+}
+
 export function useOnCallScheduleOverrides(org: string, uid: string) {
   return useQuery({
     queryKey: ["onCallSchedules", org, uid, "overrides"],
     queryFn: async () => {
-      const response = await apiFetch<{ data?: OnCallOverride[] }>(
+      const response = await apiFetch<{ data?: OnCallOverrideWire[] }>(
         `/api/v1/orgs/${org}/on-call-schedules/${uid}/overrides`,
       );
-      return response.data || [];
+      return (response.data || []).map(onCallOverrideFromWire);
     },
     enabled: !!org && !!uid,
   });
@@ -7748,6 +7773,21 @@ export function useDeleteOnCallSchedule(org: string) {
   });
 }
 
+export function useCreateOnCallOverride(org: string, uid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: CreateOnCallOverrideRequest) =>
+      apiFetch<void>(`/api/v1/orgs/${org}/on-call-schedules/${uid}/overrides`, {
+        method: "POST",
+        body: JSON.stringify(request),
+      }),
+    // Every schedule: another one may hand over to this one.
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["onCallSchedules", org] });
+    },
+  });
+}
+
 export function useDeleteOnCallOverride(org: string, uid: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -7757,12 +7797,7 @@ export function useDeleteOnCallOverride(org: string, uid: string) {
         { method: "DELETE" },
       ),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["onCallSchedules", org, uid, "overrides"],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["onCallSchedules", org, uid, "preview"],
-      });
+      queryClient.invalidateQueries({ queryKey: ["onCallSchedules", org] });
     },
   });
 }

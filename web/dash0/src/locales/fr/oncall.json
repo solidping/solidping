@@ -104,5 +104,19 @@
     "noUsers": "Ajoutez au moins un utilisateur à la rotation.",
     "notYetActive": "L'astreinte n'a pas encore commencé.",
     "generic": "Échec de l'enregistrement de l'astreinte."
+  },
+  "override": {
+    "title": "Ajouter un remplacement",
+    "description": "Quelqu'un prend l'astreinte {{schedule}} pendant un temps. La rotation ne change pas.",
+    "member": "Qui est d'astreinte",
+    "pickMember": "Choisir un membre",
+    "start": "Début",
+    "end": "Fin",
+    "timezone": "Ces heures sont dans le fuseau de l'astreinte, {{tz}}.",
+    "reason": "Motif (facultatif)",
+    "endBeforeStart": "La fin doit être après le début.",
+    "period": "Période",
+    "created": "Remplacement ajouté.",
+    "failed": "Le remplacement n'a pas pu être ajouté."
   }
 }

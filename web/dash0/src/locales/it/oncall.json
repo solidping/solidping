@@ -104,5 +104,19 @@
     "noUsers": "Aggiungi almeno un utente alla rotazione.",
     "notYetActive": "La pianificazione non è ancora iniziata.",
     "generic": "Impossibile salvare la pianificazione."
+  },
+  "override": {
+    "title": "Aggiungi una sostituzione",
+    "description": "Qualcuno copre la reperibilità di {{schedule}} per un certo periodo. La rotazione non cambia.",
+    "member": "Chi è reperibile",
+    "pickMember": "Scegli un membro",
+    "start": "Inizio",
+    "end": "Fine",
+    "timezone": "Questi orari sono nel fuso orario della pianificazione, {{tz}}.",
+    "reason": "Motivo (facoltativo)",
+    "endBeforeStart": "La fine deve essere successiva all'inizio.",
+    "period": "Periodo",
+    "created": "Sostituzione aggiunta.",
+    "failed": "Impossibile aggiungere la sostituzione."
   }
 }

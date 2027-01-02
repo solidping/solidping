@@ -104,5 +104,19 @@
     "noUsers": "Fügen Sie mindestens einen Benutzer zur Rotation hinzu.",
     "notYetActive": "Plan hat noch nicht begonnen.",
     "generic": "Speichern des Plans fehlgeschlagen."
+  },
+  "override": {
+    "title": "Vertretung hinzufügen",
+    "description": "Jemand übernimmt vorübergehend die Bereitschaft in {{schedule}}. Die Rotation ändert sich nicht.",
+    "member": "Wer Bereitschaft hat",
+    "pickMember": "Mitglied auswählen",
+    "start": "Beginn",
+    "end": "Ende",
+    "timezone": "Diese Zeiten gelten in der Zeitzone des Plans, {{tz}}.",
+    "reason": "Grund (optional)",
+    "endBeforeStart": "Das Ende muss nach dem Beginn liegen.",
+    "period": "Zeitraum",
+    "created": "Vertretung hinzugefügt.",
+    "failed": "Die Vertretung konnte nicht hinzugefügt werden."
   }
 }

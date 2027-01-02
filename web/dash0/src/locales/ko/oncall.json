@@ -104,5 +104,19 @@
     "noUsers": "로테이션에 최소 한 명의 사용자를 추가하세요.",
     "notYetActive": "일정이 아직 시작되지 않았습니다.",
     "generic": "일정 저장에 실패했습니다."
+  },
+  "override": {
+    "title": "대체 지정 추가",
+    "description": "일정 기간 동안 다른 멤버가 {{schedule}} 온콜을 맡습니다. 로테이션은 바뀌지 않습니다.",
+    "member": "온콜 담당자",
+    "pickMember": "멤버 선택",
+    "start": "시작",
+    "end": "종료",
+    "timezone": "시간은 일정의 시간대({{tz}}) 기준입니다.",
+    "reason": "사유 (선택 사항)",
+    "endBeforeStart": "종료는 시작보다 뒤여야 합니다.",
+    "period": "기간",
+    "created": "대체 지정을 추가했습니다.",
+    "failed": "대체 지정을 추가하지 못했습니다."
   }
 }

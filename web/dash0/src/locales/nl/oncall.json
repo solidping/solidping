@@ -104,5 +104,19 @@
     "noUsers": "Voeg minstens één gebruiker toe aan het rooster.",
     "notYetActive": "Het rooster is nog niet begonnen.",
     "generic": "Kan het rooster niet opslaan."
+  },
+  "override": {
+    "title": "Vervanging toevoegen",
+    "description": "Iemand neemt de dienst van {{schedule}} tijdelijk over. De wissel verandert niet.",
+    "member": "Wie dienst heeft",
+    "pickMember": "Kies een lid",
+    "start": "Begin",
+    "end": "Einde",
+    "timezone": "Deze tijden zijn in de tijdzone van het rooster, {{tz}}.",
+    "reason": "Reden (optioneel)",
+    "endBeforeStart": "Het einde moet na het begin liggen.",
+    "period": "Periode",
+    "created": "Vervanging toegevoegd.",
+    "failed": "De vervanging kon niet worden toegevoegd."
   }
 }

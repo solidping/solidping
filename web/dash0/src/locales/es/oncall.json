@@ -104,5 +104,19 @@
     "noUsers": "Añada al menos un usuario a la rotación.",
     "notYetActive": "El turno aún no ha comenzado.",
     "generic": "Error al guardar el turno."
+  },
+  "override": {
+    "title": "Añadir una sustitución",
+    "description": "Alguien cubre la guardia de {{schedule}} durante un tiempo. La rotación no cambia.",
+    "member": "Quién está de guardia",
+    "pickMember": "Elegir un miembro",
+    "start": "Inicio",
+    "end": "Fin",
+    "timezone": "Estas horas están en la zona horaria del turno, {{tz}}.",
+    "reason": "Motivo (opcional)",
+    "endBeforeStart": "El fin debe ser posterior al inicio.",
+    "period": "Período",
+    "created": "Sustitución añadida.",
+    "failed": "No se pudo añadir la sustitución."
   }
 }

@@ -104,5 +104,19 @@
     "noUsers": "Adicione ao menos um usuário à rotação.",
     "notYetActive": "A agenda ainda não começou.",
     "generic": "Falha ao salvar a agenda."
+  },
+  "override": {
+    "title": "Adicionar uma substituição",
+    "description": "Alguém assume o plantão de {{schedule}} por um tempo. A rotação não muda.",
+    "member": "Quem fica de plantão",
+    "pickMember": "Escolher um membro",
+    "start": "Início",
+    "end": "Fim",
+    "timezone": "Estes horários estão no fuso da agenda, {{tz}}.",
+    "reason": "Motivo (opcional)",
+    "endBeforeStart": "O fim deve ser depois do início.",
+    "period": "Período",
+    "created": "Substituição adicionada.",
+    "failed": "Não foi possível adicionar a substituição."
   }
 }

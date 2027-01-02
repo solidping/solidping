@@ -104,5 +104,19 @@
     "noUsers": "Adicione pelo menos um utilizador à rotação.",
     "notYetActive": "A agenda ainda não começou.",
     "generic": "Não foi possível guardar a agenda."
+  },
+  "override": {
+    "title": "Adicionar uma substituição",
+    "description": "Alguém assume o piquete de {{schedule}} durante algum tempo. A rotação não muda.",
+    "member": "Quem fica de piquete",
+    "pickMember": "Escolher um membro",
+    "start": "Início",
+    "end": "Fim",
+    "timezone": "Estas horas estão no fuso da agenda, {{tz}}.",
+    "reason": "Motivo (opcional)",
+    "endBeforeStart": "O fim tem de ser depois do início.",
+    "period": "Período",
+    "created": "Substituição adicionada.",
+    "failed": "Não foi possível adicionar a substituição."
   }
 }

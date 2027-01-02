@@ -104,5 +104,19 @@
     "noUsers": "Dodaj co najmniej jednego użytkownika do rotacji.",
     "notYetActive": "Harmonogram jeszcze się nie rozpoczął.",
     "generic": "Nie udało się zapisać harmonogramu."
+  },
+  "override": {
+    "title": "Dodaj zastępstwo",
+    "description": "Ktoś przejmuje na pewien czas dyżur w {{schedule}}. Rotacja się nie zmienia.",
+    "member": "Kto ma dyżur",
+    "pickMember": "Wybierz osobę",
+    "start": "Początek",
+    "end": "Koniec",
+    "timezone": "Te godziny są w strefie czasowej harmonogramu, {{tz}}.",
+    "reason": "Powód (opcjonalnie)",
+    "endBeforeStart": "Koniec musi być późniejszy niż początek.",
+    "period": "Okres",
+    "created": "Dodano zastępstwo.",
+    "failed": "Nie udało się dodać zastępstwa."
   }
 }
