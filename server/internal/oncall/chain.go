@@ -1,6 +1,7 @@
 package oncall
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -60,8 +61,9 @@ func Follow(
 
 // At returns who is on call at instant: the first schedule of the chain that is
 // inside its hours answers, and the others are not asked. It also returns the
-// next instant at which the answer may change (zero: never).
-func (c *Chain) At(instant time.Time) (Answer, time.Time, error) {
+// next instant at which the answer may change (zero: never). It stops with the
+// error of ctx when it ends.
+func (c *Chain) At(ctx context.Context, instant time.Time) (Answer, time.Time, error) {
 	var until, opening time.Time
 
 	for _, link := range c.Links {
@@ -77,7 +79,7 @@ func (c *Chain) At(instant time.Time) (Answer, time.Time, error) {
 		until = earliest(until, change)
 
 		if active {
-			answer, next, err := link.answerAt(instant)
+			answer, next, err := link.answerAt(ctx, instant)
 
 			return answer, earliest(until, next), err
 		}
@@ -91,7 +93,7 @@ func (c *Chain) At(instant time.Time) (Answer, time.Time, error) {
 
 	// A wait is only worth it when somebody answers at its end: a schedule
 	// without anybody fails now, not at its next opening.
-	if _, _, err := c.ahead().At(opening); err != nil && !isOutsideHours(err) {
+	if _, _, err := c.ahead().At(ctx, opening); err != nil && !isOutsideHours(err) {
 		return Answer{}, until, err
 	}
 
@@ -129,8 +131,8 @@ type Slot struct {
 // Slots cuts [from, until) at each instant where the answer may change: each
 // handoff, each start and end of an override, each opening and closing. A handoff
 // always cuts, even when the same person follows themself: the iCal event UIDs
-// are built from the start of the slots.
-func (c *Chain) Slots(from, until time.Time) ([]Slot, error) {
+// are built from the start of the slots. It stops with the error of ctx when it ends.
+func (c *Chain) Slots(ctx context.Context, from, until time.Time) ([]Slot, error) {
 	var (
 		slots  []Slot
 		failed error
@@ -140,7 +142,11 @@ func (c *Chain) Slots(from, until time.Time) ([]Slot, error) {
 	withHours := c.Links[0].Model.ActiveHours != nil
 
 	for cursor := from; cursor.Before(until); {
-		answer, next, err := c.At(cursor)
+		answer, next, err := c.At(ctx, cursor)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+
 		if next.IsZero() || next.After(until) {
 			next = until
 		}
