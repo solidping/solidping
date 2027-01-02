@@ -417,10 +417,10 @@ func (h *Handler) PreviewDraft(writer http.ResponseWriter, req *http.Request) er
 	return h.writeSlots(writer, slots)
 }
 
-// previewWindow reads the from and days parameters of a preview. invalid is the
-// message of a 400, empty when they are valid.
-func previewWindow(req *http.Request) (from time.Time, window time.Duration, invalid string) {
-	from = time.Now()
+// previewWindow reads the from and days parameters of a preview. The string is
+// the message of a 400, empty when they are valid.
+func previewWindow(req *http.Request) (time.Time, time.Duration, string) {
+	from := time.Now()
 
 	if value := req.URL.Query().Get("from"); value != "" {
 		parsed, err := time.Parse(time.RFC3339, value)

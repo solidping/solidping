@@ -10,6 +10,8 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
+var errRead = errors.New("read failed")
+
 const (
 	paris   = "Europe/Paris"
 	newYork = "America/New_York"
@@ -337,10 +339,14 @@ func TestChainStopsAtAScheduleThatFails(t *testing.T) {
 		err   error
 	}{
 		"empty": {&Chain{Links: []*Schedule{
-			newLink(paris, officeHours, "office"), newLink(paris, hoursOf(allDays(), "18:00", "09:00")), newLink(paris, nil, "third"),
+			newLink(paris, officeHours, "office"),
+			newLink(paris, hoursOf(allDays(), "18:00", "09:00")),
+			newLink(paris, nil, "third"),
 		}}, ErrNoUsers},
-		"not started":      {&Chain{Links: []*Schedule{newLink(paris, officeHours, "office"), later}}, ErrNotYetActive},
-		"deleted":          {&Chain{Links: []*Schedule{newLink(paris, officeHours, "office")}, Missing: true}, ErrScheduleNotFound},
+		"not started": {&Chain{Links: []*Schedule{newLink(paris, officeHours, "office"), later}}, ErrNotYetActive},
+		"deleted": {
+			&Chain{Links: []*Schedule{newLink(paris, officeHours, "office")}, Missing: true}, ErrScheduleNotFound,
+		},
 		"empty at opening": {&Chain{Links: []*Schedule{newLink(paris, officeHours)}}, ErrNoUsers},
 	} {
 		_, _, err := tc.chain.At(night)
@@ -382,7 +388,6 @@ func TestFollowStopsAtALoop(t *testing.T) {
 	r.True(missing)
 	r.Len(chain, 1)
 
-	errRead := errors.New("read failed")
 	_, _, err = Follow(first, func(string) (*models.OnCallSchedule, error) { return nil, errRead })
 	r.ErrorIs(err, errRead)
 }

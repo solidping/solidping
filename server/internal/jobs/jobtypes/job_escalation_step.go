@@ -253,7 +253,7 @@ func (r *EscalationStepJobRun) pageStep(
 	// that wait by the event of their hold. An attempt that settled nothing has
 	// nothing to tell.
 	if settled := len(targets) - len(stats.LookupFailed) - stats.Waiting; settled > 0 || len(targets) == 0 {
-		r.emitEscalatedEvent(ctx, jctx, log, incident, policy, step, settled, stats)
+		r.emitEscalatedEvent(ctx, jctx, log, incident, policy, step, settled, &stats)
 	}
 
 	return stats.LookupFailed, nil
@@ -2092,7 +2092,7 @@ func (r *EscalationStepJobRun) scheduleNextCycle(
 func (r *EscalationStepJobRun) emitEscalatedEvent(
 	ctx context.Context, jctx *jobdef.JobContext, log *slog.Logger,
 	incident *models.Incident, policy *models.EscalationPolicy, step *models.EscalationPolicyStep,
-	targetCount int, stats fanOutStats,
+	targetCount int, stats *fanOutStats,
 ) {
 	event := models.NewEvent(incident.OrganizationUID, models.EventTypeIncidentEscalated, models.ActorTypeSystem)
 	event.IncidentUID = &incident.UID

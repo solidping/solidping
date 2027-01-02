@@ -351,25 +351,9 @@ func (s *Service) validateUpdate(
 	}
 
 	if input.changesHours() {
-		updated := *schedule
+		updated := input.withHours(schedule)
 
-		if input.ClearActiveHours {
-			updated.ActiveHours, updated.OffHoursScheduleUID = nil, nil
-		}
-
-		if input.ActiveHours != nil {
-			updated.ActiveHours = input.ActiveHours
-		}
-
-		if input.ClearOffHoursScheduleUID {
-			updated.OffHoursScheduleUID = nil
-		}
-
-		if input.OffHoursScheduleUID != nil {
-			updated.OffHoursScheduleUID = input.OffHoursScheduleUID
-		}
-
-		if hoursErr := s.validateHours(ctx, &updated); hoursErr != nil {
+		if hoursErr := s.validateHours(ctx, updated); hoursErr != nil {
 			return hoursErr
 		}
 	}
@@ -381,6 +365,29 @@ func (s *Service) validateUpdate(
 	}
 
 	return nil
+}
+
+// withHours is the schedule as the update leaves its hours.
+func (u *UpdateScheduleInput) withHours(schedule *models.OnCallSchedule) *models.OnCallSchedule {
+	updated := *schedule
+
+	if u.ClearActiveHours {
+		updated.ActiveHours, updated.OffHoursScheduleUID = nil, nil
+	}
+
+	if u.ActiveHours != nil {
+		updated.ActiveHours = u.ActiveHours
+	}
+
+	if u.ClearOffHoursScheduleUID {
+		updated.OffHoursScheduleUID = nil
+	}
+
+	if u.OffHoursScheduleUID != nil {
+		updated.OffHoursScheduleUID = u.OffHoursScheduleUID
+	}
+
+	return &updated
 }
 
 // UpdateSchedule applies a partial update. If UserUIDs is non-nil the

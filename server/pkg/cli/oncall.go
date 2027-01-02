@@ -345,54 +345,17 @@ func oncallCreateAction(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	name := cmd.String(flagName)
-	if name == "" || cmd.String(flagTimezone) == "" || cmd.String(flagRotationType) == "" ||
-		cmd.String(flagHandoffTime) == "" {
-		return cli.Exit("Error: --name, --timezone, --rotation-type and --handoff-time are required", 5)
-	}
-
-	startAt := time.Now()
-	if cmd.IsSet(flagStart) {
-		parsed, perr := parseTimeFlag(cmd, flagStart)
-		if perr != nil {
-			return perr
-		}
-
-		startAt = *parsed
-	}
-
-	userUIDs, err := parseUIDSlice(cmd.StringSlice(flagUser))
+	body, err := oncallCreateBody(cmd)
 	if err != nil {
 		return err
 	}
-
-	body := client.CreateOncallScheduleJSONRequestBody{
-		Name:           name,
-		Description:    optString(cmd, flagDescription),
-		Timezone:       cmd.String(flagTimezone),
-		RotationType:   cmd.String(flagRotationType),
-		HandoffTime:    cmd.String(flagHandoffTime),
-		HandoffWeekday: optInt(cmd, flagHandoffWeekday),
-		StartAt:        startAt,
-	}
-
-	if len(userUIDs) > 0 {
-		body.UserUids = &userUIDs
-	}
-
-	hours, err := oncallHoursFlags(cmd)
-	if err != nil {
-		return err
-	}
-
-	body.ActiveHours, body.OffHoursScheduleUid = hours.ranges, hours.next
 
 	apiClient, err := cliCtx.APIHelper.GetClient(ctx)
 	if err != nil {
 		return cliCtx.HandleAuthError(err)
 	}
 
-	resp, err := apiClient.CreateOncallScheduleWithResponse(ctx, cliCtx.GetOrg(), body)
+	resp, err := apiClient.CreateOncallScheduleWithResponse(ctx, cliCtx.GetOrg(), *body)
 	if err != nil {
 		return cliCtx.HandleError("Failed to create on-call schedule", err)
 	}
@@ -409,6 +372,53 @@ func oncallCreateAction(ctx context.Context, cmd *cli.Command) error {
 	renderOncallSchedule(resp.JSON201, fetchOncallNames(ctx, cliCtx, apiClient))
 
 	return nil
+}
+
+// oncallCreateBody reads the schedule to create from the flags.
+func oncallCreateBody(cmd *cli.Command) (*client.CreateOncallScheduleJSONRequestBody, error) {
+	name := cmd.String(flagName)
+	if name == "" || cmd.String(flagTimezone) == "" || cmd.String(flagRotationType) == "" ||
+		cmd.String(flagHandoffTime) == "" {
+		return nil, cli.Exit("Error: --name, --timezone, --rotation-type and --handoff-time are required", 5)
+	}
+
+	startAt := time.Now()
+	if cmd.IsSet(flagStart) {
+		parsed, perr := parseTimeFlag(cmd, flagStart)
+		if perr != nil {
+			return nil, perr
+		}
+
+		startAt = *parsed
+	}
+
+	userUIDs, err := parseUIDSlice(cmd.StringSlice(flagUser))
+	if err != nil {
+		return nil, err
+	}
+
+	body := &client.CreateOncallScheduleJSONRequestBody{
+		Name:           name,
+		Description:    optString(cmd, flagDescription),
+		Timezone:       cmd.String(flagTimezone),
+		RotationType:   cmd.String(flagRotationType),
+		HandoffTime:    cmd.String(flagHandoffTime),
+		HandoffWeekday: optInt(cmd, flagHandoffWeekday),
+		StartAt:        startAt,
+	}
+
+	if len(userUIDs) > 0 {
+		body.UserUids = &userUIDs
+	}
+
+	hours, err := oncallHoursFlags(cmd)
+	if err != nil {
+		return nil, err
+	}
+
+	body.ActiveHours, body.OffHoursScheduleUid = hours.ranges, hours.next
+
+	return body, nil
 }
 
 // oncallGetAction fetches a single on-call schedule by UID.

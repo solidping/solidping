@@ -478,20 +478,35 @@ func testScheduleChain(t *testing.T, svc db.Service) {
 		reaches bool
 		counts  bool
 	}{
-		{policy(schedule("office", weekdays, nil, f.admin.UID)),
-			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleOffHours}, true, false},
+		{
+			policy(schedule("office", weekdays, nil, f.admin.UID)),
+			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleOffHours},
+			true, false,
+		},
 		{policy(schedule("office and nights", weekdays, nights, f.admin.UID)), nil, true, false},
-		{policy(schedule("nobody, then nights", weekdays, nights)),
-			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleEmpty}, true, true},
-		{policy(schedule("then nobody", weekdays, emptyNights, f.admin.UID)),
-			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleEmpty}, true, true},
-		{policy(schedule("then later", weekdays, future, f.admin.UID)),
-			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleNotStarted}, true, true},
+		{
+			policy(schedule("nobody, then nights", weekdays, nights)),
+			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleEmpty},
+			true, true,
+		},
+		{
+			policy(schedule("then nobody", weekdays, emptyNights, f.admin.UID)),
+			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleEmpty},
+			true, true,
+		},
+		{
+			policy(schedule("then later", weekdays, future, f.admin.UID)),
+			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleNotStarted},
+			true, true,
+		},
 		{policy(schedule("nobody, then later", weekdays, future)), []monitoringcoverage.GapKind{
 			monitoringcoverage.GapScheduleEmpty, monitoringcoverage.GapScheduleNotStarted,
 		}, false, true},
-		{policy(schedule("then gone", weekdays, gone, f.admin.UID)),
-			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleGone}, true, true},
+		{
+			policy(schedule("then gone", weekdays, gone, f.admin.UID)),
+			[]monitoringcoverage.GapKind{monitoringcoverage.GapScheduleGone},
+			true, true,
+		},
 	}
 
 	_, err := svc.DB().NewUpdate().Model((*models.OnCallSchedule)(nil)).

@@ -67,7 +67,9 @@ func (w *holdWorld) at(now time.Time) {
 }
 
 // setSteps replaces the steps of the policy, as any save of it does.
-func (w *holdWorld) setSteps(t *testing.T, severityUID *string, delays []int, targets ...*models.EscalationPolicyTarget) {
+func (w *holdWorld) setSteps(
+	t *testing.T, severityUID *string, delays []int, targets ...*models.EscalationPolicyTarget,
+) {
 	t.Helper()
 
 	steps := make([]*models.EscalationPolicyStep, 0, len(delays))
@@ -450,8 +452,7 @@ func TestHold_QueueFailure(t *testing.T) {
 	world.open(t)
 
 	step := world.pending(t)[0]
-	real := world.jobs
-	broken := &holdJobs{Service: real, createErr: errTestBoom}
+	broken := &holdJobs{Service: world.jobs, createErr: errTestBoom}
 	world.jctx.Services.Jobs = broken
 
 	err := world.run(t, step)

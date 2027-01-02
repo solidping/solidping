@@ -93,7 +93,7 @@ func (r *EscalationStepJobRun) runHold(ctx context.Context, jctx *jobdef.JobCont
 		r.resolveSeverityChannels(ctx, jctx, log, &hold.SeverityUID, orgUID))
 
 	if len(stats.LookupFailed) == 0 && stats.Waiting == 0 {
-		r.emitEscalatedEvent(ctx, jctx, log, incident, policy, step, 1, stats)
+		r.emitEscalatedEvent(ctx, jctx, log, incident, policy, step, 1, &stats)
 	}
 
 	return r.retryUnfinished(stats.LookupFailed, nil)

@@ -126,11 +126,11 @@ func (s *Service) getSchedule(ctx context.Context, scheduleUID string) (*models.
 // follow returns a schedule and the ones that take over from it.
 func (s *Service) follow(
 	ctx context.Context, head *models.OnCallSchedule,
-) (chain []*models.OnCallSchedule, missing bool, err error) {
+) ([]*models.OnCallSchedule, bool, error) {
 	return oncall.Follow(head, func(uid string) (*models.OnCallSchedule, error) {
 		next, err := s.getSchedule(ctx, uid)
 		if errors.Is(err, ErrScheduleNotFound) {
-			return nil, nil //nolint:nilnil // the contract of Follow for a deleted schedule
+			return nil, nil
 		}
 
 		return next, err

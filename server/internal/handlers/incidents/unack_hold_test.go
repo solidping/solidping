@@ -16,7 +16,7 @@ import (
 
 // heldPage queues a page that waits until opensAt, next to the job of the same
 // step and repeat that queued it, which ran.
-func heldPage(t *testing.T, s *resolveSetup, policy *models.EscalationPolicy, opensAt time.Time) *models.Job {
+func heldPage(t *testing.T, s *resolveSetup, policy *models.EscalationPolicy, opensAt time.Time) {
 	t.Helper()
 
 	r := require.New(t)
@@ -41,7 +41,7 @@ func heldPage(t *testing.T, s *resolveSetup, policy *models.EscalationPolicy, op
 	ran := create(jobtypes.EscalationStepJobConfig{}, time.Now().Add(-time.Hour))
 	r.NoError(s.jobs.UpdateJobStatus(ctx, ran, models.JobStatusSuccess, nil))
 
-	return create(jobtypes.EscalationStepJobConfig{Hold: &jobtypes.EscalationHold{
+	create(jobtypes.EscalationStepJobConfig{Hold: &jobtypes.EscalationHold{
 		TargetUID: "target-1", ScheduleUID: "schedule-1",
 		HeldAt: time.Now().Add(-time.Hour), OpensAt: opensAt,
 	}}, opensAt)
@@ -53,8 +53,8 @@ func TestHeldPageIsCanceledWithTheIncident(t *testing.T) {
 
 	week := 7 * 24 * time.Hour
 
-	tests := map[string]func(s *resolveSetup, t *testing.T) error{
-		"acknowledge": func(s *resolveSetup, t *testing.T) error {
+	tests := map[string]func(t *testing.T, s *resolveSetup) error{
+		"acknowledge": func(t *testing.T, s *resolveSetup) error {
 			t.Helper()
 
 			_, err := s.svc.AcknowledgeIncident(t.Context(), s.org.Slug,
@@ -62,7 +62,7 @@ func TestHeldPageIsCanceledWithTheIncident(t *testing.T) {
 
 			return err
 		},
-		"resolve": func(s *resolveSetup, t *testing.T) error {
+		"resolve": func(t *testing.T, s *resolveSetup) error {
 			t.Helper()
 
 			_, err := s.svc.ResolveIncident(t.Context(), s.org.Slug,
@@ -70,7 +70,7 @@ func TestHeldPageIsCanceledWithTheIncident(t *testing.T) {
 
 			return err
 		},
-		"snooze": func(s *resolveSetup, t *testing.T) error {
+		"snooze": func(t *testing.T, s *resolveSetup) error {
 			t.Helper()
 
 			_, err := s.svc.SnoozeIncident(t.Context(), s.org.Slug,
@@ -89,7 +89,7 @@ func TestHeldPageIsCanceledWithTheIncident(t *testing.T) {
 			heldPage(t, s, threeStepPolicy(t, s), time.Now().Add(48*time.Hour))
 			r.Len(liveEscalationSteps(t.Context(), t, s, s.org.UID), 1, "positive control")
 
-			r.NoError(act(s, t))
+			r.NoError(act(t, s))
 			r.Empty(liveEscalationSteps(t.Context(), t, s, s.org.UID))
 		})
 	}

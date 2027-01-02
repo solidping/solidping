@@ -25,17 +25,20 @@ const (
 		`"icalEnabled":false,"createdAt":"2027-01-01T00:00:00Z","updatedAt":"2027-01-01T00:00:00Z"`
 	officeJSON = `{"uid":"` + officeUID + `","name":"Office",` + scheduleCommon + `,` +
 		`"activeHours":[{"days":[0,1],"from":"09:00","to":"18:00"}],"offHoursScheduleUid":"` + nightsUID + `",` +
-		`"currentlyOnCall":{"uid":"` + daveUID + `","name":"Dave","email":"dave@acme.test","scheduleUid":"` + nightsUID + `"}}`
+		`"currentlyOnCall":{"uid":"` + daveUID + `","name":"Dave","email":"dave@acme.test",` +
+		`"scheduleUid":"` + nightsUID + `"}}`
 	nightsJSON = `{"uid":"` + nightsUID + `","name":"Nights",` + scheduleCommon + `,` +
 		`"activeHours":null,"offHoursScheduleUid":null,` +
-		`"currentlyOnCall":{"uid":"` + daveUID + `","name":"Dave","email":"dave@acme.test","scheduleUid":"` + nightsUID + `"}}`
+		`"currentlyOnCall":{"uid":"` + daveUID + `","name":"Dave","email":"dave@acme.test",` +
+		`"scheduleUid":"` + nightsUID + `"}}`
 	closedJSON = `{"uid":"` + closedUID + `","name":"Closed",` + scheduleCommon + `,` +
 		`"activeHours":[{"days":[0],"from":"09:00","to":"18:00"}],"offHoursScheduleUid":null,` +
 		`"nextActiveAt":"2027-01-04T09:00:00Z"}`
 	emptyJSON = `{"uid":"00000000-0000-0000-0000-000000000005","name":"Empty",` + scheduleCommon + `,` +
 		`"activeHours":null,"offHoursScheduleUid":null}`
 	slotsJSON = `{"data":[` +
-		`{"userUid":"` + daveUID + `","scheduleUid":"` + nightsUID + `","overrideUid":null,"from":"2027-01-04T00:00:00Z","to":"2027-01-04T09:00:00Z"},` +
+		`{"userUid":"` + daveUID + `","scheduleUid":"` + nightsUID + `","overrideUid":null,` +
+		`"from":"2027-01-04T00:00:00Z","to":"2027-01-04T09:00:00Z"},` +
 		`{"userUid":null,"scheduleUid":null,"overrideUid":null,"from":"2027-01-04T09:00:00Z","to":"2027-01-04T18:00:00Z"}]}`
 )
 
@@ -74,7 +77,8 @@ func runOncallCLI(t *testing.T, listStatus int, args ...string) (string, string,
 			_, _ = w.Write([]byte(officeJSON))
 		default:
 			w.WriteHeader(listStatus)
-			_, _ = w.Write([]byte(`{"data":[` + strings.Join([]string{officeJSON, nightsJSON, closedJSON, emptyJSON}, ",") + `]}`))
+			all := strings.Join([]string{officeJSON, nightsJSON, closedJSON, emptyJSON}, ",")
+			_, _ = w.Write([]byte(`{"data":[` + all + `]}`))
 		}
 	}))
 	t.Cleanup(srv.Close)

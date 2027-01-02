@@ -8,28 +8,53 @@ import (
 	"github.com/fclairamb/solidping/server/internal/db/models"
 )
 
+const onCallDayStart = "09:00"
+
 // runOnCallHours checks the hours of a schedule and the one that takes over: what
 // is written is read back, a cleared list is SQL NULL, and the constraints hold.
 func runOnCallHours(t *testing.T, fix *fixture) {
+	t.Helper()
+
+	nights := newHoursSchedule(t, fix, "hours-nights", nil, nil)
+	hours := models.ActiveHours{{Days: []int{0, 4}, From: onCallDayStart, To: "18:00"}}
+	office := newHoursSchedule(t, fix, "hours-office", hours, &nights.UID)
+
+	checkOnCallHoursStored(t, fix, nights, office, hours)
+	checkOnCallHoursConstraints(t, fix, nights, office)
+}
+
+func newHoursSchedule(
+	t *testing.T, fix *fixture, name string, hours models.ActiveHours, next *string,
+) *models.OnCallSchedule {
+	t.Helper()
+
+	schedule := models.NewOnCallSchedule(fix.org.UID, name, "Europe/Paris", models.RotationTypeDaily)
+	schedule.HandoffTime = onCallDayStart
+	schedule.ActiveHours, schedule.OffHoursScheduleUID = hours, next
+	require.NoError(t, fix.svc.CreateOnCallSchedule(t.Context(), schedule))
+
+	return schedule
+}
+
+func getHoursSchedule(t *testing.T, fix *fixture, uid string) *models.OnCallSchedule {
+	t.Helper()
+
+	schedule, err := fix.svc.GetOnCallSchedule(t.Context(), fix.org.UID, uid)
+	require.NoError(t, err)
+
+	return schedule
+}
+
+func checkOnCallHoursStored(
+	t *testing.T, fix *fixture, nights, office *models.OnCallSchedule, hours models.ActiveHours,
+) {
 	t.Helper()
 
 	ctx := t.Context()
 	must := require.New(t)
 	svc := fix.svc
 
-	newSchedule := func(name string) *models.OnCallSchedule {
-		schedule := models.NewOnCallSchedule(fix.org.UID, name, "Europe/Paris", models.RotationTypeDaily)
-		schedule.HandoffTime = "09:00"
-
-		return schedule
-	}
-
-	get := func(uid string) *models.OnCallSchedule {
-		schedule, err := svc.GetOnCallSchedule(ctx, fix.org.UID, uid)
-		must.NoError(err)
-
-		return schedule
-	}
+	get := func(uid string) *models.OnCallSchedule { return getHoursSchedule(t, fix, uid) }
 
 	isNull := func(uid string) bool {
 		count, err := svc.DB().NewSelect().TableExpr("on_call_schedules").
@@ -39,16 +64,8 @@ func runOnCallHours(t *testing.T, fix *fixture) {
 		return count == 1
 	}
 
-	nights := newSchedule("hours-nights")
-	must.NoError(svc.CreateOnCallSchedule(ctx, nights))
 	must.Nil(get(nights.UID).ActiveHours)
 	must.True(isNull(nights.UID), "a schedule without hours stores SQL NULL, not the JSON value")
-
-	hours := models.ActiveHours{{Days: []int{0, 4}, From: "09:00", To: "18:00"}}
-	office := newSchedule("hours-office")
-	office.ActiveHours = hours
-	office.OffHoursScheduleUID = &nights.UID
-	must.NoError(svc.CreateOnCallSchedule(ctx, office))
 
 	got := get(office.UID)
 	must.Equal(hours, got.ActiveHours)
@@ -67,8 +84,15 @@ func runOnCallHours(t *testing.T, fix *fixture) {
 	must.NoError(svc.UpdateOnCallSchedule(ctx, office.UID, update))
 	must.Equal(hours, get(office.UID).ActiveHours)
 	must.Equal(nights.UID, *get(office.UID).OffHoursScheduleUID)
+}
 
-	// The constraints.
+func checkOnCallHoursConstraints(t *testing.T, fix *fixture, nights, office *models.OnCallSchedule) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+
 	must.Error(svc.UpdateOnCallSchedule(ctx, nights.UID, &models.OnCallScheduleUpdate{OffHoursScheduleUID: &office.UID}),
 		"a next schedule needs hours")
 	must.Error(svc.UpdateOnCallSchedule(ctx, office.UID, &models.OnCallScheduleUpdate{OffHoursScheduleUID: &office.UID}),
@@ -90,5 +114,5 @@ func runOnCallHours(t *testing.T, fix *fixture) {
 	// A schedule that is really deleted is forgotten by the ones it followed.
 	_, err = svc.DB().NewDelete().TableExpr("on_call_schedules").Where("uid = ?", nights.UID).Exec(ctx)
 	must.NoError(err)
-	must.Nil(get(office.UID).OffHoursScheduleUID)
+	must.Nil(getHoursSchedule(t, fix, office.UID).OffHoursScheduleUID)
 }

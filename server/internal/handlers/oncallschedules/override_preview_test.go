@@ -59,7 +59,7 @@ func addOverride(
 // sent at its start, its middle and its last second.
 func requirePreviewEqualsResolve(
 	t *testing.T, svc *oncallschedules.Service, scheduleUID string, from time.Time, window time.Duration,
-) int {
+) {
 	t.Helper()
 
 	r := require.New(t)
@@ -81,8 +81,6 @@ func requirePreviewEqualsResolve(
 			r.True(slots[i-1].To.Equal(slot.From), "no hole between two slots")
 		}
 	}
-
-	return len(slots)
 }
 
 func TestPreviewAppliesOverrides(t *testing.T) {

@@ -27,10 +27,12 @@ type Chain struct {
 
 // Follow returns a schedule and the ones that take over from it, in order. It
 // stops at a schedule it has already seen. lookup answers nil for a schedule that
-// does not exist, which missing reports.
+// does not exist, which the second result reports.
 func Follow(
 	head *models.OnCallSchedule, lookup func(uid string) (*models.OnCallSchedule, error),
-) (chain []*models.OnCallSchedule, missing bool, err error) {
+) ([]*models.OnCallSchedule, bool, error) {
+	var chain []*models.OnCallSchedule
+
 	seen := map[string]bool{}
 
 	for current := head; !seen[current.UID]; {

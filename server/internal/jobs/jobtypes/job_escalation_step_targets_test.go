@@ -27,7 +27,7 @@ func escalatedPayload(
 	step := models.NewEscalationPolicyStep(policy.UID, 1, 0)
 
 	stats := run.fanOutWithSeverity(ctx, env.jctx, slog.Default(), env.incident, targets, filter)
-	run.emitEscalatedEvent(ctx, env.jctx, slog.Default(), env.incident, policy, step, len(targets), stats)
+	run.emitEscalatedEvent(ctx, env.jctx, slog.Default(), env.incident, policy, step, len(targets), &stats)
 
 	uid := env.incident.UID
 	events, err := env.db.ListEvents(ctx, &models.ListEventsFilter{

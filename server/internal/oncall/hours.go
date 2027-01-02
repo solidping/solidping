@@ -78,7 +78,9 @@ func (s *Schedule) activeAt(instant time.Time) (bool, time.Time, error) {
 			return false, time.Time{}, err
 		}
 
-		for _, stretch := range open {
+		for i := range open {
+			stretch := &open[i]
+
 			if !stretch.to.After(instant) {
 				continue
 			}
@@ -101,15 +103,17 @@ func (s *Schedule) activeAt(instant time.Time) (bool, time.Time, error) {
 	return active, time.Time{}, nil
 }
 
-// worksBetween tells whether the schedule has any active time in [from, to).
-func (s *Schedule) worksBetween(from, to time.Time) (bool, error) {
-	open, err := s.openings(from, to)
+// worksBetween tells whether the schedule has any active time in [from, until).
+func (s *Schedule) worksBetween(from, until time.Time) (bool, error) {
+	open, err := s.openings(from, until)
 	if err != nil {
 		return false, err
 	}
 
-	for _, stretch := range open {
-		if stretch.from.Before(to) && stretch.to.After(from) {
+	for i := range open {
+		stretch := &open[i]
+
+		if stretch.from.Before(until) && stretch.to.After(from) {
 			return true, nil
 		}
 	}
@@ -133,7 +137,8 @@ func (s *Schedule) openings(from, until time.Time) ([]interval, error) {
 	var found []interval
 
 	// Days are counted in UTC, where each has 24 hours.
-	for day := time.Date(first.Year(), first.Month(), first.Day()-1, 0, 0, 0, 0, time.UTC); !day.After(end); day = day.AddDate(0, 0, 1) {
+	day := time.Date(first.Year(), first.Month(), first.Day()-1, 0, 0, 0, 0, time.UTC)
+	for ; !day.After(end); day = day.AddDate(0, 0, 1) {
 		for i := range s.Model.ActiveHours {
 			stretch, covered, err := rangeOn(&s.Model.ActiveHours[i], day, loc)
 			if err != nil {
@@ -210,12 +215,13 @@ func merge(stretches []interval) []interval {
 
 	merged := make([]interval, 0, len(stretches))
 
-	for _, stretch := range stretches {
+	for i := range stretches {
+		stretch := &stretches[i]
 		last := len(merged) - 1
 
 		switch {
 		case last < 0 || stretch.from.After(merged[last].to):
-			merged = append(merged, stretch)
+			merged = append(merged, *stretch)
 		case stretch.to.After(merged[last].to):
 			merged[last].to = stretch.to
 		}

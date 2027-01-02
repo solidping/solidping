@@ -161,15 +161,17 @@ func TestHoursRefusals(t *testing.T) {
 		body   map[string]any
 		reason string
 	}{
-		"no range":    {map[string]any{"activeHours": []any{}}, "ranges"},
-		"21 ranges":   {map[string]any{"activeHours": tooMany}, "ranges"},
-		"no day":      {map[string]any{"activeHours": oneRange([]int{}, "09:00", "18:00")}, "at least one day"},
-		"bad day":     {map[string]any{"activeHours": oneRange([]int{7}, "09:00", "18:00")}, "between 0"},
-		"bad time":    {map[string]any{"activeHours": oneRange([]int{1}, "9:00", "18:00")}, "HH:MM"},
-		"no hours":    {map[string]any{"offHoursScheduleUid": setup.acme.schedule.UID}, "needs activeHours"},
-		"unknown":     {map[string]any{"activeHours": officeHours(), "offHoursScheduleUid": "nope"}, "this organization"},
-		"another org": {map[string]any{"activeHours": officeHours(), "offHoursScheduleUid": setup.other.schedule.UID}, "this organization"},
-		"wrong type":  {map[string]any{"activeHours": "always"}, "Invalid JSON"},
+		"no range":  {map[string]any{"activeHours": []any{}}, "ranges"},
+		"21 ranges": {map[string]any{"activeHours": tooMany}, "ranges"},
+		"no day":    {map[string]any{"activeHours": oneRange([]int{}, "09:00", "18:00")}, "at least one day"},
+		"bad day":   {map[string]any{"activeHours": oneRange([]int{7}, "09:00", "18:00")}, "between 0"},
+		"bad time":  {map[string]any{"activeHours": oneRange([]int{1}, "9:00", "18:00")}, "HH:MM"},
+		"no hours":  {map[string]any{"offHoursScheduleUid": setup.acme.schedule.UID}, "needs activeHours"},
+		"unknown":   {map[string]any{"activeHours": officeHours(), "offHoursScheduleUid": "nope"}, "this organization"},
+		"another org": {
+			map[string]any{"activeHours": officeHours(), "offHoursScheduleUid": setup.other.schedule.UID}, "this organization",
+		},
+		"wrong type": {map[string]any{"activeHours": "always"}, "Invalid JSON"},
 	} {
 		for method, path := range map[string]string{
 			http.MethodPatch: schedulePath,
@@ -507,7 +509,7 @@ func TestFailedReadsAreLookupFailures(t *testing.T) {
 		broken := oncallschedules.NewService(failing)
 		name := failing.method + " " + failing.uid
 
-		_, err := broken.Resolve(t.Context(), office.UID, startAt.Add(15*time.Hour))
+		_, err = broken.Resolve(t.Context(), office.UID, startAt.Add(15*time.Hour))
 		require.ErrorIs(t, err, errRead, name)
 		require.True(t, oncallschedules.IsLookupFailure(err), name)
 
