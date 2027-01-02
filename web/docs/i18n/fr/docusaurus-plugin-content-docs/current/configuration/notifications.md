@@ -1448,7 +1448,7 @@ ne sont pas livrés »).
   traiter un `incident.created` comme une panne.
 - `resolvedAt` et `durationSeconds` sont `null` tant que l'incident est actif.
 - `resolutionType` (`auto`, `manual`, `expired`, `escalated`, `disabled`,
-  `check_deleted`, `check_disabled`) n'est présent qu'une fois l'incident résolu.
+  `check_deleted`, `check_disabled`, `source_removed`) n'est présent qu'une fois l'incident résolu.
 - `acknowledgedAt` n'est présent qu'une fois l'incident pris en charge.
 - `recoveryPeriodSeconds` est `null` tant que l'incident n'a pas rechuté au
   moins une fois.
@@ -1458,6 +1458,9 @@ ne sont pas livrés »).
   donne `{"failingRegions": ["eu-west"], "regionCount": 1, "failQuorum": 1}`.
   C'est un instantané pris à l'ouverture (ou la réouverture) de l'incident et
   rafraîchi à l'escalade, pas l'état en direct.
+- `alertSource` (`{uid, slug, name}`) nomme la
+  [source d'alertes](../features/incoming-alerts.md) qui a ouvert l'incident, et
+  vaut `null` pour tous les autres.
 - `quiet` vaut `true` pour un incident d'un contrôle qui
   [alerte sans incident](../features/incidents.md#quiet), et est absent sinon.
 - Les événements `incident.comment` ajoutent `data.comment`

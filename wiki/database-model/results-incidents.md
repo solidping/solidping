@@ -65,7 +65,9 @@ Tracks periods when a check is down.
 | snoozed_by | text | Who snoozed the incident |
 | snooze_reason | text | Why it was snoozed |
 | resolved_by | text | Who resolved the incident |
-| resolution_type | text | auto, manual, or expired. NULL until resolved_at is set |
+| resolution_type | text | auto, manual, expired, escalated, disabled, check_deleted, check_disabled or source_removed. NULL until resolved_at is set |
+| integration_uid | uuid | FK to integrations: the alert source (`type = alerts`) that opened the incident. NULL for a check or a person |
+| alert_key | text | The group key the tool sent, which links the end of an alert to its start (`sha256:<hex>` over 200 bytes). Unique per source among the active incidents |
 | caused_by_incident_uid | uuid | FK to incidents — root-cause incident this one was rolled up under, or the degraded incident of the same check that an outage followed (provenance: `paging_suppressed` stays FALSE and no reader treats it as a rollup) |
 | paging_suppressed | boolean | TRUE when notifications/escalation must skip; flips back to FALSE on parent resolve if still down |
 | title | text | Auto-generated title |
