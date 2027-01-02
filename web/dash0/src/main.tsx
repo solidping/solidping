@@ -8,11 +8,6 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ErrorBoundary, RouteErrorFallback } from "@/components/shared/error-boundary";
 import { ApiError, NetworkError } from "@/api/client";
 import { installErrorCollector } from "@/components/feedback/errorCollector";
-import {
-  applyOAuthHandoff,
-  parseOAuthHandoff,
-  resolveHandoffDestination,
-} from "@/lib/oauth-handoff";
 import { captureLandingAttribution } from "@/lib/attribution";
 import { dropCheckoutSessionToken } from "@/lib/checkout-return";
 import { registerServiceWorker } from "@/lib/service-worker";
@@ -45,37 +40,22 @@ captureLandingAttribution(window.location.search, window.location.pathname);
 // Get base URL from Vite config (empty string means root "/")
 const basepath = import.meta.env.VITE_BASE_URL || "";
 
-// LEGACY OAuth sign-in handoff.
-//
-// TODO(remove after next release): spec 2026-09-25-12
-// oauth-callback-one-time-code-exchange. Provider callbacks no longer put the
-// session in the URL: they redirect to /auth/complete with a single-use code
-// (routes/auth.complete.tsx). This only catches a callback served by a pod
-// still running the previous release during a rolling deploy, which redirects
-// to `/orgs/<slug>?access_token=…&refresh_token=…&expires_in=…&org=<slug>`.
-//
-// It persists that session synchronously, before the router or any React
-// Query mounts (doing it later loses a race: org-scoped queries fire
-// un-authenticated, 401, and bounce the user to /login), then strips the
-// tokens from the URL.
+// Until September 2026 a sign-in ended on
+// `/orgs/<slug>?access_token=…&refresh_token=…&expires_in=…&org=<slug>`. It now
+// goes through /auth/complete with a single-use code. A session in the address
+// is never read: anybody can write one in a link. It is only dropped, before
+// the router mounts, so that an old link leaves no token in the history or in
+// the login page's `returnTo`. `org` and `expires_in` go with a token only:
+// other pages (/sso-required) have their own `org`.
 (() => {
-  const handoff = parseOAuthHandoff(window.location.search);
-  if (!handoff) return;
+  const url = new URL(window.location.href);
+  const params = url.searchParams;
+  if (!params.has("access_token") && !params.has("refresh_token")) return;
 
-  applyOAuthHandoff(handoff);
-
-  // Drop the token params from the URL. Preserve the deep `returnTo` path the
-  // backend already redirected us to (now in window.location.pathname) when it
-  // passes the shared safe-path / org-match guards, falling back to the org
-  // root otherwise — and keep any non-token query params (e.g. an MCP OAuth
-  // consent `returnTo` threaded through the SSO round-trip) riding along.
-  const dest = resolveHandoffDestination(
-    handoff.org,
-    window.location.pathname,
-    window.location.search,
-    basepath,
-  );
-  window.history.replaceState(null, "", dest);
+  for (const name of ["access_token", "refresh_token", "expires_in", "org"]) {
+    params.delete(name);
+  }
+  window.history.replaceState(window.history.state, "", url);
 })();
 
 const queryClient = new QueryClient({

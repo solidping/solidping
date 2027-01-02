@@ -35,9 +35,9 @@ export class ConfirmRegistrationSessionError extends Error {
  * session (access + refresh token + expiry) and returns where to navigate
  * next.
  *
- * This mirrors applyOAuthHandoff's fix — confirm-registration is a
- * login-shaped response (the backend mints a full session, refresh token
- * included, exactly like password/OAuth login) so it must funnel through
+ * Confirm-registration is a login-shaped response (the backend mints a full
+ * session, refresh token included, exactly like password/OAuth login) so it
+ * must funnel through
  * `setSession` with all three arguments. The route used to call
  * `setSession(data.accessToken, data.refreshToken, data.expiresIn)` only
  * after the 2026-07-08 funnel audit fixed a since-removed `setToken` call

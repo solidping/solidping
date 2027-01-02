@@ -21,7 +21,7 @@ import { generateTotp } from "./totp-utils";
  *
  * and E2E_FAKE_OIDC_PORT is set for the test run. CI does this on its side-car
  * server (.github/workflows/ci.yml). Elsewhere the two OIDC tests skip with a
- * reason; the other two run against any server.
+ * reason; the others run against any server.
  */
 
 const FAKE_OIDC_PORT = process.env.E2E_FAKE_OIDC_PORT
@@ -593,36 +593,5 @@ test.describe("Federated login handoff", () => {
 
     await expect(page.getByTestId("auth-complete-back-to-login")).toBeVisible({ timeout: 10000 });
     await expect(page).toHaveURL(new RegExp(`${escapeRegExp(DASH_BASE)}/auth/complete$`));
-  });
-
-  // TODO(remove after next release): spec 2026-09-25-12
-  // oauth-callback-one-time-code-exchange. A callback answered by a pod still
-  // on the previous release redirects with the tokens in the query string;
-  // the dashboard keeps accepting that for one release.
-  test("legacy ?access_token= redirect still signs in", async ({ page }) => {
-    const login = await page.request.post(`${API_BASE}/api/v1/auth/login`, {
-      data: { org: "test", email: "test@test.com", password: "test" },
-    });
-    expect(login.ok()).toBe(true);
-    const session = (await login.json()) as {
-      accessToken: string;
-      refreshToken: string;
-      expiresIn: number;
-    };
-
-    const query = new URLSearchParams({
-      access_token: session.accessToken,
-      refresh_token: session.refreshToken,
-      expires_in: String(session.expiresIn),
-      org: "test",
-    });
-    await page.goto(`orgs/test/checks?${query.toString()}`);
-
-    await expect(page.getByTestId("app-sidebar")).toBeVisible({ timeout: 15000 });
-    // Stripped before the router mounted, deep path kept.
-    await expect(page).toHaveURL(new RegExp(`${escapeRegExp(DASH_BASE)}/orgs/test/checks$`));
-    expect(await page.evaluate(() => localStorage.getItem("solidping_refresh_token"))).toBe(
-      session.refreshToken,
-    );
   });
 });
