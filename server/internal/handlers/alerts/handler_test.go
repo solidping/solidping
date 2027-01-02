@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/app/services"
 	"github.com/fclairamb/solidping/server/internal/config"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -26,6 +28,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/httpx"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobsvc"
+	"github.com/fclairamb/solidping/server/internal/jobs/jobtypes"
 	"github.com/fclairamb/solidping/server/internal/notifier"
 	"github.com/fclairamb/solidping/server/internal/testsupport"
 	"github.com/fclairamb/solidping/server/internal/utils/clock"
@@ -38,6 +41,7 @@ const portAlertsPG = 15734
 // its own organization, so that all of them can share a PostgreSQL.
 type engine struct {
 	db           db.Service
+	jobsSvc      jobsvc.Service
 	incidents    *incidents.Service
 	integrations *integrations.Service
 	router       *httpx.Router
@@ -49,7 +53,7 @@ func newEngine(dbSvc db.Service) *engine {
 	cfg := &config.Config{}
 
 	e := &engine{
-		db: dbSvc, cfg: cfg,
+		db: dbSvc, jobsSvc: jobs, cfg: cfg,
 		incidents:    incidents.NewService(dbSvc, jobs, clock.Real{}, nil),
 		integrations: integrations.NewService(dbSvc, nil, nil, cfg),
 		router:       httpx.New(),
@@ -223,15 +227,24 @@ func (w *world) events(t *testing.T, incidentUID string, eventType models.EventT
 	return out
 }
 
-// addPolicy stores an escalation policy of one step that pages the admins.
+// addPolicy stores an escalation policy of one step, repeated once, that pages
+// a member of its own.
 func (w *world) addPolicy(t *testing.T, name string) *models.EscalationPolicy {
 	t.Helper()
 
+	user := models.NewUser(w.org.Slug + "-" + strings.ReplaceAll(name, " ", "-") + "@acme.com")
+	user.Name = name
+	require.NoError(t, w.db.CreateUser(t.Context(), user))
+	require.NoError(t, w.db.CreateOrganizationMember(t.Context(),
+		models.NewOrganizationMember(w.org.UID, user.UID, models.MemberRoleUser)))
+
+	repeatAfter := 60
 	policy := models.NewEscalationPolicy(w.org.UID, name)
+	policy.RepeatMax, policy.RepeatAfterSeconds = 1, &repeatAfter
 	require.NoError(t, w.db.CreateEscalationPolicy(t.Context(), policy))
 
 	step := models.NewEscalationPolicyStep(policy.UID, 0, 0)
-	target := models.NewEscalationPolicyTarget(step.UID, models.EscalationTargetAllAdmins, nil, 0)
+	target := models.NewEscalationPolicyTarget(step.UID, models.EscalationTargetUser, &user.UID, 0)
 	require.NoError(t, w.db.ReplaceEscalationPolicySteps(t.Context(), policy.UID,
 		[]*models.EscalationPolicyStep{step}, map[int][]*models.EscalationPolicyTarget{0: {target}}))
 
@@ -261,6 +274,95 @@ func (w *world) pagedPolicies(t *testing.T) []string {
 	return out
 }
 
+// firstPolicy is the policy of the only escalation step queued for an incident.
+func (w *world) firstPolicy(t *testing.T, incidentUID string) any {
+	t.Helper()
+
+	var out []any
+
+	for _, job := range w.jobs(t, jobdef.JobTypeEscalationStep, "") {
+		if job.Config["incidentUid"] == incidentUID {
+			out = append(out, job.Config["policyUid"])
+		}
+	}
+
+	require.Len(t, out, 1)
+
+	return out[0]
+}
+
+// runJob runs the only pending job of a type for an incident.
+func (w *world) runJob(t *testing.T, incidentUID string, def jobdef.JobDefinition) {
+	t.Helper()
+
+	r := require.New(t)
+
+	var pending []*models.Job
+
+	for _, job := range w.jobs(t, def.Type(), "") {
+		if job.Config["incidentUid"] == incidentUID && job.Status == models.JobStatusPending && job.DeletedAt == nil {
+			pending = append(pending, job)
+		}
+	}
+
+	r.Len(pending, 1)
+
+	// The worker claims a job before it runs it.
+	r.NoError(w.jobsSvc.CancelJob(t.Context(), pending[0].UID))
+
+	raw, err := json.Marshal(pending[0].Config)
+	r.NoError(err)
+
+	run, err := def.CreateJobRun(raw)
+	r.NoError(err)
+	r.NoError(run.Run(t.Context(), &jobdef.JobContext{
+		DBService: w.db, DB: w.db.DB(), Job: pending[0], Logger: slog.Default(), AppConfig: w.cfg,
+		Services: &services.Registry{Jobs: w.jobsSvc, Clock: clock.Real{}},
+	}))
+}
+
+// requirePages runs the jobs an open alert queued: the first step of the policy
+// and its repeat page the person of that policy, and the incident reminder goes
+// to the default channel, once, whatever the policy.
+func (w *world) requirePages(t *testing.T, incidentUID string, policy *models.EscalationPolicy) {
+	t.Helper()
+
+	r := require.New(t)
+	reminded := len(w.jobs(t, jobdef.JobTypeNotification, models.EventTypeIncidentReminder))
+
+	w.runJob(t, incidentUID, &jobtypes.EscalationStepJobDefinition{})
+	w.runJob(t, incidentUID, &jobtypes.EscalationStepJobDefinition{})
+
+	steps := w.events(t, incidentUID, models.EventTypeIncidentEscalated)
+	r.Len(steps, 2)
+
+	repeats := make([]string, 0, len(steps))
+
+	for _, step := range steps {
+		repeats = append(repeats, fmt.Sprint(step.Payload["repeat_index"]))
+		r.Equal(policy.UID, step.Payload["policy_uid"])
+
+		targets, ok := step.Payload["targets"].([]any)
+		r.True(ok)
+		r.Len(targets, 1)
+
+		target, ok := targets[0].(map[string]any)
+		r.True(ok)
+		r.Equal(policy.Name, target["name"], "the person of the policy")
+	}
+
+	r.ElementsMatch([]string{"0", "1"}, repeats)
+
+	w.runJob(t, incidentUID, &jobtypes.IncidentReminderJobDefinition{})
+
+	reminders := w.jobs(t, jobdef.JobTypeNotification, models.EventTypeIncidentReminder)
+	r.Len(reminders, reminded+1)
+
+	for _, job := range reminders {
+		r.Equal(w.channel.UID, job.Config["connectionUid"])
+	}
+}
+
 const (
 	disk      = `{"status":"firing","groupKey":"disk","title":"Disk full","message":"91% used"}`
 	diskEnd   = `{"status":"resolved","groupKey":"disk","title":"Disk full"}`
@@ -278,6 +380,7 @@ func scenarios() map[string]func(*testing.T, *engine) {
 		"long-key":         scenarioLongKey,
 		"limit":            scenarioLimit,
 		"source-removed":   scenarioSourceRemoved,
+		"delete-retried":   scenarioDeleteRetried,
 		"policies":         scenarioPolicies,
 		"maintenance":      scenarioMaintenance,
 		"hostile-values":   scenarioHostileValues,
@@ -557,7 +660,72 @@ func scenarioSourceRemoved(t *testing.T, e *engine) {
 	check(late.UID)
 }
 
-// scenarioPolicies: the source's policy, else the organization's.
+var errCloser = errors.New("the incidents could not be closed")
+
+// racingCloser lets an alert that was already past the door in while the
+// incidents of its source are being closed, then fails as often as asked.
+type racingCloser struct {
+	incidents *incidents.Service
+	failures  int
+	late      []string
+}
+
+func (c *racingCloser) ResolveOnAlertSourceRemoved(ctx context.Context, source *models.Integration) error {
+	if err := c.incidents.ResolveOnAlertSourceRemoved(ctx, source); err != nil {
+		return err
+	}
+
+	// It read the source before the deletion began.
+	stale := *source
+	stale.Enabled = true
+
+	_, late, err := c.incidents.ReceiveAlert(ctx, &stale, &incidents.SourceAlert{Key: "late", Title: "Late"})
+	if err != nil {
+		return err
+	}
+
+	c.late = append(c.late, late.UID)
+
+	if c.failures > 0 {
+		c.failures--
+
+		return errCloser
+	}
+
+	return nil
+}
+
+// scenarioDeleteRetried: a deletion that fails halfway can be tried again, and
+// an alert that arrives during it leaves nothing open.
+func scenarioDeleteRetried(t *testing.T, e *engine) {
+	t.Helper()
+
+	r := require.New(t)
+	ctx := t.Context()
+	w := e.newWorld(t, "retried-org")
+	uid := w.send(t, "opened", disk)
+
+	closer := &racingCloser{incidents: w.incidents, failures: 1}
+	svc := integrations.NewService(w.db, nil, nil, w.cfg)
+	svc.SetAlertSourceCloser(closer)
+
+	r.ErrorIs(svc.DeleteIntegration(ctx, w.org.Slug, w.source.UID), errCloser)
+	r.Equal(http.StatusForbidden, w.post(t, disk).Status, "disabled, not deleted")
+
+	r.NoError(svc.DeleteIntegration(ctx, w.org.Slug, w.source.UID))
+	r.Equal(http.StatusUnauthorized, w.post(t, disk).Status)
+
+	r.Len(closer.late, 2)
+
+	for _, incidentUID := range append(closer.late, uid) {
+		incident := w.incident(t, incidentUID)
+		r.Equal(models.IncidentStateResolved, incident.State)
+		r.Equal(models.ResolutionTypeSourceRemoved, *incident.ResolutionType)
+	}
+}
+
+// scenarioPolicies: the source's policy, else the organization's, for the first
+// step and for what reminds of the alert after it.
 func scenarioPolicies(t *testing.T, e *engine) {
 	t.Helper()
 
@@ -567,17 +735,20 @@ func scenarioPolicies(t *testing.T, e *engine) {
 	own, org := w.addPolicy(t, "database team"), w.addPolicy(t, "default")
 	w.setOrgPolicy(t, org)
 
-	w.send(t, "opened", disk)
+	uid := w.send(t, "opened", disk)
 	r.Equal([]string{org.UID}, w.pagedPolicies(t), "a source without a policy uses the organization's")
+	w.requirePages(t, uid, org)
 
 	w.source, w.token = w.addSource(t, "Databases", map[string]any{"escalationPolicyUid": own.UID})
-	w.send(t, "opened", disk)
-	r.ElementsMatch([]string{org.UID, own.UID}, w.pagedPolicies(t))
+	uid = w.send(t, "opened", disk)
+	r.Equal(own.UID, w.firstPolicy(t, uid))
+	w.requirePages(t, uid, own)
 	w.send(t, "resolved", diskEnd)
 
 	r.NoError(w.db.DeleteEscalationPolicy(ctx, own.UID))
-	w.send(t, "opened", disk)
-	r.Equal([]string{org.UID, org.UID}, w.pagedPolicies(t), "a deleted policy falls back to the organization's")
+	uid = w.send(t, "opened", disk)
+	r.Equal(org.UID, w.firstPolicy(t, uid), "a deleted policy falls back to the organization's")
+	w.requirePages(t, uid, org)
 }
 
 // scenarioMaintenance: an alert passes through an active window of the

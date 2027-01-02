@@ -2,6 +2,7 @@ package jobtypes
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"testing"
 	"time"
@@ -10,8 +11,14 @@ import (
 
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/db/postgres"
+	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
 	"github.com/fclairamb/solidping/server/internal/notifications"
+	"github.com/fclairamb/solidping/server/internal/testsupport"
 )
+
+// portAlertSourcePG is distinct from every other embedded-Postgres port of the repo.
+const portAlertSourcePG = 15735
 
 // alertSourceEnv is an organization with a default policy that pages bob, and
 // an alert source whose own policy pages alice.
@@ -21,14 +28,15 @@ type alertSourceEnv struct {
 	source        *models.Integration
 	alert         *models.Incident
 	own, fallback *models.EscalationPolicy
+	// seq is the number of reminders sent so far.
+	seq int
 }
 
-func newAlertSourceEnv(t *testing.T) *alertSourceEnv {
+func newAlertSourceEnv(t *testing.T, env *reminderEnv) *alertSourceEnv {
 	t.Helper()
 
 	r := require.New(t)
 	ctx := t.Context()
-	env := newReminderEnv(t)
 
 	policyOf := func(name string) *models.EscalationPolicy {
 		user := models.NewUser(name + "@acme.com")
@@ -51,6 +59,12 @@ func newAlertSourceEnv(t *testing.T) *alertSourceEnv {
 	r.NoError(env.db.UpdateOrganization(ctx, env.org.UID,
 		models.OrganizationUpdate{DefaultEscalationPolicyUID: &orgPolicy.UID}))
 
+	// An alert reaches the default channels, at the organization's interval.
+	isDefault := true
+	r.NoError(env.db.UpdateChannel(ctx, env.webhook.UID, &models.IntegrationUpdate{IsDefault: &isDefault}))
+	r.NoError(env.db.SetOrgParameter(ctx, env.org.UID,
+		models.ParamKeyIncidentReminderInterval, reminderTestInterval, false))
+
 	slug := "prometheus-prod"
 	source := models.NewIntegration(env.org.UID, models.ConnectionTypeAlerts, "Prometheus prod")
 	source.Slug = &slug
@@ -67,15 +81,53 @@ func newAlertSourceEnv(t *testing.T) *alertSourceEnv {
 	return &alertSourceEnv{reminderEnv: env, source: source, alert: incident, own: own, fallback: orgPolicy}
 }
 
-// paged are the people named by a notification of the incident, a reminder
-// included: both read the policy of the check LoadIncidentCheck returns.
-func (e *alertSourceEnv) paged(t *testing.T, dbSvc db.Service) []string {
+// reminded runs the reminder job of the alert, then returns the people of the
+// policy that its notification carries.
+//
+// A reminder goes to the channels and names nobody (mentionableEventTypes): the
+// policy's own repeats page its people, see scenarioPolicies in
+// internal/handlers/alerts. What the reminder must get right is the check, and
+// with it the policy, it hands to the senders.
+func (e *alertSourceEnv) reminded(t *testing.T, dbSvc db.Service) []string {
 	t.Helper()
 
-	check, err := LoadIncidentCheck(t.Context(), dbSvc, e.alert, false)
-	require.NoError(t, err)
+	r := require.New(t)
+	ctx := t.Context()
+	jctx := *e.jctx
+	jctx.DBService = dbSvc
 
-	users := resolveStepUsers(t.Context(), e.jctx, slog.Default(), check, "")
+	cfg, err := json.Marshal(IncidentReminderJobConfig{
+		OrganizationUID: e.org.UID, IncidentUID: e.alert.UID, Seq: e.seq,
+	})
+	r.NoError(err)
+
+	reminder, err := (&IncidentReminderJobDefinition{}).CreateJobRun(cfg)
+	r.NoError(err)
+	r.NoError(reminder.Run(ctx, &jctx))
+
+	e.seq++
+
+	queued := e.pendingJobs(t, jobdef.JobTypeNotification)
+	r.Len(queued, 1, "one reminder, to the webhook")
+	r.NoError(e.jobs.CancelJob(ctx, queued[0].UID))
+
+	raw, err := json.Marshal(queued[0].Config)
+	r.NoError(err)
+
+	run := &NotificationJobRun{}
+	r.NoError(json.Unmarshal(raw, &run.config))
+	r.Equal(string(models.EventTypeIncidentReminder), run.config.EventType)
+	r.Equal(e.seq, run.config.ReminderSeq)
+
+	incident, err := dbSvc.GetIncident(ctx, e.org.UID, run.config.IncidentUID)
+	r.NoError(err)
+	r.Equal(e.seq, incident.ReminderCount)
+
+	check, err := loadNotificationCheck(ctx, &jctx, e.org.UID, incident)
+	r.NoError(err)
+
+	payload := run.buildPayload(ctx, &jctx, slog.Default(), e.webhook, incident, check, false)
+	users := resolveStepUsers(ctx, &jctx, slog.Default(), payload.Check, "")
 	out := make([]string, 0, len(users))
 
 	for _, user := range users {
@@ -88,11 +140,41 @@ func (e *alertSourceEnv) paged(t *testing.T, dbSvc db.Service) []string {
 func TestAlertSourcePolicy(t *testing.T) {
 	t.Parallel()
 
+	testAlertSourcePolicy(t, newAlertSourceEnv(t, newReminderEnv(t)))
+}
+
+func TestAlertSourcePolicyPostgres(t *testing.T) {
+	t.Parallel()
+
+	if testing.Short() {
+		t.Skip("skipping embedded-postgres test in -short mode")
+	}
+
+	ctx := t.Context()
+
+	dbSvc, err := postgres.New(ctx, &postgres.Config{Embedded: true, Port: portAlertSourcePG, RunMode: "test"})
+	if err != nil {
+		testsupport.PostgresUnavailable(t, err)
+	}
+
+	t.Cleanup(func() { _ = dbSvc.Close() })
+
+	if initErr := dbSvc.Initialize(ctx); initErr != nil {
+		testsupport.PostgresInitFailed(t, initErr)
+	}
+
+	testAlertSourcePolicy(t, newAlertSourceEnv(t, newReminderEnvOn(t, dbSvc)))
+}
+
+// testAlertSourcePolicy: each reminder of an alert reads the source's policy
+// again, and the organization's when it is empty or deleted.
+func testAlertSourcePolicy(t *testing.T, env *alertSourceEnv) {
+	t.Helper()
+
 	r := require.New(t)
 	ctx := t.Context()
-	env := newAlertSourceEnv(t)
 
-	r.Equal([]string{"alice@acme.com"}, env.paged(t, env.db))
+	r.Equal([]string{"alice@acme.com"}, env.reminded(t, env.db))
 
 	// A person adds a check with its own policy: the source's still wins.
 	r.NoError(env.db.UpdateCheck(ctx, env.check.UID, &models.CheckUpdate{EscalationPolicyUID: &env.fallback.UID}))
@@ -105,20 +187,20 @@ func TestAlertSourcePolicy(t *testing.T) {
 	check, err := LoadIncidentCheck(ctx, env.db, env.alert, false)
 	r.NoError(err)
 	r.Equal(env.check.UID, check.UID)
-	r.Equal(env.own.UID, *check.EscalationPolicyUID)
+	r.Equal([]string{"alice@acme.com"}, env.reminded(t, env.db))
 
-	// The source cannot be read: paged through the others rather than not at all.
-	r.Equal([]string{"bob@acme.com"}, env.paged(t, &sourceFaultDB{Service: env.db}))
+	// The source cannot be read: the others rather than nobody.
+	r.Equal([]string{"bob@acme.com"}, env.reminded(t, &sourceFaultDB{Service: env.db}))
 
 	// Policy deleted, then none, then the source itself deleted.
 	r.NoError(env.db.DeleteEscalationPolicy(ctx, env.own.UID))
-	r.Equal([]string{"bob@acme.com"}, env.paged(t, env.db))
+	r.Equal([]string{"bob@acme.com"}, env.reminded(t, env.db))
 
 	r.NoError(env.db.UpdateChannel(ctx, env.source.UID, &models.IntegrationUpdate{Settings: &models.JSONMap{}}))
-	r.Equal([]string{"bob@acme.com"}, env.paged(t, env.db))
+	r.Equal([]string{"bob@acme.com"}, env.reminded(t, env.db))
 
 	r.NoError(env.db.DeleteChannel(ctx, env.source.UID))
-	r.Equal([]string{"bob@acme.com"}, env.paged(t, env.db))
+	r.Equal([]string{"bob@acme.com"}, env.reminded(t, env.db))
 }
 
 type sourceFaultDB struct{ db.Service }
@@ -139,7 +221,7 @@ func TestResolveAlertSource(t *testing.T) {
 
 	r := require.New(t)
 	ctx := t.Context()
-	env := newAlertSourceEnv(t)
+	env := newAlertSourceEnv(t, newReminderEnv(t))
 	log := slog.Default()
 
 	r.Nil(resolveAlertSource(ctx, env.jctx, log, env.incident), "a check opened it")
