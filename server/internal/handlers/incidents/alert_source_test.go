@@ -35,6 +35,10 @@ func (f *faultyDB) UpdateActiveIncident(
 		return false, err
 	}
 
+	if err := f.err("UpdateActiveIncident " + uid); err != nil {
+		return false, err
+	}
+
 	if f.fail["closedMeanwhile"] {
 		return false, nil
 	}
@@ -151,6 +155,53 @@ func TestReceiveAlertFailures(t *testing.T) {
 	r.NoError(err)
 	r.Equal(AlertResolved, result)
 	r.Equal(opened.UID, closed.UID)
+}
+
+// TestResolveOnAlertSourceRemovedTriesAll: the incidents that fail are
+// reported, the others are closed, and a second call closes what is left.
+func TestResolveOnAlertSourceRemovedTriesAll(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	ctx := t.Context()
+	env := newFaultEnv(t)
+	source := env.addAlertSource(t)
+	uids := make([]string, 0, 4)
+
+	for _, key := range []string{"a", "b", "c", "d"} {
+		_, incident, err := env.svc.ReceiveAlert(ctx, source, &SourceAlert{Key: key, Title: key})
+		r.NoError(err)
+
+		uids = append(uids, incident.UID)
+	}
+
+	states := func() []models.IncidentState {
+		out := make([]models.IncidentState, 0, len(uids))
+
+		for _, uid := range uids {
+			incident, err := env.db.GetIncident(ctx, env.org.UID, uid)
+			r.NoError(err)
+
+			out = append(out, incident.State)
+		}
+
+		return out
+	}
+
+	// The first and the last of the list, whatever its order.
+	env.failing("UpdateActiveIncident "+uids[0], "UpdateActiveIncident "+uids[3])
+
+	err := env.svc.ResolveOnAlertSourceRemoved(ctx, source)
+	r.ErrorIs(err, errFaulty)
+	r.ErrorContains(err, uids[0])
+	r.ErrorContains(err, uids[3])
+
+	open, closed := models.IncidentStateActive, models.IncidentStateResolved
+	r.Equal([]models.IncidentState{open, closed, closed, open}, states())
+
+	env.failing()
+	r.NoError(env.svc.ResolveOnAlertSourceRemoved(ctx, source))
+	r.Equal([]models.IncidentState{closed, closed, closed, closed}, states())
 }
 
 // TestAlertSourceInResponses: every answer names the source of an alert, and

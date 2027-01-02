@@ -265,7 +265,8 @@ func (s *Service) closeIfSourceRemoved(ctx context.Context, source *models.Integ
 }
 
 // ResolveOnAlertSourceRemoved closes the open incidents of an alert source that
-// was deleted or disabled: their end can no longer arrive.
+// was deleted or disabled: their end can no longer arrive. One that fails does
+// not keep the others open; the caller can call again for what is left.
 func (s *Service) ResolveOnAlertSourceRemoved(ctx context.Context, source *models.Integration) error {
 	open, _, err := s.db.ListIncidents(ctx, &models.ListIncidentsFilter{
 		OrganizationUID: source.OrganizationUID,
@@ -278,15 +279,17 @@ func (s *Service) ResolveOnAlertSourceRemoved(ctx context.Context, source *model
 
 	actorUID := audit.ActorFromContext(ctx).UserUID
 
+	var errs []error
+
 	for _, incident := range open {
 		if _, err := s.resolveAlertIncident(
 			ctx, source, incident, models.ResolutionTypeSourceRemoved, actorUID, nil,
 		); err != nil {
-			return err
+			errs = append(errs, err)
 		}
 	}
 
-	return nil
+	return errors.Join(errs...)
 }
 
 // resolveAlertIncident closes an open incident of a source and announces it

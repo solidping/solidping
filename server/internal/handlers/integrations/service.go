@@ -2369,6 +2369,10 @@ func (s *Service) DeleteIntegration(ctx context.Context, orgSlug, connectionUID 
 		return err
 	}
 
+	if err := s.retireAlertSource(ctx, conn); err != nil {
+		return err
+	}
+
 	if err := s.db.DeleteChannel(ctx, connectionUID); err != nil {
 		return err
 	}
@@ -2377,10 +2381,6 @@ func (s *Service) DeleteIntegration(ctx context.Context, orgSlug, connectionUID 
 		if err := s.agentRemover.RemoveForIntegration(ctx, conn); err != nil {
 			return fmt.Errorf("remove the agent of the integration: %w", err)
 		}
-	}
-
-	if err := s.closeAlertSourceIncidents(ctx, conn); err != nil {
-		return err
 	}
 
 	eventAt := time.Now()

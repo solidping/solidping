@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/fclairamb/solidping/server/internal/audit"
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/slugs"
@@ -43,7 +44,7 @@ func (s *Service) SetAlertSourceCloser(closer AlertSourceCloser) {
 	s.alertSourceCloser = closer
 }
 
-// closeAlertSourceIncidents runs after the source is stored as removed, so an
+// closeAlertSourceIncidents runs after the source is stored as disabled, so an
 // alert handled at the same time is closed here or by the alert itself.
 func (s *Service) closeAlertSourceIncidents(ctx context.Context, conn *models.Integration) error {
 	if conn.Type != models.ConnectionTypeAlerts || s.alertSourceCloser == nil {
@@ -55,6 +56,31 @@ func (s *Service) closeAlertSourceIncidents(ctx context.Context, conn *models.In
 	}
 
 	return nil
+}
+
+// retireAlertSource closes the incidents of an alert source about to be deleted.
+// It disables the source first: an alert handled at the same time sees it and
+// closes what it opened. When the closing fails the source is still there,
+// disabled, and the deletion can be tried again.
+func (s *Service) retireAlertSource(ctx context.Context, conn *models.Integration) error {
+	if conn.Type != models.ConnectionTypeAlerts {
+		return nil
+	}
+
+	if conn.Enabled {
+		before := auditSnapshot(conn)
+		conn.Enabled = false
+
+		if err := s.db.UpdateChannel(ctx, conn.UID, &models.IntegrationUpdate{Enabled: &conn.Enabled}); err != nil {
+			return fmt.Errorf("disable the alert source: %w", err)
+		}
+
+		changed, safe := audit.Changes(before, auditSnapshot(conn))
+		audit.Record(ctx, s.db, conn.OrganizationUID, models.EventTypeIntegrationUpdated, auditTarget(conn),
+			audit.ChangePayload(changed, safe, nil, models.JSONMap{auditKeyIntegrationType: string(conn.Type)}))
+	}
+
+	return s.closeAlertSourceIncidents(ctx, conn)
 }
 
 // generateAlertToken returns a fresh token: spa_ and 32 random bytes in hex.

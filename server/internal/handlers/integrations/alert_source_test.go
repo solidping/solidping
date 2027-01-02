@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/handlers/integrations"
 )
@@ -234,13 +235,106 @@ var errCloser = errors.New("the incidents could not be closed")
 
 type closer struct {
 	err    error
+	db     db.Service
 	closed []string
+	// enabled is what the stored source said each time.
+	enabled []bool
 }
 
-func (c *closer) ResolveOnAlertSourceRemoved(_ context.Context, source *models.Integration) error {
+func (c *closer) ResolveOnAlertSourceRemoved(ctx context.Context, source *models.Integration) error {
 	c.closed = append(c.closed, source.Name)
 
+	stored, err := c.db.GetChannel(ctx, source.UID)
+	if err != nil {
+		return err
+	}
+
+	c.enabled = append(c.enabled, stored.Enabled)
+
 	return c.err
+}
+
+// eventTypes counts the events of the organization.
+func (e *handlerTestEnv) eventTypes(t *testing.T) map[models.EventType]int {
+	t.Helper()
+
+	events, err := e.db.ListEvents(t.Context(), &models.ListEventsFilter{OrganizationUID: e.org.UID, Limit: 100})
+	require.NoError(t, err)
+
+	out := map[models.EventType]int{}
+	for _, event := range events {
+		out[event.EventType]++
+	}
+
+	return out
+}
+
+type channelFaultDB struct {
+	db.Service
+
+	update, remove error
+}
+
+func (f *channelFaultDB) UpdateChannel(ctx context.Context, uid string, update *models.IntegrationUpdate) error {
+	if f.update != nil {
+		return f.update
+	}
+
+	return f.Service.UpdateChannel(ctx, uid, update)
+}
+
+func (f *channelFaultDB) DeleteChannel(ctx context.Context, uid string) error {
+	if f.remove != nil {
+		return f.remove
+	}
+
+	return f.Service.DeleteChannel(ctx, uid)
+}
+
+// TestDeleteAlertSourceCanBeRetried: whatever fails, the source is still there
+// for a second try, and it is disabled before its incidents are closed so that
+// an alert handled at the same time closes its own.
+func TestDeleteAlertSourceCanBeRetried(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	ctx := t.Context()
+	env := newHandlerTestEnv(t)
+	source := env.createAlertSource(t, nil)
+	path := env.basePath() + "/" + source.UID
+	failing := &closer{err: errCloser, db: env.db}
+	working := &closer{db: env.db}
+
+	// It cannot even be disabled: nothing changed.
+	faulty := &channelFaultDB{Service: env.db, update: errCloser}
+	svc := integrations.NewService(faulty, nil, nil, nil)
+	svc.SetAlertSourceCloser(working)
+	r.ErrorIs(svc.DeleteIntegration(ctx, env.org.Slug, source.UID), errCloser)
+	r.Empty(working.closed)
+	r.Zero(env.eventTypes(t)[models.EventTypeIntegrationUpdated])
+
+	// The incidents cannot be closed: disabled, recorded as such, not deleted.
+	env.svc.SetAlertSourceCloser(failing)
+	r.Equal(http.StatusInternalServerError, env.do(t, "admin", http.MethodDelete, path, nil).Code)
+	r.Equal([]bool{false}, failing.enabled)
+
+	stored, err := env.db.GetChannel(ctx, source.UID)
+	r.NoError(err)
+	r.False(stored.Enabled)
+	r.Equal(1, env.eventTypes(t)[models.EventTypeIntegrationUpdated])
+	r.Zero(env.eventTypes(t)[models.EventTypeIntegrationDeleted])
+
+	// The row cannot be deleted.
+	faulty.update, faulty.remove = nil, errCloser
+	r.ErrorIs(svc.DeleteIntegration(ctx, env.org.Slug, source.UID), errCloser)
+
+	// The next try completes, and records the deletion once.
+	env.svc.SetAlertSourceCloser(working)
+	r.Equal(http.StatusNoContent, env.do(t, "admin", http.MethodDelete, path, nil).Code)
+	r.Equal([]bool{false, false}, working.enabled)
+	r.Equal(1, env.eventTypes(t)[models.EventTypeIntegrationUpdated])
+	r.Equal(1, env.eventTypes(t)[models.EventTypeIntegrationDeleted])
+	r.Equal(http.StatusNotFound, env.do(t, "admin", http.MethodDelete, path, nil).Code)
 }
 
 // TestAlertSourceCloser: disabling and deleting close, a failure is reported,
@@ -253,7 +347,7 @@ func TestAlertSourceCloser(t *testing.T) {
 	source := env.createAlertSource(t, nil)
 	path := env.basePath() + "/" + source.UID
 
-	failing := &closer{err: errCloser}
+	failing := &closer{err: errCloser, db: env.db}
 	env.svc.SetAlertSourceCloser(failing)
 
 	r.Equal(http.StatusOK, env.do(t, "admin", http.MethodPatch, path, map[string]any{"name": "Renamed"}).Code)
@@ -263,7 +357,7 @@ func TestAlertSourceCloser(t *testing.T) {
 	r.Equal(http.StatusInternalServerError, env.do(t, "admin", http.MethodPatch, path, off).Code)
 	r.Equal(http.StatusInternalServerError, env.do(t, "admin", http.MethodDelete, path, nil).Code)
 
-	working := &closer{}
+	working := &closer{db: env.db}
 	env.svc.SetAlertSourceCloser(working)
 
 	second := env.createAlertSource(t, nil)
