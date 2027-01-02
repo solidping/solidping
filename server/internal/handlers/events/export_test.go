@@ -26,7 +26,12 @@ import (
 
 var errBroken = errors.New("broken pipe")
 
-const exportSince = "2026-01-01T00:00:00Z"
+// A fixed window. Always give both ends: without until the export runs to now,
+// and the window grows past MaxExportWindow one year later.
+const (
+	exportSince = "2026-01-01T00:00:00Z"
+	exportUntil = "2026-06-01T00:00:00Z"
+)
 
 func (f *fixture) export(
 	t *testing.T, user *models.User, query url.Values, accept string,
@@ -66,7 +71,10 @@ func TestExportCSVAndNDJSON(t *testing.T) {
 	t.Parallel()
 
 	f := newFixture(t)
-	base0 := time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC)
+	// Relative to now: until is left out, to cover its default.
+	base0 := time.Now().UTC().Truncate(time.Hour).AddDate(0, -1, 0)
+	sinceTime := base0.AddDate(0, -1, 0)
+	since := sinceTime.Format(time.RFC3339)
 
 	// Seeded out of order: the export must come back oldest first.
 	f.seedWithPayload(t.Context(), t, "check.updated", base0.Add(2*time.Hour), models.JSONMap{
@@ -76,11 +84,11 @@ func TestExportCSVAndNDJSON(t *testing.T) {
 	f.seedWithPayload(t.Context(), t, "member.role_changed", base0, models.JSONMap{"target_uid": "u9"})
 	f.seed(t.Context(), t, "auth.login_succeeded", &f.admin.UID, base0.Add(time.Hour), "10.0.0.1")
 
-	query := url.Values{"since": {exportSince}, "format": {"csv"}}
+	query := url.Values{"since": {since}, "format": {"csv"}}
 	rec := f.export(t, f.admin, query, "")
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "text/csv; charset=utf-8", rec.Header().Get("Content-Type"))
-	assert.Regexp(t, `^attachment; filename="audit-log-acme-20260101-\d{8}\.csv"$`,
+	assert.Regexp(t, `^attachment; filename="audit-log-acme-`+sinceTime.Format("20060102")+`-\d{8}\.csv"$`,
 		rec.Header().Get("Content-Disposition"))
 
 	rows := csvRows(t, rec.Body.String())
@@ -88,7 +96,7 @@ func TestExportCSVAndNDJSON(t *testing.T) {
 	assert.Equal(t, "time", rows[0][0])
 	assert.Equal(t, []string{"member.role_changed", "auth.login_succeeded", "check.updated"},
 		[]string{rows[1][1], rows[2][1], rows[3][1]})
-	assert.Equal(t, "2026-03-01T10:00:00Z", rows[1][0])
+	assert.Equal(t, base0.Format(time.RFC3339), rows[1][0])
 	assert.Equal(t, "member", rows[1][2])
 	assert.Equal(t, "10.0.0.1", rows[2][11])
 	assert.Equal(t, "Admin Person", rows[2][5])
@@ -98,7 +106,7 @@ func TestExportCSVAndNDJSON(t *testing.T) {
 	assert.Contains(t, rows[3][16], `"target_uid":"c1"`)
 
 	// NDJSON, selected by Accept.
-	rec = f.export(t, f.admin, url.Values{"since": {exportSince}}, "application/x-ndjson")
+	rec = f.export(t, f.admin, url.Values{"since": {since}}, "application/x-ndjson")
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "application/x-ndjson", rec.Header().Get("Content-Type"))
 
@@ -117,10 +125,10 @@ func TestExportCSVAndNDJSON(t *testing.T) {
 	assert.Equal(t, "member", lines[0]["category"])
 
 	// Accept text/csv, and format wins over Accept.
-	rec = f.export(t, f.admin, url.Values{"since": {exportSince}}, "text/csv; q=1")
+	rec = f.export(t, f.admin, url.Values{"since": {since}}, "text/csv; q=1")
 	assert.Equal(t, "text/csv; charset=utf-8", rec.Header().Get("Content-Type"))
 
-	rec = f.export(t, f.admin, url.Values{"since": {exportSince}, "format": {"ndjson"}}, "text/csv")
+	rec = f.export(t, f.admin, url.Values{"since": {since}, "format": {"ndjson"}}, "text/csv")
 	assert.Equal(t, "application/x-ndjson", rec.Header().Get("Content-Type"))
 }
 
@@ -181,7 +189,7 @@ func TestExportNonAdminVisibility(t *testing.T) {
 	f.seed(t.Context(), t, "auth.login_succeeded", &f.admin.UID, at, "10.0.0.1")
 	f.seed(t.Context(), t, "check.created", &f.admin.UID, at.Add(time.Minute), "10.0.0.2")
 
-	query := url.Values{"since": {exportSince}, "until": {"2026-06-01T00:00:00Z"}, "format": {"csv"}}
+	query := url.Values{"since": {exportSince}, "until": {exportUntil}, "format": {"csv"}}
 
 	rows := csvRows(t, f.export(t, f.viewer, query, "").Body.String())
 	require.Len(t, rows, 2, "auth family excluded")
@@ -288,7 +296,7 @@ func TestExportUnknownOrg(t *testing.T) {
 	f := newFixture(t)
 	f.orgSlug = "ghost"
 
-	rec := f.export(t, f.admin, url.Values{"since": {exportSince}, "format": {"csv"}}, "")
+	rec := f.export(t, f.admin, url.Values{"since": {exportSince}, "until": {exportUntil}, "format": {"csv"}}, "")
 	assert.Equal(t, http.StatusNotFound, rec.Code)
 }
 
@@ -321,7 +329,8 @@ func TestExportAbortsTheConnectionOnAMidStreamError(t *testing.T) {
 	rctx.URLParams.Add("org", f.orgSlug)
 	ctx = context.WithValue(ctx, chi.RouteCtxKey, rctx)
 
-	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/x?format=ndjson&since="+exportSince, nil)
+	target := "/x?format=ndjson&since=" + exportSince + "&until=" + exportUntil
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	writer := &failingWriter{ResponseRecorder: httptest.NewRecorder()}
 
 	assert.PanicsWithValue(t, http.ErrAbortHandler, func() { _ = h.ExportEvents(writer, req) })
