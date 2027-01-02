@@ -32,7 +32,8 @@
   "kind": {
     "check": "Ausfall",
     "degraded": "Beeinträchtigt",
-    "slo_burn": "SLO-Verbrauch"
+    "slo_burn": "SLO-Verbrauch",
+    "alert": "Alarm"
   },
   "noIncidentsOfKind": {
     "check": "Keine Ausfall-Vorfälle",
@@ -217,7 +218,9 @@
       "telegram": "Telegram",
       "email": "E-Mail",
       "phone": "Telefon"
-    }
+    },
+    "resolvedAlertEnded": "{{name}} hat das Ende des Alarms gemeldet",
+    "resolvedSourceRemoved": "Geschlossen, weil die Alarmquelle gelöscht oder deaktiviert wurde"
   },
   "eventLog": {
     "title": "Ereignisprotokoll",
@@ -556,5 +559,15 @@
     "ackInternal": "Bestätigen ist intern: Ihre Statusseite bleibt unverändert.",
     "alsoResolveIncident": "Auch Vorfall #{{number}} lösen",
     "resolveIncidentFailed": "Die Veröffentlichung ist gelöst, aber das Lösen des Vorfalls ist fehlgeschlagen."
+  },
+  "alerts": {
+    "title": "Alarme",
+    "description": "Die letzte Liste, die das Tool gesendet hat.",
+    "truncated": "Die ersten {{shown}} von {{total}} Alarmen.",
+    "openIn": "In {{name}} öffnen",
+    "openAlert": "Alarm öffnen",
+    "firing": "Aktiv",
+    "ended": "Beendet",
+    "clearFilter": "Vorfälle aller Quellen anzeigen"
   }
 }

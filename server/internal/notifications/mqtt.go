@@ -315,8 +315,10 @@ func mqttResolvedState(inc *models.Incident) (string, bool) {
 		// outage's own delivery publishes "down". Publishing "up" here could
 		// land after it and leave a down check showing up.
 		return "", false
-	case models.ResolutionTypeCheckDeleted, models.ResolutionTypeCheckDisabled:
-		// The check stopped running; nobody knows its state any more.
+	case models.ResolutionTypeCheckDeleted, models.ResolutionTypeCheckDisabled,
+		models.ResolutionTypeSourceRemoved:
+		// The check stopped running, or the alert source is gone; nobody knows
+		// the state any more.
 		return MQTTStateUnknown, true
 	default:
 		return MQTTStateUp, true

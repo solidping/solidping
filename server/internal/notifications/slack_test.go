@@ -1941,6 +1941,24 @@ func (m *mockDBService) ListEnabledSLOAlertPolicies(
 	panic("not implemented")
 }
 
+func (m *mockDBService) FindActiveAlertIncident(
+	_ context.Context, _, _ string,
+) (*models.Incident, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) UpdateActiveIncident(
+	_ context.Context, _ string, _ *models.IncidentUpdate,
+) (bool, error) {
+	panic("not implemented")
+}
+
+func (m *mockDBService) ListChannelsByUIDsIncludingDeleted(
+	_ context.Context, _ string, _ []string,
+) ([]*models.Integration, error) {
+	return nil, nil
+}
+
 func (m *mockDBService) FindActiveBurnIncident(
 	_ context.Context, _, _ string,
 ) (*models.Incident, error) {

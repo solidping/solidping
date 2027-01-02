@@ -5,7 +5,7 @@ title: Incidents
 
 # Incident Management
 
-SolidPing automatically creates, tracks, and resolves incidents based on check results. This page explains how the incident system works and how to configure it.
+SolidPing automatically creates, tracks, and resolves incidents based on check results. A person can also [declare one](#declaring-an-incident-from-the-dashboard), and another tool such as Alertmanager or Grafana can open one with its [incoming alerts](./incoming-alerts.md). This page explains how the incident system works and how to configure it.
 
 ## How Incidents Work
 
@@ -523,6 +523,7 @@ Query parameters (all optional, camelCase):
 - `checkUid` - Comma-separated check UIDs or slugs
 - `checkGroupUid` - Incidents of the checks in this check group
 - `memberCheckUid` - Incidents that involve this check, either on its own or as a member of a check group
+- `integrationUid` - Incidents that this [alert source](./incoming-alerts.md) opened
 - `kind` - Comma-separated: `check` (outage), `degraded` (intermittence or latency), `slo_burn` (SLO error-budget burn). Absent means every kind. Any other value returns `400 VALIDATION_ERROR`
 - `since` / `until` - RFC 3339 timestamps. Filter on the incident start time: `since` is inclusive, `until` is exclusive
 - `with` - Comma-separated optional fields: `check` (adds the check) and `members` (adds the check group members). Neither is included by default

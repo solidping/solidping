@@ -32,7 +32,8 @@
   "kind": {
     "check": "다운",
     "degraded": "성능 저하",
-    "slo_burn": "SLO 버닝"
+    "slo_burn": "SLO 버닝",
+    "alert": "경고"
   },
   "noIncidentsOfKind": {
     "check": "다운 인시던트 없음",
@@ -217,7 +218,9 @@
       "telegram": "Telegram",
       "email": "이메일",
       "phone": "전화"
-    }
+    },
+    "resolvedAlertEnded": "{{name}}에서 경고의 종료를 알렸습니다",
+    "resolvedSourceRemoved": "경고 소스가 삭제되거나 비활성화되어 종료되었습니다"
   },
   "eventLog": {
     "title": "이벤트 로그",
@@ -556,5 +559,15 @@
     "ackInternal": "확인 처리는 내부용입니다: 상태 페이지는 변하지 않습니다.",
     "alsoResolveIncident": "인시던트 #{{number}}도 함께 해결",
     "resolveIncidentFailed": "게시는 해결되었지만 인시던트 해결에 실패했습니다."
+  },
+  "alerts": {
+    "title": "경고",
+    "description": "도구가 마지막으로 보낸 목록입니다.",
+    "truncated": "경고 {{total}}개 중 처음 {{shown}}개입니다.",
+    "openIn": "{{name}}에서 열기",
+    "openAlert": "경고 열기",
+    "firing": "발생 중",
+    "ended": "종료됨",
+    "clearFilter": "모든 소스의 인시던트 표시"
   }
 }

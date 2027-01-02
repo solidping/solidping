@@ -32,7 +32,8 @@
   "kind": {
     "check": "En panne",
     "degraded": "Dégradé",
-    "slo_burn": "Consommation SLO"
+    "slo_burn": "Consommation SLO",
+    "alert": "Alerte"
   },
   "noIncidentsOfKind": {
     "check": "Aucun incident de panne",
@@ -217,7 +218,9 @@
       "telegram": "Telegram",
       "email": "e-mail",
       "phone": "téléphone"
-    }
+    },
+    "resolvedAlertEnded": "{{name}} a annoncé la fin de l'alerte",
+    "resolvedSourceRemoved": "Clôturé car la source d'alertes a été supprimée ou désactivée"
   },
   "eventLog": {
     "title": "Journal des événements",
@@ -556,5 +559,15 @@
     "ackInternal": "La prise en charge est interne : votre page de statut ne change pas.",
     "alsoResolveIncident": "Résoudre aussi l'incident n°{{number}}",
     "resolveIncidentFailed": "La publication est résolue, mais la résolution de l'incident a échoué."
+  },
+  "alerts": {
+    "title": "Alertes",
+    "description": "La dernière liste envoyée par l'outil.",
+    "truncated": "Les {{shown}} premières alertes sur {{total}}.",
+    "openIn": "Ouvrir dans {{name}}",
+    "openAlert": "Ouvrir l'alerte",
+    "firing": "En cours",
+    "ended": "Terminée",
+    "clearFilter": "Afficher les incidents de toutes les sources"
   }
 }

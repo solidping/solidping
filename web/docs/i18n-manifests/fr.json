@@ -40,11 +40,11 @@
     },
     "configuration/index.md": {
       "sourceHash": "sha256:a98bc78da66a02525baa37dcb25e4033dc092fda0d80c05746782d4adba0176a",
-      "translatedHash": "sha256:0d753bc4d695c91f2871daabea6d00ff64cc761e9a316c9f1267e3ba0877becc"
+      "translatedHash": "sha256:35cc8c185fef5be23b2d92e00253857baf188e78480fe2550dfb3c180bc5f1bb"
     },
     "configuration/notifications.md": {
       "sourceHash": "sha256:17196c7a81c4317275dc49ae3f9a95e0b66313d20bef9becf77d3491a7ff1308",
-      "translatedHash": "sha256:d5f65feb35fffbdba777f6bbcf7b1ceb5269253c9231d7f770f09e0c6ddb3aa9"
+      "translatedHash": "sha256:56056108abb68d5a8d705be532b58f9fd81c9126ea6484700042924786db5262"
     },
     "configuration/operator-notifications.md": {
       "sourceHash": "sha256:120b53c7b1e3a9c7d052bdaeb3f65ea2c2fbb7b68839330b6c9a8d12be54fbbd",
@@ -180,7 +180,11 @@
     },
     "features/incidents.md": {
       "sourceHash": "sha256:83d3d51beba929f3cc3a7fe713a423bbd9fae7504f172af0b504ca5975200522",
-      "translatedHash": "sha256:e7576c96b909b137f9f548be81a4f11959d3367b8a24a81f25008aab1e870a10"
+      "translatedHash": "sha256:43fa1616e2dd3e4e52d2de6df643b5bbdc8317d1d878d006fc6855913bc6014a"
+    },
+    "features/incoming-alerts.md": {
+      "sourceHash": "sha256:28c32c1dae3cd22800262b3968ddf32e8ee2c0c245b6f03f2945ec2d6b5680f4",
+      "translatedHash": "sha256:979471d646793c2193cbe4ca9da21e84d9e5ac89422ca973ea07ac25961e5e19"
     },
     "features/javascript-checks.md": {
       "sourceHash": "sha256:fb34bd5e40fa011f26a610d58aad7de875a54fe3bd15c69b8d8565f6d2a88641",

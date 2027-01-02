@@ -393,7 +393,8 @@
     "msteams-bot": "Bot Teams bidirezionale: avvisi, comandi @mention e aggiornamenti degli incidenti in thread",
     "a2a": "Passa gli incidenti a un agente AI che li indaga",
     "otlp-logs": "Trasmetti la traccia di audit come log OpenTelemetry (Grafana, Datadog, Elastic, qualsiasi Collector)",
-    "syslog": "Trasmetti la traccia di audit come syslog a un SIEM on-prem (Wazuh, Graylog, rsyslog, QRadar)"
+    "syslog": "Trasmetti la traccia di audit come syslog a un SIEM on-prem (Wazuh, Graylog, rsyslog, QRadar)",
+    "alerts": "Apre un incidente per ogni avviso di Alertmanager, Grafana, Datadog, OpenObserve o di uno script"
   },
   "sms": {
     "title": "SMS e voce",
@@ -546,7 +547,8 @@
     "phone": "Telefono (SMS)",
     "slackDm": "DM Slack",
     "discordDm": "DM Discord",
-    "webpush": "Push del browser"
+    "webpush": "Push del browser",
+    "alerts": "Avvisi in arrivo"
   },
   "webPushButton": {
     "enable": "Attiva le notifiche del browser",
@@ -645,5 +647,36 @@
     "partial_one": "{{count}} controllo è rimasto invariato",
     "partial_other": "{{count}} controlli sono rimasti invariati",
     "failed": "Impossibile aggiungere l'integrazione ai controlli"
+  },
+  "alertSource": {
+    "policy": "Policy di escalation",
+    "policyOrg": "Policy dell'organizzazione",
+    "policyDeleted": "Policy eliminata: si usa quella dell'organizzazione",
+    "policyHelp": "Chi viene avvisato da questa sorgente. Due team con due policy hanno bisogno di due sorgenti.",
+    "enabledHelp": "Una sorgente disabilitata rifiuta gli avvisi, e disabilitarla chiude i suoi incidenti aperti.",
+    "title": "Invia qui i tuoi avvisi",
+    "description": "Ogni avviso dell'altro strumento apre un incidente, e la sua fine lo chiude.",
+    "address": "Indirizzo",
+    "token": "Token",
+    "tokenHidden": "Solo un amministratore può leggere il token.",
+    "other": "Altro strumento",
+    "alertmanagerNote": "Mantieni group_by: senza, tutti gli avvisi della route condividono un solo incidente.",
+    "grafanaSteps": "Crea un punto di contatto di tipo Webhook. Incolla l'indirizzo in \"URL\" e il token in \"Authorization Header, Credentials\".",
+    "grafanaNote": "Il pulsante \"Test\" di Grafana apre un incidente reale che nessuno chiude: risolvilo tu.",
+    "datadogSteps": "Nell'integrazione Webhooks, crea un webhook con l'indirizzo, questo contenuto e queste intestazioni personalizzate.",
+    "datadogPayload": "Contenuto (payload)",
+    "datadogHeaders": "Intestazioni personalizzate",
+    "datadogNote": "Poi aggiungi @webhook- e il nome del webhook al messaggio dei tuoi monitor.",
+    "openobserveSteps": "Crea un modello di tipo Web Hook con questo contenuto, poi una destinazione che lo usa: metodo POST, l'indirizzo e questa intestazione.",
+    "openobserveTemplate": "Modello",
+    "openobserveHeader": "Intestazione",
+    "openobserveNote": "OpenObserve annuncia la fine di un avviso solo se \"Notify on recovery\" è attivo nell'avviso. L'opzione è disattivata per impostazione predefinita, esiste dalla versione 1.1.0 ed è rifiutata sugli avvisi in tempo reale. Senza, una persona deve risolvere l'incidente.",
+    "otherNote": "Invia \"status\": \"resolved\" con lo stesso groupKey per chiudere l'incidente.",
+    "lastTitle": "Ultimo avviso",
+    "lastFailed": "Impossibile caricare gli incidenti.",
+    "none": "Nessun avviso ricevuto finora",
+    "all": "Vedi tutti i suoi incidenti",
+    "nobodyTold": "Nessuno verrebbe avvisato: l'organizzazione non ha canali predefiniti, e né questa sorgente né l'organizzazione hanno una policy di escalation.",
+    "deleteBody": "L'indirizzo smette di rispondere e i suoi incidenti aperti vengono chiusi. L'azione non può essere annullata."
   }
 }

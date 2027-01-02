@@ -79,6 +79,7 @@ func TestRateLimit_ExcludedPaths(t *testing.T) {
 		"/metrics",
 		"/api/v1/agent/ws",
 		"/api/v1/heartbeat/org/identifier",
+		"/api/v1/alerts/org/source",
 		"/api/v1/orgs/default/events/ws",
 		"/d/",
 		"/d/assets/index-abc.js",

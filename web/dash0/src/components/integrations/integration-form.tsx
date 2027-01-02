@@ -118,6 +118,7 @@ import {
   type WebhookHeaderRow,
 } from "@/lib/webhook-headers";
 import { copyText } from "@/lib/clipboard";
+import { AlertSourcePanel } from "@/components/integrations/alert-source-panel";
 
 export interface IntegrationFormState {
   name: string;
@@ -252,7 +253,8 @@ export function IntegrationForm({ type, initial, initialName, initialSettings, o
         />
       </div>
 
-      {initial?.masked && <IntegrationMaskedNote />}
+      {/* The page of an alert source has its own sentence about the token. */}
+      {initial?.masked && type !== "alerts" && <IntegrationMaskedNote />}
 
       {/* Masked credentials (non-admins) are read-only text: the masked value
           is not the real one, and only admins can save anyway. */}
@@ -291,7 +293,9 @@ export function IntegrationForm({ type, initial, initialName, initialSettings, o
             {t("form.enabled", "Enabled")}
           </Label>
           <p className="text-xs text-muted-foreground">
-            {t("form.enabledHelp", "Disabled channels never send notifications.")}
+            {type === "alerts"
+              ? t("alertSource.enabledHelp")
+              : t("form.enabledHelp", "Disabled channels never send notifications.")}
           </p>
         </div>
         <Switch id="ch-enabled" checked={enabled} onCheckedChange={setEnabled} />
@@ -515,6 +519,8 @@ function PerTypePanel({ type, settings, onChange, org, channelUid, privateKeys, 
           />
         </div>
       );
+    case "alerts":
+      return <AlertSourcePanel settings={settings} onChange={onChange} />;
     case "syslog":
       return <SyslogPanel settings={settings} onChange={onChange} privateKeys={privateKeys} />;
     case "otlp-logs":

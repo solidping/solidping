@@ -1,0 +1,43 @@
+{
+  "receiver": "solidping",
+  "status": "firing",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "HighLatency",
+        "instance": "api-1",
+        "service": "api",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "Seen on api-1",
+        "summary": "HighLatency on api"
+      },
+      "startsAt": "2027-01-02T04:38:32Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus.example.com/graph?g0.expr=up",
+      "fingerprint": "341371f04756c610"
+    }
+  ],
+  "notification_reason": "first notification",
+  "groupLabels": {
+    "alertname": "HighLatency",
+    "service": "api"
+  },
+  "commonLabels": {
+    "alertname": "HighLatency",
+    "instance": "api-1",
+    "service": "api",
+    "severity": "critical"
+  },
+  "commonAnnotations": {
+    "description": "Seen on api-1",
+    "summary": "HighLatency on api"
+  },
+  "routeLabels": {},
+  "externalURL": "http://21f68e517649:9093",
+  "version": "4",
+  "groupKey": "{}:{alertname=\"HighLatency\", service=\"api\"}",
+  "truncatedAlerts": 0
+}

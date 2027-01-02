@@ -32,7 +32,8 @@
   "kind": {
     "check": "ダウン",
     "degraded": "性能低下",
-    "slo_burn": "SLO 消費"
+    "slo_burn": "SLO 消費",
+    "alert": "アラート"
   },
   "noIncidentsOfKind": {
     "check": "ダウンのインシデントはありません",
@@ -217,7 +218,9 @@
       "telegram": "Telegram",
       "email": "メール",
       "phone": "電話"
-    }
+    },
+    "resolvedAlertEnded": "{{name}} がアラートの終了を通知しました",
+    "resolvedSourceRemoved": "アラートソースが削除または無効化されたため終了"
   },
   "eventLog": {
     "title": "イベントログ",
@@ -556,5 +559,15 @@
     "ackInternal": "承認は社内のみの操作です: ステータスページは変わりません。",
     "alsoResolveIncident": "インシデント #{{number}} も解決する",
     "resolveIncidentFailed": "公開は解決されましたが、インシデントの解決に失敗しました。"
+  },
+  "alerts": {
+    "title": "アラート",
+    "description": "ツールが最後に送った一覧です。",
+    "truncated": "{{total}} 件中、最初の {{shown}} 件を表示しています。",
+    "openIn": "{{name}} で開く",
+    "openAlert": "アラートを開く",
+    "firing": "発生中",
+    "ended": "終了",
+    "clearFilter": "すべてのソースのインシデントを表示"
   }
 }

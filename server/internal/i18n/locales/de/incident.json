@@ -23,6 +23,7 @@
     "recovered": "Wiederhergestellt",
     "checkDeleted": "Check gelöscht",
     "checkDisabled": "Check deaktiviert",
+    "sourceRemoved": "Quelle entfernt",
     "escalated": "Eskaliert",
     "reopened": "Wiedereröffnet",
     "comment": "Kommentar",
@@ -101,6 +102,10 @@
     "disabledTitle": "{check} wurde deaktiviert",
     "disabledPreheader": "{check} wurde deaktiviert, daher wurde der Vorfall geschlossen.",
     "disabledBody": "Der Check wurde deaktiviert, daher wurde dieser Vorfall geschlossen. Er hat sich nicht unbedingt erholt.",
+    "sourceRemovedSubject": "{check} wurde geschlossen, die Alarmquelle ist entfernt",
+    "sourceRemovedTitle": "{check} wurde geschlossen",
+    "sourceRemovedPreheader": "Die Alarmquelle von {check} wurde gelöscht oder deaktiviert, daher wurde der Vorfall geschlossen.",
+    "sourceRemovedBody": "Die Alarmquelle wurde gelöscht oder deaktiviert, daher wurde dieser Vorfall geschlossen. Der Alarm ist nicht unbedingt beendet.",
     "closedQuietBody": "Das heißt nicht, dass der Dienst wieder läuft.",
     "textTitle": "{check} wiederhergestellt",
     "textBody": "Der Vorfall für {check} wurde gelöst."

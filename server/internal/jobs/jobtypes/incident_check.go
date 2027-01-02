@@ -2,7 +2,10 @@ package jobtypes
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/fclairamb/solidping/server/internal/db"
 	"github.com/fclairamb/solidping/server/internal/db/models"
@@ -19,9 +22,60 @@ import (
 // and the org's defaults. Several targets never pick "the first target's"
 // policy.
 //
+// The policy of the alert source that opened the incident (spec 2027-01-02-02)
+// wins over the check's, as long as it exists.
+//
 // includeDeleted reads past deleted_at (an incident closed by its check's
 // deletion still names that check).
 func LoadIncidentCheck(
+	ctx context.Context, dbSvc db.Service, incident *models.Incident, includeDeleted bool,
+) (*models.Check, error) {
+	check, err := loadIncidentCheck(ctx, dbSvc, incident, includeDeleted)
+	if err != nil {
+		return nil, err
+	}
+
+	if policyUID := alertSourcePolicyUID(ctx, dbSvc, incident); policyUID != "" {
+		check.EscalationPolicyUID = &policyUID
+	}
+
+	return check, nil
+}
+
+// alertSourcePolicyUID is the live escalation policy of the alert source that
+// opened the incident, "" when there is none. Best-effort: when it cannot be
+// read, the incident pages through the organization's policy rather than not
+// at all.
+func alertSourcePolicyUID(ctx context.Context, dbSvc db.Service, incident *models.Incident) string {
+	sourceUID := incident.AlertSourceUID()
+	if sourceUID == "" {
+		return ""
+	}
+
+	source, err := dbSvc.GetChannel(ctx, sourceUID)
+	if err != nil {
+		if !errors.Is(err, sql.ErrNoRows) {
+			slog.WarnContext(ctx, "Failed to read the alert source of an incident",
+				"incident_uid", incident.UID, "error", err)
+		}
+
+		return ""
+	}
+
+	policyUID, _ := source.Settings[models.SettingsKeyEscalationPolicyUID].(string)
+	if policyUID == "" {
+		return ""
+	}
+
+	// A deleted policy must not hide the one of a check a person added.
+	if _, err := dbSvc.GetEscalationPolicy(ctx, source.OrganizationUID, policyUID); err != nil {
+		return ""
+	}
+
+	return policyUID
+}
+
+func loadIncidentCheck(
 	ctx context.Context, dbSvc db.Service, incident *models.Incident, includeDeleted bool,
 ) (*models.Check, error) {
 	checkUID := incident.CheckUID

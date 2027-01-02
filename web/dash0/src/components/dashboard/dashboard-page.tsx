@@ -1396,6 +1396,13 @@ function CurrentIssuesCard({
                             >
                               {incident.checkName}
                             </div>
+                          ) : incident.alertSource ? (
+                            <div
+                              className="truncate text-xs text-muted-foreground"
+                              data-testid="active-incident-alert-source"
+                            >
+                              {incident.alertSource.name}
+                            </div>
                           ) : null}
                           {(publicByIncident.get(incident.uid ?? "") ?? []).map(
                             ({ page, publication }) => (

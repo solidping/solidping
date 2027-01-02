@@ -369,7 +369,7 @@ func (h *Handler) handleError(writer http.ResponseWriter, request *http.Request,
 		return h.WriteError(writer, http.StatusNotFound, base.ErrorCodeIntegrationNotFound, "Connection not found")
 	case errors.Is(err, ErrInvalidConnectionType):
 		return h.WriteValidationError(writer, "Invalid connection type", []base.ValidationErrorField{
-			{Name: fieldNameType, Message: "Type must be one of: slack, discord, webhook, email, freebox, kubernetes"},
+			{Name: fieldNameType, Message: "Type must be one of: slack, discord, webhook, email, freebox, kubernetes, alerts"},
 		})
 	case errors.Is(err, ErrIntegrationTypeDisabled):
 		return h.WriteValidationError(writer, "Integration type disabled", []base.ValidationErrorField{
@@ -401,12 +401,18 @@ func (h *Handler) handleError(writer http.ResponseWriter, request *http.Request,
 	case errors.Is(err, ErrInvalidAuditStream), errors.Is(err, ErrInvalidSettings):
 		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, err.Error())
 	default:
-		return h.handleAuditStreamError(writer, request, err)
+		return h.handleOtherError(writer, request, err)
 	}
 }
 
-// handleAuditStreamError maps the errors of the audit stream endpoints.
-func (h *Handler) handleAuditStreamError(writer http.ResponseWriter, request *http.Request, err error) error {
+// handleOtherError maps the slug conflict and the errors of the audit stream
+// endpoints.
+func (h *Handler) handleOtherError(writer http.ResponseWriter, request *http.Request, err error) error {
+	if errors.Is(err, ErrSlugConflict) {
+		return h.WriteError(writer, http.StatusConflict, base.ErrorCodeConflict,
+			"Another integration already has this slug")
+	}
+
 	if errors.Is(err, ErrAuditStreamNotFound) {
 		return h.WriteError(writer, http.StatusNotFound, base.ErrorCodeNotFound, "This integration has no audit stream")
 	}

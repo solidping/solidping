@@ -38,6 +38,20 @@ secret stops working immediately. Auth: required
 ### POST /api/v1/orgs/:org/integrations/:uid/test
 Send a test notification through the integration. Auth: required
 
+## Incoming alerts (spec 2027-01-02-02)
+
+`type: "alerts"` is a source another tool posts its alerts to. It cannot notify:
+no test, no default flag. Settings: `escalationPolicyUid` (optional) and `token`
+(made by the server, sealed, readable by admins only, a sent one is ignored).
+
+### POST /api/v1/alerts/:org/:source
+`:source` is the slug or the UID. Opens, updates or closes the incident of the
+alert. Auth: the token of the source, `Authorization: Bearer` or `?token=`.
+Answers `{result, incidentUid}` with `opened`, `updated`, `resolved` or `ignored`.
+Errors: 400 (not a JSON object), 401 (wrong token or unknown source), 403
+(disabled), 413 (over 1 MiB), 429 (100 open incidents). Outside the general rate
+limit. The incident has `source: "declared"` and `alertSource: {uid, slug, name}`.
+
 ## OTLP logs integrations (spec 2026-12-16-05)
 
 `type: "otlp-logs"` ("OpenTelemetry (OTLP logs)") is an audit log destination:

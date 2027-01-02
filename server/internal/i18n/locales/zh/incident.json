@@ -23,6 +23,7 @@
     "recovered": "已恢复",
     "checkDeleted": "监控项已删除",
     "checkDisabled": "监控项已禁用",
+    "sourceRemoved": "来源已移除",
     "escalated": "已升级",
     "reopened": "已重新打开",
     "comment": "评论",
@@ -101,6 +102,10 @@
     "disabledTitle": "{check} 已禁用",
     "disabledPreheader": "{check} 已禁用，因此故障已关闭。",
     "disabledBody": "这个监控项已被禁用，因此故障已关闭。它不一定已经恢复。",
+    "sourceRemovedSubject": "{check} 已关闭，告警来源已移除",
+    "sourceRemovedTitle": "{check} 已关闭",
+    "sourceRemovedPreheader": "{check} 的告警来源已删除或禁用，因此故障已关闭。",
+    "sourceRemovedBody": "告警来源已删除或禁用，因此此故障已关闭。告警不一定已经结束。",
     "closedQuietBody": "它不一定已经恢复。",
     "textTitle": "{check} 已恢复",
     "textBody": "{check} 的故障已解决。"
