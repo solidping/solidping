@@ -34,20 +34,18 @@ vi.mock("@/contexts/LiveEventsContext", () => ({ useLiveSubscription: () => unde
 vi.mock("@tanstack/react-router", async (orig) => ({
   ...(await orig<typeof import("@tanstack/react-router")>()),
   useParams: () => ({ org: "acme" }),
-  Link: ({
-    children,
-    search,
-    params: _params,
-    to: _to,
-    ...rest
-  }: {
+  Link: (props: {
     children: ReactNode;
     search?: object;
-    params?: object;
-    to?: string;
+    className?: string;
+    "data-testid"?: string;
   }) => (
-    <a {...rest} data-search={JSON.stringify(search)}>
-      {children}
+    <a
+      className={props.className}
+      data-testid={props["data-testid"]}
+      data-search={JSON.stringify(props.search)}
+    >
+      {props.children}
     </a>
   ),
 }));
