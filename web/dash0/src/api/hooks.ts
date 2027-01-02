@@ -1,4 +1,5 @@
 import type { SealedSecrets } from "@/lib/sealing";
+import type { ListedAlert } from "@/lib/alert-source";
 import { ONBOARDING_STALE_MS } from "@/lib/onboarding-checklist";
 import { isInNativeApp } from "@/lib/native-app";
 import { useMemo } from "react";
@@ -902,6 +903,12 @@ export interface IncidentDetails {
   last_failure?: IncidentResultSnapshot;
   /** Opt-in capture of the failing response at the current onset. */
   failureResponse?: IncidentFailureResponse;
+  /** Alert incidents (alertSource): the first 50 alerts of the group. */
+  alerts?: ListedAlert[];
+  /** How many alerts the group really has. */
+  alertCount?: number;
+  /** Link to the tool. */
+  externalUrl?: string;
 }
 
 /** Display identity of whoever performed an incident action. */
@@ -924,8 +931,11 @@ export interface IncidentDetail {
   checkUid?: string;
   checkName?: string;
   checkSlug?: string;
-  /** "check" (opened by the check pipeline) or "declared" (by a human). */
+  /** "check" (opened by the check pipeline) or "declared" (by a human, or by
+   * an alert source, then named by `alertSource`). */
   source?: "check" | "declared";
+  /** The alert source that opened the incident, still named once deleted. */
+  alertSource?: { uid: string; slug: string; name: string } | null;
   /** Declared incidents only. */
   severity?: "critical" | "major" | "minor";
   /** Declared incidents only: what the incident covers. */
@@ -977,7 +987,8 @@ export interface IncidentDetail {
     | "escalated"
     | "disabled"
     | "check_deleted"
-    | "check_disabled";
+    | "check_disabled"
+    | "source_removed";
   failureCount?: number;
   relapseCount?: number;
   /**
@@ -3820,6 +3831,8 @@ export function useIncidents(
     // Part of the query key, so switching it refetches.
     kind?: string;
     checkUid?: string;
+    // Only the incidents this alert source opened.
+    integrationUid?: string;
     since?: string;
     until?: string;
     cursor?: string;
@@ -3847,6 +3860,7 @@ export function useIncidents(
       if (options?.state) params.set("state", options.state);
       if (options?.kind) params.set("kind", options.kind);
       if (options?.checkUid) params.set("checkUid", options.checkUid);
+      if (options?.integrationUid) params.set("integrationUid", options.integrationUid);
       if (options?.since) params.set("since", options.since);
       if (options?.until) params.set("until", options.until);
       if (options?.cursor) params.set("cursor", options.cursor);
@@ -8047,16 +8061,19 @@ export type ConnectionType =
   | "smsfactor"
   | "a2a"
   | "otlp-logs"
-  | "syslog";
+  | "syslog"
+  | "alerts";
 
 // Capabilities mirror the backend capability registry
-// (server/internal/db/models/integration.go `CapabilitiesFor`). The two flags
+// (server/internal/db/models/integration.go `CapabilitiesFor`). The flags
 // are independent: a type may be both a notification sink and a data source.
 //   - canNotify: can receive outbound notifications (acts as a "channel")
 //   - canSource: provides data that checks read from
+//   - canReceiveAlerts: another tool posts its alerts to it
 export interface IntegrationCapabilities {
   canNotify: boolean;
   canSource: boolean;
+  canReceiveAlerts?: boolean;
 }
 
 const NOTIFY: IntegrationCapabilities = { canNotify: true, canSource: false };
@@ -8091,6 +8108,7 @@ export const CAPABILITIES: Record<ConnectionType, IntegrationCapabilities> = {
   a2a: NOTIFY,
   "otlp-logs": AUDIT_ONLY,
   syslog: AUDIT_ONLY,
+  alerts: { canNotify: false, canSource: false, canReceiveAlerts: true },
 };
 
 /** Whether an integration type can receive notifications (act as a channel). */
@@ -8103,8 +8121,15 @@ export function canSource(type: ConnectionType): boolean {
   return CAPABILITIES[type]?.canSource ?? false;
 }
 
+/** Whether an integration type opens incidents from the alerts of another tool. */
+export function canReceiveAlerts(type: ConnectionType): boolean {
+  return CAPABILITIES[type]?.canReceiveAlerts ?? false;
+}
+
 export interface Integration {
   uid: string;
+  /** Part of the address of an alert source; optional for the other types. */
+  slug?: string;
   type: ConnectionType;
   name: string;
   enabled: boolean;

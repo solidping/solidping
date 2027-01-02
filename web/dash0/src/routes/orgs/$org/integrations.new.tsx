@@ -18,6 +18,7 @@ import {
   useCreateIntegration,
   startSlackInstall,
   canNotify,
+  canReceiveAlerts,
   canSource,
   type ConnectionType,
 } from "@/api/hooks";
@@ -81,6 +82,7 @@ const ALL_TYPES: ConnectionType[] = [
   "kubernetes",
   "otlp-logs",
   "syslog",
+  "alerts",
 ];
 
 function NewIntegrationPage() {
@@ -168,7 +170,9 @@ function NewIntegrationPage() {
     // backend capability registry via the frontend CAPABILITIES map.
     const pickable = allowedIntegrationTypes(ALL_TYPES, disabledTypes);
     const notifyTypes = pickable.filter((c) => canNotify(c));
-    const sourceTypes = pickable.filter((c) => canSource(c));
+    const sourceTypes = pickable.filter(
+      (c) => canSource(c) || canReceiveAlerts(c),
+    );
     const auditTypes = pickable.filter((c) => isAuditDestination(c));
 
     const renderGroup = (groupTypes: ConnectionType[], testid: string) => (

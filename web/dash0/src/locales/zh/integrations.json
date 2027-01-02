@@ -393,7 +393,8 @@
     "msteams-bot": "双向 Teams 机器人：告警、@ 提及命令和按故障分线程的更新",
     "a2a": "把故障交给 AI 智能体调查",
     "otlp-logs": "将审计日志作为 OpenTelemetry 日志推送（Grafana、Datadog、Elastic、任意 Collector）",
-    "syslog": "以 syslog 将审计日志发送到本地 SIEM（Wazuh、Graylog、rsyslog、QRadar）"
+    "syslog": "以 syslog 将审计日志发送到本地 SIEM（Wazuh、Graylog、rsyslog、QRadar）",
+    "alerts": "为 Alertmanager、Grafana、Datadog、OpenObserve 或脚本的每个告警创建事件"
   },
   "sms": {
     "title": "SMS 与语音",
@@ -546,7 +547,8 @@
     "phone": "电话（SMS）",
     "slackDm": "Slack 私信",
     "discordDm": "Discord 私信",
-    "webpush": "浏览器推送"
+    "webpush": "浏览器推送",
+    "alerts": "传入告警"
   },
   "webPushButton": {
     "enable": "启用浏览器通知",
@@ -641,5 +643,36 @@
     "added_other": "已添加到 {{count}} 个监控项",
     "partial_other": "{{count}} 个监控项保持不变",
     "failed": "无法将集成添加到监控项"
+  },
+  "alertSource": {
+    "policy": "升级策略",
+    "policyOrg": "组织的策略",
+    "policyDeleted": "策略已删除：使用组织的策略",
+    "policyHelp": "此来源的告警通知谁。两个团队使用两套策略时，需要两个来源。",
+    "enabledHelp": "已禁用的来源会拒绝告警，禁用时会关闭其未解决的事件。",
+    "title": "将告警发送到这里",
+    "description": "其他工具的每个告警都会创建一个事件，告警结束时事件随之关闭。",
+    "address": "地址",
+    "token": "令牌",
+    "tokenHidden": "只有管理员可以查看令牌。",
+    "other": "其他工具",
+    "alertmanagerNote": "请保留 group_by：没有它，该路由的所有告警会共用一个事件。",
+    "grafanaSteps": "创建一个 Webhook 类型的联络点。将地址粘贴到“URL”，将令牌粘贴到“Authorization Header, Credentials”。",
+    "grafanaNote": "Grafana 的“Test”按钮会创建一个真实事件，且不会自动关闭：请手动解决。",
+    "datadogSteps": "在 Webhooks 集成中，使用此地址、此内容和这些自定义请求头创建一个 webhook。",
+    "datadogPayload": "内容（payload）",
+    "datadogHeaders": "自定义请求头",
+    "datadogNote": "然后在监控器的消息中加入 @webhook- 和该 webhook 的名称。",
+    "openobserveSteps": "使用此内容创建一个 Web Hook 类型的模板，再创建一个使用它的目标：方法为 POST，填写此地址和此请求头。",
+    "openobserveTemplate": "模板",
+    "openobserveHeader": "请求头",
+    "openobserveNote": "只有在告警中开启“Notify on recovery”时，OpenObserve 才会通知告警结束。该选项默认关闭，自 1.1.0 版本起提供，实时告警不支持。未开启时，需要由人员解决事件。",
+    "otherNote": "使用相同的 groupKey 发送 \"status\": \"resolved\" 即可关闭事件。",
+    "lastTitle": "最近的告警",
+    "lastFailed": "无法加载事件。",
+    "none": "尚未收到告警",
+    "all": "查看此来源的所有事件",
+    "nobodyTold": "不会通知任何人：组织没有默认渠道，此来源和组织也都没有升级策略。",
+    "deleteBody": "该地址将停止响应，其未解决的事件会被关闭。此操作无法撤销。"
   }
 }

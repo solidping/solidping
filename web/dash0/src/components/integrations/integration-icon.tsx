@@ -22,6 +22,7 @@ import {
   Bot,
   Sparkles,
   ScrollText,
+  BellDot,
   ServerCog,
 } from "lucide-react";
 import type { ConnectionType } from "@/api/hooks";
@@ -58,6 +59,7 @@ const ICONS: Record<ConnectionType, typeof Webhook> = {
   a2a: Sparkles,
   "otlp-logs": ScrollText,
   syslog: ServerCog,
+  alerts: BellDot,
 };
 
 export function IntegrationIcon({ type, className }: IntegrationIconProps) {
@@ -130,6 +132,8 @@ export function integrationLabel(type: ConnectionType): string {
       return "OpenTelemetry (OTLP logs)";
     case "syslog":
       return "Syslog (TCP / TLS)";
+    case "alerts":
+      return channelLabel("alerts");
     default:
       // A ConnectionType without a case above fails the build here. At runtime,
       // a type newer than this bundle still shows its raw name.

@@ -393,7 +393,8 @@
     "msteams-bot": "Bidirektionaler Teams-Bot: Alarme, @Mention-Befehle und gebündelte Vorfall-Updates",
     "a2a": "Vorfälle an einen KI-Agenten übergeben, der sie untersucht",
     "otlp-logs": "Das Audit-Protokoll als OpenTelemetry-Logs streamen (Grafana, Datadog, Elastic, jeder Collector)",
-    "syslog": "Das Audit-Protokoll als Syslog an ein lokales SIEM senden (Wazuh, Graylog, rsyslog, QRadar)"
+    "syslog": "Das Audit-Protokoll als Syslog an ein lokales SIEM senden (Wazuh, Graylog, rsyslog, QRadar)",
+    "alerts": "Öffnet einen Vorfall für jeden Alarm von Alertmanager, Grafana, Datadog, OpenObserve oder einem Skript"
   },
   "sms": {
     "title": "SMS & Anrufe",
@@ -546,7 +547,8 @@
     "phone": "Telefon (SMS)",
     "slackDm": "Slack-Direktnachricht",
     "discordDm": "Discord-Direktnachricht",
-    "webpush": "Browser-Benachrichtigungen"
+    "webpush": "Browser-Benachrichtigungen",
+    "alerts": "Eingehende Alarme"
   },
   "webPushButton": {
     "enable": "Browser-Benachrichtigungen aktivieren",
@@ -645,5 +647,36 @@
     "partial_one": "{{count}} Check blieb unverändert",
     "partial_other": "{{count}} Checks blieben unverändert",
     "failed": "Die Integration konnte nicht zu den Checks hinzugefügt werden"
+  },
+  "alertSource": {
+    "policy": "Eskalationsrichtlinie",
+    "policyOrg": "Richtlinie der Organisation",
+    "policyDeleted": "Gelöschte Richtlinie: Es gilt die der Organisation",
+    "policyHelp": "Wen die Alarme dieser Quelle benachrichtigen. Zwei Teams mit zwei Richtlinien brauchen zwei Quellen.",
+    "enabledHelp": "Eine deaktivierte Quelle lehnt Alarme ab, und ihre offenen Vorfälle werden beim Deaktivieren geschlossen.",
+    "title": "Senden Sie Ihre Alarme hierher",
+    "description": "Jeder Alarm des anderen Tools öffnet einen Vorfall, und sein Ende schließt ihn.",
+    "address": "Adresse",
+    "token": "Token",
+    "tokenHidden": "Nur ein Administrator kann das Token lesen.",
+    "other": "Anderes Tool",
+    "alertmanagerNote": "Behalten Sie group_by bei: Ohne es teilen sich alle Alarme der Route einen Vorfall.",
+    "grafanaSteps": "Erstellen Sie einen Kontaktpunkt vom Typ Webhook. Fügen Sie die Adresse in „URL“ und das Token in „Authorization Header, Credentials“ ein.",
+    "grafanaNote": "Die Schaltfläche „Test“ von Grafana öffnet einen echten Vorfall, den niemand schließt: Lösen Sie ihn selbst.",
+    "datadogSteps": "Erstellen Sie in der Integration Webhooks einen Webhook mit der Adresse, diesem Inhalt und diesen benutzerdefinierten Headern.",
+    "datadogPayload": "Inhalt (Payload)",
+    "datadogHeaders": "Benutzerdefinierte Header",
+    "datadogNote": "Fügen Sie dann @webhook- und den Namen des Webhooks in die Nachricht Ihrer Monitore ein.",
+    "openobserveSteps": "Erstellen Sie eine Vorlage vom Typ Web Hook mit diesem Inhalt und dann ein Ziel, das sie verwendet: Methode POST, die Adresse und dieser Header.",
+    "openobserveTemplate": "Vorlage",
+    "openobserveHeader": "HTTP-Header",
+    "openobserveNote": "OpenObserve meldet das Ende eines Alarms nur, wenn im Alarm „Notify on recovery“ aktiviert ist. Die Option ist standardmäßig deaktiviert, gibt es seit Version 1.1.0 und wird bei Echtzeitalarmen abgelehnt. Ohne sie muss eine Person den Vorfall lösen.",
+    "otherNote": "Senden Sie \"status\": \"resolved\" mit demselben groupKey, um den Vorfall zu schließen.",
+    "lastTitle": "Letzter Alarm",
+    "lastFailed": "Die Vorfälle konnten nicht geladen werden.",
+    "none": "Noch kein Alarm empfangen",
+    "all": "Alle Vorfälle dieser Quelle anzeigen",
+    "nobodyTold": "Niemand würde benachrichtigt: Die Organisation hat keinen Standardkanal, und weder diese Quelle noch die Organisation hat eine Eskalationsrichtlinie.",
+    "deleteBody": "Die Adresse antwortet nicht mehr, und ihre offenen Vorfälle werden geschlossen. Nicht rückgängig zu machen."
   }
 }

@@ -32,7 +32,8 @@
   "kind": {
     "check": "Indisponível",
     "degraded": "Degradado",
-    "slo_burn": "Queima de SLO"
+    "slo_burn": "Queima de SLO",
+    "alert": "Alerta"
   },
   "noIncidentsOfKind": {
     "check": "Nenhum incidente de monitor em baixo",
@@ -217,7 +218,9 @@
       "telegram": "Telegram",
       "email": "e-mail",
       "phone": "telefone"
-    }
+    },
+    "resolvedAlertEnded": "{{name}} anunciou o fim do alerta",
+    "resolvedSourceRemoved": "Encerrado porque a fonte de alertas foi excluída ou desativada"
   },
   "eventLog": {
     "title": "Registro de eventos",
@@ -556,5 +559,15 @@
     "ackInternal": "Reconhecer é interno: sua página de status não muda.",
     "alsoResolveIncident": "Resolver também o incidente nº {{number}}",
     "resolveIncidentFailed": "A publicação foi resolvida, mas a resolução do incidente falhou."
+  },
+  "alerts": {
+    "title": "Alertas",
+    "description": "A última lista enviada pela ferramenta.",
+    "truncated": "Os primeiros {{shown}} de {{total}} alertas.",
+    "openIn": "Abrir no {{name}}",
+    "openAlert": "Abrir o alerta",
+    "firing": "Disparado",
+    "ended": "Encerrado",
+    "clearFilter": "Mostrar os incidentes de todas as fontes"
   }
 }

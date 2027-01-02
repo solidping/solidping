@@ -32,7 +32,8 @@
   "kind": {
     "check": "故障",
     "degraded": "降级",
-    "slo_burn": "SLO 燃烧"
+    "slo_burn": "SLO 燃烧",
+    "alert": "告警"
   },
   "noIncidentsOfKind": {
     "check": "无故障",
@@ -217,7 +218,9 @@
       "telegram": "Telegram",
       "email": "邮件",
       "phone": "电话"
-    }
+    },
+    "resolvedAlertEnded": "{{name}} 通知告警已结束",
+    "resolvedSourceRemoved": "因告警来源被删除或禁用而关闭"
   },
   "eventLog": {
     "title": "事件日志",
@@ -556,5 +559,15 @@
     "ackInternal": "确认仅限内部：您的状态页不会改变。",
     "alsoResolveIncident": "同时解决事件 #{{number}}",
     "resolveIncidentFailed": "发布已解决，但解决事件失败。"
+  },
+  "alerts": {
+    "title": "告警列表",
+    "description": "工具最近一次发送的列表。",
+    "truncated": "共 {{total}} 个告警，显示前 {{shown}} 个。",
+    "openIn": "在 {{name}} 中打开",
+    "openAlert": "打开告警",
+    "firing": "触发中",
+    "ended": "已结束",
+    "clearFilter": "显示所有来源的事件"
   }
 }

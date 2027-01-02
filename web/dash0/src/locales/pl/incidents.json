@@ -32,7 +32,8 @@
   "kind": {
     "check": "Niedostępny",
     "degraded": "Ograniczona wydajność",
-    "slo_burn": "Spalanie budżetu SLO"
+    "slo_burn": "Spalanie budżetu SLO",
+    "alert": "Alert z narzędzia"
   },
   "noIncidentsOfKind": {
     "check": "Brak incydentów niedostępności",
@@ -217,7 +218,9 @@
       "telegram": "Telegram",
       "email": "e-mail",
       "phone": "telefon"
-    }
+    },
+    "resolvedAlertEnded": "{{name}} ogłosił koniec alertu",
+    "resolvedSourceRemoved": "Zamknięty, bo źródło alertów zostało usunięte lub wyłączone"
   },
   "eventLog": {
     "title": "Dziennik zdarzeń",
@@ -556,5 +559,15 @@
     "ackInternal": "Potwierdzenie jest wewnętrzne: Twoja strona statusu się nie zmienia.",
     "alsoResolveIncident": "Rozwiąż także incydent #{{number}}",
     "resolveIncidentFailed": "Publikacja jest rozwiązana, ale rozwiązanie incydentu nie powiodło się."
+  },
+  "alerts": {
+    "title": "Alerty",
+    "description": "Ostatnia lista wysłana przez narzędzie.",
+    "truncated": "Pierwsze {{shown}} z {{total}} alertów.",
+    "openIn": "Otwórz w {{name}}",
+    "openAlert": "Otwórz alert",
+    "firing": "Aktywny",
+    "ended": "Zakończony",
+    "clearFilter": "Pokaż incydenty ze wszystkich źródeł"
   }
 }

@@ -1,11 +1,11 @@
-import { Activity, CircleArrowDown, Flame, type LucideIcon } from "lucide-react";
+import { Activity, BellRing, CircleArrowDown, Flame, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { IncidentDetail } from "@/api/hooks";
 import {
-  incidentKindOf,
   incidentKindTextClass,
-  type IncidentKind,
+  incidentLookOf,
+  type IncidentLook,
 } from "@/lib/incident-kind";
 import { cn } from "@/lib/utils";
 
@@ -15,15 +15,17 @@ interface KindStyle {
   activeSurface: string;
 }
 
-const KIND_STYLES: Record<IncidentKind, KindStyle> = {
+const KIND_STYLES: Record<IncidentLook, KindStyle> = {
   check: { icon: CircleArrowDown, activeSurface: "border-red-500/30 bg-red-500/10" },
   degraded: { icon: Activity, activeSurface: "border-amber-500/30 bg-amber-500/10" },
   slo_burn: { icon: Flame, activeSurface: "border-violet-500/30 bg-violet-500/10" },
+  alert: { icon: BellRing, activeSurface: "border-blue-500/30 bg-blue-500/10" },
 };
 
 /**
  * IncidentKindChip says what an incident is about (Down / Degraded / SLO
- * burn) and, independently, whether it is still open: an active incident gets
+ * burn, or Alert when another tool opened it: pass `incidentLook(incident)`)
+ * and, independently, whether it is still open: an active incident gets
  * a tinted fill and border, a resolved one a transparent fill and a neutral
  * border while the icon and label keep the kind colour. So an active degraded
  * incident no longer looks like an outage, and a resolved outage still reads
@@ -39,7 +41,7 @@ export function IncidentKindChip({
   className?: string;
 }) {
   const { t } = useTranslation("incidents");
-  const resolvedKind = incidentKindOf(kind);
+  const resolvedKind = incidentLookOf(kind);
   const style = KIND_STYLES[resolvedKind];
   const Icon = style.icon;
   const active = state === "active";

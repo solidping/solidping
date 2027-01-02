@@ -1082,6 +1082,7 @@ export function getEventVia(event: {
 // "user"/"system" must render that rather than the raw English slug.
 export function getEventActorName(event: {
   eventType?: string;
+  actorUid?: string;
   actorName?: string;
   actorEmail?: string;
   payload?: Record<string, unknown>;
@@ -1093,6 +1094,11 @@ export function getEventActorName(event: {
 
   if (event.actorEmail && event.actorEmail.length > 0) return event.actorEmail;
 
+  // An alert source opened or ended its incident (spec 2027-01-02-02). The API
+  // has no user for it, only its name in the payload.
+  const source = event.payload?.alert_source_name;
+  if (typeof source === "string" && source && !event.actorUid) return source;
+
   return undefined;
 }
 
@@ -1102,6 +1108,7 @@ export function getEventActorName(event: {
 // placeholder.
 export function getEventActorLabel(event: {
   eventType?: string;
+  actorUid?: string;
   actorType?: string;
   actorName?: string;
   actorEmail?: string;

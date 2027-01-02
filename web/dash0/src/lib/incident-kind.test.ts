@@ -4,6 +4,8 @@ import i18n, { loadLanguage } from "@/i18n";
 import {
   incidentKindOf,
   incidentKindTextClass,
+  incidentLook,
+  incidentLookOf,
   incidentRowClass,
   incidentStateLabel,
   isDegradedPrecursor,
@@ -21,6 +23,20 @@ describe("incidentKindOf", () => {
     expect(incidentKindOf(null)).toBe("check");
     expect(incidentKindOf("")).toBe("check");
     expect(incidentKindOf("maintenance")).toBe("check");
+  });
+});
+
+describe("incidentLook", () => {
+  it("is an alert when another tool opened the incident", () => {
+    expect(incidentLook({ kind: "check", alertSource: { uid: "s", name: "acme" } })).toBe("alert");
+    expect(incidentLook({ kind: "degraded" })).toBe("degraded");
+    expect(incidentLook({})).toBe("check");
+  });
+
+  it("keeps the alert colours", () => {
+    expect(incidentLookOf("alert")).toBe("alert");
+    expect(incidentKindTextClass("alert")).toContain("blue");
+    expect(incidentRowClass("active", "alert")).toContain("blue");
   });
 });
 

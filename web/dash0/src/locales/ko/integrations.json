@@ -393,7 +393,8 @@
     "msteams-bot": "양방향 Teams 봇: 경고, @멘션 명령, 인시던트 스레드 업데이트",
     "a2a": "인시던트를 조사하는 AI 에이전트에게 인계",
     "otlp-logs": "감사 기록을 OpenTelemetry 로그로 스트리밍 (Grafana, Datadog, Elastic, 모든 Collector)",
-    "syslog": "감사 기록을 온프레미스 SIEM에 syslog로 스트리밍 (Wazuh, Graylog, rsyslog, QRadar)"
+    "syslog": "감사 기록을 온프레미스 SIEM에 syslog로 스트리밍 (Wazuh, Graylog, rsyslog, QRadar)",
+    "alerts": "Alertmanager, Grafana, Datadog, OpenObserve 또는 스크립트의 경고마다 인시던트를 엽니다"
   },
   "sms": {
     "title": "문자 및 음성",
@@ -546,7 +547,8 @@
     "phone": "전화 (문자)",
     "slackDm": "Slack DM",
     "discordDm": "Discord DM",
-    "webpush": "브라우저 푸시"
+    "webpush": "브라우저 푸시",
+    "alerts": "수신 경고"
   },
   "webPushButton": {
     "enable": "브라우저 알림 활성화",
@@ -641,5 +643,36 @@
     "added_other": "체크 {{count}}개에 추가했습니다",
     "partial_other": "체크 {{count}}개는 변경되지 않았습니다",
     "failed": "체크에 통합을 추가할 수 없습니다"
+  },
+  "alertSource": {
+    "policy": "에스컬레이션 정책",
+    "policyOrg": "조직의 정책",
+    "policyDeleted": "삭제된 정책: 조직의 정책이 사용됩니다",
+    "policyHelp": "이 소스의 경고가 호출할 대상입니다. 정책이 다른 두 팀에는 두 개의 소스가 필요합니다.",
+    "enabledHelp": "비활성화된 소스는 경고를 거부하며, 비활성화하면 열린 인시던트가 종료됩니다.",
+    "title": "경고를 여기로 보내세요",
+    "description": "다른 도구의 경고마다 인시던트가 열리고, 경고가 끝나면 인시던트가 종료됩니다.",
+    "address": "주소",
+    "token": "토큰",
+    "tokenHidden": "토큰은 관리자만 볼 수 있습니다.",
+    "other": "기타 도구",
+    "alertmanagerNote": "group_by를 유지하세요. 없으면 경로의 모든 경고가 하나의 인시던트를 공유합니다.",
+    "grafanaSteps": "Webhook 유형의 연락처를 만드세요. 주소는 \"URL\"에, 토큰은 \"Authorization Header, Credentials\"에 붙여 넣으세요.",
+    "grafanaNote": "Grafana의 \"Test\" 버튼은 아무도 종료하지 않는 실제 인시던트를 엽니다. 직접 해결하세요.",
+    "datadogSteps": "Webhooks 통합에서 이 주소, 페이로드, 사용자 지정 헤더로 웹훅을 만드세요.",
+    "datadogPayload": "페이로드",
+    "datadogHeaders": "사용자 지정 헤더",
+    "datadogNote": "그런 다음 모니터 메시지에 @webhook-와 웹훅 이름을 추가하세요.",
+    "openobserveSteps": "이 본문으로 Web Hook 유형의 템플릿을 만든 다음, 이를 사용하는 대상을 만드세요. 메서드는 POST, 주소와 아래 헤더를 사용합니다.",
+    "openobserveTemplate": "템플릿",
+    "openobserveHeader": "헤더",
+    "openobserveNote": "OpenObserve는 경고에서 \"Notify on recovery\"가 켜져 있을 때만 경고의 종료를 알립니다. 이 옵션은 기본적으로 꺼져 있고, 1.1.0 버전부터 있으며, 실시간 경고에서는 사용할 수 없습니다. 이 옵션이 없으면 사람이 인시던트를 해결해야 합니다.",
+    "otherNote": "같은 groupKey로 \"status\": \"resolved\"를 보내면 인시던트가 종료됩니다.",
+    "lastTitle": "마지막 경고",
+    "lastFailed": "인시던트를 불러오지 못했습니다.",
+    "none": "아직 받은 경고가 없습니다",
+    "all": "이 소스의 모든 인시던트 보기",
+    "nobodyTold": "아무에게도 알리지 않습니다. 조직에 기본 채널이 없고, 이 소스와 조직 모두 에스컬레이션 정책이 없습니다.",
+    "deleteBody": "주소가 더 이상 응답하지 않고 열린 인시던트가 종료됩니다. 이 작업은 되돌릴 수 없습니다."
   }
 }

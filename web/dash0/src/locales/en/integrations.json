@@ -393,7 +393,8 @@
     "msteams-bot": "Two-way Teams bot: alerts, @mention commands and threaded incident updates",
     "a2a": "Hand incidents to an AI agent that investigates them",
     "otlp-logs": "Stream the audit trail as OpenTelemetry logs (Grafana, Datadog, Elastic, any Collector)",
-    "syslog": "Stream the audit trail as syslog to an on-prem SIEM (Wazuh, Graylog, rsyslog, QRadar)"
+    "syslog": "Stream the audit trail as syslog to an on-prem SIEM (Wazuh, Graylog, rsyslog, QRadar)",
+    "alerts": "Open an incident for each alert of Alertmanager, Grafana, Datadog, OpenObserve or a script"
   },
   "sms": {
     "title": "SMS & voice",
@@ -546,7 +547,8 @@
     "phone": "Phone (SMS)",
     "slackDm": "Slack DM",
     "discordDm": "Discord DM",
-    "webpush": "Browser push"
+    "webpush": "Browser push",
+    "alerts": "Incoming alerts"
   },
   "webPushButton": {
     "enable": "Enable browser notifications",
@@ -645,5 +647,36 @@
     "partial_one": "{{count}} check was left untouched",
     "partial_other": "{{count}} checks were left untouched",
     "failed": "Could not add the integration to the checks"
+  },
+  "alertSource": {
+    "policy": "Escalation policy",
+    "policyOrg": "Policy of the organization",
+    "policyDeleted": "Deleted policy: the organization's is used",
+    "policyHelp": "Who is told about the alerts of this source. Two teams with two policies need two sources.",
+    "enabledHelp": "A disabled source refuses alerts, and disabling it closes its open incidents.",
+    "title": "Send your alerts here",
+    "description": "Each alert of the other tool opens an incident, and its end closes the incident.",
+    "address": "Address",
+    "token": "Token",
+    "tokenHidden": "Only an administrator can read the token.",
+    "other": "Anything else",
+    "alertmanagerNote": "Keep group_by: without it, every alert of the route shares one incident.",
+    "grafanaSteps": "Create a contact point of type Webhook. Paste the address in \"URL\", and the token in \"Authorization Header, Credentials\".",
+    "grafanaNote": "The \"Test\" button of Grafana opens a real incident that nobody closes: resolve it yourself.",
+    "datadogSteps": "In the Webhooks integration, create a webhook with the address, this payload and these custom headers.",
+    "datadogPayload": "Payload",
+    "datadogHeaders": "Custom headers",
+    "datadogNote": "Then add @webhook- and the name of the webhook to the message of your monitors.",
+    "openobserveSteps": "Create a template of type Web Hook with this body, then a destination that uses it: method POST, the address and this header.",
+    "openobserveTemplate": "Template",
+    "openobserveHeader": "Header",
+    "openobserveNote": "OpenObserve only announces the end of an alert when \"Notify on recovery\" is on in the alert. The option is off by default, exists since version 1.1.0 and is refused on real-time alerts. Without it, a person has to resolve the incident.",
+    "otherNote": "Send \"status\": \"resolved\" with the same groupKey to close the incident.",
+    "lastTitle": "Last alert",
+    "lastFailed": "The incidents could not be loaded.",
+    "none": "No alert received yet",
+    "all": "See all its incidents",
+    "nobodyTold": "Nobody would be told: the organization has no default channel, and neither this source nor the organization has an escalation policy.",
+    "deleteBody": "The address stops answering, and its open incidents are closed. The action cannot be undone."
   }
 }
