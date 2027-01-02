@@ -147,7 +147,8 @@
     "knowledge.archived": "Connaissance archivée",
     "knowledge.deleted": "Connaissance supprimée",
     "knowledge.reverted": "Connaissance restaurée",
-    "knowledge.validated": "Connaissance validée"
+    "knowledge.validated": "Connaissance validée",
+    "incident.escalation_waiting": "Appel en attente"
   },
   "descriptions": {
     "org.activation.signup_completed": "Votre organisation est configurée et prête à l'emploi.",
@@ -158,7 +159,8 @@
     "login_failed_count": "× {{count}}",
     "escalated_step": "Étape {{position}}",
     "escalated_all_admins": "tous les admins",
-    "org.activation.first_incident_paged": "Votre première notification d'incident a été délivrée."
+    "org.activation.first_incident_paged": "Votre première notification d'incident a été délivrée.",
+    "escalation_waiting": "{{schedule}} : personne d'astreinte, l'appel attend jusqu'à {{when}}"
   },
   "memberRoles": {
     "owner": "Propriétaire",

@@ -1,7 +1,7 @@
 {
   "list": {
     "title": "Pianificazioni della reperibilità",
-    "subtitle": "Una rotazione, un fuso orario, un orario di passaggio di consegne. Usa i criteri di escalation per collegare le pianificazioni agli avvisi.",
+    "subtitle": "Chi è reperibile, quando, e chi subentra al di fuori di questi orari. Un criterio di escalation decide quando avvisare una pianificazione.",
     "empty": "Ancora nessuna pianificazione della reperibilità.",
     "emptyHint": "Crea una rotazione per instradare gli avvisi ai reperibili attivi durante i turni pianificati.",
     "create": "Crea pianificazione",
@@ -15,7 +15,9 @@
       "rotation": "Rotazione",
       "currentlyOnCall": "Attualmente di reperibilità"
     },
-    "activeOnDuty": "In servizio attivo"
+    "activeOnDuty": "In servizio attivo",
+    "via": "{{name}}, tramite {{schedule}}",
+    "nobodyUntil": "Nessuno, riprende {{when}}"
   },
   "detail": {
     "back": "Torna alle pianificazioni",
@@ -52,7 +54,15 @@
       "rotateConfirmTitle": "Ruotare l'URL del feed?",
       "rotateConfirmBody": "Gli iscritti esistenti riceveranno subito un 410 Gone e dovranno usare il nuovo URL per continuare a ricevere aggiornamenti."
     },
-    "v1Notes": "La v1 supporta un solo livello con rotazione giornaliera o settimanale. Ti serve un reperibile primario + secondario? Usa i criteri di escalation: le pianificazioni rappresentano una sola rotazione."
+    "v1Notes": "È reperibile una persona alla volta, con rotazione giornaliera o settimanale. Un'altra pianificazione può subentrare al di fuori degli orari di reperibilità. Per avvisare una seconda persona quando la prima non risponde, aggiungi un passo a un criterio di escalation.",
+    "until": "Fino a: {{when}}",
+    "then": "poi {{name}}",
+    "nobody": "Nessuno",
+    "calendarLabel": "Calendario della reperibilità",
+    "override": "{{name}} (sostituzione)",
+    "takesOverFrom": "Subentra a {{name}}",
+    "takesOverHint": "Questo calendario mostra l'intera rotazione, 24 ore su 24. Per sapere chi viene avvisato, consulta il calendario della pianificazione a cui subentra.",
+    "offHours": "Al di fuori di questi orari: {{name}}"
   },
   "form": {
     "create": "Crea pianificazione della reperibilità",
@@ -83,7 +93,24 @@
     "userUidsHelp": "Il primo utente è di reperibilità da start_at; le rotazioni successive scendono nella lista.",
     "submit": "Salva",
     "cancel": "Annulla",
-    "startAtWarning": "Modificare l'epoca della rotazione cambia chi è attualmente di reperibilità."
+    "startAtWarning": "Modificare l'epoca della rotazione cambia chi è attualmente di reperibilità.",
+    "hours": "Orari di reperibilità",
+    "hoursAlways": "Sempre",
+    "hoursCertain": "Determinati orari",
+    "hoursFrom": "Dalle",
+    "hoursTo": "Alle",
+    "hoursHelp": "Una fine precedente o uguale all'inizio cade il giorno dopo.",
+    "hoursAdd": "Aggiungi orari",
+    "hoursRemove": "Rimuovi questi orari",
+    "hoursNoDay": "Scegli almeno un giorno.",
+    "offHours": "Al di fuori di questi orari",
+    "offHoursNobody": "Nessuno, l'avviso attende",
+    "offHoursNobodyHelp": "Un incidente ancora aperto e non confermato avvisa alla ripresa degli orari.",
+    "week": "Una settimana",
+    "weekNobody": "Ore senza nessuno questa settimana: {{hours}}. Un avviso attende la ripresa degli orari.",
+    "weekCovered": "C'è qualcuno reperibile per tutta la settimana.",
+    "weekNoMembers": "Aggiungi membri per vedere la settimana.",
+    "weekUnavailable": "Con questi valori non è possibile mostrare la settimana."
   },
   "toast": {
     "updated": "Pianificazione aggiornata.",
@@ -103,6 +130,21 @@
     "invalidRotation": "La rotazione deve essere giornaliera o settimanale.",
     "noUsers": "Aggiungi almeno un utente alla rotazione.",
     "notYetActive": "La pianificazione non è ancora iniziata.",
-    "generic": "Impossibile salvare la pianificazione."
+    "generic": "Impossibile salvare la pianificazione.",
+    "deleteFailed": "Impossibile eliminare la pianificazione."
+  },
+  "override": {
+    "title": "Aggiungi una sostituzione",
+    "description": "Qualcuno copre la reperibilità di {{schedule}} per un certo periodo. La rotazione non cambia.",
+    "member": "Chi è reperibile",
+    "pickMember": "Scegli un membro",
+    "start": "Inizio",
+    "end": "Fine",
+    "timezone": "Questi orari sono nel fuso orario della pianificazione, {{tz}}.",
+    "reason": "Motivo (facoltativo)",
+    "endBeforeStart": "La fine deve essere successiva all'inizio.",
+    "period": "Periodo",
+    "created": "Sostituzione aggiunta.",
+    "failed": "Impossibile aggiungere la sostituzione."
   }
 }

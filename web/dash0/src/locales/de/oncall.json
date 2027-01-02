@@ -1,7 +1,7 @@
 {
   "list": {
     "title": "Bereitschaftspläne",
-    "subtitle": "Eine Rotation, eine Zeitzone, eine Übergabezeit. Verwenden Sie Eskalationsrichtlinien, um Pläne mit Benachrichtigungen zu verbinden.",
+    "subtitle": "Wer wann in Bereitschaft ist und wer außerhalb dieser Zeiten übernimmt. Eine Eskalationsrichtlinie legt fest, wann ein Plan alarmiert wird.",
     "empty": "Noch keine Bereitschaftspläne.",
     "emptyHint": "Erstellen Sie eine Rotation, um Warnmeldungen während geplanter Schichten an aktive Ansprechpartner weiterzuleiten.",
     "create": "Plan erstellen",
@@ -15,7 +15,9 @@
       "rotation": "Rotation",
       "currentlyOnCall": "Aktuell in Bereitschaft"
     },
-    "activeOnDuty": "Derzeit im Bereitschaftsdienst"
+    "activeOnDuty": "Derzeit im Bereitschaftsdienst",
+    "via": "{{name}}, über {{schedule}}",
+    "nobodyUntil": "Niemand, wieder ab {{when}}"
   },
   "detail": {
     "back": "Zurück zu den Plänen",
@@ -52,7 +54,15 @@
       "rotateConfirmTitle": "Feed-URL rotieren?",
       "rotateConfirmBody": "Bestehende Abonnenten erhalten sofort 410 Gone und benötigen die neue URL."
     },
-    "v1Notes": "v1 unterstützt eine einzelne Schicht mit täglicher oder wöchentlicher Rotation. Brauchen Sie Erst- + Zweitbereitschaft? Verwenden Sie Eskalationsrichtlinien — Pläne stellen eine Rotation dar."
+    "v1Notes": "Es ist immer eine Person in Bereitschaft, mit täglicher oder wöchentlicher Rotation. Außerhalb der Bereitschaftszeiten kann ein anderer Plan übernehmen. Soll eine zweite Person alarmiert werden, wenn die erste nicht reagiert, fügen Sie einer Eskalationsrichtlinie einen Schritt hinzu.",
+    "until": "Bis {{when}}",
+    "then": "danach {{name}}",
+    "nobody": "Niemand",
+    "calendarLabel": "Bereitschaftskalender",
+    "override": "{{name}} (Vertretung)",
+    "takesOverFrom": "Übernimmt von {{name}}",
+    "takesOverHint": "Dieser Kalender zeigt die ganze Rotation, rund um die Uhr. Wer alarmiert wird, steht im Kalender des Plans, von dem dieser übernimmt.",
+    "offHours": "Außerhalb dieser Zeiten: {{name}}"
   },
   "form": {
     "create": "Bereitschaftsplan erstellen",
@@ -83,7 +93,24 @@
     "userUidsHelp": "Der erste Benutzer ist ab start_at in Bereitschaft; nachfolgende Rotationen gehen die Liste hinunter.",
     "submit": "Speichern",
     "cancel": "Abbrechen",
-    "startAtWarning": "Das Ändern des Rotations-Startpunkts verschiebt, wer aktuell in Bereitschaft ist."
+    "startAtWarning": "Das Ändern des Rotations-Startpunkts verschiebt, wer aktuell in Bereitschaft ist.",
+    "hours": "Bereitschaftszeiten",
+    "hoursAlways": "Immer",
+    "hoursCertain": "Bestimmte Zeiten",
+    "hoursFrom": "Von",
+    "hoursTo": "Bis",
+    "hoursHelp": "Ein Ende vor oder gleich dem Beginn liegt am nächsten Tag.",
+    "hoursAdd": "Zeiten hinzufügen",
+    "hoursRemove": "Diese Zeiten entfernen",
+    "hoursNoDay": "Wählen Sie mindestens einen Tag.",
+    "offHours": "Außerhalb dieser Zeiten",
+    "offHoursNobody": "Niemand, der Alarm wartet",
+    "offHoursNobodyHelp": "Ein noch offener, nicht bestätigter Vorfall alarmiert, sobald die Zeiten wieder beginnen.",
+    "week": "Eine Woche",
+    "weekNobody": "Stunden ohne Bereitschaft in dieser Woche: {{hours}}. Ein Alarm wartet, bis die Zeiten wieder beginnen.",
+    "weekCovered": "Die ganze Woche ist jemand in Bereitschaft.",
+    "weekNoMembers": "Fügen Sie Mitglieder hinzu, um die Woche zu sehen.",
+    "weekUnavailable": "Mit diesen Werten kann die Woche nicht angezeigt werden."
   },
   "toast": {
     "updated": "Plan aktualisiert.",
@@ -103,6 +130,21 @@
     "invalidRotation": "Rotation muss täglich oder wöchentlich sein.",
     "noUsers": "Fügen Sie mindestens einen Benutzer zur Rotation hinzu.",
     "notYetActive": "Plan hat noch nicht begonnen.",
-    "generic": "Speichern des Plans fehlgeschlagen."
+    "generic": "Speichern des Plans fehlgeschlagen.",
+    "deleteFailed": "Der Plan konnte nicht gelöscht werden."
+  },
+  "override": {
+    "title": "Vertretung hinzufügen",
+    "description": "Jemand übernimmt vorübergehend die Bereitschaft in {{schedule}}. Die Rotation ändert sich nicht.",
+    "member": "Wer Bereitschaft hat",
+    "pickMember": "Mitglied auswählen",
+    "start": "Beginn",
+    "end": "Ende",
+    "timezone": "Diese Zeiten gelten in der Zeitzone des Plans, {{tz}}.",
+    "reason": "Grund (optional)",
+    "endBeforeStart": "Das Ende muss nach dem Beginn liegen.",
+    "period": "Zeitraum",
+    "created": "Vertretung hinzugefügt.",
+    "failed": "Die Vertretung konnte nicht hinzugefügt werden."
   }
 }

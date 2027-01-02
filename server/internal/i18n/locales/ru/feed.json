@@ -37,6 +37,7 @@
     "team.updated": "Команда обновлена",
     "team.deleted": "Команда удалена",
     "team.members_changed": "Изменён состав участников команды",
-    "team.links_changed": "Изменены права команды"
+    "team.links_changed": "Изменены права команды",
+    "incident.escalation_waiting": "Оповещение ждёт"
   }
 }

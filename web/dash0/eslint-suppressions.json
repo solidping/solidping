@@ -141,7 +141,7 @@
   },
   "src/components/oncall/on-call-schedule-form.tsx": {
     "testid-local/require-testid-on-interactive": {
-      "count": 9
+      "count": 8
     }
   },
   "src/components/security/RecoveryCodesDialog.tsx": {
@@ -506,7 +506,7 @@
   },
   "src/routes/orgs/$org/on-call.$uid.index.tsx": {
     "testid-local/require-testid-on-interactive": {
-      "count": 9
+      "count": 8
     }
   },
   "src/routes/orgs/$org/on-call.index.tsx": {

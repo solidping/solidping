@@ -13,6 +13,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/httpx"
 	"github.com/fclairamb/solidping/server/internal/middleware"
+	"github.com/fclairamb/solidping/server/internal/oncall"
 )
 
 // Handler exposes the on-call schedule REST API.
@@ -50,40 +51,59 @@ type scheduleResponse struct {
 	UpdatedAt       time.Time `json:"updatedAt"`
 	UserUIDs        []string  `json:"userUids,omitempty"`
 	CurrentlyOnCall *userRef  `json:"currentlyOnCall,omitempty"`
+
+	// ActiveHours are the hours covered, null for always.
+	ActiveHours models.ActiveHours `json:"activeHours"`
+	// OffHoursScheduleUID is the schedule that answers outside them.
+	OffHoursScheduleUID *string `json:"offHoursScheduleUid"`
+	// NextActiveAt is only set when nobody is on call because of the hours.
+	NextActiveAt *time.Time `json:"nextActiveAt,omitempty"`
 }
 
 type userRef struct {
 	UID   string `json:"uid"`
 	Name  string `json:"name"`
 	Email string `json:"email"`
+	// ScheduleUID is the schedule of the chain that answered.
+	ScheduleUID string `json:"scheduleUid"`
 }
 
-func toUserRef(user *models.User) *userRef {
-	if user == nil {
-		return nil
-	}
-
-	return &userRef{UID: user.UID, Name: user.Name, Email: user.Email}
-}
-
+// toScheduleResponse builds the response for a schedule, with who is on call now.
 func (h *Handler) toScheduleResponse(
-	schedule *models.OnCallSchedule, userUIDs []string, currentlyOnCall *models.User,
+	req *http.Request, schedule *models.OnCallSchedule, userUIDs []string,
 ) *scheduleResponse {
-	return &scheduleResponse{
-		UID:             schedule.UID,
-		Name:            schedule.Name,
-		Description:     schedule.Description,
-		Timezone:        schedule.Timezone,
-		RotationType:    string(schedule.RotationType),
-		HandoffTime:     schedule.HandoffTime,
-		HandoffWeekday:  schedule.HandoffWeekday,
-		StartAt:         schedule.StartAt,
-		ICalEnabled:     schedule.ICalSecret != nil,
-		CreatedAt:       schedule.CreatedAt,
-		UpdatedAt:       schedule.UpdatedAt,
-		UserUIDs:        userUIDs,
-		CurrentlyOnCall: toUserRef(currentlyOnCall),
+	response := &scheduleResponse{
+		UID:            schedule.UID,
+		Name:           schedule.Name,
+		Description:    schedule.Description,
+		Timezone:       schedule.Timezone,
+		RotationType:   string(schedule.RotationType),
+		HandoffTime:    schedule.HandoffTime,
+		HandoffWeekday: schedule.HandoffWeekday,
+		StartAt:        schedule.StartAt,
+		ICalEnabled:    schedule.ICalSecret != nil,
+		CreatedAt:      schedule.CreatedAt,
+		UpdatedAt:      schedule.UpdatedAt,
+		UserUIDs:       userUIDs,
+
+		ActiveHours:         schedule.ActiveHours,
+		OffHoursScheduleUID: schedule.OffHoursScheduleUID,
 	}
+
+	var outside *oncall.OutsideHoursError
+
+	answer, err := h.svc.Answer(req.Context(), schedule.UID, time.Now())
+
+	switch {
+	case err == nil:
+		response.CurrentlyOnCall = &userRef{
+			UID: answer.User.UID, Name: answer.User.Name, Email: answer.User.Email, ScheduleUID: answer.Schedule.UID,
+		}
+	case errors.As(err, &outside):
+		response.NextActiveAt = &outside.NextActiveAt
+	}
+
+	return response
 }
 
 func (h *Handler) handleError(writer http.ResponseWriter, request *http.Request, err error) error {
@@ -99,8 +119,15 @@ func (h *Handler) handleError(writer http.ResponseWriter, request *http.Request,
 		errors.Is(err, ErrInvalidWeekday),
 		errors.Is(err, ErrInvalidRotationType),
 		errors.Is(err, ErrOverrideEndBeforeStart),
+		errors.Is(err, oncall.ErrInvalidHours),
+		errors.Is(err, ErrOffHoursWithoutHours),
+		errors.Is(err, ErrOffHoursItself),
+		errors.Is(err, ErrOffHoursUnknown),
+		errors.Is(err, ErrOffHoursLoop),
 		errors.Is(err, ErrUserNotInOrganization):
 		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, err.Error())
+	case errors.Is(err, ErrScheduleTakesOver):
+		return h.WriteError(writer, http.StatusConflict, base.ErrorCodeConflict, err.Error())
 	case errors.Is(err, ErrScheduleHasNoUsers),
 		errors.Is(err, ErrScheduleNotYetActive):
 		return h.WriteError(writer, http.StatusUnprocessableEntity, base.ErrorCodeValidationError, err.Error())
@@ -126,15 +153,6 @@ func (h *Handler) resolveOrgUID(req *http.Request) (string, error) {
 	}
 
 	return org.UID, nil
-}
-
-func (h *Handler) currentlyOnCall(req *http.Request, scheduleUID string) *models.User {
-	user, err := h.svc.Resolve(req.Context(), scheduleUID, time.Now())
-	if err != nil {
-		return nil
-	}
-
-	return user
 }
 
 func (h *Handler) userUIDs(req *http.Request, scheduleUID string) []string {
@@ -165,11 +183,7 @@ func (h *Handler) ListSchedules(writer http.ResponseWriter, req *http.Request) e
 
 	out := make([]*scheduleResponse, 0, len(schedules))
 	for _, schedule := range schedules {
-		out = append(out, h.toScheduleResponse(
-			schedule,
-			h.userUIDs(req, schedule.UID),
-			h.currentlyOnCall(req, schedule.UID),
-		))
+		out = append(out, h.toScheduleResponse(req, schedule, h.userUIDs(req, schedule.UID)))
 	}
 
 	return h.WriteJSON(writer, http.StatusOK, map[string]any{jsonDataKey: out})
@@ -185,6 +199,26 @@ type CreateScheduleBody struct {
 	HandoffWeekday *int      `json:"handoffWeekday"`
 	StartAt        time.Time `json:"startAt"`
 	UserUIDs       []string  `json:"userUids"`
+
+	ActiveHours         models.ActiveHours `json:"activeHours"`
+	OffHoursScheduleUID *string            `json:"offHoursScheduleUid"`
+}
+
+func (b *CreateScheduleBody) input(orgUID string) *CreateScheduleInput {
+	return &CreateScheduleInput{
+		OrganizationUID: orgUID,
+		Name:            b.Name,
+		Description:     b.Description,
+		Timezone:        b.Timezone,
+		RotationType:    models.RotationType(b.RotationType),
+		HandoffTime:     b.HandoffTime,
+		HandoffWeekday:  b.HandoffWeekday,
+		StartAt:         b.StartAt,
+		UserUIDs:        b.UserUIDs,
+
+		ActiveHours:         b.ActiveHours,
+		OffHoursScheduleUID: b.OffHoursScheduleUID,
+	}
 }
 
 // CreateSchedule handles POST /api/v1/orgs/:org/on-call-schedules.
@@ -199,26 +233,12 @@ func (h *Handler) CreateSchedule(writer http.ResponseWriter, req *http.Request) 
 		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, "Invalid JSON body")
 	}
 
-	schedule, err := h.svc.CreateSchedule(req.Context(), &CreateScheduleInput{
-		OrganizationUID: orgUID,
-		Name:            body.Name,
-		Description:     body.Description,
-		Timezone:        body.Timezone,
-		RotationType:    models.RotationType(body.RotationType),
-		HandoffTime:     body.HandoffTime,
-		HandoffWeekday:  body.HandoffWeekday,
-		StartAt:         body.StartAt,
-		UserUIDs:        body.UserUIDs,
-	})
+	schedule, err := h.svc.CreateSchedule(req.Context(), body.input(orgUID))
 	if err != nil {
 		return h.handleError(writer, req, err)
 	}
 
-	return h.WriteJSON(writer, http.StatusCreated, h.toScheduleResponse(
-		schedule,
-		body.UserUIDs,
-		h.currentlyOnCall(req, schedule.UID),
-	))
+	return h.WriteJSON(writer, http.StatusCreated, h.toScheduleResponse(req, schedule, body.UserUIDs))
 }
 
 // GetSchedule handles GET /api/v1/orgs/:org/on-call-schedules/:uid.
@@ -234,11 +254,7 @@ func (h *Handler) GetSchedule(writer http.ResponseWriter, req *http.Request) err
 		return h.handleError(writer, req, err)
 	}
 
-	return h.WriteJSON(writer, http.StatusOK, h.toScheduleResponse(
-		schedule,
-		h.userUIDs(req, schedule.UID),
-		h.currentlyOnCall(req, schedule.UID),
-	))
+	return h.WriteJSON(writer, http.StatusOK, h.toScheduleResponse(req, schedule, h.userUIDs(req, schedule.UID)))
 }
 
 // UpdateScheduleBody is the partial-update payload.
@@ -251,6 +267,23 @@ type UpdateScheduleBody struct {
 	HandoffWeekday *int       `json:"handoffWeekday"`
 	StartAt        *time.Time `json:"startAt"`
 	UserUIDs       *[]string  `json:"userUids"`
+
+	// Both are left unchanged when absent and cleared by null.
+	ActiveHours         optional[models.ActiveHours] `json:"activeHours"`
+	OffHoursScheduleUID optional[string]             `json:"offHoursScheduleUid"`
+}
+
+// optional is a field of a PATCH body where null is not the same as absent.
+type optional[T any] struct {
+	set   bool
+	value *T
+}
+
+// UnmarshalJSON is only called for a field that is present, null included.
+func (o *optional[T]) UnmarshalJSON(data []byte) error {
+	o.set = true
+
+	return json.Unmarshal(data, &o.value)
 }
 
 // UpdateSchedule handles PATCH /api/v1/orgs/:org/on-call-schedules/:uid.
@@ -281,6 +314,14 @@ func (h *Handler) UpdateSchedule(writer http.ResponseWriter, req *http.Request) 
 		UserUIDs:       body.UserUIDs,
 	}
 
+	if body.ActiveHours.value != nil {
+		input.ActiveHours = *body.ActiveHours.value
+	}
+
+	input.ClearActiveHours = body.ActiveHours.set && body.ActiveHours.value == nil
+	input.OffHoursScheduleUID = body.OffHoursScheduleUID.value
+	input.ClearOffHoursScheduleUID = body.OffHoursScheduleUID.set && body.OffHoursScheduleUID.value == nil
+
 	if body.RotationType != nil {
 		rt := models.RotationType(*body.RotationType)
 		input.RotationType = &rt
@@ -291,11 +332,7 @@ func (h *Handler) UpdateSchedule(writer http.ResponseWriter, req *http.Request) 
 		return h.handleError(writer, req, err)
 	}
 
-	return h.WriteJSON(writer, http.StatusOK, h.toScheduleResponse(
-		updated,
-		h.userUIDs(req, updated.UID),
-		h.currentlyOnCall(req, updated.UID),
-	))
+	return h.WriteJSON(writer, http.StatusOK, h.toScheduleResponse(req, updated, h.userUIDs(req, updated.UID)))
 }
 
 // DeleteSchedule handles DELETE /api/v1/orgs/:org/on-call-schedules/:uid.
@@ -333,44 +370,105 @@ func (h *Handler) PreviewSchedule(writer http.ResponseWriter, req *http.Request)
 		return h.handleError(writer, req, err)
 	}
 
+	from, window, badWindow := previewWindow(req)
+	if badWindow != "" {
+		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, badWindow)
+	}
+
+	slots, err := h.svc.Preview(req.Context(), schedule.UID, from, window)
+	if err != nil {
+		return h.handleError(writer, req, err)
+	}
+
+	return h.writeSlots(writer, slots)
+}
+
+// PreviewDraftBody is a schedule that is not saved. UID names the schedule being
+// edited, if any, so that its overrides count.
+type PreviewDraftBody struct {
+	CreateScheduleBody
+
+	UID string `json:"uid"`
+}
+
+// PreviewDraft handles POST /api/v1/orgs/:org/on-call-schedules/preview. It
+// answers like PreviewSchedule and writes nothing.
+func (h *Handler) PreviewDraft(writer http.ResponseWriter, req *http.Request) error {
+	orgUID, orgErr := h.resolveOrgUID(req)
+	if orgErr != nil {
+		return h.WriteError(writer, http.StatusNotFound, base.ErrorCodeOrganizationNotFound, "Organization not found")
+	}
+
+	var body PreviewDraftBody
+	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, "Invalid JSON body")
+	}
+
+	from, window, badWindow := previewWindow(req)
+	if badWindow != "" {
+		return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, badWindow)
+	}
+
+	slots, err := h.svc.PreviewDraft(req.Context(), body.UID, body.input(orgUID), from, window)
+	if err != nil {
+		return h.handleError(writer, req, err)
+	}
+
+	return h.writeSlots(writer, slots)
+}
+
+// previewWindow reads the from and days parameters of a preview. The string is
+// the message of a 400, empty when they are valid.
+func previewWindow(req *http.Request) (time.Time, time.Duration, string) {
 	from := time.Now()
-	if v := req.URL.Query().Get("from"); v != "" {
-		parsed, perr := time.Parse(time.RFC3339, v)
-		if perr != nil {
-			return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, "Invalid 'from' timestamp")
+
+	if value := req.URL.Query().Get("from"); value != "" {
+		parsed, err := time.Parse(time.RFC3339, value)
+		if err != nil {
+			return from, 0, "Invalid 'from' timestamp"
 		}
 
 		from = parsed
 	}
 
 	days := 14
-	if v := req.URL.Query().Get("days"); v != "" {
-		parsed, perr := strconv.Atoi(v)
-		if perr != nil || parsed < 1 || parsed > 365 {
-			return h.WriteError(writer, http.StatusBadRequest, base.ErrorCodeValidationError, "Invalid 'days' parameter")
+
+	if value := req.URL.Query().Get("days"); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 || parsed > 365 {
+			return from, 0, "Invalid 'days' parameter"
 		}
 
 		days = parsed
 	}
 
-	slots, err := h.svc.Preview(req.Context(), schedule.UID, from, time.Duration(days)*24*time.Hour)
-	if err != nil {
-		return h.handleError(writer, req, err)
-	}
+	return from, time.Duration(days) * 24 * time.Hour, ""
+}
 
+func (h *Handler) writeSlots(writer http.ResponseWriter, slots []oncall.Slot) error {
 	type previewSlotJSON struct {
-		UserUID string    `json:"userUid"`
-		From    time.Time `json:"from"`
-		To      time.Time `json:"to"`
+		// UserUID is null when nobody is on call, and then so is ScheduleUID.
+		UserUID     *string   `json:"userUid"`
+		From        time.Time `json:"from"`
+		To          time.Time `json:"to"`
+		ScheduleUID *string   `json:"scheduleUid"`
+		OverrideUID *string   `json:"overrideUid"`
 	}
 
 	out := make([]previewSlotJSON, 0, len(slots))
+
 	for i := range slots {
-		out = append(out, previewSlotJSON{
-			UserUID: slots[i].UserUID,
-			From:    slots[i].From,
-			To:      slots[i].To,
-		})
+		slot := previewSlotJSON{From: slots[i].From, To: slots[i].To}
+
+		if slots[i].User != nil {
+			slot.UserUID, slot.ScheduleUID = &slots[i].User.UID, &slots[i].Schedule.UID
+		}
+
+		if slots[i].Override != nil {
+			slot.OverrideUID = &slots[i].Override.UID
+		}
+
+		out = append(out, slot)
 	}
 
 	return h.WriteJSON(writer, http.StatusOK, map[string]any{jsonDataKey: out})

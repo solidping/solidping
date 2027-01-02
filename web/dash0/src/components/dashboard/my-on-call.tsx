@@ -5,6 +5,8 @@ import { CalendarClock } from "lucide-react";
 
 import { useMembers, useOnCallSchedules, type OnCallSchedule } from "@/api/hooks";
 import { useAuth } from "@/contexts/AuthContext";
+import { useOnCallNow } from "@/components/oncall/on-call-now";
+import { scheduleChain } from "@/lib/on-call";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -17,7 +19,9 @@ interface MyOnCallWidgetProps {
   org: string;
 }
 
-// MyOnCallWidget surfaces the schedules the logged-in user is part of.
+// MyOnCallWidget surfaces the schedules that can reach the logged-in user: by
+// their own rotation, or by the one of a schedule that takes over outside the
+// hours.
 // Render is conditional: nothing shows if the user is in zero rotations,
 // so the widget never adds visual noise for users who aren't paged.
 //
@@ -26,6 +30,7 @@ interface MyOnCallWidgetProps {
 // already cached for the rest of the dashboard.
 export function MyOnCallWidget({ org }: MyOnCallWidgetProps) {
   const { t } = useTranslation(["oncall"]);
+  const onCallNow = useOnCallNow();
   const { user } = useAuth();
   const { data: schedules } = useOnCallSchedules(org);
   const { data: membersResp } = useMembers(org);
@@ -40,8 +45,8 @@ export function MyOnCallWidget({ org }: MyOnCallWidgetProps) {
 
   const mine = useMemo<OnCallSchedule[]>(() => {
     if (!schedules || !myUID) return [];
-    return schedules.filter(
-      (s) => (s.userUids ?? []).includes(myUID),
+    return schedules.filter((schedule) =>
+      scheduleChain(schedule, schedules).some((s) => (s.userUids ?? []).includes(myUID)),
     );
   }, [schedules, myUID]);
 
@@ -61,7 +66,8 @@ export function MyOnCallWidget({ org }: MyOnCallWidgetProps) {
           return (
             <div
               key={schedule.uid}
-              className="flex items-center justify-between border rounded p-2"
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border rounded p-2"
+              data-testid="my-on-call-row"
             >
               <Link
                 to="/orgs/$org/on-call/$uid"
@@ -75,10 +81,8 @@ export function MyOnCallWidget({ org }: MyOnCallWidgetProps) {
                   {t("oncall:myOnCall.onCallNow")}
                 </Badge>
               ) : (
-                <span className="text-xs text-muted-foreground">
-                  {schedule.currentlyOnCall
-                    ? schedule.currentlyOnCall.name
-                    : t("oncall:list.noOneOnCall")}
+                <span className="text-xs text-muted-foreground" data-testid="my-on-call-now">
+                  {onCallNow(schedule, schedules)}
                 </span>
               )}
             </div>

@@ -2225,6 +2225,8 @@ func (s *Service) queueLifecycleNotifications(
 		models.EventTypeIncidentAcknowledged, models.EventTypeIncidentUnacknowledged,
 		models.EventTypeIncidentSnoozed, models.EventTypeIncidentUnsnoozed,
 		models.EventTypeIncidentEscalationFailed,
+		// A page that waits for a schedule to open is a timeline fact.
+		models.EventTypeIncidentEscalationWaiting,
 		// A post-mortem edit (spec 2026-11-29-04) is bookkeeping after the
 		// fact: on the timeline, never paged.
 		models.EventTypeIncidentPostmortemUpdated,

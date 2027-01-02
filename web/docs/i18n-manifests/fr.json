@@ -159,16 +159,16 @@
       "translatedHash": "sha256:43ab34a9cb92b054448ca2ae3f6aeedd6163c03886311f2d12a15167c96aea05"
     },
     "features/events.md": {
-      "sourceHash": "sha256:2425d6cd33714f76a181c529b94b3753e10cb1bf3c4a1994be202da776a6046f",
-      "translatedHash": "sha256:e6ba30f712b9cbc8a77e959c56fcd3f610986364e2f5aab88594e4fa46ebf170"
+      "sourceHash": "sha256:4204e37979dce9cc6d6d6fe6e20ca0516a0b1db22e3a003686036d8998d4a669",
+      "translatedHash": "sha256:cf18f0bc8ae983d240c002bd335d301aa1e8cb158610a63e1b469208d3453b0e"
     },
     "features/evidence-api.md": {
       "sourceHash": "sha256:ae5e9bdcb9b5489fdf36f0f281446bb88c24e8af1061134a5d34f5d5979fff2c",
       "translatedHash": "sha256:0af8c44be7f78a0aa16e23bc9358ccf267f26a65d215cce839baf4a164dc4c39"
     },
     "features/evidence-pack.md": {
-      "sourceHash": "sha256:46c734d396953cc35cee70fa6a9e48bb9fe9ad74b4015390ef73808d39b81b57",
-      "translatedHash": "sha256:2c78cc259c6b190de9bab96e18493fc03432ba80edba8b7bde49a0e7af1ecc9e"
+      "sourceHash": "sha256:da190d2eb11d543838e8ed41ad2de5c61125a1bccd2401536d95403fd325c0d7",
+      "translatedHash": "sha256:bfedc9c0fdad2b9e618ac6428434edcdb9705abe0fe214296b25fdf4b6b9cc1d"
     },
     "features/home-assistant-mqtt.md": {
       "sourceHash": "sha256:3a686c36b843177497bb15c18bb9af17ccf2942b8cfc90c027af6f51b2aa7326",
@@ -243,16 +243,16 @@
       "translatedHash": "sha256:5ddbe77b23d9acacc126a230b3a44f62771ab44affe2c5394c63e9b82eeefffb"
     },
     "features/monitoring-coverage.md": {
-      "sourceHash": "sha256:dd87c2cc1c2741579aed9c9e38fe43122376024f94097e3fcba0faf72592f5c9",
-      "translatedHash": "sha256:ee7871b5c6c4770a5d66ab34f8d9d2cab9a46fee1f3f56328b05ed8ab0da781b"
+      "sourceHash": "sha256:d02100c441bc6befa7b408df29ddc0928fdfae1e9edebe2b8af5025eb0e144ea",
+      "translatedHash": "sha256:08e62e05f0df844326ce4a3fabeb37c9e6dc1be4ff9c5fd8ec9abd9a0a45d258"
     },
     "features/observability.md": {
       "sourceHash": "sha256:cf58ad8c1194ac983589728671fef1d121785a4904c5a5a0abfdd1bcbd8d6a14",
       "translatedHash": "sha256:35aeec40e9690d706bb97dac4376e1654c1ad4dfb89df040d3267e20f6cf0b63"
     },
     "features/on-call.md": {
-      "sourceHash": "sha256:ffcd172c2820dfffe42dd9abf6afba62de0980e49ce2386a43c529039088ad26",
-      "translatedHash": "sha256:2fb8225a1d9107f7ec1fd5c4a2bba05948c7f61b1974ca2db6dc18599d509ee7"
+      "sourceHash": "sha256:202612cc88bf3a6b027123d07576d221a19635954b8017ad521d299e877b489c",
+      "translatedHash": "sha256:962dca7369c7c1a1961bf9b98a3002a22c01e1bddda6ed46a940c957f173bad7"
     },
     "features/pelican.md": {
       "sourceHash": "sha256:33eaba626c9f644aaaaa95b736a88a60eb24fa06884619421f1635e1d90c17e6",

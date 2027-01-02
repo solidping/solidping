@@ -1963,6 +1963,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	orgOnCall := orgGroup("/orgs/:org/on-call-schedules")
 	orgOnCall.GET("", onCallHandler.ListSchedules)
 	orgOnCall.POST("", onCallHandler.CreateSchedule)
+	orgOnCall.POST("/preview", onCallHandler.PreviewDraft)
 	orgOnCall.GET("/:uid", onCallHandler.GetSchedule)
 	orgOnCall.PATCH("/:uid", onCallHandler.UpdateSchedule)
 	orgOnCall.DELETE("/:uid", onCallHandler.DeleteSchedule)

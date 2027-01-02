@@ -1,4 +1,6 @@
 -- Reverse of 073_v0_82_0.tx.up.sql.
+alter table on_call_schedules drop column off_hours_schedule_uid;
+alter table on_call_schedules drop column active_hours;
 alter table incident_publications drop column audience_everyone;
 alter table status_page_subscriber drop column component_uids;
 alter table checks drop column last_beat_status;

@@ -939,6 +939,8 @@
         "policy_reaches_nobody": "Sa politique n'atteint personne : {{policy}}",
         "policy_reaches_no_person": "Sa politique n'atteint qu'un canal, aucune personne : {{policy}}"
       },
+      "information": "Pour information",
+      "informationHelp": "Ces heures d'astreinte laissent du temps sans personne. C'est un choix, pas un trou : l'appel attend.",
       "gaps": {
         "no_steps": "La politique n'a aucune étape",
         "empty_step": "L'étape {{step}} n'a aucune cible",
@@ -947,7 +949,8 @@
         "schedule_empty": "L'étape {{step}} cible un planning où il n'y a personne",
         "schedule_not_started": "L'étape {{step}} cible un planning qui n'a pas encore commencé",
         "integration_off": "L'étape {{step}} cible une connexion supprimée ou désactivée",
-        "severity_skips_people": "L'étape {{step}} saute ses personnes : sa sévérité n'a aucun canal personnel"
+        "severity_skips_people": "L'étape {{step}} saute ses personnes : sa sévérité n'a aucun canal personnel",
+        "schedule_off_hours": "Étape {{step}} : personne n'est d'astreinte en dehors des heures du planning, l'appel attend"
       }
     },
     "retentionWarning": "Une partie du journal d'audit de cette période a déjà été supprimée : les événements d'audit sont conservés {{days}} jours, il ne reste rien d'antérieur au {{date}}. Le pack le signalera.",

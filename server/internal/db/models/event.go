@@ -65,6 +65,10 @@ const (
 	// could not be delivered (empty schedule, missing user, etc.). Soft
 	// failure — subsequent steps still fire.
 	EventTypeIncidentEscalationFailed EventType = "incident.escalation_failed"
+	// EventTypeIncidentEscalationWaiting records that nobody is on call outside
+	// the hours of a schedule, so its page waits for the next opening. The
+	// payload carries the schedule and waits_until. It never pages.
+	EventTypeIncidentEscalationWaiting EventType = "incident.escalation_waiting"
 	// EventTypeIncidentResolved indicates an incident was resolved.
 	EventTypeIncidentResolved EventType = "incident.resolved"
 	// EventTypeIncidentReopened indicates an incident was reopened after a relapse.

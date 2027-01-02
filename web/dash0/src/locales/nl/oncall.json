@@ -1,7 +1,7 @@
 {
   "list": {
     "title": "Oproeproosters",
-    "subtitle": "Eén rooster, één tijdzone, één wisselmoment. Met een escalatiebeleid koppel je roosters aan de oproepen.",
+    "subtitle": "Wie er wanneer dienst heeft en wie het buiten die uren overneemt. Een escalatiebeleid bepaalt wanneer een rooster wordt opgeroepen.",
     "empty": "Nog geen oproeproosters.",
     "emptyHint": "Maak een rooster aan om alerts tijdens geplande diensten naar de juiste mensen te sturen.",
     "create": "Rooster aanmaken",
@@ -15,7 +15,9 @@
       "rotation": "Wisseling",
       "currentlyOnCall": "Nu dienstdoend"
     },
-    "activeOnDuty": "Heeft nu dienst"
+    "activeOnDuty": "Heeft nu dienst",
+    "via": "{{name}}, via {{schedule}}",
+    "nobodyUntil": "Niemand, hervat {{when}}"
   },
   "detail": {
     "back": "Terug naar de roosters",
@@ -52,7 +54,15 @@
       "rotateConfirmTitle": "De URL van de feed vervangen?",
       "rotateConfirmBody": "Bestaande abonnees krijgen direct de fout 410 Gone en hebben de nieuwe URL nodig om updates te blijven ontvangen."
     },
-    "v1Notes": "v1 ondersteunt één laag met een dagelijkse of wekelijkse wissel. Wil je een eerste en een tweede dienstdoende? Gebruik dan een escalatiebeleid: een rooster is één wisseling."
+    "v1Notes": "Er heeft telkens één persoon dienst, met een dagelijkse of wekelijkse wissel. Buiten de diensturen kan een ander rooster het overnemen. Wil je een tweede persoon oproepen als de eerste niet reageert, voeg dan een stap toe aan een escalatiebeleid.",
+    "until": "Tot {{when}}",
+    "then": "daarna {{name}}",
+    "nobody": "Niemand",
+    "calendarLabel": "Oproepkalender",
+    "override": "{{name}} (vervanging)",
+    "takesOverFrom": "Neemt het over van {{name}}",
+    "takesOverHint": "Deze kalender toont de hele wissel, 24 uur per dag. Wie wordt opgeroepen, staat in de kalender van het rooster waarvan dit het overneemt.",
+    "offHours": "Buiten deze uren: {{name}}"
   },
   "form": {
     "create": "Oproeprooster aanmaken",
@@ -83,7 +93,24 @@
     "userUidsHelp": "De eerste gebruiker heeft dienst vanaf start_at; bij elke wissel is de volgende in de lijst aan de beurt.",
     "submit": "Opslaan",
     "cancel": "Annuleren",
-    "startAtWarning": "Als je het begin van het rooster wijzigt, verandert wie er nu dienst heeft."
+    "startAtWarning": "Als je het begin van het rooster wijzigt, verandert wie er nu dienst heeft.",
+    "hours": "Diensturen",
+    "hoursAlways": "Altijd",
+    "hoursCertain": "Bepaalde uren",
+    "hoursFrom": "Van",
+    "hoursTo": "Tot",
+    "hoursHelp": "Een einde vóór of gelijk aan het begin valt op de volgende dag.",
+    "hoursAdd": "Uren toevoegen",
+    "hoursRemove": "Deze uren verwijderen",
+    "hoursNoDay": "Kies minstens één dag.",
+    "offHours": "Buiten deze uren",
+    "offHoursNobody": "Niemand, de oproep wacht",
+    "offHoursNobodyHelp": "Een incident dat nog openstaat en niet is bevestigd, roept op zodra de uren weer beginnen.",
+    "week": "Eén week",
+    "weekNobody": "Uren zonder iemand deze week: {{hours}}. Een oproep wacht tot de uren weer beginnen.",
+    "weekCovered": "De hele week heeft iemand dienst.",
+    "weekNoMembers": "Voeg leden toe om de week te zien.",
+    "weekUnavailable": "Met deze waarden kan de week niet worden getoond."
   },
   "toast": {
     "updated": "Rooster bijgewerkt.",
@@ -103,6 +130,21 @@
     "invalidRotation": "De wissel moet dagelijks of wekelijks zijn.",
     "noUsers": "Voeg minstens één gebruiker toe aan het rooster.",
     "notYetActive": "Het rooster is nog niet begonnen.",
-    "generic": "Kan het rooster niet opslaan."
+    "generic": "Kan het rooster niet opslaan.",
+    "deleteFailed": "Het rooster kon niet worden verwijderd."
+  },
+  "override": {
+    "title": "Vervanging toevoegen",
+    "description": "Iemand neemt de dienst van {{schedule}} tijdelijk over. De wissel verandert niet.",
+    "member": "Wie dienst heeft",
+    "pickMember": "Kies een lid",
+    "start": "Begin",
+    "end": "Einde",
+    "timezone": "Deze tijden zijn in de tijdzone van het rooster, {{tz}}.",
+    "reason": "Reden (optioneel)",
+    "endBeforeStart": "Het einde moet na het begin liggen.",
+    "period": "Periode",
+    "created": "Vervanging toegevoegd.",
+    "failed": "De vervanging kon niet worden toegevoegd."
   }
 }

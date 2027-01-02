@@ -1,7 +1,7 @@
 {
   "list": {
     "title": "On-call schedules",
-    "subtitle": "One rotation, one timezone, one handoff time. Use escalation policies to wire schedules into paging.",
+    "subtitle": "Who is on call, when, and who takes over outside these hours. An escalation policy decides when a schedule is paged.",
     "empty": "No on-call schedules yet.",
     "emptyHint": "Create a rotation to route alerts to active responders during scheduled shifts.",
     "create": "Create schedule",
@@ -15,7 +15,9 @@
       "rotation": "Rotation",
       "currentlyOnCall": "Currently on call"
     },
-    "activeOnDuty": "Active on duty"
+    "activeOnDuty": "Active on duty",
+    "via": "{{name}}, via {{schedule}}",
+    "nobodyUntil": "Nobody, resumes {{when}}"
   },
   "detail": {
     "back": "Back to schedules",
@@ -52,7 +54,15 @@
       "rotateConfirmTitle": "Rotate the feed URL?",
       "rotateConfirmBody": "Existing subscribers will start seeing 410 Gone immediately and will need the new URL to keep receiving updates."
     },
-    "v1Notes": "v1 supports a single layer with daily or weekly rotation. Need primary + secondary on-call? Use escalation policies — schedules represent one rotation."
+    "v1Notes": "One person is on call at a time, in a daily or weekly rotation. Another schedule can take over outside the on-call hours. To page a second person when the first does not answer, add a step to an escalation policy.",
+    "until": "Until {{when}}",
+    "then": "then {{name}}",
+    "nobody": "Nobody",
+    "calendarLabel": "On-call calendar",
+    "override": "{{name}} (override)",
+    "takesOverFrom": "Takes over from {{name}}",
+    "takesOverHint": "This calendar shows the whole rotation, 24 hours a day. To know who is paged, read the calendar of the schedule it takes over from.",
+    "offHours": "Outside these hours: {{name}}"
   },
   "form": {
     "create": "Create on-call schedule",
@@ -83,7 +93,24 @@
     "userUidsHelp": "First user is on call from start_at; subsequent rotations move down the list.",
     "submit": "Save",
     "cancel": "Cancel",
-    "startAtWarning": "Changing the rotation epoch shifts who's currently on call."
+    "startAtWarning": "Changing the rotation epoch shifts who's currently on call.",
+    "hours": "On-call hours",
+    "hoursAlways": "Always",
+    "hoursCertain": "Certain hours",
+    "hoursFrom": "From",
+    "hoursTo": "To",
+    "hoursHelp": "An end before the start, or equal to it, is on the next day.",
+    "hoursAdd": "Add hours",
+    "hoursRemove": "Remove these hours",
+    "hoursNoDay": "Pick at least one day.",
+    "offHours": "Outside these hours",
+    "offHoursNobody": "Nobody, the page waits",
+    "offHoursNobodyHelp": "An incident that is still open and not acknowledged pages when the hours start again.",
+    "week": "One week",
+    "weekNobody": "Hours without anybody this week: {{hours}}. A page waits until the hours start again.",
+    "weekCovered": "Somebody is on call all week.",
+    "weekNoMembers": "Add members to see the week.",
+    "weekUnavailable": "The week cannot be shown with these values."
   },
   "toast": {
     "updated": "Schedule updated.",
@@ -103,6 +130,21 @@
     "invalidRotation": "Rotation must be daily or weekly.",
     "noUsers": "Add at least one user to the rotation.",
     "notYetActive": "Schedule has not started yet.",
-    "generic": "Failed to save schedule."
+    "generic": "Failed to save schedule.",
+    "deleteFailed": "Failed to delete the schedule."
+  },
+  "override": {
+    "title": "Add an override",
+    "description": "Somebody is on call on {{schedule}} for a while. The rotation does not change.",
+    "member": "Who is on call",
+    "pickMember": "Pick a member",
+    "start": "Start",
+    "end": "End",
+    "timezone": "These times are in the timezone of the schedule, {{tz}}.",
+    "reason": "Reason (optional)",
+    "endBeforeStart": "The end must be after the start.",
+    "period": "Period",
+    "created": "Override added.",
+    "failed": "The override could not be added."
   }
 }

@@ -1,5 +1,11 @@
 # On-call schedules: multiple rotations per schedule + overrides as events
 
+> **CANCELLED 2027-01-01 — superseded by
+> [`2027-01-01-08-on-call-active-hours`](../todos/2027-01-01-08-on-call-active-hours.md).**
+> A schedule gets its hours and a next schedule, in two columns. That covers the teams that follow each other, without the
+> three tables and the incompatible API planned here. A primary and a secondary are two schedules in one escalation policy,
+> as today. This spec also left the hours out.
+
 ## Context
 
 SolidPing's on-call model today is **one rotation per schedule**:

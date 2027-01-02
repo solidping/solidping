@@ -22,6 +22,7 @@ var coverageHeader = []string{
 const (
 	kindCheckRouting  = "check_routing"
 	kindPolicyGap     = "policy_gap"
+	kindPolicyInfo    = "policy_info"
 	kindMember        = "member"
 	kindCheckDisabled = "check_disabled"
 )
@@ -95,14 +96,16 @@ func coverageRecords(report *monitoringcoverage.Report) [][]string {
 	return records
 }
 
+// policyRecords writes one policy_gap row per gap, or a single "ok" one, plus a
+// policy_info row per finding that is not a gap.
 func policyRecords(policy *monitoringcoverage.PolicyCoverage) [][]string {
-	if len(policy.Gaps) == 0 {
-		return [][]string{{
-			kindPolicyGap, policy.PolicyUID, policy.Name, "ok", policyReach(policy), "", "", "", "",
-		}}
-	}
+	records := make([][]string, 0, len(policy.Gaps)+1)
 
-	records := make([][]string, 0, len(policy.Gaps))
+	if !policy.HasGap() {
+		records = append(records, []string{
+			kindPolicyGap, policy.PolicyUID, policy.Name, "ok", policyReach(policy), "", "", "", "",
+		})
+	}
 
 	for i := range policy.Gaps {
 		gap := &policy.Gaps[i]
@@ -111,8 +114,13 @@ func policyRecords(policy *monitoringcoverage.PolicyCoverage) [][]string {
 			detail = "step " + strconv.Itoa(gap.Step) + ": " + detail
 		}
 
+		kind := kindPolicyGap
+		if gap.IsInformation() {
+			kind = kindPolicyInfo
+		}
+
 		records = append(records, []string{
-			kindPolicyGap, policy.PolicyUID, policy.Name, string(gap.Kind), detail + "; " + policyReach(policy),
+			kind, policy.PolicyUID, policy.Name, string(gap.Kind), detail + "; " + policyReach(policy),
 			"", "", "", "",
 		})
 	}

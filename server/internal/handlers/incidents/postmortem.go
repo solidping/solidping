@@ -204,9 +204,34 @@ func describePostmortemEvent(event *models.Event, names map[string]string) strin
 		return "Comment" + byWho + ": " + oneLine(text)
 	case models.EventTypeIncidentResolved:
 		return resolvedLine(event, byWho)
+	case models.EventTypeIncidentEscalationWaiting:
+		return waitingLine(event)
 	default:
 		return ""
 	}
+}
+
+// waitingLine renders "Bureau: nobody on call, the page waits until Monday
+// 2027-01-04 09:00 (Europe/Paris)", in the timezone of the schedule.
+func waitingLine(event *models.Event) string {
+	schedule, _ := event.Payload["schedule_name"].(string)
+	line := oneLine(schedule) + ": nobody on call, the page waits"
+
+	raw, _ := event.Payload["waits_until"].(string)
+
+	until, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return line
+	}
+
+	timezone, _ := event.Payload["timezone"].(string)
+
+	location, err := time.LoadLocation(timezone)
+	if err != nil {
+		location = time.UTC
+	}
+
+	return line + " until " + until.In(location).Format("Monday 2006-01-02 15:04") + " (" + location.String() + ")"
 }
 
 func resolvedLine(event *models.Event, byWho string) string {

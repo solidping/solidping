@@ -76,6 +76,7 @@
     "pending": "Ожидает",
     "failed": "Сбой эскалации",
     "stepSuffix": "· шаг {{step}}",
-    "cycleSuffix": "· цикл {{cycle}}"
+    "cycleSuffix": "· цикл {{cycle}}",
+    "waiting": "Ожидает"
   }
 }

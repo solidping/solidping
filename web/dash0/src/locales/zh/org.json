@@ -928,6 +928,8 @@
         "policy_reaches_nobody": "其策略联系不到任何人：{{policy}}",
         "policy_reaches_no_person": "其策略只能联系到频道，联系不到任何人：{{policy}}"
       },
+      "information": "仅供参考",
+      "informationHelp": "这些值班时间之外会有无人值班的时段。这是有意的选择，不是缺口：通知会等待。",
       "gaps": {
         "no_steps": "该策略没有任何步骤",
         "empty_step": "第 {{step}} 步没有目标",
@@ -936,7 +938,8 @@
         "schedule_empty": "第 {{step}} 步指向没有成员的排班",
         "schedule_not_started": "第 {{step}} 步指向尚未开始的排班",
         "integration_off": "第 {{step}} 步指向已删除或已禁用的连接",
-        "severity_skips_people": "第 {{step}} 步跳过了人员：其严重级别没有个人渠道"
+        "severity_skips_people": "第 {{step}} 步跳过了人员：其严重级别没有个人渠道",
+        "schedule_off_hours": "第 {{step}} 步：排班时间之外无人值班，通知会等待"
       }
     },
     "retentionWarning": "此期间的部分审计日志已被删除：审计事件保留 {{days}} 天，{{date}} 之前的内容已不存在。证据包中会注明这一点。",

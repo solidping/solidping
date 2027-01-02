@@ -1,7 +1,7 @@
 {
   "list": {
     "title": "Harmonogramy dyżurów",
-    "subtitle": "Jedna rotacja, jedna strefa czasowa, jeden czas przekazania dyżuru. Użyj polityk eskalacji, aby połączyć harmonogramy z powiadomieniami alarmowymi.",
+    "subtitle": "Kto i kiedy jest na dyżurze oraz kto przejmuje go poza tymi godzinami. Polityka eskalacji decyduje, kiedy powiadomić harmonogram.",
     "empty": "Brak harmonogramów dyżurów.",
     "emptyHint": "Utwórz rotację, aby kierować alerty do aktywnych osób dyżurnych podczas zaplanowanych zmian.",
     "create": "Utwórz harmonogram",
@@ -15,7 +15,9 @@
       "rotation": "Rotacja",
       "currentlyOnCall": "Obecnie na dyżurze"
     },
-    "activeOnDuty": "Aktywny dyżur"
+    "activeOnDuty": "Aktywny dyżur",
+    "via": "{{name}}, przez {{schedule}}",
+    "nobodyUntil": "Nikt, wznowienie: {{when}}"
   },
   "detail": {
     "back": "Wróć do harmonogramów",
@@ -52,7 +54,15 @@
       "rotateConfirmTitle": "Zmienić URL kanału?",
       "rotateConfirmBody": "Obecni subskrybenci natychmiast zaczną otrzymywać 410 Gone i będą potrzebować nowego URL, aby dalej otrzymywać aktualizacje."
     },
-    "v1Notes": "Wersja v1 obsługuje pojedynczą warstwę z rotacją dzienną lub cotygodniową. Potrzebujesz podstawowego i zapasowego dyżuru? Użyj polityk eskalacji: harmonogramy reprezentują jedną rotację."
+    "v1Notes": "Na dyżurze jest zawsze jedna osoba, w rotacji dziennej lub cotygodniowej. Poza godzinami dyżuru może go przejąć inny harmonogram. Aby powiadomić drugą osobę, gdy pierwsza nie odpowiada, dodaj krok do polityki eskalacji.",
+    "until": "Do: {{when}}",
+    "then": "potem {{name}}",
+    "nobody": "Nikt",
+    "calendarLabel": "Kalendarz dyżurów",
+    "override": "{{name}} (zastępstwo)",
+    "takesOverFrom": "Przejmuje dyżur po: {{name}}",
+    "takesOverHint": "Ten kalendarz pokazuje całą rotację, przez całą dobę. Aby wiedzieć, kto dostanie powiadomienie, sprawdź kalendarz harmonogramu, po którym przejmuje dyżur.",
+    "offHours": "Poza tymi godzinami: {{name}}"
   },
   "form": {
     "create": "Utwórz harmonogram dyżurów",
@@ -83,7 +93,24 @@
     "userUidsHelp": "Pierwszy użytkownik jest na dyżurze od start_at; kolejne rotacje przechodzą w dół listy.",
     "submit": "Zapisz",
     "cancel": "Anuluj",
-    "startAtWarning": "Zmiana początku rotacji zmienia to, kto obecnie jest na dyżurze."
+    "startAtWarning": "Zmiana początku rotacji zmienia to, kto obecnie jest na dyżurze.",
+    "hours": "Godziny dyżuru",
+    "hoursAlways": "Zawsze",
+    "hoursCertain": "Wybrane godziny",
+    "hoursFrom": "Od",
+    "hoursTo": "Do",
+    "hoursHelp": "Koniec wcześniejszy niż początek lub mu równy przypada następnego dnia.",
+    "hoursAdd": "Dodaj godziny",
+    "hoursRemove": "Usuń te godziny",
+    "hoursNoDay": "Wybierz co najmniej jeden dzień.",
+    "offHours": "Poza tymi godzinami",
+    "offHoursNobody": "Nikt, powiadomienie czeka",
+    "offHoursNobodyHelp": "Incydent, który nadal jest otwarty i niepotwierdzony, wyśle powiadomienie, gdy godziny zaczną się ponownie.",
+    "week": "Jeden tydzień",
+    "weekNobody": "Godziny bez nikogo w tym tygodniu: {{hours}}. Powiadomienie czeka, aż godziny zaczną się ponownie.",
+    "weekCovered": "Przez cały tydzień ktoś jest na dyżurze.",
+    "weekNoMembers": "Dodaj członków, aby zobaczyć tydzień.",
+    "weekUnavailable": "Przy tych wartościach nie można pokazać tygodnia."
   },
   "toast": {
     "updated": "Zaktualizowano harmonogram.",
@@ -103,6 +130,21 @@
     "invalidRotation": "Rotacja musi być dzienna lub cotygodniowa.",
     "noUsers": "Dodaj co najmniej jednego użytkownika do rotacji.",
     "notYetActive": "Harmonogram jeszcze się nie rozpoczął.",
-    "generic": "Nie udało się zapisać harmonogramu."
+    "generic": "Nie udało się zapisać harmonogramu.",
+    "deleteFailed": "Nie udało się usunąć harmonogramu."
+  },
+  "override": {
+    "title": "Dodaj zastępstwo",
+    "description": "Ktoś przejmuje na pewien czas dyżur w {{schedule}}. Rotacja się nie zmienia.",
+    "member": "Kto ma dyżur",
+    "pickMember": "Wybierz osobę",
+    "start": "Początek",
+    "end": "Koniec",
+    "timezone": "Te godziny są w strefie czasowej harmonogramu, {{tz}}.",
+    "reason": "Powód (opcjonalnie)",
+    "endBeforeStart": "Koniec musi być późniejszy niż początek.",
+    "period": "Okres",
+    "created": "Dodano zastępstwo.",
+    "failed": "Nie udało się dodać zastępstwa."
   }
 }

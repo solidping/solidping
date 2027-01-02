@@ -26,26 +26,42 @@ export function gapKey(gap: CoverageGap): string {
   return `gaps.${gap.kind}`;
 }
 
+/**
+ * True for an entry of a policy's gaps that is a choice, not a mistake: the
+ * hours without anybody on call. The API does not count it in policiesWithGaps.
+ */
+export function isInformation(gap: CoverageGap): boolean {
+  return gap.kind === "schedule_off_hours";
+}
+
+/** True when the policy has a gap that is not mere information. */
+function hasGap(policy: CoveragePolicy): boolean {
+  return policy.gaps.some((gap) => !isInformation(gap));
+}
+
 export interface CoverageLists {
   unrouted: CoverageCheckRouting[];
   channelOnly: CoverageCheckRouting[];
   /** Policies with gaps first, then the unused ones without gaps (muted). */
   policies: CoveragePolicy[];
   unusedPolicies: CoveragePolicy[];
+  /** Policies in use without any gap, but with something to know. */
+  informationPolicies: CoveragePolicy[];
   members: MonitoringCoverageReport["members"];
   disabled: MonitoringCoverageReport["disabledChecks"];
 }
 
 /** Splits the report into the four lists of the section. */
 export function coverageLists(report: MonitoringCoverageReport): CoverageLists {
-  const withGaps = report.policies.filter((policy) => policy.gaps.length > 0);
   // An unused policy with gaps is listed once, with its gaps, at the end.
   const unused = report.policies.filter((policy) => policy.unused);
+  const used = report.policies.filter((policy) => !policy.unused);
   return {
     unrouted: report.checks.filter((check) => check.routing === "none"),
     channelOnly: report.checks.filter((check) => check.routing === "channel_only"),
-    policies: withGaps.filter((policy) => !policy.unused),
+    policies: used.filter(hasGap),
     unusedPolicies: unused,
+    informationPolicies: used.filter((policy) => !hasGap(policy) && policy.gaps.length > 0),
     members: report.members.filter((member) => member.unreached),
     disabled: report.disabledChecks,
   };

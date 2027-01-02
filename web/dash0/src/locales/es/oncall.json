@@ -1,7 +1,7 @@
 {
   "list": {
     "title": "Turnos de guardia",
-    "subtitle": "Una rotación, una zona horaria, una hora de relevo. Use políticas de escalado para conectar los turnos a las notificaciones.",
+    "subtitle": "Quién está de guardia, cuándo, y quién toma el relevo fuera de ese horario. Una política de escalado decide cuándo avisar a un turno.",
     "empty": "Aún no hay turnos de guardia.",
     "emptyHint": "Cree una rotación para dirigir las alertas a los encargados activos durante los turnos programados.",
     "create": "Crear turno",
@@ -15,7 +15,9 @@
       "rotation": "Rotación",
       "currentlyOnCall": "De guardia ahora"
     },
-    "activeOnDuty": "Activo de guardia"
+    "activeOnDuty": "Activo de guardia",
+    "via": "{{name}}, a través de {{schedule}}",
+    "nobodyUntil": "Nadie, se reanuda el {{when}}"
   },
   "detail": {
     "back": "Volver a los turnos",
@@ -52,7 +54,15 @@
       "rotateConfirmTitle": "¿Rotar la URL del feed?",
       "rotateConfirmBody": "Los suscriptores actuales recibirán inmediatamente 410 Gone y necesitarán la nueva URL."
     },
-    "v1Notes": "v1 admite una sola capa con rotación diaria o semanal. ¿Necesita guardia primaria + secundaria? Use políticas de escalado — los turnos representan una rotación."
+    "v1Notes": "Hay una sola persona de guardia a la vez, con rotación diaria o semanal. Otro turno puede tomar el relevo fuera del horario de guardia. Para avisar a una segunda persona cuando la primera no responde, añada un paso a una política de escalado.",
+    "until": "Hasta: {{when}}",
+    "then": "después {{name}}",
+    "nobody": "Nadie",
+    "calendarLabel": "Calendario de guardias",
+    "override": "{{name}} (sustitución)",
+    "takesOverFrom": "Toma el relevo de {{name}}",
+    "takesOverHint": "Este calendario muestra toda la rotación, las 24 horas. Para saber a quién se avisa, consulte el calendario del turno del que toma el relevo.",
+    "offHours": "Fuera de este horario: {{name}}"
   },
   "form": {
     "create": "Crear turno de guardia",
@@ -83,7 +93,24 @@
     "userUidsHelp": "El primer usuario está de guardia desde start_at; las rotaciones siguientes recorren la lista.",
     "submit": "Guardar",
     "cancel": "Cancelar",
-    "startAtWarning": "Cambiar el inicio de la rotación desplaza quién está de guardia ahora."
+    "startAtWarning": "Cambiar el inicio de la rotación desplaza quién está de guardia ahora.",
+    "hours": "Horario de guardia",
+    "hoursAlways": "Siempre",
+    "hoursCertain": "Ciertas horas",
+    "hoursFrom": "Desde",
+    "hoursTo": "Hasta",
+    "hoursHelp": "Un final anterior o igual al inicio cae al día siguiente.",
+    "hoursAdd": "Añadir horas",
+    "hoursRemove": "Quitar estas horas",
+    "hoursNoDay": "Elija al menos un día.",
+    "offHours": "Fuera de este horario",
+    "offHoursNobody": "Nadie, el aviso espera",
+    "offHoursNobodyHelp": "Un incidente que siga abierto y sin confirmar avisa cuando vuelve a empezar el horario.",
+    "week": "Una semana",
+    "weekNobody": "Horas sin nadie esta semana: {{hours}}. Un aviso espera hasta que vuelva a empezar el horario.",
+    "weekCovered": "Hay alguien de guardia toda la semana.",
+    "weekNoMembers": "Añada miembros para ver la semana.",
+    "weekUnavailable": "No se puede mostrar la semana con estos valores."
   },
   "toast": {
     "updated": "Turno actualizado.",
@@ -103,6 +130,21 @@
     "invalidRotation": "La rotación debe ser diaria o semanal.",
     "noUsers": "Añada al menos un usuario a la rotación.",
     "notYetActive": "El turno aún no ha comenzado.",
-    "generic": "Error al guardar el turno."
+    "generic": "Error al guardar el turno.",
+    "deleteFailed": "No se pudo eliminar el turno."
+  },
+  "override": {
+    "title": "Añadir una sustitución",
+    "description": "Alguien cubre la guardia de {{schedule}} durante un tiempo. La rotación no cambia.",
+    "member": "Quién está de guardia",
+    "pickMember": "Elegir un miembro",
+    "start": "Inicio",
+    "end": "Fin",
+    "timezone": "Estas horas están en la zona horaria del turno, {{tz}}.",
+    "reason": "Motivo (opcional)",
+    "endBeforeStart": "El fin debe ser posterior al inicio.",
+    "period": "Período",
+    "created": "Sustitución añadida.",
+    "failed": "No se pudo añadir la sustitución."
   }
 }

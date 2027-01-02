@@ -258,6 +258,7 @@ notification jobs.
 | `incident.unsnoozed` | snooze cleared, or `SweepUnsnooze` (`service.go:2151`) when window closes | no | does not restart |
 | `incident.comment` | `addCommentByOrgUID` (dashboard, API, Slack `/comment`, Telegram `/comment`, Discord `comment`, Slack/Discord thread reply in `all` mode) | yes — see below | — |
 | `incident.escalation_failed` | a step couldn't deliver (no on-call user, empty schedule) | no | — |
+| `incident.escalation_waiting` | `holdTarget` (`job_escalation_step_hold.go`): nobody is on call because of the hours of the schedule | no | one more `escalation_step` job at the next opening |
 | `incident.rolled_up` | `rollUpExistingChildren` — a hard parent opened AFTER this child and retroactively suppressed it | no | remaining steps skipped at fire time |
 | `check.created/updated/deleted` | check CRUD endpoints | no | — |
 | `org.activation.*` (5 milestones) | activation funnel (`internal/activation/`) | no | — |
@@ -413,7 +414,10 @@ first.
 
 Otherwise the newest canceled generation is re-created with its original config
 verbatim, and the surviving rungs are shifted as a block by
-`max(0, now - earliest due time)`. A rung that fell due during the
+`max(0, now - earliest due time)`. A page that waits for a schedule to open has
+the step and repeat of the job that queued it, which did run, so its key also
+holds the target and the opening. It is outside the block: it keeps its own due
+time, or now if that is past. A rung that fell due during the
 acknowledgment fires immediately; a rung still in the future keeps the wait it
 had left; the policy's own spacing between the remaining rungs is preserved. If
 nothing is resumable (no policy, or the cycle had run itself out) nothing is
@@ -713,6 +717,30 @@ captures intent ("page on-call EU") and the schedule captures the
 on-the-ground rotation that may have changed since the policy was last
 edited. The "page-now" preview in the dashboard shows you who would get
 paged if the incident opened right now.
+
+### Hours, and the schedule that takes over
+
+Spec `2027-01-01-08`. A schedule has optional `active_hours` (ranges of the
+week, in its timezone) and `off_hours_schedule_uid`. `internal/oncall` is the
+only place that applies them, a pure package: `Chain.At(instant)` answers a
+person, or `*OutsideHoursError` with the next opening when every schedule of the
+chain is closed. `Resolve`, the preview, the calendar and the iCal feed all go
+through it, so they cannot disagree. Inside the hours the override wins over the
+rotation. An override never changes the hours. Loops are refused on save, and
+`Follow` stops at one built by hand.
+
+`OutsideHoursError` is an answer, not a failed lookup. The step job then queues
+one more `escalation_step` job with a `hold` object, due at the opening:
+
+- it carries the schedule and the severity, so it pages even when its step or
+  its policy is gone (saving a policy replaces its steps). Its audit rows then
+  have no `step_uid`, which is a foreign key;
+- one waits per incident and per target row, so repeats add nothing;
+- two steps that wait for the same opening keep their distance, counted from the
+  first hold;
+- at the opening, `incidentNeedsPaging` and the schedule are asked again. Closed
+  again, it waits for the new opening;
+- it is never a last step and never queues a cycle.
 
 ## Metrics emitted along the way
 

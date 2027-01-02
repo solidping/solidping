@@ -515,6 +515,7 @@ export const DASH0_IDENTICAL_ALLOWLIST: IdenticalAllowlist = {
   "nav:parameters": ["fr", "es"], // "Variables"
   "nav:groups.administration": ["fr", "de"], // "Administration"
   "oncall:list.nextHandoffIn": ["de"], // "in {{when}}"
+  "oncall:list.via": ["fr", "nl"], // "{{name}}, via {{schedule}}"
   "oncall:list.col.name": ["de"], // "Name"
   "oncall:list.col.rotation": ["fr", "de"], // "Rotation"
   "oncall:detail.rotation": ["fr", "de"], // "Rotation"

@@ -311,6 +311,7 @@ import { SecretKeyValueRows } from "@/components/ui/secret-key-value-rows";
 import { SecretText } from "@/components/ui/secret-text";
 import { AnalyticsConsentBanner } from "@/components/shared/analytics-consent-banner";
 import { UptimeStrip } from "@/components/ui/uptime-strip";
+import { OnCallCalendar } from "@/components/oncall/on-call-calendar";
 import { AvailabilityStrip } from "@/components/ui/availability-strip";
 import { useIsDarkTheme } from "@/hooks/use-is-dark-theme";
 import { TwoFactorChallenge } from "@/components/shared/two-factor-challenge";
@@ -394,6 +395,7 @@ const SECTIONS: { id: string; label: string }[] = [
   { id: "clickable-status-banner", label: "Clickable status banner" },
   { id: "uptime-strip", label: "Uptime strip" },
   { id: "availability-strip", label: "Availability strip" },
+  { id: "oncall-calendar", label: "On-call calendar" },
   { id: "jobs-primitives", label: "Jobs primitives" },
   { id: "maintenance-schedule", label: "Maintenance schedule" },
   { id: "heartbeat-schedule", label: "Heartbeat schedule" },
@@ -477,6 +479,7 @@ function DesignReferencePage() {
       <ClickableStatusBannerSection />
       <UptimeStripSection />
       <AvailabilityStripSection />
+      <OnCallCalendarSection />
       <JobsPrimitivesSection />
       <MaintenanceScheduleSection />
       <HeartbeatScheduleSection />
@@ -6064,6 +6067,7 @@ const EVENT_BADGE_SAMPLES: { type: string; label: string }[] = [
   { type: "incident.reopened", label: "Incident Reopened" },
   { type: "incident.escalated", label: "Incident Escalated" },
   { type: "incident.escalation_failed", label: "Escalation Failed" },
+  { type: "incident.escalation_waiting", label: "Page Waiting" },
   { type: "incident.resolved", label: "Incident Resolved" },
   { type: "incident.acknowledged", label: "Incident Acknowledged" },
   { type: "incident.unacknowledged", label: "Incident Unacknowledged" },
@@ -7414,6 +7418,47 @@ const AVAILABILITY_STRIP_SAMPLE = (() => {
     };
   });
 })();
+
+// Three fixed days: an office, a night team, one override and hours without
+// anybody.
+const ONCALL_CALENDAR_SLOTS = [
+  { userUid: "dave", from: "2027-01-08T00:00:00Z", to: "2027-01-08T09:00:00Z" },
+  { userUid: "ada", from: "2027-01-08T09:00:00Z", to: "2027-01-08T14:00:00Z" },
+  { userUid: "dave", overrideUid: "o1", from: "2027-01-08T14:00:00Z", to: "2027-01-08T18:00:00Z" },
+  { userUid: null, from: "2027-01-08T18:00:00Z", to: "2027-01-10T09:00:00Z" },
+  { userUid: "ada", from: "2027-01-10T09:00:00Z", to: "2027-01-11T00:00:00Z" },
+];
+const ONCALL_CALENDAR_NAMES = new Map([
+  ["ada", "Ada"],
+  ["dave", "Dave"],
+]);
+
+function OnCallCalendarSection() {
+  const snippet = `import { OnCallCalendar } from "@/components/oncall/on-call-calendar";
+
+// slots: the answer of GET .../on-call-schedules/{uid}/preview. One row per
+// day, 0 to 24 h in the timezone of the schedule. Hours without anybody are
+// hatched AND named, never only a color.
+<OnCallCalendar slots={slots} timezone={schedule.timezone} names={nameByUserUid} />`;
+
+  return (
+    <Section
+      id="oncall-calendar"
+      title="On-call calendar"
+      description="Who is on call, one row per day. Used by the schedule page and by the week of the schedule form."
+    >
+      <div className="rounded-md border bg-card p-4">
+        <OnCallCalendar
+          slots={ONCALL_CALENDAR_SLOTS}
+          timezone="UTC"
+          names={ONCALL_CALENDAR_NAMES}
+          testId="dr-oncall-calendar"
+        />
+      </div>
+      <CodeSnippet code={snippet} />
+    </Section>
+  );
+}
 
 function AvailabilityStripSection() {
   const cells = AVAILABILITY_STRIP_SAMPLE;

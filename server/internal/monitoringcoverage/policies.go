@@ -1,12 +1,14 @@
 package monitoringcoverage
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
 	"github.com/fclairamb/solidping/server/internal/escalationcoverage"
+	"github.com/fclairamb/solidping/server/internal/oncall"
 )
 
 // GapKind names why a policy step may reach nobody.
@@ -25,6 +27,10 @@ const (
 	GapScheduleEmpty GapKind = "schedule_empty"
 	// GapScheduleNotStarted means a schedule starts in the future.
 	GapScheduleNotStarted GapKind = "schedule_not_started"
+	// GapScheduleOffHours means the hours of a schedule, and of the ones that
+	// take over from it, leave time without anybody on call. It is information:
+	// a choice, not a mistake, so it is not counted as a gap.
+	GapScheduleOffHours GapKind = "schedule_off_hours"
 	// GapIntegrationOff means a connection target is deleted or disabled.
 	GapIntegrationOff GapKind = "integration_off"
 	// GapSeveritySkipsPeople means the step's severity has no person channel,
@@ -37,6 +43,12 @@ type Gap struct {
 	Step   int     `json:"step"`
 	Kind   GapKind `json:"kind"`
 	Detail string  `json:"detail"`
+}
+
+// IsInformation tells whether the finding is a choice worth knowing rather
+// than a gap: it is shown, never counted.
+func (g *Gap) IsInformation() bool {
+	return g.Kind == GapScheduleOffHours
 }
 
 // PolicyUsage says what uses a policy directly.
@@ -143,11 +155,12 @@ func (d *orgData) evaluateStep(step *models.EscalationPolicyStep, number int, no
 	skippedPeople := false
 
 	for _, target := range targets {
-		gap, reached := d.evaluateTarget(target, now)
-		if gap != nil {
-			gap.Step = number
-			result.gaps = append(result.gaps, *gap)
+		gaps, reached := d.evaluateTarget(target, now)
+		for i := range gaps {
+			gaps[i].Step = number
 		}
+
+		result.gaps = append(result.gaps, gaps...)
 
 		if target.TargetType == models.EscalationTargetConnection {
 			result.integration = result.integration || (reached && d.connectionPassesSeverity(target, filter))
@@ -210,8 +223,8 @@ func (d *orgData) connectionPassesSeverity(target *models.EscalationPolicyTarget
 }
 
 // evaluateTarget says whether a target reaches someone, ignoring severity, and
-// returns the gap it shows, if any.
-func (d *orgData) evaluateTarget(target *models.EscalationPolicyTarget, now time.Time) (*Gap, bool) {
+// returns the gaps it shows.
+func (d *orgData) evaluateTarget(target *models.EscalationPolicyTarget, now time.Time) ([]Gap, bool) {
 	uid := ""
 	if target.TargetUID != nil {
 		uid = *target.TargetUID
@@ -220,7 +233,7 @@ func (d *orgData) evaluateTarget(target *models.EscalationPolicyTarget, now time
 	switch target.TargetType {
 	case models.EscalationTargetUser:
 		if d.liveMembers[uid] == nil {
-			return &Gap{Kind: GapUserGone, Detail: "user " + uid + " is deleted or no longer a member"}, false
+			return []Gap{{Kind: GapUserGone, Detail: "user " + uid + " is deleted or no longer a member"}}, false
 		}
 
 		return nil, true
@@ -237,8 +250,9 @@ func (d *orgData) evaluateTarget(target *models.EscalationPolicyTarget, now time
 	case models.EscalationTargetConnection:
 		integration := d.integrations[uid]
 		if integration == nil || !integration.Enabled {
-			return &Gap{Kind: GapIntegrationOff, Detail: "integration " + d.integrationName(uid) + " is deleted or disabled"},
-				false
+			return []Gap{{
+				Kind: GapIntegrationOff, Detail: "integration " + d.integrationName(uid) + " is deleted or disabled",
+			}}, false
 		}
 
 		return nil, true
@@ -247,26 +261,76 @@ func (d *orgData) evaluateTarget(target *models.EscalationPolicyTarget, now time
 	return nil, false
 }
 
-func (d *orgData) evaluateSchedule(uid string, now time.Time) (*Gap, bool) {
-	schedule := d.schedules[uid]
-	if schedule == nil {
-		return &Gap{Kind: GapScheduleGone, Detail: "schedule " + uid + " is deleted"}, false
+// offHoursHorizon is how far the hours without anybody are looked for: long
+// enough for a clock change to open a hole between two time zones.
+const offHoursHorizon = 366 * 24 * time.Hour
+
+// evaluateSchedule follows the schedules that take over outside the hours: the
+// target reaches someone when one of them has a live member. A schedule that has
+// not started answers nobody, and the next ones are not asked (oncall.Chain.At).
+func (d *orgData) evaluateSchedule(uid string, now time.Time) ([]Gap, bool) {
+	head := d.schedules[uid]
+	if head == nil {
+		return []Gap{{Kind: GapScheduleGone, Detail: "schedule " + uid + " is deleted"}}, false
 	}
 
-	if now.Before(schedule.StartAt) {
-		return &Gap{
-			Kind:   GapScheduleNotStarted,
-			Detail: "schedule " + schedule.Name + " starts " + schedule.StartAt.UTC().Format(time.RFC3339),
-		}, false
-	}
+	// The lookup reads a map: it cannot fail.
+	chain, missing, _ := oncall.Follow(head, func(uid string) (*models.OnCallSchedule, error) {
+		return d.schedules[uid], nil
+	})
 
-	for _, userUID := range d.esc.Rosters[uid] {
-		if d.liveMembers[userUID] != nil {
-			return nil, true
+	var gaps []Gap
+
+	reached, blocked := false, false
+
+	for _, schedule := range chain {
+		if now.Before(schedule.StartAt) {
+			blocked = true
+
+			gaps = append(gaps, Gap{
+				Kind:   GapScheduleNotStarted,
+				Detail: "schedule " + schedule.Name + " starts " + schedule.StartAt.UTC().Format(time.RFC3339),
+			})
+
+			continue
 		}
+
+		if !d.hasLiveMember(schedule.UID) {
+			gaps = append(gaps, Gap{Kind: GapScheduleEmpty, Detail: "schedule " + schedule.Name + " has no live member"})
+
+			continue
+		}
+
+		reached = reached || !blocked
 	}
 
-	return &Gap{Kind: GapScheduleEmpty, Detail: "schedule " + schedule.Name + " has no live member"}, false
+	last := chain[len(chain)-1]
+	if missing {
+		return append(gaps, Gap{
+			Kind: GapScheduleGone, Detail: "the schedule that takes over from " + last.Name + " is deleted",
+		}), reached
+	}
+
+	if at, found, err := oncall.FirstGap(chain, now, now.Add(offHoursHorizon)); err == nil && found {
+		gaps = append(gaps, Gap{
+			Kind: GapScheduleOffHours,
+			Detail: "schedule " + head.Name + " has nobody on call outside its hours, for example at " +
+				at.UTC().Format(time.RFC3339) + ": the page waits",
+		})
+	}
+
+	return gaps, reached
+}
+
+func (d *orgData) hasLiveMember(scheduleUID string) bool {
+	return slices.ContainsFunc(d.esc.Rosters[scheduleUID], func(userUID string) bool {
+		return d.liveMembers[userUID] != nil
+	})
+}
+
+// HasGap tells whether a policy has a gap that is not mere information.
+func (p *PolicyCoverage) HasGap() bool {
+	return slices.ContainsFunc(p.Gaps, func(gap Gap) bool { return !gap.IsInformation() })
 }
 
 func (d *orgData) integrationName(uid string) string {

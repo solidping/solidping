@@ -191,6 +191,79 @@ test.describe("Organization > compliance monitoring coverage", () => {
       unrouted.getByTestId(`coverage-unrouted-row-${other.uid}`),
     ).toBeVisible();
 
+    // Hours without anybody are information, not a gap (spec 2027-01-01-08): the
+    // count ignores them, and they are marked apart from a real gap.
+    const members = (await (
+      await page.request.get(`${API_BASE}/api/v1/orgs/${slug}/members`, auth)
+    ).json()) as { data: { email: string; userUid: string }[] };
+    const owner = members.data.find((member) => member.email === ownerEmail);
+    const createSchedule = async (name: string, extra: object) => {
+      const resp = await page.request.post(`${API_BASE}/api/v1/orgs/${slug}/on-call-schedules`, {
+        ...auth,
+        data: {
+          name: `${name} ${stamp}`,
+          timezone: "UTC",
+          rotationType: "daily",
+          handoffTime: "09:00",
+          startAt: "2026-01-01T00:00:00Z",
+          userUids: [owner?.userUid],
+          ...extra,
+        },
+      });
+      expect(resp.status()).toBe(201);
+      return ((await resp.json()) as { uid: string }).uid;
+    };
+    const office = await createSchedule("Office", {
+      activeHours: [{ days: [0, 1, 2, 3, 4], from: "09:00", to: "18:00" }],
+    });
+    const later = await createSchedule("Later", {
+      startAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+    });
+    const pageSchedules = async (name: string, checkUid: string, schedules: string[]) => {
+      const resp = await page.request.post(`${API_BASE}/api/v1/orgs/${slug}/escalation-policies`, {
+        ...auth,
+        data: {
+          name: `${name} ${stamp}`,
+          repeatMax: 0,
+          steps: schedules.map((targetUid) => ({
+            delaySeconds: 0,
+            targets: [{ type: "schedule", targetUid }],
+          })),
+        },
+      });
+      expect(resp.ok()).toBeTruthy();
+      const { uid } = (await resp.json()) as { uid: string };
+      const used = await page.request.patch(`${API_BASE}/api/v1/orgs/${slug}/checks/${checkUid}`, {
+        ...auth,
+        data: { escalationPolicyUid: uid },
+      });
+      expect(used.ok()).toBeTruthy();
+      return uid;
+    };
+
+    const policies = page.getByTestId("coverage-list-policies");
+    const information = policies.getByTestId("coverage-policies-information");
+    const officePolicy = await pageSchedules("Office policy", other.uid, [office]);
+    await page.reload();
+    await expect(tile("policies")).toHaveAttribute("data-count", "0");
+    await expect(policies).toHaveAttribute("data-count", "0");
+    const officeRow = information.getByTestId(`coverage-policy-row-${officePolicy}`);
+    await expect(officeRow.getByTestId("coverage-policy-information")).toContainText(
+      "For information",
+    );
+    await expect(policies.getByTestId("coverage-policy-gap")).toHaveCount(0);
+
+    // With a real gap too, the policy is listed once, and counted.
+    const mixedPolicy = await pageSchedules("Mixed policy", channel.uid, [office, later]);
+    await page.reload();
+    await expect(tile("policies")).toHaveAttribute("data-count", "1");
+    const mixedRow = policies.getByTestId(`coverage-policy-row-${mixedPolicy}`);
+    await expect(mixedRow).toHaveCount(1);
+    await expect(mixedRow.getByTestId("coverage-policy-gap")).toHaveCount(1);
+    await expect(mixedRow.getByTestId("coverage-policy-information")).toHaveCount(1);
+    await expect(information.getByTestId(`coverage-policy-row-${mixedPolicy}`)).toHaveCount(0);
+    await expect(officeRow).toBeVisible();
+
     // A period that includes today refetches and lists the disabled check.
     // The period ends at the current second (truncated): wait until the API
     // counts the change made earlier in the same second.
@@ -239,6 +312,8 @@ test.describe("Organization > compliance monitoring coverage", () => {
     const csv = readFileSync(csvPath, "utf8");
     expect(csv.split("\n")[0]).toBe("kind,subject_uid,subject_name,status,detail,from,to,seconds,actor");
     expect(csv).toContain(`cov-paused-${stamp}`);
+    expect(csv).toContain(`policy_gap,${officePolicy},Office policy ${stamp},ok,`);
+    expect(csv).toContain(`policy_info,${officePolicy},Office policy ${stamp},schedule_off_hours,`);
 
     // On a phone: the tiles go two by two and nothing overflows.
     await page.setViewportSize({ width: 375, height: 800 });

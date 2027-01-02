@@ -70,6 +70,7 @@
     "pending": "In de wacht",
     "failed": "Escalatie mislukt",
     "stepSuffix": "· stap {{step}}",
-    "cycleSuffix": "· ronde {{cycle}}"
+    "cycleSuffix": "· ronde {{cycle}}",
+    "waiting": "Wacht"
   }
 }

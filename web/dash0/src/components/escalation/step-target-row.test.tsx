@@ -109,6 +109,19 @@ describe("StepTargetRow schedule target", () => {
     expect(screen.getByTestId("escalation-step-current-on-call-name").textContent).toBe("Ada");
   });
 
+  it("says when somebody is on call again outside the hours", () => {
+    onCallSchedule.current = {
+      data: { uid: "sched-1", timezone: "UTC", nextActiveAt: "2027-01-11T09:00:00Z" },
+      isLoading: false,
+      isError: false,
+    };
+    renderSchedule("sched-1");
+
+    expect(screen.getByTestId("escalation-step-current-on-call-name").textContent).toMatch(
+      /^Nobody, resumes .*09:00/,
+    );
+  });
+
   it("says nobody is on call when the schedule resolves to no one", () => {
     onCallSchedule.current = { data: { uid: "sched-1" }, isLoading: false, isError: false };
     renderSchedule("sched-1");
