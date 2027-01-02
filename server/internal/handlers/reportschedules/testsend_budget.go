@@ -56,23 +56,20 @@ func (s *Service) takeTestSend(ctx context.Context, orgUID, address, callerEmail
 		return nil, err
 	}
 
-	spent := []string{orgKey}
-
-	address = strings.ToLower(address)
-	if address == strings.ToLower(callerEmail) {
-		return spent, nil
+	if strings.EqualFold(address, callerEmail) {
+		return []string{orgKey}, nil
 	}
 
-	sum := sha256.Sum256([]byte(address))
+	sum := sha256.Sum256([]byte(strings.ToLower(address)))
 	addressKey := testSendAddressKeyPrefix + hex.EncodeToString(sum[:])
 
 	if err := s.spendTestSend(ctx, addressKey, testSendsPerAddress, true); err != nil {
-		s.returnTestSend(ctx, spent)
+		s.returnTestSend(ctx, []string{orgKey})
 
 		return nil, err
 	}
 
-	return append(spent, addressKey), nil
+	return []string{orgKey, addressKey}, nil
 }
 
 // spendTestSend counts a test on one budget, or refuses it.
