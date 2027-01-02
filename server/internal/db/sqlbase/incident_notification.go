@@ -262,6 +262,10 @@ func (s *Store) ListIncidentNotifications(
 		query = query.Where("n.status = ?", filter.Status)
 	}
 
+	if filter.Source != "" {
+		query = query.Where("n.source = ?", filter.Source)
+	}
+
 	if !filter.Before.IsZero() {
 		query = query.Where("n.created_at < ?", filter.Before)
 	}

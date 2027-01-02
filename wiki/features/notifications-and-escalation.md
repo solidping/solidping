@@ -330,6 +330,15 @@ Everything in the unacknowledged row is spec `2026-08-28-07`; the comment row's
 right-hand column is the same spec closing what the comment fan-out shipped as
 a deliberate v1 gap.
 
+**An integration used only in an escalation step** is in neither column: it is
+not attached to the check. `withEscalationFollowers`
+(`handlers/incidents/escalation_followers.go`) adds it to the
+`incident.acknowledged` and `incident.resolved` fan-outs when its type declares
+`FollowsEscalation` in `notifications/registry.go` and the incident has an
+`escalation_connection` audit row for it. Only PagerDuty does (issue #2037): the
+step's `incident.escalated` opens an incident there, which something must close.
+A reopen is not followed, like the policy itself, which does not restart.
+
 #### Decision `2026-08-24-01` "unack is silent" is SUPERSEDED
 
 Spec `2026-08-24-01` recorded, as a resolved decision, that **unack sends no

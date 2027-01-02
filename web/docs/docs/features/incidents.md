@@ -555,7 +555,7 @@ GET /api/v1/orgs/{org}/incidents/{uid}/events
 ### Effective Escalation
 
 1. **Use an escalation policy** - Its steps and delays are yours to set, unlike the fixed 10-result `incident.escalated` notification
-2. **Configure escalation notifications** - Route escalations to different channels (e.g., PagerDuty)
+2. **Configure escalation notifications** - Route escalations to different channels. A step can open the incident in [PagerDuty](/configuration/notifications#pagerduty), even when that integration is not attached to the check
 3. **Review escalation frequency** - If too many escalations, investigate root causes
 
 ### Incident Response

@@ -248,34 +248,55 @@ func TestPagerDutySender_LastFailureTakesPriorityOverFirstResult(t *testing.T) {
 	r.Equal(pagerdutySeverityWarning, pdPayload["severity"])
 }
 
-// TestPagerDutySender_CommentAndEscalationSendNothing proves the negative —
-// a comment or an escalation must never make an HTTP request, because a
-// trigger reusing dedup_key would re-open a resolved incident and the
-// Events API has no note concept to fall back to. incidentCreated is the
-// positive control in the same test, proving the fake server and sender
-// wiring actually work (so a silently-broken sender cannot pass by having
-// every case produce zero requests).
-func TestPagerDutySender_CommentAndEscalationSendNothing(t *testing.T) {
+// TestPagerDutySender_EscalationStepTriggers covers issue #2037: a step that
+// targets the integration may be the first thing PagerDuty hears about the
+// incident, so it must page, under the same dedup_key as every other event.
+func TestPagerDutySender_EscalationStepTriggers(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	fake, url := newPagerdutyFake(t, http.StatusAccepted)
+	payload := pagerdutyPayload(eventTypeIncidentEscalated)
+	payload.FromEscalationStep = true
+
+	r.NoError((&PagerDutySender{EventsURL: url}).Send(context.Background(), &jobdef.JobContext{}, payload))
+	r.Equal(1, fake.requestCount())
+
+	event := fake.lastEvent(t)
+	r.Equal(pagerdutyEventActionTrigger, event[pagerdutyFieldEventAction])
+	r.Equal(payload.Incident.UID, event[pagerdutyFieldDedupKey])
+}
+
+// TestPagerDutySender_SendsNothing proves the negative: these events must never
+// make an HTTP request, because a trigger reusing dedup_key would re-open a
+// resolved incident and the Events API has no note concept to fall back to. An
+// escalation step on an open incident is the positive control, proving the
+// fake server and the sender wiring work.
+func TestPagerDutySender_SendsNothing(t *testing.T) {
 	t.Parallel()
 	r := require.New(t)
 
 	fake, url := newPagerdutyFake(t, http.StatusAccepted)
 	sender := &PagerDutySender{EventsURL: url}
 
-	// Positive control: incidentCreated MUST hit the server.
-	created := pagerdutyPayload(eventTypeIncidentCreated)
-	r.NoError(sender.Send(context.Background(), &jobdef.JobContext{}, created))
-	r.Equal(1, fake.requestCount(), "positive control: incidentCreated must send")
+	step := pagerdutyPayload(eventTypeIncidentEscalated)
+	step.FromEscalationStep = true
+	r.NoError(sender.Send(context.Background(), &jobdef.JobContext{}, step))
+	r.Equal(1, fake.requestCount(), "positive control: a step on an open incident must send")
 
-	// Negative cases: neither must add another request.
 	comment := pagerdutyPayload(eventTypeIncidentComment)
 	comment.Comment = &CommentInfo{Text: "investigating", AuthorName: "alice"}
 	r.NoError(sender.Send(context.Background(), &jobdef.JobContext{}, comment))
 	r.Equal(1, fake.requestCount(), "a comment must not send anything to PagerDuty")
 
-	escalated := pagerdutyPayload(eventTypeIncidentEscalated)
-	r.NoError(sender.Send(context.Background(), &jobdef.JobContext{}, escalated))
-	r.Equal(1, fake.requestCount(), "an escalation must not send anything to PagerDuty")
+	threshold := pagerdutyPayload(eventTypeIncidentEscalated)
+	r.NoError(sender.Send(context.Background(), &jobdef.JobContext{}, threshold))
+	r.Equal(1, fake.requestCount(), "the check's own escalation event must not send anything")
+
+	resolvedAt := time.Now()
+	step.Incident.ResolvedAt = &resolvedAt
+	r.NoError(sender.Send(context.Background(), &jobdef.JobContext{}, step))
+	r.Equal(1, fake.requestCount(), "a late step must not re-open a resolved incident")
 }
 
 func TestPagerDutySender_MissingRoutingKeyErrors(t *testing.T) {

@@ -102,6 +102,10 @@ type Payload struct {
 	// ReminderSeq is the 1-based number of an `incident.reminder` (spec
 	// 2026-10-12-16), printed as "reminder 3". Zero for every other event.
 	ReminderSeq int
+	// FromEscalationStep is true for an `incident.escalated` sent because an
+	// escalation policy step targets this integration. False for the one the
+	// check's own channels get when its failure threshold is crossed.
+	FromEscalationStep bool
 	// EventKey identifies the incident event this delivery is for, and stays
 	// the same when the notification job is retried (it is the UID of the
 	// first job of the retry chain). Two events of one incident have two

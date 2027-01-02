@@ -2474,11 +2474,11 @@ func (s *Service) queueNotifications(
 	// Get connections for this check
 	connections, err := s.db.ListChannelsForCheck(ctx, checkUID)
 	if err != nil {
+		// Don't fail incident processing for notification errors.
 		slog.WarnContext(ctx, "Failed to get connections for check", "checkUid", checkUID, "error", err)
-		return // Don't fail incident processing for notification errors
 	}
 
-	for _, conn := range connections {
+	for _, conn := range s.withEscalationFollowers(ctx, orgUID, incidentUID, eventType, connections) {
 		if !conn.Enabled {
 			continue
 		}
