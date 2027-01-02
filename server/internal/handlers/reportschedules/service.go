@@ -268,29 +268,41 @@ func (s *Service) Delete(ctx context.Context, orgSlug, uid string) error {
 	return s.db.DeleteReportSchedule(ctx, org.UID, row.UID)
 }
 
+// TestSendInput is one request for a test report.
+type TestSendInput struct {
+	// Address is where the test goes.
+	Address string
+	// CallerEmail is the address of the authenticated caller, empty without
+	// one. Tests to it do not count on the budget of an address.
+	CallerEmail string
+	// Hint is the caller's language and timezone, used when Address has no
+	// account.
+	Hint recipient.Hint
+}
+
 // TestSend validates the request, then queues a background job that renders
 // the schedule's report for the period that most recently closed and mails it
-// to a single caller-supplied address. It returns the job uid. hint is the
-// caller's language and timezone, used when address has no account.
+// to a single caller-supplied address. It returns the job uid, or a
+// *TestSendLimitedError over a budget. Only a queued test uses a budget.
 //
 // It deliberately does NOT fan out to the schedule's recipients: "let me see
 // what this looks like" must never be a button that mails forty people. The
 // report build, the slow part, runs in the job (jobtypes.ReportTestSendJobRun).
 func (s *Service) TestSend(
-	ctx context.Context, orgSlug, uid, address string, hint recipient.Hint, now time.Time,
+	ctx context.Context, orgSlug, uid string, input TestSendInput, now time.Time,
 ) (string, error) {
 	org, row, err := s.resolve(ctx, orgSlug, uid)
 	if err != nil {
 		return "", err
 	}
 
-	address = strings.TrimSpace(address)
-	if address == "" {
+	if strings.TrimSpace(input.Address) == "" {
 		return "", ErrNoTestRecipient
 	}
 
-	if _, parseErr := mail.ParseAddress(address); parseErr != nil {
-		return "", ErrInvalidRecipient
+	address, err := bareAddress(input.Address)
+	if err != nil {
+		return "", err
 	}
 
 	if s.enqueuer == nil {
@@ -310,7 +322,34 @@ func (s *Service) TestSend(
 		return "", ErrRecipientSuppressed
 	}
 
-	return s.enqueuer.EnqueueTestSend(ctx, org.UID, row.UID, address, hint, now)
+	spent, err := s.takeTestSend(ctx, org.UID, address, input.CallerEmail)
+	if err != nil {
+		return "", err
+	}
+
+	jobUID, err := s.enqueuer.EnqueueTestSend(ctx, org.UID, row.UID, address, input.Hint, now)
+	if err != nil {
+		s.returnTestSend(ctx, spent)
+
+		return "", err
+	}
+
+	return jobUID, nil
+}
+
+// bareAddress reduces an address to its one spelling without a display name or
+// comments: "A <x@acme.com>" and "B <x@acme.com>" are the same mailbox, for the
+// suppression list and for the budget.
+func bareAddress(value string) (string, error) {
+	parsed, err := mail.ParseAddress(value)
+	if err != nil {
+		return "", ErrInvalidRecipient
+	}
+
+	// String keeps the quotes a local part needs, parsed.Address drops them.
+	quoted := (&mail.Address{Address: parsed.Address}).String()
+
+	return strings.TrimSuffix(strings.TrimPrefix(quoted, "<"), ">"), nil
 }
 
 func (s *Service) resolve(
