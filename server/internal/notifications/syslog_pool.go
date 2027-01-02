@@ -101,7 +101,12 @@ func (p *syslogPool) send(ctx context.Context, target *auditstream.Target, cfg *
 		entry.conn, entry.fingerprint = conn, cfg.fingerprint
 	}
 
-	err := writeSyslogBatch(entry.conn, frames)
+	probe := syslogProbeTimeout
+	if !reused {
+		probe = cfg.firstProbeTimeout()
+	}
+
+	err := writeSyslogBatch(entry.conn, frames, probe)
 	if err != nil {
 		entry.closeLocked()
 
@@ -116,7 +121,7 @@ func (p *syslogPool) send(ctx context.Context, target *auditstream.Target, cfg *
 
 		entry.conn, entry.fingerprint = conn, cfg.fingerprint
 
-		if err = writeSyslogBatch(conn, frames); err != nil {
+		if err = writeSyslogBatch(conn, frames, cfg.firstProbeTimeout()); err != nil {
 			entry.closeLocked()
 
 			return err
