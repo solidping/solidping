@@ -18,6 +18,7 @@ SolidPing est une **plateforme de surveillance distribuée** conçue pour vérif
 - **Notifications flexibles** - Slack, Discord, e-mail, Webhooks, Google Chat, Mattermost, ntfy, Matrix, PagerDuty, Pushover, et Web Push
 - **Gestion intelligente des incidents** - Seuils adaptatifs, cooldown, rollup de dépendances, acquittement, snooze, et commentaires par incident
 - **Astreinte et escalade** - Plannings de rotation avec overrides et flux iCal, plus des politiques d'escalade multi-étapes
+- **Alertes entrantes** - Les alertes d'Alertmanager, Grafana, Datadog, OpenObserve ou d'un script ouvrent des incidents, et les ferment quand elles prennent fin
 - **Fenêtres de maintenance** - Suppression ponctuelle ou récurrente des alertes pendant les travaux planifiés
 - **Pages de statut publiques** - Tableaux de statut intégrables avec abonnés e-mail et un flux Atom
 - **Scripting JavaScript** - Logique de surveillance personnalisée pour des workflows complexes multi-étapes
@@ -122,6 +123,7 @@ le sélecteur **Load sample** du formulaire de nouveau contrôle.
 - [Types de contrôles](/features/check-types) - Les 38 protocoles et options pris en charge
 - [Notifications](/configuration/notifications) - Mettez en place les canaux d'alerte
 - [Astreinte et escalade](/features/on-call) - Plannings de rotation et politiques d'escalade
+- [Alertes entrantes](/features/incoming-alerts) - Prévenez votre équipe des alertes de vos autres outils
 - [Fenêtres de maintenance](/features/maintenance-windows) - Silencier les alertes pendant les travaux planifiés
 - [Serveur MCP](/features/mcp) - Connectez des assistants IA à vos données de surveillance
 - [Client CLI](/cli) - Pilotez SolidPing depuis le terminal
