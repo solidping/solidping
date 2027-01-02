@@ -68,8 +68,8 @@ dashboard (`server/internal/integrations/slack/lifecycle.go`):
   with a link to Account → Notifications; nothing is written. Events carry the
   SolidPing actor, `slack_user_id` / `slack_username` and `via: slack`.
 - **Declared incidents** have `source = declared` and may name no check. The
-  check pipeline never matches, bumps or auto-resolves them: only a human
-  resolves one. Without a check they page the org's default channels. The
+  check pipeline never matches, bumps or auto-resolves them: only a person
+  resolves one, or the alert source that opened it. Without a check they page the org's default channels. The
   incident message is posted in the channel the declaration came from (the
   workspace's default channel for the shortcut) before any notification runs,
   so the Slack sender threads under it instead of posting it twice.

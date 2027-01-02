@@ -22,6 +22,7 @@ import {
   useIntegrationNotifications,
   useEmailSuppressions,
   useDeleteEmailSuppression,
+  canReceiveAlerts,
   type IncidentNotification,
 } from "@/api/hooks";
 import { integrationIconComponent } from "@/components/integrations/integration-icon";
@@ -49,6 +50,11 @@ import {
 } from "@/components/ui/table";
 import { notificationStatusVariant } from "@/lib/notifications";
 import { ApiError } from "@/api/client";
+import {
+  AlertSourceIncidentsCard,
+  AlertSourceSetupCard,
+  AlertSourceSilentWarning,
+} from "@/components/integrations/alert-source-cards";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   IntegrationsAdminOnlyNote,
@@ -391,6 +397,7 @@ function IntegrationDetailPage() {
     }
   };
 
+  const receivesAlerts = canReceiveAlerts(integration.type);
   const saveLabel = t("save", "Save changes");
   const deleteLabel = t("delete", "Delete integration");
   const backLabel = t("backToList", "Back to integrations");
@@ -403,7 +410,11 @@ function IntegrationDetailPage() {
         // A provider logo keeps its own colors on the neutral tile, never
         // on the brand gradient.
         tone="neutral"
-        docsHref="https://docs.solidping.io/configuration/notifications"
+        docsHref={
+          receivesAlerts
+            ? "https://docs.solidping.io/features/incoming-alerts"
+            : "https://docs.solidping.io/configuration/notifications"
+        }
         actions={
           <>
             <Button asChild variant="ghost" size="icon" aria-label={backLabel}>
@@ -454,6 +465,14 @@ function IntegrationDetailPage() {
 
       {!canManage && (
         <IntegrationsAdminOnlyNote testId="integration-admin-only-note" />
+      )}
+
+      {receivesAlerts && (
+        <>
+          {canManage && <AlertSourceSilentWarning org={org} integration={integration} />}
+          <AlertSourceSetupCard org={org} integration={integration} />
+          <AlertSourceIncidentsCard org={org} integrationUid={integrationUid} />
+        </>
       )}
 
       <div className="rounded-md border bg-card p-4">
@@ -521,7 +540,9 @@ function IntegrationDetailPage() {
         </>
       )}
 
-      <RecentNotificationsSection org={org} integrationUid={integrationUid} />
+      {!receivesAlerts && (
+        <RecentNotificationsSection org={org} integrationUid={integrationUid} />
+      )}
 
       {integration.type === "email" && user?.isAdmin && (
         <SuppressionsSection org={org} />
@@ -534,10 +555,12 @@ function IntegrationDetailPage() {
               {t("deleteConfirm.title", "Delete this integration?")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t(
-                "deleteConfirm.body",
-                "Bound checks lose this notification target. The action cannot be undone.",
-              )}
+              {receivesAlerts
+                ? t("alertSource.deleteBody")
+                : t(
+                    "deleteConfirm.body",
+                    "Bound checks lose this notification target. The action cannot be undone.",
+                  )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

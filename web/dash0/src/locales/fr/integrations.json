@@ -393,7 +393,8 @@
     "msteams-bot": "Bot Teams bidirectionnel : alertes, commandes @mention et suivi d'incident groupé",
     "a2a": "Confier les incidents à un agent IA qui enquête",
     "otlp-logs": "Diffuser le journal d'audit en logs OpenTelemetry (Grafana, Datadog, Elastic, tout Collector)",
-    "syslog": "Envoyer le journal d'audit en syslog vers un SIEM sur site (Wazuh, Graylog, rsyslog, QRadar)"
+    "syslog": "Envoyer le journal d'audit en syslog vers un SIEM sur site (Wazuh, Graylog, rsyslog, QRadar)",
+    "alerts": "Ouvre un incident pour chaque alerte d'Alertmanager, Grafana, Datadog, OpenObserve ou d'un script"
   },
   "sms": {
     "title": "SMS et appels",
@@ -546,7 +547,8 @@
     "phone": "Téléphone (SMS)",
     "slackDm": "Message privé Slack",
     "discordDm": "Message privé Discord",
-    "webpush": "Notifications du navigateur"
+    "webpush": "Notifications du navigateur",
+    "alerts": "Alertes entrantes"
   },
   "webPushButton": {
     "enable": "Activer les notifications du navigateur",
@@ -645,5 +647,36 @@
     "partial_one": "{{count}} contrôle est resté inchangé",
     "partial_other": "{{count}} contrôles sont restés inchangés",
     "failed": "Impossible d'ajouter l'intégration aux contrôles"
+  },
+  "alertSource": {
+    "policy": "Politique d'escalade",
+    "policyOrg": "Politique de l'organisation",
+    "policyDeleted": "Politique supprimée : celle de l'organisation est utilisée",
+    "policyHelp": "Qui est prévenu des alertes de cette source. Deux équipes avec deux politiques ont besoin de deux sources.",
+    "enabledHelp": "Une source désactivée refuse les alertes, et la désactiver clôture ses incidents ouverts.",
+    "title": "Envoyez vos alertes ici",
+    "description": "Chaque alerte de l'autre outil ouvre un incident, et la fin de l'alerte le clôture.",
+    "address": "Adresse",
+    "token": "Jeton",
+    "tokenHidden": "Seul un administrateur peut lire le jeton.",
+    "other": "Autre outil",
+    "alertmanagerNote": "Gardez group_by : sans lui, toutes les alertes de la route partagent un seul incident.",
+    "grafanaSteps": "Créez un point de contact de type Webhook. Collez l'adresse dans « URL », et le jeton dans « Authorization Header, Credentials ».",
+    "grafanaNote": "Le bouton « Test » de Grafana ouvre un vrai incident que personne ne clôture : résolvez-le vous-même.",
+    "datadogSteps": "Dans l'intégration Webhooks, créez un webhook avec l'adresse, ce contenu et ces en-têtes personnalisés.",
+    "datadogPayload": "Contenu (payload)",
+    "datadogHeaders": "En-têtes personnalisés",
+    "datadogNote": "Ajoutez ensuite @webhook- suivi du nom du webhook au message de vos moniteurs.",
+    "openobserveSteps": "Créez un modèle de type Web Hook avec ce contenu, puis une destination qui l'utilise : méthode POST, l'adresse et cet en-tête.",
+    "openobserveTemplate": "Modèle",
+    "openobserveHeader": "En-tête",
+    "openobserveNote": "OpenObserve n'annonce la fin d'une alerte que si « Notify on recovery » est activé dans l'alerte. L'option est désactivée par défaut, existe depuis la version 1.1.0 et est refusée sur les alertes en temps réel. Sans elle, une personne doit résoudre l'incident.",
+    "otherNote": "Envoyez \"status\": \"resolved\" avec le même groupKey pour clôturer l'incident.",
+    "lastTitle": "Dernière alerte",
+    "lastFailed": "Impossible de charger les incidents.",
+    "none": "Aucune alerte reçue pour l'instant",
+    "all": "Voir tous ses incidents",
+    "nobodyTold": "Personne ne serait prévenu : l'organisation n'a aucun canal par défaut, et ni cette source ni l'organisation n'a de politique d'escalade.",
+    "deleteBody": "L'adresse ne répond plus, et ses incidents ouverts sont clôturés. Action irréversible."
   }
 }

@@ -249,6 +249,7 @@ export const DASH0_IDENTICAL_ALLOWLIST: IdenticalAllowlist = {
   "checks:misc.statusTimeout": ["de", "pt-BR", "pt-PT", "it"], // "Timeout"
   "checks:network.encoding_hex": ["de", "es", "pt-BR", "pt-PT", "ru", "pl", "it", "nl"], // "Hex"
   "discovery:slug": ["fr", "de", "es", "zh", "pt-BR", "pt-PT", "pl", "ja", "it", "nl"], // "Slug"
+  "integrations:alertSource.token": ["de", "es", "pt-BR", "pt-PT", "pl", "it", "nl"], // "Token"
   "integrations:form.zulipStream": ["de", "es", "zh", "pt-BR", "pt-PT", "it", "nl"], // "Stream"
   "integrations:form.slackWorkspaceLabel": ["de", "pt-BR", "pt-PT", "it", "nl"], // "Workspace:"
   "jobs:title": ["de"], // "Jobs"

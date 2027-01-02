@@ -206,6 +206,10 @@ func telegramResolvedDetail(incident *models.Incident) string {
 		return "closed because the check was disabled"
 	}
 
+	if incident.ResolutionType != nil && *incident.ResolutionType == models.ResolutionTypeSourceRemoved {
+		return "closed because the alert source was deleted or disabled"
+	}
+
 	if incident.ResolvedAt == nil {
 		return ""
 	}

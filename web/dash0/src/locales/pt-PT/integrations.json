@@ -393,7 +393,8 @@
     "msteams-bot": "Bot do Teams bidirecional: alertas, comandos por @menção e atualizações de incidentes em tópicos",
     "a2a": "Entregue incidentes a um agente de IA que os investigue",
     "otlp-logs": "Transmitir o registo de auditoria como logs OpenTelemetry (Grafana, Datadog, Elastic, qualquer Collector)",
-    "syslog": "Enviar o registo de auditoria por syslog para um SIEM local (Wazuh, Graylog, rsyslog, QRadar)"
+    "syslog": "Enviar o registo de auditoria por syslog para um SIEM local (Wazuh, Graylog, rsyslog, QRadar)",
+    "alerts": "Abre um incidente para cada alerta do Alertmanager, Grafana, Datadog, OpenObserve ou de um script"
   },
   "sms": {
     "title": "SMS e voz",
@@ -546,7 +547,8 @@
     "phone": "Telefone (SMS)",
     "slackDm": "DM do Slack",
     "discordDm": "DM do Discord",
-    "webpush": "Push do navegador"
+    "webpush": "Push do navegador",
+    "alerts": "Alertas recebidos"
   },
   "webPushButton": {
     "enable": "Ativar notificações do navegador",
@@ -645,5 +647,36 @@
     "partial_one": "{{count}} monitor ficou inalterado",
     "partial_other": "{{count}} monitores ficaram inalterados",
     "failed": "Não foi possível adicionar a integração aos monitores"
+  },
+  "alertSource": {
+    "policy": "Política de escalonamento",
+    "policyOrg": "Política da organização",
+    "policyDeleted": "Política eliminada: é usada a da organização",
+    "policyHelp": "Quem os alertas desta fonte contactam. Duas equipas com duas políticas precisam de duas fontes.",
+    "enabledHelp": "Uma fonte desativada recusa alertas, e desativá-la encerra os seus incidentes abertos.",
+    "title": "Envie os seus alertas para aqui",
+    "description": "Cada alerta da outra ferramenta abre um incidente, e o fim do alerta encerra-o.",
+    "address": "Endereço",
+    "token": "Token",
+    "tokenHidden": "Só um administrador pode ler o token.",
+    "other": "Outra ferramenta",
+    "alertmanagerNote": "Mantenha group_by: sem ele, todos os alertas da rota partilham um único incidente.",
+    "grafanaSteps": "Crie um ponto de contacto do tipo Webhook. Cole o endereço em «URL» e o token em «Authorization Header, Credentials».",
+    "grafanaNote": "O botão «Test» do Grafana abre um incidente real que ninguém encerra: resolva-o você mesmo.",
+    "datadogSteps": "Na integração Webhooks, crie um webhook com o endereço, este conteúdo e estes cabeçalhos personalizados.",
+    "datadogPayload": "Conteúdo (payload)",
+    "datadogHeaders": "Cabeçalhos personalizados",
+    "datadogNote": "Depois adicione @webhook- e o nome do webhook à mensagem dos seus monitores.",
+    "openobserveSteps": "Crie um modelo do tipo Web Hook com este conteúdo e depois um destino que o utilize: método POST, o endereço e este cabeçalho.",
+    "openobserveTemplate": "Modelo",
+    "openobserveHeader": "Cabeçalho",
+    "openobserveNote": "O OpenObserve só anuncia o fim de um alerta quando «Notify on recovery» está ativado no alerta. A opção está desativada por predefinição, existe desde a versão 1.1.0 e é recusada em alertas em tempo real. Sem ela, uma pessoa tem de resolver o incidente.",
+    "otherNote": "Envie \"status\": \"resolved\" com o mesmo groupKey para encerrar o incidente.",
+    "lastTitle": "Último alerta",
+    "lastFailed": "Não foi possível carregar os incidentes.",
+    "none": "Ainda não foi recebido nenhum alerta",
+    "all": "Ver todos os seus incidentes",
+    "nobodyTold": "Ninguém seria avisado: a organização não tem canal predefinido, e nem esta fonte nem a organização têm uma política de escalonamento.",
+    "deleteBody": "O endereço deixa de responder e os seus incidentes abertos são encerrados. A ação não pode ser desfeita."
   }
 }

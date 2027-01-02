@@ -269,6 +269,7 @@ var demoUnauthenticatedRoutes = map[string]string{
 
 	// Public product surfaces. Anyone on the internet may already call these,
 	// so a demo session gains nothing by being able to.
+	"POST /api/v1/alerts/{org}/{source}":                               "alert source, token in the header",
 	"POST /api/v1/heartbeat/{org}/{identifier}":                        "heartbeat ping ingestion, token in the body",
 	"POST /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers": "public status-page subscribe",
 	"POST /api/v1/status-pages/{org}/unlock":                           "public status-page password unlock",

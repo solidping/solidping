@@ -393,7 +393,8 @@
     "msteams-bot": "Dwukierunkowy bot Teams: alerty, komendy @wzmianki i aktualizacje incydentów w wątkach",
     "a2a": "Przekazuj incydenty agentowi AI, który je bada",
     "otlp-logs": "Przesyłaj strumień audytu jako logi OpenTelemetry (Grafana, Datadog, Elastic, dowolny Collector)",
-    "syslog": "Przesyłaj strumień audytu jako syslog do lokalnego SIEM (Wazuh, Graylog, rsyslog, QRadar)"
+    "syslog": "Przesyłaj strumień audytu jako syslog do lokalnego SIEM (Wazuh, Graylog, rsyslog, QRadar)",
+    "alerts": "Otwiera incydent dla każdego alertu z Alertmanagera, Grafany, Datadoga, OpenObserve lub skryptu"
   },
   "sms": {
     "title": "SMS i połączenia głosowe",
@@ -546,7 +547,8 @@
     "phone": "Telefon (SMS)",
     "slackDm": "Wiadomość bezpośrednia Slack",
     "discordDm": "Wiadomość bezpośrednia Discord",
-    "webpush": "Powiadomienia push przeglądarki"
+    "webpush": "Powiadomienia push przeglądarki",
+    "alerts": "Alerty przychodzące"
   },
   "webPushButton": {
     "enable": "Włącz powiadomienia przeglądarki",
@@ -653,5 +655,36 @@
     "partial_many": "{{count}} kontroli pozostało bez zmian",
     "partial_other": "{{count}} kontroli pozostało bez zmian",
     "failed": "Nie udało się dodać integracji do kontroli"
+  },
+  "alertSource": {
+    "policy": "Polityka eskalacji",
+    "policyOrg": "Polityka organizacji",
+    "policyDeleted": "Usunięta polityka: używana jest polityka organizacji",
+    "policyHelp": "Kogo powiadamiają alerty z tego źródła. Dwa zespoły z dwiema politykami potrzebują dwóch źródeł.",
+    "enabledHelp": "Wyłączone źródło odrzuca alerty, a jego wyłączenie zamyka otwarte incydenty.",
+    "title": "Wysyłaj alerty tutaj",
+    "description": "Każdy alert z innego narzędzia otwiera incydent, a jego koniec go zamyka.",
+    "address": "Adres",
+    "token": "Token",
+    "tokenHidden": "Tylko administrator może odczytać token.",
+    "other": "Inne narzędzie",
+    "alertmanagerNote": "Zachowaj group_by: bez niego wszystkie alerty trasy mają jeden wspólny incydent.",
+    "grafanaSteps": "Utwórz punkt kontaktu typu Webhook. Wklej adres w polu „URL”, a token w „Authorization Header, Credentials”.",
+    "grafanaNote": "Przycisk „Test” w Grafanie otwiera prawdziwy incydent, którego nikt nie zamyka: rozwiąż go ręcznie.",
+    "datadogSteps": "W integracji Webhooks utwórz webhook z tym adresem, tą treścią i tymi niestandardowymi nagłówkami.",
+    "datadogPayload": "Treść (payload)",
+    "datadogHeaders": "Niestandardowe nagłówki",
+    "datadogNote": "Następnie dodaj @webhook- i nazwę webhooka do wiadomości swoich monitorów.",
+    "openobserveSteps": "Utwórz szablon typu Web Hook z tą treścią, a potem miejsce docelowe, które go używa: metoda POST, adres i ten nagłówek.",
+    "openobserveTemplate": "Szablon",
+    "openobserveHeader": "Nagłówek",
+    "openobserveNote": "OpenObserve ogłasza koniec alertu tylko wtedy, gdy w alercie włączono „Notify on recovery”. Opcja jest domyślnie wyłączona, istnieje od wersji 1.1.0 i jest odrzucana w alertach czasu rzeczywistego. Bez niej incydent musi rozwiązać osoba.",
+    "otherNote": "Wyślij \"status\": \"resolved\" z tym samym groupKey, aby zamknąć incydent.",
+    "lastTitle": "Ostatni alert",
+    "lastFailed": "Nie udało się wczytać incydentów.",
+    "none": "Nie otrzymano jeszcze żadnego alertu",
+    "all": "Zobacz wszystkie incydenty tego źródła",
+    "nobodyTold": "Nikt nie zostałby powiadomiony: organizacja nie ma domyślnego kanału, a ani to źródło, ani organizacja nie mają polityki eskalacji.",
+    "deleteBody": "Adres przestaje odpowiadać, a jego otwarte incydenty zostają zamknięte. Tej operacji nie można cofnąć."
   }
 }

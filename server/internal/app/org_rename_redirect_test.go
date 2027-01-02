@@ -228,18 +228,21 @@ func TestRenamedOrgRedirectPreservesQueryAndMethod(t *testing.T) {
 	require.Equal(t, http.StatusMovedPermanently, status)
 	require.Equal(t, "/api/v1/status-pages/query-new/"+env.pageSlug+"/badge?style=flat&label=up", location)
 
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost,
-		env.ts.URL+"/api/v1/heartbeat/query-old/some-check", nil)
-	require.NoError(t, err)
+	for path, renamed := range map[string]string{
+		"/api/v1/heartbeat/query-old/some-check":      "/api/v1/heartbeat/query-new/some-check",
+		"/api/v1/alerts/query-old/prometheus?token=x": "/api/v1/alerts/query-new/prometheus?token=x",
+	} {
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, env.ts.URL+path, nil)
+		require.NoError(t, err)
 
-	resp, err := env.client.Do(req)
-	require.NoError(t, err)
+		resp, err := env.client.Do(req)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
 
-	defer func() { _ = resp.Body.Close() }()
-
-	require.Equal(t, http.StatusPermanentRedirect, resp.StatusCode,
-		"a POST must get 308 so the method and body survive the redirect")
-	require.Equal(t, "/api/v1/heartbeat/query-new/some-check", resp.Header.Get("Location"))
+		require.Equal(t, http.StatusPermanentRedirect, resp.StatusCode,
+			"a POST must get 308 so the method and body survive the redirect")
+		require.Equal(t, renamed, resp.Header.Get("Location"))
+	}
 }
 
 // TestRenamedThenDeletedOrgIs404OnBothSlugs is the cross-spec boundary with

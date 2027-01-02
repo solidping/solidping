@@ -32,7 +32,8 @@
   "kind": {
     "check": "Non disponibile",
     "degraded": "Prestazioni degradate",
-    "slo_burn": "Consumo SLO"
+    "slo_burn": "Consumo SLO",
+    "alert": "Avviso"
   },
   "noIncidentsOfKind": {
     "check": "Nessun incidente di indisponibilità",
@@ -217,7 +218,9 @@
       "telegram": "Telegram",
       "email": "email",
       "phone": "telefono"
-    }
+    },
+    "resolvedAlertEnded": "{{name}} ha annunciato la fine dell'avviso",
+    "resolvedSourceRemoved": "Chiuso perché la sorgente di avvisi è stata eliminata o disabilitata"
   },
   "eventLog": {
     "title": "Log degli eventi",
@@ -556,5 +559,15 @@
     "ackInternal": "La presa in carico è interna: la tua pagina di stato resta invariata.",
     "alsoResolveIncident": "Risolvi anche l'incidente #{{number}}",
     "resolveIncidentFailed": "La pubblicazione è risolta, ma la risoluzione dell'incidente non è riuscita."
+  },
+  "alerts": {
+    "title": "Avvisi",
+    "description": "L'ultimo elenco inviato dallo strumento.",
+    "truncated": "I primi {{shown}} avvisi su {{total}}.",
+    "openIn": "Apri in {{name}}",
+    "openAlert": "Apri l'avviso",
+    "firing": "Attivo",
+    "ended": "Terminato",
+    "clearFilter": "Mostra gli incidenti di tutte le sorgenti"
   }
 }

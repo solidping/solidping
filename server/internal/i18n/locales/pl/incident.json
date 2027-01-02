@@ -23,6 +23,7 @@
     "recovered": "Przywrócono",
     "checkDeleted": "Kontrola usunięta",
     "checkDisabled": "Kontrola wyłączona",
+    "sourceRemoved": "Źródło usunięte",
     "escalated": "Eskalowano",
     "reopened": "Otwarto ponownie",
     "comment": "Komentarz",
@@ -101,6 +102,10 @@
     "disabledTitle": "Wyłączono {check}",
     "disabledPreheader": "Wyłączono {check}, dlatego jego incydent został zamknięty.",
     "disabledBody": "Kontrola została wyłączona, dlatego ten incydent został zamknięty. Nie oznacza to, że wróciła do działania.",
+    "sourceRemovedSubject": "{check}: incydent zamknięty, źródło alertów usunięto",
+    "sourceRemovedTitle": "Zamknięto {check}",
+    "sourceRemovedPreheader": "Źródło alertów {check} usunięto lub wyłączono, dlatego incydent został zamknięty.",
+    "sourceRemovedBody": "Źródło alertów usunięto lub wyłączono, dlatego ten incydent został zamknięty. Alert niekoniecznie się zakończył.",
     "closedQuietBody": "Nie oznacza to, że wróciła do działania.",
     "textTitle": "{check} wróciła do działania",
     "textBody": "Incydent dotyczący {check} został rozwiązany."

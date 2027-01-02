@@ -24,7 +24,7 @@ import (
 // an enabled webhook (the only one that must be reminded), a disabled
 // webhook, a Twilio channel and a PagerDuty channel.
 type reminderEnv struct {
-	db       *sqlite.Service
+	db       db.Service
 	jobs     jobsvc.Service
 	clock    *clock.Fake
 	org      *models.Organization
@@ -46,6 +46,15 @@ func newReminderEnv(t *testing.T) *reminderEnv {
 	r.NoError(err)
 	r.NoError(dbSvc.Initialize(ctx))
 	t.Cleanup(func() { _ = dbSvc.Close() })
+
+	return newReminderEnvOn(t, dbSvc)
+}
+
+func newReminderEnvOn(t *testing.T, dbSvc db.Service) *reminderEnv {
+	t.Helper()
+
+	ctx := t.Context()
+	r := require.New(t)
 
 	jobs := jobsvc.NewService(dbSvc.DB(), dbSvc, notifier.NewLocalEventNotifier(), nil)
 	fakeClock := clock.NewFake(time.Now().Truncate(time.Second))

@@ -1400,6 +1400,9 @@ type Service interface {
 	ListChannels(
 		ctx context.Context, filter *models.ListIntegrationsFilter,
 	) ([]*models.Integration, error)
+	// ListChannelsByUIDsIncludingDeleted returns integrations by UID, deleted
+	// ones included: an old incident still names the source that opened it.
+	ListChannelsByUIDsIncludingDeleted(ctx context.Context, orgUID string, uids []string) ([]*models.Integration, error)
 	UpdateChannel(ctx context.Context, uid string, update *models.IntegrationUpdate) error
 	DeleteChannel(ctx context.Context, uid string) error
 
@@ -1885,6 +1888,13 @@ type Service interface {
 	// FindActiveBurnIncident returns the open burn incident for one
 	// (SLO, policy) pair, if any. sql.ErrNoRows when there is none.
 	FindActiveBurnIncident(ctx context.Context, sloUID, policyUID string) (*models.Incident, error)
+	// FindActiveAlertIncident returns the open incident an alert source opened
+	// for one alert key (spec 2027-01-02-02). sql.ErrNoRows when there is none.
+	FindActiveAlertIncident(ctx context.Context, integrationUID, alertKey string) (*models.Incident, error)
+	// UpdateActiveIncident is UpdateIncident for a row that is still active: it
+	// reports false, and writes nothing, when the incident closed meanwhile.
+	// Two concurrent resolves therefore have exactly one winner.
+	UpdateActiveIncident(ctx context.Context, uid string, update *models.IncidentUpdate) (bool, error)
 	// ListActiveBurnIncidentsForSLOs powers the "burning" badge on the SLO
 	// list: one query for the whole page rather than one per row.
 	ListActiveBurnIncidentsForSLOs(ctx context.Context, orgUID string, sloUIDs []string) ([]*models.Incident, error)

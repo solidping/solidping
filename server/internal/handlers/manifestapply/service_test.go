@@ -1447,3 +1447,34 @@ func TestApplyRefusesReferenceInPlainHeader(t *testing.T) {
 	r.NotContains(err.Error(), "tk_header_value")
 	r.Empty(e.channels(t))
 }
+
+// TestManifestAlertSource: the token of an alert source is never exported, one
+// in a manifest is ignored, and applying it again changes nothing.
+func TestManifestAlertSource(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	e := setup(t)
+
+	doc := manifest("prod")
+	doc.Channels = []checks.ExportChannel{{
+		Slug: "prometheus-prod", Name: "Prometheus prod", Type: "alerts",
+		Settings: map[string]any{"token": "spa_chosen"},
+	}}
+
+	r.Equal(1, e.mustApply(t, doc, checks.ApplyOptions{}).Created)
+	r.Equal(map[string]string{"prometheus-prod": checks.ApplyActionUnchanged},
+		actions(e.mustApply(t, doc, checks.ApplyOptions{}), checks.KindChannel))
+
+	rows := e.channels(t)
+	r.Len(rows, 1)
+	r.NotNil(rows[0].SettingsPrivate)
+
+	exported, err := e.svc.Export(t.Context(), orgSlug)
+	r.NoError(err)
+
+	raw, err := json.Marshal(exported)
+	r.NoError(err)
+	r.Contains(string(raw), "prometheus-prod")
+	r.NotContains(string(raw), "spa_")
+}

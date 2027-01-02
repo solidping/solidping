@@ -183,14 +183,21 @@ func incidentsGetAction(ctx context.Context, cmd *cli.Command) error {
 		return cliCtx.Outputter.Print(resp.JSON200)
 	}
 
-	// Text output
-	incident := resp.JSON200
+	printIncident(resp.JSON200)
 
+	return nil
+}
+
+// printIncident writes an incident as text.
+func printIncident(incident *client.IncidentDetail) {
 	output.PrintMessage(os.Stdout, "UID:           "+safeUUID(incident.Uid))
 	output.PrintMessage(os.Stdout, "State:         "+safeState(incident.State))
 	output.PrintMessage(os.Stdout, "Check UID:     "+safeUUID(incident.CheckUid))
 	if incident.CheckSlug != nil {
 		output.PrintMessage(os.Stdout, "Check Slug:    "+*incident.CheckSlug)
+	}
+	if incident.AlertSource != nil {
+		output.PrintMessage(os.Stdout, "Alert Source:  "+incident.AlertSource.Name)
 	}
 	if incident.Title != nil {
 		output.PrintMessage(os.Stdout, "Title:         "+*incident.Title)
@@ -207,8 +214,6 @@ func incidentsGetAction(ctx context.Context, cmd *cli.Command) error {
 	if incident.FailureCount != nil {
 		output.PrintMessage(os.Stdout, "Failures:      "+strconv.Itoa(*incident.FailureCount))
 	}
-
-	return nil
 }
 
 // incidentsEventsAction handles listing events for a specific incident.

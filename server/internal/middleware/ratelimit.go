@@ -33,11 +33,14 @@ const limitedPrefix = "/api/v1/"
 // request per monitored job, from the customer's own infrastructure); /api/mgmt
 // stays unlimited as a whole (outside limitedPrefix) so a rate-limited client
 // can still call /api/mgmt/limits to discover how long until its bucket refills.
+// Inbound alerts (spec 2027-01-02-02) are exempt too: Alertmanager does not
+// retry a 429, so the limit would lose alerts during an outage.
 // The old /api/v1/workers/ exclusion went with those routes (spec
 // 2026-07-16-02); the agent WebSocket that replaced them is excluded by
 // agentStreamPath below.
 var excludedPrefixes = []string{ //nolint:gochecknoglobals // package-level constant list
 	"/api/v1/heartbeat/",
+	"/api/v1/alerts/",
 }
 
 // Response headers set when a request was held in a waiting room before being

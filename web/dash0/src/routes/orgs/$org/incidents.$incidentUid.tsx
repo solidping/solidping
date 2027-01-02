@@ -55,7 +55,10 @@ import {
 import { useLiveSubscription } from "@/contexts/LiveEventsContext";
 import { QuietIncidentBadge } from "@/components/shared/quiet-incident-badge";
 import { SnoozeDialog } from "@/components/incidents/snooze-dialog";
+import { AlertListCard } from "@/components/incidents/alert-list-card";
+import { AlertSourceLink } from "@/components/incidents/alert-source-link";
 import { IncidentCovers } from "@/components/incidents/incident-covers";
+import { IncidentKindChip } from "@/components/shared/incident-kind-chip";
 import { useAuth } from "@/contexts/AuthContext";
 import { lastKnownCheckName, liveCheckUid } from "@/lib/incident-check";
 import { isDegradedPrecursor } from "@/lib/incident-kind";
@@ -97,6 +100,7 @@ import { notificationStatusVariant, sourceLabel } from "@/lib/notifications";
 import { channelTypeLabel } from "@/lib/channel-labels";
 import { localizeGenerated } from "@/lib/localized-text";
 import { copyText } from "@/lib/clipboard";
+import type { TFunction } from "i18next";
 
 export const Route = createFileRoute("/orgs/$org/incidents/$incidentUid")({
   component: IncidentDetailPage,
@@ -156,6 +160,27 @@ const ACK_CHANNEL_KEYS = [
   "email",
   "phone",
 ] as const;
+
+// resolvedReason says why an incident closed when nobody closed it by hand.
+function resolvedReason(
+  incident: IncidentDetail,
+  t: TFunction<"incidents">,
+): string | undefined {
+  switch (incident.resolutionType) {
+    case "check_deleted":
+      return t("timeline.resolvedCheckDeleted");
+    case "check_disabled":
+      return t("timeline.resolvedCheckDisabled");
+    case "source_removed":
+      return t("timeline.resolvedSourceRemoved");
+    case "auto":
+      return incident.alertSource
+        ? t("timeline.resolvedAlertEnded", { name: incident.alertSource.name })
+        : undefined;
+    default:
+      return undefined;
+  }
+}
 
 // ackAttribution renders "by {name} via {channel}" for the acknowledgment
 // timeline entry, or undefined when the API resolved no actor (an incident
@@ -641,6 +666,9 @@ function IncidentDetailPage() {
             >
               {isActive ? t("active") : t("resolved")}
             </Badge>
+            {incident.alertSource && (
+              <IncidentKindChip kind="alert" state={incident.state} />
+            )}
             {incident.quiet && <QuietIncidentBadge />}
             {isActive && isSnoozed && incident.snoozedUntil && (
               <Badge variant="outline">
@@ -827,7 +855,15 @@ function IncidentDetailPage() {
                 <div>{incident.description}</div>
               </div>
             )}
-            {incident.source === "declared" && (
+            {incident.alertSource && (
+              <div>
+                <div className="text-sm font-medium text-muted-foreground">
+                  {t("detail.sourceLabel")}
+                </div>
+                <AlertSourceLink org={org} source={incident.alertSource} />
+              </div>
+            )}
+            {incident.source === "declared" && !incident.alertSource && (
               <div data-testid="incident-declared-info">
                 <div className="text-sm font-medium text-muted-foreground">
                   {t("detail.sourceLabel")}
@@ -881,12 +917,14 @@ function IncidentDetailPage() {
                 <div className="capitalize">{incident.check.type}</div>
               </div>
             )}
-            <div>
-              <div className="text-sm font-medium text-muted-foreground">
-                {t("detail.failureCount")}
+            {!incident.alertSource && (
+              <div>
+                <div className="text-sm font-medium text-muted-foreground">
+                  {t("detail.failureCount")}
+                </div>
+                <div>{incident.failureCount ?? 0}</div>
               </div>
-              <div>{incident.failureCount ?? 0}</div>
-            </div>
+            )}
           </CardContent>
         </Card>
 
@@ -994,13 +1032,7 @@ function IncidentDetailPage() {
                   label={t("timeline.resolved")}
                   timestamp={incident.resolvedAt}
                   icon={getEventIcon("incident.resolved")}
-                  detail={
-                    incident.resolutionType === "check_deleted"
-                      ? t("timeline.resolvedCheckDeleted")
-                      : incident.resolutionType === "check_disabled"
-                        ? t("timeline.resolvedCheckDisabled")
-                        : undefined
-                  }
+                  detail={resolvedReason(incident, t)}
                   detailTestId="incident-timeline-resolved-reason"
                 />
               )}
@@ -1021,6 +1053,8 @@ function IncidentDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      <AlertListCard incident={incident} />
 
       <FailureDetailsCard org={org} incident={incident} />
 

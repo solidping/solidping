@@ -454,6 +454,10 @@ func (s *MSTeamsBotSender) titleAndColor(payload *Payload, checkName string) (st
 			return "⚪ " + checkName + " was DISABLED" + closedConsequence(payload.Incident), msteams.CardColorGood
 		}
 
+		if ResolvedBySourceRemoval(payload.Incident) {
+			return "⚪ " + checkName + " was CLOSED: its alert source is gone", msteams.CardColorGood
+		}
+
 		return "🟢 " + checkName + " has RECOVERED", msteams.CardColorGood
 	case eventTypeIncidentEscalated:
 		return "🚨 " + checkName + " ESCALATED", msteams.CardColorAttention

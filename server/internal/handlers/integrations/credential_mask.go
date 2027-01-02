@@ -35,7 +35,8 @@ func (s *Service) CanReadCredentials(ctx context.Context, user *models.User, org
 // MaskCredentials hides, on an integration response, the settings that are
 // credentials although they are stored as public settings: a webhook URL keeps
 // its scheme and host ("https://hooks.slack.com/…"), a header keeps its name
-// and loses its value, a webhook signing secret loses its value. Masked is set
+// and loses its value, a webhook signing secret and the token of an alert
+// source lose their value. Masked is set
 // when anything was hidden, so the dashboard shows the value as read-only.
 func MaskCredentials(resp *IntegrationResponse) {
 	if resp == nil || resp.Settings == nil {
@@ -54,6 +55,13 @@ func MaskCredentials(resp *IntegrationResponse) {
 	for _, key := range credentials.ConnectionCredentialHeaderFields(connType) {
 		if masked := MaskHeaderValues(resp.Settings[key]); masked != nil {
 			resp.Settings[key] = masked
+			resp.Masked = true
+		}
+	}
+
+	if connType == models.ConnectionTypeAlerts {
+		if token, ok := resp.Settings[SettingsKeyAlertToken].(string); ok && token != "" {
+			resp.Settings[SettingsKeyAlertToken] = notifications.CredentialURLMask
 			resp.Masked = true
 		}
 	}
