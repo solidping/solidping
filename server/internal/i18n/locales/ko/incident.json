@@ -23,6 +23,7 @@
     "recovered": "복구됨",
     "checkDeleted": "체크 삭제됨",
     "checkDisabled": "체크 비활성화됨",
+    "sourceRemoved": "소스 제거됨",
     "escalated": "에스컬레이션됨",
     "reopened": "재개됨",
     "comment": "댓글",
@@ -101,6 +102,10 @@
     "disabledTitle": "{check}이(가) 비활성화되었습니다",
     "disabledPreheader": "{check}이(가) 비활성화되어 인시던트가 종료되었습니다.",
     "disabledBody": "체크가 비활성화되어 이 인시던트가 종료되었습니다. 반드시 복구된 것은 아닙니다.",
+    "sourceRemovedSubject": "{check} 종료됨, 알림 소스가 제거되었습니다",
+    "sourceRemovedTitle": "{check}이(가) 종료되었습니다",
+    "sourceRemovedPreheader": "{check}의 알림 소스가 삭제되거나 비활성화되어 인시던트가 종료되었습니다.",
+    "sourceRemovedBody": "알림 소스가 삭제되거나 비활성화되어 이 인시던트가 종료되었습니다. 알림이 반드시 해소된 것은 아닙니다.",
     "closedQuietBody": "반드시 복구된 것은 아닙니다.",
     "textTitle": "{check}이(가) 복구되었습니다",
     "textBody": "{check}의 인시던트가 해결되었습니다."

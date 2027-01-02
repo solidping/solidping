@@ -377,6 +377,14 @@ func TestMQTTStateFor(t *testing.T) {
 			publishes:  true,
 		},
 		{
+			name:       "alert source removed",
+			event:      eventTypeIncidentResolved,
+			kind:       models.IncidentKindCheck,
+			resolution: ptr(models.ResolutionTypeSourceRemoved),
+			want:       MQTTStateUnknown,
+			publishes:  true,
+		},
+		{
 			name:      "degraded opens",
 			event:     eventTypeIncidentCreated,
 			kind:      models.IncidentKindDegraded,

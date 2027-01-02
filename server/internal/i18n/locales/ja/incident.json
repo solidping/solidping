@@ -23,6 +23,7 @@
     "recovered": "復旧済み",
     "checkDeleted": "チェック削除済み",
     "checkDisabled": "チェック無効化",
+    "sourceRemoved": "ソース削除",
     "escalated": "エスカレーション済み",
     "reopened": "再開済み",
     "comment": "コメント",
@@ -101,6 +102,10 @@
     "disabledTitle": "{check} が無効化されました",
     "disabledPreheader": "{check} が無効化されたため、インシデントを終了しました。",
     "disabledBody": "チェックが無効化されたため、このインシデントを終了しました。必ずしも復旧していたわけではありません。",
+    "sourceRemovedSubject": "{check} を終了しました（アラートソースが削除されました）",
+    "sourceRemovedTitle": "{check} を終了しました",
+    "sourceRemovedPreheader": "{check} のアラートソースが削除または無効化されたため、インシデントを終了しました。",
+    "sourceRemovedBody": "アラートソースが削除または無効化されたため、このインシデントを終了しました。アラートが解消したとは限りません。",
     "closedQuietBody": "必ずしも復旧していたわけではありません。",
     "textTitle": "{check} が復旧しました",
     "textBody": "{check} のインシデントは解決済みです。"

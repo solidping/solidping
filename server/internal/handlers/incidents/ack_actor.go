@@ -230,7 +230,7 @@ func (s *Service) latestAckEventPayload(
 func (s *Service) IncidentResponseWithAckActor(
 	ctx context.Context, orgSlug string, incident *models.Incident,
 ) IncidentResponse {
-	response := incidentToResponse(incident)
+	response := s.IncidentResponseFor(ctx, incident)
 
 	org, err := s.db.GetOrganizationBySlug(ctx, orgSlug)
 	if err != nil || org == nil {

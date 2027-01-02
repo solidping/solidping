@@ -23,6 +23,7 @@
     "recovered": "Recuperado",
     "checkDeleted": "Monitor excluído",
     "checkDisabled": "Monitor desativado",
+    "sourceRemoved": "Fonte removida",
     "escalated": "Escalonado",
     "reopened": "Reaberto",
     "comment": "Comentário",
@@ -101,6 +102,10 @@
     "disabledTitle": "{check} foi desativado",
     "disabledPreheader": "{check} foi desativado, por isso o incidente foi encerrado.",
     "disabledBody": "O monitor foi desativado, por isso este incidente foi encerrado. Ele não necessariamente se recuperou.",
+    "sourceRemovedSubject": "{check}: incidente encerrado, a fonte de alertas foi removida",
+    "sourceRemovedTitle": "{check} foi encerrado",
+    "sourceRemovedPreheader": "A fonte de alertas de {check} foi excluída ou desativada, por isso o incidente foi encerrado.",
+    "sourceRemovedBody": "A fonte de alertas foi excluída ou desativada, por isso este incidente foi encerrado. O alerta não terminou necessariamente.",
     "closedQuietBody": "Isso não significa que o serviço tenha se recuperado.",
     "textTitle": "{check} se recuperou",
     "textBody": "O incidente de {check} foi resolvido."
