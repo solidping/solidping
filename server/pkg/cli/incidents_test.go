@@ -62,3 +62,17 @@ func TestGetIncidentWithResponseNilParams(t *testing.T) {
 	// change silently starting to ask for them via a non-nil params value.
 	r.Nil(resp.JSON200.Check)
 }
+
+// TestGetIncidentNamesItsAlertSource: an incident another tool opened says so
+// (spec 2027-01-02-02).
+//
+//nolint:paralleltest // see runWatchCLI
+func TestGetIncidentNamesItsAlertSource(t *testing.T) {
+	uid := uuid.NewString()
+
+	out, err := runWatchCLI(t, http.StatusOK, `{"uid":"`+uid+`","state":"active","title":"Disk full",
+		"alertSource":{"uid":"`+uuid.NewString()+`","slug":"prometheus-prod","name":"Prometheus prod"}}`,
+		"incidents", "get", uid)
+	require.NoError(t, err)
+	require.Contains(t, out, "Alert Source:  Prometheus prod")
+}

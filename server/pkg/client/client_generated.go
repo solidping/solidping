@@ -306,6 +306,30 @@ func (e AdminJobStatus) Valid() bool {
 	}
 }
 
+// Defines values for AlertReceiptResult.
+const (
+	AlertReceiptResultIgnored  AlertReceiptResult = "ignored"
+	AlertReceiptResultOpened   AlertReceiptResult = "opened"
+	AlertReceiptResultResolved AlertReceiptResult = "resolved"
+	AlertReceiptResultUpdated  AlertReceiptResult = "updated"
+)
+
+// Valid indicates whether the value is a known member of the AlertReceiptResult enum.
+func (e AlertReceiptResult) Valid() bool {
+	switch e {
+	case AlertReceiptResultIgnored:
+		return true
+	case AlertReceiptResultOpened:
+		return true
+	case AlertReceiptResultResolved:
+		return true
+	case AlertReceiptResultUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AppendPublicationUpdateRequestKind.
 const (
 	AppendPublicationUpdateRequestKindIdentified    AppendPublicationUpdateRequestKind = "identified"
@@ -7760,6 +7784,44 @@ type AgentTokenList struct {
 	McpUrl    string       `json:"mcpUrl"`
 }
 
+// AlertMessage One alert group of another tool. Every field is optional.
+type AlertMessage struct {
+	// Alerts The alerts of the group. The incident keeps the first 50, with `status`, `labels`, `annotations.summary`, `startsAt` and `generatorURL`.
+	Alerts            *[]map[string]any `json:"alerts,omitempty"`
+	CommonAnnotations *map[string]any   `json:"commonAnnotations,omitempty"`
+	CommonLabels      *map[string]any   `json:"commonLabels,omitempty"`
+
+	// ExternalURL Link to the tool (http or https)
+	ExternalURL *string `json:"externalURL,omitempty"`
+
+	// GroupKey Identifier of the alert in the tool, which links its end to its start. Missing: the title.
+	GroupKey *string `json:"groupKey,omitempty"`
+
+	// Message Description of the incident, cut at 3,000 characters. Missing: `commonAnnotations.description`.
+	Message *string `json:"message,omitempty"`
+
+	// Status `resolved`, `ok` and `recovered` (any case) close the incident. Any other value, or none, is firing.
+	//
+	// Example: firing
+	Status *string `json:"status,omitempty"`
+
+	// Title Title of the incident, cut at 150 characters. Missing: `commonAnnotations.summary`, else `commonLabels.alertname`, else "Alert from <source>".
+	Title                *string        `json:"title,omitempty"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// AlertReceipt defines model for AlertReceipt.
+type AlertReceipt struct {
+	// IncidentUid Absent when `result` is `ignored`
+	IncidentUid *openapi_types.UUID `json:"incidentUid,omitempty"`
+
+	// Result `ignored`: the alert ended and no incident was open for it.
+	Result AlertReceiptResult `json:"result"`
+}
+
+// AlertReceiptResult `ignored`: the alert ended and no incident was open for it.
+type AlertReceiptResult string
+
 // AppSignInDecisionRequest defines model for AppSignInDecisionRequest.
 type AppSignInDecisionRequest struct {
 	// RequestId The `requestId` of the confirmation page's address
@@ -8110,7 +8172,7 @@ type Channel struct {
 	// ManagedBy Name of the `sp apply` manifest that owns this channel.
 	ManagedBy *string `json:"managedBy,omitempty"`
 
-	// Masked True when credential settings were masked because the caller is not an org admin: webhook URLs (`settings.webhook_url` of discord, googlechat, mattermost, msteams and slack-webhook, `settings.url` of webhook) keep only their scheme and host (`https://hooks.slack.com/…`), and webhook header values and signing secrets become `…`. Absent for admins, owners and super admins, who get the stored values.
+	// Masked True when credential settings were masked because the caller is not an org admin: webhook URLs (`settings.webhook_url` of discord, googlechat, mattermost, msteams and slack-webhook, `settings.url` of webhook) keep only their scheme and host (`https://hooks.slack.com/…`), and webhook header values, signing secrets and the token of an alert source (`settings.token` of alerts) become `…`. Absent for admins, owners and super admins, who get the stored values.
 	Masked *bool  `json:"masked,omitempty"`
 	Name   string `json:"name"`
 
@@ -8123,10 +8185,10 @@ type Channel struct {
 	// SettingsPrivateKeys Names of settings stored encrypted (values omitted)
 	SettingsPrivateKeys *[]string `json:"settingsPrivateKeys,omitempty"`
 
-	// Slug Optional per-organization-unique manifest key set by `sp apply`.
+	// Slug Optional per-organization-unique manifest key set by `sp apply`. An integration of type `alerts` always has one: it is part of the address the other tool posts to, and the server makes it from the name.
 	Slug *string `json:"slug,omitempty"`
 
-	// Type Integration type (slack, discord, webhook, email, otlp-logs, syslog, ...)
+	// Type Integration type (slack, discord, webhook, email, otlp-logs, syslog, alerts, ...)
 	Type      string             `json:"type"`
 	Uid       openapi_types.UUID `json:"uid"`
 	UpdatedAt time.Time          `json:"updatedAt"`
@@ -9282,7 +9344,10 @@ type CreateChannelRequest struct {
 	Name        string              `json:"name"`
 	Settings    *map[string]any     `json:"settings,omitempty"`
 
-	// Type Integration type (slack, discord, webhook, email, otlp-logs, syslog, ...)
+	// Slug Optional, unique in the organization (409 when taken). Omitted for an integration of type `alerts`: made from the name.
+	Slug *string `json:"slug,omitempty"`
+
+	// Type Integration type (slack, discord, webhook, email, otlp-logs, syslog, alerts, ...)
 	Type string `json:"type"`
 }
 
@@ -11276,6 +11341,13 @@ type IncidentDetail struct {
 	// **Returned by the DETAIL endpoint and by `POST .../ack` only.** The list endpoint omits it — resolving it costs a user lookup and an event lookup per incident, which a 100-row page cannot afford.
 	AcknowledgedByActor *IncidentActor `json:"acknowledgedByActor,omitempty"`
 
+	// AlertSource The alert source (integration of type `alerts`) that opened the incident, still named once deleted. Null when a check or a person opened it.
+	AlertSource *struct {
+		Name string             `json:"name"`
+		Slug string             `json:"slug"`
+		Uid  openapi_types.UUID `json:"uid"`
+	} `json:"alertSource"`
+
 	// Attachments Evidence blobs attached to this incident (spec 2026-08-21-01). Present on the DETAIL endpoint only — the list endpoint never populates it. Today the only kind is `screenshot`: the image a browser check captured when the incident opened or reopened, for checks with the browser `screenshot` option enabled. Captures are WebP (`image/webp`); read the entry's `mimeType` rather than assuming a format.
 	//
 	// **Operator-only, exactly like `details`.** Each entry carries a short-lived SIGNED download URL, so it is never serialized onto a status page or a subscriber payload.
@@ -11290,7 +11362,7 @@ type IncidentDetail struct {
 	CheckUid    *openapi_types.UUID `json:"checkUid,omitempty"`
 	Description *string             `json:"description,omitempty"`
 
-	// Details Snapshot of the failing result captured at incident open/reopen: `failure_reason` (string), `first_result` (object — resultUid/status/region/duration/periodStart/output, plus agentUid/agentName when a private location agent ran it, the name being the one at that time), and, after a relapse, `last_failure` (same shape as `first_result`).
+	// Details Snapshot of the failing result captured at incident open/reopen: `alerts`, `alertCount` and `externalUrl` on an incident of an alert source (the first 50 alerts of the group, how many it has, and the link to the tool); `failure_reason` (string), `first_result` (object — resultUid/status/region/duration/periodStart/output, plus agentUid/agentName when a private location agent ran it, the name being the one at that time), and, after a relapse, `last_failure` (same shape as `first_result`).
 	//
 	// `failureResponse` (object) is present only for HTTP checks with `capture_failure_response` enabled that failed AFTER receiving a response: what the probe saw at the incident's current onset — `url`, `statusLine`, `statusCode`, `headers` (sensitive values replaced with `[redacted]`; request headers are never captured), `body` (16 KiB cap, with `truncated` and the original `contentLength`), `contentType`, `bodyBytes`, `bodySha256`, `binary` (true when only metadata was kept), `capturedAt`, `remoteAddr` and `region`. It is overwritten on reopen, and dropped when the new onset has no capture. **This block is operator-only — it is never serialized onto a status page or a subscriber payload.**
 	Details      *map[string]any `json:"details,omitempty"`
@@ -11312,13 +11384,17 @@ type IncidentDetail struct {
 	PostmortemUpdatedBy *openapi_types.UUID `json:"postmortemUpdatedBy,omitempty"`
 
 	// Quiet True for an incident of a check with `quietIncidents` when it opened: it alerted, but it is not listed by default, not escalated and not published. Omitted when false.
-	Quiet      *bool      `json:"quiet,omitempty"`
-	ResolvedAt *time.Time `json:"resolvedAt,omitempty"`
+	Quiet *bool `json:"quiet,omitempty"`
+
+	// ResolutionType How a resolved incident closed: auto, manual, expired, escalated, disabled, check_deleted, check_disabled or source_removed (the alert source that opened it was deleted or disabled).
+	ResolutionType *string             `json:"resolutionType,omitempty"`
+	ResolvedAt     *time.Time          `json:"resolvedAt,omitempty"`
+	ResolvedBy     *openapi_types.UUID `json:"resolvedBy,omitempty"`
 
 	// Severity Declared incidents only.
 	Severity *IncidentDetailSeverity `json:"severity,omitempty"`
 
-	// Source Who opened the incident: `check` (the check pipeline, auto-resolved on recovery) or `declared` (a human, from Slack or the API; only a human resolves it).
+	// Source Who opened the incident: `check` (the check pipeline, auto-resolved on recovery) or `declared` (a human, from Slack or the API, or an alert source, then named by `alertSource`; only a person, or the source that opened it, resolves it).
 	Source    *IncidentDetailSource `json:"source,omitempty"`
 	StartedAt *time.Time            `json:"startedAt,omitempty"`
 	State     *IncidentDetailState  `json:"state,omitempty"`
@@ -11338,7 +11414,7 @@ type IncidentDetailKind string
 // IncidentDetailSeverity Declared incidents only.
 type IncidentDetailSeverity string
 
-// IncidentDetailSource Who opened the incident: `check` (the check pipeline, auto-resolved on recovery) or `declared` (a human, from Slack or the API; only a human resolves it).
+// IncidentDetailSource Who opened the incident: `check` (the check pipeline, auto-resolved on recovery) or `declared` (a human, from Slack or the API, or an alert source, then named by `alertSource`; only a person, or the source that opened it, resolves it).
 type IncidentDetailSource string
 
 // IncidentDetailState defines model for IncidentDetail.State.
@@ -16477,6 +16553,12 @@ type GetCostDistributionParams struct {
 // DownloadAgentReleaseParamsAsset defines parameters for DownloadAgentRelease.
 type DownloadAgentReleaseParamsAsset string
 
+// ReceiveAlertParams defines parameters for ReceiveAlert.
+type ReceiveAlertParams struct {
+	// Token Token of the source, when it is not in the Authorization header
+	Token *string `form:"token,omitempty" json:"token,omitempty"`
+}
+
 // StepUp2FAJSONBody defines body for StepUp2FA for application/json ContentType.
 type StepUp2FAJSONBody struct {
 	// Code A current code from the authenticator.
@@ -17230,6 +17312,9 @@ type ListIncidentsParams struct {
 	// State Filter by state (comma-separated, e.g., "active,resolved")
 	State *string `form:"state,omitempty" json:"state,omitempty"`
 
+	// IntegrationUid Only the incidents this alert source (integration of type `alerts`) opened. A value that is not a UUID answers 400 VALIDATION_ERROR.
+	IntegrationUid *openapi_types.UUID `form:"integrationUid,omitempty" json:"integrationUid,omitempty"`
+
 	// Kind Filter by incident kind, comma-separated: "check" (an outage), "degraded" (intermittence or latency) and/or "slo_burn" (an SLO error-budget burn alert), e.g. "check,degraded". Absent or empty means every kind. Any other value answers 400 VALIDATION_ERROR.
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty"`
 
@@ -17844,6 +17929,9 @@ type ImpersonateUserJSONBody struct {
 	OrgSlug *string `json:"orgSlug,omitempty"`
 }
 
+// ReceiveAlertJSONRequestBody defines body for ReceiveAlert for application/json ContentType.
+type ReceiveAlertJSONRequestBody = AlertMessage
+
 // Confirm2FAJSONRequestBody defines body for Confirm2FA for application/json ContentType.
 type Confirm2FAJSONRequestBody = Confirm2FARequest
 
@@ -18450,6 +18538,179 @@ func (a AgentDescription) MarshalJSON() ([]byte, error) {
 		object["software"], err = runtime.JSONMarshal(a.Software)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'software': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for AlertMessage. Returns the specified
+// element and whether it was found
+func (a AlertMessage) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for AlertMessage
+func (a *AlertMessage) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for AlertMessage to handle AdditionalProperties
+func (a *AlertMessage) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["alerts"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Alerts)
+		if err != nil {
+			return fmt.Errorf("error reading 'alerts': %w", err)
+		}
+		delete(object, "alerts")
+	}
+
+	if raw, found := object["commonAnnotations"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.CommonAnnotations)
+		if err != nil {
+			return fmt.Errorf("error reading 'commonAnnotations': %w", err)
+		}
+		delete(object, "commonAnnotations")
+	}
+
+	if raw, found := object["commonLabels"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.CommonLabels)
+		if err != nil {
+			return fmt.Errorf("error reading 'commonLabels': %w", err)
+		}
+		delete(object, "commonLabels")
+	}
+
+	if raw, found := object["externalURL"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.ExternalURL)
+		if err != nil {
+			return fmt.Errorf("error reading 'externalURL': %w", err)
+		}
+		delete(object, "externalURL")
+	}
+
+	if raw, found := object["groupKey"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.GroupKey)
+		if err != nil {
+			return fmt.Errorf("error reading 'groupKey': %w", err)
+		}
+		delete(object, "groupKey")
+	}
+
+	if raw, found := object["message"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Message)
+		if err != nil {
+			return fmt.Errorf("error reading 'message': %w", err)
+		}
+		delete(object, "message")
+	}
+
+	if raw, found := object["status"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["title"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Title)
+		if err != nil {
+			return fmt.Errorf("error reading 'title': %w", err)
+		}
+		delete(object, "title")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for AlertMessage to handle AdditionalProperties
+func (a AlertMessage) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Alerts != nil {
+		object["alerts"], err = runtime.JSONMarshal(a.Alerts)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'alerts': %w", err)
+		}
+	}
+
+	if a.CommonAnnotations != nil {
+		object["commonAnnotations"], err = runtime.JSONMarshal(a.CommonAnnotations)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'commonAnnotations': %w", err)
+		}
+	}
+
+	if a.CommonLabels != nil {
+		object["commonLabels"], err = runtime.JSONMarshal(a.CommonLabels)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'commonLabels': %w", err)
+		}
+	}
+
+	if a.ExternalURL != nil {
+		object["externalURL"], err = runtime.JSONMarshal(a.ExternalURL)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'externalURL': %w", err)
+		}
+	}
+
+	if a.GroupKey != nil {
+		object["groupKey"], err = runtime.JSONMarshal(a.GroupKey)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'groupKey': %w", err)
+		}
+	}
+
+	if a.Message != nil {
+		object["message"], err = runtime.JSONMarshal(a.Message)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'message': %w", err)
+		}
+	}
+
+	if a.Status != nil {
+		object["status"], err = runtime.JSONMarshal(a.Status)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'status': %w", err)
+		}
+	}
+
+	if a.Title != nil {
+		object["title"], err = runtime.JSONMarshal(a.Title)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'title': %w", err)
 		}
 	}
 
@@ -19231,6 +19492,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/agent/releases/{version}/{asset} (the `DownloadAgentRelease` operationId).
 	DownloadAgentRelease(ctx context.Context, version string, asset DownloadAgentReleaseParamsAsset, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReceiveAlertWithBody Receive an alert of another tool
+	//
+	// The address of an alert source (integration of type `alerts`). Takes the webhook payload of Alertmanager, which Grafana also sends; other tools send the same fields with a template. One message is one alert group: it opens an incident, updates the open one of the same `groupKey`, or closes it. Every field is optional, an unknown one is ignored, and so is a field of an unexpected type. The source's token is sent as `Authorization: Bearer spa_…`, or in `token` by a tool that cannot set a header. Any `Content-Type` is accepted. Not rate limited.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/alerts/{org}/{source} (the `ReceiveAlert` operationId).
+	ReceiveAlertWithBody(ctx context.Context, org OrgPath, source string, params *ReceiveAlertParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReceiveAlert Receive an alert of another tool
+	//
+	// The address of an alert source (integration of type `alerts`). Takes the webhook payload of Alertmanager, which Grafana also sends; other tools send the same fields with a template. One message is one alert group: it opens an incident, updates the open one of the same `groupKey`, or closes it. Every field is optional, an unknown one is ignored, and so is a field of an unexpected type. The source's token is sent as `Authorization: Bearer spa_…`, or in `token` by a tool that cannot set a header. Any `Content-Type` is accepted. Not rate limited.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/alerts/{org}/{source} (the `ReceiveAlert` operationId).
+	ReceiveAlert(ctx context.Context, org OrgPath, source string, params *ReceiveAlertParams, body ReceiveAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// Confirm2FAWithBody Confirm and enable TOTP two-factor authentication
 	//
@@ -21654,7 +21933,7 @@ type ClientInterface interface {
 
 	// DeclareIncidentWithBody Declare an incident
 	//
-	// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a human resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
+	// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a person, or the alert source that opened it, resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -21663,7 +21942,7 @@ type ClientInterface interface {
 
 	// DeclareIncident Declare an incident
 	//
-	// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a human resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
+	// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a person, or the alert source that opened it, resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -24477,6 +24756,44 @@ func (c *Client) RelayThroughAgent(ctx context.Context, reqEditors ...RequestEdi
 // Corresponds with GET /api/v1/agent/releases/{version}/{asset} (the `DownloadAgentRelease` operationId).
 func (c *Client) DownloadAgentRelease(ctx context.Context, version string, asset DownloadAgentReleaseParamsAsset, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDownloadAgentReleaseRequest(c.Server, version, asset)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReceiveAlertWithBody Receive an alert of another tool
+//
+// The address of an alert source (integration of type `alerts`). Takes the webhook payload of Alertmanager, which Grafana also sends; other tools send the same fields with a template. One message is one alert group: it opens an incident, updates the open one of the same `groupKey`, or closes it. Every field is optional, an unknown one is ignored, and so is a field of an unexpected type. The source's token is sent as `Authorization: Bearer spa_…`, or in `token` by a tool that cannot set a header. Any `Content-Type` is accepted. Not rate limited.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/alerts/{org}/{source} (the `ReceiveAlert` operationId).
+func (c *Client) ReceiveAlertWithBody(ctx context.Context, org OrgPath, source string, params *ReceiveAlertParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReceiveAlertRequestWithBody(c.Server, org, source, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReceiveAlert Receive an alert of another tool
+//
+// The address of an alert source (integration of type `alerts`). Takes the webhook payload of Alertmanager, which Grafana also sends; other tools send the same fields with a template. One message is one alert group: it opens an incident, updates the open one of the same `groupKey`, or closes it. Every field is optional, an unknown one is ignored, and so is a field of an unexpected type. The source's token is sent as `Authorization: Bearer spa_…`, or in `token` by a tool that cannot set a header. Any `Content-Type` is accepted. Not rate limited.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/alerts/{org}/{source} (the `ReceiveAlert` operationId).
+func (c *Client) ReceiveAlert(ctx context.Context, org OrgPath, source string, params *ReceiveAlertParams, body ReceiveAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReceiveAlertRequest(c.Server, org, source, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -29657,7 +29974,7 @@ func (c *Client) ListIncidents(ctx context.Context, org OrgPath, params *ListInc
 
 // DeclareIncidentWithBody Declare an incident
 //
-// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a human resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
+// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a person, or the alert source that opened it, resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
 //
 // Takes any type of body and a specified content type.
 //
@@ -29676,7 +29993,7 @@ func (c *Client) DeclareIncidentWithBody(ctx context.Context, org OrgPath, conte
 
 // DeclareIncident Declare an incident
 //
-// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a human resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
+// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a person, or the alert source that opened it, resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -36037,6 +36354,87 @@ func NewDownloadAgentReleaseRequest(server string, version string, asset Downloa
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewReceiveAlertRequest calls the generic ReceiveAlert builder with application/json body
+func NewReceiveAlertRequest(server string, org OrgPath, source string, params *ReceiveAlertParams, body ReceiveAlertJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReceiveAlertRequestWithBody(server, org, source, params, "application/json", bodyReader)
+}
+
+// NewReceiveAlertRequestWithBody constructs an http.Request for the ReceiveAlert method, with any body, and a specified content type
+func NewReceiveAlertRequestWithBody(server string, org OrgPath, source string, params *ReceiveAlertParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "source", source, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/alerts/" + pathParam0 + "/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Token != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "token", *params.Token, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -46401,6 +46799,18 @@ func NewListIncidentsRequest(server string, org OrgPath, params *ListIncidentsPa
 		if params.State != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IntegrationUid != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "integrationUid", *params.IntegrationUid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -59216,6 +59626,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/agent/releases/{version}/{asset} (the `DownloadAgentRelease` operationId).
 	DownloadAgentReleaseWithResponse(ctx context.Context, version string, asset DownloadAgentReleaseParamsAsset, reqEditors ...RequestEditorFn) (*DownloadAgentReleaseResult, error)
 
+	// ReceiveAlertWithBodyWithResponse Receive an alert of another tool
+	//
+	// The address of an alert source (integration of type `alerts`). Takes the webhook payload of Alertmanager, which Grafana also sends; other tools send the same fields with a template. One message is one alert group: it opens an incident, updates the open one of the same `groupKey`, or closes it. Every field is optional, an unknown one is ignored, and so is a field of an unexpected type. The source's token is sent as `Authorization: Bearer spa_…`, or in `token` by a tool that cannot set a header. Any `Content-Type` is accepted. Not rate limited.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/alerts/{org}/{source} (the `ReceiveAlert` operationId).
+	ReceiveAlertWithBodyWithResponse(ctx context.Context, org OrgPath, source string, params *ReceiveAlertParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReceiveAlertResult, error)
+
+	// ReceiveAlertWithResponse Receive an alert of another tool
+	//
+	// The address of an alert source (integration of type `alerts`). Takes the webhook payload of Alertmanager, which Grafana also sends; other tools send the same fields with a template. One message is one alert group: it opens an incident, updates the open one of the same `groupKey`, or closes it. Every field is optional, an unknown one is ignored, and so is a field of an unexpected type. The source's token is sent as `Authorization: Bearer spa_…`, or in `token` by a tool that cannot set a header. Any `Content-Type` is accepted. Not rate limited.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/alerts/{org}/{source} (the `ReceiveAlert` operationId).
+	ReceiveAlertWithResponse(ctx context.Context, org OrgPath, source string, params *ReceiveAlertParams, body ReceiveAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*ReceiveAlertResult, error)
+
 	// Confirm2FAWithBodyWithResponse Confirm and enable TOTP two-factor authentication
 	//
 	// Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). The user's other sessions are signed out. The current one now counts as having proved a second factor: use the returned `accessToken` from here on, the refresh token is unchanged. A notice email is sent to the account's address.
@@ -61892,7 +62320,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeclareIncidentWithBodyWithResponse Declare an incident
 	//
-	// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a human resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
+	// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a person, or the alert source that opened it, resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -61901,7 +62329,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeclareIncidentWithResponse Declare an incident
 	//
-	// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a human resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
+	// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a person, or the alert source that opened it, resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -65395,6 +65823,82 @@ func (r DownloadAgentReleaseResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DownloadAgentReleaseResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReceiveAlertResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AlertReceipt
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReceiveAlertResult) GetJSON200() *AlertReceipt {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReceiveAlertResult) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReceiveAlertResult) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReceiveAlertResult) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r ReceiveAlertResult) GetJSON413() *Error {
+	return r.JSON413
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ReceiveAlertResult) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r ReceiveAlertResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReceiveAlertResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReceiveAlertResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReceiveAlertResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -69275,6 +69779,8 @@ type CreateChannelResult struct {
 	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -69300,6 +69806,11 @@ func (r CreateChannelResult) GetJSON403() *Forbidden {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r CreateChannelResult) GetJSON404() *NotFound {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateChannelResult) GetJSON409() *Conflict {
+	return r.JSON409
 }
 
 // GetBody returns the raw response body bytes
@@ -69461,6 +69972,8 @@ type UpdateChannelResult struct {
 	JSON403 *Forbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -69486,6 +69999,11 @@ func (r UpdateChannelResult) GetJSON403() *Forbidden {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r UpdateChannelResult) GetJSON404() *NotFound {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r UpdateChannelResult) GetJSON409() *Conflict {
+	return r.JSON409
 }
 
 // GetBody returns the raw response body bytes
@@ -92900,6 +93418,36 @@ func (c *ClientWithResponses) DownloadAgentReleaseWithResponse(ctx context.Conte
 	return ParseDownloadAgentReleaseResult(rsp)
 }
 
+// ReceiveAlertWithBodyWithResponse Receive an alert of another tool
+//
+// The address of an alert source (integration of type `alerts`). Takes the webhook payload of Alertmanager, which Grafana also sends; other tools send the same fields with a template. One message is one alert group: it opens an incident, updates the open one of the same `groupKey`, or closes it. Every field is optional, an unknown one is ignored, and so is a field of an unexpected type. The source's token is sent as `Authorization: Bearer spa_…`, or in `token` by a tool that cannot set a header. Any `Content-Type` is accepted. Not rate limited.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/alerts/{org}/{source} (the `ReceiveAlert` operationId).
+func (c *ClientWithResponses) ReceiveAlertWithBodyWithResponse(ctx context.Context, org OrgPath, source string, params *ReceiveAlertParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReceiveAlertResult, error) {
+	rsp, err := c.ReceiveAlertWithBody(ctx, org, source, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReceiveAlertResult(rsp)
+}
+
+// ReceiveAlertWithResponse Receive an alert of another tool
+//
+// The address of an alert source (integration of type `alerts`). Takes the webhook payload of Alertmanager, which Grafana also sends; other tools send the same fields with a template. One message is one alert group: it opens an incident, updates the open one of the same `groupKey`, or closes it. Every field is optional, an unknown one is ignored, and so is a field of an unexpected type. The source's token is sent as `Authorization: Bearer spa_…`, or in `token` by a tool that cannot set a header. Any `Content-Type` is accepted. Not rate limited.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/alerts/{org}/{source} (the `ReceiveAlert` operationId).
+func (c *ClientWithResponses) ReceiveAlertWithResponse(ctx context.Context, org OrgPath, source string, params *ReceiveAlertParams, body ReceiveAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*ReceiveAlertResult, error) {
+	rsp, err := c.ReceiveAlert(ctx, org, source, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReceiveAlertResult(rsp)
+}
+
 // Confirm2FAWithBodyWithResponse Confirm and enable TOTP two-factor authentication
 //
 // Checks a code from the authenticator against the pending secret and enables two-factor authentication. Returns the recovery codes, once. `setupToken` must be the one `/api/v1/auth/2fa/setup` returned with that secret (it expires after 10 minutes). The user's other sessions are signed out. The current one now counts as having proved a second factor: use the returned `accessToken` from here on, the refresh token is unchanged. A notice email is sent to the account's address.
@@ -97225,7 +97773,7 @@ func (c *ClientWithResponses) ListIncidentsWithResponse(ctx context.Context, org
 
 // DeclareIncidentWithBodyWithResponse Declare an incident
 //
-// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a human resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
+// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a person, or the alert source that opened it, resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -97240,7 +97788,7 @@ func (c *ClientWithResponses) DeclareIncidentWithBodyWithResponse(ctx context.Co
 
 // DeclareIncidentWithResponse Declare an incident
 //
-// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a human resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
+// Opens an incident that no check failure produced ("payments are slow, customers complain"), with `source: declared`. It may cover any number of checks and check groups (at most 50 in total), or none. The check pipeline never matches, bumps or auto-resolves a declared incident: only a person, or the alert source that opened it, resolves it. While it is open, the checks it covers (directly, or as members of a covered group, resolved live) still open their own incidents, attached to it (`causedByIncidentUid`) and suppressed (`pagingSuppressed`): they do not page. Their incidents already open are attached too. When it resolves, an attached check that recovered is detached silently and one still failing pages. It emits `incident.created` with the caller as actor (payload `targets`) and notifies the union of the covered checks' channels, or the org's default channels when there are none. Escalation follows the one target's policy, or the org default with several targets.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -102623,6 +103171,67 @@ func ParseDownloadAgentReleaseResult(rsp *http.Response) (*DownloadAgentReleaseR
 	return response, nil
 }
 
+// ParseReceiveAlertResult parses an HTTP response from a ReceiveAlertWithResponse call
+func ParseReceiveAlertResult(rsp *http.Response) (*ReceiveAlertResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReceiveAlertResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AlertReceipt
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseConfirm2FAResult parses an HTTP response from a Confirm2FAWithResponse call
 func ParseConfirm2FAResult(rsp *http.Response) (*Confirm2FAResult, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -105485,6 +106094,13 @@ func ParseCreateChannelResult(rsp *http.Response) (*CreateChannelResult, error) 
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	}
 
 	return response, nil
@@ -105628,6 +106244,13 @@ func ParseUpdateChannelResult(rsp *http.Response) (*UpdateChannelResult, error) 
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

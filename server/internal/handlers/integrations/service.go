@@ -225,6 +225,8 @@ type Service struct {
 	// JobContext (webhook, discord, …).
 	registry  *services.Registry
 	appConfig *config.Config
+	// alertSourceCloser closes the incidents of a removed alert source.
+	alertSourceCloser AlertSourceCloser
 	// discordGuard decides which channels a Discord integration may point at.
 	discordGuard *discord.DestinationGuard
 	// slackIdentityClient builds the Slack lookup client used by the member
@@ -517,12 +519,15 @@ func (s *Service) GetIntegration(
 	return resp, nil
 }
 
-// decorateSecrets surfaces the webhook signing secrets, and the sealed header
-// names of the types that have some, on a response.
+// decorateSecrets surfaces the webhook signing secrets, the token of an alert
+// source, and the sealed header names of the types that have some, on a
+// response.
 func (s *Service) decorateSecrets(ctx context.Context, conn *models.Integration, resp *IntegrationResponse) error {
 	switch {
 	case conn.Type == models.ConnectionTypeWebhook:
 		return s.injectSigningSecrets(ctx, conn, resp)
+	case conn.Type == models.ConnectionTypeAlerts:
+		return s.injectAlertToken(ctx, conn, resp)
 	case hasSecretHeaders(conn.Type):
 		return s.attachSecretHeaderNames(ctx, conn, resp)
 	default:
@@ -602,6 +607,10 @@ func (s *Service) CreateIntegration(
 		return nil, err
 	}
 
+	if err := s.validateAlertSourcePolicy(ctx, connType, org.UID, req.Settings, nil); err != nil {
+		return nil, err
+	}
+
 	conn := models.NewIntegration(org.UID, connType, req.Name)
 	conn.Slug = req.Slug
 	conn.ManagedBy = req.ManagedBy
@@ -626,26 +635,11 @@ func (s *Service) CreateIntegration(
 		return nil, err
 	}
 
-	if err := s.db.CreateChannel(ctx, conn); err != nil {
+	if err := s.createChannel(ctx, conn); err != nil {
 		return nil, err
 	}
 
-	activation.Emit(ctx, s.db, org.UID,
-		models.EventTypeOrgActivationFirstNotificationConfigured,
-		activation.SourceAPI, "", models.JSONMap{
-			"channel_uid":  conn.UID,
-			"channel_name": conn.Name,
-			"channel_type": string(conn.Type),
-		})
-
-	// Record what KIND of integration was wired up, never its settings — a
-	// connection's settings are exactly where the bot tokens, webhook URLs and
-	// Twilio auth tokens live.
-	audit.Record(ctx, s.db, org.UID, models.EventTypeIntegrationCreated,
-		auditTarget(conn), models.JSONMap{
-			auditKeyIntegrationType: string(conn.Type),
-			"enabled":               conn.Enabled,
-		})
+	s.recordChannelCreated(ctx, conn)
 
 	if err := s.applyAuditStream(ctx, conn, req.AuditStream); err != nil {
 		return nil, err
@@ -664,6 +658,30 @@ func (s *Service) CreateIntegration(
 	return resp, nil
 }
 
+// recordChannelCreated writes the activation milestone and the audit event of a
+// new integration.
+func (s *Service) recordChannelCreated(ctx context.Context, conn *models.Integration) {
+	// An alert source notifies nobody: it is not a configured notification.
+	if !models.CapabilitiesFor(conn.Type).CanReceiveAlerts {
+		activation.Emit(ctx, s.db, conn.OrganizationUID,
+			models.EventTypeOrgActivationFirstNotificationConfigured,
+			activation.SourceAPI, "", models.JSONMap{
+				"channel_uid":  conn.UID,
+				"channel_name": conn.Name,
+				"channel_type": string(conn.Type),
+			})
+	}
+
+	// Record what KIND of integration was wired up, never its settings — a
+	// connection's settings are exactly where the bot tokens, webhook URLs and
+	// Twilio auth tokens live.
+	audit.Record(ctx, s.db, conn.OrganizationUID, models.EventTypeIntegrationCreated,
+		auditTarget(conn), models.JSONMap{
+			auditKeyIntegrationType: string(conn.Type),
+			"enabled":               conn.Enabled,
+		})
+}
+
 // prepareCreateSettings readies the settings of a new integration: a webhook
 // always gets a signing secret, so the first delivery is signed without an
 // auto-generation round-trip; webhook and otlp-logs secret headers are
@@ -677,6 +695,8 @@ func prepareCreateSettings(connType models.ConnectionType, settings models.JSONM
 		settings, err = prepareWebhookCreateSettings(settings)
 	case models.ConnectionTypeOTLPLogs:
 		settings, err = prepareOTLPCreateSettings(settings)
+	case models.ConnectionTypeAlerts:
+		settings = prepareAlertSourceCreateSettings(settings)
 	case models.ConnectionTypeWaha:
 		normalized, wErr := notifications.NormalizeWahaSettings(settings)
 		if wErr != nil {
@@ -712,6 +732,10 @@ func (s *Service) validateCreate(
 	}
 
 	if err := checkDefaultAllowed(connType, req.IsDefault); err != nil {
+		return err
+	}
+
+	if err := validateAlertSourceSlug(connType, req.Slug); err != nil {
 		return err
 	}
 
@@ -797,6 +821,7 @@ var validConnectionTypes = map[models.ConnectionType]bool{
 	models.ConnectionTypeTelegramBot:  true,
 	models.ConnectionTypeOTLPLogs:     true,
 	models.ConnectionTypeSyslog:       true,
+	models.ConnectionTypeAlerts:       true,
 }
 
 // validateConnectionType checks the type is known and, for types with per-type
@@ -1566,16 +1591,8 @@ func (s *Service) UpdateIntegration(
 		return nil, ErrConnectionNotFound
 	}
 
-	if policyErr := s.checkTypePolicy(conn.Type); policyErr != nil {
-		return nil, policyErr
-	}
-
-	if streamErr := validateAuditStreamRequest(conn.Type, req.AuditStream); streamErr != nil {
-		return nil, streamErr
-	}
-
-	if defaultErr := checkDefaultAllowed(conn.Type, req.IsDefault); defaultErr != nil {
-		return nil, defaultErr
+	if validErr := s.validateUpdate(conn.Type, &req); validErr != nil {
+		return nil, validErr
 	}
 
 	update := &models.IntegrationUpdate{
@@ -1593,6 +1610,10 @@ func (s *Service) UpdateIntegration(
 	}
 
 	if updateErr := s.db.UpdateChannel(ctx, connectionUID, update); updateErr != nil {
+		if req.Slug != nil && db.IsUniqueViolation(updateErr) {
+			return nil, ErrSlugConflict
+		}
+
 		return nil, updateErr
 	}
 
@@ -1603,6 +1624,24 @@ func (s *Service) UpdateIntegration(
 	}
 
 	return s.afterUpdate(ctx, org.UID, conn, updated, &req)
+}
+
+// validateUpdate checks the parts of an update that need neither the stored
+// settings nor the database.
+func (s *Service) validateUpdate(connType models.ConnectionType, req *UpdateIntegrationRequest) error {
+	if err := s.checkTypePolicy(connType); err != nil {
+		return err
+	}
+
+	if err := validateAuditStreamRequest(connType, req.AuditStream); err != nil {
+		return err
+	}
+
+	if err := checkDefaultAllowed(connType, req.IsDefault); err != nil {
+		return err
+	}
+
+	return validateAlertSourceSlug(connType, req.Slug)
 }
 
 // afterUpdate records an integration edit, follows it with the audit stream
@@ -1635,6 +1674,14 @@ func (s *Service) afterUpdate(
 
 	if err := s.onIntegrationUpdated(ctx, before, updated, eventAt); err != nil {
 		return nil, err
+	}
+
+	// Not only on the transition: a call repeated after a failure must close
+	// what the first one left open.
+	if !updated.Enabled {
+		if err := s.closeAlertSourceIncidents(ctx, updated); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := s.applyAuditStream(ctx, updated, req.AuditStream); err != nil {
@@ -1773,6 +1820,10 @@ func (s *Service) applyUpdateSettings(
 
 	secrets := credentials.ConnectionSecretFields(conn.Type)
 	merged := credentials.MergePatch(existing, reqSettings, secrets)
+
+	if vErr := s.validateAlertSourcePolicy(ctx, conn.Type, conn.OrganizationUID, merged, existing); vErr != nil {
+		return vErr
+	}
 
 	if vErr := validateWebhookMerged(conn.Type, merged); vErr != nil {
 		return vErr
@@ -1929,6 +1980,11 @@ func restoreServerOwnedSettings(connType models.ConnectionType, existing, merged
 		return nil
 	case models.ConnectionTypeDiscord:
 		restoreServerOwnedFields(discordServerOwnedKeys, existing, merged)
+
+		return nil
+	case models.ConnectionTypeAlerts:
+		// The server makes the token: a PATCH neither sets nor clears it.
+		restoreServerOwnedFields([]string{SettingsKeyAlertToken}, existing, merged)
 
 		return nil
 	default:
@@ -2321,6 +2377,10 @@ func (s *Service) DeleteIntegration(ctx context.Context, orgSlug, connectionUID 
 		if err := s.agentRemover.RemoveForIntegration(ctx, conn); err != nil {
 			return fmt.Errorf("remove the agent of the integration: %w", err)
 		}
+	}
+
+	if err := s.closeAlertSourceIncidents(ctx, conn); err != nil {
+		return err
 	}
 
 	eventAt := time.Now()

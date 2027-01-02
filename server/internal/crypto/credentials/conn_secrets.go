@@ -92,6 +92,9 @@ var connectionSecretFields = map[models.ConnectionType][]string{
 	// URL, the auth mode, the API key header name and the instructions stay
 	// public so the dashboard can render them on the edit form.
 	models.ConnectionTypeA2A: {secretKeyToken, "api_key_value"},
+	// Alert source: the token the other tool sends with its alerts. The
+	// escalation policy UID stays public.
+	models.ConnectionTypeAlerts: {secretKeyToken},
 }
 
 // ConnectionSecretFields returns the secret keys for a connection type.

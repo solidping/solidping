@@ -61,6 +61,7 @@ import (
 	"github.com/fclairamb/solidping/server/internal/handlers/agenttasks"
 	"github.com/fclairamb/solidping/server/internal/handlers/agentws"
 	aichecksapi "github.com/fclairamb/solidping/server/internal/handlers/aichecks"
+	"github.com/fclairamb/solidping/server/internal/handlers/alerts"
 	"github.com/fclairamb/solidping/server/internal/handlers/apnsrelay"
 	"github.com/fclairamb/solidping/server/internal/handlers/attachments"
 	"github.com/fclairamb/solidping/server/internal/handlers/auth"
@@ -2378,6 +2379,13 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	// and scoped tokens, deleted with the integration.
 	agentsService := aiagents.NewService(s.dbService, s.authService, s.config.Server.BaseURL)
 	integrationsService.SetAgentRemover(agentsService)
+
+	// Alert sources (spec 2027-01-02-02): the public address other tools post
+	// their alerts to. Like the heartbeats: token-based auth, previous
+	// organization slugs, no rate limit.
+	integrationsService.SetAlertSourceCloser(incidentsService)
+	alertsHandler := alerts.NewHandler(s.dbService, integrationsService, incidentsService, s.config)
+	publicOrgAPI.POST("/alerts/:org/:source", alertsHandler.Receive)
 	agentsHandler := aiagents.NewHandler(agentsService, s.config)
 	//
 	// Every write is admin-only (GHSA-jccr-gw48-wq9m): a `user` who could
