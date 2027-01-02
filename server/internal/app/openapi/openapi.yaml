@@ -17759,7 +17759,9 @@ components:
             - SSO_SESSION_LIMITED
         detail:
           type: string
-          description: Detailed error explanation
+          description: >
+            Detailed error explanation. Absent from a `500` answer: the error is
+            in the log of the server.
         provider:
           allOf:
             - $ref: "#/components/schemas/AuthProvider"

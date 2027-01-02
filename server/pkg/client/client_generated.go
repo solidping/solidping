@@ -10594,7 +10594,7 @@ type Error struct {
 	// Code Machine-readable error code
 	Code ErrorCode `json:"code"`
 
-	// Detail Detailed error explanation
+	// Detail Detailed error explanation. Absent from a `500` answer: the error is in the log of the server.
 	Detail *string `json:"detail,omitempty"`
 
 	// Fields Field-level validation errors (present for VALIDATION_ERROR)
@@ -14352,7 +14352,7 @@ type SecondFactorRefusal struct {
 	// Code Machine-readable error code
 	Code SecondFactorRefusalCode `json:"code"`
 
-	// Detail Detailed error explanation
+	// Detail Detailed error explanation. Absent from a `500` answer: the error is in the log of the server.
 	Detail *string `json:"detail,omitempty"`
 
 	// Fields Field-level validation errors (present for VALIDATION_ERROR)
