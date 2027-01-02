@@ -11,6 +11,7 @@ are about to trust it, read the next two sections and stop.
 | **Postgres** | `make test-postgres` | Yes — `backend-postgres` job | Every `*_postgres_test.go` + every other `testing.Short()`-guarded suite. Embedded PostgreSQL, 3 shards by package (`scripts/go-test-shard.sh`). |
 | **Upgrade** | `make test-upgrade` | When the change touches the database, the configuration, encryption, `main.go` or `go.mod`; always on the release PR | Boots a released image, then HEAD on the database it left. See below. |
 | **Slow** | `make test-slow` (`-tags slowtests`) | **No** — nightly only | Live WHOIS/RDAP, a live TLS dial, and the Pebble ACME suite (Docker). |
+| **Fuzz** | `make fuzz` | **No**, nightly only (a PR replays the saved inputs) | The parsers that read bytes from a check target, an agent, a device or an import file. See below. |
 | **E2E** | `cd web/dash0 && bun run test:e2e` | Yes — `e2e-tests` job | Playwright against a built binary + a Postgres service container. See [e2e-ci.md](e2e-ci.md). |
 
 ## Why the layers exist
@@ -212,6 +213,23 @@ Note: `internal/db/postgres/support_inbox_migration_postgres_test.go` mentions
 `testcontainers` in a comment but does **not** use it — it is a pure text
 assertion over a shipped `.sql` file, needs nothing, and deliberately stays in
 the PR layer.
+
+## The fuzz layer
+
+A `fuzz_test.go` sits next to each parser that reads bytes somebody else controls: the answers of
+check targets, the relay protocol, heartbeat lines, import files. `scripts/fuzz.sh` runs every
+`func Fuzz...` in turn.
+
+- One package: `FUZZ_TIME=5m scripts/fuzz.sh ./internal/relay`.
+- A failure writes its input to `testdata/fuzz/<target>/` in the package. Commit that file with the
+  fix: `go test` replays it from then on. In CI it is in the `fuzz-failures` artifact.
+- A panic in a goroutine the checker starts ends the whole worker. Handle such a finding as a
+  security report (`SECURITY.md`), not as a public issue with the input in it.
+- Assert something: a result that decodes and encodes back to itself, a bound, a second way to
+  compute the answer. Without an assertion, only a panic is found.
+- Keep the seeds valid documents: mutations start from them.
+- A `fuzz_test.go` uses no helper of another test file, and calls only `f.Add` and `f.Fuzz` on `f`: OSS-Fuzz
+  builds these files alone, with its own engine.
 
 ## Adding a test — which layer?
 

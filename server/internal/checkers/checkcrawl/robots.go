@@ -125,13 +125,16 @@ func globMatch(pattern, path string, anchored bool) bool {
 	pos := 0
 
 	for i, part := range parts {
-		switch i {
-		case 0:
+		switch {
+		case i == 0:
 			if !strings.HasPrefix(path, part) {
 				return false
 			}
 
 			pos = len(part)
+		case anchored && i == len(parts)-1:
+			// The end anchor wants the last occurrence, not the first one.
+			return strings.HasSuffix(path[pos:], part)
 		default:
 			idx := strings.Index(path[pos:], part)
 			if idx < 0 {
@@ -142,9 +145,5 @@ func globMatch(pattern, path string, anchored bool) bool {
 		}
 	}
 
-	if !anchored {
-		return true
-	}
-
-	return pos == len(path) || (len(parts) > 1 && parts[len(parts)-1] == "")
+	return !anchored || pos == len(path)
 }
