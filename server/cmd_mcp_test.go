@@ -33,7 +33,9 @@ import (
 const mcpStdioHelperEnv = "MCP_STDIO_TEST_HELPER_ARGS"
 
 // mcpStdioTimeout bounds one child run: a boot, a few requests, a shutdown.
-const mcpStdioTimeout = 2 * time.Minute
+// It is only an upper bound: building a new SQLite database under the race
+// detector takes minutes on a loaded CI runner.
+const mcpStdioTimeout = 10 * time.Minute
 
 // TestMain lets a child process of the test binary be `solidping mcp --stdio`
 // before the testing package prints anything on stdout: a test function
