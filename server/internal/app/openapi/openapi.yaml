@@ -12558,7 +12558,9 @@ paths:
         authenticated caller (or to `recipient`). It answers at once with the job
         uid. It never fans out to the schedule's recipient list. Returns 409
         instead of 202 when the resolved recipient is on the organization's
-        suppression list, since nothing is queued in that case.
+        suppression list, since nothing is queued in that case. At most 20
+        tests per hour are queued for an organization, and 3 per hour for an
+        address that is not the caller's, all organizations together.
       operationId: testReportSchedule
       security:
         - bearerAuth: []
@@ -12594,6 +12596,19 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          description: >-
+            `RATE_LIMITED`: too many test reports in the last hour for the
+            organization or for this address. Nothing is queued.
+          headers:
+            Retry-After:
+              description: Seconds until a test is accepted again.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/orgs/{org}/maintenance-windows:
     get:
