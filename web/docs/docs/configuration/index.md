@@ -5,6 +5,12 @@ title: Overview
 
 # Configuration
 
+:::info Hosted or self-hosted?
+The environment variables and the configuration file are for **your own server**. On
+**solidping.io**, we manage them. To set up your alerts there, start with
+[Notifications](./notifications.md).
+:::
+
 SolidPing is configured primarily through environment variables. All environment variables use the `SP_` prefix. Configuration uses hierarchical precedence: **Environment variables** > `config.local.yml` > `config.yml` > defaults.
 
 ## Configuration Methods

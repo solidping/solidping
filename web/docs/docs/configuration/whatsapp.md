@@ -15,11 +15,22 @@ world. It sits alongside SMS and voice as a **direct channel**: a user verifies
 their own number, and severities can route to it with the `whatsapp` channel
 token.
 
+:::info Hosted or self-hosted?
+- **On solidping.io**, we run the WhatsApp account. You need no Meta account:
+  [add your number](#step-4--users-add-their-numbers), then
+  [choose the severities](#step-5--route-severities-to-whatsapp) that reach it.
+  Each plan has a [monthly allowance](#quotas-and-runaway-protection).
+- **On your own server**, you need your own WhatsApp Business Account. Start with
+  the [prerequisites](#prerequisites) and follow every step.
+
+The sections marked *(self-hosted)* are only for the person who runs the server.
+:::
+
 ## How it works
 
-- **One WhatsApp Business Account (WABA) per installation.** The credentials are
-  instance-level, exactly like SMTP — not per organization. A SaaS deployment
-  supplies one set; a self-hoster supplies their own. No code path differs.
+- **One WhatsApp Business Account (WABA) per server.** Every organization of a
+  SolidPing server shares it. The operator of the server sets it up once, like
+  SMTP.
 - **Users opt in per number.** A user adds a WhatsApp contact under
   **Account → Notifications** and completes a code round-trip. That verification
   is both the reachability proof and Meta's required record of consent to
@@ -32,7 +43,7 @@ token.
 - **Delivery statuses come back over a webhook**, so the notification history
   shows `sent` → `delivered` → `read`, or a failure with Meta's reason.
 
-## Prerequisites
+## Prerequisites (self-hosted) {#prerequisites}
 
 You need, on Meta's side:
 
@@ -56,7 +67,7 @@ missing, paused or disabled, the send is recorded as a handled delivery failure
 next step — it never crashes the server.
 :::
 
-## Step 1 — Create the templates
+## Step 1 — Create the templates (self-hosted) {#step-1--create-the-templates}
 
 Create both templates in **WhatsApp Manager → Message templates**, in the
 language you configure as `template_language` (default `en`).
@@ -271,7 +282,7 @@ send-side representation for copy-code buttons, not a mismatch.
 
 Both names are configurable if your WABA already uses a naming convention.
 
-## Step 2 — Configure SolidPing
+## Step 2 — Configure SolidPing (self-hosted) {#step-2--configure-solidping}
 
 All settings are environment variables (or the equivalent `whatsapp:` block in
 the config file). **`SP_WHATSAPP_ACCESS_TOKEN` and `SP_WHATSAPP_APP_SECRET` are
@@ -333,7 +344,7 @@ an outage.
 egress proxy, and pointing a staging installation at a fake Graph API for
 end-to-end testing. Leave it empty in production.
 
-## Step 3 — Subscribe the webhook
+## Step 3 — Subscribe the webhook (self-hosted) {#step-3--subscribe-the-webhook}
 
 Delivery statuses and inbound replies arrive at:
 

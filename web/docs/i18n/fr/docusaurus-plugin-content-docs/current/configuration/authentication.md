@@ -301,6 +301,13 @@ Quiconque peut lancer cette commande a déjà accès au serveur et à sa base de
 
 ## Fournisseurs OAuth {#oauth-providers}
 
+:::info Service hébergé ou auto-hébergé ?
+Sur **solidping.io**, les boutons de connexion sont déjà configurés : il n'y a pas de
+client ID à créer. Pour vous connecter avec le fournisseur de votre entreprise, voir
+[Authentification unique](./identity-provider.md). La configuration ci-dessous concerne
+**votre propre serveur**.
+:::
+
 SolidPing prend en charge l'authentification OAuth2 avec les principaux fournisseurs d'identité. Définissez à la fois `_CLIENT_ID` et `_CLIENT_SECRET` pour activer chaque fournisseur.
 
 ### Google {#google}
@@ -506,8 +513,8 @@ SP_TELEGRAM_LOGIN_ENABLED=true
 **Configuration :**
 1. Dans Telegram, ouvrez [@BotFather](https://t.me/BotFather), envoyez `/setdomain`,
    choisissez le bot et saisissez l'hôte de `SP_BASE_URL` (par exemple
-   `solidping.acme.example`). Un bot a un seul domaine, donc dev et prod utilisent
-   chacun leur propre bot, comme ils le font déjà pour les alertes.
+   `solidping.acme.example`). Un bot a un seul domaine : si vous utilisez
+   plusieurs serveurs SolidPing, chacun a besoin de son propre bot.
 2. Définissez `SP_TELEGRAM_LOGIN_ENABLED=true` et redémarrez. Le bouton
    **Telegram** apparaît alors sur la page de connexion.
 

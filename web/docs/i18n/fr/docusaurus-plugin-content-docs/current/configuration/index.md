@@ -5,6 +5,12 @@ title: Vue d'ensemble
 
 # Configuration
 
+:::info Service hébergé ou auto-hébergé ?
+Les variables d'environnement et le fichier de configuration concernent **votre propre
+serveur**. Sur **solidping.io**, nous les gérons. Pour y configurer vos alertes, commencez
+par les [Notifications](./notifications.md).
+:::
+
 SolidPing se configure principalement par des variables d'environnement. Toutes les variables d'environnement utilisent le préfixe `SP_`. La configuration suit une précédence hiérarchique : **variables d'environnement** > `config.local.yml` > `config.yml` > valeurs par défaut.
 
 ## Méthodes de configuration {#configuration-methods}

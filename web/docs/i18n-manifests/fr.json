@@ -16,7 +16,7 @@
     },
     "configuration/authentication.md": {
       "sourceHash": "sha256:af80efdc8e7a89cbb7e7705e8d05403d6f5ecf3a916878eaaa30d08638e48fd6",
-      "translatedHash": "sha256:696d135a8cf70f2a599fae084403d9d35fa65e984c79693f61498884e12686b7"
+      "translatedHash": "sha256:4897cc9f8552e8eb288311914301fa9f8d314fc4d11c06851a04926bd5a78c1d"
     },
     "configuration/data-retention.md": {
       "sourceHash": "sha256:5322362a045d267d65732700bb3180fe8393df14b4912a33e44e9b0deb309e62",
@@ -40,11 +40,11 @@
     },
     "configuration/index.md": {
       "sourceHash": "sha256:a98bc78da66a02525baa37dcb25e4033dc092fda0d80c05746782d4adba0176a",
-      "translatedHash": "sha256:35cc8c185fef5be23b2d92e00253857baf188e78480fe2550dfb3c180bc5f1bb"
+      "translatedHash": "sha256:a537ef4fb0560196c161ddb8e76c6ad6ed804f6d318a9cf5b30d8eadc09ec588"
     },
     "configuration/notifications.md": {
       "sourceHash": "sha256:17196c7a81c4317275dc49ae3f9a95e0b66313d20bef9becf77d3491a7ff1308",
-      "translatedHash": "sha256:56056108abb68d5a8d705be532b58f9fd81c9126ea6484700042924786db5262"
+      "translatedHash": "sha256:9642d82bce15e758d0d146730882445378b5bdbc521fa11c82469a34faa8aa72"
     },
     "configuration/operator-notifications.md": {
       "sourceHash": "sha256:120b53c7b1e3a9c7d052bdaeb3f65ea2c2fbb7b68839330b6c9a8d12be54fbbd",
@@ -71,20 +71,20 @@
       "translatedHash": "sha256:323a1e0924055a9495dc762e0cb968faa9b1dd114d870886b1b036ca69807fa0"
     },
     "configuration/sms.md": {
-      "sourceHash": "sha256:d47155d2af02079f9fcc79ee3fa1e757dbbdeb228b8c1fe250d217217bd6d9b8",
-      "translatedHash": "sha256:0ef397e6f2f0ecb4ae277af2311e683877690b839584c76c4b15e91a6b078c2d"
+      "sourceHash": "sha256:7fdbe5d49d911eec7f119842b701a2ddd95c06e970e877c16168cb2486fea695",
+      "translatedHash": "sha256:cf154b54e6693d68de7ba25ef54395a836a997524f5982e76438dfbcca3feedf"
     },
     "configuration/telegram.md": {
-      "sourceHash": "sha256:2e90bc23c3b51e824eabd44fe485c068d7b999f709a7d9e0d374e1188e8f3fdf",
-      "translatedHash": "sha256:d6c6ab0f4c7d10fa5528e6c69a22e93499302a331b9b9098eff1ea538758b665"
+      "sourceHash": "sha256:51e9b2c8e3f5a5e780743c78811dfe954a1c41b4c6fc93a81b99839fe829a2e5",
+      "translatedHash": "sha256:591c07b27cc212fea15c1bab49854395df371abd61358e77aca15ad5a491a021"
     },
     "configuration/usage-ping.md": {
       "sourceHash": "sha256:1c19fa1a579e165f73ec1e8e47e4d195a87cc47a526c6ad213b2c100c1c77528",
       "translatedHash": "sha256:969a6733a8abd20ad796ba3b056aea762193f241cae0a03dc903a15b26e2c5e0"
     },
     "configuration/whatsapp.md": {
-      "sourceHash": "sha256:3ab10abfddbabf2229b56f97a49b54100ddb9af372a7f74057833042fa03a52e",
-      "translatedHash": "sha256:f593af2a421c19b6af2cce12e1bd5656b6982725c21ef40c95a45cade022e510"
+      "sourceHash": "sha256:9041367e5ac2249b74f3fc60181626f3eb00166c8496c3b8b61435c3f3795da6",
+      "translatedHash": "sha256:eb47189e28b4741791a7b3b89c3d83cc920ddb4c734e60b74d697944f8f185bf"
     },
     "configuration/worker-sizing.md": {
       "sourceHash": "sha256:b50d9a0a2f2f7988091179a14658993f91454cb0c40857509ef4f0e048354ae4",

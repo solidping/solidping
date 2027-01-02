@@ -13,11 +13,20 @@ Telegram sits alongside SMS, voice and WhatsApp as a **direct channel**: a user
 connects their own chat, and severities route to it with the `telegram` channel
 token.
 
+:::info Hosted or self-hosted?
+- **On solidping.io**, we run the bot. There is nothing to create or configure:
+  [connect your chat](#step-4--users-connect-their-chats), then
+  [choose the severities](#step-5--route-severities-to-telegram) that reach it.
+- **On your own server**, you create the bot first. Follow steps 1 to 3, then
+  your users connect their chats.
+
+The sections marked *(self-hosted)* are only for the person who runs the server.
+:::
+
 ## How it works
 
-- **One bot per installation.** The credentials are instance-level, exactly like
-  SMTP — not per organization. A SaaS deployment supplies one set; a self-hoster
-  supplies their own. No code path differs.
+- **One bot per server.** Every organization of a SolidPing server shares its
+  bot. The operator of the server sets it up once, like SMTP.
 - **Users connect, they do not verify.** A user clicks **Connect Telegram** under
   **Account → Notifications**, which opens `t.me/<yourbot>?start=<token>` and
   they press **Start**. That is it — there is no code to type. Pressing Start
@@ -36,14 +45,7 @@ token.
   `/incidents`, `/ack`, `/incident`, `/help`) cover the read paths and the
   fallback — see [In-chat commands](#in-chat-commands).
 
-## Step 1 — Create the bots with @BotFather
-
-:::caution You need TWO bots: one for dev, one for production
-A Telegram bot can hold exactly **one** webhook URL. Pointing your production
-bot at a staging host silently breaks production alerting, and there is no way
-to have both at once. The dev/prod split is a platform constraint, not a
-convention — create `YourApp` and `YourApp (dev)` up front.
-:::
+## Step 1 — Create the bot with @BotFather (self-hosted) {#step-1--create-the-bots-with-botfather}
 
 Talk to [@BotFather](https://t.me/BotFather) and run:
 
@@ -68,7 +70,14 @@ per-user direct messages. Group routing is a plausible later addition, and
 leaving it on means adding it would be additive rather than a breaking
 re-registration of the bot.
 
-## Step 2 — Configure SolidPing
+:::note Several SolidPing servers
+One bot is enough for one server. If you decide to run several SolidPing servers
+(a test server next to your main one, for example), create one bot for each. A
+Telegram bot has a single webhook URL, and each server registers its own when it
+starts: with a shared bot, the last server started receives all the messages.
+:::
+
+## Step 2 — Configure SolidPing (self-hosted) {#step-2--configure-solidping}
 
 **A bot token is all you need.** Everything else SolidPing works out for
 itself on its first boot and remembers.
@@ -218,7 +227,7 @@ somebody else, so the incident timeline additionally records
 `via Telegram (<first name>)`. A full Telegram-user → org-member mapping is not
 implemented yet.
 
-## Step 3 — Register the webhook
+## Step 3 — Register the webhook (self-hosted) {#step-3--register-the-webhook}
 
 Inbound updates (the commands, the Acknowledge button, block notifications)
 arrive at:
@@ -306,8 +315,8 @@ email address is.
 
 ## Sign in with Telegram
 
-Once a user has connected their chat, the same bot can sign them in. Set the
-bot's domain with @BotFather `/setdomain`, then `SP_TELEGRAM_LOGIN_ENABLED=true`.
+Once a user has connected their chat, the same bot can sign them in. On your own
+server, set the bot's domain with @BotFather `/setdomain`, then `SP_TELEGRAM_LOGIN_ENABLED=true`.
 See [Authentication](authentication.md#telegram).
 
 Enabling sign-in also makes every Telegram chat users already connected a way

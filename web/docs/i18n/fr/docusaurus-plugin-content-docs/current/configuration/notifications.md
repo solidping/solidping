@@ -10,32 +10,60 @@ quand des incidents surviennent.
 
 ## Canaux pris en charge {#supported-channels}
 
-| Canal | Statut | Configuration |
-|---------|--------|---------------|
-| [Slack](#slack) | Disponible | Intégration OAuth |
-| [Slack (webhook)](#slack-webhook) | Disponible | URL de webhook entrant (unidirectionnel, sans installation d'app) |
-| [Teams (bot)](#teams-bot--the-slack-grade-option) | Disponible | Azure Bot / Bot Framework (bidirectionnel) |
-| [Teams (webhook)](#teams-webhook--the-zero-infra-option) | Disponible | Webhook Teams Workflow (unidirectionnel) |
-| [Discord](#discord) | Disponible | Bot (installation OAuth, bidirectionnel) ou webhook (unidirectionnel) |
-| [Email](#email-smtp) | Disponible | SMTP |
-| [Webhooks](#webhooks) | Disponible | HTTP POST |
-| [Google Chat](#google-chat) | Disponible | Webhook |
-| [Mattermost](#mattermost) | Disponible | Webhook |
-| [ntfy](#ntfy) | Disponible | Push HTTP |
-| [Gotify](#gotify) | Disponible | Push HTTP |
-| [WAHA (WhatsApp auto-hébergé)](#waha) | Disponible | API HTTP WhatsApp auto-hébergée (non officiel — risque de bannissement) |
-| [MQTT](#mqtt) | Disponible | Broker MQTT (Home Assistant, Node-RED, n8n) |
-| [Matrix](#matrix) | Disponible | API Client-Server |
-| [Zulip](#zulip) | Disponible | API Bot |
-| [PagerDuty](#pagerduty) | Disponible | Events API v2 |
-| [Agent IA (A2A)](../features/ai-agent-a2a.md) | Disponible | [Protocole Agent2Agent](../features/ai-agent-a2a.md) |
-| [Pushover](#pushover) | Disponible | Intégration API |
-| [Web Push](#web-push) | Disponible | Push navigateur (VAPID) |
-| [SMS / Voix](./sms.md) | Disponible | [SMS & Voix](./sms.md) (fourni par le serveur par défaut, Twilio par organisation en remplacement) |
-| [SMS Factor](#sms-factor) | Disponible | Token API SMS Factor (SMS uniquement) |
-| [WhatsApp](./whatsapp.md) | Disponible | [Meta WhatsApp Business Cloud API](./whatsapp.md) (au niveau de l'instance) |
-| [Telegram](./telegram.md) | Disponible | [Telegram Bot API](./telegram.md) (bot au niveau de l'instance, gratuit par message) |
-| [Telegram (votre propre bot)](#telegram-your-own-bot) | Disponible | Votre propre token de bot @BotFather + chat id (par organisation) |
+SolidPing s'utilise de deux façons, et certains canaux ne se configurent pas de la
+même manière dans les deux cas :
+
+- **Service hébergé** : vous utilisez solidping.io. Nous gérons le serveur, son app
+  Slack, ses bots et ses comptes email, SMS et WhatsApp.
+- **Auto-hébergé** : vous gérez le serveur, donc vous créez ces apps et ces comptes.
+
+Sur cette page, les sections marquées *(auto-hébergé)* ne concernent que la personne
+qui gère le serveur. Sur solidping.io, ignorez-les.
+
+### Canaux à configurer dans le tableau de bord {#dashboard-channels}
+
+La configuration est la même sur solidping.io et sur votre propre serveur : ajoutez
+l'intégration et remplissez son formulaire.
+
+| Canal | Ce qu'il vous faut |
+|---------|---------------|
+| [Slack (webhook)](#slack-webhook) | Une URL de webhook entrant (unidirectionnel, sans installation d'app) |
+| [Teams (webhook)](#teams-webhook--the-zero-infra-option) | Une URL Teams Workflow (unidirectionnel) |
+| [Discord (webhook)](#setting-up-a-webhook-instead) | Une URL de webhook Discord (unidirectionnel) |
+| [Webhooks](#webhooks) | Une URL qui accepte un HTTP POST |
+| [Google Chat](#google-chat) | Une URL de webhook |
+| [Mattermost](#mattermost) | Une URL de webhook |
+| [ntfy](#ntfy) | Un topic |
+| [Gotify](#gotify) | Votre serveur Gotify et un token d'application |
+| [WAHA (WhatsApp, non officiel)](#waha) | Votre propre serveur WAHA (risque de bannissement) |
+| [MQTT](#mqtt) | Un broker MQTT (Home Assistant, Node-RED, n8n) |
+| [Matrix](#matrix) | Un compte bot et son access token |
+| [Zulip](#zulip) | Un bot et sa clé d'API |
+| [PagerDuty](#pagerduty) | Une clé d'intégration Events API v2 |
+| [Agent IA (A2A)](../features/ai-agent-a2a.md) | Un agent qui parle le protocole Agent2Agent |
+| [Pushover](#pushover) | Une user key et un token d'API |
+| [SMS Factor](#sms-factor) | Un token d'API SMS Factor (SMS uniquement) |
+| [Twilio](./sms.md#bring-your-own-mode-per-organization-twilio-or-sms-factor) | Votre propre compte Twilio (SMS et voix) |
+| [Telegram (votre propre bot)](#telegram-your-own-bot) | Un token de bot @BotFather et un chat ID |
+
+:::note Serveurs sur votre propre réseau
+solidping.io n'envoie que vers des adresses publiques. Un serveur Mattermost, ntfy,
+Gotify, WAHA, Matrix ou Zulip, un récepteur de webhooks ou un broker MQTT sur un réseau
+privé demande un SolidPing auto-hébergé.
+:::
+
+### Canaux qui dépendent du serveur {#server-channels}
+
+| Canal | Sur solidping.io | Auto-hébergé |
+|---------|-----------------|-------------|
+| [Email](#email-smtp) | Rien à configurer | Configurez un serveur SMTP |
+| [Slack](#slack) | Cliquez sur **Install Slack app** | Créez d'abord une app Slack |
+| [Discord (bot)](#discord) | Cliquez sur **Install Discord bot** | Créez d'abord une application Discord |
+| [Teams (bot)](#teams-bot--the-slack-grade-option) | Ajoutez **Teams (bot)**. Si le formulaire indique que le bot est désactivé, utilisez Teams (webhook) | Enregistrez d'abord un Azure Bot (HTTPS public nécessaire) |
+| [Telegram](./telegram.md) | Connectez votre chat sous **Account → Notifications** | Créez d'abord un bot |
+| [WhatsApp](./whatsapp.md) | Ajoutez votre numéro sous **Account → Notifications** | Configurez d'abord un WhatsApp Business Account |
+| [SMS / Voix](./sms.md) | Ajoutez votre numéro sous **Account → Notifications** (quota selon l'offre) | Configurez un fournisseur de SMS et de voix, ou laissez chaque organisation apporter le sien |
+| [Web Push](#web-push) | Activez-le dans votre navigateur sous **Account → Notifications** | Pareil : le serveur crée ses clés à son premier démarrage |
 
 OpenTelemetry (logs OTLP) et Syslog (TCP / TLS) figurent aussi dans **Intégrations**,
 mais ce ne sont pas des canaux de notification : elles diffusent le journal d'audit
@@ -45,9 +73,11 @@ et [Journal d'audit → Syslog (TCP / TLS)](../features/audit-log.md#syslog-tcp-
 
 ## Email (SMTP) {#email-smtp}
 
-Configurez les notifications par courriel via SMTP.
+Sur solidping.io, l'email fonctionne sans configuration. Sur votre propre serveur,
+configurez le serveur SMTP qui l'envoie : tout ce qui suit concerne les serveurs
+auto-hébergés.
 
-### Variables d'environnement {#environment-variables}
+### Variables d'environnement (auto-hébergé) {#environment-variables}
 
 ```bash
 SP_EMAIL_ENABLED=true
@@ -64,7 +94,7 @@ SP_EMAIL_MAX_CONCURRENT_SENDS=2
 SP_EMAIL_MAX_SENDS_PER_SECOND=3
 ```
 
-### Fichier de configuration {#configuration-file}
+### Fichier de configuration (auto-hébergé) {#configuration-file}
 
 ```yaml
 email:
@@ -197,9 +227,21 @@ SP_EMAIL_AUTHTYPE=login
 
 ## Slack {#slack}
 
-L'intégration Slack utilise OAuth pour un accès sécurisé.
+L'app Slack publie les alertes avec des boutons et des threads, et répond aux commandes.
 
-### Variables d'environnement {#environment-variables-1}
+### Connecter votre workspace {#connect-your-workspace}
+
+1. Allez dans **Integrations** → **New** → **Slack** et cliquez sur **Install Slack app**.
+2. Approuvez l'app pour votre workspace dans Slack.
+3. De retour dans SolidPing, ouvrez l'intégration et choisissez le canal qui reçoit les
+   alertes.
+
+Sur solidping.io, c'est tout. Sur votre propre serveur, l'opérateur
+[crée d'abord une app Slack](#setting-up-a-slack-app) et définit ses identifiants, comme
+décrit dans les sections marquées *(auto-hébergé)*. Sans app, utilisez
+[Slack (webhook)](#slack-webhook).
+
+### Variables d'environnement (auto-hébergé) {#environment-variables-1}
 
 ```bash
 SP_SLACK_APP_ID=A0XXXXXXXXX
@@ -208,7 +250,7 @@ SP_SLACK_CLIENT_SECRET=your-client-secret
 SP_SLACK_SIGNING_SECRET=your-signing-secret
 ```
 
-### Fichier de configuration {#configuration-file-1}
+### Fichier de configuration (auto-hébergé) {#configuration-file-1}
 
 ```yaml
 slack:
@@ -218,7 +260,7 @@ slack:
   signing_secret: your-signing-secret
 ```
 
-### Signing secret {#signing-secret}
+### Signing secret (auto-hébergé) {#signing-secret}
 
 La manière dont Slack atteint SolidPing décide si le signing secret est
 nécessaire :
@@ -241,7 +283,7 @@ Les requêtes Slack entrantes sont plafonnées à 1 MiB. Un suivi de slash
 command n'est jamais publié que vers une URL de réponse
 `https://hooks.slack.com/`.
 
-### Créer une app Slack {#setting-up-a-slack-app}
+### Créer une app Slack (auto-hébergé) {#setting-up-a-slack-app}
 
 1. Allez sur https://api.slack.com/apps
 2. Cliquez "Create New App" → "From scratch"
@@ -439,7 +481,11 @@ Microsoft et ne fonctionnera pas.
 
 ### Teams (bot) — l'option de niveau Slack {#teams-bot--the-slack-grade-option}
 
-:::warning Endpoint HTTPS public requis
+Sur votre propre serveur, faites d'abord les étapes 1 et 2. Si le bot est déjà activé
+sur le serveur que vous utilisez, passez directement à
+[l'étape 3](#3-install-the-app-in-teams-and-link-your-tenant).
+
+:::warning Auto-hébergé : endpoint HTTPS public requis
 Le Bot Framework n'a **pas d'équivalent du Socket Mode** : les serveurs de
 Microsoft poussent les activités vers votre instance, ils ne composent jamais
 depuis elle. Votre instance SolidPing doit donc être joignable depuis
@@ -454,7 +500,7 @@ peut pas utiliser le bot Teams**. Utilisez plutôt l'intégration webhook
 `msteams` — elle ne fait que des requêtes sortantes.
 :::
 
-#### 1. Enregistrer l'app Entra et l'Azure Bot {#1-register-the-entra-app-and-azure-bot}
+#### 1. Enregistrer l'app Entra et l'Azure Bot (auto-hébergé) {#1-register-the-entra-app-and-azure-bot}
 
 1. Dans le [portail Azure](https://portal.azure.com), créez une ressource
    **Azure Bot** (multi-tenant pour un déploiement partagé, single-tenant pour
@@ -464,7 +510,7 @@ peut pas utiliser le bot Teams**. Utilisez plutôt l'intégration webhook
    `https://<your-base-url>/api/v1/integrations/msteams/messages`.
 4. Activez le canal **Microsoft Teams** sur le bot.
 
-#### 2. Configurer SolidPing {#2-configure-solidping}
+#### 2. Configurer SolidPing (auto-hébergé) {#2-configure-solidping}
 
 ```bash
 SP_MSTEAMS_ENABLED=true
@@ -625,7 +671,7 @@ ou l'autre.
 | Message direct à une personne | Oui | Non |
 | Commandes slash + mention | Oui | Non |
 | Réponses de thread → commentaires d'incident | Oui (exige le Gateway) | Non |
-| Exige une configuration au niveau de l'instance | Oui | Non |
+| Exige une application Discord sur le serveur | Oui (déjà en place sur solidping.io) | Non |
 
 Le bot est le mode recommandé quand l'instance en a un. Le mode webhook n'a
 besoin d'aucune application Discord, donc c'est ce qu'utilise une instance sans
@@ -730,9 +776,9 @@ comme *cette route ne peut pas être utilisée* et passe à la route de
 notification suivante du membre. Ce n'est pas compté comme une livraison et
 n'est pas rapporté comme une panne.
 
-### Configuration au niveau de l'instance (opérateurs) {#instance-level-configuration-operators}
+### Configuration du serveur (auto-hébergé) {#instance-level-configuration-operators}
 
-Le bot est une seule application Discord par instance SolidPing. Configurez-le
+Le bot est une seule application Discord par serveur SolidPing. Configurez-le
 sous **Server → Discord** :
 
 | Réglage | Variable d'env | Objectif |
@@ -745,7 +791,7 @@ sous **Server → Discord** :
 | Gateway enabled | `SP_DISCORD_GATEWAY_ENABLED` | Active le WebSocket entrant |
 | Read every message | `SP_DISCORD_MESSAGE_CONTENT_INTENT` | Demande à Discord l'intent `MESSAGE_CONTENT` (`true` par défaut). Depuis la v0.79 |
 
-#### Configuration de l'application Discord {#discord-application-setup}
+#### Configuration de l'application Discord (auto-hébergé) {#discord-application-setup}
 
 Créez l'application sur le [Discord Developer Portal](https://discord.com/developers/applications),
 puis remplissez ces pages dans l'ordre où le portail les affiche. **Server →
@@ -1349,12 +1395,15 @@ utilisateur — aucun service tiers requis. Il est typiquement utilisé comme
 contact d'astreinte/escalade pour qu'un opérateur soit alerté même quand
 l'onglet du tableau de bord est fermé.
 
+Web Push est prêt à l'emploi sur solidping.io comme sur votre propre serveur. Les réglages
+ci-dessous sont facultatifs.
+
 Web Push s'appuie sur des clés [VAPID](https://datatracker.ietf.org/doc/html/rfc8292)
-que le serveur détient. Une fois configuré, chaque utilisateur s'abonne depuis
+que le serveur détient. Chaque utilisateur s'abonne depuis
 ses réglages de notification, et le navigateur enregistre une souscription
 push.
 
-### Variables d'environnement {#environment-variables-2}
+### Variables d'environnement (auto-hébergé) {#environment-variables-2}
 
 ```bash
 SP_WEBPUSH_ENABLED=true
@@ -1364,7 +1413,7 @@ SP_WEBPUSH_VAPID_PRIVATE_KEY=your-vapid-private-key
 SP_WEBPUSH_SUBJECT=mailto:admin@example.com
 ```
 
-### Fichier de configuration {#configuration-file-2}
+### Fichier de configuration (auto-hébergé) {#configuration-file-2}
 
 ```yaml
 webpush:
@@ -1375,8 +1424,10 @@ webpush:
 ```
 
 :::note Génération des clés VAPID
-Générez une paire de clés VAPID avec n'importe quel outil web-push (p. ex.
-`npx web-push generate-vapid-keys`). Gardez la clé privée secrète.
+Sans les deux clés, le serveur génère une paire à son premier
+démarrage et la stocke dans sa base de données. Pour définir les vôtres, générez une paire
+avec n'importe quel outil web-push (p. ex. `npx web-push generate-vapid-keys`). Gardez la
+clé privée secrète.
 :::
 
 ## Webhooks {#webhooks}

@@ -14,11 +14,22 @@ l'application de messagerie principale pour une grande part du monde. Il s'ajout
 voix comme un **canal direct** : un utilisateur vérifie son propre numéro, et les sévérités
 peuvent y être routées avec le jeton de canal `whatsapp`.
 
+:::info Service hébergé ou auto-hébergé ?
+- **Sur solidping.io**, nous gérons le compte WhatsApp. Vous n'avez pas besoin de compte
+  Meta : [ajoutez votre numéro](#step-4--users-add-their-numbers), puis
+  [choisissez les sévérités](#step-5--route-severities-to-whatsapp) qui y arrivent.
+  Chaque offre a un [quota mensuel](#quotas-and-runaway-protection).
+- **Sur votre propre serveur**, il vous faut votre propre WhatsApp Business Account.
+  Commencez par les [prérequis](#prerequisites) et suivez toutes les étapes.
+
+Les sections marquées *(auto-hébergé)* ne concernent que la personne qui gère le serveur.
+:::
+
 ## Fonctionnement {#how-it-works}
 
-- **Un WhatsApp Business Account (WABA) par installation.** Les identifiants sont au niveau de
-  l'instance, exactement comme SMTP — et non par organisation. Un déploiement SaaS fournit un
-  jeu ; un auto-hébergeur fournit le sien. Aucun chemin de code ne diffère.
+- **Un WhatsApp Business Account (WABA) par serveur.** Toutes les organisations d'un
+  serveur SolidPing le partagent. L'opérateur du serveur le configure une fois, comme
+  le SMTP.
 - **Les utilisateurs s'abonnent par numéro.** Un utilisateur ajoute un contact WhatsApp sous
   **Account → Notifications** et effectue un aller-retour de code. Cette vérification est à la
   fois la preuve d'accessibilité et l'enregistrement du consentement exigé par Meta pour
@@ -31,7 +42,7 @@ peuvent y être routées avec le jeton de canal `whatsapp`.
 - **Les statuts de livraison reviennent via un webhook**, de sorte que l'historique des
   notifications montre `sent` → `delivered` → `read`, ou un échec avec la raison de Meta.
 
-## Prérequis {#prerequisites}
+## Prérequis (auto-hébergé) {#prerequisites}
 
 Il vous faut, côté Meta :
 
@@ -55,7 +66,7 @@ est manquant, en pause ou désactivé, l'envoi est enregistré comme un échec d
 jamais planter le serveur.
 :::
 
-## Étape 1 — Créer les modèles {#step-1--create-the-templates}
+## Étape 1 — Créer les modèles (auto-hébergé) {#step-1--create-the-templates}
 
 Créez les deux modèles dans **WhatsApp Manager → Message templates**, dans la langue que vous
 configurez comme `template_language` (défaut `en`).
@@ -270,7 +281,7 @@ documentée par Meta pour les boutons copy-code, pas une incompatibilité.
 
 Les deux noms sont configurables si votre WABA utilise déjà une convention de nommage.
 
-## Étape 2 — Configurer SolidPing {#step-2--configure-solidping}
+## Étape 2 — Configurer SolidPing (auto-hébergé) {#step-2--configure-solidping}
 
 Tous les réglages sont des variables d'environnement (ou le bloc `whatsapp:` équivalent dans
 le fichier de configuration). **`SP_WHATSAPP_ACCESS_TOKEN` et `SP_WHATSAPP_APP_SECRET` sont
@@ -332,7 +343,7 @@ pendant une panne.
 pointer une installation de staging vers une fausse Graph API pour des tests de bout en bout.
 Laissez-le vide en production.
 
-## Étape 3 — Souscrire le webhook {#step-3--subscribe-the-webhook}
+## Étape 3 — Souscrire le webhook (auto-hébergé) {#step-3--subscribe-the-webhook}
 
 Les statuts de livraison et les réponses entrantes arrivent sur :
 
