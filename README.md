@@ -216,7 +216,7 @@ choco install solidping
 
 - **51 check types** — from a plain ping to PostgreSQL, Kafka, Kubernetes workloads and headless-browser flows ([full list below](#-check-types)).
 - **Monitor from where your users are** — run workers in multiple regions, and private agents behind NAT for hosts the internet cannot reach.
-- **More than pings** — incidents with timelines, on-call escalation, maintenance windows, and status pages with custom domains.
+- **More than pings** — incidents with timelines, on-call escalation, maintenance windows, status pages with custom domains, and [the alerts of Alertmanager, Grafana, Datadog or OpenObserve](https://docs.solidping.io/features/incoming-alerts) turned into incidents.
 - **Config as code** — a [Terraform provider](https://docs.solidping.io/terraform), an [Ansible collection](https://docs.solidping.io/ansible), a CLI, and [SDKs](https://docs.solidping.io/sdks) in four languages.
 - **AI-friendly** — the built-in [MCP server](https://docs.solidping.io/features/mcp) lets your coding agent create checks, read incidents and diagnose failures.
 - **One binary, zero dependencies** — SQLite by default, PostgreSQL when you grow. No Node, no Redis, no sidecars.
