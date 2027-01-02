@@ -86,6 +86,10 @@ window appears once per block. See [Status pages](./status-pages.md#maintenance)
 | `statusPageUids` | The pages the window is published on. Empty = internal. On update, passing the list replaces it |
 | `notifySubscribers` | Off by default. When on, the subscribers of the selected pages are mailed **once**, when the window is published (not at start or end) |
 
+Subscribers who chose components only get it when the window covers one of them
+(since v0.82). Through the API, set the checks first, then turn
+`notifySubscribers` on.
+
 The one-time notification is sent when the window is saved with `notifySubscribers`
 on, at least one page and an occurrence that has not ended. Editing the dates
 does not notify again, and a page added later to an already-notified window is

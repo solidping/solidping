@@ -55,6 +55,16 @@ func confirmURL(baseURL, token string) string {
 		strings.TrimRight(baseURL, "/"), url.QueryEscape(token))
 }
 
+// manageURL builds the address of the page where a subscriber changes the
+// components they follow, "" when the status page has no public address.
+func manageURL(pageURL, token string) string {
+	if pageURL == "" {
+		return ""
+	}
+
+	return strings.TrimRight(pageURL, "/") + "/subscription?token=" + url.QueryEscape(token)
+}
+
 // unsubscribeURL builds the one-click unsubscribe link.
 func unsubscribeURL(baseURL, token string) string {
 	return fmt.Sprintf("%s/api/v1/public/status-subscribers/unsubscribe?token=%s",

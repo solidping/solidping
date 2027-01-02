@@ -4,13 +4,17 @@
 {{define "content"}}
     <h1>{{t "subscriber.confirm.heading"}}</h1>
     <p>{{tHTML "subscriber.confirm.intro" "page" .PageName}}</p>
+    {{if .FollowedComponents}}<p>{{t "subscriber.confirm.components"}}</p><ul>{{range .FollowedComponents}}<li>{{.}}</li>{{end}}</ul>{{end}}
     <div class="cta-wrap">{{template "button" dict "URL" .ConfirmURL "Label" (t "subscriber.confirm.button") "Variant" "success"}}</div>
     {{template "fallback-link" .ConfirmURL}}
     <p class="meta">{{t "subscriber.confirm.ignore"}}</p>
 {{end}}
 {{define "text"}}{{t "subscriber.confirm.subject" "page" .PageName}}
 
-{{t "subscriber.confirm.textIntro"}}
+{{if .FollowedComponents}}{{t "subscriber.confirm.components"}}
+{{range .FollowedComponents}}- {{.}}
+{{end}}
+{{end}}{{t "subscriber.confirm.textIntro"}}
 
 {{.ConfirmURL}}
 

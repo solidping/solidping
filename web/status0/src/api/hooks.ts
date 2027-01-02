@@ -934,6 +934,8 @@ export interface SubscribeInput {
   org: string;
   statusPageUid: string;
   email: string;
+  /** Components to follow; null is the whole page. */
+  componentUids: string[] | null;
 }
 
 // useSubscribe starts a double opt-in email subscription for a status page.
@@ -941,7 +943,7 @@ export interface SubscribeInput {
 // "check your inbox" state.
 export function useSubscribe() {
   return useMutation<void, ApiError | NetworkError, SubscribeInput>({
-    mutationFn: async ({ org, statusPageUid, email }) => {
+    mutationFn: async ({ org, statusPageUid, email, componentUids }) => {
       let response: Response;
       try {
         response = await fetch(
@@ -949,7 +951,7 @@ export function useSubscribe() {
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email }),
+            body: JSON.stringify({ email, componentUids }),
           },
         );
       } catch {
@@ -1056,5 +1058,121 @@ export function useDefaultStatusPage(org: string, options?: PublicReadOptions) {
     refetchInterval: (query) =>
       publicRefetchInterval(options, query.state.data),
     enabled: !!org && (options?.enabled ?? true),
+  });
+}
+
+/** The email subscription a manage link points at (spec 2027-01-01-07). */
+export interface ManagedSubscription {
+  /** Masked address: the mail the link came from may have been forwarded. */
+  email: string;
+  statusPageUid: string;
+  /** null is the whole page; an empty list follows nothing any more. */
+  componentUids: string[] | null;
+}
+
+const SUBSCRIBERS_API = "/api/v1/public/status-subscribers";
+
+const managedSubscriptionUrl = (token: string) =>
+  `${SUBSCRIBERS_API}/manage?token=${encodeURIComponent(token)}`;
+
+const managedSubscriptionKey = (token: string) => [
+  "managed-subscription",
+  token,
+];
+
+/** The link of every mail that ends a subscription, with the same token. */
+export function unsubscribeUrl(token: string): string {
+  return `${SUBSCRIBERS_API}/unsubscribe?token=${encodeURIComponent(token)}`;
+}
+
+/** True when a manage link is past its year: a fresh one can be sent. */
+export function isLinkExpiredError(error: unknown): boolean {
+  return (
+    error instanceof ApiError && error.code === "SUBSCRIPTION_LINK_EXPIRED"
+  );
+}
+
+/**
+ * Reads the subscription of a manage link, once: a later read would replace
+ * the choice the visitor is making.
+ */
+export function useManagedSubscription(token: string) {
+  return useQuery<ManagedSubscription>({
+    queryKey: managedSubscriptionKey(token),
+    queryFn: async () =>
+      (
+        await apiFetch<{ data: ManagedSubscription }>(
+          managedSubscriptionUrl(token),
+        )
+      ).data,
+    retry: retryTransientOnce,
+    staleTime: Infinity,
+    enabled: token !== "",
+  });
+}
+
+/** Saves the components the holder of a manage link chose. */
+export function useUpdateManagedSubscription(token: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    ManagedSubscription,
+    ApiError | NetworkError,
+    string[] | null
+  >({
+    mutationFn: async (componentUids) => {
+      let response: Response;
+      try {
+        response = await fetch(managedSubscriptionUrl(token), {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ componentUids }),
+        });
+      } catch {
+        throw new NetworkError();
+      }
+
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new ApiError(
+          body.title || "Update failed",
+          body.code || "UNKNOWN_ERROR",
+          body.detail,
+          response.status,
+        );
+      }
+      return body.data;
+    },
+    onSuccess: (saved) =>
+      queryClient.setQueryData(managedSubscriptionKey(token), saved),
+  });
+}
+
+/**
+ * Asks for a fresh link, sent to the subscriber's own address. The endpoint is
+ * the one of the server-rendered unsubscribe page, so it takes a form.
+ */
+export function useSendFreshLink(token: string) {
+  return useMutation<void, ApiError | NetworkError, void>({
+    mutationFn: async () => {
+      let response: Response;
+      try {
+        response = await fetch(`${SUBSCRIBERS_API}/unsubscribe/fresh-link`, {
+          method: "POST",
+          body: new URLSearchParams({ token }),
+        });
+      } catch {
+        throw new NetworkError();
+      }
+
+      if (!response.ok) {
+        throw new ApiError(
+          "Sending failed",
+          "UNKNOWN_ERROR",
+          undefined,
+          response.status,
+        );
+      }
+    },
   });
 }

@@ -6,7 +6,8 @@
     "intro": "Sie haben Status-Updates zu <strong>{page}</strong> angefordert. Bitte bestätigen Sie Ihre E-Mail-Adresse, um Benachrichtigungen zu erhalten.",
     "button": "Abonnement bestätigen",
     "ignore": "Falls Sie das nicht angefordert haben, können Sie diese E-Mail einfach ignorieren.",
-    "textIntro": "Sie haben Updates zu dieser Statusseite angefordert. Bestätigen Sie Ihre E-Mail-Adresse:"
+    "textIntro": "Sie haben Updates zu dieser Statusseite angefordert. Bestätigen Sie Ihre E-Mail-Adresse:",
+    "components": "Sie erhalten nur Nachrichten zu diesen Komponenten:"
   },
   "update": {
     "subject": "{page}: {title}",
@@ -27,7 +28,9 @@
       "degraded_performance": "Eingeschränkte Leistung",
       "partial_outage": "Teilausfall",
       "major_outage": "Schwerer Ausfall"
-    }
+    },
+    "manage": "Mein Abonnement verwalten",
+    "following": "Abonnierte Komponenten: {count}."
   },
   "landing": {
     "confirmed": {
@@ -60,5 +63,9 @@
   "freshLink": {
     "title": "Ihr neuer Abmeldelink",
     "body": "Sie haben einen neuen Abmeldelink angefordert. Verwenden Sie den Abmeldelink am Ende dieser E-Mail."
+  },
+  "manageLink": {
+    "title": "Sie haben diese Seite bereits abonniert",
+    "body": "Jemand, vermutlich Sie, hat diese Adresse auf der Seite eingegeben. Es hat sich nichts geändert. Über die Links am Ende dieser E-Mail können Sie die abonnierten Komponenten auswählen oder sich abmelden."
   }
 }

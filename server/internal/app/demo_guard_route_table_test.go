@@ -218,6 +218,10 @@ var demoUnauthenticatedRoutes = map[string]string{
 	// mails a fresh link to the subscriber's own address.
 	"POST /api/v1/public/status-subscribers/unsubscribe/fresh-link": "mails the subscriber their own fresh link",
 
+	// The manage page of a status-page subscription: the signed link of the mail
+	// is the credential.
+	"PATCH /api/v1/public/status-subscribers/manage": "changes the subscription of the link's holder",
+
 	// The login funnel. Every one of these is how a caller BECOMES
 	// authenticated, so requiring authentication would be circular.
 	"POST /api/v1/auth/login":                  "login itself — the demo's front door",

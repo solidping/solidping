@@ -1249,6 +1249,45 @@ Visitors subscribe themselves from the page:
 - Subscribers can unsubscribe at any time via a link in every message.
 - The subscriber list is admin-only; addresses are redacted in API responses.
 
+#### Choosing components
+
+*Since v0.82.*
+
+Under their address, visitors choose between the **Whole page**, which is the
+default, and **Some components**. The second one lists the components of the page
+by section. Ticking a section ticks the components it has at that moment:
+components added later are not followed. A page with one component offers no
+choice.
+
+Each email ends with a **Manage my subscription** link. It opens a page, in the
+look and the language of the status page, where the subscriber changes what they
+follow or unsubscribes. A change applies at once, without a new confirmation. On
+a password-protected page, they enter the password first; unsubscribing never
+needs it. The link works for a year, after which the page offers to mail a new
+one. Submitting the form again with a confirmed address also mails this link.
+
+When all the components somebody follows have left the page, they only get the
+general announcements, and the page of their subscription says so.
+
+#### Which message reaches whom
+
+*Since v0.82.* Subscribers of the whole page get everything. Those who follow
+some components get a message when it is about one of them:
+
+| Message | Components it is about |
+|---|---|
+| Incident | Every component the incident has affected so far, so its end reaches everybody who heard about it |
+| Maintenance | The components that show a check or a group the window covers |
+| Status update | The components of its section, and those that show its check or the check of its incident |
+
+A message about no component goes to everybody: a general announcement, an
+incident opened without a component, a window without checks, or an update about
+a check the page does not show. When a component an incident has affected is
+removed from the page, or replaced, the rest of that incident goes to everybody
+too. Set the checks of a maintenance window before you
+turn **Notify subscribers** on through the API: the announcement is addressed
+when the window is saved.
+
 To remove the subscription widget (email form and RSS/Atom link) from a page,
 turn off **Show Subscriptions** in the page's settings, or send
 `settings.subscriptions.hidden: true`:
@@ -1313,6 +1352,22 @@ Add one by choosing the channel and pasting the delivery URL:
 
   The payload carries only what the public page already shows — never probe
   output, check identifiers or internal hostnames.
+
+**Choosing components.** *Since v0.82.* A delivery follows the whole page, or only
+the components you pick when you add it, with the same rules as an
+[email subscription](#which-message-reaches-whom). The **Follows** column of the
+list says which, and warns when a delivery has no component left. The pencil
+changes the components; the URL and the signing secret stay as they are. What an
+email subscriber follows is theirs to change. Through the API:
+
+```bash
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"componentUids":["<component uid>"]}' \
+  http://localhost:4000/api/v1/orgs/default/status-pages/<page uid>/subscribers/<subscriber uid>
+```
+
+`"componentUids": null` follows the whole page again. The payload of a delivery
+does not change.
 
 **Signed deliveries.** Every webhook POST carries an HMAC-SHA256 signature so
 your receiver can prove it came from SolidPing:

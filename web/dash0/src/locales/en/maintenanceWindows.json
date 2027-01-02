@@ -134,6 +134,8 @@
     "updated": "Maintenance window updated",
     "deleted": "Maintenance window deleted",
     "createFailed": "Failed to create maintenance window",
+    "createdNotAnnounced": "The maintenance window was created, but its announcement was not confirmed. Check the window below, then save it.",
+    "createdWithoutChecks": "The maintenance window was created, but its checks were not confirmed. Check the window below, then save it.",
     "updateFailed": "Failed to update maintenance window",
     "ended": "Maintenance window ended",
     "endFailed": "Failed to end the maintenance window",

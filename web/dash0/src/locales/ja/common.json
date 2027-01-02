@@ -235,7 +235,8 @@
     "check": "チェック",
     "statusPage": "ステータスページ",
     "incidentPublication": "インシデントの公開",
-    "statusUpdate": "ステータス更新"
+    "statusUpdate": "ステータス更新",
+    "subscription": "購読"
   },
   "apiErrors": {
     "generic": "エラーが発生しました",

@@ -6,7 +6,8 @@
     "intro": "You asked to receive status updates for <strong>{page}</strong>. Please confirm your email address to start receiving notifications.",
     "button": "Confirm subscription",
     "ignore": "If you didn't request this, you can safely ignore this email.",
-    "textIntro": "You asked to receive status updates. Confirm your email address:"
+    "textIntro": "You asked to receive status updates. Confirm your email address:",
+    "components": "You will only hear about these components:"
   },
   "update": {
     "subject": "{page}: {title}",
@@ -27,7 +28,9 @@
       "degraded_performance": "Degraded performance",
       "partial_outage": "Partial outage",
       "major_outage": "Major outage"
-    }
+    },
+    "manage": "Manage my subscription",
+    "following": "Components you follow: {count}."
   },
   "landing": {
     "confirmed": {
@@ -60,5 +63,9 @@
   "freshLink": {
     "title": "Your new unsubscribe link",
     "body": "You asked for a new unsubscribe link. Use the unsubscribe link at the bottom of this email."
+  },
+  "manageLink": {
+    "title": "You are already subscribed",
+    "body": "Somebody, probably you, entered this address on the page. Nothing has changed. The links at the bottom of this email let you choose the components you follow, or unsubscribe."
   }
 }

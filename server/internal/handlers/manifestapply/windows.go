@@ -164,12 +164,24 @@ func (s *Service) createWindow(
 
 		req.StatusPageUIDs = pageUIDs
 
+		// The announcement goes to the followers of what the window covers, so
+		// it waits until the checks are set.
+		notify := req.NotifySubscribers
+		req.NotifySubscribers = false
+
 		created, err := s.windows.CreateMaintenanceWindow(ctx, org.Slug, &req)
 		if err != nil {
 			return err
 		}
 
-		return s.setWindowChecks(ctx, org, created.UID, slugs)
+		if err = s.setWindowChecks(ctx, org, created.UID, slugs); err != nil || !notify {
+			return err
+		}
+
+		_, err = s.windows.UpdateMaintenanceWindow(ctx, org.Slug, created.UID,
+			&maintenancewindows.UpdateRequest{NotifySubscribers: &notify})
+
+		return err
 	}
 }
 
@@ -198,11 +210,15 @@ func (s *Service) updateWindow(
 			req.StatusPageUIDs = pageUIDs
 		}
 
-		if _, err := s.windows.UpdateMaintenanceWindow(ctx, org.Slug, uid, req); err != nil {
+		// The checks first: saving the window may announce it to the followers
+		// of what it covers.
+		if err := s.setWindowChecks(ctx, org, uid, slugs); err != nil {
 			return err
 		}
 
-		return s.setWindowChecks(ctx, org, uid, slugs)
+		_, err := s.windows.UpdateMaintenanceWindow(ctx, org.Slug, uid, req)
+
+		return err
 	}
 }
 

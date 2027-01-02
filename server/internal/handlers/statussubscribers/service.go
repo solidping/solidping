@@ -93,6 +93,9 @@ type Service struct {
 // LinkMailer mails a subscriber a fresh unsubscribe link (the Notifier).
 type LinkMailer interface {
 	SendFreshLink(ctx context.Context, sub *models.StatusPageSubscriber) error
+	// SendManageLink mails a confirmed subscriber the links of their
+	// subscription.
+	SendManageLink(ctx context.Context, sub *models.StatusPageSubscriber) error
 }
 
 // WithLinkMailer installs the mailer of fresh unsubscribe links.
@@ -176,7 +179,10 @@ type SubscriberResponse struct {
 	Endpoint    *string `json:"endpoint,omitempty"`
 	Scope       string  `json:"scope"`
 	IncidentUID *string `json:"incidentUid,omitempty"`
-	Confirmed   bool    `json:"confirmed"`
+	// ComponentUIDs are the live components followed: null is the whole page,
+	// an empty list nothing. Never omitempty, the two differ.
+	ComponentUIDs []string `json:"componentUids"`
+	Confirmed     bool     `json:"confirmed"`
 	// FailureCount is the CONSECUTIVE delivery failure count; Disabled says the
 	// circuit breaker tripped. Both are operator diagnostics for a webhook that
 	// stopped working, which is why they are on the admin payload at all.
@@ -216,6 +222,9 @@ type CreateEndpointSubscriberRequest struct {
 	SigningSecret *string `json:"signingSecret,omitempty"`
 	Scope         *string `json:"scope,omitempty"`
 	IncidentUID   *string `json:"incidentUid,omitempty"`
+	// ComponentUIDs are the components to follow; absent or null is the whole
+	// page.
+	ComponentUIDs []string `json:"componentUids,omitempty"`
 }
 
 // SubscribeRequest is the body of a public subscribe call.
@@ -226,6 +235,9 @@ type SubscribeRequest struct {
 	Channel     *string `json:"channel,omitempty"`
 	Scope       *string `json:"scope,omitempty"`
 	IncidentUID *string `json:"incidentUid,omitempty"`
+	// ComponentUIDs are the components to follow; absent or null is the whole
+	// page.
+	ComponentUIDs []string `json:"componentUids,omitempty"`
 }
 
 // SubscribeResult carries what the caller needs to send the confirm mail.
@@ -239,8 +251,12 @@ type SubscribeResult struct {
 	// update fan-out: the recipient is subscribing to a page.
 	PageLogoURL      *string
 	PageHideBranding bool
+	// ComponentNames are the chosen components, for the confirm mail. Empty for
+	// the whole page.
+	ComponentNames []string
 	// AlreadyConfirmed: the address already holds a live, confirmed
-	// subscription. Nothing changed and no mail is due.
+	// subscription. Nothing changed and no confirm mail is due: the caller mails
+	// the manage link instead (SendManageLink).
 	AlreadyConfirmed bool
 	// Throttled: a confirm-mail budget is spent. Nothing changed and no mail
 	// is due. Subscriber is nil when no row existed.
@@ -371,7 +387,15 @@ func (s *Service) Subscribe(
 		return nil, err
 	}
 
+	// Checked before the address is looked up: the answer is the same whether
+	// it is subscribed or not.
+	components, names, err := s.resolveComponents(ctx, page.UID, scope, req.ComponentUIDs)
+	if err != nil {
+		return nil, err
+	}
+
 	result := &SubscribeResult{
+		ComponentNames:   names,
 		PageName:         page.Name,
 		PageSlug:         page.Slug,
 		OrgSlug:          org.Slug,
@@ -425,7 +449,7 @@ func (s *Service) Subscribe(
 	// carries the same working link and a re-subscribe does not rotate it.
 	// The DB layer stores only its hash.
 	sub, err := s.upsertSubscriber(
-		ctx, existing, org.UID, page.UID, email, scope, incidentUID, confirmToken)
+		ctx, existing, org.UID, page.UID, email, scope, incidentUID, components, confirmToken)
 	if err != nil {
 		return nil, err
 	}
@@ -508,6 +532,7 @@ func (s *Service) upsertSubscriber(
 	orgUID, pageUID, email string,
 	scope models.SubscriberScope,
 	incidentUID *string,
+	components []string,
 	confirmToken string,
 ) (*models.StatusPageSubscriber, error) {
 	if existing != nil {
@@ -519,7 +544,8 @@ func (s *Service) upsertSubscriber(
 			return nil, tokenErr
 		}
 
-		if reErr := s.db.ResubscribeSubscriber(ctx, existing.UID, confirmToken, unsubToken); reErr != nil {
+		if reErr := s.db.ResubscribeSubscriber(
+			ctx, existing.UID, confirmToken, unsubToken, components); reErr != nil {
 			return nil, reErr
 		}
 
@@ -529,12 +555,14 @@ func (s *Service) upsertSubscriber(
 		existing.ConfirmSentAt = &sentAt
 		existing.ConfirmedAt = nil
 		existing.DeletedAt = nil
+		existing.ComponentUIDs = components
 
 		return existing, nil
 	}
 
 	sub := models.NewStatusPageSubscriber(orgUID, pageUID, email, scope)
 	sub.IncidentUID = incidentUID
+	sub.ComponentUIDs = components
 	sub.ConfirmToken = confirmToken
 
 	unsubToken, tokenErr := s.unsubscribeTokenFor(ctx, pageUID, sub.UID)
@@ -678,23 +706,35 @@ func (s *Service) ListSubscribers(
 		return nil, err
 	}
 
+	components, err := s.db.ListStatusPageComponents(ctx, page.UID)
+	if err != nil {
+		return nil, err
+	}
+
 	out := make([]SubscriberResponse, len(subs))
 	for i, sub := range subs {
-		out[i] = SubscriberResponse{
-			UID:          sub.UID,
-			Email:        sub.EmailAddress(),
-			Channel:      string(sub.Channel),
-			Endpoint:     sub.EndpointHint,
-			Scope:        string(sub.Scope),
-			IncidentUID:  sub.IncidentUID,
-			Confirmed:    sub.ConfirmedAt != nil,
-			FailureCount: sub.FailureCount,
-			Disabled:     sub.DisabledAt != nil,
-			CreatedAt:    sub.CreatedAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
-		}
+		out[i] = subscriberResponse(sub, liveComponents(sub.ComponentUIDs, components))
 	}
 
 	return out, nil
+}
+
+// subscriberResponse is the admin view of a subscriber that follows the given
+// live components.
+func subscriberResponse(sub *models.StatusPageSubscriber, followed []string) SubscriberResponse {
+	return SubscriberResponse{
+		UID:           sub.UID,
+		Email:         sub.EmailAddress(),
+		Channel:       string(sub.Channel),
+		Endpoint:      sub.EndpointHint,
+		Scope:         string(sub.Scope),
+		IncidentUID:   sub.IncidentUID,
+		ComponentUIDs: followed,
+		Confirmed:     sub.ConfirmedAt != nil,
+		FailureCount:  sub.FailureCount,
+		Disabled:      sub.DisabledAt != nil,
+		CreatedAt:     sub.CreatedAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
+	}
 }
 
 // RemoveSubscriber soft-deletes a subscriber as an admin action, scoped to the

@@ -186,6 +186,7 @@ import { Route as OrgsOrgOrganizationMembersMemberUidPagingRouteImport } from '.
 import { Route as OrgsOrgOrganizationDiscoveryChecksCheckUidRouteImport } from './routes/orgs/$org/organization.discovery.checks.$checkUid'
 import { Route as OrgsOrgIncidentsIncidentUidNotificationsNotificationUidRouteImport } from './routes/orgs/$org/incidents.$incidentUid_.notifications.$notificationUid'
 import { Route as OrgsOrgChecksCheckUidResultsResultUidRouteImport } from './routes/orgs/$org/checks.$checkUid.results.$resultUid'
+import { Route as OrgsOrgStatusPagesStatusPageUidSubscribersUidEditRouteImport } from './routes/orgs/$org/status-pages.$statusPageUid.subscribers.$uid.edit'
 
 const SsoRequiredRoute = SsoRequiredRouteImport.update({
   id: '/sso-required',
@@ -1153,6 +1154,12 @@ const OrgsOrgChecksCheckUidResultsResultUidRoute =
     path: '/results/$resultUid',
     getParentRoute: () => OrgsOrgChecksCheckUidRoute,
   } as any)
+const OrgsOrgStatusPagesStatusPageUidSubscribersUidEditRoute =
+  OrgsOrgStatusPagesStatusPageUidSubscribersUidEditRouteImport.update({
+    id: '/subscribers/$uid/edit',
+    path: '/subscribers/$uid/edit',
+    getParentRoute: () => OrgsOrgStatusPagesStatusPageUidRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -1332,6 +1339,7 @@ export interface FileRoutesByFullPath {
   '/orgs/$org/slos/$uid/alert-policies/$policyUid': typeof OrgsOrgSlosUidAlertPoliciesPolicyUidRoute
   '/orgs/$org/status-pages/$statusPageUid/incidents/$uid': typeof OrgsOrgStatusPagesStatusPageUidIncidentsUidRoute
   '/orgs/$org/status-pages/$statusPageUid/incidents/new': typeof OrgsOrgStatusPagesStatusPageUidIncidentsNewRoute
+  '/orgs/$org/status-pages/$statusPageUid/subscribers/$uid/edit': typeof OrgsOrgStatusPagesStatusPageUidSubscribersUidEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -1486,6 +1494,7 @@ export interface FileRoutesByTo {
   '/orgs/$org/slos/$uid/alert-policies/$policyUid': typeof OrgsOrgSlosUidAlertPoliciesPolicyUidRoute
   '/orgs/$org/status-pages/$statusPageUid/incidents/$uid': typeof OrgsOrgStatusPagesStatusPageUidIncidentsUidRoute
   '/orgs/$org/status-pages/$statusPageUid/incidents/new': typeof OrgsOrgStatusPagesStatusPageUidIncidentsNewRoute
+  '/orgs/$org/status-pages/$statusPageUid/subscribers/$uid/edit': typeof OrgsOrgStatusPagesStatusPageUidSubscribersUidEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -1666,6 +1675,7 @@ export interface FileRoutesById {
   '/orgs/$org/slos/$uid/alert-policies/$policyUid': typeof OrgsOrgSlosUidAlertPoliciesPolicyUidRoute
   '/orgs/$org/status-pages/$statusPageUid/incidents/$uid': typeof OrgsOrgStatusPagesStatusPageUidIncidentsUidRoute
   '/orgs/$org/status-pages/$statusPageUid/incidents/new': typeof OrgsOrgStatusPagesStatusPageUidIncidentsNewRoute
+  '/orgs/$org/status-pages/$statusPageUid/subscribers/$uid/edit': typeof OrgsOrgStatusPagesStatusPageUidSubscribersUidEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1847,6 +1857,7 @@ export interface FileRouteTypes {
     | '/orgs/$org/slos/$uid/alert-policies/$policyUid'
     | '/orgs/$org/status-pages/$statusPageUid/incidents/$uid'
     | '/orgs/$org/status-pages/$statusPageUid/incidents/new'
+    | '/orgs/$org/status-pages/$statusPageUid/subscribers/$uid/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -2001,6 +2012,7 @@ export interface FileRouteTypes {
     | '/orgs/$org/slos/$uid/alert-policies/$policyUid'
     | '/orgs/$org/status-pages/$statusPageUid/incidents/$uid'
     | '/orgs/$org/status-pages/$statusPageUid/incidents/new'
+    | '/orgs/$org/status-pages/$statusPageUid/subscribers/$uid/edit'
   id:
     | '__root__'
     | '/'
@@ -2180,6 +2192,7 @@ export interface FileRouteTypes {
     | '/orgs/$org/slos/$uid/alert-policies/$policyUid'
     | '/orgs/$org/status-pages/$statusPageUid/incidents/$uid'
     | '/orgs/$org/status-pages/$statusPageUid/incidents/new'
+    | '/orgs/$org/status-pages/$statusPageUid/subscribers/$uid/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -3447,6 +3460,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrgsOrgChecksCheckUidResultsResultUidRouteImport
       parentRoute: typeof OrgsOrgChecksCheckUidRoute
     }
+    '/orgs/$org/status-pages/$statusPageUid/subscribers/$uid/edit': {
+      id: '/orgs/$org/status-pages/$statusPageUid/subscribers/$uid/edit'
+      path: '/subscribers/$uid/edit'
+      fullPath: '/orgs/$org/status-pages/$statusPageUid/subscribers/$uid/edit'
+      preLoaderRoute: typeof OrgsOrgStatusPagesStatusPageUidSubscribersUidEditRouteImport
+      parentRoute: typeof OrgsOrgStatusPagesStatusPageUidRoute
+    }
   }
 }
 
@@ -3922,6 +3942,7 @@ interface OrgsOrgStatusPagesStatusPageUidRouteChildren {
   OrgsOrgStatusPagesStatusPageUidIndexRoute: typeof OrgsOrgStatusPagesStatusPageUidIndexRoute
   OrgsOrgStatusPagesStatusPageUidIncidentsUidRoute: typeof OrgsOrgStatusPagesStatusPageUidIncidentsUidRoute
   OrgsOrgStatusPagesStatusPageUidIncidentsNewRoute: typeof OrgsOrgStatusPagesStatusPageUidIncidentsNewRoute
+  OrgsOrgStatusPagesStatusPageUidSubscribersUidEditRoute: typeof OrgsOrgStatusPagesStatusPageUidSubscribersUidEditRoute
 }
 
 const OrgsOrgStatusPagesStatusPageUidRouteChildren: OrgsOrgStatusPagesStatusPageUidRouteChildren =
@@ -3936,6 +3957,8 @@ const OrgsOrgStatusPagesStatusPageUidRouteChildren: OrgsOrgStatusPagesStatusPage
       OrgsOrgStatusPagesStatusPageUidIncidentsUidRoute,
     OrgsOrgStatusPagesStatusPageUidIncidentsNewRoute:
       OrgsOrgStatusPagesStatusPageUidIncidentsNewRoute,
+    OrgsOrgStatusPagesStatusPageUidSubscribersUidEditRoute:
+      OrgsOrgStatusPagesStatusPageUidSubscribersUidEditRoute,
   }
 
 const OrgsOrgStatusPagesStatusPageUidRouteWithChildren =

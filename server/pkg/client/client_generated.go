@@ -9765,9 +9765,12 @@ type CreateSeverityRequest struct {
 
 // CreateStatusPageEndpointSubscriberRequest defines model for CreateStatusPageEndpointSubscriberRequest.
 type CreateStatusPageEndpointSubscriberRequest struct {
-	Channel     CreateStatusPageEndpointSubscriberRequestChannel `json:"channel"`
-	IncidentUid *openapi_types.UUID                              `json:"incidentUid,omitempty"`
-	Scope       *CreateStatusPageEndpointSubscriberRequestScope  `json:"scope,omitempty"`
+	Channel CreateStatusPageEndpointSubscriberRequestChannel `json:"channel"`
+
+	// ComponentUids Components of the page this delivery follows. Absent or null is the whole page; the rules are those of StatusPageSubscribeRequest.
+	ComponentUids *[]openapi_types.UUID                           `json:"componentUids"`
+	IncidentUid   *openapi_types.UUID                             `json:"incidentUid,omitempty"`
+	Scope         *CreateStatusPageEndpointSubscriberRequestScope `json:"scope,omitempty"`
 
 	// SigningSecret Optional. Supply your own when the receiver already verifies a known secret; omit it and one is generated. WRITE-ONLY — it is echoed once in the create response and never readable again.
 	SigningSecret *string `json:"signingSecret,omitempty"`
@@ -12049,6 +12052,16 @@ type MaintenanceWindowOccurrence struct {
 	// EndAt null for an open-ended occurrence.
 	EndAt   *time.Time `json:"endAt"`
 	StartAt time.Time  `json:"startAt"`
+}
+
+// ManagedStatusPageSubscription defines model for ManagedStatusPageSubscription.
+type ManagedStatusPageSubscription struct {
+	// ComponentUids Components the subscription follows. Null is the whole page. An empty list means the chosen components left the page: only the general announcements still arrive.
+	ComponentUids *[]openapi_types.UUID `json:"componentUids"`
+
+	// Email Masked address, e.g. "a***@acme.com".
+	Email         string             `json:"email"`
+	StatusPageUid openapi_types.UUID `json:"statusPageUid"`
 }
 
 // MeResponse defines model for MeResponse.
@@ -14597,9 +14610,12 @@ type StatusPageVisibility string
 
 // StatusPageEndpointSubscriber defines model for StatusPageEndpointSubscriber.
 type StatusPageEndpointSubscriber struct {
-	Channel   StatusPageEndpointSubscriberChannel `json:"channel"`
-	Confirmed bool                                `json:"confirmed"`
-	CreatedAt string                              `json:"createdAt"`
+	Channel StatusPageEndpointSubscriberChannel `json:"channel"`
+
+	// ComponentUids Components of the page the subscription follows. Null is the whole page. An empty list follows no component any more: it only gets the general announcements. Always present.
+	ComponentUids *[]openapi_types.UUID `json:"componentUids"`
+	Confirmed     bool                  `json:"confirmed"`
+	CreatedAt     string                `json:"createdAt"`
 
 	// Disabled True once repeated delivery failures tripped the circuit breaker. A `statuspage.subscriber.disabled` event records why.
 	Disabled *bool `json:"disabled,omitempty"`
@@ -14770,7 +14786,10 @@ type StatusPageSettings struct {
 type StatusPageSubscribeRequest struct {
 	// Channel Accepted only so a client asking for a non-email channel gets a clear refusal. Public self-serve is email-only.
 	Channel *StatusPageSubscribeRequestChannel `json:"channel,omitempty"`
-	Email   openapi_types.Email                `json:"email"`
+
+	// ComponentUids Components of the page to follow. Absent or null is the whole page. An empty list, a UID that is not a live component of the page, or a list with scope "incident" is a VALIDATION_ERROR.
+	ComponentUids *[]openapi_types.UUID `json:"componentUids"`
+	Email         openapi_types.Email   `json:"email"`
 
 	// IncidentUid Required when scope is "incident".
 	IncidentUid *openapi_types.UUID              `json:"incidentUid,omitempty"`
@@ -14785,9 +14804,12 @@ type StatusPageSubscribeRequestScope string
 
 // StatusPageSubscriber defines model for StatusPageSubscriber.
 type StatusPageSubscriber struct {
-	Channel   StatusPageSubscriberChannel `json:"channel"`
-	Confirmed bool                        `json:"confirmed"`
-	CreatedAt string                      `json:"createdAt"`
+	Channel StatusPageSubscriberChannel `json:"channel"`
+
+	// ComponentUids Components of the page the subscription follows. Null is the whole page. An empty list follows no component any more: it only gets the general announcements. Always present.
+	ComponentUids *[]openapi_types.UUID `json:"componentUids"`
+	Confirmed     bool                  `json:"confirmed"`
+	CreatedAt     string                `json:"createdAt"`
 
 	// Disabled True once repeated delivery failures tripped the circuit breaker. A `statuspage.subscriber.disabled` event records why.
 	Disabled *bool `json:"disabled,omitempty"`
@@ -15883,6 +15905,12 @@ type UpdateStatusUpdateRequest struct {
 	Translations *Translations `json:"translations"`
 }
 
+// UpdateSubscriptionComponentsRequest defines model for UpdateSubscriptionComponentsRequest.
+type UpdateSubscriptionComponentsRequest struct {
+	// ComponentUids Components of the page to follow, or null for the whole page. The field must be present. An empty list, or a UID that is not a live component of the page, is a VALIDATION_ERROR.
+	ComponentUids *[]openapi_types.UUID `json:"componentUids"`
+}
+
 // UpdateSupportThreadRequest defines model for UpdateSupportThreadRequest.
 type UpdateSupportThreadRequest struct {
 	Status  *UpdateSupportThreadRequestStatus `json:"status,omitempty"`
@@ -16391,6 +16419,9 @@ type SeverityUidPath = string
 
 // StatusPageUidPath defines model for StatusPageUidPath.
 type StatusPageUidPath = string
+
+// StatusSubscriptionToken defines model for StatusSubscriptionToken.
+type StatusSubscriptionToken = string
 
 // StatusUpdateUidPath defines model for StatusUpdateUidPath.
 type StatusUpdateUidPath = openapi_types.UUID
@@ -17640,6 +17671,18 @@ type CustomDomainAllowedParams struct {
 	Domain string `form:"domain" json:"domain"`
 }
 
+// GetManagedStatusPageSubscriptionParams defines parameters for GetManagedStatusPageSubscription.
+type GetManagedStatusPageSubscriptionParams struct {
+	// Token Signed token of the link in the subscriber's emails.
+	Token StatusSubscriptionToken `form:"token" json:"token"`
+}
+
+// UpdateManagedStatusPageSubscriptionParams defines parameters for UpdateManagedStatusPageSubscription.
+type UpdateManagedStatusPageSubscriptionParams struct {
+	// Token Signed token of the link in the subscriber's emails.
+	Token StatusSubscriptionToken `form:"token" json:"token"`
+}
+
 // ViewDefaultStatusPageParams defines parameters for ViewDefaultStatusPage.
 type ViewDefaultStatusPageParams struct {
 	// Kiosk A page's kiosk (TV mode) token. A valid one grants read-only view of this one page: it bypasses the `password` unlock and makes a `private` page viewable, and the response is served `private, no-store` like an unlocked one. An invalid, revoked or absent token behaves IDENTICALLY — 401 STATUS_PAGE_LOCKED or 404 as the page's visibility dictates — so the parameter is never an oracle for whether a page or a token exists. A disabled page stays 404 regardless.
@@ -18207,6 +18250,9 @@ type SubscribeToStatusPageJSONRequestBody = StatusPageSubscribeRequest
 // CreateStatusPageEndpointSubscriberJSONRequestBody defines body for CreateStatusPageEndpointSubscriber for application/json ContentType.
 type CreateStatusPageEndpointSubscriberJSONRequestBody = CreateStatusPageEndpointSubscriberRequest
 
+// UpdateStatusPageSubscriberJSONRequestBody defines body for UpdateStatusPageSubscriber for application/json ContentType.
+type UpdateStatusPageSubscriberJSONRequestBody = UpdateSubscriptionComponentsRequest
+
 // CreateStatusUpdateJSONRequestBody defines body for CreateStatusUpdate for application/json ContentType.
 type CreateStatusUpdateJSONRequestBody = CreateStatusUpdateRequest
 
@@ -18239,6 +18285,9 @@ type UpdateMyNotificationRouteJSONRequestBody = UpdateNotificationRouteRequest
 
 // CreateMyTelegramLinkJSONRequestBody defines body for CreateMyTelegramLink for application/json ContentType.
 type CreateMyTelegramLinkJSONRequestBody = TelegramLinkRequest
+
+// UpdateManagedStatusPageSubscriptionJSONRequestBody defines body for UpdateManagedStatusPageSubscription for application/json ContentType.
+type UpdateManagedStatusPageSubscriptionJSONRequestBody = UpdateSubscriptionComponentsRequest
 
 // UnlockDefaultStatusPageJSONRequestBody defines body for UnlockDefaultStatusPage for application/json ContentType.
 type UnlockDefaultStatusPageJSONRequestBody = StatusPageUnlockRequest
@@ -23109,6 +23158,8 @@ type ClientInterface interface {
 	//
 	// Email is the ONLY channel available here. A `channel` of anything else is refused — a visitor pasting a webhook URL has no verification story, and the URL is itself a credential. Webhook and Slack deliveries are registered by an operator through POST .../subscribers/endpoints instead.
 	//
+	// `componentUids` limits the subscription to some components of the page. The choice takes effect when the address is confirmed. A confirmed address that submits the form again gets a link to change its subscription by email; the answer here stays the same.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers (the `SubscribeToStatusPage` operationId).
@@ -23119,6 +23170,8 @@ type ClientInterface interface {
 	// PUBLIC, unauthenticated. Double opt-in: a confirmation email is sent and nothing is delivered until its link is followed, which is the primary anti-abuse control.
 	//
 	// Email is the ONLY channel available here. A `channel` of anything else is refused — a visitor pasting a webhook URL has no verification story, and the URL is itself a credential. Webhook and Slack deliveries are registered by an operator through POST .../subscribers/endpoints instead.
+	//
+	// `componentUids` limits the subscription to some components of the page. The choice takes effect when the address is confirmed. A confirmed address that submits the form again gets a link to change its subscription by email; the answer here stays the same.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -23159,6 +23212,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/{uid} (the `RemoveStatusPageSubscriber` operationId).
 	RemoveStatusPageSubscriber(ctx context.Context, org OrgPath, statusPageUid StatusPageUidPath, uid SubscriberUidPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateStatusPageSubscriberWithBody Change the components a webhook or Slack delivery follows
+	//
+	// Only the components can change: the URL and the signing secret stay as they are. An email subscription is refused with VALIDATION_ERROR, only the subscriber changes it, from the link in their emails.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/{uid} (the `UpdateStatusPageSubscriber` operationId).
+	UpdateStatusPageSubscriberWithBody(ctx context.Context, org OrgPath, statusPageUid StatusPageUidPath, uid SubscriberUidPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateStatusPageSubscriber Change the components a webhook or Slack delivery follows
+	//
+	// Only the components can change: the URL and the signing secret stay as they are. An email subscription is refused with VALIDATION_ERROR, only the subscriber changes it, from the link in their emails.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/{uid} (the `UpdateStatusPageSubscriber` operationId).
+	UpdateStatusPageSubscriber(ctx context.Context, org OrgPath, statusPageUid StatusPageUidPath, uid SubscriberUidPath, body UpdateStatusPageSubscriberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListStatusUpdates List status updates
 	//
@@ -23501,6 +23572,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/public/custom-domains/allowed (the `CustomDomainAllowed` operationId).
 	CustomDomainAllowed(ctx context.Context, params *CustomDomainAllowedParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetManagedStatusPageSubscription Read the email subscription a manage link points at
+	//
+	// Public: the signed token of the link is the authorization. Reading changes nothing. The answer carries no component name, so it says nothing about a password-protected page.
+	//
+	// Corresponds with GET /api/v1/public/status-subscribers/manage (the `GetManagedStatusPageSubscription` operationId).
+	GetManagedStatusPageSubscription(ctx context.Context, params *GetManagedStatusPageSubscriptionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateManagedStatusPageSubscriptionWithBody Change the components an email subscription follows
+	//
+	// Public: the signed token of the link is the authorization. Applies at once, without a new confirmation.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v1/public/status-subscribers/manage (the `UpdateManagedStatusPageSubscription` operationId).
+	UpdateManagedStatusPageSubscriptionWithBody(ctx context.Context, params *UpdateManagedStatusPageSubscriptionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateManagedStatusPageSubscription Change the components an email subscription follows
+	//
+	// Public: the signed token of the link is the authorization. Applies at once, without a new confirmation.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/v1/public/status-subscribers/manage (the `UpdateManagedStatusPageSubscription` operationId).
+	UpdateManagedStatusPageSubscription(ctx context.Context, params *UpdateManagedStatusPageSubscriptionParams, body UpdateManagedStatusPageSubscriptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ViewDefaultStatusPage View an organization's default public status page
 	//
@@ -33175,6 +33271,8 @@ func (c *Client) ListStatusPageSubscribers(ctx context.Context, org OrgPath, sta
 //
 // Email is the ONLY channel available here. A `channel` of anything else is refused — a visitor pasting a webhook URL has no verification story, and the URL is itself a credential. Webhook and Slack deliveries are registered by an operator through POST .../subscribers/endpoints instead.
 //
+// `componentUids` limits the subscription to some components of the page. The choice takes effect when the address is confirmed. A confirmed address that submits the form again gets a link to change its subscription by email; the answer here stays the same.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers (the `SubscribeToStatusPage` operationId).
@@ -33195,6 +33293,8 @@ func (c *Client) SubscribeToStatusPageWithBody(ctx context.Context, org OrgPath,
 // PUBLIC, unauthenticated. Double opt-in: a confirmation email is sent and nothing is delivered until its link is followed, which is the primary anti-abuse control.
 //
 // Email is the ONLY channel available here. A `channel` of anything else is refused — a visitor pasting a webhook URL has no verification story, and the URL is itself a credential. Webhook and Slack deliveries are registered by an operator through POST .../subscribers/endpoints instead.
+//
+// `componentUids` limits the subscription to some components of the page. The choice takes effect when the address is confirmed. A confirmed address that submits the form again gets a link to change its subscription by email; the answer here stays the same.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -33266,6 +33366,44 @@ func (c *Client) CreateStatusPageEndpointSubscriber(ctx context.Context, org Org
 // Corresponds with DELETE /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/{uid} (the `RemoveStatusPageSubscriber` operationId).
 func (c *Client) RemoveStatusPageSubscriber(ctx context.Context, org OrgPath, statusPageUid StatusPageUidPath, uid SubscriberUidPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemoveStatusPageSubscriberRequest(c.Server, org, statusPageUid, uid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateStatusPageSubscriberWithBody Change the components a webhook or Slack delivery follows
+//
+// Only the components can change: the URL and the signing secret stay as they are. An email subscription is refused with VALIDATION_ERROR, only the subscriber changes it, from the link in their emails.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/{uid} (the `UpdateStatusPageSubscriber` operationId).
+func (c *Client) UpdateStatusPageSubscriberWithBody(ctx context.Context, org OrgPath, statusPageUid StatusPageUidPath, uid SubscriberUidPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateStatusPageSubscriberRequestWithBody(c.Server, org, statusPageUid, uid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateStatusPageSubscriber Change the components a webhook or Slack delivery follows
+//
+// Only the components can change: the URL and the signing secret stay as they are. An email subscription is refused with VALIDATION_ERROR, only the subscriber changes it, from the link in their emails.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/{uid} (the `UpdateStatusPageSubscriber` operationId).
+func (c *Client) UpdateStatusPageSubscriber(ctx context.Context, org OrgPath, statusPageUid StatusPageUidPath, uid SubscriberUidPath, body UpdateStatusPageSubscriberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateStatusPageSubscriberRequest(c.Server, org, statusPageUid, uid, body)
 	if err != nil {
 		return nil, err
 	}
@@ -33988,6 +34126,61 @@ func (c *Client) ListUserNotifications(ctx context.Context, org OrgPath, uid Use
 // Corresponds with GET /api/v1/public/custom-domains/allowed (the `CustomDomainAllowed` operationId).
 func (c *Client) CustomDomainAllowed(ctx context.Context, params *CustomDomainAllowedParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCustomDomainAllowedRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetManagedStatusPageSubscription Read the email subscription a manage link points at
+//
+// Public: the signed token of the link is the authorization. Reading changes nothing. The answer carries no component name, so it says nothing about a password-protected page.
+//
+// Corresponds with GET /api/v1/public/status-subscribers/manage (the `GetManagedStatusPageSubscription` operationId).
+func (c *Client) GetManagedStatusPageSubscription(ctx context.Context, params *GetManagedStatusPageSubscriptionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetManagedStatusPageSubscriptionRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateManagedStatusPageSubscriptionWithBody Change the components an email subscription follows
+//
+// Public: the signed token of the link is the authorization. Applies at once, without a new confirmation.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v1/public/status-subscribers/manage (the `UpdateManagedStatusPageSubscription` operationId).
+func (c *Client) UpdateManagedStatusPageSubscriptionWithBody(ctx context.Context, params *UpdateManagedStatusPageSubscriptionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateManagedStatusPageSubscriptionRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateManagedStatusPageSubscription Change the components an email subscription follows
+//
+// Public: the signed token of the link is the authorization. Applies at once, without a new confirmation.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/v1/public/status-subscribers/manage (the `UpdateManagedStatusPageSubscription` operationId).
+func (c *Client) UpdateManagedStatusPageSubscription(ctx context.Context, params *UpdateManagedStatusPageSubscriptionParams, body UpdateManagedStatusPageSubscriptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateManagedStatusPageSubscriptionRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -54537,6 +54730,67 @@ func NewRemoveStatusPageSubscriberRequest(server string, org OrgPath, statusPage
 	return req, nil
 }
 
+// NewUpdateStatusPageSubscriberRequest calls the generic UpdateStatusPageSubscriber builder with application/json body
+func NewUpdateStatusPageSubscriberRequest(server string, org OrgPath, statusPageUid StatusPageUidPath, uid SubscriberUidPath, body UpdateStatusPageSubscriberJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateStatusPageSubscriberRequestWithBody(server, org, statusPageUid, uid, "application/json", bodyReader)
+}
+
+// NewUpdateStatusPageSubscriberRequestWithBody constructs an http.Request for the UpdateStatusPageSubscriber method, with any body, and a specified content type
+func NewUpdateStatusPageSubscriberRequestWithBody(server string, org OrgPath, statusPageUid StatusPageUidPath, uid SubscriberUidPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "statusPageUid", statusPageUid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "uid", uid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/orgs/" + pathParam0 + "/status-pages/" + pathParam1 + "/subscribers/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListStatusUpdatesRequest constructs an http.Request for the ListStatusUpdates method
 func NewListStatusUpdatesRequest(server string, org OrgPath, params *ListStatusUpdatesParams) (*http.Request, error) {
 	var err error
@@ -55927,6 +56181,119 @@ func NewCustomDomainAllowedRequest(server string, params *CustomDomainAllowedPar
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetManagedStatusPageSubscriptionRequest constructs an http.Request for the GetManagedStatusPageSubscription method
+func NewGetManagedStatusPageSubscriptionRequest(server string, params *GetManagedStatusPageSubscriptionParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/public/status-subscribers/manage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "token", params.Token, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateManagedStatusPageSubscriptionRequest calls the generic UpdateManagedStatusPageSubscription builder with application/json body
+func NewUpdateManagedStatusPageSubscriptionRequest(server string, params *UpdateManagedStatusPageSubscriptionParams, body UpdateManagedStatusPageSubscriptionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateManagedStatusPageSubscriptionRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewUpdateManagedStatusPageSubscriptionRequestWithBody constructs an http.Request for the UpdateManagedStatusPageSubscription method, with any body, and a specified content type
+func NewUpdateManagedStatusPageSubscriptionRequestWithBody(server string, params *UpdateManagedStatusPageSubscriptionParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/public/status-subscribers/manage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "token", params.Token, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -63229,6 +63596,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Email is the ONLY channel available here. A `channel` of anything else is refused — a visitor pasting a webhook URL has no verification story, and the URL is itself a credential. Webhook and Slack deliveries are registered by an operator through POST .../subscribers/endpoints instead.
 	//
+	// `componentUids` limits the subscription to some components of the page. The choice takes effect when the address is confirmed. A confirmed address that submits the form again gets a link to change its subscription by email; the answer here stays the same.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers (the `SubscribeToStatusPage` operationId).
@@ -63239,6 +63608,8 @@ type ClientWithResponsesInterface interface {
 	// PUBLIC, unauthenticated. Double opt-in: a confirmation email is sent and nothing is delivered until its link is followed, which is the primary anti-abuse control.
 	//
 	// Email is the ONLY channel available here. A `channel` of anything else is refused — a visitor pasting a webhook URL has no verification story, and the URL is itself a credential. Webhook and Slack deliveries are registered by an operator through POST .../subscribers/endpoints instead.
+	//
+	// `componentUids` limits the subscription to some components of the page. The choice takes effect when the address is confirmed. A confirmed address that submits the form again gets a link to change its subscription by email; the answer here stays the same.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -63281,6 +63652,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/{uid} (the `RemoveStatusPageSubscriber` operationId).
 	RemoveStatusPageSubscriberWithResponse(ctx context.Context, org OrgPath, statusPageUid StatusPageUidPath, uid SubscriberUidPath, reqEditors ...RequestEditorFn) (*RemoveStatusPageSubscriberResult, error)
+
+	// UpdateStatusPageSubscriberWithBodyWithResponse Change the components a webhook or Slack delivery follows
+	//
+	// Only the components can change: the URL and the signing secret stay as they are. An email subscription is refused with VALIDATION_ERROR, only the subscriber changes it, from the link in their emails.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/{uid} (the `UpdateStatusPageSubscriber` operationId).
+	UpdateStatusPageSubscriberWithBodyWithResponse(ctx context.Context, org OrgPath, statusPageUid StatusPageUidPath, uid SubscriberUidPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateStatusPageSubscriberResult, error)
+
+	// UpdateStatusPageSubscriberWithResponse Change the components a webhook or Slack delivery follows
+	//
+	// Only the components can change: the URL and the signing secret stay as they are. An email subscription is refused with VALIDATION_ERROR, only the subscriber changes it, from the link in their emails.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/{uid} (the `UpdateStatusPageSubscriber` operationId).
+	UpdateStatusPageSubscriberWithResponse(ctx context.Context, org OrgPath, statusPageUid StatusPageUidPath, uid SubscriberUidPath, body UpdateStatusPageSubscriberJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateStatusPageSubscriberResult, error)
 
 	// ListStatusUpdatesWithResponse List status updates
 	//
@@ -63655,6 +64044,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/public/custom-domains/allowed (the `CustomDomainAllowed` operationId).
 	CustomDomainAllowedWithResponse(ctx context.Context, params *CustomDomainAllowedParams, reqEditors ...RequestEditorFn) (*CustomDomainAllowedResult, error)
+
+	// GetManagedStatusPageSubscriptionWithResponse Read the email subscription a manage link points at
+	//
+	// Public: the signed token of the link is the authorization. Reading changes nothing. The answer carries no component name, so it says nothing about a password-protected page.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/public/status-subscribers/manage (the `GetManagedStatusPageSubscription` operationId).
+	GetManagedStatusPageSubscriptionWithResponse(ctx context.Context, params *GetManagedStatusPageSubscriptionParams, reqEditors ...RequestEditorFn) (*GetManagedStatusPageSubscriptionResult, error)
+
+	// UpdateManagedStatusPageSubscriptionWithBodyWithResponse Change the components an email subscription follows
+	//
+	// Public: the signed token of the link is the authorization. Applies at once, without a new confirmation.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/public/status-subscribers/manage (the `UpdateManagedStatusPageSubscription` operationId).
+	UpdateManagedStatusPageSubscriptionWithBodyWithResponse(ctx context.Context, params *UpdateManagedStatusPageSubscriptionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateManagedStatusPageSubscriptionResult, error)
+
+	// UpdateManagedStatusPageSubscriptionWithResponse Change the components an email subscription follows
+	//
+	// Public: the signed token of the link is the authorization. Applies at once, without a new confirmation.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/public/status-subscribers/manage (the `UpdateManagedStatusPageSubscription` operationId).
+	UpdateManagedStatusPageSubscriptionWithResponse(ctx context.Context, params *UpdateManagedStatusPageSubscriptionParams, body UpdateManagedStatusPageSubscriptionJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateManagedStatusPageSubscriptionResult, error)
 
 	// ViewDefaultStatusPageWithResponse View an organization's default public status page
 	//
@@ -86678,6 +87094,72 @@ func (r RemoveStatusPageSubscriberResult) ContentType() string {
 	return ""
 }
 
+type UpdateStatusPageSubscriberResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Data *StatusPageSubscriber `json:"data,omitempty"`
+	}
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateStatusPageSubscriberResult) GetJSON200() *struct {
+	Data *StatusPageSubscriber `json:"data,omitempty"`
+} {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateStatusPageSubscriberResult) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateStatusPageSubscriberResult) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r UpdateStatusPageSubscriberResult) GetJSON422() *ValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateStatusPageSubscriberResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateStatusPageSubscriberResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateStatusPageSubscriberResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateStatusPageSubscriberResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListStatusUpdatesResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -88248,6 +88730,131 @@ func (r CustomDomainAllowedResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CustomDomainAllowedResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetManagedStatusPageSubscriptionResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Data *ManagedStatusPageSubscription `json:"data,omitempty"`
+	}
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON410 the response for an HTTP 410 `application/json` response
+	JSON410 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetManagedStatusPageSubscriptionResult) GetJSON200() *struct {
+	Data *ManagedStatusPageSubscription `json:"data,omitempty"`
+} {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetManagedStatusPageSubscriptionResult) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON410 returns the response for an HTTP 410 `application/json` response
+func (r GetManagedStatusPageSubscriptionResult) GetJSON410() *Error {
+	return r.JSON410
+}
+
+// GetBody returns the raw response body bytes
+func (r GetManagedStatusPageSubscriptionResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetManagedStatusPageSubscriptionResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetManagedStatusPageSubscriptionResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetManagedStatusPageSubscriptionResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateManagedStatusPageSubscriptionResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Data *ManagedStatusPageSubscription `json:"data,omitempty"`
+	}
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON410 the response for an HTTP 410 `application/json` response
+	JSON410 *Error
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateManagedStatusPageSubscriptionResult) GetJSON200() *struct {
+	Data *ManagedStatusPageSubscription `json:"data,omitempty"`
+} {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateManagedStatusPageSubscriptionResult) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON410 returns the response for an HTTP 410 `application/json` response
+func (r UpdateManagedStatusPageSubscriptionResult) GetJSON410() *Error {
+	return r.JSON410
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r UpdateManagedStatusPageSubscriptionResult) GetJSON422() *ValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateManagedStatusPageSubscriptionResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateManagedStatusPageSubscriptionResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateManagedStatusPageSubscriptionResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateManagedStatusPageSubscriptionResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -99588,6 +100195,8 @@ func (c *ClientWithResponses) ListStatusPageSubscribersWithResponse(ctx context.
 //
 // Email is the ONLY channel available here. A `channel` of anything else is refused — a visitor pasting a webhook URL has no verification story, and the URL is itself a credential. Webhook and Slack deliveries are registered by an operator through POST .../subscribers/endpoints instead.
 //
+// `componentUids` limits the subscription to some components of the page. The choice takes effect when the address is confirmed. A confirmed address that submits the form again gets a link to change its subscription by email; the answer here stays the same.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers (the `SubscribeToStatusPage` operationId).
@@ -99604,6 +100213,8 @@ func (c *ClientWithResponses) SubscribeToStatusPageWithBodyWithResponse(ctx cont
 // PUBLIC, unauthenticated. Double opt-in: a confirmation email is sent and nothing is delivered until its link is followed, which is the primary anti-abuse control.
 //
 // Email is the ONLY channel available here. A `channel` of anything else is refused — a visitor pasting a webhook URL has no verification story, and the URL is itself a credential. Webhook and Slack deliveries are registered by an operator through POST .../subscribers/endpoints instead.
+//
+// `componentUids` limits the subscription to some components of the page. The choice takes effect when the address is confirmed. A confirmed address that submits the form again gets a link to change its subscription by email; the answer here stays the same.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -99669,6 +100280,36 @@ func (c *ClientWithResponses) RemoveStatusPageSubscriberWithResponse(ctx context
 		return nil, err
 	}
 	return ParseRemoveStatusPageSubscriberResult(rsp)
+}
+
+// UpdateStatusPageSubscriberWithBodyWithResponse Change the components a webhook or Slack delivery follows
+//
+// Only the components can change: the URL and the signing secret stay as they are. An email subscription is refused with VALIDATION_ERROR, only the subscriber changes it, from the link in their emails.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/{uid} (the `UpdateStatusPageSubscriber` operationId).
+func (c *ClientWithResponses) UpdateStatusPageSubscriberWithBodyWithResponse(ctx context.Context, org OrgPath, statusPageUid StatusPageUidPath, uid SubscriberUidPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateStatusPageSubscriberResult, error) {
+	rsp, err := c.UpdateStatusPageSubscriberWithBody(ctx, org, statusPageUid, uid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateStatusPageSubscriberResult(rsp)
+}
+
+// UpdateStatusPageSubscriberWithResponse Change the components a webhook or Slack delivery follows
+//
+// Only the components can change: the URL and the signing secret stay as they are. An email subscription is refused with VALIDATION_ERROR, only the subscriber changes it, from the link in their emails.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/orgs/{org}/status-pages/{statusPageUid}/subscribers/{uid} (the `UpdateStatusPageSubscriber` operationId).
+func (c *ClientWithResponses) UpdateStatusPageSubscriberWithResponse(ctx context.Context, org OrgPath, statusPageUid StatusPageUidPath, uid SubscriberUidPath, body UpdateStatusPageSubscriberJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateStatusPageSubscriberResult, error) {
+	rsp, err := c.UpdateStatusPageSubscriber(ctx, org, statusPageUid, uid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateStatusPageSubscriberResult(rsp)
 }
 
 // ListStatusUpdatesWithResponse List status updates
@@ -100271,6 +100912,51 @@ func (c *ClientWithResponses) CustomDomainAllowedWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseCustomDomainAllowedResult(rsp)
+}
+
+// GetManagedStatusPageSubscriptionWithResponse Read the email subscription a manage link points at
+//
+// Public: the signed token of the link is the authorization. Reading changes nothing. The answer carries no component name, so it says nothing about a password-protected page.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/public/status-subscribers/manage (the `GetManagedStatusPageSubscription` operationId).
+func (c *ClientWithResponses) GetManagedStatusPageSubscriptionWithResponse(ctx context.Context, params *GetManagedStatusPageSubscriptionParams, reqEditors ...RequestEditorFn) (*GetManagedStatusPageSubscriptionResult, error) {
+	rsp, err := c.GetManagedStatusPageSubscription(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetManagedStatusPageSubscriptionResult(rsp)
+}
+
+// UpdateManagedStatusPageSubscriptionWithBodyWithResponse Change the components an email subscription follows
+//
+// Public: the signed token of the link is the authorization. Applies at once, without a new confirmation.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/public/status-subscribers/manage (the `UpdateManagedStatusPageSubscription` operationId).
+func (c *ClientWithResponses) UpdateManagedStatusPageSubscriptionWithBodyWithResponse(ctx context.Context, params *UpdateManagedStatusPageSubscriptionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateManagedStatusPageSubscriptionResult, error) {
+	rsp, err := c.UpdateManagedStatusPageSubscriptionWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateManagedStatusPageSubscriptionResult(rsp)
+}
+
+// UpdateManagedStatusPageSubscriptionWithResponse Change the components an email subscription follows
+//
+// Public: the signed token of the link is the authorization. Applies at once, without a new confirmation.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/public/status-subscribers/manage (the `UpdateManagedStatusPageSubscription` operationId).
+func (c *ClientWithResponses) UpdateManagedStatusPageSubscriptionWithResponse(ctx context.Context, params *UpdateManagedStatusPageSubscriptionParams, body UpdateManagedStatusPageSubscriptionJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateManagedStatusPageSubscriptionResult, error) {
+	rsp, err := c.UpdateManagedStatusPageSubscription(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateManagedStatusPageSubscriptionResult(rsp)
 }
 
 // ViewDefaultStatusPageWithResponse View an organization's default public status page
@@ -118211,6 +118897,55 @@ func ParseRemoveStatusPageSubscriberResult(rsp *http.Response) (*RemoveStatusPag
 	return response, nil
 }
 
+// ParseUpdateStatusPageSubscriberResult parses an HTTP response from a UpdateStatusPageSubscriberWithResponse call
+func ParseUpdateStatusPageSubscriberResult(rsp *http.Response) (*UpdateStatusPageSubscriberResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateStatusPageSubscriberResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Data *StatusPageSubscriber `json:"data,omitempty"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListStatusUpdatesResult parses an HTTP response from a ListStatusUpdatesWithResponse call
 func ParseListStatusUpdatesResult(rsp *http.Response) (*ListStatusUpdatesResult, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -119407,6 +120142,97 @@ func ParseCustomDomainAllowedResult(rsp *http.Response) (*CustomDomainAllowedRes
 	response := &CustomDomainAllowedResult{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetManagedStatusPageSubscriptionResult parses an HTTP response from a GetManagedStatusPageSubscriptionWithResponse call
+func ParseGetManagedStatusPageSubscriptionResult(rsp *http.Response) (*GetManagedStatusPageSubscriptionResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetManagedStatusPageSubscriptionResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Data *ManagedStatusPageSubscription `json:"data,omitempty"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON410 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateManagedStatusPageSubscriptionResult parses an HTTP response from a UpdateManagedStatusPageSubscriptionWithResponse call
+func ParseUpdateManagedStatusPageSubscriptionResult(rsp *http.Response) (*UpdateManagedStatusPageSubscriptionResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateManagedStatusPageSubscriptionResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Data *ManagedStatusPageSubscription `json:"data,omitempty"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON410 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
 	}
 
 	return response, nil

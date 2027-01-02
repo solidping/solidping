@@ -3265,7 +3265,21 @@ func (m *mockDBService) ConfirmSubscriber(_ context.Context, _ string, _ time.Ti
 	return nil
 }
 
-func (m *mockDBService) ResubscribeSubscriber(_ context.Context, _, _, _ string) error {
+func (m *mockDBService) UpdateSubscriberComponents(_ context.Context, _ string, _ []string) error {
+	return nil
+}
+
+func (m *mockDBService) ReplaceSubscriberComponents(_ context.Context, _ string, _ map[string]string) error {
+	return nil
+}
+
+func (m *mockDBService) ListStatusPageComponents(
+	_ context.Context, _ string,
+) ([]*db.StatusPageComponent, error) {
+	return nil, nil
+}
+
+func (m *mockDBService) ResubscribeSubscriber(_ context.Context, _, _, _ string, _ []string) error {
 	return nil
 }
 

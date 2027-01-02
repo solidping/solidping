@@ -134,6 +134,8 @@
     "updated": "Onderhoudsvenster bijgewerkt",
     "deleted": "Onderhoudsvenster verwijderd",
     "createFailed": "Kan het onderhoudsvenster niet aanmaken",
+    "createdNotAnnounced": "Het onderhoudsvenster is aangemaakt, maar de aankondiging is niet bevestigd. Controleer het venster hieronder en sla het op.",
+    "createdWithoutChecks": "Het onderhoudsvenster is aangemaakt, maar de checks zijn niet bevestigd. Controleer het venster hieronder en sla het op.",
     "updateFailed": "Kan het onderhoudsvenster niet bijwerken",
     "ended": "Onderhoudsvenster beëindigd",
     "endFailed": "Kan het onderhoudsvenster niet beëindigen",

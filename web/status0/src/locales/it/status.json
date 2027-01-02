@@ -83,7 +83,27 @@
     "error": "Qualcosa è andato storto. Riprova.",
     "feedLink": "Iscriviti via RSS",
     "emailOnlyNote": "Le notifiche webhook e Slack sono configurate dall'operatore di questa pagina: contattalo se ti servono.",
-    "errorInvalid": "Questo indirizzo email non sembra corretto. Controllalo e riprova."
+    "errorInvalid": "Questo indirizzo email non sembra corretto. Controllalo e riprova.",
+    "followLegend": "Cosa vuoi seguire?",
+    "wholePage": "Tutta la pagina",
+    "someComponents": "Alcuni componenti",
+    "chooseOne": "Scegli almeno un componente",
+    "laterNote": "I componenti aggiunti in seguito non vengono seguiti."
+  },
+  "manage": {
+    "title": "Gestisci la mia iscrizione",
+    "intro": "Scegli gli aggiornamenti inviati a",
+    "save": "Salva",
+    "saved": "Salvato",
+    "unsubscribe": "Annulla l’iscrizione",
+    "followsNothing": "I componenti scelti non sono più su questa pagina. Ora ricevi solo gli annunci generali. Scegline altri o segui tutta la pagina.",
+    "invalidTitle": "Questo link non funziona",
+    "invalidBody": "Potrebbe essere incompleto, oppure l’iscrizione di questo indirizzo è già stata annullata.",
+    "expiredTitle": "Questo link è scaduto",
+    "expiredBody": "I link scadono dopo un anno. Possiamo inviarne uno nuovo all’indirizzo con cui ti sei iscritto.",
+    "sendFreshLink": "Inviami un nuovo link",
+    "freshSentTitle": "Controlla la posta in arrivo",
+    "freshSentBody": "Se questo indirizzo è ancora iscritto, riceverà a breve un nuovo link."
   },
   "servicesOperational": "{{ok}} di {{total}} servizi operativi",
   "activeIncidents": "Incidenti attivi",

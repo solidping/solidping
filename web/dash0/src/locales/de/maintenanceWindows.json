@@ -134,6 +134,8 @@
     "updated": "Wartungsfenster aktualisiert",
     "deleted": "Wartungsfenster gelöscht",
     "createFailed": "Wartungsfenster konnte nicht erstellt werden",
+    "createdNotAnnounced": "Das Wartungsfenster wurde erstellt, aber seine Ankündigung wurde nicht bestätigt. Prüfen Sie das Fenster unten und speichern Sie es.",
+    "createdWithoutChecks": "Das Wartungsfenster wurde erstellt, aber seine Checks wurden nicht bestätigt. Prüfen Sie das Fenster unten und speichern Sie es.",
     "updateFailed": "Wartungsfenster konnte nicht aktualisiert werden",
     "ended": "Wartungsfenster beendet",
     "endFailed": "Wartungsfenster konnte nicht beendet werden",

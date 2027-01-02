@@ -235,7 +235,8 @@
     "check": "Monitor",
     "statusPage": "Página de status",
     "incidentPublication": "Publicação de incidente",
-    "statusUpdate": "Atualização de status"
+    "statusUpdate": "Atualização de status",
+    "subscription": "Assinatura"
   },
   "apiErrors": {
     "generic": "Ocorreu um erro",

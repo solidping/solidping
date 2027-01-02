@@ -53,6 +53,13 @@ func newFreshLinkSetup(t *testing.T, withMailer bool, extra ...statussubscribers
 	handler := statussubscribers.NewHandler(svc, s.dbSvc, sender, formatter, cfg)
 	router := httpx.New()
 	router.GET("/api/v1/public/status-subscribers/unsubscribe", handler.Unsubscribe)
+	router.GET("/api/v1/public/status-subscribers/manage", handler.ManagedSubscription)
+	router.PATCH("/api/v1/public/status-subscribers/manage", handler.UpdateManagedSubscription)
+	router.POST("/api/v1/orgs/:org/status-pages/:statusPageUid/subscribers", handler.Subscribe)
+	router.GET("/api/v1/orgs/:org/status-pages/:statusPageUid/subscribers", handler.ListSubscribers)
+	router.POST("/api/v1/orgs/:org/status-pages/:statusPageUid/subscribers/endpoints",
+		handler.CreateEndpointSubscriber)
+	router.PATCH("/api/v1/orgs/:org/status-pages/:statusPageUid/subscribers/:uid", handler.UpdateSubscriber)
 	router.POST("/api/v1/public/status-subscribers/unsubscribe/fresh-link", handler.SendFreshLink)
 
 	return &freshLinkSetup{subSetup: s, router: router, sender: sender, svc: svc}

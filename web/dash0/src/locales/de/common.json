@@ -235,7 +235,8 @@
     "check": "Check",
     "statusPage": "Statusseite",
     "incidentPublication": "Störungsmeldung",
-    "statusUpdate": "Meldung"
+    "statusUpdate": "Meldung",
+    "subscription": "Abonnement"
   },
   "apiErrors": {
     "generic": "Ein Fehler ist aufgetreten",

@@ -235,7 +235,8 @@
     "check": "Kontrola",
     "statusPage": "Strona statusu",
     "incidentPublication": "Publikacja incydentu",
-    "statusUpdate": "Aktualizacja statusu"
+    "statusUpdate": "Aktualizacja statusu",
+    "subscription": "Subskrypcja"
   },
   "apiErrors": {
     "generic": "Wystąpił błąd",

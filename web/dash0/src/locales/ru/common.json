@@ -235,7 +235,8 @@
     "check": "Проверка",
     "statusPage": "Страница статуса",
     "incidentPublication": "Публикация инцидента",
-    "statusUpdate": "Обновление статуса"
+    "statusUpdate": "Обновление статуса",
+    "subscription": "Подписка"
   },
   "apiErrors": {
     "generic": "Произошла ошибка",

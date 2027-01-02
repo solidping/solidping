@@ -83,7 +83,27 @@
     "error": "出错了。请重试。",
     "feedLink": "通过 RSS 订阅",
     "emailOnlyNote": "Webhook 和 Slack 通知由此状态页的运营方设置；如需使用，请联系他们。",
-    "errorInvalid": "该电子邮箱地址似乎不正确，请检查后重试。"
+    "errorInvalid": "该电子邮箱地址似乎不正确，请检查后重试。",
+    "followLegend": "您想关注什么？",
+    "wholePage": "整个页面",
+    "someComponents": "部分组件",
+    "chooseOne": "请至少选择一个组件",
+    "laterNote": "以后添加的组件不会被关注。"
+  },
+  "manage": {
+    "title": "管理我的订阅",
+    "intro": "请选择要接收的更新，接收地址：",
+    "save": "保存",
+    "saved": "已保存",
+    "unsubscribe": "退订",
+    "followsNothing": "您选择的组件已不在此页面上。您现在只会收到一般公告。请选择其他组件，或关注整个页面。",
+    "invalidTitle": "此链接无法使用",
+    "invalidBody": "链接可能不完整，或者此地址已退订。",
+    "expiredTitle": "此链接已过期",
+    "expiredBody": "链接一年后过期。我们可以向您订阅时使用的地址发送新的链接。",
+    "sendFreshLink": "向我发送新链接",
+    "freshSentTitle": "请查看收件箱",
+    "freshSentBody": "如果此地址仍在订阅中，新链接很快就会送达。"
   },
   "servicesOperational": "{{total}} 个服务中 {{ok}} 个正常",
   "activeIncidents": "未解决的故障",

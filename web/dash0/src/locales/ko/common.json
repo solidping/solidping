@@ -235,7 +235,8 @@
     "check": "체크",
     "statusPage": "상태 페이지",
     "incidentPublication": "인시던트 게시",
-    "statusUpdate": "상태 업데이트"
+    "statusUpdate": "상태 업데이트",
+    "subscription": "구독"
   },
   "apiErrors": {
     "generic": "오류가 발생했습니다",

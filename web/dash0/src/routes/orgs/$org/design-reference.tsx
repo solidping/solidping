@@ -23,7 +23,7 @@ import {
   DependencyTreePanel,
 } from "@/components/dependencies/dependency-tree-panel";
 import { useDependencyTreeLayout } from "@/hooks/use-dependency-tree-layout";
-import type { CheckGroup, GraphNode } from "@/api/hooks";
+import type { CheckGroup, GraphNode, StatusPageSection } from "@/api/hooks";
 import { PortInput, PortChips } from "@/components/checks/form/port-input";
 import { Crosshair } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -98,6 +98,8 @@ import { CheckMultiPicker } from "@/components/shared/check-multi-picker";
 import { TimezoneCombobox } from "@/components/shared/timezone-combobox";
 import { defaultBrowserTimezone } from "@/lib/maintenance-window-timezone";
 import { CheckGroupPicker } from "@/components/shared/check-group-picker";
+import { StatusPageComponentPicker } from "@/components/shared/status-page-component-picker";
+import type { ComponentChoice } from "@/lib/status-page-components";
 import { NewCheckGroupDialog } from "@/components/shared/new-check-group-dialog";
 import { ParentGroupField } from "@/components/shared/parent-group-field";
 import { CheckGroupSelectItems } from "@/components/shared/check-group-select-items";
@@ -383,6 +385,7 @@ const SECTIONS: { id: string; label: string }[] = [
   { id: "checks-filter-bar", label: "Checks filter bar" },
   { id: "check-multi-picker", label: "Check multi-picker" },
   { id: "check-group-picker", label: "Check group picker" },
+  { id: "status-page-component-picker", label: "Status page component picker" },
   { id: "new-check-group-dialog", label: "New check group dialog" },
   { id: "parent-group-field", label: "Parent group field" },
   { id: "check-group-select-items", label: "Group select (tree)" },
@@ -463,6 +466,7 @@ function DesignReferencePage() {
         <ChecksFilterBarSection />
       <CheckMultiPickerSection />
       <CheckGroupPickerSection />
+      <StatusPageComponentPickerSection />
       <NewCheckGroupDialogSection />
       <ParentGroupFieldSection />
       <CheckGroupSelectItemsSection />
@@ -7601,6 +7605,53 @@ function CheckGroupPickerSection() {
             triggerTestId="check-group-picker-create-demo"
           />
         </div>
+      </div>
+    </Section>
+  );
+}
+
+const DEMO_PAGE_SECTIONS: StatusPageSection[] = [
+  {
+    uid: "demo-services",
+    name: "Services",
+    slug: "services",
+    position: 1,
+    resources: [
+      { uid: "demo-api", publicName: "API", position: 1 },
+      { uid: "demo-dashboard", publicName: "Dashboard", position: 2 },
+    ],
+  },
+  {
+    uid: "demo-partners",
+    name: "Partners",
+    slug: "partners",
+    position: 2,
+    resources: [{ uid: "demo-payments", publicName: "Payments", position: 1 }],
+  },
+];
+
+function StatusPageComponentPickerSection() {
+  const [choice, setChoice] = useState<ComponentChoice>({
+    wholePage: false,
+    uids: ["demo-api"],
+  });
+
+  return (
+    <Section
+      id="status-page-component-picker"
+      title="Status page component picker"
+      description="The whole page or some of its components, for what a webhook or Slack delivery follows: a SegmentedControl over a Checkbox list. A section's box ticks the components it has now. The caller sends choiceToSend(), which is null for the whole page and undefined while nothing is ticked: disable the button then."
+    >
+      <p className="text-xs text-muted-foreground">
+        import {"{ StatusPageComponentPicker }"} from
+        "@/components/shared/status-page-component-picker"
+      </p>
+      <div className="max-w-md">
+        <StatusPageComponentPicker
+          sections={DEMO_PAGE_SECTIONS}
+          value={choice}
+          onChange={setChoice}
+        />
       </div>
     </Section>
   );

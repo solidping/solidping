@@ -167,17 +167,36 @@ A `viewer` or `user` member gets `403 FORBIDDEN`: the rows carry the email
 addresses of third parties who subscribed on the public page.
 
 Each row carries `channel`, the masked `endpoint` (endpoint channels only),
-`failureCount` and `disabled`.
+`failureCount`, `disabled` and `componentUids`.
+
+### Components a subscription follows
+`componentUids` (spec 2027-01-01-07) is on every subscription answer, never
+omitted:
+
+- `null`: the whole page;
+- a list: these components only;
+- `[]`: the chosen components all left the page, only general messages arrive.
+
+On a write, absent or `null` is the whole page (the two update routes need the
+field to be there). An empty list, a UID that is not a live component of the
+page, or a list with `scope: incident` is a `422 VALIDATION_ERROR`.
+
+A message names the components it is about, and goes to the whole-page
+subscribers plus those who follow one of them. A message about no component, or
+whose components cannot be read, goes to everyone. When a component is replaced
+by a new row for the same check, its followers move to the new one.
 
 ### POST /api/v1/orgs/:org/status-pages/:statusPageUid/subscribers
-Request an email subscription. Auth: **public**. Body: `{ "email": "…" }`.
+Request an email subscription. Auth: **public**. Body:
+`{ "email": "…", "componentUids": ["…"] }`.
 Sends a confirmation email; creates nothing deliverable until confirmed.
-Returns `202`. A `channel` other than `email` is refused with
+Returns `202`. A confirmed address that submits again gets its manage link by
+email, with the same answer. A `channel` other than `email` is refused with
 `VALIDATION_ERROR`.
 
 ### POST /api/v1/orgs/:org/status-pages/:statusPageUid/subscribers/endpoints
 Register a webhook/Slack delivery. Auth: **required**. Body:
-`{ "channel": "webhook" | "slack", "url": "https://…", "signingSecret": "…" }`.
+`{ "channel": "webhook" | "slack", "url": "https://…", "signingSecret": "…", "componentUids": ["…"] }`.
 The URL must be `https` and must not resolve to a loopback/private host; a
 `slack` row must point at `hooks.slack.com`. Returns `201`.
 
@@ -193,6 +212,11 @@ silently OVERWRITES a duplicate method+pattern instead of panicking — the two
 handlers cannot share `…/subscribers`, or the last registration wins and the
 other becomes unreachable. Pinned by `TestStatusSubscriberRoutesDoNotCollide`.
 
+### PATCH /api/v1/orgs/:org/status-pages/:statusPageUid/subscribers/:uid
+Change the components a webhook or Slack delivery follows. Auth: required,
+`user` role or above. Body: `{ "componentUids": ["…"] | null }`. An email
+subscription is refused with `422`: only the subscriber changes it.
+
 ### DELETE /api/v1/orgs/:org/status-pages/:statusPageUid/subscribers/:uid
 Remove a subscriber. Auth: required, `user` role or above.
 
@@ -201,6 +225,13 @@ Confirm a subscription from the emailed link (signed token). Auth: public
 
 ### GET /api/v1/public/status-subscribers/unsubscribe
 Unsubscribe from the emailed link (signed token). Auth: public
+
+### GET, PATCH /api/v1/public/status-subscribers/manage
+Read or change an email subscription from the emailed link (`?token=`, the token
+of the unsubscribe link). Auth: public. Returns the masked `email`,
+`statusPageUid` and `componentUids`. An expired link is `410
+SUBSCRIPTION_LINK_EXPIRED`; an unknown or altered token, an unsubscribed address
+and an incident subscription are `404`.
 
 ## Status updates
 

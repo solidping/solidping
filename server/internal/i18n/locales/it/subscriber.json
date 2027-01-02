@@ -6,7 +6,8 @@
     "intro": "Hai chiesto di ricevere gli aggiornamenti di stato di <strong>{page}</strong>. Conferma il tuo indirizzo email per iniziare a ricevere le notifiche.",
     "button": "Conferma l'iscrizione",
     "ignore": "Se non hai richiesto tu questa email, puoi ignorarla senza problemi.",
-    "textIntro": "Hai chiesto di ricevere gli aggiornamenti di stato. Conferma il tuo indirizzo email:"
+    "textIntro": "Hai chiesto di ricevere gli aggiornamenti di stato. Conferma il tuo indirizzo email:",
+    "components": "Riceverai solo i messaggi su questi componenti:"
   },
   "update": {
     "subject": "{page}: {title}",
@@ -27,7 +28,9 @@
       "degraded_performance": "Prestazioni degradate",
       "partial_outage": "Interruzione parziale",
       "major_outage": "Interruzione totale"
-    }
+    },
+    "manage": "Gestisci la mia iscrizione",
+    "following": "Componenti seguiti: {count}."
   },
   "landing": {
     "confirmed": {
@@ -60,5 +63,9 @@
   "freshLink": {
     "title": "Il tuo nuovo link di annullamento dell'iscrizione",
     "body": "Hai chiesto un nuovo link di annullamento dell'iscrizione. Usa il link presente in fondo a questa email."
+  },
+  "manageLink": {
+    "title": "Hai già un'iscrizione",
+    "body": "Qualcuno, probabilmente tu, ha inserito questo indirizzo nella pagina. Non è cambiato nulla. I link in fondo a questa email ti permettono di scegliere i componenti da seguire o di annullare l'iscrizione."
   }
 }

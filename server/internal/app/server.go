@@ -2628,6 +2628,7 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	// Pinned by TestStatusSubscriberRoutesDoNotCollide.
 	orgStatusPages.POST(
 		"/:statusPageUid/subscribers/endpoints", statusSubscribersHandler.CreateEndpointSubscriber)
+	orgStatusPages.PATCH("/:statusPageUid/subscribers/:uid", statusSubscribersHandler.UpdateSubscriber)
 	orgStatusPages.DELETE("/:statusPageUid/subscribers/:uid", statusSubscribersHandler.RemoveSubscriber)
 
 	// Maintenance windows routes (authentication required)
@@ -2765,6 +2766,10 @@ func (s *Server) SetupRoutes(ctx context.Context) {
 	publicSubscribers := api.NewGroup("/public/status-subscribers")
 	publicSubscribers.GET("/confirm", statusSubscribersHandler.Confirm)
 	publicSubscribers.GET("/unsubscribe", statusSubscribersHandler.Unsubscribe)
+	// The manage page of the status page (spec 2027-01-01-07). Same token as the
+	// unsubscribe link; JSON, and UIDs only.
+	publicSubscribers.GET("/manage", statusSubscribersHandler.ManagedSubscription)
+	publicSubscribers.PATCH("/manage", statusSubscribersHandler.UpdateManagedSubscription)
 	// The expired-link page posts here to get a fresh unsubscribe link by mail.
 	publicSubscribers.POST("/unsubscribe/fresh-link", statusSubscribersHandler.SendFreshLink)
 
@@ -4143,7 +4148,7 @@ func (s *Server) serveStatus0Static(writer http.ResponseWriter, req *http.Reques
 		meta := status0MetaForPage(req, &page, orgSlug)
 		doc := injectStatus0Meta(string(data), &meta)
 		data = []byte(injectStatus0NoScript(req, doc, &page, orgSlug))
-	} else if isStatus0PageHidden(err) {
+	} else if isStatus0PageHidden(err) || isSubscriptionPath(reqPath) {
 		writer.Header().Set(headerRobotsTag, "noindex")
 	}
 

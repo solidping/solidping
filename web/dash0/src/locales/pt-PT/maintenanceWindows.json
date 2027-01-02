@@ -134,6 +134,8 @@
     "updated": "Janela de manutenção atualizada",
     "deleted": "Janela de manutenção eliminada",
     "createFailed": "Não foi possível criar a janela de manutenção",
+    "createdNotAnnounced": "A janela de manutenção foi criada, mas o anúncio não foi confirmado. Verifique a janela abaixo e guarde-a.",
+    "createdWithoutChecks": "A janela de manutenção foi criada, mas os monitores não foram confirmados. Verifique a janela abaixo e guarde-a.",
     "updateFailed": "Não foi possível atualizar a janela de manutenção",
     "ended": "Janela de manutenção terminada",
     "endFailed": "Não foi possível terminar a janela de manutenção",

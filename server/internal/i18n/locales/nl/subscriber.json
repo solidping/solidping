@@ -6,7 +6,8 @@
     "intro": "Je wilt statusupdates ontvangen voor <strong>{page}</strong>. Bevestig je e-mailadres om de meldingen te ontvangen.",
     "button": "Abonnement bevestigen",
     "ignore": "Heb je hier niet om gevraagd? Dan kun je deze e-mail gerust negeren.",
-    "textIntro": "Je wilt statusupdates ontvangen. Bevestig je e-mailadres:"
+    "textIntro": "Je wilt statusupdates ontvangen. Bevestig je e-mailadres:",
+    "components": "Je ontvangt alleen berichten over deze onderdelen:"
   },
   "update": {
     "subject": "{page}: {title}",
@@ -27,7 +28,9 @@
       "degraded_performance": "Verminderde prestaties",
       "partial_outage": "Gedeeltelijke storing",
       "major_outage": "Grote storing"
-    }
+    },
+    "manage": "Mijn abonnement beheren",
+    "following": "Onderdelen die je volgt: {count}."
   },
   "landing": {
     "confirmed": {
@@ -60,5 +63,9 @@
   "freshLink": {
     "title": "Je nieuwe afmeldlink",
     "body": "Je hebt om een nieuwe afmeldlink gevraagd. Gebruik de afmeldlink onderaan deze e-mail."
+  },
+  "manageLink": {
+    "title": "Je bent al geabonneerd",
+    "body": "Iemand, waarschijnlijk jij, heeft dit adres op de pagina ingevuld. Er is niets veranderd. Met de links onderaan deze e-mail kies je welke onderdelen je volgt, of meld je je af."
   }
 }
