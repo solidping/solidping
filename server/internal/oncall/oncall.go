@@ -4,6 +4,7 @@
 package oncall
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -34,6 +35,13 @@ type Schedule struct {
 
 	loc  *time.Location
 	turn period
+	// outOfReach is the first instant the walk is known not to reach.
+	outOfReach time.Time
+	// weekdays keeps, by the weekday it starts, whether an ordinary turn of a
+	// daily rotation has active time. See counts.
+	weekdays [7]weekdayCount
+	// worked is how many times the hours were worked out.
+	worked int
 }
 
 // Answer is who is on call at an instant.
@@ -48,12 +56,14 @@ type Answer struct {
 // answerAt returns who is on call at an instant inside the hours of the
 // schedule, and the next instant at which the answer may change (zero: never).
 // That instant is also given with an error.
-func (s *Schedule) answerAt(instant time.Time) (Answer, time.Time, error) {
+func (s *Schedule) answerAt(ctx context.Context, instant time.Time) (Answer, time.Time, error) {
 	override, until := s.overrideAt(instant)
-	turn, err := s.periodAt(instant)
+	turn, err := s.periodAt(ctx, instant)
 
 	if err == nil {
 		until = earliest(until, turn.end)
+	} else if ctx.Err() != nil {
+		return Answer{}, until, err
 	}
 
 	if override != nil {

@@ -114,7 +114,7 @@ func TestTestSend_SuppressedRecipient(t *testing.T) {
 	sup := models.NewEmailSuppression(env.org.UID, address, nil, models.EmailSuppressionSourceLink)
 	require.NoError(t, env.svc.db.CreateEmailSuppression(ctx, sup))
 
-	_, err := env.svc.TestSend(ctx, env.org.Slug, schedule.UID, address, recipient.Hint{}, time.Now())
+	_, err := env.svc.TestSend(ctx, env.org.Slug, schedule.UID, TestSendInput{Address: address}, time.Now())
 
 	require.ErrorIs(t, err, ErrRecipientSuppressed,
 		"suppressed recipient must surface ErrRecipientSuppressed, not a silent nil success")
@@ -135,7 +135,8 @@ func TestTestSend_NonSuppressedRecipient(t *testing.T) {
 	// The caller's language reaches the mailer, for an address with no account.
 	caller := recipient.Hint{Locale: "fr", Timezone: "Europe/Paris"}
 
-	jobUID, err := env.svc.TestSend(context.Background(), env.org.Slug, schedule.UID, address, caller, time.Now())
+	jobUID, err := env.svc.TestSend(context.Background(), env.org.Slug, schedule.UID,
+		TestSendInput{Address: address, Hint: caller}, time.Now())
 
 	require.NoError(t, err)
 	require.Equal(t, "job-1", jobUID)
@@ -293,7 +294,7 @@ func TestTestSend_RejectedRequests(t *testing.T) {
 
 			_, err := svc.TestSend(
 				context.Background(), testCase.slug(env), testCase.uid(schedule),
-				testCase.address, recipient.Hint{}, time.Now(),
+				TestSendInput{Address: testCase.address}, time.Now(),
 			)
 
 			require.ErrorIs(t, err, testCase.wantErr)
@@ -319,7 +320,7 @@ func TestTestSend_EnqueueFailureIsReturned(t *testing.T) {
 	svc := NewService(env.svc.db, &config.Config{}, failingEnqueuer{})
 
 	jobUID, err := svc.TestSend(
-		context.Background(), env.org.Slug, schedule.UID, "me@example.com", recipient.Hint{}, time.Now(),
+		context.Background(), env.org.Slug, schedule.UID, TestSendInput{Address: "me@example.com"}, time.Now(),
 	)
 
 	require.ErrorIs(t, err, errDBDown)

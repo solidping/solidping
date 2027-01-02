@@ -36,7 +36,7 @@ func (s *Service) Answer(ctx context.Context, scheduleUID string, instant time.T
 		return oncall.Answer{}, err
 	}
 
-	answer, _, err := chain.At(instant)
+	answer, _, err := chain.At(ctx, instant)
 
 	return answer, err
 }
@@ -78,13 +78,18 @@ func (s *Service) Preview(
 func (s *Service) PreviewDraft(
 	ctx context.Context, uid string, input *CreateScheduleInput, from time.Time, window time.Duration,
 ) ([]oncall.Slot, error) {
+	var edited *models.OnCallSchedule
+
 	if uid != "" {
-		if _, err := s.GetScheduleByUID(ctx, input.OrganizationUID, uid); err != nil {
+		saved, err := s.GetScheduleByUID(ctx, input.OrganizationUID, uid)
+		if err != nil {
 			return nil, err
 		}
+
+		edited = saved
 	}
 
-	draft, err := s.buildSchedule(ctx, uid, input)
+	draft, err := s.buildSchedule(ctx, edited, input)
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +116,7 @@ func (s *Service) preview(
 		return nil, err
 	}
 
-	return chain.Slots(from, from.Add(window))
+	return chain.Slots(ctx, from, from.Add(window))
 }
 
 func (s *Service) getSchedule(ctx context.Context, scheduleUID string) (*models.OnCallSchedule, error) {

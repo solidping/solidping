@@ -280,7 +280,9 @@ func (s *Service) declaredChannels(ctx context.Context, incident *models.Inciden
 func (s *Service) queueDeclaredNotifications(
 	ctx context.Context, orgUID string, incident *models.Incident, eventType models.EventType,
 ) {
-	for _, conn := range s.declaredChannels(ctx, incident) {
+	conns := s.withEscalationFollowers(ctx, orgUID, incident.UID, eventType, s.declaredChannels(ctx, incident))
+
+	for _, conn := range conns {
 		if !conn.Enabled {
 			continue
 		}

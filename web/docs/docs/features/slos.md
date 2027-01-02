@@ -156,6 +156,9 @@ scope.
 
 - **Send me a test** renders the report for the period that most recently closed
   and mails it to *you*. It never fans out to the recipient list.
+- The API can send the test to another address (`recipient`). An organization
+  can send 20 tests per hour, and an address other than your own gets at most 3
+  per hour. Over that, the answer is `429` with a `Retry-After` header.
 - Members with the `viewer` role see how many recipients a schedule has, not
   their addresses.
 - Every message carries a `List-Unsubscribe` header. Unsubscribing removes the

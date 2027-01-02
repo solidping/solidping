@@ -160,6 +160,7 @@ type ListIncidentNotificationsFilter struct {
 	UserUID       string    // optional: restrict to rows where user_uid = UserUID
 	ConnectionUID string    // optional: restrict to rows where connection_uid = ConnectionUID
 	Status        string    // optional: e.g. "sent", "failed"
+	Source        string    // optional: an IncidentNotificationSource* value
 	Limit         int       // default 100, max 500
 	Before        time.Time // cursor: return rows created before this time (zero means no bound)
 }

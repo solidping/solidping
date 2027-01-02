@@ -1247,9 +1247,20 @@ Add a PagerDuty connection in SolidPing with:
 - An incident opening (or reopening) sends a `trigger` event; resolving it
   sends a `resolve` event. Both carry the incident's UID as the `dedup_key`,
   so they correlate to **one** PagerDuty incident across its whole lifecycle.
-- A comment or an escalation sends **nothing** to PagerDuty: the Events API
-  v2 has no note/annotation concept, and reusing the `dedup_key` on a
-  `trigger` would re-open an already-resolved incident.
+- An [escalation policy](/features/on-call) step that targets the integration
+  sends a `trigger` event too (since v0.82), so you can page PagerDuty from a
+  step without attaching the integration to the check. The `dedup_key` is the
+  same: if PagerDuty already has the incident, the event joins it. A step that
+  runs after the incident is resolved sends nothing.
+- Acknowledging the incident in SolidPing sends an `acknowledge` event. An
+  integration used only in a step gets the `acknowledge` and `resolve` events as
+  well, once the step has run. It gets nothing when the incident reopens: only an
+  integration attached to the check does.
+- A comment sends **nothing** to PagerDuty: the Events API v2 has no
+  note/annotation concept, and reusing the `dedup_key` on a `trigger` would
+  re-open an already-resolved incident. The check's own `incident.escalated`
+  notification (10 failing results) sends nothing either: PagerDuty got the
+  `trigger` when the incident opened.
 - Severity (`critical`/`error`/`warning`/`info`) is derived from the result
   that triggered or is currently failing the incident.
 

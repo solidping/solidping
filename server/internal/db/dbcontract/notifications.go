@@ -267,6 +267,18 @@ func runIncidentNotifications(t *testing.T, fix *fixture) {
 	must.NoError(err)
 	must.Len(byStatus, 2)
 
+	bySource, err := svc.ListIncidentNotifications(ctx, fix.org.UID, db.ListIncidentNotificationsFilter{
+		IncidentUID: incident.UID, Source: models.IncidentNotificationSourceEscalationUser,
+	})
+	must.NoError(err)
+	must.Len(bySource, 4)
+
+	otherSource, err := svc.ListIncidentNotifications(ctx, fix.org.UID, db.ListIncidentNotificationsFilter{
+		IncidentUID: incident.UID, Source: models.IncidentNotificationSourceEscalationConnection,
+	})
+	must.NoError(err)
+	must.Empty(otherSource)
+
 	byUser, err := svc.ListIncidentNotifications(ctx, fix.org.UID, db.ListIncidentNotificationsFilter{
 		UserUID: fix.user.UID, Limit: 1000,
 	})

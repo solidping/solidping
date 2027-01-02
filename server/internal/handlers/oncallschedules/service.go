@@ -41,7 +41,13 @@ var (
 	ErrOffHoursLoop           = errors.New("the schedules would take over from each other in a loop")
 	ErrScheduleTakesOver      = errors.New("this schedule takes over from others")
 	ErrRotationOutOfBounds    = oncall.ErrRotationOutOfBounds
+	ErrStartTooOld            = fmt.Errorf("startAt must be less than %d years ago", maxStartAgeYears)
 )
+
+// maxStartAgeYears bounds how old the start of a schedule is when it is set: the
+// rotation is walked from there, one handoff after the other, to tell who is on
+// call.
+const maxStartAgeYears = 10
 
 // Service provides on-call schedule management.
 type Service struct {
@@ -74,7 +80,7 @@ type CreateScheduleInput struct {
 // CreateSchedule validates the input, persists the schedule, and writes the
 // initial roster.
 func (s *Service) CreateSchedule(ctx context.Context, input *CreateScheduleInput) (*models.OnCallSchedule, error) {
-	schedule, err := s.buildSchedule(ctx, "", input)
+	schedule, err := s.buildSchedule(ctx, nil, input)
 	if err != nil {
 		return nil, err
 	}
@@ -100,14 +106,18 @@ func (s *Service) CreateSchedule(ctx context.Context, input *CreateScheduleInput
 }
 
 // buildSchedule checks the input and returns the schedule it describes, not
-// saved. uid is the one it edits, if any.
+// saved. edited is the saved one it changes, if any.
 func (s *Service) buildSchedule(
-	ctx context.Context, uid string, input *CreateScheduleInput,
+	ctx context.Context, edited *models.OnCallSchedule, input *CreateScheduleInput,
 ) (*models.OnCallSchedule, error) {
 	err := validateScheduleParams(
 		input.Timezone, input.RotationType, input.HandoffTime, input.HandoffWeekday,
 	)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := validateStart(edited, input.StartAt); err != nil {
 		return nil, err
 	}
 
@@ -124,8 +134,8 @@ func (s *Service) buildSchedule(
 	schedule.ActiveHours = input.ActiveHours
 	schedule.OffHoursScheduleUID = input.OffHoursScheduleUID
 
-	if uid != "" {
-		schedule.UID = uid
+	if edited != nil {
+		schedule.UID = edited.UID
 	}
 
 	if input.Description != "" {
@@ -348,6 +358,12 @@ func (s *Service) validateUpdate(
 
 	if validateErr := validateScheduleParams(timezone, rotation, handoffTime, weekday); validateErr != nil {
 		return validateErr
+	}
+
+	if input.StartAt != nil {
+		if startErr := validateStart(schedule, *input.StartAt); startErr != nil {
+			return startErr
+		}
 	}
 
 	if input.changesHours() {
@@ -677,6 +693,20 @@ func generateICalSecret() (string, error) {
 	}
 
 	return base64.RawURLEncoding.EncodeToString(buf), nil
+}
+
+// validateStart refuses a start that is too old, unless it is the one the edited
+// schedule already has: the dashboard sends it back with every change.
+func validateStart(edited *models.OnCallSchedule, startAt time.Time) error {
+	if edited != nil && startAt.Equal(edited.StartAt) {
+		return nil
+	}
+
+	if startAt.Before(time.Now().AddDate(-maxStartAgeYears, 0, 0)) {
+		return ErrStartTooOld
+	}
+
+	return nil
 }
 
 func validateScheduleParams(timezone string, rotation models.RotationType, handoffTime string, weekday *int) error {

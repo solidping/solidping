@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mirrors oauth-handoff.test.ts's pattern: mock the localStorage-backed
-// api/client setter rather than pull in jsdom for one module.
+// Mock the localStorage-backed api/client setter rather than pull in jsdom for
+// one module.
 const setSessionMock = vi.fn();
 vi.mock("@/api/client", () => ({
   setSession: (accessToken: string, refreshToken?: string, expiresIn?: number) =>

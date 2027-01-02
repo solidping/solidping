@@ -44,6 +44,11 @@ type SenderCapabilities struct {
 	// reminder is a paid text, and for PagerDuty, which owns re-notification
 	// itself (a trigger reusing the dedup_key adds nothing).
 	NotifiesReminders bool
+	// FollowsEscalation reports whether an integration that an escalation step
+	// notified also receives the acknowledgment and the resolution of the
+	// incident when it is not attached to the check. True for PagerDuty: a step
+	// opens an incident there, and nothing else would close it.
+	FollowsEscalation bool
 }
 
 // defaultSenderCapabilities is what a connection type gets when it declares
@@ -65,7 +70,9 @@ func senderCapabilities() map[models.ConnectionType]SenderCapabilities {
 		models.ConnectionTypeSMSFactor: {NotifiesComments: false, NotifiesAcks: false, NotifiesReminders: false},
 		// PagerDuty re-notifies on its own schedule; a reminder would only
 		// re-trigger the same dedup_key.
-		models.ConnectionTypePagerduty: {NotifiesComments: true, NotifiesAcks: true, NotifiesReminders: false},
+		models.ConnectionTypePagerduty: {
+			NotifiesComments: true, NotifiesAcks: true, NotifiesReminders: false, FollowsEscalation: true,
+		},
 		// An AI agent gets the lifecycle (open, resolve, ack, unack) and
 		// nothing else. Comments are off so the agent's own findings, recorded
 		// as comments, never loop back to it; reminders would start a fresh

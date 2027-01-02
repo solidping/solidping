@@ -23,7 +23,8 @@ import (
 // The destination set is the one the incident's own alerts reached
 // (commentFanoutConnections), for the same reason a comment uses it: an
 // acknowledgment is a fact ABOUT an alert, so it belongs wherever that alert
-// landed and nowhere else.
+// landed and nowhere else. withEscalationFollowers adds the PagerDuty
+// integrations that only an escalation step notified.
 //
 // Two filters apply on top, both reused rather than reinvented:
 //
@@ -71,7 +72,10 @@ func (s *Service) queueAckNotifications(
 		Via:       req.Via,
 	}
 
-	for _, conn := range s.commentFanoutConnections(ctx, incident) {
+	conns := s.withEscalationFollowers(ctx, orgUID, incident.UID,
+		models.EventTypeIncidentAcknowledged, s.commentFanoutConnections(ctx, incident))
+
+	for _, conn := range conns {
 		if !conn.Enabled {
 			continue
 		}

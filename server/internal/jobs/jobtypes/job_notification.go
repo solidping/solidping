@@ -299,6 +299,8 @@ func (r *NotificationJobRun) buildPayload(
 		Acknowledgment: r.config.Acknowledgment,
 		// Non-zero only for `incident.reminder`.
 		ReminderSeq: r.config.ReminderSeq,
+		// Only an escalation step sets a StepUID.
+		FromEscalationStep: r.config.StepUID != "",
 		// Which regions saw the failure, labeled at send time (spec
 		// 2026-10-12-15). Nil when none is known.
 		Regions: resolveRegionInfo(ctx, jctx, log, incident),

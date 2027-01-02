@@ -193,7 +193,9 @@ Pendant une [fenêtre de maintenance](/features/maintenance-windows) active, le 
 Un contrôle dont le plus récent résultat réel, toutes régions confondues, date de plus de
 `max(3 × period, 5 min)` affiche **No data** (statut `stale`). Il n'est ni up ni down :
 quoi que ce soit qui l'a arrêté — une région éteinte, un ordonnanceur bloqué, un blocage de base de
-données — le tableau de bord, les pages de statut et les badges cessent de prétendre qu'il est sain.
+données, ou l'agent choisi pour l'exécuter, hors ligne ou incapable de l'exécuter (la page du
+contrôle le dit, et mène au réglage) — le tableau de bord, les pages de statut et les badges
+cessent de prétendre qu'il est sain.
 
 - Pas de données n'ouvre, ne résout et ne notifie jamais un incident.
 - Un incident ouvert **reste ouvert**. Sa timeline reçoit « monitoring interrupted »
@@ -557,7 +559,7 @@ GET /api/v1/orgs/{org}/incidents/{uid}/events
 ### Escalade efficace {#effective-escalation}
 
 1. **Utilisez une politique d'escalade** - Ses étapes et délais sont à vous de définir, contrairement à la notification `incident.escalated` fixe à 10 résultats
-2. **Configurez les notifications d'escalade** - Routez les escalades vers des canaux différents (par ex. PagerDuty)
+2. **Configurez les notifications d'escalade** - Routez les escalades vers des canaux différents. Une étape peut ouvrir l'incident dans [PagerDuty](/configuration/notifications#pagerduty), même quand cette intégration n'est pas attachée au contrôle
 3. **Revoyez la fréquence des escalades** - S'il y a trop d'escalades, investigatez les causes racines
 
 ### Réponse aux incidents {#incident-response}

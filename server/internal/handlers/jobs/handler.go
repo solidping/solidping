@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/fclairamb/solidping/server/internal/db/models"
+	"github.com/fclairamb/solidping/server/internal/handlers/base"
 	"github.com/fclairamb/solidping/server/internal/httpx"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobdef"
 	"github.com/fclairamb/solidping/server/internal/jobs/jobsvc"
@@ -21,10 +22,13 @@ const (
 
 	errCodeValidation = "VALIDATION_ERROR"
 	errCodeForbidden  = "FORBIDDEN"
+
+	internalErrorTitle = "Internal server error"
 )
 
 // Handler provides HTTP endpoints for job operations.
 type Handler struct {
+	base   base.HandlerBase
 	jobSvc jobsvc.Service
 }
 
@@ -73,7 +77,7 @@ func (h *Handler) CreateJob(writer http.ResponseWriter, req *http.Request) error
 			return h.writeError(writer, status, code, err.Error())
 		}
 
-		return h.writeInternalError(writer, err)
+		return h.writeInternalError(writer, req, err)
 	}
 
 	return h.writeJSON(writer, http.StatusCreated, map[string]interface{}{
@@ -227,7 +231,7 @@ func (h *Handler) ListJobs(writer http.ResponseWriter, req *http.Request) error 
 
 	jobs, err := h.jobSvc.ListJobs(req.Context(), orgUID, opts)
 	if err != nil {
-		return h.writeInternalError(writer, err)
+		return h.writeInternalError(writer, req, err)
 	}
 
 	for i, job := range jobs {
@@ -289,9 +293,19 @@ func (h *Handler) writeError(w http.ResponseWriter, status int, code, message st
 	})
 }
 
-// writeInternalError writes a 500 error response.
-func (h *Handler) writeInternalError(w http.ResponseWriter, err error) error {
-	return h.writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
+// writeInternalError writes a 500 error response. The text of the error goes to
+// the log and to Sentry, never in the response.
+func (h *Handler) writeInternalError(w http.ResponseWriter, req *http.Request, err error) error {
+	h.base.ReportInternalError(req, err)
+
+	return h.writeJSON(w, http.StatusInternalServerError, map[string]interface{}{
+		"error": map[string]interface{}{
+			"code":    base.ErrorCodeInternalError,
+			"title":   internalErrorTitle,
+			"status":  http.StatusInternalServerError,
+			"message": internalErrorTitle,
+		},
+	})
 }
 
 // RouteMiddleware carries the middleware chains the job routes are wired with.

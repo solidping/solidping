@@ -61,7 +61,7 @@ func at(t *testing.T, zone, value string) time.Time {
 func requireName(t *testing.T, chain *Chain, instant time.Time, name string) {
 	t.Helper()
 
-	answer, _, err := chain.At(instant)
+	answer, _, err := chain.At(t.Context(), instant)
 	if name == "" {
 		require.True(t, isOutsideHours(err), "%s: %v", instant, err)
 
@@ -77,7 +77,7 @@ func requireName(t *testing.T, chain *Chain, instant time.Time, name string) {
 func requireNoGap(t *testing.T, chain *Chain, from, until time.Time) {
 	t.Helper()
 
-	slots, err := chain.Slots(from, until)
+	slots, err := chain.Slots(t.Context(), from, until)
 	require.NoError(t, err)
 	require.True(t, slots[0].From.Equal(from))
 	require.True(t, slots[len(slots)-1].To.Equal(until))
@@ -115,7 +115,7 @@ func TestChainWithoutNextWaitsForTheOpening(t *testing.T) {
 	r := require.New(t)
 	chain := &Chain{Links: []*Schedule{newLink(paris, hoursOf(workingDays(), "09:00", "18:00"), "office")}}
 
-	_, until, err := chain.At(at(t, paris, "2027-01-09 02:14")) // Saturday
+	_, until, err := chain.At(t.Context(), at(t, paris, "2027-01-09 02:14")) // Saturday
 
 	var outside *OutsideHoursError
 
@@ -125,7 +125,7 @@ func TestChainWithoutNextWaitsForTheOpening(t *testing.T) {
 	r.Contains(err.Error(), "2027-01-11T08:00:00Z")
 
 	// The calendar has one slot without anybody for the whole week-end.
-	slots, err := chain.Slots(at(t, paris, "2027-01-08 12:00"), at(t, paris, "2027-01-11 12:00"))
+	slots, err := chain.Slots(t.Context(), at(t, paris, "2027-01-08 12:00"), at(t, paris, "2027-01-11 12:00"))
 	r.NoError(err)
 	r.Len(slots, 3)
 	r.Nil(slots[1].User)
@@ -273,7 +273,7 @@ func TestDailyRotationSkipsTheDaysOff(t *testing.T) {
 	turns := map[string]int{}
 
 	for day := range 50 * 7 {
-		answer, _, err := chain.At(link.Model.StartAt.AddDate(0, 0, day).Add(time.Hour))
+		answer, _, err := chain.At(t.Context(), link.Model.StartAt.AddDate(0, 0, day).Add(time.Hour))
 		if isOutsideHours(err) {
 			continue
 		}
@@ -319,7 +319,7 @@ func TestOverrideNeverChangesTheHours(t *testing.T) {
 	requireName(t, chain, at(t, paris, "2027-01-05 10:00"), "replacement")
 	requireName(t, chain, at(t, paris, "2027-01-05 22:00"), "nights")
 
-	answer, _, err := chain.At(at(t, paris, "2027-01-05 10:00"))
+	answer, _, err := chain.At(t.Context(), at(t, paris, "2027-01-05 10:00"))
 	r.NoError(err)
 	r.Equal(office.Overrides[0], answer.Override)
 }
@@ -349,19 +349,19 @@ func TestChainStopsAtAScheduleThatFails(t *testing.T) {
 		},
 		"empty at opening": {&Chain{Links: []*Schedule{newLink(paris, officeHours)}}, ErrNoUsers},
 	} {
-		_, _, err := tc.chain.At(night)
+		_, _, err := tc.chain.At(t.Context(), night)
 		require.ErrorIs(t, err, tc.err, name)
 	}
 
 	// In the calendar, the hours that fail have nobody, and the rest is shown.
 	slots, err := (&Chain{Links: []*Schedule{newLink(paris, officeHours, "office"), later}}).Slots(
-		night, at(t, paris, "2027-01-06 12:00"))
+		t.Context(), night, at(t, paris, "2027-01-06 12:00"))
 	require.NoError(t, err)
 	require.Len(t, slots, 2)
 	require.Nil(t, slots[0].User)
 	require.Equal(t, "office", slots[1].User.Name)
 
-	_, err = (&Chain{Links: []*Schedule{newLink(paris, officeHours)}}).Slots(night, night.Add(24*time.Hour))
+	_, err = (&Chain{Links: []*Schedule{newLink(paris, officeHours)}}).Slots(t.Context(), night, night.Add(24*time.Hour))
 	require.ErrorIs(t, err, ErrNoUsers)
 }
 
@@ -430,7 +430,7 @@ func TestBrokenRowsAreErrors(t *testing.T) {
 		link := newLink(paris, hoursOf(allDays(), "09:00", "18:00"), "alice")
 		tc.change(link.Model)
 
-		_, _, err := (&Chain{Links: []*Schedule{link}}).At(now)
+		_, _, err := (&Chain{Links: []*Schedule{link}}).At(t.Context(), now)
 		r.ErrorIs(err, tc.err, name)
 	}
 
@@ -438,11 +438,11 @@ func TestBrokenRowsAreErrors(t *testing.T) {
 	_, _, err := FirstGap([]*models.OnCallSchedule{broken.Model}, now, now.Add(time.Hour))
 	r.ErrorIs(err, ErrInvalidHours)
 
-	_, err = broken.counts(period{start: now, end: now.Add(time.Hour)})
+	_, err = broken.counts(period{start: now, end: now.Add(time.Hour)}, 9, 0)
 	r.ErrorIs(err, ErrInvalidHours)
 
 	noZone := newLink(paris, nil, "alice")
 	noZone.Model.Timezone = "Nowhere"
-	_, _, err = (&Chain{Links: []*Schedule{noZone}}).At(now)
+	_, _, err = (&Chain{Links: []*Schedule{noZone}}).At(t.Context(), now)
 	r.ErrorIs(err, ErrInvalidTimezone)
 }

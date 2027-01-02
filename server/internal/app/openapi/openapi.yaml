@@ -12558,7 +12558,9 @@ paths:
         authenticated caller (or to `recipient`). It answers at once with the job
         uid. It never fans out to the schedule's recipient list. Returns 409
         instead of 202 when the resolved recipient is on the organization's
-        suppression list, since nothing is queued in that case.
+        suppression list, since nothing is queued in that case. At most 20
+        tests per hour are queued for an organization, and 3 per hour for an
+        address that is not the caller's, all organizations together.
       operationId: testReportSchedule
       security:
         - bearerAuth: []
@@ -12594,6 +12596,19 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          description: >-
+            `RATE_LIMITED`: too many test reports in the last hour for the
+            organization or for this address. Nothing is queued.
+          headers:
+            Retry-After:
+              description: Seconds until a test is accepted again.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/v1/orgs/{org}/maintenance-windows:
     get:
@@ -17759,7 +17774,9 @@ components:
             - SSO_SESSION_LIMITED
         detail:
           type: string
-          description: Detailed error explanation
+          description: >
+            Detailed error explanation. Absent from a `500` answer: the error is
+            in the log of the server.
         provider:
           allOf:
             - $ref: "#/components/schemas/AuthProvider"
@@ -26538,8 +26555,10 @@ components:
           format: uuid
           nullable: true
           description: >-
-            Set/change the incident, or clear it with null. Omit the field to
-            leave it unchanged; "" is a VALIDATION_ERROR (send null to clear).
+            Set/change the incident, or clear it with null. It must belong to
+            the organization (404 otherwise) and match the update's check, which
+            is filled from the incident when the update has none. Omit the field
+            to leave it unchanged; "" is a VALIDATION_ERROR (send null to clear).
         title:
           type: string
         bodyMarkdown:
@@ -29547,8 +29566,10 @@ components:
       properties:
         days:
           type: array
-          description: Days the range starts, 0 (Mon) .. 6 (Sun)
+          description: Days the range starts, 0 (Mon) .. 6 (Sun), each one once
           minItems: 1
+          maxItems: 7
+          uniqueItems: true
           items:
             type: integer
             minimum: 0
@@ -29660,6 +29681,9 @@ components:
         startAt:
           type: string
           format: date-time
+          description: >-
+            Anchor of the rotation. At most 10 years ago, except in a preview
+            that sends back the start of the saved schedule it edits.
         userUids:
           type: array
           items:
@@ -29711,6 +29735,8 @@ components:
         startAt:
           type: string
           format: date-time
+          description: >-
+            Anchor of the rotation. A new value is at most 10 years ago.
         userUids:
           type: array
           items:

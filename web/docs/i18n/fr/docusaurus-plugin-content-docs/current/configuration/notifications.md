@@ -1312,9 +1312,20 @@ Ajoutez une connexion PagerDuty dans SolidPing avec :
   résoudre envoie un événement `resolve`. Les deux portent l'UID de l'incident
   comme `dedup_key`, pour qu'ils se correllent à **un** incident PagerDuty sur
   tout son cycle de vie.
-- Un commentaire ou une escalation n'envoie **rien** à PagerDuty : l'Events API
-  v2 n'a pas de concept de note/annotation, et réutiliser la `dedup_key` sur un
-  `trigger` rouvrirait un incident déjà résolu.
+- Une étape de [politique d'escalade](/features/on-call) qui cible l'intégration
+  envoie aussi un événement `trigger` (depuis v0.82) : vous pouvez donc prévenir
+  PagerDuty depuis une étape sans attacher l'intégration au contrôle. La
+  `dedup_key` est la même : si PagerDuty a déjà l'incident, l'événement le
+  rejoint. Une étape qui s'exécute après la résolution de l'incident n'envoie rien.
+- Acquitter l'incident dans SolidPing envoie un événement `acknowledge`. Une
+  intégration utilisée seulement dans une étape reçoit aussi les événements
+  `acknowledge` et `resolve`, une fois l'étape exécutée. Elle ne reçoit rien quand
+  l'incident se rouvre : seule une intégration attachée au contrôle est prévenue.
+- Un commentaire n'envoie **rien** à PagerDuty : l'Events API v2 n'a pas de
+  concept de note/annotation, et réutiliser la `dedup_key` sur un `trigger`
+  rouvrirait un incident déjà résolu. La notification `incident.escalated` du
+  contrôle lui-même (10 résultats en échec) n'envoie rien non plus : PagerDuty a
+  reçu le `trigger` à l'ouverture de l'incident.
 - La sévérité (`critical`/`error`/`warning`/`info`) est dérivée du résultat qui
   a déclenché l'incident ou l'alimente actuellement.
 
