@@ -200,8 +200,6 @@ func (h *Handler) BuildInstallURLForOrg(writer http.ResponseWriter, req *http.Re
 				installauth.AdminRequiredMessage)
 		}
 
-		slog.ErrorContext(req.Context(), "Failed to build org-scoped Slack install URL", "error", err)
-
 		return h.WriteInternalError(writer, req, err)
 	}
 

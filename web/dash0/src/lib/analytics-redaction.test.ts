@@ -22,9 +22,8 @@ const REFRESH = "rt_9f3c1a7e5b2d4c6f8a0e1b3d5f7a9c2e4b6d8f0a1c3e5b7d9f2a4c6e8b0d
 // inline in an error message.
 const JWT_PLACEHOLDER = "eyJhbGciOiJIUzI1NiJ9.payload.sig";
 
-// The URL a federated login produced before spec 2026-09-25-12 (and still does
-// when an old pod answers the callback during a rolling deploy), and its
-// org-less variant.
+// The URL a federated login produced before spec 2026-09-25-12, which old links
+// still hold, and its org-less variant.
 const ORG_REDIRECT = `https://solidping.example/d/orgs/acme?access_token=${JWT}&expires_in=900&org=acme&refresh_token=${REFRESH}`;
 const NO_ORG_REDIRECT = `https://solidping.example/d/no-org?access_token=${JWT}&expires_in=900&membershipPending=acme`;
 

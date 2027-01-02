@@ -350,6 +350,10 @@ func (h *HandlerBase) WriteJSON(w http.ResponseWriter, status int, data interfac
 	return json.NewEncoder(w).Encode(data)
 }
 
+// writeJSONError writes an error response. The text of internalErr goes in the
+// detail field, except on a 500: the text of an unexpected error can name
+// tables, paths and internal addresses, in every run mode. ReportInternalError
+// writes it to the log instead.
 func (h *HandlerBase) writeJSONError(
 	writer http.ResponseWriter, status int, code ErrorCode, message string, internalErr error,
 ) error {
@@ -358,8 +362,7 @@ func (h *HandlerBase) writeJSONError(
 		Title: message,
 	}
 
-	// In development mode, include internal error details
-	if internalErr != nil {
+	if internalErr != nil && status != http.StatusInternalServerError {
 		errResp.Detail = internalErr.Error()
 	}
 
@@ -389,20 +392,36 @@ func (h *HandlerBase) WriteError(w http.ResponseWriter, status int, code ErrorCo
 // WriteErrorErr writes an error response with an internal error. The request is
 // required because a 5xx written this way is a server fault and is reported to
 // Sentry on the request-scoped hub; 4xx statuses are client faults and never
-// produce an event.
+// produce an event. The text of the error is the detail of the response, except
+// on a 500, where it is only logged.
 func (h *HandlerBase) WriteErrorErr(
 	writer http.ResponseWriter, request *http.Request,
 	status int, code ErrorCode, message string, internalErr error,
 ) error {
-	if status >= http.StatusInternalServerError {
+	switch {
+	case status == http.StatusInternalServerError:
+		h.ReportInternalError(request, internalErr)
+	case status > http.StatusInternalServerError:
 		errorreport.CaptureOnRequest(request, internalErr)
 	}
 
 	return h.writeJSONError(writer, status, code, message, internalErr)
 }
 
-// WriteInternalError writes a 500 internal server error response and reports the
-// error to Sentry on the request-scoped hub.
+// ReportInternalError reports the error behind a 500 to Sentry and writes it to
+// the log. The response does not hold its text, so without Sentry the log is the
+// only place where an operator can read it. The path is logged without the
+// query, like the access log does: a query can hold a token.
+func (h *HandlerBase) ReportInternalError(req *http.Request, err error) {
+	errorreport.CaptureOnRequest(req, err)
+
+	h.log().ErrorContext(req.Context(), "Internal error, answering 500",
+		"method", req.Method, "path", req.URL.Path, "error", err)
+}
+
+// WriteInternalError writes a 500 internal server error response, without the
+// text of the error, and reports the error to Sentry on the request-scoped hub
+// and to the log.
 //
 // Reporting is deliberately not opt-in: this is the single funnel for "the
 // server broke", so taking the request is what makes every 500 visible without
@@ -438,15 +457,9 @@ func (h *HandlerBase) WriteInternalError(writer http.ResponseWriter, req *http.R
 		)
 	}
 
-	errorreport.CaptureOnRequest(req, err)
+	h.ReportInternalError(req, err)
 
-	return h.writeJSONError(
-		writer,
-		http.StatusInternalServerError,
-		ErrorCodeInternalError,
-		"Internal server error",
-		err,
-	)
+	return h.WriteError(writer, http.StatusInternalServerError, ErrorCodeInternalError, "Internal server error")
 }
 
 // log returns the logger of the handler.

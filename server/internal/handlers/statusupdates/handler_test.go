@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -217,6 +218,30 @@ func TestHandlerPatchNullVsAbsentSectionUID(t *testing.T) {
 	var cleared map[string]interface{}
 	r.NoError(json.Unmarshal(rec.Body.Bytes(), &cleared))
 	r.NotContains(cleared, "sectionUid", "explicit null must clear sectionUid (omitempty drops it from the response)")
+}
+
+// TestHandlerPatchForeignIncident checks that an incident of another
+// organization answers 404, like an incident that does not exist.
+func TestHandlerPatchForeignIncident(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	h := newHandlerSetup(t)
+	ctx := t.Context()
+
+	check := models.NewCheck(h.org2.UID, "foreign-check", "http")
+	r.NoError(h.dbSvc.CreateCheck(ctx, check))
+	incident := models.NewIncident(h.org2.UID, check.UID, time.Now(), "Outage")
+	r.NoError(h.dbSvc.CreateIncident(ctx, incident))
+
+	created, err := h.svc.CreateStatusUpdate(ctx, h.org.Slug, h.user.UID,
+		makeCreate(h.pageID, "investigating", "Investigating", "We are looking"))
+	r.NoError(err)
+
+	rec := h.do(t, http.MethodPatch, "/api/v1/orgs/"+h.org.Slug+"/status-updates/"+created.UID,
+		map[string]interface{}{"incidentUid": incident.UID})
+	r.Equal(http.StatusNotFound, rec.Code)
+	r.Contains(rec.Body.String(), "Incident not found")
 }
 
 // TestHandlerDelete checks that delete returns 204.

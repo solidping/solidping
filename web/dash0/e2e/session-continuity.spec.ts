@@ -1,5 +1,5 @@
 import type { WebSocket } from "@playwright/test";
-import { test, expect, type Page } from "./fixtures";
+import { API_BASE, DASH_BASE, escapeRegExp, test, expect, uniqueStamp, type Page } from "./fixtures";
 
 /** Waits for the next `/events/ws` socket to open and reach the `hello`
  * (authenticated) state. Mirrors live-updates.spec.ts's waitForLiveSubscribed
@@ -221,8 +221,7 @@ test.describe("Session continuity past access-token expiry", () => {
 
     // Simulate the funnel-audit failure class directly: an access token
     // with no refresh token, rather than reproducing a specific broken
-    // login path (those are covered by lib/oauth-handoff.test.ts and
-    // token-refresh.test.ts).
+    // login path (token-refresh.test.ts covers the refresh side).
     await page.evaluate(() => {
       window.localStorage.removeItem("solidping_refresh_token");
     });
@@ -248,5 +247,104 @@ test.describe("Session continuity past access-token expiry", () => {
     // check plus at most one or two reconnects before give-up) is fine;
     // dozens (the captured incident's 139-in-70-minutes rate) is not.
     expect(wsAttempts).toBeLessThanOrEqual(5);
+  });
+});
+
+// Spec 2027-01-02-05: the dashboard used to store the session it found in the
+// address of the page, so a link could replace the session of whoever opened
+// it. Unlike the tests above, these run against any server.
+test.describe("A session in the address of the page", () => {
+  interface Session {
+    accessToken: string;
+    refreshToken: string;
+    expiresIn: number;
+  }
+
+  /** A real, valid session of another account, as an attacker would have. */
+  async function sessionOfAnotherAccount(page: Page): Promise<Session> {
+    const email = `address-session-${uniqueStamp()}@elsewhere.example`;
+    const password = "Strong-Pass-123!";
+    const created = await page.request.post(`${API_BASE}/api/v1/test/users`, {
+      data: { email, password, name: "Other Account" },
+    });
+    expect(created.status()).toBe(201);
+
+    const login = await page.request.post(`${API_BASE}/api/v1/auth/login`, {
+      data: { email, password },
+    });
+    expect(login.status()).toBe(200);
+    // The login also set its cookie in this browser context. Only the address
+    // may carry the other session here.
+    await page.context().clearCookies();
+    return (await login.json()) as Session;
+  }
+
+  function oldHandoffQuery(session: Session): string {
+    return new URLSearchParams({
+      access_token: session.accessToken,
+      refresh_token: session.refreshToken,
+      expires_in: String(session.expiresIn),
+      org: "test",
+    }).toString();
+  }
+
+  /** The Authorization header of every API call the page makes. */
+  function recordAuthorizations(page: Page): string[] {
+    const headers: string[] = [];
+    page.on("request", (request) => {
+      const value = request.headers()["authorization"];
+      if (value) headers.push(value);
+    });
+    return headers;
+  }
+
+  const storedSession = (page: Page) =>
+    page.evaluate(() => ({
+      access: localStorage.getItem("solidping_session_token"),
+      refresh: localStorage.getItem("solidping_refresh_token"),
+    }));
+
+  test("does not replace the session of a signed-in user", async ({ authenticatedPage: page }) => {
+    const before = await storedSession(page);
+    expect(before.refresh).toBeTruthy();
+    const other = await sessionOfAnotherAccount(page);
+    const authorizations = recordAuthorizations(page);
+
+    await page.goto(`orgs/test/checks?q=kept&${oldHandoffQuery(other)}`);
+
+    await expect(page.getByTestId("app-sidebar")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("heading", { name: /checks/i }).first()).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${escapeRegExp(DASH_BASE)}/orgs/test/checks\\?q=kept$`));
+
+    // Refresh tokens do not rotate. The access token may have been renewed, on
+    // a server with a short expiry.
+    const after = await storedSession(page);
+    expect(after.refresh).toBe(before.refresh);
+    expect(after.access).toBeTruthy();
+    expect(after.access).not.toBe(other.accessToken);
+
+    expect(authorizations.length).toBeGreaterThan(0);
+    expect(authorizations).not.toContain(`Bearer ${other.accessToken}`);
+  });
+
+  test("does not sign in a signed-out user", async ({ page }) => {
+    const other = await sessionOfAnotherAccount(page);
+    const authorizations = recordAuthorizations(page);
+
+    await page.goto(`orgs/test/checks?${oldHandoffQuery(other)}`);
+
+    await expect(page.getByTestId("login-title")).toBeVisible({ timeout: 15000 });
+    await expect(page).toHaveURL(/\/orgs\/test\/login/);
+    // Not in the address, nor nested in the login page's `returnTo`.
+    expect(decodeURIComponent(page.url())).not.toMatch(/access_token|refresh_token|expires_in/);
+    expect(await storedSession(page)).toEqual({ access: null, refresh: null });
+    expect(authorizations).toEqual([]);
+  });
+
+  test("leaves the org of an address without a token alone", async ({ authenticatedPage: page }) => {
+    await page.goto("sso-required?org=test");
+
+    await expect(page.getByTestId("sso-required")).toBeVisible({ timeout: 15000 });
+    await expect(page).toHaveURL(/\/sso-required\?org=test$/);
   });
 });

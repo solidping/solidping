@@ -10594,7 +10594,7 @@ type Error struct {
 	// Code Machine-readable error code
 	Code ErrorCode `json:"code"`
 
-	// Detail Detailed error explanation
+	// Detail Detailed error explanation. Absent from a `500` answer: the error is in the log of the server.
 	Detail *string `json:"detail,omitempty"`
 
 	// Fields Field-level validation errors (present for VALIDATION_ERROR)
@@ -14352,7 +14352,7 @@ type SecondFactorRefusal struct {
 	// Code Machine-readable error code
 	Code SecondFactorRefusalCode `json:"code"`
 
-	// Detail Detailed error explanation
+	// Detail Detailed error explanation. Absent from a `500` answer: the error is in the log of the server.
 	Detail *string `json:"detail,omitempty"`
 
 	// Fields Field-level validation errors (present for VALIDATION_ERROR)
@@ -16039,7 +16039,7 @@ type UpdateStatusUpdateRequest struct {
 	// CheckUid Set/change the check (must be a resource of the update's status page), or clear it with null. Omit the field to leave it unchanged; "" is a VALIDATION_ERROR (send null to clear). Clearing checkUid does not implicitly clear sectionUid.
 	CheckUid *openapi_types.UUID `json:"checkUid"`
 
-	// IncidentUid Set/change the incident, or clear it with null. Omit the field to leave it unchanged; "" is a VALIDATION_ERROR (send null to clear).
+	// IncidentUid Set/change the incident, or clear it with null. It must belong to the organization (404 otherwise) and match the update's check, which is filled from the incident when the update has none. Omit the field to leave it unchanged; "" is a VALIDATION_ERROR (send null to clear).
 	IncidentUid *openapi_types.UUID `json:"incidentUid"`
 	Kind        *string             `json:"kind,omitempty"`
 
@@ -23059,7 +23059,7 @@ type ClientInterface interface {
 
 	// TestReportScheduleWithBody Queue a test report for the caller
 	//
-	// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case.
+	// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case. At most 20 tests per hour are queued for an organization, and 3 per hour for an address that is not the caller's, all organizations together.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -23068,7 +23068,7 @@ type ClientInterface interface {
 
 	// TestReportSchedule Queue a test report for the caller
 	//
-	// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case.
+	// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case. At most 20 tests per hour are queued for an organization, and 3 per hour for an address that is not the caller's, all organizations together.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -32528,7 +32528,7 @@ func (c *Client) UpdateReportSchedule(ctx context.Context, org OrgPath, uid Repo
 
 // TestReportScheduleWithBody Queue a test report for the caller
 //
-// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case.
+// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case. At most 20 tests per hour are queued for an organization, and 3 per hour for an address that is not the caller's, all organizations together.
 //
 // Takes any type of body and a specified content type.
 //
@@ -32547,7 +32547,7 @@ func (c *Client) TestReportScheduleWithBody(ctx context.Context, org OrgPath, ui
 
 // TestReportSchedule Queue a test report for the caller
 //
-// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case.
+// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case. At most 20 tests per hour are queued for an organization, and 3 per hour for an address that is not the caller's, all organizations together.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -63724,7 +63724,7 @@ type ClientWithResponsesInterface interface {
 
 	// TestReportScheduleWithBodyWithResponse Queue a test report for the caller
 	//
-	// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case.
+	// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case. At most 20 tests per hour are queued for an organization, and 3 per hour for an address that is not the caller's, all organizations together.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -63733,7 +63733,7 @@ type ClientWithResponsesInterface interface {
 
 	// TestReportScheduleWithResponse Queue a test report for the caller
 	//
-	// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case.
+	// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case. At most 20 tests per hour are queued for an organization, and 3 per hour for an address that is not the caller's, all organizations together.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -84703,6 +84703,11 @@ func (r UpdateReportScheduleResult) ContentType() string {
 	return ""
 }
 
+// TestReportScheduleResult429Headers the declared response headers of an HTTP 429 response for TestReportSchedule
+type TestReportScheduleResult429Headers struct {
+	RetryAfter *int
+}
+
 type TestReportScheduleResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -84718,6 +84723,10 @@ type TestReportScheduleResult struct {
 	JSON404 *NotFound
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *Conflict
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *TestReportScheduleResult429Headers
 }
 
 // GetJSON202 returns the response for an HTTP 202 `application/json` response
@@ -84745,6 +84754,11 @@ func (r TestReportScheduleResult) GetJSON404() *NotFound {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r TestReportScheduleResult) GetJSON409() *Conflict {
 	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r TestReportScheduleResult) GetJSON429() *Error {
+	return r.JSON429
 }
 
 // GetBody returns the raw response body bytes
@@ -100110,7 +100124,7 @@ func (c *ClientWithResponses) UpdateReportScheduleWithResponse(ctx context.Conte
 
 // TestReportScheduleWithBodyWithResponse Queue a test report for the caller
 //
-// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case.
+// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case. At most 20 tests per hour are queued for an organization, and 3 per hour for an address that is not the caller's, all organizations together.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -100125,7 +100139,7 @@ func (c *ClientWithResponses) TestReportScheduleWithBodyWithResponse(ctx context
 
 // TestReportScheduleWithResponse Queue a test report for the caller
 //
-// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case.
+// Validates the request, then queues a background job that renders the report for the period that most recently closed and mails it to the authenticated caller (or to `recipient`). It answers at once with the job uid. It never fans out to the schedule's recipient list. Returns 409 instead of 202 when the resolved recipient is on the organization's suppression list, since nothing is queued in that case. At most 20 tests per hour are queued for an organization, and 3 per hour for an address that is not the caller's, all organizations together.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -117555,6 +117569,26 @@ func ParseTestReportScheduleResult(rsp *http.Response) (*TestReportScheduleResul
 		}
 		response.JSON409 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers TestReportScheduleResult429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
 	}
 
 	return response, nil

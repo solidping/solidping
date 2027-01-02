@@ -774,6 +774,36 @@ func (s *Service) applySectionAndCheck(
 	return nil
 }
 
+// applyIncident handles the presence-aware incidentUid field: nil clears it, a
+// non-empty value goes through the same validation as on creation. It must be an
+// incident of orgUID that matches the update's check, which is filled from the
+// incident when the update has none.
+func (s *Service) applyIncident(
+	ctx context.Context, orgUID string, update *models.StatusUpdate, req *UpdateStatusUpdateRequest,
+) error {
+	if !req.IncidentUIDSet {
+		return nil
+	}
+
+	incidentUID, err := requireNonEmptyUID(req.IncidentUID, ErrIncidentUIDRequired)
+	if err != nil {
+		return err
+	}
+
+	if incidentUID != nil {
+		checkUID, err := s.resolveIncidentCheck(ctx, orgUID, *incidentUID, update.CheckUID)
+		if err != nil {
+			return err
+		}
+
+		update.CheckUID = checkUID
+	}
+
+	update.IncidentUID = incidentUID
+
+	return nil
+}
+
 // UpdateStatusUpdate applies a partial update to a status update.
 //
 //nolint:funlen // patching optional fields requires many checks
@@ -844,13 +874,10 @@ func (s *Service) UpdateStatusUpdate( //nolint:cyclop // patching optional field
 		return StatusUpdateResponse{}, err
 	}
 
-	if req.IncidentUIDSet {
-		incidentUID, iErr := requireNonEmptyUID(req.IncidentUID, ErrIncidentUIDRequired)
-		if iErr != nil {
-			return StatusUpdateResponse{}, iErr
-		}
-
-		update.IncidentUID = incidentUID
+	// After the section and check: the incident is judged against the check the
+	// update ends up with, not the one it had.
+	if err := s.applyIncident(ctx, org.UID, update, req); err != nil {
+		return StatusUpdateResponse{}, err
 	}
 
 	if req.PublishedAt != nil {

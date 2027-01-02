@@ -287,8 +287,8 @@
       "translatedHash": "sha256:592d7c866603af9f56cc87f68490020a5e4234304742f322c896fc9f04cc477b"
     },
     "features/slos.md": {
-      "sourceHash": "sha256:ff5ff8de510894711c10850ba8bd40f120555bed509ddfb29d64775ea0565434",
-      "translatedHash": "sha256:3a59312fb941676def743361d8a79346d145325e88b6ccf797b7d5a3efd724e1"
+      "sourceHash": "sha256:dd9958bb2ccd2d17375354460ece5d9a86348a4bb3d568d26c7379889a816e6d",
+      "translatedHash": "sha256:85245c36de54a741c6bcf11845d278033e13a0b6cbe77247206a5f4b60c24010"
     },
     "features/ssh-tunnels.md": {
       "sourceHash": "sha256:41b255e5023a46b32a80c9c93e56ee239120d0dc420323bb529a1148588c5259",
