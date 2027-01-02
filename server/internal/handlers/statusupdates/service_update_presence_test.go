@@ -302,6 +302,207 @@ func TestUpdateIncidentUID_Empty_ValidationError(t *testing.T) {
 	r.ErrorIs(err, statusupdates.ErrIncidentUIDRequired)
 }
 
+// newIncident creates a check and an incident on it in the given organization.
+func (f *presenceFixture) newIncident(t *testing.T, orgUID, checkSlug string) *models.Incident {
+	t.Helper()
+
+	r := require.New(t)
+	ctx := t.Context()
+
+	check := models.NewCheck(orgUID, checkSlug, "http")
+	r.NoError(f.dbSvc.CreateCheck(ctx, check))
+
+	incident := models.NewIncident(orgUID, check.UID, time.Now(), "Outage")
+	r.NoError(f.dbSvc.CreateIncident(ctx, incident))
+
+	return incident
+}
+
+// newBaselineIncident creates an incident on the check of the baseline update.
+func (f *presenceFixture) newBaselineIncident(t *testing.T) *models.Incident {
+	t.Helper()
+
+	incident := models.NewIncident(f.org.UID, f.checkUID, time.Now(), "Outage")
+	require.NoError(t, f.dbSvc.CreateIncident(t.Context(), incident))
+
+	return incident
+}
+
+// requireIncidentEditRefused edits the baseline with req, expects wantErr, and
+// checks that nothing of the edit was stored.
+func (f *presenceFixture) requireIncidentEditRefused(
+	t *testing.T, req *statusupdates.UpdateStatusUpdateRequest, wantErr error,
+) {
+	t.Helper()
+
+	r := require.New(t)
+	ctx := t.Context()
+
+	before, err := f.svc.GetStatusUpdate(ctx, f.org.Slug, f.baseline.UID)
+	r.NoError(err)
+
+	newTitle := "Refused edit"
+	req.Title = &newTitle
+	_, err = f.svc.UpdateStatusUpdate(ctx, f.org.Slug, f.baseline.UID, f.user.UID, req)
+	r.ErrorIs(err, wantErr)
+
+	after, err := f.svc.GetStatusUpdate(ctx, f.org.Slug, f.baseline.UID)
+	r.NoError(err)
+	r.Equal(before, after)
+}
+
+// TestUpdateIncidentUID_OtherOrg_NotFound: an incident of another organization
+// is refused, whether or not the update has a check to compare it with.
+func TestUpdateIncidentUID_OtherOrg_NotFound(t *testing.T) {
+	t.Parallel()
+
+	f := newPresenceFixture(t)
+	foreign := f.newIncident(t, f.org2.UID, "foreign-check")
+
+	f.requireIncidentEditRefused(t, &statusupdates.UpdateStatusUpdateRequest{
+		IncidentUIDSet: true, IncidentUID: &foreign.UID,
+	}, statusupdates.ErrIncidentNotFound)
+
+	f.requireIncidentEditRefused(t, &statusupdates.UpdateStatusUpdateRequest{
+		CheckUIDSet: true, CheckUID: nil,
+		IncidentUIDSet: true, IncidentUID: &foreign.UID,
+	}, statusupdates.ErrIncidentNotFound)
+}
+
+// TestUpdateIncidentUID_Unknown_NotFound: a UID that matches no incident is
+// refused.
+func TestUpdateIncidentUID_Unknown_NotFound(t *testing.T) {
+	t.Parallel()
+
+	f := newPresenceFixture(t)
+	bogus := "00000000-0000-0000-0000-000000000000"
+
+	f.requireIncidentEditRefused(t, &statusupdates.UpdateStatusUpdateRequest{
+		IncidentUIDSet: true, IncidentUID: &bogus,
+	}, statusupdates.ErrIncidentNotFound)
+}
+
+// TestUpdateIncidentUID_OtherCheck_Mismatch: an incident of another check than
+// the update's is refused, as on creation.
+func TestUpdateIncidentUID_OtherCheck_Mismatch(t *testing.T) {
+	t.Parallel()
+
+	f := newPresenceFixture(t)
+	incident := f.newIncident(t, f.org.UID, "mismatch-check")
+
+	f.requireIncidentEditRefused(t, &statusupdates.UpdateStatusUpdateRequest{
+		IncidentUIDSet: true, IncidentUID: &incident.UID,
+	}, statusupdates.ErrCheckUIDMismatch)
+}
+
+// TestUpdateIncidentUID_Value_Set: an incident of the same organization, on the
+// update's own check, is stored.
+func TestUpdateIncidentUID_Value_Set(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	f := newPresenceFixture(t)
+	ctx := t.Context()
+	incident := f.newBaselineIncident(t)
+
+	_, err := f.svc.UpdateStatusUpdate(ctx, f.org.Slug, f.baseline.UID, f.user.UID,
+		&statusupdates.UpdateStatusUpdateRequest{IncidentUIDSet: true, IncidentUID: &incident.UID})
+	r.NoError(err)
+
+	stored, err := f.svc.GetStatusUpdate(ctx, f.org.Slug, f.baseline.UID)
+	r.NoError(err)
+	r.NotNil(stored.IncidentUID)
+	r.Equal(incident.UID, *stored.IncidentUID)
+	r.NotNil(stored.CheckUID)
+	r.Equal(f.checkUID, *stored.CheckUID)
+}
+
+// TestUpdateIncidentUID_WithCheckChange_JudgedOnResult: a request that changes
+// both fields is judged on the check it asks for, not on the stored one.
+func TestUpdateIncidentUID_WithCheckChange_JudgedOnResult(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	f := newPresenceFixture(t)
+	ctx := t.Context()
+
+	incident := f.newIncident(t, f.org.UID, "new-check")
+	r.NoError(f.dbSvc.CreateStatusPageResource(ctx,
+		models.NewStatusPageResource(f.sectionUID, incident.CheckUID, 1)))
+
+	// The stored check's incident no longer matches once the check changes.
+	oldIncident := f.newBaselineIncident(t)
+	f.requireIncidentEditRefused(t, &statusupdates.UpdateStatusUpdateRequest{
+		CheckUIDSet: true, CheckUID: &incident.CheckUID,
+		IncidentUIDSet: true, IncidentUID: &oldIncident.UID,
+	}, statusupdates.ErrCheckUIDMismatch)
+
+	updated, err := f.svc.UpdateStatusUpdate(ctx, f.org.Slug, f.baseline.UID, f.user.UID,
+		&statusupdates.UpdateStatusUpdateRequest{
+			CheckUIDSet: true, CheckUID: &incident.CheckUID,
+			IncidentUIDSet: true, IncidentUID: &incident.UID,
+		})
+	r.NoError(err)
+	r.NotNil(updated.CheckUID)
+	r.Equal(incident.CheckUID, *updated.CheckUID)
+	r.NotNil(updated.IncidentUID)
+	r.Equal(incident.UID, *updated.IncidentUID)
+}
+
+// TestUpdateIncidentUID_NoCheck_FillsCheck: an update left without a check
+// takes the incident's, as on creation.
+func TestUpdateIncidentUID_NoCheck_FillsCheck(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	f := newPresenceFixture(t)
+	ctx := t.Context()
+	incident := f.newIncident(t, f.org.UID, "filled-check")
+
+	_, err := f.svc.UpdateStatusUpdate(ctx, f.org.Slug, f.baseline.UID, f.user.UID,
+		&statusupdates.UpdateStatusUpdateRequest{
+			CheckUIDSet: true, CheckUID: nil,
+			IncidentUIDSet: true, IncidentUID: &incident.UID,
+		})
+	r.NoError(err)
+
+	stored, err := f.svc.GetStatusUpdate(ctx, f.org.Slug, f.baseline.UID)
+	r.NoError(err)
+	r.NotNil(stored.CheckUID)
+	r.Equal(incident.CheckUID, *stored.CheckUID)
+}
+
+// TestUpdateIncidentUID_StoredForeign_StillEditable: an update that got a
+// foreign incident before edits were checked can still be edited, and its
+// incident cleared.
+func TestUpdateIncidentUID_StoredForeign_StillEditable(t *testing.T) {
+	t.Parallel()
+
+	r := require.New(t)
+	f := newPresenceFixture(t)
+	ctx := t.Context()
+	foreign := f.newIncident(t, f.org2.UID, "foreign-check")
+
+	row, err := f.dbSvc.GetStatusUpdateByUID(ctx, f.baseline.UID)
+	r.NoError(err)
+
+	row.IncidentUID = &foreign.UID
+	r.NoError(f.dbSvc.UpdateStatusUpdate(ctx, row))
+
+	newTitle := "Still investigating"
+	updated, err := f.svc.UpdateStatusUpdate(ctx, f.org.Slug, f.baseline.UID, f.user.UID,
+		&statusupdates.UpdateStatusUpdateRequest{Title: &newTitle})
+	r.NoError(err)
+	r.Equal(newTitle, updated.Title)
+	r.NotNil(updated.IncidentUID)
+	r.Equal(foreign.UID, *updated.IncidentUID)
+
+	cleared, err := f.svc.UpdateStatusUpdate(ctx, f.org.Slug, f.baseline.UID, f.user.UID,
+		&statusupdates.UpdateStatusUpdateRequest{IncidentUIDSet: true, IncidentUID: nil})
+	r.NoError(err)
+	r.Nil(cleared.IncidentUID)
+}
+
 // TestUpdateLinkURL_Absent_LeavesUnchanged: an omitted linkUrl key leaves the
 // stored URL untouched.
 func TestUpdateLinkURL_Absent_LeavesUnchanged(t *testing.T) {

@@ -486,9 +486,9 @@ describe("buildOAuthLoginUrl", () => {
   });
 
   it("wraps an MCP authorize returnTo in a login bounce instead of redirecting to it", () => {
-    // The provider callback appends the session tokens to redirect_uri, and
-    // only the SPA handoff knows how to persist them — pointing the callback
-    // straight at /api/v1/oauth/authorize would drop them.
+    // The provider callback goes through /auth/complete, which persists the
+    // session and then lands on redirect_uri. The login page refreshes the
+    // `access_token` cookie before it resumes /api/v1/oauth/authorize.
     const returnTo = "/api/v1/oauth/authorize?client_id=abc&state=xyz";
     const url = buildOAuthLoginUrl({
       org: "acme",

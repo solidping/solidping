@@ -154,6 +154,9 @@ incidents et — lorsqu'il est activé — l'état du budget d'erreur de chaque 
 
 - **Send me a test** rend le rapport de la période qui vient de se clore et l'envoie à *vous*. Il ne
   se propage jamais à la liste des destinataires.
+- L'API peut envoyer le test à une autre adresse (`recipient`). Une organisation peut envoyer 20 tests
+  par heure, et une adresse autre que la vôtre en reçoit au plus 3 par heure. Au-delà, la réponse est
+  `429` avec un en-tête `Retry-After`.
 - Les membres ayant le rôle `viewer` voient le nombre de destinataires d'un calendrier, pas leurs
   adresses.
 - Chaque message porte un en-tête `List-Unsubscribe`. Se désinscrire retire l'adresse du calendrier

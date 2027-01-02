@@ -10,7 +10,7 @@ All errors return JSON with:
 ```
 
 Standard error codes:
-- `INTERNAL_ERROR` - Unexpected server error
+- `INTERNAL_ERROR` - Unexpected server error. A `500` has no `detail`: the error is in the log of the server
 - `VALIDATION_ERROR` - Input validation failed
 - `NOT_FOUND` - Resource not found
 - `UNAUTHORIZED` - Authentication required
